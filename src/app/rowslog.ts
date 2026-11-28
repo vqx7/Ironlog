@@ -27,6 +27,8 @@ export interface Mine {
   clash?: boolean;
   photo?: boolean;
   at?: number;
+  /** In Recently deleted: the moment it was deleted, where the entry keeps it (sent as the mark's time). */
+  gone?: number;
 }
 
 /* ---------- the log, record by record ---------- */
@@ -65,7 +67,8 @@ export function recsOf(doc: string, D: Rec): Mine[] {
       s: sumOf(bodyOf(data)),
       place: 'trash',
       day: ansText(R['date']),
-      clash: R['clash'] === true
+      clash: R['clash'] === true,
+      ...(typeof R['at'] === 'number' && R['at'] > 0 ? { gone: R['at'] } : {})
     });
   }
   for (const k of CORE_FIELDS)

@@ -11,7 +11,7 @@
 
 import { CLOSED_KEY, log, prefDel, prefGet, prefSet, snapshot, undoKeepsNow, undoPersist, undoStack } from './storage';
 import { assemble, baseOf, mergeChunk, saveNow, saveSoon } from './sync';
-import { editsNoted, seenAsIs } from './edits';
+import { editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
 import { chunksOf, emptyChunk } from './chunks';
 import type { Rec } from './records';
@@ -210,8 +210,11 @@ export function toTrash(kind: Trashed['kind'], data: { id: string }): void {
   const copy = rec(parseJson(JSON.stringify(data))) ?? {};
   const cutoff = trashCutoff();
   // In Recently deleted's one order and limits (trashKept), the order reading the log gives, so two tabs hold one list.
+  /* Its moment is after every one the list holds, so a deletion here is the newest here whatever the clock did (a
+     phone whose clock was set back), and after every time this phone has seen, as every time it writes is. */
+  const at = Math.max(laterThanSeen(Date.now()), ...state.trash.map(t => (t.at || 0) + 1));
   state.trash = trashKept([
-    { id: data.id, kind, date: today(), data: copy },
+    { id: data.id, kind, date: today(), data: copy, at },
     ...state.trash.filter(t => !(t.id === data.id && t.kind === kind) && (t.clash || t.date >= cutoff))
   ]);
 }

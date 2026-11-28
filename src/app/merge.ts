@@ -485,11 +485,12 @@ export function heldBoth(base: Session, other: Session): Session {
     ex: blockKeys(base.ex).map(([k, b]) => {
       const o = O.get(k);
       const ids = new Set(o ? o.sets.flatMap(x => (typeof x.rid === 'string' ? [x.rid] : [])) : []);
+      // A set the other side holds with no id (saved by a build before sets had ids) is matched by what it holds, one to one.
       const left = o ? o.sets.filter(x => typeof x.rid !== 'string').map(held) : [];
       return {
         ...b,
         sets: b.sets.filter(x => {
-          if (typeof x.rid === 'string') return ids.has(x.rid);
+          if (typeof x.rid === 'string' && ids.has(x.rid)) return true;
           const i = left.indexOf(held(x));
           if (i < 0) return false;
           left.splice(i, 1);

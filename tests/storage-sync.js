@@ -1268,6 +1268,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     for (let i = 1; i <= 21; i++) { await P.ev(id => window.__ironlog.ACT.histDel({ dataset: { id } }), 't' + i); await wait(40); await P.page.click('#modal [data-act="mOk"]'); await wait(60); }
     const kept = await ids();
     ok(kept.length === TRASH_MAX && kept[0] === 't21' && !kept.includes('old30'), `S-8: Recently deleted keeps the ${TRASH_MAX} most recent, newest first`, kept);
+    // The same after the app is opened again: one day's entries newest deleted first, by the moment each was deleted.
+    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
+    ok(JSON.stringify(await ids()) === JSON.stringify(kept), 'S-8: and in that order when the app is opened again', await ids());
     // Within a size limit: a list past it drops its oldest entries, never the newest.
     // A long session (about 55,000 characters of notes) deleted on top of the 20: the newest stays, the oldest go.
     await P.ev(() => { const L = window.__ironlog; const big = { id: 'huge', date: '2026-11-10', dayIdx: 0, dayName: 'Huge', notes: '', ex: Array.from({ length: 28 }, () => ({ exId: 'bench', notes: 'm'.repeat(1900), sets: [{ w: 60, r: 8, rir: 2, done: true }] })) }; L.act(() => { L.state.sessions.push(big); }); });

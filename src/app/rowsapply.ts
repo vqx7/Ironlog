@@ -19,6 +19,8 @@ export interface Taken {
   data: unknown;
   day: string;
   clash: boolean;
+  /** In Recently deleted: the moment it was deleted, as the account's mark of it says. */
+  at?: number;
 }
 /** The lists of the log the lifter orders, whose order the row `core/order` keeps. */
 export const ORDERED: readonly string[] = ['routines', 'exercises', 'injuries'];
@@ -107,7 +109,14 @@ export function withTaken(S0: Rec, takes: readonly Taken[], order: Record<string
     if (i >= 0) L.splice(i, 1);
     const kind = trashKind(x.kind);
     if (x.place === 'trash' && kind && data)
-      trash.push({ id: x.id, kind, date: x.day, data, ...(x.clash ? { clash: true as const } : {}) });
+      trash.push({
+        id: x.id,
+        kind,
+        date: x.day,
+        data,
+        ...(x.clash ? { clash: true as const } : {}),
+        ...(x.at ? { at: x.at } : {})
+      });
   }
   for (const l in lists) S[l] = order ? inOrder(lists[l] || [], order[l]) : lists[l];
   if (order) for (const l of ORDERED) if (!(l in lists)) S[l] = inOrder(listOf(l), order[l]);

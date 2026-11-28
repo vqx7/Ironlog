@@ -2947,7 +2947,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return {
           ...b2,
           sets: b2.sets.filter((x2) => {
-            if (typeof x2.rid === "string") return ids.has(x2.rid);
+            if (typeof x2.rid === "string" && ids.has(x2.rid)) return true;
             const i5 = left.indexOf(held(x2));
             if (i5 < 0) return false;
             left.splice(i5, 1);
@@ -5483,7 +5483,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return exercises;
   }
-  var trashOrder = (a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : a2.kind < b2.kind ? -1 : a2.kind > b2.kind ? 1 : 0;
+  var trashOrder = (a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : (a2.at || 0) !== (b2.at || 0) ? (b2.at || 0) - (a2.at || 0) : a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : a2.kind < b2.kind ? -1 : a2.kind > b2.kind ? 1 : 0;
   function trashKept(list) {
     const trash = [...list].sort(trashOrder).slice(0, TRASH_MAX);
     while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
@@ -5495,7 +5495,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const t4 = rec(t0);
         const data = t4 ? rec(t4.data) : null;
         const kind = t4 ? trashKind(t4.kind) : null;
-        return t4 && typeof t4.id === "string" && kind && typeof t4.date === "string" && isDate(t4.date) && data ? [{ id: fixId(t4.id), kind, date: t4.date, data, ...t4.clash === true ? { clash: true } : {} }] : [];
+        const at2 = typeof t4?.at === "number" && Number.isFinite(t4.at) && t4.at > 0 ? t4.at : 0;
+        return t4 && typeof t4.id === "string" && kind && typeof t4.date === "string" && isDate(t4.date) && data ? [
+          {
+            id: fixId(t4.id),
+            kind,
+            date: t4.date,
+            data,
+            ...t4.clash === true ? { clash: true } : {},
+            ...at2 ? { at: at2 } : {}
+          }
+        ] : [];
       })
     );
   }
@@ -12177,7 +12187,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         s: sumOf(bodyOf(data)),
         place: "trash",
         day: ansText(R2["date"]),
-        clash: R2["clash"] === true
+        clash: R2["clash"] === true,
+        ...typeof R2["at"] === "number" && R2["at"] > 0 ? { gone: R2["at"] } : {}
       });
     }
     for (const k2 of CORE_FIELDS)
@@ -13216,7 +13227,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (i5 >= 0) L2.splice(i5, 1);
       const kind = trashKind(x2.kind);
       if (x2.place === "trash" && kind && data)
-        trash.push({ id: x2.id, kind, date: x2.day, data, ...x2.clash ? { clash: true } : {} });
+        trash.push({
+          id: x2.id,
+          kind,
+          date: x2.day,
+          data,
+          ...x2.clash ? { clash: true } : {},
+          ...x2.at ? { at: x2.at } : {}
+        });
     }
     for (const l4 in lists) S4[l4] = order ? inOrder(lists[l4] || [], order[l4]) : lists[l4];
     if (order) {
@@ -13484,7 +13502,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       gone_saw: v3.t,
       gone_saw_dev: v3.dev,
       gone_good: false,
-      gone_t: laterThanSeen(Date.now()),
+      // The moment it was deleted, which every phone's entry keeps for Recently deleted's one order (trashKept).
+      gone_t: m3.gone || laterThanSeen(Date.now()),
       gone_dev: dev,
       gone_day: m3.day || null,
       gone_clash: m3.clash === true,
@@ -13542,7 +13561,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return null;
       }
     } else if (place !== "good") return null;
-    return { kind: g2.kind, id: g2.id, place, data, day: h3.day, clash: h3.clash };
+    const at2 = place === "trash" ? ansNum(g2.X["gone_t"]) : 0;
+    return { kind: g2.kind, id: g2.id, place, data, day: h3.day, clash: h3.clash, ...at2 > 0 ? { at: at2 } : {} };
   }
   function rule(m3, h3, g2, W2) {
     const X = heldAfter(g2.X, h3);
@@ -14244,7 +14264,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (d3.v !== "keep") continue;
       if ((!c4 || c4.place === "good") && r4.place === "log") {
         const t4 = takenOf(g2);
-        if (t4 && TRASH_KINDS.includes(t4.kind)) toTrash2.push({ ...t4, place: "trash", day: today(), clash: false });
+        if (t4 && TRASH_KINDS.includes(t4.kind))
+          toTrash2.push({ ...t4, place: "trash", day: today(), clash: false, at: laterThanSeen(Date.now()) });
         else keep.add(k2);
         continue;
       }
@@ -14289,7 +14310,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           x: E2["data"],
           rk: recordKey("trash", E2["id"]),
           day: typeof E2["date"] === "string" ? E2["date"] : "",
-          clash: E2["clash"] === true
+          clash: E2["clash"] === true,
+          ...typeof E2["at"] === "number" && E2["at"] > 0 ? { gone: E2["at"] } : {}
         });
     }
     const set = rec(D2["settings"]) || {};
@@ -14478,7 +14500,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           gone_saw: v3.t,
           gone_saw_dev: v3.dev,
           gone_good: false,
-          gone_t: now3,
+          gone_t: c4.gone || now3,
           gone_dev: c4.writer,
           gone_day: c4.day || null,
           gone_clash: c4.clash
@@ -14621,7 +14643,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       const body = copyNow(m3);
       if (body !== null)
-        takes2.push({ kind, id, place: m3.place, data: parseJson(body), day: m3.day || "", clash: !!m3.clash });
+        takes2.push({
+          kind,
+          id,
+          place: m3.place,
+          data: parseJson(body),
+          day: m3.day || "",
+          clash: !!m3.clash,
+          ...m3.gone ? { at: m3.gone } : {}
+        });
     }
     return { log: withTaken(D2, takes2, order), clashes, agreed: W2.held ? null : W2.draft ? W2.draft.copy : null };
   }
@@ -16737,8 +16767,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (kind === "routine" && plainTemplate(data)) return;
     const copy = rec(parseJson(JSON.stringify(data))) ?? {};
     const cutoff = trashCutoff();
+    const at2 = Math.max(laterThanSeen(Date.now()), ...state.trash.map((t4) => (t4.at || 0) + 1));
     state.trash = trashKept([
-      { id: data.id, kind, date: today(), data: copy },
+      { id: data.id, kind, date: today(), data: copy, at: at2 },
       ...state.trash.filter((t4) => !(t4.id === data.id && t4.kind === kind) && (t4.clash || t4.date >= cutoff))
     ]);
   }

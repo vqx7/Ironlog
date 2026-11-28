@@ -382,7 +382,8 @@ function rowOut(k: string, m: Mine | undefined, h: Held | undefined, lost: Out |
     gone_saw: v.t,
     gone_saw_dev: v.dev,
     gone_good: false,
-    gone_t: laterThanSeen(Date.now()),
+    // The moment it was deleted, which every phone's entry keeps for Recently deleted's one order (trashKept).
+    gone_t: m.gone || laterThanSeen(Date.now()),
     gone_dev: dev,
     gone_day: m.day || null,
     gone_clash: m.clash === true,
@@ -461,7 +462,8 @@ function takenOf(g: Got): Taken | null {
       return null;
     }
   } else if (place !== 'good') return null;
-  return { kind: g.kind, id: g.id, place, data, day: h.day, clash: h.clash };
+  const at = place === 'trash' ? ansNum(g.X['gone_t']) : 0;
+  return { kind: g.kind, id: g.id, place, data, day: h.day, clash: h.clash, ...(at > 0 ? { at } : {}) };
 }
 
 /* ---------- the rule, where this phone's change meets a copy it had not seen ---------- */
@@ -1378,7 +1380,8 @@ function crossBy(
        deleted for good: a crossing does not delete for good what the documents may have lost. */
     if ((!c || c.place === 'good') && r.place === 'log') {
       const t = takenOf(g);
-      if (t && TRASH_KINDS.includes(t.kind)) toTrash.push({ ...t, place: 'trash', day: today(), clash: false });
+      if (t && TRASH_KINDS.includes(t.kind))
+        toTrash.push({ ...t, place: 'trash', day: today(), clash: false, at: laterThanSeen(Date.now()) });
       else keep.add(k);
       continue;
     }
@@ -1397,7 +1400,7 @@ function crossBy(
 /* ---------- the one look at the switch (design 4.2 and 4.4, use 2) ---------- */
 
 /** A record of a document as a side of a crossing: with its copy, its key in the document's times, and its day in Recently deleted. */
-type DocSide = Side & { x: unknown; rk: string; day: string; clash: boolean };
+type DocSide = Side & { x: unknown; rk: string; day: string; clash: boolean; gone?: number };
 /** A document's records as sides of a crossing (above). */
 function docSides(id: string, D: Rec): Map<string, DocSide> {
   const out = new Map<string, DocSide>();
@@ -1431,7 +1434,8 @@ function docSides(id: string, D: Rec): Map<string, DocSide> {
         x: E['data'],
         rk: recordKey('trash', E['id']),
         day: typeof E['date'] === 'string' ? E['date'] : '',
-        clash: E['clash'] === true
+        clash: E['clash'] === true,
+        ...(typeof E['at'] === 'number' && E['at'] > 0 ? { gone: E['at'] } : {})
       });
   }
   const set = rec(D['settings']) || {};
@@ -1503,6 +1507,7 @@ interface DocCopy extends Side {
   day: string;
   clash: boolean;
   writer: string;
+  gone?: number;
 }
 /** The account's documents as a crossing reads them, once: each one's id, text hash, times, last writer, edit time,
     content and records (as sides), and each record's copy read from every document at once (readOver). Switch back's
@@ -1670,7 +1675,7 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>, docs: Docs)
         gone_saw: v.t,
         gone_saw_dev: v.dev,
         gone_good: false,
-        gone_t: now,
+        gone_t: c.gone || now,
         gone_dev: c.writer,
         gone_day: c.day || null,
         gone_clash: c.clash
@@ -1856,7 +1861,15 @@ export function backLog(
     }
     const body = copyNow(m);
     if (body !== null)
-      takes.push({ kind, id, place: m.place, data: parseJson(body), day: m.day || '', clash: !!m.clash });
+      takes.push({
+        kind,
+        id,
+        place: m.place,
+        data: parseJson(body),
+        day: m.day || '',
+        clash: !!m.clash,
+        ...(m.gone ? { at: m.gone } : {})
+      });
   }
   /* The workout agreed is the base the documents' merge joins this phone's workout against: none where this phone
      keeps its own apart, so two different workouts meet as the documents meet any two, the later open and the

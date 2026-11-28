@@ -1353,22 +1353,26 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
    something is deleted (act.ts trashShown and toTrash), not here: normalize reads every log the same way on every
    phone (it runs in the sync's comparison too), and by the phone's own date one in Los Angeles kept a deletion that
    one in Tokyo, a day ahead at that instant, dropped. */
-/** Recently deleted's one order: newest day first, then by id and kind. Every writer of the list keeps it
-    (trashKept), so every phone and tab holds one list in one order and its limits drop the same entries. */
+/** Recently deleted's one order: newest day first, then newest deleted first (an entry with no moment kept after
+    those with one), then by id and kind. Every writer of the list keeps it (trashKept), and every phone holds the same
+    moment of a deletion (the account's mark of it), so every phone and tab holds one list in one order and its limits
+    drop the same entries, the oldest. */
 const trashOrder = (a: Trashed, b: Trashed): number =>
   a.date < b.date
     ? 1
     : a.date > b.date
       ? -1
-      : a.id < b.id
-        ? -1
-        : a.id > b.id
-          ? 1
-          : a.kind < b.kind
-            ? -1
-            : a.kind > b.kind
-              ? 1
-              : 0;
+      : (a.at || 0) !== (b.at || 0)
+        ? (b.at || 0) - (a.at || 0)
+        : a.id < b.id
+          ? -1
+          : a.id > b.id
+            ? 1
+            : a.kind < b.kind
+              ? -1
+              : a.kind > b.kind
+                ? 1
+                : 0;
 /** Recently deleted in its one order, held to its limits (the newest TRASH_MAX, within TRASH_BYTES): what reading
     the log, a deletion and a copy put aside each leave. */
 export function trashKept(list: readonly Trashed[]): Trashed[] {
@@ -1383,8 +1387,18 @@ function cleanTrash(listed: unknown[]): Trashed[] {
       const t = rec(t0);
       const data = t ? rec(t.data) : null;
       const kind = t ? trashKind(t.kind) : null;
+      const at = typeof t?.at === 'number' && Number.isFinite(t.at) && t.at > 0 ? t.at : 0;
       return t && typeof t.id === 'string' && kind && typeof t.date === 'string' && isDate(t.date) && data
-        ? [{ id: fixId(t.id), kind, date: t.date, data, ...(t.clash === true ? { clash: true as const } : {}) }]
+        ? [
+            {
+              id: fixId(t.id),
+              kind,
+              date: t.date,
+              data,
+              ...(t.clash === true ? { clash: true as const } : {}),
+              ...(at ? { at } : {})
+            }
+          ]
         : [];
     })
   );

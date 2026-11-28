@@ -483,4 +483,27 @@ for(const [file,label] of [['baselines/r127.html','r127'],['baselines/r126.html'
   ok(!M.errors.length,'no console errors picking the Preacher Curl\'s equipment',M.errors);
   await M.ctx.close();
 }
+// Recently deleted keeps the moment each entry was deleted (2.79): a save from 2.78.2, whose entries carry none, loads
+// with each entry as it was saved and none added, one day's entries by id; an entry deleted here keeps its moment
+// through a save and the app opened again, newest deleted first.
+{
+  const P=await open('baselines/r127.html',{browser,clock:'2026-11-20T10:00:00'});
+  await P.page.evaluate(()=>{const L=window.__ironlog;const s=L.state;s.settings.onboarded=true;
+    const e=(id,date)=>({id,kind:'session',date,data:{id,date:'2026-11-01',dayIdx:0,dayName:'Day '+id,notes:'',ex:[]}});
+    s.trash=[e('zz','2026-11-20'),e('aa','2026-11-20'),e('mm','2026-11-19')];L.saveNow();});
+  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const old=JSON.parse(raw);
+  const N=await open('index.html',{browser,state:old,clock:'2026-11-20T10:00:00'});
+  const loaded=await N.page.evaluate(()=>window.__ironlog.state.trash.map(t=>({id:t.id,at:t.at})));
+  ok(JSON.stringify(loaded)==='[{"id":"aa"},{"id":"zz"},{"id":"mm"}]','r127: Recently deleted loads as saved, no moment added, one day\'s entries by id',loaded);
+  await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.sessions.push({id:'nw',date:'2026-11-20',dayIdx:0,dayName:'New',notes:'',ex:[{exId:'bench',sets:[{w:60,r:8,rir:2}]}]});});L.ACT.histDel({dataset:{id:'nw'}});});
+  await N.page.click('#modal [data-act="mOk"]');await N.page.waitForTimeout(200);await N.page.evaluate(()=>window.__ironlog.saveNow());
+  const after=await N.page.evaluate(()=>window.__ironlog.state.trash.map(t=>t.id));
+  const saved=JSON.parse(await N.page.evaluate(()=>localStorage.getItem('ironlog.v1')));
+  const A=await open('index.html',{browser,state:saved,clock:'2026-11-20T11:00:00'});
+  const again=await A.page.evaluate(()=>window.__ironlog.state.trash.map(t=>({id:t.id,at:typeof t.at})));await A.ctx.close();
+  ok(after[0]==='nw'&&JSON.stringify(again)==='[{"id":"nw","at":"number"},{"id":"aa","at":"undefined"},{"id":"zz","at":"undefined"},{"id":"mm","at":"undefined"}]','Recently deleted: an entry deleted here keeps its moment when the app is opened again, newest deleted first',{after,again});
+  ok(!N.errors.length,'no console errors with Recently deleted\'s moments',N.errors);
+  await N.ctx.close();
+}
 console.log(fails.length?'FAILURES '+fails.length:'ALL PASS');await browser.close();})();
