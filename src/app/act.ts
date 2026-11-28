@@ -16,7 +16,7 @@ import { canon, mergeDraft } from './merge';
 import { chunksOf, emptyChunk } from './chunks';
 import type { Rec } from './records';
 import { invalidate } from './live';
-import { keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
+import { asideOf, keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
 import { begunIn, clockStart } from './session';
 import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
@@ -280,8 +280,11 @@ function movedSince(pre: State, post: State, out: State): State {
     for (const id of ids) {
       const now = placeIn(state, kind, id);
       if (now === placeIn(post, kind, id)) continue;
+      /* Its copy now alone: a copy of it that this Undo's own reading of the log put aside (the record held twice, in
+         the documents of its date before and after a move) goes too, unless the log holds it now. */
+      const aside = (t: Trashed): boolean => asideOf(t, id) && !state.trash.some(x => x.id === t.id);
       const trash = [
-        ...next.trash.filter(t => !(t.kind === kind && t.id === id)),
+        ...next.trash.filter(t => !(t.kind === kind && (t.id === id || aside(t)))),
         ...(now === 'trash' ? state.trash.filter(t => t.kind === kind && t.id === id) : [])
       ];
       /* Its copy now, where the undone log keeps it: a record the merge kept in its list stays at its place there, so

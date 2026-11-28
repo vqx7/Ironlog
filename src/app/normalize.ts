@@ -1515,9 +1515,13 @@ function dedupe<T extends { id: string; date: string }>(
    restores or deletes it: by its own date alone, a session from weeks back would be hidden at once and dropped by the
    next deletion, its edit with it. Put where Recently deleted's one order puts it, and the list held to its limits
    (trashKept), so reading the log again gives the same list. */
+/** The id of copy `x` of a record put aside (above): the record's own, marked with the copy's fingerprint. */
+const asideId = (x: { id: string }): string => fixId(x.id + '-dup' + hashStr(canon(x)).slice(0, DUP_HASH));
+/** Whether entry `t` of Recently deleted is a copy of record `id` put aside (above). */
+export const asideOf = (t: Trashed, id: string): boolean => t.clash === true && t.id === asideId({ ...t.data, id });
 /** Puts copy `x` of a session or cardio entry in Recently deleted as a copy put aside, beside the one the log keeps (above). */
 export function putAside(trash: Trashed[], x: { id: string; date: string }, kind: 'session' | 'cardio'): void {
-  const id = fixId(x.id + '-dup' + hashStr(canon(x)).slice(0, DUP_HASH));
+  const id = asideId(x);
   if (trash.some(t => t.id === id)) return;
   const kept = trashKept([...trash, { id, kind, date: x.date, data: { ...rec(x), id }, clash: true }]);
   trash.splice(0, trash.length, ...kept);

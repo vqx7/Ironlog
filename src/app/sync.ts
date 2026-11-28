@@ -1473,7 +1473,12 @@ async function pullAll(said: number): Promise<void> {
     conflictNote({ conflicts: said });
     return rowSync();
   }
-  // What the other tab synced while this one waited for the account is read before this tab's notes are.
+  /* A save another tab made since this one read the log is merged in first, as the rows' pass does (rowsync.ts
+     otherTab): what is taken in below is written over what is stored, so a change made there and not yet heard here
+     would be lost. Then what the other tab synced while this one waited for the account is read before this tab's
+     notes are. */
+  const other = storedElsewhere();
+  if (other != null) mergeIn(other, false);
   notesCatchUp();
   writers = writersOf(snap.docs);
   // The profile photo, from the same listing: a document of its own, so nothing below reads it.

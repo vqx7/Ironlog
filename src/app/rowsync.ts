@@ -810,7 +810,7 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   const mine = mineNow();
   const takes: Taken[] = [];
   const lost: Lost[] = [];
-  const joins: string[] = [];
+  const joins: [string, number][] = [];
   const kept: [string, number, number][] = [];
   let order: Record<string, string[]> | null = null;
   let draftRow: Got | null = null;
@@ -828,7 +828,11 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
       if (g.k === DRAFT_KEY) agree(W, { t: o.t, dev: o.dev, a: o.a }, o.copy ?? null);
       continue;
     }
-    if (h && sameHeld(h, X)) continue;
+    const m = mine.get(g.k);
+    if (h && sameHeld(h, X)) {
+      takeMoment(g, m, X, takes);
+      continue;
+    }
     if (g.k === DRAFT_KEY) {
       draftRow = g;
       continue;
@@ -841,8 +845,8 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
       N.rows[g.k] = X;
       continue;
     }
-    const m = mine.get(g.k);
     const d = rule(m, h, g, W);
+    if (d.v === 'same') takeMoment(g, m, X, takes);
     if (d.v === 'keep') kept.push([g.k, lifterOf(m, h).t, X.t]);
     N.rows[g.k] = X;
     if (d.v === 'join') {
@@ -851,7 +855,7 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
       const joined = joinSession(g, baseFor(W, g.id), theirsLater, stat);
       if (joined) {
         takes.push(joined);
-        joins.push(g.k);
+        joins.push([g.k, Math.max(X.t, lifterOf(m, h).t)]);
         // A field both changed is an edit made on two phones, said; where this phone's won, Undo goes back to the other's.
         sd.clashes += stat.conflicts;
         if (stat.conflicts && !theirsLater && h) lostOf(lost, g.k, h.s, g.body);
@@ -871,8 +875,8 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   }
   if (takes.length || order) setState(withTaken(state, takes, order));
   timesAsRows(N, [...rows.keys()]);
-  // A copy joined here is this phone's change, made now: sent as the later one.
-  for (const k of joins) stamp(k);
+  // A copy joined here is this phone's change: sent as the later one, just past both copies it joined.
+  for (const [k, over] of joins) stamp(k, over);
   for (const [k, t, over] of kept) keptOver(k, t, over);
   undoKeeps(lost);
   if (photo) takePhoto(N, photo);
@@ -881,6 +885,19 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   seenAsIs();
   saveMeta();
   fx.rerenderKeepScroll();
+}
+/* The moment of a deletion is the app's own (merge.ts deletedAt): two phones that delete one record unseen each date it,
+   and the account keeps one mark of the two (its join, SUPABASE.md Part 8). A copy in Recently deleted that is the
+   row's, dated apart, takes the account's moment, so every phone orders Recently deleted alike; nothing else of it
+   changes, and no one edited it. */
+/** Adds to `takes` the account's row `g` (its note `X`) where this phone's copy `m` is the row's in Recently deleted at another moment (above). */
+function takeMoment(g: Got, m: Mine | undefined, X: Held, takes: Taken[]): void {
+  if (!m || m.place !== 'trash' || placeOf(X) !== 'trash' || m.s !== X.s) return;
+  if (X.day !== (m.day || '') || X.clash !== !!m.clash) return;
+  const at = ansNum(g.X['gone_t']);
+  if (!(at > 0) || at === m.gone) return;
+  const t = takenOf(g);
+  if (t) takes.push(t);
 }
 /** The session two phones made of one workout, joined: every set ticked on either, the agreed workout its base, and a
     field both changed taken from the later copy (`theirsLater`), each such field counted in `stat`. */
@@ -1027,6 +1044,7 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
       at++;
     }
     // Each write's version is kept before it goes, so a row read later with it is known as this phone's own.
+    const was = new Map(part.map(r => [keyOf(r.kind, r.id), W.out[keyOf(r.kind, r.id)]]));
     for (const r of part) W.out[keyOf(r.kind, r.id)] = outOf(r, N.n);
     nowOut(W);
     let ans: Rec | null;
@@ -1036,9 +1054,14 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
       c.pushes++;
       c.pushBytes += JSON.stringify(part).length;
     } catch (e) {
-      // The workout's row was written elsewhere first, and the write refused whole: read again, merged, written again.
+      /* The workout's row was written elsewhere first, and the write refused whole: read again, merged, written again.
+         Nothing of it reached the account, so each write it would have replaced still waits for its answer as it was,
+         a write superseded with them, and is sent again. */
       if (!/rows_draft_(stale|time)/.test(said(e))) throw e;
-      for (const r of part) delete W.out[keyOf(r.kind, r.id)];
+      for (const [k, o] of was)
+        if (o) W.out[k] = o;
+        else delete W.out[k];
+      nowOut(W);
       return true;
     }
     if (!ans) {
@@ -1097,14 +1120,28 @@ function answers(N: Notes, W: Now, sent: readonly RowIn[], ans: Rec, sd: Said): 
     if (g.k === PHOTO_KEY && r) photoSent(r.t, cloud.uid || '');
     const wb = g.X['was_body'];
     if (typeof wb !== 'string' || !r) continue;
-    if (putBack(mine.get(g.k), was)) {
-      const t = takenOf({ ...g, body: wb, X: { ...g.X, gone_saw: null, gone_saw_dev: null } });
+    /* The account took this write over a copy this phone had not seen: the two decided by the one rule, the copy
+       replaced as the account's and the note as the copy both last agreed, as a row read in is. A copy the rule takes
+       or joins is sent again over this write, just past it. */
+    const prev = replaced(g, wb);
+    const m = mine.get(g.k);
+    const d = rule(m, was, prev, W);
+    const P = heldAfter(prev.X, was);
+    if (d.v === 'take' || d.v === 'join') {
+      const stat = { conflicts: 0 };
+      const theirsLater = later(
+        { t: P.t, dev: P.dev, a: P.a },
+        { t: lifterOf(m, was).t, dev: cloud.devId || '', a: 0 }
+      );
+      const t = d.v === 'join' ? joinSession(prev, baseFor(W, g.id), theirsLater, stat) : takenOf(prev);
       if (t) {
         back.push(t);
         overs.push([g.k, X.t]);
         again = true;
       }
-    } else {
+      sd.clashes += stat.conflicts;
+      if (stat.conflicts && !theirsLater && was) lostOf(lost, g.k, was.s, wb);
+    } else if (d.clash) {
       sd.clashes++;
       // This phone's copy replaced one it had not seen: Undo of it goes back to that copy.
       if (was) lostOf(lost, g.k, was.s, wb);
@@ -1120,6 +1157,21 @@ function answers(N: Notes, W: Now, sent: readonly RowIn[], ans: Rec, sd: Said): 
   }
   if (kept.size) takeRows(N, W, kept, sd);
   return again;
+}
+
+/** The copy a write replaced, as the account's answer names it (`was_body` and its version), read as a row: in the
+    log, or in Recently deleted where it was not live, dated today, since the answer names no day. */
+function replaced(g: Got, body: string): Got {
+  const X: Rec = { t: g.X['was_t'], dev: g.X['was_dev'], a: g.X['was_a'], sum: g.X['was_sum'] };
+  if (g.X['was_live'] === false)
+    Object.assign(X, {
+      gone_saw: X['t'],
+      gone_saw_dev: X['dev'],
+      gone_good: false,
+      gone_day: today(),
+      gone_clash: false
+    });
+  return { ...g, body, X };
 }
 
 /* ---------- crossing from the documents, and a first read ---------- */
@@ -1510,8 +1562,8 @@ interface DocCopy extends Side {
   gone?: number;
 }
 /** The account's documents as a crossing reads them, once: each one's id, text hash, times, last writer, edit time,
-    content and records (as sides), and each record's copy read from every document at once (readOver). Switch back's
-    documents are left out (`back`); `unread` where one could not be read. */
+    content and records (as sides), and each record's copy read from every document at once (readOver). `unread` where
+    one could not be read or was written by Switch back (`back`), whose documents are left out. */
 interface Docs {
   list: { id: string; h: string; D: Rec; at: number; writer: string; sides: Map<string, DocSide> }[];
   copies: Map<string, DocCopy>;
@@ -1528,8 +1580,13 @@ async function docsRead(): Promise<Docs | null> {
     const b = rec(d.data());
     if (!b || typeof b['json'] !== 'string') continue;
     /* Written by Switch back (only it may write once the rows decide): the rows' own log, not a change made on the
-       documents before the switch. A Switch back stopped before its layout leaves the rows deciding, and these alone. */
-    if (b['back'] === true) continue;
+       documents before the switch, and it wrote over what they held, so the look cannot know what that document
+       held: read as one that could not be read, so nothing crosses from it and nothing is deleted for it. A Switch back
+       stopped before its layout leaves the rows deciding, and these documents with them. */
+    if (b['back'] === true) {
+      out.unread = true;
+      continue;
+    }
     let D: Rec | null;
     try {
       // Read as the documents' base was made of it, so an unchanged record has the fingerprint its frozen copy holds.
@@ -1748,9 +1805,12 @@ export async function lookAtSwitch(): Promise<void> {
   nowOut(W);
 }
 
-/** Notes record `k` as edited here now, and after time `over`, so it is sent as the lifter's change, later than the account's copy. */
-function stamp(k: string, over = 0): void {
-  const at = Math.max(laterThanSeen(Date.now()), over + 1);
+/* A copy the rule kept or joined is made of edits made when they were made: timed just past the copies it met, it is
+   the later of them on the account and stays earlier than any edit made after them on another phone. Timed as now, an
+   edit made earlier would be read as the later one. */
+/** Notes record `k` as edited here just after time `over` (above), so it is sent as the lifter's change, later than the account's copy. */
+function stamp(k: string, over: number): void {
+  const at = over + 1;
   const ch = chunksOf(state);
   for (const id in ch)
     if (id !== 'draft')
@@ -1758,8 +1818,8 @@ function stamp(k: string, over = 0): void {
         if (keyOf(m.kind, m.id) === k && m.rk) (cloud.recAt[m.doc] ??= {})[m.rk] = at;
 }
 /** The one rule for the time of a copy the rule kept over the account's (record `k`, its time `t` here, the account's
-    copy's `over`): a copy not already the later is noted as edited now, after the account's, so the send, a crossing
-    back and the next app open all read it as the later edit. */
+    copy's `over`): a copy not already the later is noted as edited just after the account's (stamp), so the send, a
+    crossing back and the next app open all read it as the later edit. */
 function keptOver(k: string, t: number, over: number): void {
   if (t <= over) stamp(k, over);
 }

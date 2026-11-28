@@ -9,7 +9,7 @@
 
 import { hashStr } from './util';
 import { unitOnGrid } from './units';
-import { arr, rec } from './records';
+import { arr, rec, trashKind } from './records';
 import { keptOn, keptOnSession, unkept } from './machines';
 import { equipAsSaved } from './library';
 import type { Rec } from './records';
@@ -69,6 +69,16 @@ function givenUnit(f: Readonly<Fields>, k: string): boolean {
   return (v === 'kg' || v === 'lb') && typeof n === 'number' && unitOnGrid(n) === v;
 }
 
+/* The moment of a deletion (`at` on an entry of Recently deleted) is the app's own: it orders one day's entries, newest
+   deleted first, and is no one's edit. Read as absent wherever two copies are compared, as a unit its number gives is,
+   so a build that keeps none (one before it, which writes Recently deleted back without it) holds the same entry, and
+   a restore, an Undo or a Delete for good stands against it; and two phones that dated one deletion apart hold one
+   entry, with no clash said. Saved and sent as it is, so the copy a merge keeps is the one the other phone takes. */
+/** Whether field `k` of record `f` is the moment an entry of Recently deleted was deleted (above). */
+function deletedAt(f: Readonly<Fields>, k: string): boolean {
+  return k === 'at' && trashKind(f.kind) !== null && !!rec(f.data) && typeof f.date === 'string';
+}
+
 /* A lift the library refiled (LIB_EQUIP_BEFORE) reads on its new equipment in memory (normalize.ts), and is saved, sent
    and compared with the old one, as every build before the refile wrote it, unless the lifter picked the old one since
    (equipOwn): so the refile rewrites no log, and the copy a build before it holds is the same record, never a second
@@ -104,8 +114,8 @@ export function storedJson(x: unknown): string {
    logger and the same record after normalize() list their fields in a
    different order; a plain JSON hash called that an edit, and a deleted
    session could come back. A field holding undefined is left out, as JSON
-   leaves it out, and so is a unit its number gives (givenUnit). By here x is an object and not an array; the casts let
-   TypeScript read it by key. */
+   leaves it out, and so are a unit its number gives (givenUnit) and the moment of a deletion (deletedAt). By here x is
+   an object and not an array; the casts let TypeScript read it by key. */
 export function canon(x: unknown): string {
   if (x === undefined) return 'null';
   if (x === null || typeof x !== 'object') return JSON.stringify(x);
@@ -116,7 +126,7 @@ export function canon(x: unknown): string {
   return (
     '{' +
     Object.keys(f)
-      .filter(k => f[k] !== undefined && !givenUnit(f, k))
+      .filter(k => f[k] !== undefined && !givenUnit(f, k) && !deletedAt(f, k))
       .sort()
       .map(k => JSON.stringify(k) + ':' + canon(savedEquip(f, k) ?? f[k]))
       .join(',') +

@@ -161,7 +161,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   time decides, and between tabs the other tab's copy (2.76). Every time a phone writes is later than every time it
   has seen (`laterThanSeen`). These times move only for the lifter's change: what the app writes on its own (a fix
   made at start, its own bookkeeping, a name it keeps, a newer build's reading of an old log) is sent, but moves none
-  (`app` in act.ts, `editsNoted` and `seenAsIs` in edits.ts).
+  (`app` in act.ts, `editsNoted` and `seenAsIs` in edits.ts). The moment a record was deleted (`at` in Recently deleted)
+  is the app's own too: saved and sent, read as absent wherever two copies are compared (`deletedAt` in merge.ts).
 - **The account's rows (2.78, first phase; `rows.ts` with `rowsnotes.ts`, `rowslog.ts` and `rowsmirror.ts`, `SUPABASE.md` Part 8; the design is in the project,
   claude/ironlog-2.78-design.md and its second part):** the account also holds one row per record, and the documents still decide
   what the log is. The rows' modules make the rows say what the log says after each sync of the documents and never
@@ -189,7 +190,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   `back` is refused. A phone then syncs by the rows alone: each record by its content against the table, kept,
   taken, joined or the later edit by its own version; the account's layout is heeded at every answer. Wherever two
   copies of a record meet (a row read in, a crossing either way, the look) one rule decides, `decide` in rowsrule.ts,
-  the only module that does (`tests/hygiene.js`), and a copy it keeps over a later one has its time raised past it. Two different
+  the only module that does (`tests/hygiene.js`), and a copy it keeps or joins is timed just past the copies it met, never as now. Two different
   workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
   layout back at the first phase's level with `made` kept and `hold`; every other phone crosses back however it learns
   of it, reading the documents into its log with each of its own changes not yet in the rows decided against the

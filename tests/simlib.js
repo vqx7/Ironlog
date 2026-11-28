@@ -111,7 +111,7 @@ async function history(o) {
   const TABS_TWICE = 'one workout or its session changed in two tabs of one phone at once, or two started there';
   const tabbed = new Set();
   const sameGroup = (i, j) => i !== j && !!o.tabs && ((o.tabs[i] !== undefined ? o.tabs[i] : i) === (o.tabs[j] !== undefined ? o.tabs[j] : j));
-  const acts = {}; const made = new Set(['s1', 's2', 's3', 's4']); const forgood = new Set(); const raced = new Set(); const ticked = {}; const known = {}; const closed = {}; const fails = []; let round = 0, seq = 0, n = 0;
+  const acts = {}; const made = new Set(['s1', 's2', 's3', 's4']); const forgood = new Map(); const raced = new Set(); const ticked = {}; const known = {}; const closed = {}; const fails = []; let round = 0, seq = 0, n = 0;
   const strict = !!o.strict, undos = phones.map(() => []);
   let switchedAt = o.switched ? 0 : -1, switchSeq = o.switched ? 0 : -1, autoSwitched = false;
   /* The strict rules hold a record only where the rows decided all it went through: from the start (o.switched), or
@@ -329,7 +329,8 @@ async function history(o) {
       if (r && typeof r === 'object') {
         const op = UNDONE[last.op];
         said(last.id, p, op);
-        if (op === 'unforgood') forgood.delete(last.id);
+        // An Undo takes back this phone's Delete for good only: one made on another phone stands.
+        if (op === 'unforgood') { const by = forgood.get(last.id); if (by) { by.delete(p); if (!by.size) forgood.delete(last.id); } }
       }
       if (x.inside) { clock.t += 300; return; }
       clock.t += 1500; await P.tick();
@@ -345,7 +346,7 @@ async function history(o) {
       if (x.now && id && whole.includes(x.op) && (id in starter || closed[id]) && (acts[id] || []).some(y => y.round === round && whole.includes(y.op) && sameGroup(y.p, x.p % phones.length))) tabbed.add(id);
       if (x.op === 'set') said('userName', x.p % phones.length, x.op);
       if (x.op === 'add') made.add(x.id);
-      if (x.op === 'forgood') forgood.add(x.id);
+      if (x.op === 'forgood') forgood.set(x.id, (forgood.get(x.id) || new Set()).add(x.p % phones.length));
       if (x.op === 'start') {
         /* Two workouts open on two phones at once (started on both, or one phone finished the workout and started
            the next while the other still shows the first): the documents hold one open workout an account, each
