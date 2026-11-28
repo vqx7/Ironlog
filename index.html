@@ -13265,6 +13265,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           place,
           s: ansText(o3["s"]),
           n: ansNum(o3["n"]),
+          ...o3["lost"] === true ? { lost: true } : {},
           ..."copy" in o3 ? { copy: draftCopy(o3["copy"]) } : {}
         };
     }
@@ -13409,10 +13410,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (L2.lifter && L2.t > h3.t) return { t: L2.t, dev, a: 0 };
     return { t: h3.t, dev: h3.dev, a: h3.a + 1 };
   }
-  function rowOut(k2, m3, h3) {
+  function rowOut(k2, m3, h3, lost) {
     const made = h3 ? { over_t: h3.t, over_dev: h3.dev } : {};
     const dev = cloud.devId || "";
     const cut2 = k2.indexOf("/");
+    if (!m3 && lost) {
+      const v4 = !h3 || later(lost, h3) ? lost : h3;
+      return {
+        kind: k2.slice(0, cut2),
+        id: k2.slice(cut2 + 1),
+        body: null,
+        t: v4.t,
+        dev: v4.dev,
+        a: v4.a,
+        gone_saw: v4.t,
+        gone_saw_dev: v4.dev,
+        gone_good: true,
+        gone_t: laterThanSeen(Date.now()),
+        gone_dev: dev,
+        ...made
+      };
+    }
     if (!m3) {
       if (!h3 || placeOf2(h3) === "good") return null;
       return {
@@ -13433,7 +13451,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const body = copyNow(m3);
     if (body === null) return null;
     if (m3.place === "log") return { kind: m3.kind, id: m3.id, body, ...versionOf2(m3, h3), ...made };
-    const v3 = h3 && h3.s === m3.s ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3);
+    const v3 = h3 && h3.s === m3.s && !lost ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3);
     return {
       kind: m3.kind,
       id: m3.id,
@@ -13522,9 +13540,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       theirsAsAgreed: !!h3 && placeOf2(h3) === theirs && X.t === h3.t && X.dev === h3.dev || asNote(theirs, X.s, X.day, X.clash),
       mineBack: putBack(m3, h3),
       theirsBack: theirs === "log" && !!h3 && placeOf2(h3) !== "log" && (X.s === h3.s || X.s === h3.gs),
-      /* Two copies of the session one workout became, Finish on two phones: only while this phone has agreed no copy of
-         the session with the account (no note of it); once it has, each change of it is an edit. */
-      join: !h3 && mineLive && !!m3 && m3.kind === "session" && !!baseFor2(W2, m3.id) && !!g2.body
+      /* Two copies of the session one workout lately became, both changed (decide joins only then): a set ticked late on
+         the phone behind and an edit of the saved session on the other are joined against the workout as last agreed,
+         so neither is lost; a field both changed goes by the copies' versions (joinSession). */
+      join: mineLive && !!m3 && m3.kind === "session" && !!baseFor2(W2, m3.id) && !!g2.body
     });
   }
   function unticked(d3) {
@@ -13541,6 +13560,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       lost: null,
       ...more
     });
+    if (W2.held && (!M3 || M3.id !== W2.held.id))
+      return M3 ? draftWay(null, M3, T2, { ...W2, held: null }) : way(T2, false, { held: null });
     if (M3 && !M3.editingId && state.sessions.some((s3) => s3.id === M3.id) && (!T2 || T2.id !== M3.id)) {
       const agreed = W2.held && W2.held.id === M3.id ? W2.held.copy : A2 && A2.id === M3.id ? A2 : null;
       return way(T2, false, { held: null, join: { copy: M3, agreed } });
@@ -13661,7 +13682,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (editsPending()) trackEdits();
       const from = N2.n;
       takeRows(N2, W2, got.rows, sd);
-      for (const k2 in W2.out) if ((W2.out[k2]?.n ?? 0) <= from) delete W2.out[k2];
+      for (const k2 in W2.out) {
+        const o3 = W2.out[k2];
+        if (!o3 || (o3.n ?? 0) > from) continue;
+        if (k2 === DRAFT_KEY) delete W2.out[k2];
+        else o3.lost = true;
+      }
       N2.n = Math.max(N2.n, got.top);
       W2.n = N2.n;
       if (!rowsDecide()) {
@@ -13696,14 +13722,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!W2.held) return;
     const M3 = state.draft;
     if (M3 && M3.id === W2.held.id) return;
-    W2.held = null;
     const T2 = W2.draft ? W2.draft.copy : null;
-    if (!T2) return;
-    if (M3) {
-      goWay(T2, T2, W2, sd);
-      return;
-    }
-    setState(normalize({ ...state, draft: draftCopy(T2) }));
+    const was = state;
+    goWay(T2, T2, W2, sd);
+    if (state === was) return;
     if (writeTakenIn()) seenAsIs();
     fx.rerenderKeepScroll();
   }
@@ -13747,6 +13769,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const o3 = W2.out[g2.k];
       if (o3 && o3.t === X.t && o3.dev === X.dev && o3.a === X.a && o3.place === placeOf2(X) && o3.s === X.s) {
         N2.rows[g2.k] = X;
+        if (o3.lost) continue;
         delete W2.out[g2.k];
         if (g2.k === DRAFT_KEY) agree(W2, { t: o3.t, dev: o3.dev, a: o3.a }, o3.copy ?? null);
         continue;
@@ -13769,10 +13792,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (d3.v === "keep") kept.push([g2.k, lifterOf(m3, h3).t, X.t]);
       N2.rows[g2.k] = X;
       if (d3.v === "join") {
-        const joined2 = joinSession(g2, baseFor2(W2, g2.id));
+        const stat = { conflicts: 0 };
+        const theirsLater = later({ t: X.t, dev: X.dev, a: X.a }, { t: lifterOf(m3, h3).t, dev: cloud.devId || "", a: 0 });
+        const joined2 = joinSession(g2, baseFor2(W2, g2.id), theirsLater, stat);
         if (joined2) {
           takes2.push(joined2);
           joins.push(g2.k);
+          sd.clashes += stat.conflicts;
+          if (stat.conflicts && !theirsLater && h3) lostOf(lost, g2.k, h3.s, g2.body);
         }
         continue;
       }
@@ -13798,7 +13825,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     saveMeta();
     fx.rerenderKeepScroll();
   }
-  function joinSession(g2, last) {
+  function joinSession(g2, last, theirsLater, stat) {
     const have = state.sessions.find((s3) => s3.id === g2.id);
     if (!have || g2.body == null) return null;
     let theirs;
@@ -13811,7 +13838,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const T2 = normalize({ sessions: [theirs] }).sessions[0];
     if (!T2) return null;
     const base = last && last.id === g2.id ? draftSession(last, true) : null;
-    const joined2 = mergeSession(base, have, T2, false, { conflicts: 0 });
+    const joined2 = mergeSession(base, have, T2, theirsLater, stat);
     return { kind: "session", id: g2.id, place: "log", data: joined2, day: "", clash: false };
   }
   function timesAsRows(N2, keys) {
@@ -13866,12 +13893,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const mine = mineNow2();
     const keys = new Set(mine.keys());
     for (const k2 in N2.rows) if (MIRRORED.has(k2.slice(0, k2.indexOf("/")))) keys.add(k2);
+    for (const k2 in W2.out) if (W2.out[k2]?.lost) keys.add(k2);
     const out = [];
     for (const k2 of keys) {
       const m3 = mine.get(k2), h3 = N2.rows[k2];
-      if (inStep2(m3, h3)) continue;
-      if (k2 === PHOTO_KEY2 && !photoPending() && h3) continue;
-      const r4 = rowOut(k2, m3, h3);
+      const lost = W2.out[k2]?.lost ? W2.out[k2] : void 0;
+      if (inStep2(m3, h3) && !lost) continue;
+      if (k2 === PHOTO_KEY2 && !photoPending() && h3 && !lost) continue;
+      const r4 = rowOut(k2, m3, h3, lost);
       if (r4) out.push(r4);
     }
     const d3 = draftOut(N2, W2);
@@ -13882,7 +13911,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function draftOut(N2, W2) {
     const M3 = draftCopy(state.draft);
-    if (W2.held && M3 && W2.held.id === M3.id) return null;
+    if (W2.held) return null;
     const A2 = W2.draft ? W2.draft.copy : null;
     const h3 = N2.rows[DRAFT_KEY];
     if (sameDraft(M3, A2) && (h3 || !M3)) return null;
@@ -15794,6 +15823,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       cloudFail(e5);
       return false;
     }
+    trackEdits();
     const meta = {};
     const parts = {};
     const times = {};

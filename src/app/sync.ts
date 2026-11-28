@@ -1157,6 +1157,9 @@ async function crossBack(): Promise<boolean> {
     cloudFail(e);
     return false;
   }
+  /* An edit made while the documents were read is noted now, with its time, as the pull notes one (cloudPull): the
+     crossing below decides it as this phone's change, which it is, and never takes the documents' copy over it. */
+  trackEdits();
   const meta: Record<string, SyncNote> = {};
   const parts: Record<string, Rec | null> = {};
   const times: Record<string, Record<string, number> | null> = {};

@@ -74,7 +74,7 @@ const DO = {
    Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently deleted, so
    the rules above check it as they check those. */
 const UNDONE = { del: 'restore', restore: 'del', forgood: 'unforgood' };
-const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze']);
+const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst']);
 
 /* One history. o.switched: the account's rows decide from the start (the first phone switches it); o.switchable: a
    phone may switch it during the history (the action 'switch'); o.outside: the caller writes rows of the account itself; o.dirs: the build of each phone; o.tabs: { i: j }, phone i a tab of phone j (one storage and its locks); o.rows: the rows' database (rowsdb.js) or 'missing' or null;
@@ -294,6 +294,15 @@ async function history(o) {
     if (x.op === 'freeze') { P.freeze(); return; }
     /* Two phones at the same moment: while this phone syncs, just before it writes its rows, the other phone does
        x.then and sends it, so the account holds a copy this phone's write is made over unseen. */
+    /* The lifter acts on this phone while one of its own requests is on its way (x.kind, or any; before the account
+       applies it or after, x.when): the change lands between the request and its answer, as a tap made at the gym
+       while the app saves does. Then the phone syncs on. */
+    if (x.op === 'midst') {
+      let once = true;
+      P.hook = async (kind, when) => { if (once && (x.kind === '*' || kind === x.kind) && when === x.when) { once = false; P.hook = null; await run({ ...x.then, p: x.p, inside: true }); } };
+      try { await P.sync(); } finally { P.hook = null; }
+      return;
+    }
     if (x.op === 'squeeze') {
       const Q = phones[x.q % phones.length]; let once = true;
       P.hook = async (kind, when) => { if (once && kind === 'rows-push' && when === 'before') { once = false; await run({ ...x.then, p: x.q }); await Q.flush(); } };
@@ -322,6 +331,7 @@ async function history(o) {
         said(last.id, p, op);
         if (op === 'unforgood') forgood.delete(last.id);
       }
+      if (x.inside) { clock.t += 300; return; }
       clock.t += 1500; await P.tick();
       return;
     }
@@ -354,7 +364,8 @@ async function history(o) {
       }
       if (x.op === 'discard') closed[d0.id] = 'discarded';
     }
-    // The edit is noted and, with signal, sent, as the app does a moment after a save.
+    // The edit is noted and, with signal, sent, as the app does a moment after a save; made inside a request, the phone's own sync does that once the request is answered.
+    if (x.inside) { clock.t += 300; return; }
     clock.t += 1500 + (x.ms || 0); await P.tick();
     switchedNow();
   };
@@ -367,7 +378,7 @@ async function history(o) {
   const script = [];
   if (o.script) for (const x of o.script) await run(x);
   else {
-    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable ? [['switch', 3]] : [])];
+    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable ? [['switch', 3]] : []), ...(o.midst ? [['midst', 8]] : [])];
     const total = W.reduce((s, w) => s + w[1], 0);
     for (let step = 0; step < (o.steps || 60); step++) {
       let r = rnd() * total, op = W[0][0];
@@ -379,19 +390,30 @@ async function history(o) {
       const live = S.sessions.map(s => s.id), bin = S.trash.filter(t => t.kind === 'session' && !t.clash).map(t => t.id);
       // A hot record is picked more often, so the phones change the same one with no signal between them.
       const hot = a => (a.length && rnd() < 0.5 ? a[0] : pick(a));
-      if (op === 'note') { if (!live.length) continue; x.id = hot(live.sort()); x.v = 'n' + ++n; }
-      else if (op === 'move') { if (!live.length) continue; x.id = hot(live.sort()); x.v = pick(DATES); }
-      else if (op === 'del') { if (live.length < 2) continue; x.id = hot(live.sort()); }
-      else if (op === 'restore' || op === 'forgood') { if (!bin.length) continue; x.id = pick(bin); }
-      else if (op === 'add') { x.id = 'x' + ++n; x.v = pick(DATES); }
-      else if (op === 'bw') { x.id = rnd() < 0.5 ? 'w1' : 'w' + ++n; x.v = 60 + (++n % 400) / 10; x.d = pick(DATES); }
-      else if (op === 'cardio') { x.id = 'c1'; x.v = 'c' + ++n; }
-      else if (op === 'set') { x.v = 'u' + ++n; }
-      else if (op === 'start') { if (S.draft) continue; x.id = 'k' + ++n; x.v = pick(DATES.slice(0, 6)); }
-      else if (op === 'tick') { if (!S.draft) continue; x.i = Math.floor(rnd() * 4); }
-      else if (op === 'redate') { if (!S.draft) continue; x.v = pick(DATES.slice(0, 6)); }
-      else if (op === 'finish' || op === 'discard') { if (!S.draft) continue; }
-      else if (op === 'wnote') { if (!S.draft) continue; x.v = 'w' + ++n; }
+      /** The lifter's action `y` made whole from the phone's log as it is now; false where it has nothing to act on. */
+      const fill = y => {
+        const op = y.op;
+        if (op === 'note') { if (!live.length) return false; y.id = hot(live.sort()); y.v = 'n' + ++n; }
+        else if (op === 'move') { if (!live.length) return false; y.id = hot(live.sort()); y.v = pick(DATES); }
+        else if (op === 'del') { if (live.length < 2) return false; y.id = hot(live.sort()); }
+        else if (op === 'restore' || op === 'forgood') { if (!bin.length) return false; y.id = pick(bin); }
+        else if (op === 'add') { y.id = 'x' + ++n; y.v = pick(DATES); }
+        else if (op === 'bw') { y.id = rnd() < 0.5 ? 'w1' : 'w' + ++n; y.v = 60 + (++n % 400) / 10; y.d = pick(DATES); }
+        else if (op === 'cardio') { y.id = 'c1'; y.v = 'c' + ++n; }
+        else if (op === 'set') { y.v = 'u' + ++n; }
+        else if (op === 'start') { if (S.draft) return false; y.id = 'k' + ++n; y.v = pick(DATES.slice(0, 6)); }
+        else if (op === 'tick') { if (!S.draft) return false; y.i = Math.floor(rnd() * 4); }
+        else if (op === 'redate') { if (!S.draft) return false; y.v = pick(DATES.slice(0, 6)); }
+        else if (op === 'finish' || op === 'discard') { if (!S.draft) return false; }
+        else if (op === 'wnote') { if (!S.draft) return false; y.v = 'w' + ++n; }
+        return true;
+      };
+      if (!fill(x)) continue;
+      if (op === 'midst') {
+        const t = { op: pick(['note', 'note', 'move', 'del', 'restore', 'add', 'bw', 'tick', 'tick', 'finish', 'wnote', 'redate', 'start', ...(strict ? ['undo'] : [])]) };
+        if (!fill(t)) continue;
+        x.then = t; x.kind = pick(['*', '*', '*', 'list', 'set', 'rows-pull', 'rows-push']); x.when = pick(['before', 'after']);
+      }
       else if (op === 'race') { x.q = (p + 1 + Math.floor(rnd() * (phones.length - 1))) % phones.length; }
       else if (op === 'wait') { x.ms = pick([2000, 20000, 61000, 90000, 90000, 26 * 3600000]); }
       else if (op === 'drop') { x.kind = pick(['*', 'set', 'list', 'rows-push', 'rows-pull']); x.when = pick(['before', 'after']); }

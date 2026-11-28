@@ -28,7 +28,7 @@ import { storedElsewhere, writeTakenIn } from './save';
 import { editsPending, laterThanSeen, seenAsIs, trackEdits } from './edits';
 import { saveMeta } from './syncnotes';
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
-import { decide } from './rowsrule';
+import { decide, later } from './rowsrule';
 import type { Place, Ver, Verdict } from './rowsrule';
 import type { Kept } from './twoplaces';
 import { firstJoin, madeHere } from './firstjoin';
@@ -90,12 +90,15 @@ const PAGE = 500,
   DRAFT_TRIES = 3,
   LOCK_MS = 10000;
 /** A write sent with no answer yet: its version, where and what it said the record is, so a row read later with it is
-    known as this phone's own, and the change number read before it was sent (`n`): the first whole read from that
-    number on brings the write if it reached the account, so it is kept no longer than that read. */
+    known as this phone's own, and the change number read before it was sent (`n`). A request with no answer may
+    still reach the account at any time, so a write the first whole read from that number on does not bring is
+    superseded (`lost`), never forgotten: the record is sent again as the log holds it, with a version later than
+    this one, so whichever lands last, what the lifter left stands. */
 interface Out extends Ver {
   place: 'log' | 'trash' | 'good';
   s: string;
   n: number;
+  lost?: true;
   copy?: DraftLike | null | undefined;
 }
 /** The small key: whose account and which log, the change number read, the writes with no answer yet, the workout's row as agreed (its version and its copy), the workouts last agreed before they closed (the base a session two phones made of one is joined by), a workout kept on this phone while the account holds another, and whether this phone has crossed from the documents. */
@@ -159,6 +162,7 @@ function nowIn(acct: string, ep: number): Now {
         place,
         s: ansText(o['s']),
         n: ansNum(o['n']),
+        ...(o['lost'] === true ? { lost: true as const } : {}),
         ...('copy' in o ? { copy: draftCopy(o['copy']) } : {})
       };
   }
@@ -316,7 +320,8 @@ function lifterOf(m: Mine | undefined, h: Held | undefined): { lifter: boolean; 
   return { lifter: t > h.t, t };
 }
 /** The version a change of record `m` is sent with, over note `h`. A copy the rule kept over a later one has its own
-    time raised past it as it was kept (`keptOver`), so it is the later here as on the account. */
+    time raised past it as it was kept (`keptOver`), so it is the later here as on the account; a change made after a
+    write of this phone's own is timed after it (laterThanSeen), so it is later than that write too. */
 function versionOf(m: Mine | undefined, h: Held | undefined): Ver {
   const dev = cloud.devId || '';
   const L = lifterOf(m, h);
@@ -325,10 +330,29 @@ function versionOf(m: Mine | undefined, h: Held | undefined): Ver {
   return { t: h.t, dev: h.dev, a: h.a + 1 };
 }
 /** The row that makes the account say what the log says of the record keyed `k`; null when there is nothing to send. */
-function rowOut(k: string, m: Mine | undefined, h: Held | undefined): RowIn | null {
+function rowOut(k: string, m: Mine | undefined, h: Held | undefined, lost: Out | undefined): RowIn | null {
   const made = h ? { over_t: h.t, over_dev: h.dev } : {};
   const dev = cloud.devId || '';
   const cut = k.indexOf('/');
+  if (!m && lost) {
+    /* Nowhere in the log, over a write of its own that may still land: deleted for good, the mark naming the later of
+       that write and the note, so it deletes whichever copy the account ends with. */
+    const v = !h || later(lost, h) ? lost : h;
+    return {
+      kind: k.slice(0, cut),
+      id: k.slice(cut + 1),
+      body: null,
+      t: v.t,
+      dev: v.dev,
+      a: v.a,
+      gone_saw: v.t,
+      gone_saw_dev: v.dev,
+      gone_good: true,
+      gone_t: laterThanSeen(Date.now()),
+      gone_dev: dev,
+      ...made
+    };
+  }
   if (!m) {
     if (!h || placeOf(h) === 'good') return null;
     // Gone from the log and from Recently deleted: deleted for good, the mark naming the copy the account holds.
@@ -350,8 +374,8 @@ function rowOut(k: string, m: Mine | undefined, h: Held | undefined): RowIn | nu
   const body = copyNow(m);
   if (body === null) return null;
   if (m.place === 'log') return { kind: m.kind, id: m.id, body, ...versionOf(m, h), ...made };
-  // In Recently deleted: a copy the account holds keeps its version, and the mark names it.
-  const v = h && h.s === m.s ? { t: h.t, dev: h.dev, a: h.a } : versionOf(m, h);
+  // In Recently deleted: a copy the account holds keeps its version, and the mark names it; over a write that may still land, a later one does.
+  const v = h && h.s === m.s && !lost ? { t: h.t, dev: h.dev, a: h.a } : versionOf(m, h);
   return {
     kind: m.kind,
     id: m.id,
@@ -474,9 +498,10 @@ function rule(m: Mine | undefined, h: Held | undefined, g: Got, W: Now): Verdict
       (!!h && placeOf(h) === theirs && X.t === h.t && X.dev === h.dev) || asNote(theirs, X.s, X.day, X.clash),
     mineBack: putBack(m, h),
     theirsBack: theirs === 'log' && !!h && placeOf(h) !== 'log' && (X.s === h.s || X.s === h.gs),
-    /* Two copies of the session one workout became, Finish on two phones: only while this phone has agreed no copy of
-       the session with the account (no note of it); once it has, each change of it is an edit. */
-    join: !h && mineLive && !!m && m.kind === 'session' && !!baseFor(W, m.id) && !!g.body
+    /* Two copies of the session one workout lately became, both changed (decide joins only then): a set ticked late on
+       the phone behind and an edit of the saved session on the other are joined against the workout as last agreed,
+       so neither is lost; a field both changed goes by the copies' versions (joinSession). */
+    join: mineLive && !!m && m.kind === 'session' && !!baseFor(W, m.id) && !!g.body
   });
 }
 
@@ -499,7 +524,8 @@ const sameDraft = (a: DraftLike | null | undefined, b: DraftLike | null | undefi
   canon(a || null) === canon(b || null);
 /** The table of design 3.6: one workout open on two phones joins set by set; closed stays closed; a workout closed
     and saved elsewhere takes this copy's changes into its session; a workout that follows the other opens; a
-    different workout, neither following the other, is kept on this phone (held). */
+    different workout, neither following the other, is kept on this phone (held), and let go once it is no longer open
+    here. The one place the workout is decided: every path that meets the account's workout comes here. */
 function draftWay(A: DraftLike | null, M: DraftLike | null, T: DraftLike | null, W: Now): DraftWay {
   const way = (d: DraftLike | null, push: boolean, more: Partial<DraftWay> = {}): DraftWay => ({
     draft: d,
@@ -509,6 +535,11 @@ function draftWay(A: DraftLike | null, M: DraftLike | null, T: DraftLike | null,
     lost: null,
     ...more
   });
+  /* A workout this phone kept apart is no longer the one open here (finished, discarded, or another started, whenever
+     the tap came): the account's workout was never this phone's to close. The hold is let go: with none open here the
+     account's opens here, and one opened since meets the account's as a workout new here does. */
+  if (W.held && (!M || M.id !== W.held.id))
+    return M ? draftWay(null, M, T, { ...W, held: null }) : way(T, false, { held: null });
   // This phone's workout was finished elsewhere (a session of its id is in the log): every change this copy holds joins that session, and the account's workout opens here.
   if (M && !M.editingId && state.sessions.some(s => s.id === M.id) && (!T || T.id !== M.id)) {
     const agreed = W.held && W.held.id === M.id ? W.held.copy : A && A.id === M.id ? A : null;
@@ -679,9 +710,16 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     if (editsPending()) trackEdits();
     const from = N.n;
     takeRows(N, W, got.rows, sd);
-    /* A write sent before this read began that it did not bring never reached the account (or another phone's write
-       has replaced it since, which the rule just decided): it is no write of this phone's to wait for any more. */
-    for (const k in W.out) if ((W.out[k]?.n ?? 0) <= from) delete W.out[k];
+    /* A write sent before this read began that it did not bring has not reached the account yet, or another phone's
+       write has replaced it since, which the rule just decided. It may still land, so it is superseded: sent again
+       as the log holds the record now, later than it. The workout's row needs none: a late write of it is refused
+       once the row has moved on (`over_t`). */
+    for (const k in W.out) {
+      const o = W.out[k];
+      if (!o || (o.n ?? 0) > from) continue;
+      if (k === DRAFT_KEY) delete W.out[k];
+      else o.lost = true;
+    }
     N.n = Math.max(N.n, got.top);
     W.n = N.n;
     // Another phone switched the account back to its documents: what was read is taken, nothing more sent here, and this
@@ -725,14 +763,10 @@ function releaseHeld(W: Now, sd: Said): void {
   if (!W.held) return;
   const M = state.draft;
   if (M && M.id === W.held.id) return;
-  W.held = null;
   const T = W.draft ? W.draft.copy : null;
-  if (!T) return;
-  if (M) {
-    goWay(T, T, W, sd);
-    return;
-  }
-  setState(normalize({ ...state, draft: draftCopy(T) }));
+  const was = state;
+  goWay(T, T, W, sd);
+  if (state === was) return;
   if (writeTakenIn()) seenAsIs();
   fx.rerenderKeepScroll();
 }
@@ -783,6 +817,8 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
     // This phone's own write, its answer lost: the note it makes, before anything is decided.
     if (o && o.t === X.t && o.dev === X.dev && o.a === X.a && o.place === placeOf(X) && o.s === X.s) {
       N.rows[g.k] = X;
+      // Landed after it was superseded: the record is still sent as the log holds it now, later than that write.
+      if (o.lost) continue;
       delete W.out[g.k];
       if (g.k === DRAFT_KEY) agree(W, { t: o.t, dev: o.dev, a: o.a }, o.copy ?? null);
       continue;
@@ -805,10 +841,15 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
     if (d.v === 'keep') kept.push([g.k, lifterOf(m, h).t, X.t]);
     N.rows[g.k] = X;
     if (d.v === 'join') {
-      const joined = joinSession(g, baseFor(W, g.id));
+      const stat = { conflicts: 0 };
+      const theirsLater = later({ t: X.t, dev: X.dev, a: X.a }, { t: lifterOf(m, h).t, dev: cloud.devId || '', a: 0 });
+      const joined = joinSession(g, baseFor(W, g.id), theirsLater, stat);
       if (joined) {
         takes.push(joined);
         joins.push(g.k);
+        // A field both changed is an edit made on two phones, said; where this phone's won, Undo goes back to the other's.
+        sd.clashes += stat.conflicts;
+        if (stat.conflicts && !theirsLater && h) lostOf(lost, g.k, h.s, g.body);
       }
       continue;
     }
@@ -836,8 +877,9 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   saveMeta();
   fx.rerenderKeepScroll();
 }
-/** The session two phones made of one workout, joined: every set ticked on either, the agreed workout its base. */
-function joinSession(g: Got, last: DraftLike | null): Taken | null {
+/** The session two phones made of one workout, joined: every set ticked on either, the agreed workout its base, and a
+    field both changed taken from the later copy (`theirsLater`), each such field counted in `stat`. */
+function joinSession(g: Got, last: DraftLike | null, theirsLater: boolean, stat: { conflicts: number }): Taken | null {
   const have = state.sessions.find(s => s.id === g.id);
   if (!have || g.body == null) return null;
   let theirs: unknown;
@@ -851,7 +893,7 @@ function joinSession(g: Got, last: DraftLike | null): Taken | null {
   const T = normalize({ sessions: [theirs] }).sessions[0];
   if (!T) return null;
   const base = last && last.id === g.id ? draftSession(last, true) : null;
-  const joined = mergeSession(base, have, T, false, { conflicts: 0 });
+  const joined = mergeSession(base, have, T, theirsLater, stat);
   return { kind: 'session', id: g.id, place: 'log', data: joined, day: '', clash: false };
 }
 /** The one rule for a record's time once rows are read (`keys`): a record the log holds as its row says takes the
@@ -922,14 +964,17 @@ function rowsToSend(N: Notes, W: Now): RowIn[] {
   const mine = mineNow();
   const keys = new Set<string>(mine.keys());
   for (const k in N.rows) if (MIRRORED.has(k.slice(0, k.indexOf('/')))) keys.add(k);
+  // A write superseded is sent again even where neither the log nor the notes hold its record (one added, then taken back).
+  for (const k in W.out) if (W.out[k]?.lost) keys.add(k);
   const out: RowIn[] = [];
   for (const k of keys) {
     const m = mine.get(k),
       h = N.rows[k];
-    if (inStep(m, h)) continue;
+    const lost = W.out[k]?.lost ? W.out[k] : undefined;
+    if (inStep(m, h) && !lost) continue;
     // The photo goes while this phone holds a change of it to send, or where the account holds none.
-    if (k === PHOTO_KEY && !photoPending() && h) continue;
-    const r = rowOut(k, m, h);
+    if (k === PHOTO_KEY && !photoPending() && h && !lost) continue;
+    const r = rowOut(k, m, h, lost);
     if (r) out.push(r);
   }
   const d = draftOut(N, W);
@@ -941,7 +986,8 @@ function rowsToSend(N: Notes, W: Now): RowIn[] {
 /** The workout's row, when the log's workout differs from the copy agreed and this phone keeps none of its own apart: written over the copy read. */
 function draftOut(N: Notes, W: Now): RowIn | null {
   const M = draftCopy(state.draft);
-  if (W.held && M && W.held.id === M.id) return null;
+  // Kept apart, or a hold the table lets go at the next read (above): the account's workout is not this phone's to write.
+  if (W.held) return null;
   const A = W.draft ? W.draft.copy : null;
   const h = N.rows[DRAFT_KEY];
   if (sameDraft(M, A) && (h || !M)) return null;
