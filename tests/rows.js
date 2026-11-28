@@ -797,6 +797,75 @@ const EDGE = {
     const N = C.rowNotes() || {};
     return [...Object.keys(N.wait || {}).map(k => `C waits on ${k}`), ...(N.chk && N.chk.day ? [] : ['C\'s daily check never ran'])];
   }
+  ,
+  /* A record the account holds deleted for good, brought back on a phone that then signs in for the first time (a
+     backup restored there): the lifter's own, kept beside the account's log and saved to it (REV31-B5). */
+  async 'a first sign-in keeps a record the account deleted for good and saves it'(dir, R) {
+    const r = await history({ dirs: [dir], rows: R, name: acct(), strict: false, switched: true, script: [S6(0, 'check')] });
+    const [A] = r.phones;
+    const s2 = JSON.parse(JSON.stringify(A.state().sessions.find(x => x.id === 's2')));
+    await r.run(S6(0, 'del', { id: 's2' })); await r.run(S6(0, 'forgood', { id: 's2' })); await r.run(S6(0, 'check'));
+    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 779 }).start(St => { St.sessions.push({ ...s2, notes: 'from the backup' }); });
+    C.signIn(r.C); await C.sync();
+    await rounds(r, 3, [A, C]);
+    const row = (await r.C.rows()).find(x => x.kind === 'session' && x.id === 's2');
+    return [...[A, C].flatMap(P => (noteOf(P, 's2') === 'from the backup' ? [] : [`s2 on ${P.name} is ${whereIs(P, 's2')}, not in the log as the backup held it`])), ...(row && row.body ? [] : ['the account holds no copy of s2'])];
+  },
+  // "Sign out" keeping the log, then signed in again, while the rows decide: nothing in the account changes, and a change made after is saved.
+  async '"Sign out" then signed in again while the rows decide changes nothing in the account'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'note', { id: 's1', v: 'typed' }), S6(0, 'check')] });
+    const [A] = r.phones;
+    const kept = async () => JSON.stringify((await r.C.rows()).filter(x => x.kind !== 'device').map(x => [x.kind, x.id, x.body, x.t, x.dev, x.gone_saw, x.gone_good]));
+    const rows = await kept(), from = r.C.calls.length;
+    A.E.cloudStop(true);
+    r.clock.t += 5000; A.signIn(r.C); await A.sync(); await A.sync();
+    const out = (await kept()) !== rows ? ['a row changed at the sign-in'] : [];
+    const sent = pushesOf(r.C, 'A', from).filter(k => !k.startsWith('device/'));
+    if (sent.length) out.push('the phone sent rows at the sign-in: ' + sent.slice(0, 4).join(', '));
+    await r.run(S6(0, 'note', { id: 's2', v: 'typed after signing in again' }));
+    await r.check();
+    return [...out, ...said(r), ...holds(r, 's2', 'log', 'typed after signing in again'), ...holds(r, 's1', 'log', 'typed')];
+  },
+  /* Recently deleted keeps 20 entries: once the rows decide, the one that falls out on one phone falls out on every
+     phone and leaves the account for good, so a new phone shows the same 20 (REV31-S5). */
+  async 'Recently deleted\'s limit is the same on every phone and in the account'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switched: true, script: [S6(0, 'check')] });
+    const [A] = r.phones;
+    for (let i = 0; i < 21; i++) await r.run(S6(0, 'add', { id: 'z' + String(i).padStart(2, '0'), v: '2026-10-' + String(1 + i).padStart(2, '0') }));
+    await r.run(S6(0, 'check'));
+    for (let i = 0; i < 21; i++) { r.clock.t += 60000; await r.run(S6(0, 'del', { id: 'z' + String(i).padStart(2, '0') })); }
+    await rounds(r, 3);
+    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 780 }).start(); C.signIn(r.C); await C.sync();
+    await rounds(r, 2, [...r.phones, C]);
+    const lists = [...r.phones, C].map(P => [P.name, P.state().trash.map(t => t.id).filter(id => id.startsWith('z')).sort().join(',')]);
+    const out = lists.filter(([, l]) => l !== lists[0][1]).map(([n, l]) => `Recently deleted on ${n} (${l.split(',').length}) differs from ${lists[0][0]}'s (${lists[0][1].split(',').length})`);
+    if (lists[0][1].split(',').length > 20) out.push(`Recently deleted holds ${lists[0][1].split(',').length} entries`);
+    const kept = (await r.C.rows()).filter(x => x.kind === 'session' && x.id.startsWith('z') && x.body != null).length;
+    if (kept > 20) out.push(`the account holds ${kept} copies of deleted sessions`);
+    return out;
+  }
+  ,
+  /* One session's note typed on two phones, neither having seen the other's: the later edit is kept on both and the
+     clash is said, whichever phone syncs first (REV31-S4). */
+  async 'a clash is said whichever phone syncs first'(dir, R) {
+    const out = [];
+    for (const laterFirst of [false, true]) {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switched: true, script: [S6(0, 'check')] });
+      const [A, B] = r.phones;
+      A.off = true; B.off = true;
+      await r.run(S6(1, 'note', { id: 's1', v: 'typed on B, earlier' }));
+      r.clock.t += 60000;
+      await r.run(S6(0, 'note', { id: 's1', v: 'typed on A, later' }));
+      const [P, Q] = laterFirst ? [A, B] : [B, A];
+      P.off = false; r.clock.t += 5000; await P.tick(); await P.sync();
+      Q.off = false; r.clock.t += 5000; await Q.tick(); await Q.sync();
+      await rounds(r);
+      const tag = `${P.name} synced first: `;
+      out.push(...holds(r, 's1', 'log', 'typed on A, later').map(x => tag + x));
+      if (!toldOf(r, /edited on two devices/).length) out.push(tag + 'no phone said the clash');
+    }
+    return out;
+  }
 };
 const HERE = process.env.ROWS_SRC || ROOT;
 
@@ -1001,6 +1070,9 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['the app\'s own write read as an edit', `  if (h && placeOf(h) === theirs && X.t === h.t && X.dev === h.dev) return { v: 'keep', clash: false };\n`, ``, ['a machine name the app kept is no one\'s edit']],
       ['two copies of a session joined after one was agreed', `  if (!h && mineLive && theirsLive && m.kind === 'session' && baseFor(W, m.id) && g.body)`, `  if (mineLive && theirsLive && m.kind === 'session' && baseFor(W, m.id) && g.body)`, ['the later edit of a session lately a workout is kept, and said']],
       ['the row of the lists\' order waited on by the first phase', [[`      if (MIRRORED.has(X['kind']) && k !== ORDER_ROW) N.wait[k] ??= Date.now();`, `      if (MIRRORED.has(X['kind'])) N.wait[k] ??= Date.now();`], [`    if (o && placeOf(o) !== 'good')\n      rows.push({`, `    if (false)\n      rows.push({`]], null, ['a phone that reads the account afresh after Switch back runs its daily check']]
+      ['a first sign-in\'s join sent with no time of its own', `  stampAll();\n`, ``, ['a first sign-in keeps a record the account deleted for good and saves it']],
+      ['nothing deleted for good sent once the rows decide', `    if (!h || placeOf(h) === 'good') return null;\n    // Gone from the log and from Recently deleted:`, `    if (true) return null;\n    // Gone from the log and from Recently deleted:`, ['Recently deleted\'s limit is the same on every phone and in the account']],
+      ['a clash the rule finds left unsaid', `    if (d.clash) sd.clashes++;\n`, ``, ['a clash is said whichever phone syncs first']]
     ];
     if (!process.env.ROWS_CASE)
       for (const [name, from, to, which] of BROKEN_EDGE) {
