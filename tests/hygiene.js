@@ -476,6 +476,23 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       }
       ok(mods.includes('machines') && bad.length === 0, 'a machine\'s name and the mark of one the app kept are written only in machines.ts', bad);
     }
+    /* Which copy of a record stands, wherever two copies meet once the rows decide, is decided only by rowsrule.ts:
+       no other module makes a verdict (an object giving `v` as same, take, keep or join), so no path keeps a copy of
+       the rule that could drift from it. Read from the syntax tree. */
+    {
+      const VERDICTS = new Set(['same', 'take', 'keep', 'join']);
+      const bad = [];
+      for (const m of mods.filter(x => x !== 'rowsrule')) {
+        const txt = fs.readFileSync(path.join(APP, m + '.ts'), 'utf8');
+        const sf = ts.createSourceFile(m, txt, ts.ScriptTarget.Latest, true);
+        (function walk(n) {
+          if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.parent) && n.name && n.name.getText(sf) === 'v' && ts.isStringLiteralLike(n.initializer) && VERDICTS.has(n.initializer.text))
+            bad.push(`${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.parent.getText(sf).slice(0, 60)}`);
+          ts.forEachChild(n, walk);
+        })(sf);
+      }
+      ok(mods.includes('rowsrule') && bad.length === 0, 'which copy of a record stands is decided only in rowsrule.ts', bad);
+    }
   }
   // The checker is never switched off: no @ts-nocheck or @ts-ignore, and an
   // expected error only where listed with its reason (the second r51 review

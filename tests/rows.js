@@ -867,6 +867,95 @@ const EDGE = {
     return out;
   }
 };
+/* ---------- the one rule, wherever two copies of a record meet ---------- */
+/* The ways two copies of a record meet once the rows decide (rowsrule.ts decides them all): B is the phone whose
+   path decides, A the other side. `before` is agreed everywhere first. Then each step is made in turn, a minute
+   apart: A's reach the account at once (on the rows, or once switched back on the documents), B's are made with no
+   signal. Then B syncs and every phone catches up. The look at the switch meets only a change the documents made
+   and the rows did not, so its case is the edge above. */
+const MEET_PATHS = {
+  async 'a row read in on the rows'(dir, R, before, steps) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switched: true, script: [...before, S6(0, 'check')] });
+    return [r, r.phones[0], r.phones[1]];
+  },
+  async 'a phone crossing from its documents'(dir, R, before) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switchable: true, script: [...before, S6(0, 'check')] });
+    const [A, B] = r.phones;
+    B.off = true;
+    if (!(await A.E.switchNow())) return 'the account did not switch';
+    await A.sync();
+    return [r, A, B];
+  },
+  // After Switch back the other phone's log still reaches the rows too, so the phone behind reads it there first.
+  async 'a phone crossing back, the other\'s change on the rows too'(dir, R, before) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switched: true, script: [...before, S6(0, 'check')] });
+    const [A, B] = r.phones;
+    B.off = true;
+    const back = await A.E.switchBack();
+    if (back !== 'done') return 'Switch back answered ' + back;
+    await A.E.cq(A.E.cloudPull); await A.settle();
+    return [r, A, B];
+  },
+  // The other phone's change reached the documents and not the rows (its rows' writes got no answer): the crossing back decides.
+  async 'a phone crossing back, the other\'s change on the documents alone'(dir, R, before) {
+    const got = await MEET_PATHS['a phone crossing back, the other\'s change on the rows too'](dir, R, before);
+    if (typeof got !== 'string') got[1].drop = { kind: 'rows-push', when: 'before', n: 99 };
+    return got;
+  }
+};
+const saidTwo = r => (toldOf(r, /edited on two devices/).length ? [] : ['no phone said the two edits']);
+/** Each behaviour of the one rule, by the steps that stage it and what every phone then holds. */
+const MEET_WAYS = {
+  'a change made on one side only stands': {
+    variants: [
+      { steps: [[1, 'del', { id: 's1' }]], want: r => holds(r, 's1', 'trash') },
+      { steps: [[1, 'note', { id: 's1', v: 'typed on B' }]], want: r => holds(r, 's1', 'log', 'typed on B') }
+    ]
+  },
+  'an edit beats a delete made on the other side': {
+    variants: [
+      { steps: [[0, 'note', { id: 's1', v: 'the edit' }], [1, 'del', { id: 's1' }]], want: r => holds(r, 's1', 'log', 'the edit') },
+      { steps: [[1, 'note', { id: 's1', v: 'the edit' }], [0, 'del', { id: 's1' }]], want: r => holds(r, 's1', 'log', 'the edit') }
+    ]
+  },
+  'the later of two edits stands, and is said': {
+    variants: [
+      { steps: [[0, 'note', { id: 's1', v: 'typed on A, earlier' }], [1, 'note', { id: 's1', v: 'typed on B, later' }]], want: r => [...holds(r, 's1', 'log', 'typed on B, later'), ...saidTwo(r)] },
+      { steps: [[1, 'note', { id: 's1', v: 'typed on B, earlier' }], [0, 'note', { id: 's1', v: 'typed on A, later' }]], want: r => [...holds(r, 's1', 'log', 'typed on A, later'), ...saidTwo(r)] }
+    ]
+  },
+  // A session in Recently deleted on both, put back on both, and edited on one: the edit stands, whichever was put back later.
+  'a copy only put back never beats an edit': {
+    before: [S6(0, 'del', { id: 's1' })],
+    variants: [
+      { steps: [[0, 'restore', { id: 's1' }], [0, 'note', { id: 's1', v: 'edited on A' }], [1, 'restore', { id: 's1' }]], want: r => holds(r, 's1', 'log', 'edited on A') },
+      { steps: [[1, 'restore', { id: 's1' }], [1, 'note', { id: 's1', v: 'edited on B' }], [0, 'restore', { id: 's1' }]], want: r => holds(r, 's1', 'log', 'edited on B') }
+    ]
+  }
+};
+/** Every behaviour of MEET_WAYS on every path of MEET_PATHS, as cases by name ("path: behaviour"). */
+const MEETS = {};
+for (const [path, open] of Object.entries(MEET_PATHS))
+  for (const [way, W] of Object.entries(MEET_WAYS))
+    MEETS[`${path}: ${way}`] = async (dir, R) => {
+      const out = [];
+      for (const [i, v] of W.variants.entries()) {
+        const got = await open(dir, R, W.before || []);
+        if (typeof got === 'string') { out.push(got); continue; }
+        const [r, A, B] = got;
+        B.off = true;
+        for (const [p, op, more] of v.steps) {
+          await r.run(S6(p, op, more));
+          if (p === 0) await rounds(r, 3, [A]);
+          r.clock.t += 60000;
+        }
+        B.off = false; r.clock.t += 5000; await B.tick(); await B.sync();
+        await rounds(r);
+        const errs = r.phones.flatMap(P => P.errors().filter(e => !/offline|unavailable|no answer|raced|Another device|^sync-kept|docs_frozen/.test(e)).map(e => `${P.name}: ${e}`));
+        out.push(...[...v.want(r), ...errs].map(x => `variant ${i + 1}: ${x}`));
+      }
+      return out;
+    };
 const HERE = process.env.ROWS_SRC || ROOT;
 
 (async () => {
@@ -1046,30 +1135,31 @@ const HERE = process.env.ROWS_SRC || ROOT;
   let lockCase;
   if (part('decide')) {
     /* ---------- 6. the rows decide ---------- */
-    if (!process.env.ROWS_SRC) for (const name of Object.keys(DECIDE)) { const out = await decideCases(ROOT, R, [name]); ok(out.length === 0, `the rows decide: ${name}`, out.slice(0, 3)); }
+    for (const name of Object.keys(DECIDE)) { if (process.env.ROWS_CASE && !name.includes(process.env.ROWS_CASE)) continue; const out = await decideCases(HERE, R, [name]); ok(out.length === 0, `the rows decide: ${name}`, out.slice(0, 3)); }
     for (const [name, f] of Object.entries(EDGE)) { if (process.env.ROWS_CASE && !name.includes(process.env.ROWS_CASE)) continue; const out = await f(HERE, R).catch(e => ['crashed: ' + String((e && e.stack) || e).slice(0, 300)]); ok(out.length === 0, `the rows decide: ${name}`, out.slice(0, 4)); }
+    for (const [name, f] of Object.entries(MEETS)) { if (process.env.ROWS_CASE && !name.includes(process.env.ROWS_CASE)) continue; const out = await f(HERE, R).catch(e => ['crashed: ' + String((e && e.stack) || e).slice(0, 300)]); ok(out.length === 0, `the one rule where copies meet, ${name}`, out.slice(0, 4)); }
     if (process.env.ROWS_SRC) { console.log(fails.length ? `${fails.length} failed on ${HERE}` : 'ALL PASS'); process.exit(fails.length ? 1 : 0); }
     /* A copy of the rows' modules with one rule of the edges broken fails its case. */
     const BROKEN_EDGE = [
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = docSides(d.id, D);\n`, `    const sides = docSides(d.id, D);\n    copy.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],
-      ['the documents taken as agreed at a crossing back, the log kept as it was', `  let next = withTaken(assemble(parts), ch.takes, ch.order);`, `  let next = withTaken(state, ch.takes, ch.order);`, ['a session saved to the documents after Switch back stays, its row not yet written']],
+      ['the documents taken as agreed at a crossing back, the log kept as it was', `  return { log: withTaken(D, takes, order), clashes, agreed: W.draft ? W.draft.copy : null };`, `  return { log: withTaken(state, takes, order), clashes, agreed: W.draft ? W.draft.copy : null };`, ['a session saved to the documents after Switch back stays, its row not yet written']],
       ['the photo left out of Switch back\'s write', `  if (pd || url !== null) {`, `  if (false) {`, ['the profile photo stays after Switch back']],
       ['a first sign-in that counts only sessions as the lifter\'s', `  if (!madeHere(state)) {\n    setState(normalize({ ...theirs, draft: draftCopy(T) }));`, `  if (!state.sessions.length) {\n    setState(normalize({ ...theirs, draft: draftCopy(T) }));`, ['a first sign-in keeps a routine and a lift built on the phone']],
       ['demo data joined at a first sign-in', `  const mine = normalize({ ...state, draft: null });\n  stripDemo(mine); // demo data never goes into an account\n`, `  const mine = normalize({ ...state, draft: null });\n`, ['a first sign-in puts no demo data into the account']],
       ['the next workout sent over the account\'s once a held one closes', `  if (M) {\n    goWay(T, T, W, sd);\n    return;\n  }`, `  if (M) return;`, ['a workout kept on its own phone, then the next one, never takes the other phone\'s']],
       ['Switch back\'s layout made with this phone\'s own id for the rows', `    const made = typeof L['made'] === 'string' ? L['made'] : N.made;`, `    const made = N.made;`, ['Switch back from a phone that signed in after the switch holds']],
       ['hold read only from this visit\'s answers, and not at the switch', [[`  // Switched back since (\`hold\`, read in the answer just taken): never switched again by this build.\n  if (rowsHeld()) return false;\n`, ``], [`      ...(held ? { hold: true } : {})\n`, ``]], null, ['Switch back holds when a later visit\'s first read of the layout has no answer']],
-      ['a crossing that gives every record the row\'s time', `      .filter(g => MIRRORED.has(g.kind) && inStep(mine.get(g.k), N.rows[g.k]))`, `      .filter(g => MIRRORED.has(g.kind))`, ['a later edit made before a phone crossed beats an earlier one', 'an edit kept against Delete for good reaches the account once']],
-      ['a copy in Recently deleted read as live at a crossing', [[`    const cLive = !!c && c.place === 'log',\n      rLive = r.place === 'log';`, `    const cLive = !!c && c.place !== 'good',\n      rLive = r.place !== 'good';`]], null, ['an edit made elsewhere beats a delete made before a phone crossed']],
+      ['a crossing that gives every record the row\'s time', `!MIRRORED.has(m.kind) || !inStep(m, h)) continue;`, `!MIRRORED.has(m.kind)) continue;`, ['a later edit made before a phone crossed beats an earlier one', 'an edit kept against Delete for good reaches the account once']],
+      ['a copy in Recently deleted read as live at a crossing', `  const mineLive = x.mine === 'log',\n    theirsLive = x.theirs === 'log';`, `  const mineLive = x.mine !== 'good',\n    theirsLive = x.theirs !== 'good';`, ['an edit made elsewhere beats a delete made before a phone crossed']],
       ['a write\'s answer that holds another copy only noted', `    if (g.X['took'] !== true || g.body !== undefined) {`, `    if (g.X['took'] !== true) {`, ['a delete written over an edit it had not seen keeps the edit']],
       ['a losing workout copy kept whatever it changed', [[`    const k = changedSince(d.join.copy, d.join.agreed) ? joinClosed(d.join.copy, d.join.agreed) : null;`, `    const k = joinClosed(d.join.copy, d.join.agreed);`], [`  if (d.lost && changedSince(d.lost.copy, d.lost.agreed))`, `  if (d.lost)`]], null, ['a discarded workout never comes back as a session']],
       ['Undo not told of a copy the rule replaced', `    if (d.v === 'keep' && d.clash && h) lostOf(lost, g.k, h.s, g.body);\n`, ``, ['Undo after a clash goes back to the other phone\'s copy']],
       ['a write with no answer waited for for good', `    for (const k in W.out) if ((W.out[k]?.n ?? 0) <= from) delete W.out[k];\n`, ``, ['a write with no answer, then taken back, leaves nothing unsent']],
       ['a copy taken whole, the names the app kept dropped', `      if (i >= 0) L[i] = keptOn(data, L[i]);`, `      if (i >= 0) L[i] = data;`, ['a machine name the app kept is no one\'s edit']],
-      ['the app\'s own write read as an edit', `  if (h && placeOf(h) === theirs && X.t === h.t && X.dev === h.dev) return { v: 'keep', clash: false };\n`, ``, ['a machine name the app kept is no one\'s edit']],
-      ['two copies of a session joined after one was agreed', `  if (!h && mineLive && theirsLive && m.kind === 'session' && baseFor(W, m.id) && g.body)`, `  if (mineLive && theirsLive && m.kind === 'session' && baseFor(W, m.id) && g.body)`, ['the later edit of a session lately a workout is kept, and said']],
-      ['the row of the lists\' order waited on by the first phase', [[`      if (MIRRORED.has(X['kind']) && k !== ORDER_ROW) N.wait[k] ??= Date.now();`, `      if (MIRRORED.has(X['kind'])) N.wait[k] ??= Date.now();`], [`    if (o && placeOf(o) !== 'good')\n      rows.push({`, `    if (false)\n      rows.push({`]], null, ['a phone that reads the account afresh after Switch back runs its daily check']]
+      ['the app\'s own write read as an edit', `(!!h && placeOf(h) === theirs && X.t === h.t && X.dev === h.dev) || asNote`, `asNote`, ['a machine name the app kept is no one\'s edit']],
+      ['two copies of a session joined after one was agreed', `    join: !h && mineLive && !!m && m.kind === 'session'`, `    join: mineLive && !!m && m.kind === 'session'`, ['the later edit of a session lately a workout is kept, and said']],
+      ['the row of the lists\' order waited on by the first phase', [[`      if (MIRRORED.has(X['kind']) && k !== ORDER_ROW) N.wait[k] ??= Date.now();`, `      if (MIRRORED.has(X['kind'])) N.wait[k] ??= Date.now();`], [`    if (o && placeOf(o) !== 'good')\n      rows.push({`, `    if (false)\n      rows.push({`]], null, ['a phone that reads the account afresh after Switch back runs its daily check']],
       ['a first sign-in\'s join sent with no time of its own', `  stampAll();\n`, ``, ['a first sign-in keeps a record the account deleted for good and saves it']],
       ['nothing deleted for good sent once the rows decide', `    if (!h || placeOf(h) === 'good') return null;\n    // Gone from the log and from Recently deleted:`, `    if (true) return null;\n    // Gone from the log and from Recently deleted:`, ['Recently deleted\'s limit is the same on every phone and in the account']],
       ['a clash the rule finds left unsaid', `    if (d.clash) sd.clashes++;\n`, ``, ['a clash is said whichever phone syncs first']]
@@ -1080,6 +1170,31 @@ const HERE = process.env.ROWS_SRC || ROOT;
         const dir = brokenCopy(name, from, to);
         try { for (const c of which) out.push(...(await EDGE[c](dir, R))); } catch (e) { out = ['crashed: ' + String((e && e.message) || e).slice(0, 120)]; }
         ok(out.length > 0, `the edges fail on the rows' modules with one rule broken: ${name}`, 'nothing failed');
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    /* The one rule broken once, in rowsrule.ts alone: what it decides then fails on every path where two copies meet,
+       together, so no path keeps a copy of the rule. On the rows a row is read in only once it changed, so a change on
+       one side alone is decided there where the account's row moved by the app's own writes. */
+    const ON_ALL = way => Object.fromEntries(Object.keys(MEET_PATHS).map(p => [p, [`${p}: ${way}`]]));
+    const BROKEN_RULE = [
+      ['the other side\'s copy read as changed where it is the one agreed', `  if (x.theirsAsAgreed) return KEEP;\n`, ``, { ...ON_ALL('a change made on one side only stands'), 'a row read in on the rows': ['a machine name the app kept is no one\'s edit'], 'the look at the switch': ['what a phone still on the documents moved or deleted just before the switch crosses once'] }],
+      ['a delete beats an edit', `  if (mineLive !== theirsLive) return mineLive ? KEEP : TAKE;`, `  if (mineLive !== theirsLive) return mineLive ? TAKE : KEEP;`, ON_ALL('an edit beats a delete made on the other side')],
+      ['the earlier of two edits stands', `  return later(x.theirsVer, x.mineVer) ? { v: 'take', clash: true } : { v: 'keep', clash: true };`, `  return later(x.mineVer, x.theirsVer) ? { v: 'take', clash: true } : { v: 'keep', clash: true };`, ON_ALL('the later of two edits stands, and is said')],
+      ['two edits left unsaid', `  return later(x.theirsVer, x.mineVer) ? { v: 'take', clash: true } : { v: 'keep', clash: true };`, `  return later(x.theirsVer, x.mineVer) ? { v: 'take', clash: false } : { v: 'keep', clash: false };`, ON_ALL('the later of two edits stands, and is said')],
+      ['a copy only put back read as an edit', `  if (x.mineBack && theirsLive && !x.theirsBack) return TAKE;\n  if (x.theirsBack && mineLive && !x.mineBack) return KEEP;\n`, ``, ON_ALL('a copy only put back never beats an edit')]
+    ];
+    const CASES_ALL = { ...EDGE, ...MEETS };
+    const appText = new Map(fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(f => /\.ts$/.test(f)).map(f => [f, fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8')]));
+    if (!process.env.ROWS_CASE)
+      for (const [name, from, to, paths] of BROKEN_RULE) {
+        const holds = [...appText].filter(([, t]) => t.includes(from)).map(([f]) => f);
+        ok(holds.length === 1 && holds[0] === 'rowsrule.ts', `the rule broken is held in rowsrule.ts alone: ${name}`, holds);
+        const dir = brokenCopy(name, from, to);
+        for (const [p, cases] of Object.entries(paths)) {
+          let out = [];
+          try { for (const c of cases) out.push(...(await CASES_ALL[c](dir, R))); } catch (e) { out = ['crashed: ' + String((e && e.message) || e).slice(0, 120)]; }
+          ok(out.length > 0, `the one rule broken once fails on every path: ${name}, on ${p}`, 'nothing failed');
+        }
         fs.rmSync(dir, { recursive: true, force: true });
       }
     {
@@ -1230,10 +1345,10 @@ const HERE = process.env.ROWS_SRC || ROOT;
     /* A copy of the rows' sync with one rule broken fails a case. */
     const BROKEN_DECIDE = [
       ['a write whose answer was lost read as another phone\'s', `if (o && o.t === X.t && o.dev === X.dev && o.a === X.a && o.place === placeOf(X) && o.s === X.s) {`, `if (false && o) {`, ['a write whose answer was lost is this phone\'s own']],
-      ['two copies of one workout\'s session decided by the later edit', `if (!h && mineLive && theirsLive && m.kind === 'session' && baseFor(W, m.id) && g.body)`, `if (false && mineLive)`, ['one workout finished on two phones keeps every set', 'the saved session edited while the other phone ticks']],
+      ['two copies of one workout\'s session decided by the later edit', `    join: !h && mineLive && !!m && m.kind === 'session' && !!baseFor(W, m.id) && !!g.body\n`, `    join: false\n`, ['one workout finished on two phones keeps every set', 'the saved session edited while the other phone ticks']],
       ['a different workout swapped into the account', `return way(M, false, { held: { id: M.id, copy: A && A.id === M.id ? A : null } });`, `return way(T, false, { held: null });`, ['two different workouts each stay on their own phone']],
       ['the join of a workout closed elsewhere kept to its ticked sets', `const kept = have ? draftSession(lost, true) : draftSession(lost),`, `const kept = draftSession(lost),`, ['a date or a note changed on the phone behind joins the session']],
-      ['a copy only put back taken as an edit', `if (putBack(m, h) && theirsLive && !theirsBack) return { v: 'take', clash: false };`, ``, ['a put-back that meets an edit it had not seen keeps the edit', 'a copy only put back never beats an edit made elsewhere']],
+      ['a copy only put back taken as an edit', `  if (x.mineBack && theirsLive && !x.theirsBack) return TAKE;\n`, ``, ['a put-back that meets an edit it had not seen keeps the edit', 'a copy only put back never beats an edit made elsewhere']],
       ['a put-back kept where the answer says it replaced an edit', `if (putBack(mine.get(g.k), was)) {`, `if (false) {`, ['a put-back written over an edit it had not seen gives the edit back']],
       ['a held workout let go while still open', [[`  if (M && M.id === W.held.id) return;`, `  if (false) return;`], [`  if (M) {\n    goWay(T, T, W, sd);\n    return;\n  }`, `  if (M) return;`]], null, ['two different workouts each stay on their own phone']],
       ['a workout this phone finished elsewhere not joined when the account opened another', `  if (M && !M.editingId && state.sessions.some(s => s.id === M.id) && (!T || T.id !== M.id)) {`, `  if (false && M) {`, ['a workout finished elsewhere joins its session whatever opens next']]
@@ -1519,7 +1634,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['Switch back without made', `      made,\n      decides: 'docs',`, `      made: null,\n      decides: 'docs',`, ['after Switch back a phone on 2.78.2 syncs again and keeps the layout']],
       ['Switch back without hold', `      at: top,\n      hold: true\n`, `      at: top\n`, ['switched back from one phone, the other crosses back with what it typed']],
       ['Switch back at level 2', `      level: BACK_LEVEL,`, `      level: 2,`, ['after Switch back a phone on 2.78.2 syncs again and keeps the layout']],
-      ['the other phone not crossing back', `  if (!(await S.crossBack(backChanges(N, W)))) return;\n`, ``, ['switched back from one phone, the other crosses back with what it typed']]
+      ['the other phone not crossing back', `  if (!(await S.crossBack())) return;\n`, ``, ['switched back from one phone, the other crosses back with what it typed']]
     ];
     for (const [name, from, to, which] of BROKEN_BACK) {
       let out = [];

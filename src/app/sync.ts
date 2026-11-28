@@ -48,9 +48,7 @@ import { photoHeld, photoNote, photoOf, photoPending, photoSent, photoTake } fro
 import { ROWS_UPDATE, rowsRemoved, rowsSoon, rowsStart } from './rows';
 import { errlogFlush } from './errlog';
 import { rowsAsked, rowsBlocked, rowsDecideHere, rowsForget, rowsGate } from './rowsnotes';
-import { crossBackNow, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
-import type { BackChanges } from './rowsync';
-import { withTaken } from './rowsapply';
+import { backLog, crossBackNow, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
 import { rowsLogKeys } from './rowslog';
 import { acct, cloud, fx, setState, state, ui } from './store';
 import type { Base, CloudDb, CloudDbIn, CloudDoc, CloudRef, CloudSeen, CloudStatus, State, SyncNote } from './store';
@@ -1142,12 +1140,13 @@ async function writeBack(): Promise<boolean> {
   return true;
 }
 /* Another phone switched the account back to its documents: they now hold that phone's log, which was the rows', and
-   whatever a phone on the documents saved to them since. They become this phone's log and its agreed copies, with this
-   phone's own changes not yet in the rows laid over them (the rows' sync gives them), each keeping its time while the
-   rest take the documents' times; so the next send writes those changes alone. The workout is joined by the documents'
-   own merge, the workout last agreed on the rows its base. */
+   whatever a phone on the documents saved to them since. They become this phone's log and its agreed copies, each of
+   this phone's own changes not yet in the rows decided against the documents' copy by the one rule (`backLog`, the
+   rows' sync): a change kept keeps its time while the rest take the documents' times, so the next send writes those
+   changes alone, and an edit both sides made is said. The workout is joined by the documents' own merge, the workout
+   last agreed on the rows its base. */
 /** Crosses back (above), then pulls and sends: true once the documents are read and taken. */
-async function crossBack(ch: BackChanges): Promise<boolean> {
+async function crossBack(): Promise<boolean> {
   const db = cloud.db;
   if (!db || !cloud.uid) return false;
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
@@ -1161,6 +1160,8 @@ async function crossBack(ch: BackChanges): Promise<boolean> {
   const meta: Record<string, SyncNote> = {};
   const parts: Record<string, Rec | null> = {};
   const times: Record<string, Record<string, number> | null> = {};
+  const at: Record<string, number> = {};
+  const writer: Record<string, string> = {};
   for (const d of snap.docs) {
     const b = d.exists && isChunkId(d.id) ? rec(d.data()) : null;
     if (!b || typeof b.json !== 'string') continue;
@@ -1174,15 +1175,22 @@ async function crossBack(ch: BackChanges): Promise<boolean> {
     }
     parts[d.id] = data;
     times[d.id] = timesIn(b.rt);
+    at[d.id] = Number(b.et) || Number(b.at) || 0;
+    writer[d.id] = String(b.w || '').split('.')[0] || 'docs';
     meta[d.id] = { h: hashStr(b.json), at: Number(b.at) || 0, b: baseOf(d.id, data) };
   }
   const before = chunksOf(state);
   const draftWas = state.draft;
-  let next = withTaken(assemble(parts), ch.takes, ch.order);
-  if (canon(draftWas ?? null) !== canon(ch.agreed ?? null)) {
+  const back = backLog(
+    assemble(parts),
+    (doc, rk) => times[doc]?.[rk] || at[doc] || 0,
+    doc => writer[doc] || 'docs'
+  );
+  let next = back.log;
+  if (canon(draftWas ?? null) !== canon(back.agreed ?? null)) {
     next = normalize({ ...next, draft: draftWas });
     const D = meta['draft'];
-    meta['draft'] = { h: '', at: D ? D.at : 0, b: baseOf('draft', { draft: ch.agreed }) };
+    meta['draft'] = { h: '', at: D ? D.at : 0, b: baseOf('draft', { draft: back.agreed }) };
   }
   const after = chunksOf(next);
   for (const id of new Set([...Object.keys(before), ...Object.keys(parts), ...Object.keys(after)]))
@@ -1193,6 +1201,7 @@ async function crossBack(ch: BackChanges): Promise<boolean> {
   writers = writersOf(snap.docs);
   saveMeta();
   if (writeTakenIn()) seenAsIs();
+  if (back.clashes) conflictNote({ conflicts: back.clashes });
   fx.rerenderKeepScroll();
   cq(cloudPull);
   return true;

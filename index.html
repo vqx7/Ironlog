@@ -12987,6 +12987,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
   }
 
+  // src/app/rowsrule.ts
+  var later = (a2, b2) => a2.t > b2.t || a2.t === b2.t && (a2.dev > b2.dev || a2.dev === b2.dev && a2.a > b2.a);
+  var SAME = { v: "same", clash: false };
+  var TAKE = { v: "take", clash: false };
+  var KEEP = { v: "keep", clash: false };
+  function decide2(x2) {
+    if (x2.same) return SAME;
+    if (x2.mineAsAgreed) return TAKE;
+    if (x2.theirsAsAgreed) return KEEP;
+    const mineLive = x2.mine === "log", theirsLive = x2.theirs === "log";
+    if (x2.join && mineLive && theirsLive) return { v: "join", clash: false };
+    if (x2.mineBack && theirsLive && !x2.theirsBack) return TAKE;
+    if (x2.theirsBack && mineLive && !x2.mineBack) return KEEP;
+    if (mineLive !== theirsLive) return mineLive ? KEEP : TAKE;
+    if (!mineLive) {
+      if (x2.mine === "trash" !== (x2.theirs === "trash")) return x2.mine === "trash" ? KEEP : TAKE;
+      return later(x2.theirsVer, x2.mineVer) ? TAKE : KEEP;
+    }
+    return later(x2.theirsVer, x2.mineVer) ? { v: "take", clash: true } : { v: "keep", clash: true };
+  }
+
   // src/app/firstjoin.ts
   function firstUnnamed(ss, other) {
     const there = new Set(other.map((q) => q.id)), lifts = new Set(other.flatMap((q) => q.ex.map((b2) => b2.exId)));
@@ -13381,16 +13402,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (putBack(m3, h3)) return { lifter: true, t: Math.max(t4, h3.t + 1) };
     return { lifter: t4 > h3.t, t: t4 };
   }
-  var later = (a2, b2) => a2.t > b2.t || a2.t === b2.t && (a2.dev > b2.dev || a2.dev === b2.dev && a2.a > b2.a);
-  function versionOf2(m3, h3, over) {
+  function versionOf2(m3, h3) {
     const dev = cloud.devId || "";
     const L2 = lifterOf(m3, h3);
-    if (over) return { t: Math.max(L2.t, over.t + 1), dev, a: 0 };
     if (!h3) return { t: L2.t, dev, a: 0 };
     if (L2.lifter && L2.t > h3.t) return { t: L2.t, dev, a: 0 };
     return { t: h3.t, dev: h3.dev, a: h3.a + 1 };
   }
-  function rowOut(k2, m3, h3, over) {
+  function rowOut(k2, m3, h3) {
     const made = h3 ? { over_t: h3.t, over_dev: h3.dev } : {};
     const dev = cloud.devId || "";
     const cut2 = k2.indexOf("/");
@@ -13413,8 +13432,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const body = copyNow(m3);
     if (body === null) return null;
-    if (m3.place === "log") return { kind: m3.kind, id: m3.id, body, ...versionOf2(m3, h3, over), ...made };
-    const v3 = h3 && h3.s === m3.s && !over ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3, over);
+    if (m3.place === "log") return { kind: m3.kind, id: m3.id, body, ...versionOf2(m3, h3), ...made };
+    const v3 = h3 && h3.s === m3.s ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3);
     return {
       kind: m3.kind,
       id: m3.id,
@@ -13486,24 +13505,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function rule(m3, h3, g2, W2) {
     const X = heldAfter(g2.X, h3);
     const theirs = placeOf2(X);
-    const same = !m3 && theirs === "good" || !!m3 && m3.place === theirs && m3.s === X.s && (m3.place === "log" || X.day === (m3.day || "") && X.clash === !!m3.clash);
-    if (same) return { v: "same", clash: false };
-    if (inStep2(m3, h3)) return { v: "take", clash: false };
     const L2 = lifterOf(m3, h3);
-    if (!L2.lifter) return { v: "take", clash: false };
-    if (h3 && placeOf2(h3) === theirs && X.t === h3.t && X.dev === h3.dev) return { v: "keep", clash: false };
-    if (h3 && placeOf2(h3) === theirs && h3.s === X.s && (theirs === "log" || X.day === h3.day && X.clash === h3.clash))
-      return { v: "keep", clash: false };
-    const mineLive = !!m3 && m3.place === "log", theirsLive = theirs === "log";
-    if (!h3 && mineLive && theirsLive && m3.kind === "session" && baseFor2(W2, m3.id) && g2.body)
-      return { v: "join", clash: false };
-    const theirsBack = theirsLive && !!h3 && placeOf2(h3) !== "log" && (X.s === h3.s || X.s === h3.gs);
-    if (putBack(m3, h3) && theirsLive && !theirsBack) return { v: "take", clash: false };
-    if (theirsBack && mineLive && !putBack(m3, h3)) return { v: "keep", clash: false };
-    if (mineLive && !theirsLive) return { v: "keep", clash: false };
-    if (theirsLive && !mineLive) return { v: "take", clash: false };
-    const mine = { t: L2.t, dev: cloud.devId || "", a: 0 };
-    return later({ t: X.t, dev: X.dev, a: X.a }, mine) ? { v: "take", clash: true } : { v: "keep", clash: true };
+    const mineLive = !!m3 && m3.place === "log";
+    const asNote = (place, s3, day, clash) => !!h3 && placeOf2(h3) === place && h3.s === s3 && (place === "log" || h3.day === day && h3.clash === clash);
+    return decide2({
+      mine: m3 ? m3.place : "good",
+      mineVer: { t: L2.t, dev: cloud.devId || "", a: 0 },
+      theirs,
+      theirsVer: { t: X.t, dev: X.dev, a: X.a },
+      same: !m3 && theirs === "good" || !!m3 && m3.place === theirs && m3.s === X.s && (m3.place === "log" || X.day === (m3.day || "") && X.clash === !!m3.clash),
+      // Changed here only as the app writes on its own (a name it keeps), or not at all.
+      mineAsAgreed: inStep2(m3, h3) || !L2.lifter,
+      /* The account's row moved only by the app's own writes (its time and device the note's, only their count raised:
+         a name the app kept, a newer build's reading), or holds the note's copy in the note's place under another
+         version (deleted and put back elsewhere, or written again by the app): no one edited it there. */
+      theirsAsAgreed: !!h3 && placeOf2(h3) === theirs && X.t === h3.t && X.dev === h3.dev || asNote(theirs, X.s, X.day, X.clash),
+      mineBack: putBack(m3, h3),
+      theirsBack: theirs === "log" && !!h3 && placeOf2(h3) !== "log" && (X.s === h3.s || X.s === h3.gs),
+      /* Two copies of the session one workout became, Finish on two phones: only while this phone has agreed no copy of
+         the session with the account (no note of it); once it has, each change of it is an edit. */
+      join: !h3 && mineLive && !!m3 && m3.kind === "session" && !!baseFor2(W2, m3.id) && !!g2.body
+    });
   }
   function unticked(d3) {
     const c4 = draftCopy(d3) || d3;
@@ -13548,7 +13570,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return way(M3, false, { held: { id: M3.id, copy: A2 && A2.id === M3.id ? A2 : null } });
   }
   var joinClosed = (copy, agreed) => keepLost2(copy, null, agreed, false);
-  var overs = /* @__PURE__ */ new Map();
   async function rowSync() {
     const R2 = cloud.db && cloud.db.rows;
     const C2 = ctxNow();
@@ -13567,7 +13588,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       counted().ms = Date.now() - began;
     } catch (e5) {
       log("rows-sync", e5);
-      overs.clear();
       if (/rows_limit/.test(said3(e5)))
         S4.status("offline", "Your account is full. Export a backup and delete old demo data.");
       else S4.fail(e5);
@@ -13617,11 +13637,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function syncOnce(R2, acct2, ep) {
     const S4 = ctx2;
     if (!S4) return;
+    const sd = { clashes: 0, kept: null, mine: null, held: false };
+    try {
+      await passOnce(R2, acct2, ep, S4, sd);
+    } finally {
+      sayFound(sd);
+    }
+  }
+  async function passOnce(R2, acct2, ep, S4, sd) {
     otherTab();
     const { N: N2 } = notesFor(acct2, ep);
     const W2 = nowFor(acct2, ep);
     if (W2.n < N2.n) N2.n = W2.n;
-    const sd = { clashes: 0, kept: null, mine: null, held: false };
     if (!W2.crossed && !await cross(R2, N2, W2, sd)) return;
     for (let round = 0; round < DRAFT_TRIES; round++) {
       releaseHeld(W2, sd);
@@ -13653,6 +13680,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     await dailyCheck(R2, N2);
     writeAll(N2, W2);
+    cloud.last = Date.now();
+    S4.status("synced");
+  }
+  function sayFound(sd) {
     conflictNote({ conflicts: sd.clashes });
     if (sd.kept) lostNote(sd.kept);
     if (sd.mine) draftNote(sd.mine.prev, sd.mine.sets ?? void 0);
@@ -13660,8 +13691,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       heldSaid = true;
       fx.toast("A workout is open on another device. This one saves when you finish.");
     }
-    cloud.last = Date.now();
-    S4.status("synced");
   }
   function releaseHeld(W2, sd) {
     if (!W2.held) return;
@@ -13707,7 +13736,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const mine = mineNow2();
     const takes2 = [];
     const lost = [];
-    const times = [];
+    const joins = [];
+    const kept = [];
     let order = null;
     let draftRow2 = null;
     let photo = null;
@@ -13736,34 +13766,30 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       const m3 = mine.get(g2.k);
       const d3 = rule(m3, h3, g2, W2);
+      if (d3.v === "keep") kept.push([g2.k, lifterOf(m3, h3).t, X.t]);
       N2.rows[g2.k] = X;
       if (d3.v === "join") {
         const joined2 = joinSession(g2, baseFor2(W2, g2.id));
         if (joined2) {
           takes2.push(joined2);
-          times.push({ k: g2.k, m: m3, t: laterThanSeen(Date.now()) });
+          joins.push(g2.k);
         }
         continue;
       }
       if (d3.clash) sd.clashes++;
-      if (d3.v === "keep") overs.set(g2.k, { t: X.t, dev: X.dev, a: X.a });
       if (d3.v === "keep" && d3.clash && h3) lostOf(lost, g2.k, h3.s, g2.body);
-      if (d3.v === "same") times.push({ k: g2.k, m: m3, t: X.t });
       if (d3.v !== "take") continue;
       if (g2.k === ORDER_KEY) {
         order = orderIn(g2.body ? parseJson(g2.body) : null);
         continue;
       }
       const t4 = takenOf(g2);
-      if (t4) {
-        takes2.push(t4);
-        times.push({ k: g2.k, m: m3, t: X.t });
-      }
+      if (t4) takes2.push(t4);
     }
-    if (takes2.length || order) {
-      setState(withTaken(state, takes2, order));
-      noteTimes(times);
-    }
+    if (takes2.length || order) setState(withTaken(state, takes2, order));
+    timesAsRows(N2, [...rows2.keys()]);
+    for (const k2 of joins) stamp(k2);
+    for (const [k2, t4, over] of kept) keptOver(k2, t4, over);
     undoKeeps(lost);
     if (photo) takePhoto(N2, photo);
     if (draftRow2) takeDraft(N2, W2, draftRow2, sd);
@@ -13788,14 +13814,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const joined2 = mergeSession(base, have, T2, false, { conflicts: 0 });
     return { kind: "session", id: g2.id, place: "log", data: joined2, day: "", clash: false };
   }
-  function noteTimes(times) {
-    const where = /* @__PURE__ */ new Map();
-    const ch = chunksOf(state);
-    for (const id in ch) if (id !== "draft") for (const m3 of recsOf(id, ch[id] || {})) where.set(keyOf(m3.kind, m3.id), m3);
-    for (const x2 of times) {
-      const m3 = where.get(x2.k) || x2.m;
-      if (!m3 || !m3.rk || x2.t <= 0) continue;
-      (cloud.recAt[m3.doc] ??= {})[m3.rk] = x2.t;
+  function timesAsRows(N2, keys) {
+    const mine = mineNow2();
+    for (const k2 of keys) {
+      const m3 = mine.get(k2), h3 = N2.rows[k2];
+      if (!m3 || !m3.rk || !h3 || h3.t <= 0 || !MIRRORED.has(m3.kind) || !inStep2(m3, h3)) continue;
+      (cloud.recAt[m3.doc] ??= {})[m3.rk] = h3.t;
     }
   }
   function takePhoto(N2, g2) {
@@ -13845,9 +13869,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const out = [];
     for (const k2 of keys) {
       const m3 = mine.get(k2), h3 = N2.rows[k2];
-      if (inStep2(m3, h3) && !overs.has(k2)) continue;
+      if (inStep2(m3, h3)) continue;
       if (k2 === PHOTO_KEY2 && !photoPending() && h3) continue;
-      const r4 = rowOut(k2, m3, h3, overs.get(k2));
+      const r4 = rowOut(k2, m3, h3);
       if (r4) out.push(r4);
     }
     const d3 = draftOut(N2, W2);
@@ -13874,7 +13898,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   async function sendOut(R2, N2, W2, sd) {
     const rows2 = rowsToSend(N2, W2);
-    overs.clear();
     if (!rows2.length) return false;
     if (ctx2) ctx2.status("saving");
     let at2 = 0, again2 = false;
@@ -13926,6 +13949,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let again2 = false;
     const kept = /* @__PURE__ */ new Map();
     const back2 = [];
+    const overs = [];
     const lost = [];
     const mine = mineNow2();
     for (const x2 of arr(ans["rows"]) || []) {
@@ -13954,7 +13978,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const t4 = takenOf({ ...g2, body: wb, X: { ...g2.X, gone_saw: null, gone_saw_dev: null } });
         if (t4) {
           back2.push(t4);
-          overs.set(g2.k, { t: X.t, dev: X.dev, a: X.a });
+          overs.push([g2.k, X.t]);
           again2 = true;
         }
       } else {
@@ -13965,6 +13989,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     undoKeeps(lost);
     if (back2.length) {
       setState(withTaken(state, back2, null));
+      for (const [k2, over] of overs) keptOver(k2, 0, over);
+      saveMeta();
       if (writeTakenIn()) seenAsIs();
     }
     if (kept.size) takeRows(N2, W2, kept, sd);
@@ -14047,6 +14073,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (await oneLook(R2, got.rows)) got = await pullSince(R2, 0);
     if (!got) return false;
+    const deleted = Object.keys(cloud.meta).length ? await deletedAs(bothBack(got.rows)) : /* @__PURE__ */ new Map();
     if (editsPending()) trackEdits();
     otherTab();
     N2.rows = {};
@@ -14069,11 +14096,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.draft = null;
     if (dv) agree(W2, { t: dv.t, dev: dv.dev, a: dv.a }, T2);
     if (!Object.keys(cloud.meta).length) firstRead(takes2, order, T2, W2, sd);
-    else crossBy(got.rows, takes2, order, T2, W2, sd);
-    const mine = mineNow2();
-    noteTimes(
-      [...got.rows.values()].filter((g2) => MIRRORED.has(g2.kind) && inStep2(mine.get(g2.k), N2.rows[g2.k])).map((g2) => ({ k: g2.k, m: mine.get(g2.k), t: ansNum(g2.X["t"]) }))
-    );
+    else crossBy(got.rows, takes2, order, T2, W2, sd, deleted);
+    timesAsRows(N2, [...got.rows.keys()]);
     if (photo) takePhoto(N2, photo);
     N2.n = got.top;
     W2.n = got.top;
@@ -14102,7 +14126,46 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     stampAll();
   }
-  function crossBy(rows2, takes2, order, T2, W2, sd) {
+  function bothBack(rows2) {
+    const out = /* @__PURE__ */ new Set();
+    const base = baseSides();
+    const copy = copySides();
+    for (const [k2, b2] of base) {
+      const c4 = copy.get(k2), g2 = rows2.get(k2);
+      const r4 = b2.place === "trash" && c4 && c4.place === "log" && g2 ? rowSide(g2) : null;
+      if (r4 && r4.place === "log" && !sameSide(c4, r4)) out.add(k2);
+    }
+    return out;
+  }
+  async function deletedAs(keys) {
+    const out = /* @__PURE__ */ new Map();
+    const db = cloud.db;
+    if (!db || !cloud.uid || !keys.size) return out;
+    let D2 = null;
+    try {
+      const snap = await soon(db.doc(`data/users/${cloud.uid}/core`).get());
+      const b2 = snap.exists ? rec(snap.data()) : null;
+      D2 = b2 && typeof b2["json"] === "string" ? normChunk("core", parseJson(b2["json"])) : null;
+    } catch (e5) {
+      log("rows-cross", e5);
+      return out;
+    }
+    if (!D2) return out;
+    const base = baseSides();
+    const sides = docSides("core", D2);
+    for (const k2 of keys) {
+      const s3 = sides.get(k2), b2 = base.get(k2);
+      if (!s3 || s3.place !== "trash" || !b2 || b2.place !== "trash" || b2.f !== s3.f) continue;
+      const cut2 = k2.indexOf("/");
+      const kind = k2.slice(0, cut2), id = k2.slice(cut2 + 1);
+      const list = Object.keys(KIND).find((l4) => KIND[l4] === kind);
+      const L2 = withTaken(state, [{ kind, id, place: "log", data: s3.x, day: "", clash: false }], null);
+      const R2 = list ? (arr(rec(L2)?.[list]) || []).map(rec).find((x2) => x2 && x2["id"] === id) : null;
+      if (R2) out.set(k2, fp(R2));
+    }
+    return out;
+  }
+  function crossBy(rows2, takes2, order, T2, W2, sd, deleted) {
     const base = baseSides();
     const copy = copySides();
     const theirs = /* @__PURE__ */ new Map();
@@ -14113,40 +14176,38 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     const keep = /* @__PURE__ */ new Set();
     const toTrash2 = [];
+    const me = cloud.devId || "";
     for (const k2 of /* @__PURE__ */ new Set([...base.keys(), ...copy.keys(), ...theirs.keys()])) {
-      const b2 = base.get(k2), c4 = copy.get(k2), r4 = theirs.get(k2);
-      if (!r4) {
-        if (c4) keep.add(k2);
+      const b2 = base.get(k2), c4 = copy.get(k2), r4 = theirs.get(k2), g2 = rows2.get(k2);
+      if (!r4 || !g2) continue;
+      const X = heldAfter(g2.X, void 0);
+      const was = b2 && b2.place === "trash" ? deleted.get(k2) : void 0;
+      const d3 = decide2({
+        mine: c4 ? c4.place : "good",
+        mineVer: { t: c4 ? c4.t : 0, dev: me, a: 0 },
+        theirs: r4.place,
+        theirsVer: { t: X.t, dev: X.dev, a: X.a },
+        same: sameSide(c4, r4),
+        mineAsAgreed: sameSide(c4, b2),
+        theirsAsAgreed: sameSide(r4, b2),
+        mineBack: was !== void 0 && !!c4 && c4.place === "log" && c4.f === was,
+        theirsBack: was !== void 0 && r4.place === "log" && r4.f === was,
+        join: false
+      });
+      if (d3.clash) sd.clashes++;
+      if (d3.v !== "keep") continue;
+      if ((!c4 || c4.place === "good") && r4.place === "log") {
+        const t4 = takenOf(g2);
+        if (t4 && TRASH_KINDS.includes(t4.kind)) toTrash2.push({ ...t4, place: "trash", day: today(), clash: false });
+        else keep.add(k2);
         continue;
       }
-      if (sameSide(c4, b2) || sameSide(c4, r4)) continue;
-      if (sameSide(r4, b2)) {
-        if ((!c4 || c4.place === "good") && r4.place === "log") {
-          const g2 = rows2.get(k2);
-          const t4 = g2 ? takenOf(g2) : null;
-          if (t4 && TRASH_KINDS.includes(t4.kind)) toTrash2.push({ ...t4, place: "trash", day: today(), clash: false });
-          else if (t4) keep.add(k2);
-          continue;
-        }
-        keep.add(k2);
-        continue;
-      }
-      const cLive = !!c4 && c4.place === "log", rLive = r4.place === "log";
-      if (cLive !== rLive) {
-        if (cLive) keep.add(k2);
-        continue;
-      }
-      if (!cLive) {
-        if (c4 && c4.place === "trash" && (r4.place !== "trash" || c4.t > r4.t)) keep.add(k2);
-        continue;
-      }
-      sd.clashes++;
-      if (c4 && c4.t > r4.t) keep.add(k2);
+      keep.add(k2);
     }
     setState(withTaken(state, [...takes2.filter((t4) => !keep.has(keyOf(t4.kind, t4.id))), ...toTrash2], order));
     for (const k2 of keep) {
       const c4 = copy.get(k2), r4 = theirs.get(k2);
-      if (c4 && r4 && c4.t <= r4.t) stamp(k2);
+      if (c4 && r4) keptOver(k2, c4.t, r4.t);
     }
     goWay(cloud.meta["draft"]?.b?.draft || null, T2, W2, sd);
   }
@@ -14314,13 +14375,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const k2 of changed) {
       const c4 = copy.get(k2), bs = base.get(k2), g2 = rows2.get(k2);
       const r4 = g2 ? rowSide(g2) : null;
-      if (bs && sameSide(c4, bs)) continue;
-      if (r4 && sameSide(c4, r4)) continue;
-      if (!c4 && bs && r4 && !sameSide(r4, bs)) continue;
+      const X = g2 ? heldAfter(g2.X, void 0) : void 0;
+      const d3 = decide2({
+        mine: c4 ? c4.place : "good",
+        mineVer: { t: c4 ? c4.t : 0, dev: c4 ? c4.writer : "", a: 0 },
+        theirs: r4 ? r4.place : "good",
+        theirsVer: X ? { t: X.t, dev: X.dev, a: X.a } : { t: 0, dev: "", a: 0 },
+        same: sameSide(c4, r4 ?? void 0),
+        mineAsAgreed: sameSide(c4, bs),
+        theirsAsAgreed: sameSide(r4 ?? void 0, bs),
+        mineBack: false,
+        theirsBack: false,
+        join: false
+      });
+      if (d3.v !== "keep") continue;
       const cut2 = k2.indexOf("/");
       const kind = k2.slice(0, cut2), id = k2.slice(cut2 + 1);
       if (!c4) {
-        const X = g2 ? heldAfter(g2.X, void 0) : void 0;
         if (unread || !bs || !X || placeOf2(X) !== "log" || !TRASH_KINDS.includes(kind) || !g2 || g2.body == null) continue;
         out.push({
           kind,
@@ -14414,14 +14485,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.crossed = false;
     nowOut(W2);
   }
-  function stamp(k2) {
-    const at2 = laterThanSeen(Date.now());
+  function stamp(k2, over = 0) {
+    const at2 = Math.max(laterThanSeen(Date.now()), over + 1);
     const ch = chunksOf(state);
     for (const id in ch)
       if (id !== "draft") {
         for (const m3 of recsOf(id, ch[id] || {}))
           if (keyOf(m3.kind, m3.id) === k2 && m3.rk) (cloud.recAt[m3.doc] ??= {})[m3.rk] = at2;
       }
+  }
+  function keptOver(k2, t4, over) {
+    if (t4 <= over) stamp(k2, over);
   }
   function stampAll() {
     const at2 = laterThanSeen(Date.now());
@@ -14443,19 +14517,45 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.n = top;
     nowOut(W2);
   }
-  function backChanges(N2, W2) {
+  function backLog(D2, timeIn, writerOf) {
+    const C2 = ctxNow();
+    const acct2 = cloud.uid;
+    if (!C2 || !acct2) return { log: D2, clashes: 0, agreed: null };
+    const { N: N2 } = notesFor(acct2, C2.ep());
+    const W2 = nowFor(acct2, C2.ep());
     const mine = mineNow2();
+    const theirs = /* @__PURE__ */ new Map();
+    const chD = chunksOf(D2);
+    for (const id in chD)
+      if (id !== "draft") for (const d3 of recsOf(id, chD[id] || {})) theirs.set(keyOf(d3.kind, d3.id), d3);
     const keys = new Set(mine.keys());
     for (const k2 in N2.rows) if (MIRRORED.has(k2.slice(0, k2.indexOf("/")))) keys.add(k2);
+    const me = cloud.devId || "";
     const takes2 = [];
     let order = null;
+    let clashes = 0;
     for (const k2 of keys) {
-      const m3 = mine.get(k2), h3 = N2.rows[k2];
+      const m3 = mine.get(k2), h3 = N2.rows[k2], d3 = theirs.get(k2);
       if (k2 === PHOTO_KEY2 || inStep2(m3, h3)) continue;
       if (k2 === ORDER_KEY) {
         order = orderOf(state);
         continue;
       }
+      const L2 = lifterOf(m3, h3);
+      const v3 = decide2({
+        mine: m3 ? m3.place : "good",
+        mineVer: { t: L2.t, dev: me, a: 0 },
+        theirs: d3 ? d3.place : "good",
+        theirsVer: { t: d3 ? timeIn(d3.doc, d3.rk) : 0, dev: d3 ? writerOf(d3.doc) : "", a: 0 },
+        same: !m3 && !d3 || !!m3 && !!d3 && m3.place === d3.place && m3.s === d3.s && (m3.place === "log" || (m3.day || "") === (d3.day || "") && !!m3.clash === !!d3.clash),
+        mineAsAgreed: !L2.lifter,
+        theirsAsAgreed: inStep2(d3, h3),
+        mineBack: putBack(m3, h3),
+        theirsBack: putBack(d3, h3),
+        join: false
+      });
+      if (v3.clash) clashes++;
+      if (v3.v !== "keep") continue;
       const cut2 = k2.indexOf("/");
       const kind = k2.slice(0, cut2), id = k2.slice(cut2 + 1);
       if (!m3) {
@@ -14466,7 +14566,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (body !== null)
         takes2.push({ kind, id, place: m3.place, data: parseJson(body), day: m3.day || "", clash: !!m3.clash });
     }
-    return { takes: takes2, order, agreed: W2.draft ? W2.draft.copy : null };
+    return { log: withTaken(D2, takes2, order), clashes, agreed: W2.draft ? W2.draft.copy : null };
   }
   function rowsBackDue() {
     const C2 = ctxNow();
@@ -14483,7 +14583,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!W2.crossed) return;
     if (editsPending()) trackEdits();
     otherTab();
-    if (!await S4.crossBack(backChanges(N2, W2))) return;
+    if (!await S4.crossBack()) return;
     W2.crossed = false;
     W2.out = {};
     W2.held = null;
@@ -15683,7 +15783,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     saveMeta();
     return true;
   }
-  async function crossBack(ch) {
+  async function crossBack() {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
     let snap;
@@ -15697,6 +15797,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const meta = {};
     const parts = {};
     const times = {};
+    const at2 = {};
+    const writer = {};
     for (const d3 of snap.docs) {
       const b2 = d3.exists && isChunkId(d3.id) ? rec(d3.data()) : null;
       if (!b2 || typeof b2.json !== "string") continue;
@@ -15709,15 +15811,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       parts[d3.id] = data;
       times[d3.id] = timesIn(b2.rt);
+      at2[d3.id] = Number(b2.et) || Number(b2.at) || 0;
+      writer[d3.id] = String(b2.w || "").split(".")[0] || "docs";
       meta[d3.id] = { h: hashStr(b2.json), at: Number(b2.at) || 0, b: baseOf(d3.id, data) };
     }
     const before2 = chunksOf(state);
     const draftWas = state.draft;
-    let next2 = withTaken(assemble(parts), ch.takes, ch.order);
-    if (canon(draftWas ?? null) !== canon(ch.agreed ?? null)) {
+    const back2 = backLog(
+      assemble(parts),
+      (doc, rk) => times[doc]?.[rk] || at2[doc] || 0,
+      (doc) => writer[doc] || "docs"
+    );
+    let next2 = back2.log;
+    if (canon(draftWas ?? null) !== canon(back2.agreed ?? null)) {
       next2 = normalize({ ...next2, draft: draftWas });
       const D2 = meta["draft"];
-      meta["draft"] = { h: "", at: D2 ? D2.at : 0, b: baseOf("draft", { draft: ch.agreed }) };
+      meta["draft"] = { h: "", at: D2 ? D2.at : 0, b: baseOf("draft", { draft: back2.agreed }) };
     }
     const after2 = chunksOf(next2);
     for (const id of /* @__PURE__ */ new Set([...Object.keys(before2), ...Object.keys(parts), ...Object.keys(after2)]))
@@ -15728,6 +15837,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     writers = writersOf(snap.docs);
     saveMeta();
     if (writeTakenIn()) seenAsIs();
+    if (back2.clashes) conflictNote({ conflicts: back2.clashes });
     fx.rerenderKeepScroll();
     cq(cloudPull);
     return true;
@@ -16246,7 +16356,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       decided = r4;
     });
     starting = mine;
-    const decide2 = () => {
+    const decide3 = () => {
       if (starting === mine) starting = null;
       decided();
     };
@@ -16268,7 +16378,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       pulled = false;
       firstPull = true;
       setCloud("connecting");
-      decide2();
+      decide3();
       if (ui.tab === "settings") fx.render();
       await cq(cloudPull);
     } catch (e5) {
@@ -16276,7 +16386,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       cloud.on = false;
       setCloud("local");
     } finally {
-      decide2();
+      decide3();
       if (run2 === starts) firstPull = false;
       cloudChecked = true;
       if (ui.tab === "today" && !ui.modal && (fx.obGate() || !state.settings.onboarded && !state.draft && !state.sessions.some((s3) => !s3.demo)))

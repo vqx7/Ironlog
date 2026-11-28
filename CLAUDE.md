@@ -187,7 +187,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   The switch is one write guarded by the account's last change, made only where the log, the rows and the documents
   were just proven equal and the documents are guarded (SUPABASE.md Part 9): from then a document write without
   `back` is refused. A phone then syncs by the rows alone: each record by its content against the table, kept,
-  taken, joined or the later edit by its own version; the account's layout is heeded at every answer. Two different
+  taken, joined or the later edit by its own version; the account's layout is heeded at every answer. Wherever two
+  copies of a record meet (a row read in, a crossing either way, the look) one rule decides, `decide` in rowsrule.ts,
+  the only module that does (`tests/hygiene.js`), and a copy it keeps over a later one has its time raised past it. Two different
   workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
   layout back at the first phase's level with `made` kept and `hold`; every other phone crosses back however it learns
   of it, reading the documents into its log with its own changes not yet in the rows laid over them. Two tabs of
