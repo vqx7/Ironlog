@@ -192,7 +192,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   the only module that does (`tests/hygiene.js`), and a copy it keeps over a later one has its time raised past it. Two different
   workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
   layout back at the first phase's level with `made` kept and `hold`; every other phone crosses back however it learns
-  of it, reading the documents into its log with its own changes not yet in the rows laid over them. Two tabs of
+  of it, reading the documents into its log with each of its own changes not yet in the rows decided against the
+  documents' copy by the same rule. A write with no answer is never forgotten: one the next read does not bring is
+  superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
   one phone that change one record in the same moment keep the later copy whole (PENDING NEW-226).
 - **The app's error log (2.79, `errlog.ts`, SUPABASE.md Part 9):** only faults, cut to a fixed shape with nothing of
   the log, a field, a name or an email; once a visit each, ten at most, signed in and online, never waited for.

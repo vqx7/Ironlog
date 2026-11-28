@@ -518,6 +518,9 @@ function unticked(d: DraftLike): DraftLike {
   const c = draftCopy(d) || d;
   return { ...c, ex: c.ex.map(b => ({ ...b, sets: b.sets.map(x => ({ ...x, done: false })) })) };
 }
+/** Whether a session of workout `id`'s id was saved: in the log, or in Recently deleted since. */
+const finishedAs = (id: string): boolean =>
+  state.sessions.some(s => s.id === id) || state.trash.some(t => t.kind === 'session' && t.id === id);
 const sameDraft = (a: DraftLike | null | undefined, b: DraftLike | null | undefined): boolean =>
   canon(a || null) === canon(b || null);
 /** The table of design 3.6: one workout open on two phones joins set by set; closed stays closed; a workout closed
@@ -538,8 +541,9 @@ function draftWay(A: DraftLike | null, M: DraftLike | null, T: DraftLike | null,
      account's opens here, and one opened since meets the account's as a workout new here does. */
   if (W.held && (!M || M.id !== W.held.id))
     return M ? draftWay(null, M, T, { ...W, held: null }) : way(T, false, { held: null });
-  // This phone's workout was finished elsewhere (a session of its id is in the log): every change this copy holds joins that session, and the account's workout opens here.
-  if (M && !M.editingId && state.sessions.some(s => s.id === M.id) && (!T || T.id !== M.id)) {
+  /* This phone's workout was finished elsewhere (a session of its id is in the log, or was and is in Recently deleted
+     since): every change this copy holds joins that session, and the account's workout opens here. */
+  if (M && !M.editingId && finishedAs(M.id) && (!T || T.id !== M.id)) {
     const agreed = W.held && W.held.id === M.id ? W.held.copy : A && A.id === M.id ? A : null;
     return way(T, false, { held: null, join: { copy: M, agreed } });
   }
@@ -571,7 +575,7 @@ function draftWay(A: DraftLike | null, M: DraftLike | null, T: DraftLike | null,
   if (A && M.id === A.id && T.follows === A.id) return way(T, false, { lost: { copy: M, now: T, agreed: A } });
   // The account's workout is one this phone finished (it follows that one, or its session is here): this phone's
   // stays, and the account's late sets join the session it became.
-  if (T.follows !== M.id && (M.follows === T.id || (!T.editingId && state.sessions.some(x => x.id === T.id))))
+  if (T.follows !== M.id && (M.follows === T.id || (!T.editingId && finishedAs(T.id))))
     return way(M, true, { lost: { copy: T, now: M, agreed: A && A.id === T.id ? A : null } });
   return way(M, false, { held: { id: M.id, copy: A && A.id === M.id ? A : null } });
 }
@@ -1214,10 +1218,12 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
     turnOff(NO_TABLE);
     return false;
   }
+  // The documents, as the switch left them, read once: what the look crosses, and what this phone's crossing reads its copies against.
+  const docs = await docsRead();
+  if (!docs) return false;
   // First what reached the documents just before the switch without reaching the rows: it crosses before anything is taken from them.
-  if (await oneLook(R, got.rows)) got = await pullSince(R, 0);
+  if (await oneLook(R, got.rows, docs)) got = await pullSince(R, 0);
   if (!got) return false;
-  const deleted = Object.keys(cloud.meta).length ? await deletedAs(bothBack(got.rows)) : new Map<string, string>();
   if (editsPending()) trackEdits();
   otherTab();
   N.rows = {};
@@ -1240,7 +1246,7 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   W.draft = null;
   if (dv) agree(W, { t: dv.t, dev: dv.dev, a: dv.a }, T);
   if (!Object.keys(cloud.meta).length) firstRead(takes, order, T, W, sd);
-  else crossBy(got.rows, takes, order, T, W, sd, deleted);
+  else crossBy(got.rows, takes, order, T, W, sd, docs);
   timesAsRows(N, [...got.rows.keys()]);
   if (photo) takePhoto(N, photo);
   N.n = got.top;
@@ -1293,40 +1299,33 @@ function bothBack(rows: ReadonlyMap<string, Got>): Set<string> {
   }
   return out;
 }
-/** The copy each record of `keys` was deleted as, by the fingerprint this log holds it under once put back. The
-    documents are as the switch left them, and their core document's Recently deleted holds the copy itself: taken
-    where its entry is the one this phone's documents base agreed. None where it cannot be read. */
-async function deletedAs(keys: ReadonlySet<string>): Promise<Map<string, string>> {
+/** The copy each record of `keys` was deleted as, by the fingerprint this log holds it under once put back: the
+    documents are as the switch left them, and their core document's Recently deleted holds the copy itself, taken
+    where its entry is the one this phone's documents base agreed. */
+function deletedAs(keys: ReadonlySet<string>, docs: Docs): Map<string, string> {
   const out = new Map<string, string>();
-  const db = cloud.db;
-  if (!db || !cloud.uid || !keys.size) return out;
-  let D: Rec | null = null;
-  try {
-    const snap = await soon(db.doc(`data/users/${cloud.uid}/core`).get());
-    const b = snap.exists ? rec(snap.data()) : null;
-    D = b && typeof b['json'] === 'string' ? normChunk('core', parseJson(b['json'])) : null;
-  } catch (e) {
-    // Not read: no copy is known to only put one back, and the later of the two stands, said.
-    log('rows-cross', e);
-    return out;
-  }
-  if (!D) return out;
+  const core = docs.list.find(d => d.id === 'core');
+  if (!core || !keys.size) return out;
   const base = baseSides();
-  const sides = docSides('core', D);
   for (const k of keys) {
-    const s = sides.get(k),
+    const e = core.sides.get(k),
       b = base.get(k);
-    if (!s || s.place !== 'trash' || !b || b.place !== 'trash' || b.f !== s.f) continue;
+    if (!e || e.place !== 'trash' || !b || b.place !== 'trash' || b.f !== e.f) continue;
     const cut = k.indexOf('/');
     const kind = k.slice(0, cut),
       id = k.slice(cut + 1);
     const list = Object.keys(KIND).find(l => KIND[l] === kind);
-    const L = withTaken(state, [{ kind, id, place: 'log', data: s.x, day: '', clash: false }], null);
+    const L = withTaken(state, [{ kind, id, place: 'log', data: e.x, day: '', clash: false }], null);
     const R = list ? (arr(rec(L)?.[list]) || []).map(rec).find(x => x && x['id'] === id) : null;
     if (R) out.set(k, fp(R));
   }
   return out;
 }
+/** Whether this phone's copy `c` is the one the documents hold (`d`; none where they hold the record nowhere, which only
+    counts while every document was read): a copy taken in from them by a read whose write the switch refused, so never
+    agreed in this phone's base, and no change of this phone's. */
+const asDocs = (c: Side | undefined, d: Side | undefined, unread: boolean): boolean =>
+  d ? sameSide(c, d) : !unread && (!c || c.place === 'good');
 /** The crossing of a phone that synced the account by its documents (above). */
 function crossBy(
   rows: ReadonlyMap<string, Got>,
@@ -1335,10 +1334,11 @@ function crossBy(
   T: DraftLike | null,
   W: Now,
   sd: Said,
-  deleted: ReadonlyMap<string, string>
+  docs: Docs
 ): void {
   const base = baseSides();
   const copy = copySides();
+  const deleted = deletedAs(bothBack(rows), docs);
   const theirs = new Map<string, Side>();
   for (const g of rows.values())
     if (MIRRORED.has(g.kind) && g.k !== ORDER_KEY) {
@@ -1366,7 +1366,7 @@ function crossBy(
       theirs: r.place,
       theirsVer: { t: X.t, dev: X.dev, a: X.a },
       same: sameSide(c, r),
-      mineAsAgreed: sameSide(c, b),
+      mineAsAgreed: sameSide(c, b) || asDocs(c, docs.copies.get(k), docs.unread),
       theirsAsAgreed: sameSide(r, b),
       mineBack: was !== undefined && !!c && c.place === 'log' && c.f === was,
       theirsBack: was !== undefined && r.place === 'log' && r.f === was,
@@ -1396,9 +1396,11 @@ function crossBy(
 }
 /* ---------- the one look at the switch (design 4.2 and 4.4, use 2) ---------- */
 
-/** A document's records as sides of a crossing, each with its copy, its key in the document's times, and its day in Recently deleted. */
-function docSides(id: string, D: Rec): Map<string, Side & { x: unknown; rk: string; day: string; clash: boolean }> {
-  const out = new Map<string, Side & { x: unknown; rk: string; day: string; clash: boolean }>();
+/** A record of a document as a side of a crossing: with its copy, its key in the document's times, and its day in Recently deleted. */
+type DocSide = Side & { x: unknown; rk: string; day: string; clash: boolean };
+/** A document's records as sides of a crossing (above). */
+function docSides(id: string, D: Rec): Map<string, DocSide> {
+  const out = new Map<string, DocSide>();
   for (const l of Object.keys(KIND)) {
     const kind = KIND[l];
     for (const x of arr(D[l]) || []) {
@@ -1502,6 +1504,52 @@ interface DocCopy extends Side {
   clash: boolean;
   writer: string;
 }
+/** The account's documents as a crossing reads them, once: each one's id, text hash, times, last writer, edit time,
+    content and records (as sides), and each record's copy read from every document at once (readOver). Switch back's
+    documents are left out (`back`); `unread` where one could not be read. */
+interface Docs {
+  list: { id: string; h: string; D: Rec; at: number; writer: string; sides: Map<string, DocSide> }[];
+  copies: Map<string, DocCopy>;
+  unread: boolean;
+}
+/** Reads the account's documents for a crossing (above); null with no account open. */
+async function docsRead(): Promise<Docs | null> {
+  const db = cloud.db;
+  if (!db || !cloud.uid) return null;
+  const snap = await soon(db.collection(`data/users/${cloud.uid}`).get());
+  const out: Docs = { list: [], copies: new Map<string, DocCopy>(), unread: false };
+  for (const d of snap.docs) {
+    if (!d.exists || !isChunkId(d.id)) continue;
+    const b = rec(d.data());
+    if (!b || typeof b['json'] !== 'string') continue;
+    /* Written by Switch back (only it may write once the rows decide): the rows' own log, not a change made on the
+       documents before the switch. A Switch back stopped before its layout leaves the rows deciding, and these alone. */
+    if (b['back'] === true) continue;
+    let D: Rec | null;
+    try {
+      // Read as the documents' base was made of it, so an unchanged record has the fingerprint its frozen copy holds.
+      D = normChunk(d.id, parseJson(b['json']));
+    } catch (e) {
+      log('rows-look', e);
+      D = null;
+    }
+    if (!D) {
+      out.unread = true;
+      continue;
+    }
+    const times = timesIn(b['rt']) || {};
+    const writer = ansText(b['w']).split('.')[0] || 'docs';
+    const at = ansNum(b['et']) || ansNum(b['at']);
+    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);
+    for (const [k, c] of sides) {
+      const was = out.copies.get(k);
+      const read: DocCopy = { ...c, t: times[c.rk] || at, writer };
+      if (!was || readOver(read, was)) out.copies.set(k, read);
+    }
+    out.list.push({ id: d.id, h: hashStr(b['json']), D, at, writer, sides });
+  }
+  return out;
+}
 /** Which of two documents' copies of one record the look reads (`a` over `b`; a record held twice, as a move caught
     between its two writes leaves it): one in the log over one in Recently deleted, then the later record time, as
     the documents' own reading of a record held twice (laterCopiesKept). */
@@ -1518,10 +1566,7 @@ const readOver = (a: DocCopy, b: DocCopy): boolean =>
     stands. The workout's document crosses by 3.6's table, its frozen copy's workout the one agreed. Then each changed
     document's frozen row is moved to the copy crossed, records first, so a look stopped half way looks again. True
     when it sent anything. */
-async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>): Promise<boolean> {
-  const db = cloud.db;
-  if (!db || !cloud.uid) return false;
-  const snap = await soon(db.collection(`data/users/${cloud.uid}`).get());
+async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>, docs: Docs): Promise<boolean> {
   const frozen = new Map<string, Rec | null>();
   const frozenAt = new Map<string, string>();
   for (const g of rows.values())
@@ -1538,50 +1583,23 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>): Promise<bo
     }
   if (!frozen.size) return false;
   const now = laterThanSeen(Date.now());
-  const copy = new Map<string, DocCopy>();
+  const copy = docs.copies;
   const changed = new Set<string>();
   const same = new Set<string>();
   const moved: RowIn[] = [];
-  let unread = false;
+  const unread = docs.unread;
   let draftRow: RowIn | null = null;
-  for (const d of snap.docs) {
-    if (!d.exists || !isChunkId(d.id)) continue;
-    const b = rec(d.data());
-    if (!b || typeof b['json'] !== 'string') continue;
-    /* Written by Switch back (only it may write once the rows decide): the rows' own log, not a change made on the
-       documents before the switch. A Switch back stopped before its layout leaves the rows deciding, and these alone. */
-    if (b['back'] === true) continue;
-    const h = hashStr(b['json']);
-    const kept = frozen.has(d.id) && frozenAt.get(d.id) === h;
-    let D: Rec | null;
-    try {
-      // Read as the documents' base was made of it, so an unchanged record has the fingerprint its frozen copy holds.
-      D = normChunk(d.id, parseJson(b['json']));
-    } catch (e) {
-      log('rows-look', e);
-      D = null;
-    }
-    if (!D) {
-      unread = true;
-      continue;
-    }
-    if (kept) same.add(d.id);
-    const times = timesIn(b['rt']) || {};
-    const writer = ansText(b['w']).split('.')[0] || 'docs';
-    const at = ansNum(b['et']) || ansNum(b['at']);
-    if (d.id === 'draft') {
+  for (const { id, h, D, at, writer, sides } of docs.list) {
+    const kept = frozen.has(id) && frozenAt.get(id) === h;
+    if (kept) same.add(id);
+    if (id === 'draft') {
       if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);
-      if (!kept) moved.push(frozenRow(d.id, at, h, { d: Hx(D['draft'] ?? null), draft: D['draft'] ?? null }, now));
+      if (!kept) moved.push(frozenRow(id, at, h, { d: Hx(D['draft'] ?? null), draft: D['draft'] ?? null }, now));
       continue;
     }
-    const sides = docSides(d.id, D);
-    for (const [k, c] of sides) {
-      const was = copy.get(k);
-      const read: DocCopy = { ...c, t: times[c.rk] || at, writer };
-      if (!was || readOver(read, was)) copy.set(k, read);
-      if (!kept) changed.add(k);
-    }
-    if (!kept) moved.push(frozenRow(d.id, at, h, baseOfDoc(sides), now));
+    if (kept) continue;
+    for (const k of sides.keys()) changed.add(k);
+    moved.push(frozenRow(id, at, h, baseOfDoc(sides), now));
   }
   const base = new Map<string, Side>();
   for (const [id, b] of frozen) {
@@ -1713,7 +1731,8 @@ export async function lookAtSwitch(): Promise<void> {
   if (!R || !C || !cloud.uid) return;
   try {
     const got = await pullSince(R, 0);
-    if (got) await oneLook(R, got.rows);
+    const docs = got ? await docsRead() : null;
+    if (got && docs) await oneLook(R, got.rows, docs);
     return;
   } catch (e) {
     // The switch is made; the look stopped (no answer): it is made again with the crossing at this phone's next sync.

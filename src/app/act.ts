@@ -250,6 +250,51 @@ export function undoNext(): string | null {
   return e ? e.said || '' : null;
 }
 
+/* The merge above reads each document of the log on its own, so a session, cardio entry or routine that moved between
+   Recently deleted and its list since the step (restored or deleted there, on another phone or in another tab) would
+   be read twice: its entry put back by the step's own reversal, its new copy kept as changed since, and the log's
+   reading then taking one for the other. Read per record instead, as the step's rule says: a record whose place
+   (its list, Recently deleted, or nowhere) changed since the step keeps its place and copy now. */
+/** The kinds Recently deleted keeps, each also kept in a list of the log. */
+const MOVING: readonly Trashed['kind'][] = ['session', 'cardio', 'routine'];
+/** The list of log `S` that keeps records of `kind`. */
+const liveOf = (S: State, kind: Trashed['kind']): readonly { id: string }[] =>
+  kind === 'session' ? S.sessions : kind === 'cardio' ? S.cardio : S.routines;
+/** Where record `id` of `kind` is in log `S`. */
+function placeIn(S: State, kind: Trashed['kind'], id: string): 'log' | 'trash' | 'good' {
+  if (liveOf(S, kind).some(x => x.id === id)) return 'log';
+  return S.trash.some(t => t.kind === kind && t.id === id) ? 'trash' : 'good';
+}
+/** The undone log `out`, each record that moved since the step (`post`, right after it) put where it is now (above). */
+function movedSince(pre: State, post: State, out: State): State {
+  let next = out;
+  for (const kind of MOVING) {
+    const ids = new Set<string>();
+    for (const S of [pre, post, state]) {
+      for (const x of liveOf(S, kind)) ids.add(x.id);
+      for (const t of S.trash) if (t.kind === kind) ids.add(t.id);
+    }
+    for (const id of ids) {
+      const now = placeIn(state, kind, id);
+      if (now === placeIn(post, kind, id)) continue;
+      const trash = [
+        ...next.trash.filter(t => !(t.kind === kind && t.id === id)),
+        ...(now === 'trash' ? state.trash.filter(t => t.kind === kind && t.id === id) : [])
+      ];
+      const keep = <X extends { id: string }>(was: readonly X[], here: readonly X[]): X[] => [
+        ...was.filter(x => x.id !== id),
+        ...(now === 'log' ? here.filter(x => x.id === id) : [])
+      ];
+      next =
+        kind === 'session'
+          ? { ...next, trash, sessions: keep(next.sessions, state.sessions) }
+          : kind === 'cardio'
+            ? { ...next, trash, cardio: keep(next.cardio, state.cardio) }
+            : { ...next, trash, routines: keep(next.routines, state.routines) };
+    }
+  }
+  return next;
+}
 /* A step that took a workout away (one open before it, none after: a Discard) cannot put it back while another workout
    is open: two are never open at once, and the merge would keep the open one and read the step as taken. It waits, kept,
    until that workout is finished or discarded. A step whose state after it was never saved is read as before. */
@@ -315,7 +360,7 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
               }
             : mergeChunk(id, q ? baseOf(id, q) : null, C[id] || emptyChunk(id), P[id] || emptyChunk(id), false, stat);
       }
-      setState(assemble(parts));
+      setState(normalize(movedSince(pre, post, assemble(parts))));
     } catch (x) {
       log('undo', x);
       return 'failed';

@@ -13574,6 +13574,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const c4 = draftCopy(d3) || d3;
     return { ...c4, ex: c4.ex.map((b2) => ({ ...b2, sets: b2.sets.map((x2) => ({ ...x2, done: false })) })) };
   }
+  var finishedAs = (id) => state.sessions.some((s3) => s3.id === id) || state.trash.some((t4) => t4.kind === "session" && t4.id === id);
   var sameDraft = (a2, b2) => canon(a2 || null) === canon(b2 || null);
   function draftWay(A2, M3, T2, W2) {
     const way = (d3, push, more = {}) => ({
@@ -13586,7 +13587,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
     if (W2.held && (!M3 || M3.id !== W2.held.id))
       return M3 ? draftWay(null, M3, T2, { ...W2, held: null }) : way(T2, false, { held: null });
-    if (M3 && !M3.editingId && state.sessions.some((s3) => s3.id === M3.id) && (!T2 || T2.id !== M3.id)) {
+    if (M3 && !M3.editingId && finishedAs(M3.id) && (!T2 || T2.id !== M3.id)) {
       const agreed = W2.held && W2.held.id === M3.id ? W2.held.copy : A2 && A2.id === M3.id ? A2 : null;
       return way(T2, false, { held: null, join: { copy: M3, agreed } });
     }
@@ -13610,7 +13611,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return way({ ...M3, ex: mergeWorkout(unticked(M3), M3, T2, false, { conflicts: 0 }).ex }, true);
     }
     if (A2 && M3.id === A2.id && T2.follows === A2.id) return way(T2, false, { lost: { copy: M3, now: T2, agreed: A2 } });
-    if (T2.follows !== M3.id && (M3.follows === T2.id || !T2.editingId && state.sessions.some((x2) => x2.id === T2.id)))
+    if (T2.follows !== M3.id && (M3.follows === T2.id || !T2.editingId && finishedAs(T2.id)))
       return way(M3, true, { lost: { copy: T2, now: M3, agreed: A2 && A2.id === T2.id ? A2 : null } });
     return way(M3, false, { held: { id: M3.id, copy: A2 && A2.id === M3.id ? A2 : null } });
   }
@@ -14124,9 +14125,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       turnOff(NO_TABLE);
       return false;
     }
-    if (await oneLook(R2, got.rows)) got = await pullSince(R2, 0);
+    const docs = await docsRead();
+    if (!docs) return false;
+    if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
-    const deleted = Object.keys(cloud.meta).length ? await deletedAs(bothBack(got.rows)) : /* @__PURE__ */ new Map();
     if (editsPending()) trackEdits();
     otherTab();
     N2.rows = {};
@@ -14149,7 +14151,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.draft = null;
     if (dv) agree(W2, { t: dv.t, dev: dv.dev, a: dv.a }, T2);
     if (!Object.keys(cloud.meta).length) firstRead(takes2, order, T2, W2, sd);
-    else crossBy(got.rows, takes2, order, T2, W2, sd, deleted);
+    else crossBy(got.rows, takes2, order, T2, W2, sd, docs);
     timesAsRows(N2, [...got.rows.keys()]);
     if (photo) takePhoto(N2, photo);
     N2.n = got.top;
@@ -14190,37 +14192,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
-  async function deletedAs(keys) {
+  function deletedAs(keys, docs) {
     const out = /* @__PURE__ */ new Map();
-    const db = cloud.db;
-    if (!db || !cloud.uid || !keys.size) return out;
-    let D2 = null;
-    try {
-      const snap = await soon(db.doc(`data/users/${cloud.uid}/core`).get());
-      const b2 = snap.exists ? rec(snap.data()) : null;
-      D2 = b2 && typeof b2["json"] === "string" ? normChunk("core", parseJson(b2["json"])) : null;
-    } catch (e5) {
-      log("rows-cross", e5);
-      return out;
-    }
-    if (!D2) return out;
+    const core = docs.list.find((d3) => d3.id === "core");
+    if (!core || !keys.size) return out;
     const base = baseSides();
-    const sides = docSides("core", D2);
     for (const k2 of keys) {
-      const s3 = sides.get(k2), b2 = base.get(k2);
-      if (!s3 || s3.place !== "trash" || !b2 || b2.place !== "trash" || b2.f !== s3.f) continue;
+      const e5 = core.sides.get(k2), b2 = base.get(k2);
+      if (!e5 || e5.place !== "trash" || !b2 || b2.place !== "trash" || b2.f !== e5.f) continue;
       const cut2 = k2.indexOf("/");
       const kind = k2.slice(0, cut2), id = k2.slice(cut2 + 1);
       const list = Object.keys(KIND).find((l4) => KIND[l4] === kind);
-      const L2 = withTaken(state, [{ kind, id, place: "log", data: s3.x, day: "", clash: false }], null);
+      const L2 = withTaken(state, [{ kind, id, place: "log", data: e5.x, day: "", clash: false }], null);
       const R2 = list ? (arr(rec(L2)?.[list]) || []).map(rec).find((x2) => x2 && x2["id"] === id) : null;
       if (R2) out.set(k2, fp(R2));
     }
     return out;
   }
-  function crossBy(rows2, takes2, order, T2, W2, sd, deleted) {
+  var asDocs = (c4, d3, unread) => d3 ? sameSide(c4, d3) : !unread && (!c4 || c4.place === "good");
+  function crossBy(rows2, takes2, order, T2, W2, sd, docs) {
     const base = baseSides();
     const copy = copySides();
+    const deleted = deletedAs(bothBack(rows2), docs);
     const theirs = /* @__PURE__ */ new Map();
     for (const g2 of rows2.values())
       if (MIRRORED.has(g2.kind) && g2.k !== ORDER_KEY) {
@@ -14241,7 +14234,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         theirs: r4.place,
         theirsVer: { t: X.t, dev: X.dev, a: X.a },
         same: sameSide(c4, r4),
-        mineAsAgreed: sameSide(c4, b2),
+        mineAsAgreed: sameSide(c4, b2) || asDocs(c4, docs.copies.get(k2), docs.unread),
         theirsAsAgreed: sameSide(r4, b2),
         mineBack: was !== void 0 && !!c4 && c4.place === "log" && c4.f === was,
         theirsBack: was !== void 0 && r4.place === "log" && r4.f === was,
@@ -14356,11 +14349,42 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { a: a2, s: st, f: f3 };
   }
-  var readOver = (a2, b2) => a2.place === "log" && b2.place !== "log" ? true : a2.place !== "log" && b2.place === "log" ? false : a2.t > b2.t;
-  async function oneLook(R2, rows2) {
+  async function docsRead() {
     const db = cloud.db;
-    if (!db || !cloud.uid) return false;
+    if (!db || !cloud.uid) return null;
     const snap = await soon(db.collection(`data/users/${cloud.uid}`).get());
+    const out = { list: [], copies: /* @__PURE__ */ new Map(), unread: false };
+    for (const d3 of snap.docs) {
+      if (!d3.exists || !isChunkId(d3.id)) continue;
+      const b2 = rec(d3.data());
+      if (!b2 || typeof b2["json"] !== "string") continue;
+      if (b2["back"] === true) continue;
+      let D2;
+      try {
+        D2 = normChunk(d3.id, parseJson(b2["json"]));
+      } catch (e5) {
+        log("rows-look", e5);
+        D2 = null;
+      }
+      if (!D2) {
+        out.unread = true;
+        continue;
+      }
+      const times = timesIn(b2["rt"]) || {};
+      const writer = ansText(b2["w"]).split(".")[0] || "docs";
+      const at2 = ansNum(b2["et"]) || ansNum(b2["at"]);
+      const sides = d3.id === "draft" ? /* @__PURE__ */ new Map() : docSides(d3.id, D2);
+      for (const [k2, c4] of sides) {
+        const was = out.copies.get(k2);
+        const read = { ...c4, t: times[c4.rk] || at2, writer };
+        if (!was || readOver(read, was)) out.copies.set(k2, read);
+      }
+      out.list.push({ id: d3.id, h: hashStr(b2["json"]), D: D2, at: at2, writer, sides });
+    }
+    return out;
+  }
+  var readOver = (a2, b2) => a2.place === "log" && b2.place !== "log" ? true : a2.place !== "log" && b2.place === "log" ? false : a2.t > b2.t;
+  async function oneLook(R2, rows2, docs) {
     const frozen = /* @__PURE__ */ new Map();
     const frozenAt = /* @__PURE__ */ new Map();
     for (const g2 of rows2.values())
@@ -14376,47 +14400,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     if (!frozen.size) return false;
     const now3 = laterThanSeen(Date.now());
-    const copy = /* @__PURE__ */ new Map();
+    const copy = docs.copies;
     const changed = /* @__PURE__ */ new Set();
     const same = /* @__PURE__ */ new Set();
     const moved = [];
-    let unread = false;
+    const unread = docs.unread;
     let draftRow2 = null;
-    for (const d3 of snap.docs) {
-      if (!d3.exists || !isChunkId(d3.id)) continue;
-      const b2 = rec(d3.data());
-      if (!b2 || typeof b2["json"] !== "string") continue;
-      if (b2["back"] === true) continue;
-      const h3 = hashStr(b2["json"]);
-      const kept = frozen.has(d3.id) && frozenAt.get(d3.id) === h3;
-      let D2;
-      try {
-        D2 = normChunk(d3.id, parseJson(b2["json"]));
-      } catch (e5) {
-        log("rows-look", e5);
-        D2 = null;
-      }
-      if (!D2) {
-        unread = true;
-        continue;
-      }
-      if (kept) same.add(d3.id);
-      const times = timesIn(b2["rt"]) || {};
-      const writer = ansText(b2["w"]).split(".")[0] || "docs";
-      const at2 = ansNum(b2["et"]) || ansNum(b2["at"]);
-      if (d3.id === "draft") {
+    for (const { id, h: h3, D: D2, at: at2, writer, sides } of docs.list) {
+      const kept = frozen.has(id) && frozenAt.get(id) === h3;
+      if (kept) same.add(id);
+      if (id === "draft") {
         if (!kept) draftRow2 = draftCrossed(D2, frozen.get("draft") ?? null, rows2.get(DRAFT_KEY), at2, writer);
-        if (!kept) moved.push(frozenRow(d3.id, at2, h3, { d: Hx(D2["draft"] ?? null), draft: D2["draft"] ?? null }, now3));
+        if (!kept) moved.push(frozenRow(id, at2, h3, { d: Hx(D2["draft"] ?? null), draft: D2["draft"] ?? null }, now3));
         continue;
       }
-      const sides = docSides(d3.id, D2);
-      for (const [k2, c4] of sides) {
-        const was = copy.get(k2);
-        const read = { ...c4, t: times[c4.rk] || at2, writer };
-        if (!was || readOver(read, was)) copy.set(k2, read);
-        if (!kept) changed.add(k2);
-      }
-      if (!kept) moved.push(frozenRow(d3.id, at2, h3, baseOfDoc(sides), now3));
+      if (kept) continue;
+      for (const k2 of sides.keys()) changed.add(k2);
+      moved.push(frozenRow(id, at2, h3, baseOfDoc(sides), now3));
     }
     const base = /* @__PURE__ */ new Map();
     for (const [id, b2] of frozen) {
@@ -14532,7 +14532,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!R2 || !C2 || !cloud.uid) return;
     try {
       const got = await pullSince(R2, 0);
-      if (got) await oneLook(R2, got.rows);
+      const docs = got ? await docsRead() : null;
+      if (got && docs) await oneLook(R2, got.rows, docs);
       return;
     } catch (e5) {
       log("rows-look", e5);
@@ -16756,6 +16757,36 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const e5 = undoStack[undoStack.length - 1];
     return e5 ? e5.said || "" : null;
   }
+  var MOVING = ["session", "cardio", "routine"];
+  var liveOf = (S4, kind) => kind === "session" ? S4.sessions : kind === "cardio" ? S4.cardio : S4.routines;
+  function placeIn(S4, kind, id) {
+    if (liveOf(S4, kind).some((x2) => x2.id === id)) return "log";
+    return S4.trash.some((t4) => t4.kind === kind && t4.id === id) ? "trash" : "good";
+  }
+  function movedSince(pre, post, out) {
+    let next2 = out;
+    for (const kind of MOVING) {
+      const ids = /* @__PURE__ */ new Set();
+      for (const S4 of [pre, post, state]) {
+        for (const x2 of liveOf(S4, kind)) ids.add(x2.id);
+        for (const t4 of S4.trash) if (t4.kind === kind) ids.add(t4.id);
+      }
+      for (const id of ids) {
+        const now3 = placeIn(state, kind, id);
+        if (now3 === placeIn(post, kind, id)) continue;
+        const trash = [
+          ...next2.trash.filter((t4) => !(t4.kind === kind && t4.id === id)),
+          ...now3 === "trash" ? state.trash.filter((t4) => t4.kind === kind && t4.id === id) : []
+        ];
+        const keep = (was, here) => [
+          ...was.filter((x2) => x2.id !== id),
+          ...now3 === "log" ? here.filter((x2) => x2.id === id) : []
+        ];
+        next2 = kind === "session" ? { ...next2, trash, sessions: keep(next2.sessions, state.sessions) } : kind === "cardio" ? { ...next2, trash, cardio: keep(next2.cardio, state.cardio) } : { ...next2, trash, routines: keep(next2.routines, state.routines) };
+      }
+    }
+    return next2;
+  }
   function waitsForWorkout(e5) {
     const d3 = state.draft;
     if (!d3 || e5.post == null) return false;
@@ -16802,7 +16833,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             )
           } : mergeChunk(id, q ? baseOf(id, q) : null, C2[id] || emptyChunk(id), P2[id] || emptyChunk(id), false, stat);
         }
-        setState(assemble(parts));
+        setState(normalize(movedSince(pre, post, assemble(parts))));
       } catch (x2) {
         log("undo", x2);
         return "failed";
