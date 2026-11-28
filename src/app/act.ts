@@ -284,10 +284,15 @@ function movedSince(pre: State, post: State, out: State): State {
         ...next.trash.filter(t => !(t.kind === kind && t.id === id)),
         ...(now === 'trash' ? state.trash.filter(t => t.kind === kind && t.id === id) : [])
       ];
-      const keep = <X extends { id: string }>(was: readonly X[], here: readonly X[]): X[] => [
-        ...was.filter(x => x.id !== id),
-        ...(now === 'log' ? here.filter(x => x.id === id) : [])
-      ];
+      /* Its copy now, where the undone log keeps it: a record the merge kept in its list stays at its place there, so
+         the log is stored in the order it was, and one not there goes at the end. */
+      const keep = <X extends { id: string }>(was: readonly X[], here: readonly X[]): X[] => {
+        const mine = now === 'log' ? here.find(x => x.id === id) : undefined;
+        const at = was.findIndex(x => x.id === id);
+        const rest = was.filter(x => x.id !== id);
+        if (!mine) return rest;
+        return at < 0 ? [...rest, mine] : [...rest.slice(0, at), mine, ...rest.slice(at)];
+      };
       next =
         kind === 'session'
           ? { ...next, trash, sessions: keep(next.sessions, state.sessions) }
