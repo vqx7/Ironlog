@@ -1353,10 +1353,33 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
    something is deleted (act.ts trashShown and toTrash), not here: normalize reads every log the same way on every
    phone (it runs in the sync's comparison too), and by the phone's own date one in Los Angeles kept a deletion that
    one in Tokyo, a day ahead at that instant, dropped. */
+/** Recently deleted's one order: newest day first, then by id and kind. Every writer of the list keeps it
+    (trashKept), so every phone and tab holds one list in one order and its limits drop the same entries. */
+const trashOrder = (a: Trashed, b: Trashed): number =>
+  a.date < b.date
+    ? 1
+    : a.date > b.date
+      ? -1
+      : a.id < b.id
+        ? -1
+        : a.id > b.id
+          ? 1
+          : a.kind < b.kind
+            ? -1
+            : a.kind > b.kind
+              ? 1
+              : 0;
+/** Recently deleted in its one order, held to its limits (the newest TRASH_MAX, within TRASH_BYTES): what reading
+    the log, a deletion and a copy put aside each leave. */
+export function trashKept(list: readonly Trashed[]): Trashed[] {
+  const trash = [...list].sort(trashOrder).slice(0, TRASH_MAX);
+  while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
+  return trash;
+}
 /** Recently deleted as a save holds it: each entry checked, the oldest past the limits dropped. */
 function cleanTrash(listed: unknown[]): Trashed[] {
-  const trash: Trashed[] = listed
-    .flatMap(t0 => {
+  return trashKept(
+    listed.flatMap(t0 => {
       const t = rec(t0);
       const data = t ? rec(t.data) : null;
       const kind = t ? trashKind(t.kind) : null;
@@ -1364,26 +1387,7 @@ function cleanTrash(listed: unknown[]): Trashed[] {
         ? [{ id: fixId(t.id), kind, date: t.date, data, ...(t.clash === true ? { clash: true as const } : {}) }]
         : [];
     })
-    /* Newest day first, then by id and kind: every phone puts the same entries in one order, so the limits below drop
-       the same ones wherever a list is made from the account's rows. */
-    .sort((a, b) =>
-      a.date < b.date
-        ? 1
-        : a.date > b.date
-          ? -1
-          : a.id < b.id
-            ? -1
-            : a.id > b.id
-              ? 1
-              : a.kind < b.kind
-                ? -1
-                : a.kind > b.kind
-                  ? 1
-                  : 0
-    )
-    .slice(0, TRASH_MAX);
-  while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
-  return trash;
+  );
 }
 
 /** The sessions and cardio a save holds, less the deleted ones, and Recently deleted less the ones edited since (below). */
@@ -1495,16 +1499,14 @@ function dedupe<T extends { id: string; date: string }>(
    one log reads the same on each and the two copies never clash (by its own date, a phone in Los Angeles and one in
    Tokyo would date it a day apart). Marked as a copy put aside (`clash`), which Recently deleted keeps until the lifter
    restores or deletes it: by its own date alone, a session from weeks back would be hidden at once and dropped by the
-   next deletion, its edit with it. Put where Recently deleted's order puts it, newest first, after the entries of its
-   date, and the list held to its limits, so reading the log again gives the same list (cleanTrash). */
+   next deletion, its edit with it. Put where Recently deleted's one order puts it, and the list held to its limits
+   (trashKept), so reading the log again gives the same list. */
 /** Puts copy `x` of a session or cardio entry in Recently deleted as a copy put aside, beside the one the log keeps (above). */
 export function putAside(trash: Trashed[], x: { id: string; date: string }, kind: 'session' | 'cardio'): void {
   const id = fixId(x.id + '-dup' + hashStr(canon(x)).slice(0, DUP_HASH));
   if (trash.some(t => t.id === id)) return;
-  const at = trash.findIndex(t => t.date < x.date);
-  trash.splice(at < 0 ? trash.length : at, 0, { id, kind, date: x.date, data: { ...rec(x), id }, clash: true });
-  trash.splice(TRASH_MAX);
-  while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
+  const kept = trashKept([...trash, { id, kind, date: x.date, data: { ...rec(x), id }, clash: true }]);
+  trash.splice(0, trash.length, ...kept);
 }
 
 /** The weigh-ins a save holds, each checked. */

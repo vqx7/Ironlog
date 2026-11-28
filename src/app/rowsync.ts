@@ -21,7 +21,7 @@ import type { DraftLike } from './session';
 import { normalize } from './normalize';
 import { cloud, fx, setState, state } from './store';
 import type { CloudRows, CloudStatus, RowIn, State } from './store';
-import { device, log, prefDel, prefGet, prefSet, undoKeeps } from './storage';
+import { device, log, prefGet, prefSet, undoKeeps } from './storage';
 import { normChunk, timesIn } from './syncnotes';
 import { photoHeld, photoNote, photoPending, photoSent, photoTake } from './photo';
 import { storedElsewhere, writeTakenIn } from './save';
@@ -36,6 +36,7 @@ import {
   KIND,
   MIRRORED,
   NO_TABLE,
+  NOW_KEY,
   ROWS_KEY,
   ansNum,
   ansText,
@@ -81,8 +82,6 @@ export function rowsyncStart(c: SyncCtx): void {
   rowsOnForget(syncForget);
 }
 
-/** The small key: what changes at every tick. */
-const NOW_KEY = ROWS_KEY + '.now';
 /** The rows of one read and of one write (the first phase's limits), the tries of a refused write of the workout, and how long a tab waits for another tab's sync. */
 const PAGE = 500,
   WRITE_ROWS = 200,
@@ -222,7 +221,6 @@ function syncForget(): void {
   nowText = null;
   heldSaid = false;
   lookSeen.clear();
-  prefDel(NOW_KEY);
 }
 
 /* ---------- the look: what this phone changed ---------- */
@@ -578,7 +576,8 @@ function draftWay(A: DraftLike | null, M: DraftLike | null, T: DraftLike | null,
   return way(M, false, { held: { id: M.id, copy: A && A.id === M.id ? A : null } });
 }
 /** Joins a workout closed elsewhere into the session it became, every change the copy holds against the copy agreed (a set, the date, a note), or, with no such session (it was discarded there), saves its ticked sets as a session of their own (keepLost). What it did, for the message. */
-const joinClosed = (copy: DraftLike, agreed: DraftLike | null): Kept => keepLost(copy, null, agreed, false);
+const joinClosed = (copy: DraftLike, agreed: DraftLike | null): Kept =>
+  keepLost(copy, null, agreed, false, false, true);
 
 /* ---------- one sync ---------- */
 
@@ -953,7 +952,7 @@ function goWay(A: DraftLike | null, T: DraftLike | null, W: Now, sd: Said): void
     sd.mine = { prev: d.join.copy, sets: k };
   } else if (M && !d.held && (!d.draft || d.draft.id !== M.id) && !d.lost) sd.mine = { prev: M, sets: null };
   if (d.lost && changedSince(d.lost.copy, d.lost.agreed))
-    sd.kept = keepLost(d.lost.copy, d.lost.now, d.lost.agreed, false) || sd.kept;
+    sd.kept = keepLost(d.lost.copy, d.lost.now, d.lost.agreed, false, false, true) || sd.kept;
 }
 
 /* ---------- sending ---------- */
@@ -1503,6 +1502,11 @@ interface DocCopy extends Side {
   clash: boolean;
   writer: string;
 }
+/** Which of two documents' copies of one record the look reads (`a` over `b`; a record held twice, as a move caught
+    between its two writes leaves it): one in the log over one in Recently deleted, then the later record time, as
+    the documents' own reading of a record held twice (laterCopiesKept). */
+const readOver = (a: DocCopy, b: DocCopy): boolean =>
+  a.place === 'log' && b.place !== 'log' ? true : a.place !== 'log' && b.place === 'log' ? false : a.t > b.t;
 /** The one look (design 4.2 and 4.4, use 2): every document of the account is read, and what changed since the
     switch's frozen copy of them (written by a phone still on the documents just before the switch, before its rows
     were made to say the same) crosses to the rows, record by record. Each record's place and copy are read from every
@@ -1544,6 +1548,9 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>): Promise<bo
     if (!d.exists || !isChunkId(d.id)) continue;
     const b = rec(d.data());
     if (!b || typeof b['json'] !== 'string') continue;
+    /* Written by Switch back (only it may write once the rows decide): the rows' own log, not a change made on the
+       documents before the switch. A Switch back stopped before its layout leaves the rows deciding, and these alone. */
+    if (b['back'] === true) continue;
     const h = hashStr(b['json']);
     const kept = frozen.has(d.id) && frozenAt.get(d.id) === h;
     let D: Rec | null;
@@ -1570,8 +1577,8 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>): Promise<bo
     const sides = docSides(d.id, D);
     for (const [k, c] of sides) {
       const was = copy.get(k);
-      // A record a document holds in the log is there, whatever Recently deleted in the core document says of it.
-      if (!was || (was.place !== 'log' && c.place === 'log')) copy.set(k, { ...c, t: times[c.rk] || at, writer });
+      const read: DocCopy = { ...c, t: times[c.rk] || at, writer };
+      if (!was || readOver(read, was)) copy.set(k, read);
       if (!kept) changed.add(k);
     }
     if (!kept) moved.push(frozenRow(d.id, at, h, baseOfDoc(sides), now));
@@ -1832,7 +1839,10 @@ export function backLog(
     if (body !== null)
       takes.push({ kind, id, place: m.place, data: parseJson(body), day: m.day || '', clash: !!m.clash });
   }
-  return { log: withTaken(D, takes, order), clashes, agreed: W.draft ? W.draft.copy : null };
+  /* The workout agreed is the base the documents' merge joins this phone's workout against: none where this phone
+     keeps its own apart, so two different workouts meet as the documents meet any two, the later open and the
+     other's sets saved in History, rather than this phone's read as an edit of the other phone's. */
+  return { log: withTaken(D, takes, order), clashes, agreed: W.held ? null : W.draft ? W.draft.copy : null };
 }
 /** Whether this phone crossed to the rows of an account whose documents decide again (Switch back on another phone),
     and has not yet crossed back: it does so before anything else is synced, however it learnt of it. */

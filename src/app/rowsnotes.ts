@@ -16,6 +16,10 @@ import { KEY, device, log, prefDel, prefGet, prefSet } from './storage';
 export const ROWS_KEY = KEY + '.rows';
 /** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened. */
 const LAYOUT_KEY = ROWS_KEY + '.layout';
+/** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
+    the workout as agreed. Forgotten with the notes, here, by name: a forget at start runs before the module that
+    keeps it has told this one what else to forget. */
+export const NOW_KEY = ROWS_KEY + '.now';
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them. An account whose layout asks for more is one this build cannot sync. */
 export const LEVEL = 2;
@@ -455,6 +459,7 @@ export function rowsForget(): void {
   for (const f of forgets) f();
   // Notes storage would not forget name the log they were for, and are not read for another.
   prefDel(ROWS_KEY);
+  prefDel(NOW_KEY);
 }
 /** Notes what a device's row, as an answer carries its copy, says of that device (a row with no copy: nothing). */
 function deviceSeen(N: Notes, id: string, body: unknown): void {

@@ -2936,6 +2936,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (cardio.length || Lf.cardio !== void 0 || Rf.cardio !== void 0) O.cardio = cardio;
     return out;
   }
+  function heldBoth(base, other) {
+    const O = new Map(blockKeys(other.ex));
+    return {
+      ...base,
+      ex: blockKeys(base.ex).map(([k2, b2]) => {
+        const o3 = O.get(k2);
+        const ids = new Set(o3 ? o3.sets.flatMap((x2) => typeof x2.rid === "string" ? [x2.rid] : []) : []);
+        const left = o3 ? o3.sets.filter((x2) => typeof x2.rid !== "string").map(held) : [];
+        return {
+          ...b2,
+          sets: b2.sets.filter((x2) => {
+            if (typeof x2.rid === "string") return ids.has(x2.rid);
+            const i5 = left.indexOf(held(x2));
+            if (i5 < 0) return false;
+            left.splice(i5, 1);
+            return true;
+          })
+        };
+      })
+    };
+  }
   function mergeSession(base, local, remote, remoteWins, stat) {
     const out = {
       ...local,
@@ -5462,17 +5483,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return exercises;
   }
-  function cleanTrash(listed) {
-    const trash = listed.flatMap((t0) => {
-      const t4 = rec(t0);
-      const data = t4 ? rec(t4.data) : null;
-      const kind = t4 ? trashKind(t4.kind) : null;
-      return t4 && typeof t4.id === "string" && kind && typeof t4.date === "string" && isDate(t4.date) && data ? [{ id: fixId(t4.id), kind, date: t4.date, data, ...t4.clash === true ? { clash: true } : {} }] : [];
-    }).sort(
-      (a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : a2.kind < b2.kind ? -1 : a2.kind > b2.kind ? 1 : 0
-    ).slice(0, TRASH_MAX);
+  var trashOrder = (a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : a2.kind < b2.kind ? -1 : a2.kind > b2.kind ? 1 : 0;
+  function trashKept(list) {
+    const trash = [...list].sort(trashOrder).slice(0, TRASH_MAX);
     while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
     return trash;
+  }
+  function cleanTrash(listed) {
+    return trashKept(
+      listed.flatMap((t0) => {
+        const t4 = rec(t0);
+        const data = t4 ? rec(t4.data) : null;
+        const kind = t4 ? trashKind(t4.kind) : null;
+        return t4 && typeof t4.id === "string" && kind && typeof t4.date === "string" && isDate(t4.date) && data ? [{ id: fixId(t4.id), kind, date: t4.date, data, ...t4.clash === true ? { clash: true } : {} }] : [];
+      })
+    );
   }
   function reviveEdited(sessions, listedCardio, trash) {
     const tS = /* @__PURE__ */ new Map(), tC = /* @__PURE__ */ new Map();
@@ -5546,10 +5571,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function putAside(trash, x2, kind) {
     const id = fixId(x2.id + "-dup" + hashStr(canon(x2)).slice(0, DUP_HASH));
     if (trash.some((t4) => t4.id === id)) return;
-    const at2 = trash.findIndex((t4) => t4.date < x2.date);
-    trash.splice(at2 < 0 ? trash.length : at2, 0, { id, kind, date: x2.date, data: { ...rec(x2), id }, clash: true });
-    trash.splice(TRASH_MAX);
-    while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
+    const kept = trashKept([...trash, { id, kind, date: x2.date, data: { ...rec(x2), id }, clash: true }]);
+    trash.splice(0, trash.length, ...kept);
   }
   function cleanBodyweights(listed) {
     return listed.filter((b0) => {
@@ -11568,6 +11591,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/rowsnotes.ts
   var ROWS_KEY = KEY + ".rows";
   var LAYOUT_KEY = ROWS_KEY + ".layout";
+  var NOW_KEY = ROWS_KEY + ".now";
   var LEVEL = 2;
   var SUM_LEN = 12;
   var PAGE = 500, WRITE_ROWS = 200, WRITE_BYTES = 4e5;
@@ -11856,6 +11880,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     asked = null;
     for (const f3 of forgets) f3();
     prefDel(ROWS_KEY);
+    prefDel(NOW_KEY);
   }
   function deviceSeen(N2, id, body) {
     const D2 = body === null ? null : devOf(body);
@@ -12916,14 +12941,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const a2 = draftSession(agreed, true), b2 = draftSession(d3, true);
     return !!a2 && !!b2 && canon({ ...a2, ex: [] }) !== canon({ ...b2, ex: [] });
   }
-  function keepLost2(lost, now3, agreed, remoteWins, tabs = false) {
+  function keepLost2(lost, now3, agreed, remoteWins, tabs = false, agreedThere = false) {
     if (!lost || lost.editingId || now3 && now3.id === lost.id) return null;
     const have = state.sessions.find((q) => q.id === lost.id);
     const kept = have ? draftSession(lost, true) : draftSession(lost), cardio = draftCardio(lost);
     if (!kept && !cardio.length) return null;
     const was = agreed && agreed.id === lost.id ? agreed : null;
     if (have) {
-      const base = was ? draftSession(was, true) : null;
+      const agreedSession = was ? draftSession(was, true) : null;
+      const base = agreedSession && !agreedThere ? heldBoth(agreedSession, have) : agreedSession;
       const stat = { conflicts: 0 };
       const joined2 = kept ? mergeSession(base, kept, have, base ? remoteWins : true, stat) : have;
       const norm = (l4) => l4.map((c4) => cleanCardio(c4));
@@ -13220,7 +13246,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     ctx2 = c4;
     rowsOnForget(syncForget);
   }
-  var NOW_KEY = ROWS_KEY + ".now";
   var PAGE2 = 500, WRITE_ROWS2 = 200, WRITE_BYTES2 = 4e5, DRAFT_TRIES = 3, LOCK_MS = 1e4;
   var now = null;
   var nowText = null;
@@ -13318,7 +13343,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     nowText = null;
     heldSaid = false;
     lookSeen.clear();
-    prefDel(NOW_KEY);
   }
   var lookSeen = /* @__PURE__ */ new Map();
   var ORDER_KEY = keyOf("core", ORDER_ID), PHOTO_KEY2 = keyOf("photo", "photo"), DRAFT_KEY = keyOf("draft", "draft");
@@ -13590,7 +13614,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return way(M3, true, { lost: { copy: T2, now: M3, agreed: A2 && A2.id === T2.id ? A2 : null } });
     return way(M3, false, { held: { id: M3.id, copy: A2 && A2.id === M3.id ? A2 : null } });
   }
-  var joinClosed = (copy, agreed) => keepLost2(copy, null, agreed, false);
+  var joinClosed = (copy, agreed) => keepLost2(copy, null, agreed, false, false, true);
   async function rowSync() {
     const R2 = cloud.db && cloud.db.rows;
     const C2 = ctxNow();
@@ -13887,7 +13911,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       sd.mine = { prev: d3.join.copy, sets: k2 };
     } else if (M3 && !d3.held && (!d3.draft || d3.draft.id !== M3.id) && !d3.lost) sd.mine = { prev: M3, sets: null };
     if (d3.lost && changedSince(d3.lost.copy, d3.lost.agreed))
-      sd.kept = keepLost2(d3.lost.copy, d3.lost.now, d3.lost.agreed, false) || sd.kept;
+      sd.kept = keepLost2(d3.lost.copy, d3.lost.now, d3.lost.agreed, false, false, true) || sd.kept;
   }
   function rowsToSend(N2, W2) {
     const mine = mineNow2();
@@ -14332,6 +14356,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { a: a2, s: st, f: f3 };
   }
+  var readOver = (a2, b2) => a2.place === "log" && b2.place !== "log" ? true : a2.place !== "log" && b2.place === "log" ? false : a2.t > b2.t;
   async function oneLook(R2, rows2) {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
@@ -14361,6 +14386,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!d3.exists || !isChunkId(d3.id)) continue;
       const b2 = rec(d3.data());
       if (!b2 || typeof b2["json"] !== "string") continue;
+      if (b2["back"] === true) continue;
       const h3 = hashStr(b2["json"]);
       const kept = frozen.has(d3.id) && frozenAt.get(d3.id) === h3;
       let D2;
@@ -14386,7 +14412,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const sides = docSides(d3.id, D2);
       for (const [k2, c4] of sides) {
         const was = copy.get(k2);
-        if (!was || was.place !== "log" && c4.place === "log") copy.set(k2, { ...c4, t: times[c4.rk] || at2, writer });
+        const read = { ...c4, t: times[c4.rk] || at2, writer };
+        if (!was || readOver(read, was)) copy.set(k2, read);
         if (!kept) changed.add(k2);
       }
       if (!kept) moved.push(frozenRow(d3.id, at2, h3, baseOfDoc(sides), now3));
@@ -14595,7 +14622,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (body !== null)
         takes2.push({ kind, id, place: m3.place, data: parseJson(body), day: m3.day || "", clash: !!m3.clash });
     }
-    return { log: withTaken(D2, takes2, order), clashes, agreed: W2.draft ? W2.draft.copy : null };
+    return { log: withTaken(D2, takes2, order), clashes, agreed: W2.held ? null : W2.draft ? W2.draft.copy : null };
   }
   function rowsBackDue() {
     const C2 = ctxNow();
@@ -16709,11 +16736,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (kind === "routine" && plainTemplate(data)) return;
     const copy = rec(parseJson(JSON.stringify(data))) ?? {};
     const cutoff = trashCutoff();
-    state.trash = [
+    state.trash = trashKept([
       { id: data.id, kind, date: today(), data: copy },
       ...state.trash.filter((t4) => !(t4.id === data.id && t4.kind === kind) && (t4.clash || t4.date >= cutoff))
-    ].slice(0, TRASH_MAX);
-    while (state.trash.length > 1 && JSON.stringify(state.trash).length > TRASH_BYTES) state.trash.pop();
+    ]);
   }
   var trashCutoff = () => addDays(today(), -TRASH_DAYS);
   function trashShown() {

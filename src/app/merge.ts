@@ -474,6 +474,31 @@ export function mergeWorkout(
   if (cardio.length || Lf.cardio !== undefined || Rf.cardio !== undefined) O.cardio = cardio;
   return out;
 }
+/** The agreed copy of a session less every set the other side's copy lacks: the base a join reads against where the
+    other side may not have held the agreed copy (the documents, two writes read between them). A set this phone
+    agreed that the other side never saw would otherwise read as one it took out, and the join would drop it; a set
+    taken out there that this copy still holds comes back instead, the mistake that can be undone. */
+export function heldBoth(base: Session, other: Session): Session {
+  const O = new Map(blockKeys(other.ex));
+  return {
+    ...base,
+    ex: blockKeys(base.ex).map(([k, b]) => {
+      const o = O.get(k);
+      const ids = new Set(o ? o.sets.flatMap(x => (typeof x.rid === 'string' ? [x.rid] : [])) : []);
+      const left = o ? o.sets.filter(x => typeof x.rid !== 'string').map(held) : [];
+      return {
+        ...b,
+        sets: b.sets.filter(x => {
+          if (typeof x.rid === 'string') return ids.has(x.rid);
+          const i = left.indexOf(held(x));
+          if (i < 0) return false;
+          left.splice(i, 1);
+          return true;
+        })
+      };
+    })
+  };
+}
 /** A workout finished on one phone and ticked further on another, joined: the saved session's exercises merged row by row with the ticked sets, against the copy both agreed on as Finish would have saved it (base), every other field value by value. */
 export function mergeSession(
   base: Session | null,

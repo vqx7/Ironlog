@@ -16,9 +16,9 @@ import { canon, mergeDraft } from './merge';
 import { chunksOf, emptyChunk } from './chunks';
 import type { Rec } from './records';
 import { invalidate } from './live';
-import { keepMachines, machineReadings, normalize, plainTemplate } from './normalize';
+import { keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
 import { begunIn, clockStart } from './session';
-import { TRASH_BYTES, TRASH_DAYS, TRASH_MAX, parseJson, rec } from './records';
+import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
 import type { State } from './store';
 import { fx, setState, state } from './store';
@@ -209,11 +209,11 @@ export function toTrash(kind: Trashed['kind'], data: { id: string }): void {
   if (kind === 'routine' && plainTemplate(data)) return;
   const copy = rec(parseJson(JSON.stringify(data))) ?? {};
   const cutoff = trashCutoff();
-  state.trash = [
+  // In Recently deleted's one order and limits (trashKept), the order reading the log gives, so two tabs hold one list.
+  state.trash = trashKept([
     { id: data.id, kind, date: today(), data: copy },
     ...state.trash.filter(t => !(t.id === data.id && t.kind === kind) && (t.clash || t.date >= cutoff))
-  ].slice(0, TRASH_MAX);
-  while (state.trash.length > 1 && JSON.stringify(state.trash).length > TRASH_BYTES) state.trash.pop();
+  ]);
 }
 
 /* Recently deleted keeps a deletion TRASH_DAYS days by this phone's date. The days are counted where they are shown

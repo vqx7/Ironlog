@@ -5,7 +5,7 @@
 import { fmtDate } from './format';
 import { rec } from './records';
 import { unionById } from './chunks';
-import { Hx, canon, merge3List, mergeSession, recordKey } from './merge';
+import { Hx, canon, heldBoth, merge3List, mergeSession, recordKey } from './merge';
 import { draftCardio, draftSession } from './session';
 import type { DraftLike } from './session';
 import type { CardioEntry } from './types';
@@ -108,13 +108,16 @@ export function changedSince(d: DraftLike | null | undefined, agreed: DraftLike 
     b = draftSession(d, true);
   return !!a && !!b && canon({ ...a, ex: [] }) !== canon({ ...b, ex: [] });
 }
-/** Keeps a losing copy's ticked sets and cardio (above); says what was done, for the toast. */
+/** Keeps a losing copy's ticked sets and cardio (above); says what was done, for the toast. `agreedThere`: the agreed
+    copy is one the phone that saved the session held, as the account's rows make sure (one write closes the workout
+    and saves its session); else the join reads against what both are known to have held (heldBoth). */
 export function keepLost(
   lost: DraftLike | null | undefined,
   now: DraftLike | null,
   agreed: DraftLike | null | undefined,
   remoteWins: boolean,
-  tabs = false
+  tabs = false,
+  agreedThere = false
 ): Kept {
   if (!lost || lost.editingId || (now && now.id === lost.id)) return null;
   const have = state.sessions.find(q => q.id === lost.id);
@@ -127,7 +130,8 @@ export function keepLost(
     /* The agreed copy is the base, an agreed copy with nothing ticked an
        empty one (read as none, two identical sets ticked
        one on each phone would be matched as one). */
-    const base = was ? draftSession(was, true) : null;
+    const agreedSession = was ? draftSession(was, true) : null;
+    const base = agreedSession && !agreedThere ? heldBoth(agreedSession, have) : agreedSession;
     const stat = { conflicts: 0 };
     // With no agreed copy (a note from a build before r56.1) the saved session's values stand where the two differ,
     // and only the rows this copy has and it lacks are added: Finish's duration and plan are not this copy's to undo.
