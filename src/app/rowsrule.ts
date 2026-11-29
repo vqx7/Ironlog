@@ -14,6 +14,16 @@ export interface Ver {
   a: number;
 }
 
+/** A deletion's mark, as the account orders two of one record (SUPABASE.md Part 8): the version it deleted, whether
+    for good, then its moment and the device that made it. */
+interface Mark {
+  saw: number;
+  sawDev: string;
+  good: boolean;
+  t: number;
+  dev: string;
+}
+
 /** What a caller knows of one record where two copies of it meet. */
 interface Meet {
   /** Where this side's copy is, and its version. */
@@ -34,6 +44,9 @@ interface Meet {
   theirsBack: boolean;
   /** Two copies of the session one workout became, neither ever agreed: two sets of ticks, joined. */
   join: boolean;
+  /** Of two copies both in Recently deleted, each one's mark, where the caller knows both: the account keeps the later
+      copy and the later mark apart, so this side's stands only where it is later in one of them. */
+  marks?: { mine: Mark; theirs: Mark } | undefined;
 }
 
 /** What the rule decides: the copies say the same; take the other side's; keep this side's; or join two copies of one
@@ -43,6 +56,17 @@ export type Verdict = { v: 'same' | 'take' | 'keep'; clash: boolean } | { v: 'jo
 /** The order of two versions, as the account orders them. */
 export const later = (a: Ver, b: Ver): boolean =>
   a.t > b.t || (a.t === b.t && (a.dev > b.dev || (a.dev === b.dev && a.a > b.a)));
+/** The order of two deletion marks, as the account orders them. */
+const markLater = (a: Mark, b: Mark): boolean =>
+  a.saw !== b.saw
+    ? a.saw > b.saw
+    : a.sawDev !== b.sawDev
+      ? a.sawDev > b.sawDev
+      : a.good !== b.good
+        ? a.good
+        : a.t !== b.t
+          ? a.t > b.t
+          : a.dev > b.dev;
 
 const SAME: Verdict = { v: 'same', clash: false };
 const TAKE: Verdict = { v: 'take', clash: false };
@@ -65,6 +89,10 @@ export function decide(x: Meet): Verdict {
   // Deleted on both: a copy in Recently deleted over none, else the later; no edit met another, so nothing is said.
   if (!mineLive) {
     if ((x.mine === 'trash') !== (x.theirs === 'trash')) return x.mine === 'trash' ? KEEP : TAKE;
+    /* Two in Recently deleted: the account holds the later copy and the later mark, each by its own order, so this
+       side's is sent only where it is later in one of them; else sending it would change nothing, and the two phones
+       would never agree on its day. */
+    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;
     return later(x.theirsVer, x.mineVer) ? TAKE : KEEP;
   }
   // Edited on both: the later edit, said.

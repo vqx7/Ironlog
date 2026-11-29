@@ -68,7 +68,9 @@ const DO = {
     return true;
   },
   discard(P) { if (!P.state().draft) return false; P.edit(S => { S.draft = null; }); return true; },
-  wnote(P, o) { const d = P.state().draft; if (!d || d.notes === o.v) return false; P.edit(S => { S.draft.notes = o.v; }); return true; }
+  wnote(P, o) { const d = P.state().draft; if (!d || d.notes === o.v) return false; P.edit(S => { S.draft.notes = o.v; }); return true; },
+  // A step a case writes itself (a connection that fails part way, Undo): `o.fn(P)` says whether it did anything.
+  fn(P, o) { return o.fn(P); }
 };
 /* Undo of the last change on phone P that kept an Undo step (del, restore, forgood), read as the change it makes: an
    Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently deleted, so

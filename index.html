@@ -11645,6 +11645,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var layoutBody = null;
   var layoutFor = null;
   var layoutText = null;
+  var keptSeen = null;
   var asked = null;
   var asking = 0;
   var written = null;
@@ -11663,6 +11664,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       });
       if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
       layoutText = text;
+      keptSeen = prefGet(LAYOUT_KEY);
     }
     if (blocked && !was && ctx) ctx.stop();
   }
@@ -12148,9 +12150,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return decide;
   }
   function keptRead() {
-    if (layoutFor === cloud.uid || !cloud.uid || !cloud.db || !cloud.db.rows) return;
+    if (!cloud.uid || !cloud.db || !cloud.db.rows) return;
+    const stored = prefGet(LAYOUT_KEY);
+    if (layoutFor === cloud.uid && stored === keptSeen) return;
     layoutFor = cloud.uid;
-    layoutText = prefGet(LAYOUT_KEY);
+    layoutText = stored;
+    keptSeen = stored;
     let L2 = null;
     try {
       L2 = rec(parseJson(layoutText || "null"));
@@ -13039,6 +13044,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/rowsrule.ts
   var later = (a2, b2) => a2.t > b2.t || a2.t === b2.t && (a2.dev > b2.dev || a2.dev === b2.dev && a2.a > b2.a);
+  var markLater = (a2, b2) => a2.saw !== b2.saw ? a2.saw > b2.saw : a2.sawDev !== b2.sawDev ? a2.sawDev > b2.sawDev : a2.good !== b2.good ? a2.good : a2.t !== b2.t ? a2.t > b2.t : a2.dev > b2.dev;
   var SAME = { v: "same", clash: false };
   var TAKE = { v: "take", clash: false };
   var KEEP = { v: "keep", clash: false };
@@ -13053,6 +13059,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (mineLive !== theirsLive) return mineLive ? KEEP : TAKE;
     if (!mineLive) {
       if (x2.mine === "trash" !== (x2.theirs === "trash")) return x2.mine === "trash" ? KEEP : TAKE;
+      if (x2.marks) return later(x2.mineVer, x2.theirsVer) || markLater(x2.marks.mine, x2.marks.theirs) ? KEEP : TAKE;
       return later(x2.theirsVer, x2.mineVer) ? TAKE : KEEP;
     }
     return later(x2.theirsVer, x2.mineVer) ? { v: "take", clash: true } : { v: "keep", clash: true };
@@ -13475,6 +13482,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (L2.lifter && L2.t > h3.t) return { t: L2.t, dev, a: 0 };
     return { t: h3.t, dev: h3.dev, a: h3.a + 1 };
   }
+  function deletedVer(m3, h3, lost) {
+    return h3 && h3.s === m3.s && !lost ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3);
+  }
   function rowOut(k2, m3, h3, lost) {
     const made = h3 ? { over_t: h3.t, over_dev: h3.dev } : {};
     const dev = cloud.devId || "";
@@ -13516,7 +13526,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const body = copyNow(m3);
     if (body === null) return null;
     if (m3.place === "log") return { kind: m3.kind, id: m3.id, body, ...versionOf2(m3, h3), ...made };
-    const v3 = h3 && h3.s === m3.s && !lost ? { t: h3.t, dev: h3.dev, a: h3.a } : versionOf2(m3, h3);
+    const v3 = deletedVer(m3, h3, lost);
     return {
       kind: m3.kind,
       id: m3.id,
@@ -13592,12 +13602,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const theirs = placeOf2(X);
     const L2 = lifterOf(m3, h3);
     const mineLive = !!m3 && m3.place === "log";
+    const sent2 = m3 && m3.place === "trash" && theirs === "trash" ? deletedVer(m3, h3, W2.out[g2.k]?.lost ? W2.out[g2.k] : void 0) : null;
+    const marks = m3 && sent2 ? {
+      mine: { saw: sent2.t, sawDev: sent2.dev, good: false, t: m3.gone || 0, dev: cloud.devId || "" },
+      theirs: {
+        saw: g2.X["gone_saw"] == null ? -1 : ansNum(g2.X["gone_saw"]),
+        sawDev: ansText(g2.X["gone_saw_dev"]),
+        good: g2.X["gone_good"] === true,
+        t: ansNum(g2.X["gone_t"]),
+        dev: ansText(g2.X["gone_dev"])
+      }
+    } : void 0;
     const asNote = (place, s3, day, clash) => !!h3 && placeOf2(h3) === place && h3.s === s3 && (place === "log" || h3.day === day && h3.clash === clash);
     return decide2({
       mine: m3 ? m3.place : "good",
-      mineVer: { t: L2.t, dev: cloud.devId || "", a: 0 },
+      mineVer: sent2 || { t: L2.t, dev: cloud.devId || "", a: 0 },
       theirs,
       theirsVer: { t: X.t, dev: X.dev, a: X.a },
+      marks,
       same: !m3 && theirs === "good" || !!m3 && m3.place === theirs && m3.s === X.s && (m3.place === "log" || X.day === (m3.day || "") && X.clash === !!m3.clash),
       // Changed here only as the app writes on its own (a name it keeps), or not at all.
       mineAsAgreed: inStep2(m3, h3) || !L2.lifter,
@@ -16074,7 +16096,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
-  function restoresKept(parts) {
+  function restoresKept(parts, there) {
     const core = rec(parts["core"]);
     const trash = core ? arr(core["trash"]) : null;
     if (!core || !trash) return;
@@ -16085,7 +16107,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           for (const y2 of arr((rec(parts[doc]) || {})[k2]) || []) {
             const x2 = rec(y2);
             const key = x2 && typeof x2.id === "string" ? recordKey(k2, x2.id) : "";
-            if (x2 && key) live2.set(key, { x: x2, t: knownTime((cloud.recAt[doc] || {})[key]) });
+            if (!x2 || !key || typeof x2.id !== "string") continue;
+            const t4 = there(doc, k2, { ...x2, id: x2.id });
+            live2.set(key, {
+              x: x2,
+              t: t4 === void 0 ? knownTime((cloud.recAt[doc] || {})[key]) : knownTime(t4 ?? void 0)
+            });
           }
     const kept = trash.filter((e0) => {
       const e5 = rec(e0);
@@ -16100,6 +16127,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return !deletedCopy(c4.x, { id, kind, date: typeof e5["date"] === "string" ? e5["date"] : "", data });
     });
     if (kept.length !== trash.length) parts["core"] = { ...core, trash: kept };
+  }
+  function heldWith(data, times, list, x2) {
+    const y2 = (arr(rec(data)?.[list]) || []).find((z2) => rec(z2)?.["id"] === x2.id);
+    if (y2 === void 0 || Hx(y2) !== Hx(x2)) return void 0;
+    return times ? times[recordKey(list, x2.id)] ?? null : null;
   }
   function heldNow() {
     const out = /* @__PURE__ */ new Map();
@@ -16141,10 +16173,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     log("sync-kept", { back: back2.map(([k2]) => k2) });
   }
-  function putBackSince(held5, agreedTrash2) {
-    const ids = new Set(agreedTrash2);
-    return new Set([...held5.keys()].filter((k2) => ids.has(k2.slice(k2.indexOf("/") + 1))));
+  function putBackSince(held5, agreedTrash2, thereTrash) {
+    const ids = new Set(agreedTrash2), there = new Set(thereTrash);
+    return new Set(
+      [...held5.keys()].filter((k2) => {
+        const id = k2.slice(k2.indexOf("/") + 1);
+        return ids.has(id) && there.has(id);
+      })
+    );
   }
+  var trashIds = (core) => (arr(rec(core)?.["trash"]) || []).flatMap((e5) => {
+    const id = rec(e5)?.["id"];
+    return typeof id === "string" ? [id] : [];
+  });
   var agreedTrash = () => Object.keys(cloud.meta["core"]?.b?.a?.["trash"] || {});
   function putCopiesAside(aside) {
     if (!aside.length) return;
@@ -16257,7 +16298,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     trackEdits();
     const local = chunksOf(state);
     const held5 = heldNow();
-    const back2 = putBackSince(held5, agreedTrash());
+    const back2 = putBackSince(held5, agreedTrash(), remote["core"] ? trashIds(remote["core"].data) : []);
     const first = !Object.keys(cloud.meta).length;
     const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
     let draftMerged = false, draftRemoteWins = false;
@@ -16288,7 +16329,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const dr0 = state.draft;
     let kept = null, lost = null;
     if (parts) {
-      restoresKept(parts);
+      restoresKept(parts, (doc, list, x2) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x2));
       const aside = laterCopiesKept(parts, stat);
       const before2 = rowsLogKeys();
       setState(assemble(parts));
@@ -16676,7 +16717,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const other = otherTabTimes();
     trackEdits();
     const held5 = heldNow();
-    const back2 = putBackSince(held5, base ? base.trash.map((t4) => t4.id) : []);
+    const back2 = putBackSince(
+      held5,
+      base ? base.trash.map((t4) => t4.id) : [],
+      incoming.trash.map((t4) => t4.id)
+    );
     const stat = { conflicts: 0, byTime: 0, lost: [] };
     const dr0 = state.draft;
     let kept = null;
@@ -16698,7 +16743,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         for (const doc in parts)
           if (idsIn(parts[doc], "sessions").has(key.slice(key.indexOf("/") + 1)))
             (cloud.recAt[doc] ??= {})[key] = over + 1;
-      restoresKept(parts);
+      restoresKept(parts, (doc, list, x2) => heldWith(Rr[doc], other ? other[doc] || null : null, list, x2));
       const aside = laterCopiesKept(parts, stat);
       setState(assemble(parts));
       undoKeeps(stat.lost);
@@ -16734,6 +16779,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!b2 || !o3) continue;
       const ca = canon(a2), cb = canon(b2), co = canon(o3);
       if (ca === cb || ca === co || cb === co || canon(a2.ex) === canon(b2.ex)) continue;
+      if (!o3.ex.every((e5) => e5.sets.every((x2) => typeof x2.rid === "string"))) continue;
       const key = recordKey("sessions", a2.id);
       const tm = timeIn(cloud.recAt, key), tt = timeIn(times, key);
       const timed = tm !== void 0 && tt !== void 0;

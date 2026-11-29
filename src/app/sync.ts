@@ -1311,10 +1311,16 @@ function laterCopiesKept(
    deletion still landing across two documents (Recently deleted written, the half-month not yet), or a restore on one
    phone meeting the deletion's entry put back on the other (an Undo of Delete for good). Of the two, the later stands,
    by the deletion's moment and the copy's own record time: a deletion is later than the copy it deleted, a restore
-   later than the deletion it undid. Where either time is not known (a build that keeps none), reading the log decides,
-   as before: the deletion stands (normalize.ts reviveEdited). */
-/** Takes out of `parts`' Recently deleted each entry whose copy a later restore keeps in its half-month (above). */
-function restoresKept(parts: Record<string, Rec | null>): void {
+   later than the deletion it undid. A copy the account (or the other tab) holds as this phone does is weighed by the
+   time it holds it with, so every phone reading the same documents decides alike, never by a time this phone gave it
+   for a change it never sent (a delete and Undo, a note typed and typed back): one phone taking the entry out while
+   another completes the deletion would leave the record in no place. Where either time is not known (a build that
+   keeps none), reading the log decides, as before: the deletion stands (normalize.ts reviveEdited). */
+/** Takes out of `parts`' Recently deleted each entry whose copy a later restore keeps in its half-month (above); `there`, the time the account or other tab holds a copy with where it holds that very copy, else undefined. */
+function restoresKept(
+  parts: Record<string, Rec | null>,
+  there: (doc: string, list: string, x: Rec & { id: string }) => number | null | undefined
+): void {
   const core = rec(parts['core']);
   const trash = core ? arr(core['trash']) : null;
   if (!core || !trash) return;
@@ -1325,7 +1331,12 @@ function restoresKept(parts: Record<string, Rec | null>): void {
         for (const y of arr((rec(parts[doc]) || {})[k]) || []) {
           const x = rec(y);
           const key = x && typeof x.id === 'string' ? recordKey(k, x.id) : '';
-          if (x && key) live.set(key, { x, t: knownTime((cloud.recAt[doc] || {})[key]) });
+          if (!x || !key || typeof x.id !== 'string') continue;
+          const t = there(doc, k, { ...x, id: x.id });
+          live.set(key, {
+            x,
+            t: t === undefined ? knownTime((cloud.recAt[doc] || {})[key]) : knownTime(t ?? undefined)
+          });
         }
   const kept = trash.filter(e0 => {
     const e = rec(e0);
@@ -1340,6 +1351,17 @@ function restoresKept(parts: Record<string, Rec | null>): void {
     return !deletedCopy(c.x, { id, kind, date: typeof e['date'] === 'string' ? e['date'] : '', data });
   });
   if (kept.length !== trash.length) parts['core'] = { ...core, trash: kept };
+}
+/** The time document `data` holds record `x` of `list` with, by `times`, where it holds that very copy (null for none known); undefined where it holds another copy or none. */
+function heldWith(
+  data: unknown,
+  times: Record<string, number> | null,
+  list: string,
+  x: Rec & { id: string }
+): number | null | undefined {
+  const y = (arr(rec(data)?.[list]) || []).find(z => rec(z)?.['id'] === x.id);
+  if (y === undefined || Hx(y) !== Hx(x)) return undefined;
+  return times ? (times[recordKey(list, x.id)] ?? null) : null;
 }
 /** Each session and cardio entry the log holds, by its record key: its copy, its document and its time there. */
 type Held = Map<string, { list: 'sessions' | 'cardio'; x: Rec & { id: string }; doc: string; t: number | undefined }>;
@@ -1394,11 +1416,27 @@ function keepLastCopies(before: Held, back0: ReadonlySet<string> = new Set()): v
   }
   log('sync-kept', { back: back.map(([k]) => k) });
 }
-/** The record keys of `held` whose copy last agreed was in Recently deleted (`agreedTrash`, its entries' ids): put back here since. */
-function putBackSince(held: Held, agreedTrash: readonly string[]): Set<string> {
-  const ids = new Set(agreedTrash);
-  return new Set([...held.keys()].filter(k => ids.has(k.slice(k.indexOf('/') + 1))));
+/* Put back here since: held in the log here, its copy last agreed in Recently deleted, and still in Recently deleted
+   where it is read now (the account, or the other tab's save). One no longer there was deleted for good elsewhere, or
+   left this log by a merge whose write never landed (an edit made elsewhere revived it), and is not this phone's
+   put-back to keep. */
+/** The record keys of `held` whose copy last agreed (`agreedTrash`) and read now (`thereTrash`) is in Recently deleted, by its entries' ids (above). */
+function putBackSince(held: Held, agreedTrash: readonly string[], thereTrash: readonly string[]): Set<string> {
+  const ids = new Set(agreedTrash),
+    there = new Set(thereTrash);
+  return new Set(
+    [...held.keys()].filter(k => {
+      const id = k.slice(k.indexOf('/') + 1);
+      return ids.has(id) && there.has(id);
+    })
+  );
 }
+/** The ids of Recently deleted's entries in a core document as read. */
+const trashIds = (core: unknown): string[] =>
+  (arr(rec(core)?.['trash']) || []).flatMap(e => {
+    const id = rec(e)?.['id'];
+    return typeof id === 'string' ? [id] : [];
+  });
 /** The ids of Recently deleted's entries in the core document as last agreed with the account. */
 const agreedTrash = (): string[] => Object.keys(cloud.meta['core']?.b?.a?.['trash'] || {});
 /** Puts the copies `laterCopiesKept` took out in Recently deleted, as copies put aside beside the ones the log keeps. */
@@ -1552,7 +1590,7 @@ async function pullAll(said: number): Promise<void> {
   trackEdits();
   const local = chunksOf(state);
   const held = heldNow();
-  const back = putBackSince(held, agreedTrash());
+  const back = putBackSince(held, agreedTrash(), remote['core'] ? trashIds(remote['core'].data) : []);
   const first = !Object.keys(cloud.meta).length;
   // For a workout merged below: the copy both agreed on, read before the notes take the account's copy, and whether the account's edit is later.
   const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
@@ -1591,7 +1629,7 @@ async function pullAll(said: number): Promise<void> {
   let kept: Kept = null,
     lost: Kept = null;
   if (parts) {
-    restoresKept(parts);
+    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));
     const aside = laterCopiesKept(parts, stat);
     const before = rowsLogKeys();
     setState(assemble(parts));
@@ -2141,7 +2179,11 @@ function mergeIn(text: string, own: boolean): void {
   // above resyncLocalH).
   trackEdits();
   const held = heldNow();
-  const back = putBackSince(held, base ? base.trash.map(t => t.id) : []);
+  const back = putBackSince(
+    held,
+    base ? base.trash.map(t => t.id) : [],
+    incoming.trash.map(t => t.id)
+  );
   const stat: { conflicts: number; byTime: number; lost: Lost[] } = { conflicts: 0, byTime: 0, lost: [] };
   // The workout here before the merge: the copy that may lose it (below), and what is then said.
   const dr0 = state.draft;
@@ -2177,7 +2219,7 @@ function mergeIn(text: string, own: boolean): void {
       for (const doc in parts)
         if (idsIn(parts[doc], 'sessions').has(key.slice(key.indexOf('/') + 1)))
           (cloud.recAt[doc] ??= {})[key] = over + 1;
-    restoresKept(parts);
+    restoresKept(parts, (doc, list, x) => heldWith(Rr[doc], other ? other[doc] || null : null, list, x));
     const aside = laterCopiesKept(parts, stat);
     setState(assemble(parts));
     // Undo of a change kept here over the other tab's copy goes back to that copy (undoKeeps).
@@ -2238,6 +2280,9 @@ function tabsJoin(
       cb = canon(b),
       co = canon(o);
     if (ca === cb || ca === co || cb === co || canon(a.ex) === canon(b.ex)) continue;
+    // Sets are joined by their row ids: a session saved before sets had them gets new ones in each tab as it is edited,
+    // so the two copies' sets cannot be told apart, and the later copy is kept whole (clashRule).
+    if (!o.ex.every(e => e.sets.every(x => typeof x.rid === 'string'))) continue;
     const key = recordKey('sessions', a.id);
     const tm = timeIn(cloud.recAt, key),
       tt = timeIn(times, key);

@@ -1038,6 +1038,94 @@ const EDGE = {
     const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [{ p: 0, op: 'drop', kind: 'set', when: 'after' }, S6(0, 'del', { id: 's4' }), S6(0, 'restore', { id: 's4' }), S6(1, 'pull'), S6(0, 'check')] });
     return [...said(r), ...holds(r, 's4', 'log')];
   },
+  /* A tab that has not yet heard that another tab of its phone switched the account reads the notes the other tab
+     crossed with as they are, never as a Switch back: a set ticked in each tab of one workout in the same moment is
+     joined, the workout stays open in both, and nothing is saved to History or said of it (REV40). */
+  async 'a tab that has not heard the switch never crosses back'(dir, R) {
+    const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switchable: true, script: [S6(1, 'switch'), S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 }), S6(0, 'tick', { i: 2 }), S6(0, 'check')] });
+    const out = [...said(r), ...toldOf(r, /workout/i)];
+    if (r.switchedAt === undefined || r.switchedAt === null) out.push('the account did not switch');
+    for (const P of r.phones) {
+      const d = P.state().draft;
+      const reps = d && d.id === 'k2' ? d.ex[0].sets.filter(x => x.done).map(x => x.r) : null;
+      if (JSON.stringify(reps) !== '[11,13]') out.push(`the workout open on ${P.name} holds ${JSON.stringify(reps)}, not [11,13]`);
+      if (P.state().sessions.some(x => x.id === 'k2')) out.push(`a session k2 is in History on ${P.name}`);
+    }
+    return out;
+  },
+  /* Two phones that delete one session on two days, neither having heard the other, hold one entry of it in Recently
+     deleted: the later deletion, as the account keeps it (its mark, SUPABASE.md Part 8), dated its day on every phone,
+     and the phones stop writing (REV40). */
+  async 'two deletions of one session on two days agree on one entry and stop writing'(dir, R) {
+    const out = [];
+    for (const first of [0, 1]) {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(first, 'off'), S6(first, 'del', { id: 's4' }), S6(1 - first, 'wait', { ms: 93600000 }), S6(1 - first, 'del', { id: 's4' }), S6(0, 'check')] });
+      const tag = `deleted first on ${'AB'[first]}, offline, and a day later on ${'AB'[1 - first]}: `;
+      const days = r.phones.map(P => (P.state().trash.find(t => t.id === 's4') || {}).date);
+      if (days.some(d => d !== days[1 - first]) || !days[1 - first]) out.push(tag + `Recently deleted dates s4 ${days.join(' and ')}, not the later deletion's day on both`);
+      out.push(...[...said(r), ...holds(r, 's4', 'trash'), ...toldOf(r, /edited on two devices/)].map(x => tag + x));
+    }
+    return out;
+  },
+  /* The documents deciding: A's deletion of s4 lands half (Recently deleted written and answered, then no signal, the
+     half-month not written), and B, which had changed s4 and changed it back unseen (deleted it and tapped Undo, or
+     typed a note and typed it back), reads the account in that state: B's copy is the one it last agreed, so no
+     restore of B's, and the deletion stands on both phones (REV40-2). The same for a cardio entry. */
+  async 'a deletion half landed stands against a copy changed and changed back unseen'(dir, R) {
+    const out = [];
+    const cut = p => S6(p, 'fn', { fn: P => { let n = 0; P.hook = async (kind, when) => { if (kind === 'set' && when === 'after') n++; else if (n >= 1 && when === 'before') { P.off = true; P.hook = null; } }; return true; } });
+    const undo = p => S6(p, 'fn', { fn: P => P.E.undoStep() !== 'unchanged' });
+    const delCardio = (p, id) => S6(p, 'fn', { fn: P => { const c = P.state().cardio.find(x => x.id === id); if (!c) return false; P.E.act(() => { const St = P.state(); P.E.toTrash('cardio', c); St.cardio = St.cardio.filter(x => x.id !== id); }, { undo: true }); return true; } });
+    const ways = {
+      'deleted and Undo': ['s4', [S6(0, 'del', { id: 's4' }), S6(1, 'del', { id: 's4' }), undo(1)]],
+      'a note typed and typed back': ['s4', [S6(0, 'del', { id: 's4' }), S6(1, 'note', { id: 's4', v: 'x' }), S6(1, 'note', { id: 's4', v: 'start' })]],
+      'a cardio entry deleted and Undo': ['c1', [delCardio(0, 'c1'), delCardio(1, 'c1'), undo(1)]]
+    };
+    for (const [way, [id, steps]] of Object.entries(ways)) {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [S6(1, 'off'), cut(0), ...steps, S6(1, 'on'), S6(1, 'pull'), S6(0, 'check')] });
+      for (const P of r.phones) if (!P.state().trash.some(t => t.id === id)) out.push(`${way}: ${id} on ${P.name} is ${P.state().sessions.concat(P.state().cardio).some(x => x.id === id) ? 'in the log' : 'nowhere'}, not in Recently deleted`);
+      out.push(...said(r).map(x => way + ': ' + x));
+    }
+    return out;
+  },
+  /* NEW-241's actions, both phones then reading the account in the same moment (B's whole read falls just before A's
+     first write of what A read): every phone reading the same documents decides an entry beside its live copy alike,
+     so the restore stands on both and the session is never left in no place. */
+  async 'a restore and a deletion it undid, read by both phones at once, decided alike'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [S6(1, 'del', { id: 's2' }), S6(1, 'check'), S6(0, 'forgood', { id: 's2' }), S6(0, 'start', { id: 'k5', v: '2026-10-27' }), S6(1, 'undo'), S6(0, 'wnote', { v: 'w12' }), S6(0, 'undo')] });
+    const [A, B] = r.phones;
+    let once = true;
+    A.hook = async (kind, when) => { if (once && kind === 'set' && when === 'before') { once = false; A.hook = null; await B.sync(); } };
+    await r.run(S6(0, 'pull'));
+    if (once) return ['A wrote nothing'];
+    await r.run(S6(0, 'check'));
+    return [...said(r), ...holds(r, 's2', 'log')];
+  },
+  /* The documents deciding: A types a note on s4; B, not having seen it, deletes s4, the edit revives it on B (an edit
+     beats a deletion), and B loses its signal before its write of that. A then deletes s4 and deletes it for good.
+     B, back online, never puts s4 back: it was no put-back of B's (REV40-3). */
+  async 'a record deleted for good never comes back from a phone whose deletion met an edit'(dir, R) {
+    const noSignal = (p, nth) => S6(p, 'fn', { fn: P => { let n = 0; P.hook = async (kind, when) => { if (kind === 'set' && when === 'before' && ++n === nth) { P.off = true; P.hook = null; } }; return true; } });
+    const online = p => S6(p, 'fn', { fn: P => { P.off = false; if (P.E.cloud.status === 'offline') { P.E.cloud.retry = 0; P.E.cq(P.E.cloudPull); } return true; } });
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [S6(0, 'note', { id: 's4', v: 'edited on A' }), noSignal(1, 2), S6(1, 'del', { id: 's4' }), S6(0, 'pull'), S6(0, 'del', { id: 's4' }), S6(0, 'forgood', { id: 's4' }), S6(0, 'sync'), online(1), S6(0, 'check')] });
+    return [...said(r), ...holds(r, 's4', 'nowhere')];
+  },
+  /* Two tabs each save an edit of one session saved before sets had row ids, in the same moment, neither having heard
+     the other: its sets are never held twice. Each tab's edit gives the sets ids of its own, so the two copies' sets
+     cannot be told apart: the later copy is kept whole, and that is said (REV40-5). */
+  async 'two tabs editing a session from before row ids never hold its sets twice'(dir, R) {
+    const out = [];
+    const r = await history({ dirs: [dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: false, script: [S6(0, 'check')] });
+    const editOf = (P, tag, change) => { const i = P.state().sessions.findIndex(x => x.id === 's1'); P.edit(St => { const s = St.sessions[i]; const next = { ...s, ex: s.ex.map(b => ({ ...b, sets: b.sets.map((x, j) => ({ ...x, rid: x.rid || tag + j })) })) }; change(next); St.sessions[i] = P.E.normalize({ sessions: [next] }).sessions[0]; }); };
+    const [A, B] = r.phones;
+    const n0 = A.state().sessions.find(x => x.id === 's1').ex[0].sets.length;
+    if (A.state().sessions.find(x => x.id === 's1').ex[0].sets.some(x => x.rid)) out.push('s1 already has row ids');
+    await r.run(S6(0, 'fn', { fn: () => { editOf(A, 'a', s => { s.notes = 'a note'; }); editOf(B, 'b', s => { s.ex[0].sets[0].r = 9; }); return true; } }));
+    await r.run(S6(0, 'check'));
+    for (const P of r.phones) { const s = P.state().sessions.find(x => x.id === 's1'); const n = s ? s.ex[0].sets.length : 0; if (n !== n0) out.push(`s1 on ${P.name} holds ${n} sets, not ${n0}`); }
+    if (!r.phones.some(P => P.toasts.some(t => /two tabs/.test(t)))) out.push('nothing was said of the edit made in two tabs at once');
+    return [...out, ...r.errors];
+  },
   /* The documents deciding: B restores s2 by Undo of its delete while A, not yet having heard it, takes back its own
      Delete for good of s2. The restore is later than the deletion it undid, so s2 stays in the log on both phones,
      as the rows decide it (NEW-241; NEW-238's case). A deletion still landing across two documents is later than
@@ -1641,6 +1729,11 @@ const HERE = process.env.ROWS_SRC || ROOT;
     if (process.env.ROWS_SRC) { console.log(fails.length ? `${fails.length} failed on ${HERE}` : 'ALL PASS'); process.exit(fails.length ? 1 : 0); }
     /* A copy of the rows' modules with one rule of the edges broken fails its case. */
     const BROKEN_EDGE = [
+      ['a copy the account holds as this phone does weighed by its time here', `    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));`, `    restoresKept(parts, () => undefined);`, ['a deletion half landed stands against a copy changed and changed back unseen']],
+      ['a put-back read from the Recently deleted agreed alone', `      return ids.has(id) && there.has(id);`, `      return ids.has(id);`, ['a record deleted for good never comes back from a phone whose deletion met an edit']],
+      ['two tabs\' copies of a session with no row ids joined set by set', `    if (!o.ex.every(e => e.sets.every(x => typeof x.rid === 'string'))) continue;\n`, ``, ['two tabs editing a session from before row ids never hold its sets twice']],
+      ['a tab that reads the layout kept on the phone once, never another tab\'s newer reading', `  if (layoutFor === cloud.uid && stored === keptSeen) return;`, `  if (layoutFor === cloud.uid) return;`, ['a tab that has not heard the switch never crosses back']],
+      ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],
       ['the documents taken as agreed at a crossing back, the log kept as it was', `  return { log: withTaken(D, takes, order), clashes, agreed: W.held ? null : W.draft ? W.draft.copy : null };`, `  return { log: withTaken(state, takes, order), clashes, agreed: W.held ? null : W.draft ? W.draft.copy : null };`, ['a session saved to the documents after Switch back stays, its row not yet written']],
@@ -1680,7 +1773,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['Undo not told of a copy the rule replaced', `    if (d.v === 'keep' && d.clash && h) lostOf(lost, g.k, h.s, g.body);\n`, ``, ['Undo after a clash goes back to the other phone\'s copy']],
       ['a write with no answer waited for for good', `      else o.lost = true;\n`, ``, ['a write with no answer, then taken back, leaves nothing unsent']],
       ['a write with no answer forgotten at the next read', `      else o.lost = true;\n`, `      else delete W.out[k];\n`, ['a write that lands after the next read never undoes what the lifter did since']],
-      ['a copy in Recently deleted sent over a write that may still land with the note\'s version', `  const v = h && h.s === m.s && !lost ?`, `  const v = h && h.s === m.s ?`, ['a write that lands after the next read never undoes what the lifter did since']],
+      ['a copy in Recently deleted sent over a write that may still land with the note\'s version', `  return h && h.s === m.s && !lost ?`, `  return h && h.s === m.s ?`, ['a write that lands after the next read never undoes what the lifter did since']],
       ['a write superseded looked at only where the log or the notes hold its record', `  for (const k in W.out) if (W.out[k]?.lost) keys.add(k);\n`, ``, ['a write that lands after the next read never undoes what the lifter did since']],
       ['a record gone for good not marked over a write that may still land', `  if (!m && lost) {`, `  if (false) {`, ['a write that lands after the next read never undoes what the lifter did since']],
       ['a copy taken whole, the names the app kept dropped', `      if (i >= 0) L[i] = keptOn(data, L[i]);`, `      if (i >= 0) L[i] = data;`, ['a machine name the app kept is no one\'s edit']],

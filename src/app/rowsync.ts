@@ -327,6 +327,11 @@ function versionOf(m: Mine | undefined, h: Held | undefined): Ver {
   if (L.lifter && L.t > h.t) return { t: L.t, dev, a: 0 };
   return { t: h.t, dev: h.dev, a: h.a + 1 };
 }
+/** The version a copy in Recently deleted is sent with: one the account holds keeps its version, and the mark names it;
+    over a write that may still land, a later one does. */
+function deletedVer(m: Mine, h: Held | undefined, lost: Out | undefined): Ver {
+  return h && h.s === m.s && !lost ? { t: h.t, dev: h.dev, a: h.a } : versionOf(m, h);
+}
 /** The row that makes the account say what the log says of the record keyed `k`; null when there is nothing to send. */
 function rowOut(k: string, m: Mine | undefined, h: Held | undefined, lost: Out | undefined): RowIn | null {
   const made = h ? { over_t: h.t, over_dev: h.dev } : {};
@@ -372,8 +377,7 @@ function rowOut(k: string, m: Mine | undefined, h: Held | undefined, lost: Out |
   const body = copyNow(m);
   if (body === null) return null;
   if (m.place === 'log') return { kind: m.kind, id: m.id, body, ...versionOf(m, h), ...made };
-  // In Recently deleted: a copy the account holds keeps its version, and the mark names it; over a write that may still land, a later one does.
-  const v = h && h.s === m.s && !lost ? { t: h.t, dev: h.dev, a: h.a } : versionOf(m, h);
+  const v = deletedVer(m, h, lost);
   return {
     kind: m.kind,
     id: m.id,
@@ -475,14 +479,33 @@ function rule(m: Mine | undefined, h: Held | undefined, g: Got, W: Now): Verdict
   const theirs = placeOf(X);
   const L = lifterOf(m, h);
   const mineLive = !!m && m.place === 'log';
+  /* Both in Recently deleted: this copy as it would be sent, its version and mark (rowOut), against the row's, for the
+     account's own order of the two. An entry that kept no moment (an older save) is earlier than any, so it takes the
+     account's mark, and the phones agree. */
+  const sent =
+    m && m.place === 'trash' && theirs === 'trash' ? deletedVer(m, h, W.out[g.k]?.lost ? W.out[g.k] : undefined) : null;
+  const marks =
+    m && sent
+      ? {
+          mine: { saw: sent.t, sawDev: sent.dev, good: false, t: m.gone || 0, dev: cloud.devId || '' },
+          theirs: {
+            saw: g.X['gone_saw'] == null ? -1 : ansNum(g.X['gone_saw']),
+            sawDev: ansText(g.X['gone_saw_dev']),
+            good: g.X['gone_good'] === true,
+            t: ansNum(g.X['gone_t']),
+            dev: ansText(g.X['gone_dev'])
+          }
+        }
+      : undefined;
   // The note's place and copy, and, in Recently deleted, its day: what the agreed copy said of the record.
   const asNote = (place: Place, s: string, day: string, clash: boolean): boolean =>
     !!h && placeOf(h) === place && h.s === s && (place === 'log' || (h.day === day && h.clash === clash));
   return decide({
     mine: m ? m.place : 'good',
-    mineVer: { t: L.t, dev: cloud.devId || '', a: 0 },
+    mineVer: sent || { t: L.t, dev: cloud.devId || '', a: 0 },
     theirs,
     theirsVer: { t: X.t, dev: X.dev, a: X.a },
+    marks,
     same:
       (!m && theirs === 'good') ||
       (!!m &&
