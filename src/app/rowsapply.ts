@@ -79,8 +79,19 @@ export function withTaken(S0: Rec, takes: readonly Taken[], order: Record<string
     const t = rec(t0);
     const kind = t ? trashKind(t['kind']) : null;
     const data = t ? rec(t['data']) : null;
+    // Each entry as it is, its moment kept: a take reorders nothing it does not take (normalize.ts trashOrder).
+    const at = t ? t['at'] : undefined;
     return t && kind && data && typeof t['id'] === 'string' && typeof t['date'] === 'string'
-      ? [{ id: t['id'], kind, date: t['date'], data, ...(t['clash'] === true ? { clash: true as const } : {}) }]
+      ? [
+          {
+            id: t['id'],
+            kind,
+            date: t['date'],
+            data,
+            ...(t['clash'] === true ? { clash: true as const } : {}),
+            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})
+          }
+        ]
       : [];
   });
   const settings: Rec = { ...(rec(S0['settings']) || {}) };

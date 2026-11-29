@@ -281,8 +281,10 @@ function movedSince(pre: State, post: State, out: State): State {
       const now = placeIn(state, kind, id);
       if (now === placeIn(post, kind, id)) continue;
       /* Its copy now alone: a copy of it that this Undo's own reading of the log put aside (the record held twice, in
-         the documents of its date before and after a move) goes too, unless the log holds it now. */
-      const aside = (t: Trashed): boolean => asideOf(t, id) && !state.trash.some(x => x.id === t.id);
+         the documents of its date before and after a move) goes too. A copy put aside that a log this step knows holds
+         in Recently deleted (before it, after it, or now) is the lifter's, and Undo puts it back as any record. */
+      const aside = (t: Trashed): boolean =>
+        asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));
       const trash = [
         ...next.trash.filter(t => !(t.kind === kind && (t.id === id || aside(t)))),
         ...(now === 'trash' ? state.trash.filter(t => t.kind === kind && t.id === id) : [])
@@ -332,6 +334,8 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
      in normalize's form or put it in date order took back nothing. */
   const read = (): string => canon(chunksOf(normalize(parseJson(JSON.stringify(state)))));
   const before = read();
+  // The log as it is now, kept whole: an Undo that takes back nothing leaves it exactly so, its order included.
+  const was = JSON.stringify(state);
   let done = false;
   if (e.inv) {
     try {
@@ -380,7 +384,10 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
   // before the step just undone, not what this undo is about to save.
   const below = undoStack[undoStack.length - 1];
   if (below && below.post == null) below.post = e.pre;
-  if (read() === before) return 'unchanged';
+  if (read() === before) {
+    setState(normalize(parseJson(was)));
+    return 'unchanged';
+  }
   invalidate();
   saveNow();
   return { said: e.said || '' };

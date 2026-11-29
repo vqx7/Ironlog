@@ -117,18 +117,22 @@ export function storedJson(x: unknown): string {
    leaves it out, and so are a unit its number gives (givenUnit) and the moment of a deletion (deletedAt). By here x is
    an object and not an array; the casts let TypeScript read it by key. */
 export function canon(x: unknown): string {
+  return canonOf(x, false);
+}
+/** canon, with the moment of a deletion read too where `moments` (savedWithMoment). */
+function canonOf(x: unknown, moments: boolean): string {
   if (x === undefined) return 'null';
   if (x === null || typeof x !== 'object') return JSON.stringify(x);
   const list = arr(x);
-  if (list) return '[' + list.map(canon).join(',') + ']';
+  if (list) return '[' + list.map(y => canonOf(y, moments)).join(',') + ']';
   // x is an object here, so rec gives its fields (the empty fallback is never used).
   const f = rec(x) || {};
   return (
     '{' +
     Object.keys(f)
-      .filter(k => f[k] !== undefined && !givenUnit(f, k) && !deletedAt(f, k))
+      .filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))
       .sort()
-      .map(k => JSON.stringify(k) + ':' + canon(savedEquip(f, k) ?? f[k]))
+      .map(k => JSON.stringify(k) + ':' + canonOf(savedEquip(f, k) ?? f[k], moments))
       .join(',') +
     '}'
   );
@@ -136,6 +140,16 @@ export function canon(x: unknown): string {
 
 /** A record's fingerprint, as a merge compares it: the machine names the app kept read as absent (machines.ts). */
 export const Hx = (x: unknown): string => hashStr(canon(unkept(x)));
+/* A stored base made by a build that read the moment of a deletion (the preview's builds of 2026-11-28, which saved
+   each entry of Recently deleted fingerprinted with it) names that entry as it saved it: a phone updated from one reads
+   its own entries, unchanged since, as unchanged, so a restore or a Delete for good made elsewhere stands. */
+/** Whether base fingerprint `bh` names copy `x` (its fingerprint `h`), as saved now or as those builds saved it (above). */
+export function namesBase(bh: string | undefined, x: unknown, h: string = Hx(x)): boolean {
+  if (bh === undefined) return false;
+  if (bh === h) return true;
+  const R = rec(x);
+  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));
+}
 
 /** Whether two copies of one record are the same record, the machine names the app kept read as absent (machines.ts). */
 export const sameRecord = (a: unknown, b: unknown): boolean => canon(unkept(a)) === canon(unkept(b));
@@ -195,16 +209,16 @@ export function merge3List(
       // edited there, so keep it.
       const p = (a || b)!,
         ph = a ? ah : rh;
-      if (known && ph === bh) continue;
+      if (known && namesBase(bh, p, ph)) continue;
       out.push(p);
       continue;
     }
     // The copy kept takes the names the app kept on the other where it names none (machines.ts).
-    if (ah === bh) {
+    if (namesBase(bh, a, ah)) {
       out.push(keptOn(b, a));
       continue;
     }
-    if (rh === bh) {
+    if (namesBase(bh, b, rh)) {
       out.push(keptOn(a, b));
       continue;
     }

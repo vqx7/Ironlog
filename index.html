@@ -2733,14 +2733,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
   }
   function canon(x2) {
+    return canonOf(x2, false);
+  }
+  function canonOf(x2, moments) {
     if (x2 === void 0) return "null";
     if (x2 === null || typeof x2 !== "object") return JSON.stringify(x2);
     const list = arr(x2);
-    if (list) return "[" + list.map(canon).join(",") + "]";
+    if (list) return "[" + list.map((y2) => canonOf(y2, moments)).join(",") + "]";
     const f3 = rec(x2) || {};
-    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2) && !deletedAt(f3, k2)).sort().map((k2) => JSON.stringify(k2) + ":" + canon(savedEquip(f3, k2) ?? f3[k2])).join(",") + "}";
+    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2) && (moments || !deletedAt(f3, k2))).sort().map((k2) => JSON.stringify(k2) + ":" + canonOf(savedEquip(f3, k2) ?? f3[k2], moments)).join(",") + "}";
   }
   var Hx = (x2) => hashStr(canon(unkept(x2)));
+  function namesBase(bh, x2, h3 = Hx(x2)) {
+    if (bh === void 0) return false;
+    if (bh === h3) return true;
+    const R2 = rec(x2);
+    return !!R2 && deletedAt(R2, "at") && typeof R2.at === "number" && bh === hashStr(canonOf(unkept(x2), true));
+  }
   var sameRecord = (a2, b2) => canon(unkept(a2)) === canon(unkept(b2));
   function oneCopy(a2, b2) {
     return canon(a2) <= canon(b2) ? keptOn(a2, b2) : keptOn(b2, a2);
@@ -2770,15 +2779,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       if (!a2 || !b2) {
         const p3 = a2 || b2, ph = a2 ? ah : rh;
-        if (known && ph === bh) continue;
+        if (known && namesBase(bh, p3, ph)) continue;
         out.push(p3);
         continue;
       }
-      if (ah === bh) {
+      if (namesBase(bh, a2, ah)) {
         out.push(keptOn(b2, a2));
         continue;
       }
-      if (rh === bh) {
+      if (namesBase(bh, b2, rh)) {
         out.push(keptOn(a2, b2));
         continue;
       }
@@ -13205,7 +13214,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const t4 = rec(t0);
       const kind = t4 ? trashKind(t4["kind"]) : null;
       const data = t4 ? rec(t4["data"]) : null;
-      return t4 && kind && data && typeof t4["id"] === "string" && typeof t4["date"] === "string" ? [{ id: t4["id"], kind, date: t4["date"], data, ...t4["clash"] === true ? { clash: true } : {} }] : [];
+      const at2 = t4 ? t4["at"] : void 0;
+      return t4 && kind && data && typeof t4["id"] === "string" && typeof t4["date"] === "string" ? [
+        {
+          id: t4["id"],
+          kind,
+          date: t4["date"],
+          data,
+          ...t4["clash"] === true ? { clash: true } : {},
+          ...typeof at2 === "number" && Number.isFinite(at2) && at2 > 0 ? { at: at2 } : {}
+        }
+      ] : [];
     });
     const settings = { ...rec(S0["settings"]) || {} };
     for (const x2 of takes2) {
@@ -14130,11 +14149,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (k2 !== "version") out.set(keyOf("core", k2), { place: "log", f: (b2.f || {})[k2] || "", t: 0 });
     }
     const tr = cloud.meta["core"]?.b?.a?.["trash"] || {};
-    const kinds = new Map(state.trash.map((e5) => [e5.id, e5.kind]));
+    const entries = new Map(state.trash.map((e5) => [e5.id, e5]));
     for (const id in tr) {
-      const kind = kinds.get(id);
-      for (const k2 of kind ? [kind] : TRASH_KINDS)
-        if (!out.has(keyOf(k2, id))) out.set(keyOf(k2, id), { place: "trash", f: tr[id] || "", t: 0 });
+      const e5 = entries.get(id);
+      const f3 = e5 && namesBase(tr[id], e5) ? fp(e5) : tr[id] || "";
+      for (const k2 of e5 ? [e5.kind] : TRASH_KINDS)
+        if (!out.has(keyOf(k2, id))) out.set(keyOf(k2, id), { place: "trash", f: f3, t: 0 });
     }
     return out;
   }
@@ -14195,6 +14215,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!got) return false;
     if (editsPending()) trackEdits();
     otherTab();
+    const seen = N2.rows;
     N2.rows = {};
     N2.wait = {};
     const takes2 = [];
@@ -14215,7 +14236,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.draft = null;
     if (dv) agree(W2, { t: dv.t, dev: dv.dev, a: dv.a }, T2);
     if (!Object.keys(cloud.meta).length) firstRead(takes2, order, T2, W2, sd);
-    else crossBy(got.rows, takes2, order, T2, W2, sd, docs);
+    else crossBy(got.rows, takes2, order, T2, W2, sd, docs, seen);
     timesAsRows(N2, [...got.rows.keys()]);
     if (photo) takePhoto(N2, photo);
     N2.n = got.top;
@@ -14274,9 +14295,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   var asDocs = (c4, d3, unread) => d3 ? sameSide(c4, d3) : !unread && (!c4 || c4.place === "good");
-  function crossBy(rows2, takes2, order, T2, W2, sd, docs) {
+  function crossBy(rows2, takes2, order, T2, W2, sd, docs, seen) {
     const base = baseSides();
     const copy = copySides();
+    const mine = mineNow2();
     const deleted = deletedAs(bothBack(rows2), docs);
     const theirs = /* @__PURE__ */ new Map();
     for (const g2 of rows2.values())
@@ -14292,6 +14314,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!r4 || !g2) continue;
       const X = heldAfter(g2.X, void 0);
       const was = b2 && b2.place === "trash" ? deleted.get(k2) : void 0;
+      const h3 = was === void 0 ? seen[k2] : void 0;
+      const known = h3 && placeOf2(h3) === "trash" ? h3 : void 0;
       const d3 = decide2({
         mine: c4 ? c4.place : "good",
         mineVer: { t: c4 ? c4.t : 0, dev: me, a: 0 },
@@ -14300,8 +14324,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         same: sameSide(c4, r4),
         mineAsAgreed: sameSide(c4, b2) || asDocs(c4, docs.copies.get(k2), docs.unread),
         theirsAsAgreed: sameSide(r4, b2),
-        mineBack: was !== void 0 && !!c4 && c4.place === "log" && c4.f === was,
-        theirsBack: was !== void 0 && r4.place === "log" && r4.f === was,
+        mineBack: known ? putBack(mine.get(k2), known) : was !== void 0 && !!c4 && c4.place === "log" && c4.f === was,
+        theirsBack: known ? r4.place === "log" && (X.s === known.s || X.s === known.gs) : was !== void 0 && r4.place === "log" && r4.f === was,
         join: false
       });
       if (d3.clash) sd.clashes++;
@@ -16854,7 +16878,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       for (const id of ids) {
         const now3 = placeIn(state, kind, id);
         if (now3 === placeIn(post, kind, id)) continue;
-        const aside = (t4) => asideOf(t4, id) && !state.trash.some((x2) => x2.id === t4.id);
+        const aside = (t4) => asideOf(t4, id) && ![pre, post, state].some((S4) => S4.trash.some((x2) => x2.id === t4.id));
         const trash = [
           ...next2.trash.filter((t4) => !(t4.kind === kind && (t4.id === id || aside(t4)))),
           ...now3 === "trash" ? state.trash.filter((t4) => t4.kind === kind && t4.id === id) : []
@@ -16888,6 +16912,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     undoPersist();
     const read = () => canon(chunksOf(normalize(parseJson(JSON.stringify(state)))));
     const before2 = read();
+    const was = JSON.stringify(state);
     let done = false;
     if (e5.inv) {
       try {
@@ -16924,7 +16949,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     const below = undoStack[undoStack.length - 1];
     if (below && below.post == null) below.post = e5.pre;
-    if (read() === before2) return "unchanged";
+    if (read() === before2) {
+      setState(normalize(parseJson(was)));
+      return "unchanged";
+    }
     invalidate();
     saveNow();
     return { said: e5.said || "" };

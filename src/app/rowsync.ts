@@ -13,7 +13,7 @@
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
 import { CORE_FIELDS, chunksOf, isChunkId, stripDemo } from './chunks';
-import { Hx, canon, mergeSession, mergeWorkout, recordKey, storedJson } from './merge';
+import { Hx, canon, mergeSession, mergeWorkout, namesBase, recordKey, storedJson } from './merge';
 import type { Lost } from './merge';
 import { hashStr, today } from './util';
 import { draftSession } from './session';
@@ -1201,11 +1201,13 @@ function baseSides(): Map<string, Side> {
   }
   // Recently deleted's entries by the entry's own fingerprint, as the core document's base keeps them.
   const tr = cloud.meta['core']?.b?.a?.['trash'] || {};
-  const kinds = new Map(state.trash.map(e => [e.id, e.kind]));
+  const entries = new Map(state.trash.map(e => [e.id, e]));
   for (const id in tr) {
-    const kind = kinds.get(id);
-    for (const k of kind ? [kind] : TRASH_KINDS)
-      if (!out.has(keyOf(k, id))) out.set(keyOf(k, id), { place: 'trash', f: tr[id] || '', t: 0 });
+    const e = entries.get(id);
+    // A base an earlier build saved of this phone's own entry, unchanged since, reads as the entry's (merge.ts namesBase).
+    const f = e && namesBase(tr[id], e) ? fp(e) : tr[id] || '';
+    for (const k of e ? [e.kind] : TRASH_KINDS)
+      if (!out.has(keyOf(k, id))) out.set(keyOf(k, id), { place: 'trash', f, t: 0 });
   }
   return out;
 }
@@ -1280,6 +1282,8 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   if (!got) return false;
   if (editsPending()) trackEdits();
   otherTab();
+  // What this phone last knew of each row (the first phase wrote them beside its documents): read by the crossing below.
+  const seen = N.rows;
   N.rows = {};
   N.wait = {};
   const takes: Taken[] = [];
@@ -1300,7 +1304,7 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   W.draft = null;
   if (dv) agree(W, { t: dv.t, dev: dv.dev, a: dv.a }, T);
   if (!Object.keys(cloud.meta).length) firstRead(takes, order, T, W, sd);
-  else crossBy(got.rows, takes, order, T, W, sd, docs);
+  else crossBy(got.rows, takes, order, T, W, sd, docs, seen);
   timesAsRows(N, [...got.rows.keys()]);
   if (photo) takePhoto(N, photo);
   N.n = got.top;
@@ -1388,10 +1392,12 @@ function crossBy(
   T: DraftLike | null,
   W: Now,
   sd: Said,
-  docs: Docs
+  docs: Docs,
+  seen: Readonly<Record<string, Held>>
 ): void {
   const base = baseSides();
   const copy = copySides();
+  const mine = mineNow();
   const deleted = deletedAs(bothBack(rows), docs);
   const theirs = new Map<string, Side>();
   for (const g of rows.values())
@@ -1411,9 +1417,13 @@ function crossBy(
     if (!r || !g) continue;
     const X = heldAfter(g.X, undefined);
     /* The one rule, from the documents' base. A copy only puts back the one the base held in Recently deleted where it
-       is that copy (`deleted`, read where both sides put one back). A base keeps no version, so no copy is the app's
-       own write. */
+       is that copy (`deleted`, read where both sides put one back); where the documents can no longer say (a Switch
+       back stopped half way wrote over them, and this phone took its documents in before it heard the rows decide),
+       where it is the copy this phone last knew of the row in Recently deleted, as the rows read a put-back
+       (putBack). A base keeps no version, so no copy is the app's own write. */
     const was = b && b.place === 'trash' ? deleted.get(k) : undefined;
+    const h = was === undefined ? seen[k] : undefined;
+    const known = h && placeOf(h) === 'trash' ? h : undefined;
     const d = decide({
       mine: c ? c.place : 'good',
       mineVer: { t: c ? c.t : 0, dev: me, a: 0 },
@@ -1422,8 +1432,10 @@ function crossBy(
       same: sameSide(c, r),
       mineAsAgreed: sameSide(c, b) || asDocs(c, docs.copies.get(k), docs.unread),
       theirsAsAgreed: sameSide(r, b),
-      mineBack: was !== undefined && !!c && c.place === 'log' && c.f === was,
-      theirsBack: was !== undefined && r.place === 'log' && r.f === was,
+      mineBack: known ? putBack(mine.get(k), known) : was !== undefined && !!c && c.place === 'log' && c.f === was,
+      theirsBack: known
+        ? r.place === 'log' && (X.s === known.s || X.s === known.gs)
+        : was !== undefined && r.place === 'log' && r.f === was,
       join: false
     });
     if (d.clash) sd.clashes++;

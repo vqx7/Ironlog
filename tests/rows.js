@@ -1016,6 +1016,136 @@ const EDGE = {
     }
     return out;
   },
+  /* After a Switch back stopped half way (or not tried), a session C restored offline on the documents, against B's
+     restore and edit on the rows, is only put back: B's edit stands on every phone when C crosses, read from what C
+     last knew of the row, though Switch back wrote over the documents (REV39-5). */
+  async 'a copy only put back never beats an edit at a crossing after a Switch back stopped half way'(dir, R) {
+    const out = [];
+    const offline = () => Object.assign(new Error('offline'), { code: 'unavailable' });
+    for (const stop of ['none', 'core', 'all']) {
+      const r = await history({ dirs: [dir, dir, dir], rows: R, name: acct(), strict: true, switchable: true, script: [S6(0, 'del', { id: 's3' }), S6(0, 'check'), S6(2, 'off'), S6(0, 'switch'), S6(0, 'sync'), S6(1, 'sync'), S6(1, 'restore', { id: 's3' }), S6(1, 'note', { id: 's3', v: 'b edit on the rows' }), S6(1, 'sync'), S6(0, 'sync'), S6(2, 'restore', { id: 's3' })] });
+      const [A, , C] = r.phones;
+      if (stop !== 'none') {
+        let docs = 0;
+        const lim = stop === 'core' ? 1 : Infinity;
+        A.hook = async (kind, when) => { if (kind === 'set' && when === 'before' && docs >= lim) throw offline(); if (kind === 'set' && when === 'after') docs++; if (kind === 'rows-push' && when === 'before' && docs > 0) throw offline(); };
+        const back = await A.E.switchBack();
+        A.hook = null;
+        if (back === 'done' || !docs) { out.push(`Switch back stopped ${stop}: it was not stopped half way (${back})`); continue; }
+      }
+      C.off = false;
+      r.clock.t += 61000;
+      await C.tick();
+      await C.sync();
+      await rounds(r, 3);
+      out.push(...[...holds(r, 's3', 'log', 'b edit on the rows'), ...toldOf(r, /edited on two devices/)].map(x => `Switch back ${stop === 'none' ? 'not tried' : 'stopped after ' + (stop === 'core' ? 'its first document' : 'every document')}: ${x}`));
+    }
+    return out;
+  },
+  /* Two tabs of a phone on this build beside a phone on 2.78.2, the documents deciding: once the log in a tab compares
+     equal to what is stored, it is what is stored, so nothing is sent again and again; an Undo with nothing left to
+     take back changes nothing (REV39-4, the strict rule quiet). */
+  async 'two tabs beside 2.78.2 stop writing once every copy agrees'(dir, R) {
+    const docs = sourceAt(DOCS_DECIDE);
+    const script = [{ p: 1, op: 'del', id: 's1' }, { p: 1, op: 'restore', id: 's1' }, { p: 2, op: 'set', v: 'u3' }, { p: 1, op: 'move', id: 's1', v: '2026-10-27' }, { p: 0, op: 'move', id: 's2', v: '2026-10-27' }, { p: 1, op: 'add', id: 'x4', v: '2026-11-10' }, { p: 2, op: 'check', now: true }, { p: 0, op: 'del', id: 'x4' }, { p: 0, op: 'move', id: 's2', v: '2026-11-20' }, { p: 1, op: 'undo' }, { p: 0, op: 'check' }];
+    const r = await history({ dirs: [dir, dir, docs], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, script });
+    const n = r.C.writes.length;
+    await rounds(r, 5);
+    const out = [...said(r), ...(r.C.writes.length > n ? [`${r.C.writes.length - n} documents written in five more rounds once every copy agreed`] : [])];
+    // The same history to its Undo: an Undo answered "unchanged" leaves the log as it was, in its order.
+    const r2 = await history({ dirs: [dir, dir, docs], tabs: { 1: 0 }, rows: R, name: acct(), strict: false, script: script.slice(0, -2) });
+    const B = r2.phones[1];
+    const was = JSON.stringify(B.state());
+    const said2 = B.E.undoStep();
+    if (said2 === 'unchanged' && JSON.stringify(B.state()) !== was) out.push('an Undo answered "unchanged" changed the log in memory');
+    if (said2 !== 'unchanged') out.push(`the Undo answered ${JSON.stringify(said2)}, not "unchanged", so its rule was not reached`);
+    return out;
+  },
+  /* A phone that synced on a build that fingerprinted each entry of Recently deleted with its moment (the preview of
+     2026-11-28, 4189e9c) and is then opened on this build: its stored bases name those entries as it saved them, so a
+     restore or a Delete for good made on the other phone stands on both, the documents deciding (REV39-3). */
+  async 'a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted'(dir, R) {
+    const out = [];
+    const early = sourceAt('4189e9c50c8bb3d2759008e2a714c1b9779cb760');
+    for (const [what, want] of [['restore', 'log'], ['forgood', 'nowhere']]) {
+      const r = await history({ dirs: [early, dir], rows: R, name: acct(), script: [S6(0, 'del', { id: 's2' }), S6(0, 'check')] });
+      const A = phoneOf(dir, { name: 'A', storage: r.phones[0].ls, clock: r.clock, seed: 111 }).start();
+      A.signIn(r.C);
+      r.phones[0] = A;
+      await A.sync();
+      A.off = true;
+      await r.run(S6(0, 'set', { v: 'typed on A' }));
+      await r.run(S6(1, what, { id: 's2' }));
+      await r.phones[1].sync();
+      A.off = false;
+      r.clock.t += 61000;
+      await A.tick();
+      await A.sync();
+      await rounds(r, 3);
+      out.push(...[...holds(r, 's2', want), ...r.phones.flatMap(P => (P.state().settings.userName === 'typed on A' ? [] : [`the name on ${P.name} is ${P.state().settings.userName}`]))].map(x => `a ${what === 'restore' ? 'restore' : 'Delete for good'} on B: ${x}`));
+    }
+    return out;
+  },
+  /* The rows deciding, a phone that takes something in keeps the moment of every entry of Recently deleted it does not
+     take: both phones hold one day's entries newest deleted first, and with Recently deleted full the one that leaves,
+     on every phone and in the account, is the first deleted (REV39-2). */
+  async 'a take keeps the moment of every deletion, and the limit drops the oldest'(dir, R) {
+    const out = [];
+    {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'del', { id: 's1' }), S6(0, 'check'), S6(0, 'del', { id: 's2' }), S6(0, 'check'), S6(1, 'note', { id: 's3', v: 'x' }), S6(0, 'check')] });
+      for (const P of r.phones) {
+        const T = P.state().trash.filter(t => t.id === 's1' || t.id === 's2');
+        for (const t of T) if (!(t.at > 0)) out.push(`${t.id} holds no moment on ${P.name}`);
+        const order = P.state().trash.map(t => t.id).filter(id => id === 's1' || id === 's2').join(' ');
+        if (order !== 's2 s1') out.push(`Recently deleted on ${P.name} reads ${order}, not s2 s1`);
+      }
+    }
+    {
+      const ids = ['s1', 's2', 's3', 's4', ...Array.from({ length: 17 }, (_, i) => 'x' + (100 + i))];
+      const DATES = ['2026-10-17', '2026-10-27', '2026-11-03', '2026-11-10', '2026-11-16', '2026-11-20', '2025-12-30'];
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switched: true, script: [...Array.from({ length: 17 }, (_, i) => S6(0, 'add', { id: 'x' + (100 + i), v: DATES[i % DATES.length] })), S6(0, 'check'), ...ids.slice(0, 10).map(id => S6(0, 'del', { id })), S6(0, 'check'), S6(1, 'note', { id: 'x116', v: 'b' }), S6(0, 'check'), ...ids.slice(10).map(id => S6(0, 'del', { id })), S6(0, 'check')] });
+      await rounds(r, 2);
+      for (const P of r.phones) {
+        const left = ids.filter(id => !P.state().trash.some(t => t.id === id) && !P.state().sessions.some(s => s.id === id));
+        if (left.join(' ') !== 's1') out.push(`with Recently deleted full, ${left.join(' ') || 'none'} left it on ${P.name}, not s1, the first deleted`);
+      }
+      const good = (await r.C.rows()).filter(x => x.kind === 'session' && x.gone_good).map(x => x.id).sort();
+      if (good.join(' ') !== 's1') out.push(`the account deleted for good ${good.join(' ') || 'none'}, not s1`);
+    }
+    return out;
+  },
+  /* Undo of an action on a copy put aside in Recently deleted (a restore, a Delete for good, an Empty), after the session
+     it is a copy of changed place on the other phone, brings the copy back where it was, on both phones, the
+     documents deciding or the rows (REV39-1). */
+  async 'Undo of an action on a copy put aside brings it back after the session changed elsewhere'(dir, R) {
+    const out = [];
+    const asideOf = (P, id) => P.state().trash.filter(t => t.clash && t.id.startsWith(id + '-dup'));
+    const ACTS = {
+      'a restore': P => { const x = asideOf(P, 's1')[0]; P.E.act(() => { const St = P.state(); P.E.setState(P.E.normalize({ ...St, trash: St.trash.filter(y => y !== x), sessions: [...St.sessions, x.data] })); }, { undo: true }); },
+      'a Delete for good': P => { const x = asideOf(P, 's1')[0]; P.E.act(() => { const St = P.state(); St.trash = St.trash.filter(y => y !== x); }, { undo: true }); },
+      'an Empty of Recently deleted': P => { P.E.act(() => { P.state().trash = []; }, { undo: true }); }
+    };
+    for (const rows of [false, true])
+      for (const [name, act] of Object.entries(ACTS)) {
+        const tag = `${name} of the copy put aside, the ${rows ? 'rows' : 'documents'} deciding: `;
+        const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, switchable: rows, script: [S6(0, 'off'), S6(0, 'move', { id: 's1', v: '2026-11-03' }), S6(1, 'note', { id: 's1', v: 'b edit' }), S6(0, 'on'), S6(0, 'sync'), S6(1, 'sync'), S6(0, 'check'), ...(rows ? [S6(0, 'switch'), S6(0, 'check')] : [])] });
+        const [A, B] = r.phones;
+        const copy = asideOf(A, 's1').map(t => t.id)[0];
+        if (!copy) { out.push(tag + 'no copy was put aside'); continue; }
+        act(A);
+        await rounds(r, 1);
+        await r.run(S6(1, 'del', { id: 's1' }));
+        await rounds(r, 1);
+        const said = A.E.undoStep();
+        await rounds(r, 3);
+        for (const P of r.phones) {
+          const n = P.state().trash.filter(t => t.id === copy).length + P.state().sessions.filter(s => s.id === copy).length;
+          if (!P.state().trash.some(t => t.id === copy)) out.push(tag + `${copy} is not back in Recently deleted on ${P.name} (Undo answered ${JSON.stringify(said)})`);
+          if (n > 1) out.push(tag + `${copy} is held ${n} times on ${P.name}`);
+        }
+      }
+    return out;
+  },
   /* Two tabs of one phone, the documents deciding: a note typed in one tab is kept when the other tab, not yet having
      heard that save, takes in a change from the account (REV38-10). */
   async 'a pull in one tab keeps what the other tab saved before it was heard'(dir, R) {
@@ -1502,7 +1632,12 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a write\'s answer that names a copy replaced decided by its own branch', `    const d = rule(m, was, prev, W);\n`, `    const d = putBack(m, was) ? ({ v: 'take', clash: false } as const) : ({ v: 'keep', clash: true } as const);\n`, ['a write taken over a copy the phone had not seen is decided by the one rule']],
       ['a copy Undo\'s own reading put aside of a record it places left in Recently deleted', `(t.id === id || aside(t))`, `(t.id === id)`, ['Undo of a delete after a move elsewhere leaves no copy in Recently deleted']],
       ['a pull in one tab written over the other tab\'s save not yet heard', `  const other = storedElsewhere();\n  if (other != null) mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`, ['a pull in one tab keeps what the other tab saved before it was heard']],
-      ['the moment of a deletion compared as an edit', `.filter(k => f[k] !== undefined && !givenUnit(f, k) && !deletedAt(f, k))`, `.filter(k => f[k] !== undefined && !givenUnit(f, k))`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
+      ['a copy put aside that the step itself moved read as Undo\'s own', `asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));`, `asideOf(t, id) && !state.trash.some(x => x.id === t.id);`, ['Undo of an action on a copy put aside brings it back after the session changed elsewhere']],
+      ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
+      ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
+      ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside 2.78.2 stop writing once every copy agrees']],
+      ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
+      ['the moment of a deletion compared as an edit', `.filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))`, `.filter(k => f[k] !== undefined && !givenUnit(f, k))`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['the account\'s moment of a deletion never taken by a phone in step with its row', `  if (!m || m.place !== 'trash' || placeOf(X) !== 'trash' || m.s !== X.s) return;`, `  return;`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['Switch back\'s documents read by the look as holding nothing', `    if (b['back'] === true) {\n      out.unread = true;\n      continue;\n    }\n`, `    if (b['back'] === true) continue;\n`, ['a Switch back stopped half way leaves every record where it was, whichever phone crosses next']],
       ['a record held twice read from the first document listed', `      if (!was || readOver(read, was)) out.copies.set(k, read);`, `      if (!was || (was.place !== 'log' && read.place === 'log')) out.copies.set(k, read);`, ['a session moved across the 15th as the account switches between its two writes keeps the move']],
