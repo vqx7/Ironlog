@@ -66,6 +66,12 @@ stand-in cloud.
     deleted or merged into another; a row closed in a merged release may move, word for word, to docs/ARCHIVE.md, where it stays
     readable and goes back here as OPEN if it turns out missed or wrongly closed (V, 2026-11-10, CA-5). A message to V about progress names rows by ID, and every session ends with the
     tracker and the project's ledger updated, so nothing lives only in a chat.
+11. Finishing a release that changes saving (V, 2026-11-29): a finding is fixed in it only where it is in the rows
+    (their deciding, the switch, a phone crossing over, Switch back), the release does worse than the live app on the
+    same actions, or one phone, or two tabs by taps a person can make, reaches it. Anything else is a known limit of
+    the documents, written in `PENDING.md` with its reproduction and not patched: the rows are its fix. At most two
+    rounds of fix and recheck, the recheck by someone who did not write the fix, once, at the end; a third round
+    stops, and V gets one page: the fault, why two fixes failed, the options.
 
 ## What is in this repo
 
