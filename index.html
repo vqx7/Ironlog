@@ -5521,6 +5521,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       })
     );
   }
+  function asDeleted(cur2, t4) {
+    const data = { ...t4.data, id: cur2.id };
+    try {
+      if (t4.kind === "session") return !okSess(rec(data)) || sameRecord(cleanSess(data, 0), cur2);
+      return sameRecord(cleanCardio(data, 0), cur2);
+    } catch (e5) {
+      return true;
+    }
+  }
+  function deletedCopy(x2, t4) {
+    const R2 = rec(x2);
+    if (!R2 || typeof R2.id !== "string") return false;
+    try {
+      return asDeleted(t4.kind === "session" ? cleanSess(R2, 0) : cleanCardio(R2, 0), t4);
+    } catch (e5) {
+      return false;
+    }
+  }
   function reviveEdited(sessions, listedCardio, trash) {
     const tS = /* @__PURE__ */ new Map(), tC = /* @__PURE__ */ new Map();
     for (const t4 of trash) {
@@ -5528,23 +5546,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       else if (t4.kind === "cardio") tC.set(t4.id, t4);
     }
     const revived = /* @__PURE__ */ new Set();
-    const same = (cur2, data, clean2, ok) => {
-      try {
-        return !ok(data) || sameRecord(clean2(data, 0), cur2);
-      } catch (e5) {
-        return true;
-      }
-    };
     const kept = sessions.filter((ss) => {
       const t4 = tS.get(ss.id);
       if (!t4) return true;
-      if (same(
-        { ...ss, id: ss.id },
-        { ...t4.data, id: ss.id },
-        (x2, i5) => cleanSess(x2, i5),
-        (x2) => okSess(rec(x2))
-      ))
-        return false;
+      if (asDeleted(ss, t4)) return false;
       revived.add(t4.id);
       return true;
     });
@@ -5554,13 +5559,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }).map((c4, ci) => cleanCardio(c4, ci)).filter((c4) => {
       const t4 = tC.get(c4.id);
       if (!t4) return true;
-      if (same(
-        c4,
-        { ...t4.data, id: c4.id },
-        (x2, i5) => cleanCardio(x2, i5),
-        (x2) => !!x2 && typeof x2 === "object"
-      ))
-        return false;
+      if (asDeleted(c4, t4)) return false;
       revived.add(t4.id);
       return true;
     });
@@ -16075,6 +16074,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
+  function restoresKept(parts) {
+    const core = rec(parts["core"]);
+    const trash = core ? arr(core["trash"]) : null;
+    if (!core || !trash) return;
+    const live2 = /* @__PURE__ */ new Map();
+    for (const doc in parts)
+      if (doc.startsWith("s-"))
+        for (const k2 of movingLists(doc))
+          for (const y2 of arr((rec(parts[doc]) || {})[k2]) || []) {
+            const x2 = rec(y2);
+            const key = x2 && typeof x2.id === "string" ? recordKey(k2, x2.id) : "";
+            if (x2 && key) live2.set(key, { x: x2, t: knownTime((cloud.recAt[doc] || {})[key]) });
+          }
+    const kept = trash.filter((e0) => {
+      const e5 = rec(e0);
+      const kind = e5 ? trashKind(e5["kind"]) : null;
+      const data = e5 ? rec(e5["data"]) : null;
+      const id = e5 ? e5["id"] : null;
+      const at2 = e5 ? e5["at"] : null;
+      if (!e5 || !data || typeof id !== "string" || kind !== "session" && kind !== "cardio" || e5["clash"] === true)
+        return true;
+      const c4 = live2.get(recordKey(kind === "session" ? "sessions" : "cardio", id));
+      if (!c4 || c4.t === void 0 || typeof at2 !== "number" || !(c4.t > at2)) return true;
+      return !deletedCopy(c4.x, { id, kind, date: typeof e5["date"] === "string" ? e5["date"] : "", data });
+    });
+    if (kept.length !== trash.length) parts["core"] = { ...core, trash: kept };
+  }
   function heldNow() {
     const out = /* @__PURE__ */ new Map();
     const parts = chunksOf(state);
@@ -16256,6 +16282,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const dr0 = state.draft;
     let kept = null, lost = null;
     if (parts) {
+      restoresKept(parts);
       const aside = laterCopiesKept(parts, stat);
       const before2 = rowsLogKeys();
       setState(assemble(parts));
@@ -16648,7 +16675,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let kept = null;
     if (!base || canon(state) === canon(base)) setState(incoming);
     else {
-      const L2 = chunksOf(state), Rr = chunksOf(incoming), B5 = chunksOf(base), parts = {};
+      const J = tabsJoin(base, state, incoming, other, stat);
+      const L2 = chunksOf(J.mine), Rr = chunksOf(J.theirs), B5 = chunksOf(base), parts = {};
       for (const id of /* @__PURE__ */ new Set([...Object.keys(L2), ...Object.keys(Rr), ...Object.keys(B5)]))
         parts[id] = mergeChunk(
           id,
@@ -16659,6 +16687,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           stat
         );
       for (const id in parts) recordTimesAfter(id, L2[id], Rr[id], parts[id], other ? other[id] || null : null);
+      for (const [key, over] of J.joined)
+        for (const doc in parts)
+          if (idsIn(parts[doc], "sessions").has(key.slice(key.indexOf("/") + 1)))
+            (cloud.recAt[doc] ??= {})[key] = over + 1;
+      restoresKept(parts);
       const aside = laterCopiesKept(parts, stat);
       setState(assemble(parts));
       undoKeeps(stat.lost);
@@ -16678,6 +16711,30 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else fx.render();
     conflictNote(stat, true);
     if (kept) draftNote(dr0, kept, "in another tab");
+  }
+  function tabsJoin(base, mine, theirs, times, stat) {
+    const joined2 = [];
+    const by = /* @__PURE__ */ new Map();
+    const timeIn = (S4, key) => {
+      for (const doc in S4 || {}) {
+        const t4 = knownTime((S4 || {})[doc]?.[key]);
+        if (t4 !== void 0) return t4;
+      }
+      return void 0;
+    };
+    for (const a2 of mine.sessions) {
+      const b2 = theirs.sessions.find((x2) => x2.id === a2.id), o3 = base.sessions.find((x2) => x2.id === a2.id);
+      if (!b2 || !o3) continue;
+      const ca = canon(a2), cb = canon(b2), co = canon(o3);
+      if (ca === cb || ca === co || cb === co) continue;
+      const key = recordKey("sessions", a2.id);
+      const tm = timeIn(cloud.recAt, key), tt = timeIn(times, key);
+      by.set(a2.id, mergeSession(o3, a2, b2, (tt ?? 0) > (tm ?? 0), stat));
+      joined2.push([key, Math.max(tm ?? 0, tt ?? 0)]);
+    }
+    if (!by.size) return { mine, theirs, joined: joined2 };
+    const put = (S4) => ({ ...S4, sessions: S4.sessions.map((x2) => by.get(x2.id) || x2) });
+    return { mine: put(mine), theirs: put(theirs), joined: joined2 };
   }
   function onVisibility() {
     if (document.visibilityState === "hidden") {

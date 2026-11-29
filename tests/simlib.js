@@ -108,7 +108,7 @@ async function history(o) {
      workout or its session changed in both before either heard the other, is decided by the tabs' own merge, which
      keeps the later change whole. Counted apart (known) and not failed: PENDING NEW-226. With the storage events
      delivered between taps (heardAll), "before either heard" is an action taken in that moment (x.now). */
-  const TABS_TWICE = 'one workout or its session changed in two tabs of one phone at once, or two started there';
+  const TABS_TWICE = 'one open workout changed in two tabs of one phone at once, or two started there';
   const tabbed = new Set();
   const sameGroup = (i, j) => i !== j && !!o.tabs && ((o.tabs[i] !== undefined ? o.tabs[i] : i) === (o.tabs[j] !== undefined ? o.tabs[j] : j));
   const acts = {}; const made = new Set(['s1', 's2', 's3', 's4']); const forgood = new Map(); const raced = new Set(); const ticked = {}; const known = {}; const closed = {}; const fails = []; let round = 0, seq = 0, n = 0;
@@ -341,9 +341,9 @@ async function history(o) {
       const id = x.op === 'tick' || x.op === 'redate' || x.op === 'finish' || x.op === 'discard' || x.op === 'wnote' ? d0.id : x.id;
       if (x.op === 'del' || x.op === 'restore' || x.op === 'forgood') undos[x.p % phones.length].push({ op: x.op, id: x.id });
       if (id) said(id, x.p % phones.length, x.op), (acts[id][acts[id].length - 1].v = x.v);
-      // Ticks join set by set between tabs too; what the tabs' merge keeps whole is a change of the workout or session itself, made in the moment before its tab heard the other's.
+      // Ticks join set by set between tabs too, and a saved session field by field; what the tabs' merge keeps whole is a change of the open workout itself, made in the moment before its tab heard the other's.
       const whole = ['finish', 'note', 'move', 'redate', 'wnote', 'start'];
-      if (x.now && id && whole.includes(x.op) && (id in starter || closed[id]) && (acts[id] || []).some(y => y.round === round && whole.includes(y.op) && sameGroup(y.p, x.p % phones.length))) tabbed.add(id);
+      if (x.now && id && whole.includes(x.op) && id in starter && !closed[id] && (acts[id] || []).some(y => y.round === round && whole.includes(y.op) && sameGroup(y.p, x.p % phones.length))) tabbed.add(id);
       if (x.op === 'set') said('userName', x.p % phones.length, x.op);
       if (x.op === 'add') made.add(x.id);
       if (x.op === 'forgood') forgood.set(x.id, (forgood.get(x.id) || new Set()).add(x.p % phones.length));

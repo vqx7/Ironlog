@@ -1404,6 +1404,29 @@ function cleanTrash(listed: unknown[]): Trashed[] {
   );
 }
 
+/** Whether `cur`, a session or cardio entry as normalize cleans it, is the copy entry `t` of Recently deleted holds:
+    compared in their cleaned form (reviveEdited, below); a deleted copy that cannot be cleaned reads as the same. */
+function asDeleted(cur: { id: string }, t: Trashed): boolean {
+  const data = { ...t.data, id: cur.id };
+  try {
+    if (t.kind === 'session') return !okSess(rec(data)) || sameRecord(cleanSess(data, 0), cur);
+    return sameRecord(cleanCardio(data, 0), cur);
+  } catch (e) {
+    // A copy that cannot be cleaned is read as the same record, so the deletion stands.
+    return true;
+  }
+}
+/** Whether `x`, a session or cardio entry as a document holds it, is the copy entry `t` of Recently deleted holds, as reading the log compares them (asDeleted). */
+export function deletedCopy(x: unknown, t: Trashed): boolean {
+  const R = rec(x);
+  if (!R || typeof R.id !== 'string') return false;
+  try {
+    return asDeleted(t.kind === 'session' ? cleanSess(R, 0) : cleanCardio(R, 0), t);
+  } catch (e) {
+    // A copy that cannot be cleaned is no copy of the deleted one: nothing is decided by it.
+    return false;
+  }
+}
 /** The sessions and cardio a save holds, less the deleted ones, and Recently deleted less the ones edited since (below). */
 function reviveEdited(
   sessions: Session[],
@@ -1424,26 +1447,10 @@ function reviveEdited(
     else if (t.kind === 'cardio') tC.set(t.id, t);
   }
   const revived = new Set<string>();
-  const same = (cur: unknown, data: Rec, clean: (x: unknown, i: number) => unknown, ok: (x: unknown) => boolean) => {
-    try {
-      return !ok(data) || sameRecord(clean(data, 0), cur);
-    } catch (e) {
-      // A copy that cannot be cleaned is read as the same record, so the deletion stands.
-      return true;
-    }
-  };
   const kept = sessions.filter(ss => {
     const t = tS.get(ss.id);
     if (!t) return true;
-    if (
-      same(
-        { ...ss, id: ss.id },
-        { ...t.data, id: ss.id },
-        (x, i) => cleanSess(x, i),
-        x => okSess(rec(x))
-      )
-    )
-      return false;
+    if (asDeleted(ss, t)) return false;
     revived.add(t.id);
     return true;
   });
@@ -1456,15 +1463,7 @@ function reviveEdited(
     .filter(c => {
       const t = tC.get(c.id);
       if (!t) return true;
-      if (
-        same(
-          c,
-          { ...t.data, id: c.id },
-          (x, i) => cleanCardio(x, i),
-          x => !!x && typeof x === 'object'
-        )
-      )
-        return false;
+      if (asDeleted(c, t)) return false;
       revived.add(t.id);
       return true;
     });

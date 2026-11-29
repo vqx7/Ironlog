@@ -20,8 +20,9 @@
 
 import { NET_MS } from './config';
 import { uid, hashStr, SECOND_MS } from './util';
-import { arr, parseJson, rec } from './records';
+import { arr, parseJson, rec, trashKind } from './records';
 import type { Rec, Trashed } from './records';
+import type { Session } from './types';
 import {
   CORE_ARR,
   CORE_FIELDS,
@@ -37,11 +38,11 @@ import {
   stripDemo,
   unionById
 } from './chunks';
-import { Hx, canon, docWins, merge3List, merge3Val, mergeWorkout, recordKey, storedJson } from './merge';
+import { Hx, canon, docWins, merge3List, merge3Val, mergeSession, mergeWorkout, recordKey, storedJson } from './merge';
 import type { Lost, Wins } from './merge';
 import type { DraftLike } from './session';
 import { routineEmpty } from './routines';
-import { normalize, plainTemplate, putAside } from './normalize';
+import { deletedCopy, normalize, plainTemplate, putAside } from './normalize';
 import { invalidate } from './live';
 import { AUTH, codeOf } from './providers';
 import { photoHeld, photoNote, photoOf, photoPending, photoSent, photoTake } from './photo';
@@ -1306,6 +1307,40 @@ function laterCopiesKept(
   }
   return out;
 }
+/* A session or cardio entry in its half-month document beside its own copy in Recently deleted, as it was deleted: a
+   deletion still landing across two documents (Recently deleted written, the half-month not yet), or a restore on one
+   phone meeting the deletion's entry put back on the other (an Undo of Delete for good). Of the two, the later stands,
+   by the deletion's moment and the copy's own record time: a deletion is later than the copy it deleted, a restore
+   later than the deletion it undid. Where either time is not known (a build that keeps none), reading the log decides,
+   as before: the deletion stands (normalize.ts reviveEdited). */
+/** Takes out of `parts`' Recently deleted each entry whose copy a later restore keeps in its half-month (above). */
+function restoresKept(parts: Record<string, Rec | null>): void {
+  const core = rec(parts['core']);
+  const trash = core ? arr(core['trash']) : null;
+  if (!core || !trash) return;
+  const live = new Map<string, { x: Rec; t: number | undefined }>();
+  for (const doc in parts)
+    if (doc.startsWith('s-'))
+      for (const k of movingLists(doc))
+        for (const y of arr((rec(parts[doc]) || {})[k]) || []) {
+          const x = rec(y);
+          const key = x && typeof x.id === 'string' ? recordKey(k, x.id) : '';
+          if (x && key) live.set(key, { x, t: knownTime((cloud.recAt[doc] || {})[key]) });
+        }
+  const kept = trash.filter(e0 => {
+    const e = rec(e0);
+    const kind = e ? trashKind(e['kind']) : null;
+    const data = e ? rec(e['data']) : null;
+    const id = e ? e['id'] : null;
+    const at = e ? e['at'] : null;
+    if (!e || !data || typeof id !== 'string' || (kind !== 'session' && kind !== 'cardio') || e['clash'] === true)
+      return true;
+    const c = live.get(recordKey(kind === 'session' ? 'sessions' : 'cardio', id));
+    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;
+    return !deletedCopy(c.x, { id, kind, date: typeof e['date'] === 'string' ? e['date'] : '', data });
+  });
+  if (kept.length !== trash.length) parts['core'] = { ...core, trash: kept };
+}
 /** Each session and cardio entry the log holds, by its record key: its copy, its document and its time there. */
 type Held = Map<string, { list: 'sessions' | 'cardio'; x: Rec & { id: string }; doc: string; t: number | undefined }>;
 /** What the log holds now, for keepLastCopies to read after a merge. */
@@ -1545,6 +1580,7 @@ async function pullAll(said: number): Promise<void> {
   let kept: Kept = null,
     lost: Kept = null;
   if (parts) {
+    restoresKept(parts);
     const aside = laterCopiesKept(parts, stat);
     const before = rowsLogKeys();
     setState(assemble(parts));
@@ -2100,8 +2136,10 @@ function mergeIn(text: string, own: boolean): void {
   let kept: Kept = null;
   if (!base || canon(state) === canon(base)) setState(incoming);
   else {
-    const L = chunksOf(state),
-      Rr = chunksOf(incoming),
+    // Each session both tabs changed, joined first (tabsJoin), so the merge below holds one copy of it.
+    const J = tabsJoin(base, state, incoming, other, stat);
+    const L = chunksOf(J.mine),
+      Rr = chunksOf(J.theirs),
       B = chunksOf(base),
       parts: Record<string, Rec | null> = {};
     /* A record changed in both tabs keeps the later edit, by each record's time, as on two phones: the other tab
@@ -2122,6 +2160,12 @@ function mergeIn(text: string, own: boolean): void {
         stat
       );
     for (const id in parts) recordTimesAfter(id, L[id], Rr[id], parts[id], other ? other[id] || null : null);
+    // A session joined here is the merge's own copy: timed just past both tabs' copies, as the rows time a join.
+    for (const [key, over] of J.joined)
+      for (const doc in parts)
+        if (idsIn(parts[doc], 'sessions').has(key.slice(key.indexOf('/') + 1)))
+          (cloud.recAt[doc] ??= {})[key] = over + 1;
+    restoresKept(parts);
     const aside = laterCopiesKept(parts, stat);
     setState(assemble(parts));
     // Undo of a change kept here over the other tab's copy goes back to that copy (undoKeeps).
@@ -2150,6 +2194,45 @@ function mergeIn(text: string, own: boolean): void {
   conflictNote(stat, true);
   // What became of what was done here, when the workout it was done in was closed in the other tab.
   if (kept) draftNote(dr0, kept, 'in another tab');
+}
+/* Two tabs that change one session before either has heard the other's save hold two copies of it. The last save both
+   shared is known whole here (this tab's own, which the other read), so the two are joined against it, set by set and
+   field by field, the later copy's value where both changed one (each copy's own record time), as the rows join two
+   phones' copies (rowsync.ts joinSession): a set ticked in one tab and a note typed in the other both stay. */
+/** `mine` and `theirs` with each session both changed since `base` replaced by the two joined, and each joined session's record key with the later of its two times (above). */
+function tabsJoin(
+  base: State,
+  mine: State,
+  theirs: State,
+  times: Record<string, Record<string, number>> | null,
+  stat: { conflicts: number }
+): { mine: State; theirs: State; joined: [string, number][] } {
+  const joined: [string, number][] = [];
+  const by = new Map<string, Session>();
+  const timeIn = (S: Record<string, Record<string, number>> | null, key: string): number | undefined => {
+    for (const doc in S || {}) {
+      const t = knownTime((S || {})[doc]?.[key]);
+      if (t !== undefined) return t;
+    }
+    return undefined;
+  };
+  for (const a of mine.sessions) {
+    const b = theirs.sessions.find(x => x.id === a.id),
+      o = base.sessions.find(x => x.id === a.id);
+    if (!b || !o) continue;
+    const ca = canon(a),
+      cb = canon(b),
+      co = canon(o);
+    if (ca === cb || ca === co || cb === co) continue;
+    const key = recordKey('sessions', a.id);
+    const tm = timeIn(cloud.recAt, key),
+      tt = timeIn(times, key);
+    by.set(a.id, mergeSession(o, a, b, (tt ?? 0) > (tm ?? 0), stat));
+    joined.push([key, Math.max(tm ?? 0, tt ?? 0)]);
+  }
+  if (!by.size) return { mine, theirs, joined };
+  const put = (S: State): State => ({ ...S, sessions: S.sessions.map(x => by.get(x.id) || x) });
+  return { mine: put(mine), theirs: put(theirs), joined };
 }
 function onVisibility(): void {
   if (document.visibilityState === 'hidden') {

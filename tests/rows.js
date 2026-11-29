@@ -1016,6 +1016,33 @@ const EDGE = {
     }
     return out;
   },
+  /* Two tabs of one phone that change one session in the same moment (a change in one before it has heard the other's
+     save) join it set by set and field by field against the last save both shared, as the rows join two phones' copies:
+     a set ticked late on another phone and joined in one tab, and a note typed in the other, are both kept, the rows
+     deciding or the documents (NEW-226). */
+  async 'two tabs changing one session in the same moment keep both changes'(dir, R) {
+    const out = [];
+    {
+      // A set ticked late on phone C and joined in tab A, a note typed in tab B; between phones only the rows join.
+      const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switched: true, script: [S6(2, 'start', { id: 'k8', v: '2026-11-20' }), S6(2, 'tick', { i: 3 }), S6(1, 'sync'), S6(1, 'finish'), S6(2, 'tick', { i: 0 }), S6(0, 'sync'), { p: 1, op: 'note', id: 'k8', v: 'typed in tab B', now: true }, S6(0, 'check')] });
+      out.push(...[...said(r), ...holds(r, 'k8', 'log', 'typed in tab B'), ...r.phones.flatMap(P => (repsOf(P, 'k8').length === 2 ? [] : [`k8 on ${P.name} holds reps ${JSON.stringify(repsOf(P, 'k8'))}, two sets ticked`]))].map(x => 'a late set and a note, the rows deciding: ' + x));
+    }
+    for (const rows of [true, false]) {
+      // A note typed in tab A and the date moved in tab B in the same moment.
+      const r = await history({ dirs: [dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, ...(rows ? { switched: true } : {}), script: [S6(0, 'note', { id: 's1', v: 'typed in tab A' }), { p: 1, op: 'move', id: 's1', v: '2026-11-20', now: true }, S6(0, 'check')] });
+      const tag = `a note and a date, the ${rows ? 'rows' : 'documents'} deciding: `;
+      out.push(...[...said(r), ...holds(r, 's1', 'log', 'typed in tab A'), ...r.phones.flatMap(P => P.state().sessions.filter(x => x.id === 's1' && x.date !== '2026-11-20').map(x => `s1 on ${P.name} is on ${x.date}, not 2026-11-20`))].map(x => tag + x));
+    }
+    return out;
+  },
+  /* The documents deciding: B restores s2 by Undo of its delete while A, not yet having heard it, takes back its own
+     Delete for good of s2. The restore is later than the deletion it undid, so s2 stays in the log on both phones,
+     as the rows decide it (NEW-241; NEW-238's case). A deletion still landing across two documents is later than
+     its copy's last edit, and stands. */
+  async 'a restore stands against an older deletion its documents still hold'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [S6(1, 'del', { id: 's2' }), S6(1, 'check'), S6(0, 'forgood', { id: 's2' }), S6(0, 'start', { id: 'k5', v: '2026-10-27' }), S6(1, 'undo'), S6(0, 'wnote', { v: 'w12' }), S6(0, 'undo'), S6(0, 'check')] });
+    return [...said(r), ...holds(r, 's2', 'log')];
+  },
   /* After a Switch back stopped half way (or not tried), a session C restored offline on the documents, against B's
      restore and edit on the rows, is only put back: B's edit stands on every phone when C crosses, read from what C
      last knew of the row, though Switch back wrote over the documents (REV39-5). */
@@ -1637,6 +1664,8 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
       ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside 2.78.2 stop writing once every copy agrees']],
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
+      ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
+      ['two tabs\' copies of one session kept whole', `    const J = tabsJoin(base, state, incoming, other, stat);`, `    const J = { mine: state, theirs: incoming, joined: [] };`, ['two tabs changing one session in the same moment keep both changes']],
       ['the moment of a deletion compared as an edit', `.filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))`, `.filter(k => f[k] !== undefined && !givenUnit(f, k))`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['the account\'s moment of a deletion never taken by a phone in step with its row', `  if (!m || m.place !== 'trash' || placeOf(X) !== 'trash' || m.s !== X.s) return;`, `  return;`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['Switch back\'s documents read by the look as holding nothing', `    if (b['back'] === true) {\n      out.unread = true;\n      continue;\n    }\n`, `    if (b['back'] === true) continue;\n`, ['a Switch back stopped half way leaves every record where it was, whichever phone crosses next']],
