@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-2GDGcSU03OXwyWEM+H28rR6Ai3eNSkeTOE7TozAtZR4=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-R2PPApzSw+Axu8IuGDGJHlB3w1jHF4XHYRDvbUkZGiI=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.11.28-r128">
@@ -16130,7 +16130,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           }
     return out;
   }
-  function keepLastCopies(before2) {
+  function keepLastCopies(before2, back0 = /* @__PURE__ */ new Set()) {
     const now3 = /* @__PURE__ */ new Set([
       ...state.sessions.map((x2) => recordKey("sessions", x2.id)),
       ...state.cardio.map((x2) => recordKey("cardio", x2.id))
@@ -16139,7 +16139,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (now3.has(k2)) return false;
       const kind = h3.list === "sessions" ? "session" : "cardio";
       const of = (t4) => t4.kind === kind && t4.id.startsWith(h3.x.id + "-dup") && !!t4.clash;
-      return state.trash.some(of) && !state.trash.some((t4) => t4.kind === kind && t4.id === h3.x.id);
+      return (back0.has(k2) || state.trash.some(of)) && !state.trash.some((t4) => t4.kind === kind && t4.id === h3.x.id);
     });
     if (!back2.length) return;
     const put = (list) => back2.filter(([, h3]) => h3.list === list).map(([, h3]) => h3.x);
@@ -16156,6 +16156,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     log("sync-kept", { back: back2.map(([k2]) => k2) });
   }
+  function putBackSince(held5, agreedTrash2) {
+    const ids = new Set(agreedTrash2);
+    return new Set([...held5.keys()].filter((k2) => ids.has(k2.slice(k2.indexOf("/") + 1))));
+  }
+  var agreedTrash = () => Object.keys(cloud.meta["core"]?.b?.a?.["trash"] || {});
   function putCopiesAside(aside) {
     if (!aside.length) return;
     for (const a2 of aside) putAside(state.trash, a2.x, a2.kind);
@@ -16267,6 +16272,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     trackEdits();
     const local = chunksOf(state);
     const held5 = heldNow();
+    const back2 = putBackSince(held5, agreedTrash());
     const first = !Object.keys(cloud.meta).length;
     const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
     let draftMerged = false, draftRemoteWins = false;
@@ -16304,7 +16310,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       rowsRemoved(before2);
       undoKeeps(stat.lost);
       putCopiesAside(aside);
-      keepLastCopies(held5);
+      keepLastCopies(held5, back2);
       absorbLegacy(leg);
       if (draftMerged) {
         const remoteDraft = remote.draft ? draftOf(rec(remote.draft.data)) : null;
@@ -16685,6 +16691,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const other = otherTabTimes();
     trackEdits();
     const held5 = heldNow();
+    const back2 = putBackSince(held5, base ? base.trash.map((t4) => t4.id) : []);
     const stat = { conflicts: 0, byTime: 0, lost: [] };
     const dr0 = state.draft;
     let kept = null;
@@ -16715,7 +16722,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (changedSince(dr0, agreed)) kept = keepLost2(dr0, state.draft, agreed, true, true);
       if (changedSince(incoming.draft, agreed)) keepLost2(incoming.draft, state.draft, agreed, true, true);
     }
-    keepLastCopies(held5);
+    keepLastCopies(held5, back2);
     device.lastSaved = text;
     clearTimer(saveT);
     saveT = null;
