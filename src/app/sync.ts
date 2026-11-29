@@ -1363,9 +1363,12 @@ function heldNow(): Held {
    sets, then the later date). Two devices that decide differently at the same moment write out both copies, and the
    record is in no document, both copies in Recently deleted as put aside. A device that finds a record it held gone
    that way, with no deletion of it in Recently deleted, puts its own copy back, with its time, so the account holds it
-   once again and every device takes it from there. */
-/** Puts back each record `before` held that a merge left in no document, only copies put aside of it in Recently deleted (above). */
-function keepLastCopies(before: Held): void {
+   once again and every device takes it from there. The same for a record this device put back since the copy it last
+   agreed held it in Recently deleted (`back`): a restore here and a deletion there, neither seeing the other, take it
+   out of one document each, and a copy put back is never left in no place by a deletion it had not seen, as the rows
+   decide a put-back against a deletion (rowsrule.ts decide). */
+/** Puts back each record `before` held that a merge left in no document, only copies put aside of it in Recently deleted or put back here since (`back`, record keys) (above). */
+function keepLastCopies(before: Held, back0: ReadonlySet<string> = new Set()): void {
   const now = new Set([
     ...state.sessions.map(x => recordKey('sessions', x.id)),
     ...state.cardio.map(x => recordKey('cardio', x.id))
@@ -1374,7 +1377,7 @@ function keepLastCopies(before: Held): void {
     if (now.has(k)) return false;
     const kind = h.list === 'sessions' ? 'session' : 'cardio';
     const of = (t: Trashed): boolean => t.kind === kind && t.id.startsWith(h.x.id + '-dup') && !!t.clash;
-    return state.trash.some(of) && !state.trash.some(t => t.kind === kind && t.id === h.x.id);
+    return (back0.has(k) || state.trash.some(of)) && !state.trash.some(t => t.kind === kind && t.id === h.x.id);
   });
   if (!back.length) return;
   const put = (list: 'sessions' | 'cardio'): Rec[] => back.filter(([, h]) => h.list === list).map(([, h]) => h.x);
@@ -1391,6 +1394,13 @@ function keepLastCopies(before: Held): void {
   }
   log('sync-kept', { back: back.map(([k]) => k) });
 }
+/** The record keys of `held` whose copy last agreed was in Recently deleted (`agreedTrash`, its entries' ids): put back here since. */
+function putBackSince(held: Held, agreedTrash: readonly string[]): Set<string> {
+  const ids = new Set(agreedTrash);
+  return new Set([...held.keys()].filter(k => ids.has(k.slice(k.indexOf('/') + 1))));
+}
+/** The ids of Recently deleted's entries in the core document as last agreed with the account. */
+const agreedTrash = (): string[] => Object.keys(cloud.meta['core']?.b?.a?.['trash'] || {});
 /** Puts the copies `laterCopiesKept` took out in Recently deleted, as copies put aside beside the ones the log keeps. */
 function putCopiesAside(aside: readonly { kind: 'session' | 'cardio'; x: { id: string; date: string } }[]): void {
   if (!aside.length) return;
@@ -1542,6 +1552,7 @@ async function pullAll(said: number): Promise<void> {
   trackEdits();
   const local = chunksOf(state);
   const held = heldNow();
+  const back = putBackSince(held, agreedTrash());
   const first = !Object.keys(cloud.meta).length;
   // For a workout merged below: the copy both agreed on, read before the notes take the account's copy, and whether the account's edit is later.
   const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
@@ -1587,7 +1598,7 @@ async function pullAll(said: number): Promise<void> {
     rowsRemoved(before);
     undoKeeps(stat.lost);
     putCopiesAside(aside);
-    keepLastCopies(held);
+    keepLastCopies(held, back);
     absorbLegacy(leg);
     // A workout merged with the account's copy: the copy that lost keeps its sets (this device's, which held changes the account did not have, or the account's, which a later edit here replaced).
     if (draftMerged) {
@@ -2130,6 +2141,7 @@ function mergeIn(text: string, own: boolean): void {
   // above resyncLocalH).
   trackEdits();
   const held = heldNow();
+  const back = putBackSince(held, base ? base.trash.map(t => t.id) : []);
   const stat: { conflicts: number; byTime: number; lost: Lost[] } = { conflicts: 0, byTime: 0, lost: [] };
   // The workout here before the merge: the copy that may lose it (below), and what is then said.
   const dr0 = state.draft;
@@ -2181,7 +2193,7 @@ function mergeIn(text: string, own: boolean): void {
     if (changedSince(dr0, agreed)) kept = keepLost(dr0, state.draft, agreed, true, true);
     if (changedSince(incoming.draft, agreed)) keepLost(incoming.draft, state.draft, agreed, true, true);
   }
-  keepLastCopies(held);
+  keepLastCopies(held, back);
   device.lastSaved = text;
   clearTimer(saveT);
   saveT = null;

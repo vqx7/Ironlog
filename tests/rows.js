@@ -1030,6 +1030,14 @@ const EDGE = {
     }
     return out;
   },
+  /* The documents deciding: A's deletion of s4 lands with its answer lost, A restores s4, and B, reading the deletion
+     half landed (its entry in Recently deleted, the session still in its half-month), completes it. A's restore took
+     the entry out and B's deletion the session: a copy put back here is never left in no place by a deletion it had
+     not seen, so s4 stays in the log on both phones, as the rows decide a put-back against a deletion. */
+  async 'a copy put back is never left in no place by a deletion it had not seen'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, script: [{ p: 0, op: 'drop', kind: 'set', when: 'after' }, S6(0, 'del', { id: 's4' }), S6(0, 'restore', { id: 's4' }), S6(1, 'pull'), S6(0, 'check')] });
+    return [...said(r), ...holds(r, 's4', 'log')];
+  },
   /* The documents deciding: B restores s2 by Undo of its delete while A, not yet having heard it, takes back its own
      Delete for good of s2. The restore is later than the deletion it undid, so s2 stays in the log on both phones,
      as the rows decide it (NEW-241; NEW-238's case). A deletion still landing across two documents is later than
@@ -1661,6 +1669,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
       ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
       ['two tabs\' copies of one session kept whole', `    const J = tabsJoin(base, state, incoming, other, stat);`, `    const J = { mine: state, theirs: incoming, joined: [] };`, ['two tabs changing one session in the same moment keep every set']],
+      ['a copy put back here left in no place by a deletion it had not seen', `    return (back0.has(k) || state.trash.some(of)) && !state.trash.some(t => t.kind === kind && t.id === h.x.id);`, `    return state.trash.some(of) && !state.trash.some(t => t.kind === kind && t.id === h.x.id);`, ['a copy put back is never left in no place by a deletion it had not seen']],
       ['the moment of a deletion compared as an edit', `.filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))`, `.filter(k => f[k] !== undefined && !givenUnit(f, k))`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['the account\'s moment of a deletion never taken by a phone in step with its row', `  if (!m || m.place !== 'trash' || placeOf(X) !== 'trash' || m.s !== X.s) return;`, `  return;`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['Switch back\'s documents read by the look as holding nothing', `    if (b['back'] === true) {\n      out.unread = true;\n      continue;\n    }\n`, `    if (b['back'] === true) continue;\n`, ['a Switch back stopped half way leaves every record where it was, whichever phone crosses next']],

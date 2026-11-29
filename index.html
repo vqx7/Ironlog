@@ -16115,7 +16115,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           }
     return out;
   }
-  function keepLastCopies(before2) {
+  function keepLastCopies(before2, back0 = /* @__PURE__ */ new Set()) {
     const now3 = /* @__PURE__ */ new Set([
       ...state.sessions.map((x2) => recordKey("sessions", x2.id)),
       ...state.cardio.map((x2) => recordKey("cardio", x2.id))
@@ -16124,7 +16124,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (now3.has(k2)) return false;
       const kind = h3.list === "sessions" ? "session" : "cardio";
       const of = (t4) => t4.kind === kind && t4.id.startsWith(h3.x.id + "-dup") && !!t4.clash;
-      return state.trash.some(of) && !state.trash.some((t4) => t4.kind === kind && t4.id === h3.x.id);
+      return (back0.has(k2) || state.trash.some(of)) && !state.trash.some((t4) => t4.kind === kind && t4.id === h3.x.id);
     });
     if (!back2.length) return;
     const put = (list) => back2.filter(([, h3]) => h3.list === list).map(([, h3]) => h3.x);
@@ -16141,6 +16141,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     log("sync-kept", { back: back2.map(([k2]) => k2) });
   }
+  function putBackSince(held5, agreedTrash2) {
+    const ids = new Set(agreedTrash2);
+    return new Set([...held5.keys()].filter((k2) => ids.has(k2.slice(k2.indexOf("/") + 1))));
+  }
+  var agreedTrash = () => Object.keys(cloud.meta["core"]?.b?.a?.["trash"] || {});
   function putCopiesAside(aside) {
     if (!aside.length) return;
     for (const a2 of aside) putAside(state.trash, a2.x, a2.kind);
@@ -16252,6 +16257,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     trackEdits();
     const local = chunksOf(state);
     const held5 = heldNow();
+    const back2 = putBackSince(held5, agreedTrash());
     const first = !Object.keys(cloud.meta).length;
     const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
     let draftMerged = false, draftRemoteWins = false;
@@ -16289,7 +16295,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       rowsRemoved(before2);
       undoKeeps(stat.lost);
       putCopiesAside(aside);
-      keepLastCopies(held5);
+      keepLastCopies(held5, back2);
       absorbLegacy(leg);
       if (draftMerged) {
         const remoteDraft = remote.draft ? draftOf(rec(remote.draft.data)) : null;
@@ -16670,6 +16676,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const other = otherTabTimes();
     trackEdits();
     const held5 = heldNow();
+    const back2 = putBackSince(held5, base ? base.trash.map((t4) => t4.id) : []);
     const stat = { conflicts: 0, byTime: 0, lost: [] };
     const dr0 = state.draft;
     let kept = null;
@@ -16700,7 +16707,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (changedSince(dr0, agreed)) kept = keepLost2(dr0, state.draft, agreed, true, true);
       if (changedSince(incoming.draft, agreed)) keepLost2(incoming.draft, state.draft, agreed, true, true);
     }
-    keepLastCopies(held5);
+    keepLastCopies(held5, back2);
     device.lastSaved = text;
     clearTimer(saveT);
     saveT = null;
