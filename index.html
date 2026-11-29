@@ -11645,7 +11645,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var layoutBody = null;
   var layoutFor = null;
   var layoutText = null;
-  var keptSeen = null;
   var asked = null;
   var asking = 0;
   var written = null;
@@ -11664,7 +11663,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       });
       if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
       layoutText = text;
-      keptSeen = prefGet(LAYOUT_KEY);
     }
     if (blocked && !was && ctx) ctx.stop();
   }
@@ -12141,6 +12139,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return blocked;
   }
+  async function docsDecideNow() {
+    const R2 = cloud.db && cloud.db.rows;
+    if (!R2) return false;
+    try {
+      const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
+      const L2 = p3 ? layoutOf(p3["layout"]) : null;
+      if (!L2) return false;
+      heed(L2);
+      return L2.decides === "docs" && !blocked;
+    } catch (e5) {
+      log("rows-gate", e5);
+      return false;
+    }
+  }
   function rowsBlocked() {
     keptRead();
     return blocked;
@@ -12150,12 +12162,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return decide;
   }
   function keptRead() {
-    if (!cloud.uid || !cloud.db || !cloud.db.rows) return;
-    const stored = prefGet(LAYOUT_KEY);
-    if (layoutFor === cloud.uid && stored === keptSeen) return;
+    if (layoutFor === cloud.uid || !cloud.uid || !cloud.db || !cloud.db.rows) return;
     layoutFor = cloud.uid;
-    layoutText = stored;
-    keptSeen = stored;
+    layoutText = prefGet(LAYOUT_KEY);
     let L2 = null;
     try {
       L2 = rec(parseJson(layoutText || "null"));
@@ -14756,7 +14765,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const C2 = ctxNow();
     const S4 = ctx2;
     const acct2 = cloud.uid;
-    if (!C2 || !S4 || !acct2) return;
+    if (!C2 || !S4 || !acct2 || !nowFor(acct2, C2.ep()).crossed) return;
+    if (!await docsDecideNow() || cloud.uid !== acct2) return;
     const { N: N2 } = notesFor(acct2, C2.ep());
     const W2 = nowFor(acct2, C2.ep());
     if (!W2.crossed) return;
@@ -14767,6 +14777,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     W2.out = {};
     W2.held = null;
     writeAll(N2, W2);
+  }
+  async function crossBackOrSync() {
+    await crossBackNow();
+    if (rowsDecideHere()) await rowSync();
   }
   function rowsUnsent() {
     if (!cloud.on || !cloud.uid) return false;
@@ -15748,7 +15762,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function cloudFlush() {
     if (!cloud.on) return;
     if (rowsDecideHere()) return rowSync();
-    if (rowsBackDue()) return crossBackNow();
+    if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
     if (!pulled) return cloudPull();
     const asked2 = rowsAsked();
@@ -16240,7 +16254,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function pullAll(said4) {
     if (!cloud.on || !cloud.db) return;
     if (rowsDecideHere()) return rowSync();
-    if (rowsBackDue()) return crossBackNow();
+    if (rowsBackDue()) return crossBackOrSync();
     if (editsPending()) trackEdits();
     if (offline()) {
       conflictNote({ conflicts: said4 });

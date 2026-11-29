@@ -140,8 +140,6 @@ let layoutBody: string | null = null;
 /** The account `blocked` was last worked out for, and the layout as kept on the phone (LAYOUT_KEY) when this page last read or wrote it. */
 let layoutFor: string | null = null;
 let layoutText: string | null = null;
-/** What LAYOUT_KEY held when this page last read or wrote it: a change since is another tab's newer reading. */
-let keptSeen: string | null = null;
 /** The read of the layout under way (rowsGate), which a send of the documents waits for; null when none is. */
 let asked: Promise<boolean> | null = null;
 /** The layout reads under way (rowsGate). */
@@ -168,7 +166,6 @@ function heed(L: { decides: string; level: number; hold: boolean } | null): void
     });
     if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
     layoutText = text;
-    keptSeen = prefGet(LAYOUT_KEY);
   }
   if (blocked && !was && ctx) ctx.stop();
 }
@@ -753,6 +750,22 @@ async function gate(): Promise<boolean> {
   }
   return blocked;
 }
+/** Asks the account for its layout now and takes it in: whether it answers that its documents decide, at a level this build syncs. False where it says otherwise, holds no layout or gives no answer. */
+export async function docsDecideNow(): Promise<boolean> {
+  const R = cloud.db && cloud.db.rows;
+  if (!R) return false;
+  try {
+    const p = rec(await soon(R.pull(PAST_ALL, 1)));
+    const L = p ? layoutOf(p['layout']) : null;
+    if (!L) return false;
+    heed(L);
+    return L.decides === 'docs' && !blocked;
+  } catch (e) {
+    // No answer: nothing waits on it, and the next sync asks again.
+    log('rows-gate', e);
+    return false;
+  }
+}
 /** Whether the account's layout asks for a build newer than this one, as last read: this visit, or by an earlier one (kept on the phone for the account). */
 export function rowsBlocked(): boolean {
   keptRead();
@@ -763,16 +776,11 @@ export function rowsDecideHere(): boolean {
   keptRead();
   return decide;
 }
-/** Reads the layout kept on the phone, once for each account and again after another tab keeps a newer reading: what an earlier visit or another tab learnt of it. */
+/** Reads the layout kept on the phone, once for each account: what an earlier visit learnt of it. */
 function keptRead(): void {
-  if (!cloud.uid || !cloud.db || !cloud.db.rows) return;
-  const stored = prefGet(LAYOUT_KEY);
-  /* Read again whenever another tab of this phone kept a newer reading since: the tabs sync one log, so a tab that
-     has not heard the switch never takes the notes another tab crossed with for a Switch back (rowsBackDue). */
-  if (layoutFor === cloud.uid && stored === keptSeen) return;
+  if (layoutFor === cloud.uid || !cloud.uid || !cloud.db || !cloud.db.rows) return;
   layoutFor = cloud.uid;
-  layoutText = stored;
-  keptSeen = stored;
+  layoutText = prefGet(LAYOUT_KEY);
   let L: Rec | null = null;
   try {
     L = rec(parseJson(layoutText || 'null'));

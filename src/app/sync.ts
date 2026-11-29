@@ -49,7 +49,7 @@ import { photoHeld, photoNote, photoOf, photoPending, photoSent, photoTake } fro
 import { ROWS_UPDATE, rowsRemoved, rowsSoon, rowsStart } from './rows';
 import { errlogFlush } from './errlog';
 import { rowsAsked, rowsBlocked, rowsDecideHere, rowsForget, rowsGate } from './rowsnotes';
-import { backLog, crossBackNow, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
+import { backLog, crossBackOrSync, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
 import { rowsLogKeys } from './rowslog';
 import { acct, cloud, fx, setState, state, ui } from './store';
 import type { Base, CloudDb, CloudDbIn, CloudDoc, CloudRef, CloudSeen, CloudStatus, State, SyncNote } from './store';
@@ -860,7 +860,7 @@ export async function cloudFlush(): Promise<void> {
   if (!cloud.on) return;
   // An account whose rows decide is synced by its rows (rowsync.ts); its documents are never written again here.
   if (rowsDecideHere()) return rowSync();
-  if (rowsBackDue()) return crossBackNow();
+  if (rowsBackDue()) return crossBackOrSync();
   notesCatchUp();
   /* No pull has come through since the sync started (it failed, or got no
      answer): this one pulls first, which then sends. A retry that only sent
@@ -1518,7 +1518,7 @@ export async function cloudPull(): Promise<void> {
 async function pullAll(said: number): Promise<void> {
   if (!cloud.on || !cloud.db) return;
   if (rowsDecideHere()) return rowSync();
-  if (rowsBackDue()) return crossBackNow();
+  if (rowsBackDue()) return crossBackOrSync();
   if (editsPending()) trackEdits();
   if (offline()) {
     conflictNote({ conflicts: said });

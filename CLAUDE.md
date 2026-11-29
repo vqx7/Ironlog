@@ -176,8 +176,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   part of the rows asked for it. One pass runs at a time across a phone's tabs, on the notes as stored. The account joins every write itself (the trigger in Part 8): a phone never
   decides a row's version by arrival. The layout row (`meta/layout`) says which layer decides and the level of
   build it asks for: a build that does not know it stops syncing and says to update (`rowsGate`, read whatever
-  else failed; kept on the phone so the next app open knows before its first request, and read again by every tab of
-  it once another tab keeps a newer reading; what cannot be read in it is read as more than the build knows). The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
+  else failed; kept on the phone so the next app open knows before its first request; what cannot be read in it is
+  read as more than the build knows). The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
   every suite reaches it through `tests/rowsdb.js`, a real Postgres engine, so no suite keeps a copy of the
   account's rules in JavaScript. A rule added to the rows' modules or to the SQL gets a copy with that rule broken that
   must fail (`tests/rows.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`).
@@ -194,7 +194,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   the only module that does (`tests/hygiene.js`), and a copy it keeps or joins is timed just past the copies it met, never as now; two copies in Recently deleted are ordered as the account orders them, the copy by its version and the deletion by its mark. Two different
   workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
   layout back at the first phase's level with `made` kept and `hold`; every other phone crosses back however it learns
-  of it, reading the documents into its log with each of its own changes not yet in the rows decided against the
+  of it, once the account, asked at that moment, says so (what a tab holds of the layout can be older than the account's), reading the documents into its log with each of its own changes not yet in the rows decided against the
   documents' copy by the same rule. A write with no answer is never forgotten: one the next read does not bring is
   superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
   one phone that change one session in the same moment join it set by set against the last save both shared (`tabsJoin`).

@@ -1053,6 +1053,46 @@ const EDGE = {
     }
     return out;
   },
+  /* A tab crosses back only on the account's own word, asked as it crosses, never on a reading of the layout it holds,
+     which can be older than the account's: its read answered just before another phone switches the account and
+     taken in just after (that phone's crossing reaches this tab's phone through the other tab), or the layout kept on
+     the phone written for another account or left unreadable. The open workout keeps every set ticked, it is never
+     saved to History while open, and nothing is said of it. */
+  async 'a tab never crosses back on a reading of the layout older than the account\'s'(dir, R) {
+    const out = [];
+    const layoutKey = P => P.E.KEY + '.rows.layout';
+    const ways = {
+      'a read answered before the switch, taken in after': {
+        o: { switchable: true },
+        before: async r => {
+          const [A, B, C] = r.phones;
+          let inside = null;
+          A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after') { A.hook = null; inside = await C.E.switchNow(); await C.tick(); await B.sync(); } };
+          await r.run(S6(0, 'sync'));
+          return inside === true ? [] : ['the account did not switch inside A\'s read'];
+        },
+        after: async () => []
+      },
+      'the kept layout another account\'s': { o: { switched: true }, before: async () => [], after: async r => { const A = r.phones[0]; A.ls.set(layoutKey(A), JSON.stringify({ acct: 'v', decides: 'docs', level: 1 })); return []; } },
+      'the kept layout unreadable': { o: { switched: true }, before: async () => [], after: async r => { const A = r.phones[0]; A.ls.set(layoutKey(A), '{"acct":'); return []; } }
+    };
+    for (const [way, w] of Object.entries(ways)) {
+      const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, ...w.o, script: [S6(0, 'check')] });
+      const got = [...(await w.before(r))];
+      for (const x of [S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 })]) await r.run(x);
+      got.push(...(await w.after(r)));
+      for (const x of [S6(0, 'tick', { i: 2 }), S6(0, 'sync'), S6(0, 'check')]) await r.run(x);
+      got.push(...said(r), ...toldOf(r, /workout/i));
+      for (const P of r.phones) {
+        const d = P.state().draft;
+        const reps = d && d.id === 'k2' ? d.ex[0].sets.filter(x => x.done).map(x => x.r) : null;
+        if (JSON.stringify(reps) !== '[11,13]') got.push(`the workout open on ${P.name} holds ${JSON.stringify(reps)}, not [11,13]`);
+        if (P.state().sessions.some(x => x.id === 'k2')) got.push(`a session k2 is in History on ${P.name}`);
+      }
+      if (got.length) out.push(way + ': ' + got.slice(0, 3).join('; '));
+    }
+    return out;
+  },
   /* Two phones that delete one session on two days, neither having heard the other, hold one entry of it in Recently
      deleted: the later deletion, as the account keeps it (its mark, SUPABASE.md Part 8), dated its day on every phone,
      and the phones stop writing (REV40). */
@@ -1732,7 +1772,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a copy the account holds as this phone does weighed by its time here', `    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));`, `    restoresKept(parts, () => undefined);`, ['a deletion half landed stands against a copy changed and changed back unseen']],
       ['a put-back read from the Recently deleted agreed alone', `      return ids.has(id) && there.has(id);`, `      return ids.has(id);`, ['a record deleted for good never comes back from a phone whose deletion met an edit']],
       ['two tabs\' copies of a session with no row ids joined set by set', `    if (!o.ex.every(e => e.sets.every(x => typeof x.rid === 'string'))) continue;\n`, ``, ['two tabs editing a session from before row ids never hold its sets twice']],
-      ['a tab that reads the layout kept on the phone once, never another tab\'s newer reading', `  if (layoutFor === cloud.uid && stored === keptSeen) return;`, `  if (layoutFor === cloud.uid) return;`, ['a tab that has not heard the switch never crosses back']],
+      ['a crossing back made on the reading this tab holds, not on the account\'s word asked then', `  if (!(await docsDecideNow()) || cloud.uid !== acct) return;\n`, ``, ['a tab that has not heard the switch never crosses back', 'a tab never crosses back on a reading of the layout older than the account\'s']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],

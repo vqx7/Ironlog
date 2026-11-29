@@ -41,6 +41,7 @@ import {
   ansNum,
   ansText,
   ctxNow,
+  docsDecideNow,
   found,
   blockedNow,
   heldAfter,
@@ -1981,11 +1982,16 @@ export function rowsBackDue(): boolean {
 /** Crosses back to the documents (5.2): they are read into the log and taken as agreed, with this phone's changes not
     yet in the rows laid over them, each with its time, and a pull then joins the workout and sends the rest. The small
     key says so once that is done, so a crossing stopped half way is made again at the next sync. */
-export async function crossBackNow(): Promise<void> {
+async function crossBackNow(): Promise<void> {
   const C = ctxNow();
   const S = ctx;
   const acct = cloud.uid;
-  if (!C || !S || !acct) return;
+  if (!C || !S || !acct || !nowFor(acct, C.ep()).crossed) return;
+  /* Only on the account's own word, asked now. What this tab holds of the layout can be older than the account's: an
+     answer taken in after the switch it came before, or the layout kept on the phone, which another tab writes (for
+     another account too) and which may not read. Crossing back on that would read the frozen documents over the
+     rows. */
+  if (!(await docsDecideNow()) || cloud.uid !== acct) return;
   const { N } = notesFor(acct, C.ep());
   const W = nowFor(acct, C.ep());
   if (!W.crossed) return;
@@ -1996,6 +2002,11 @@ export async function crossBackNow(): Promise<void> {
   W.out = {};
   W.held = null;
   writeAll(N, W);
+}
+/** The sync of a phone whose crossing back is due (rowsBackDue): it crosses back where the account says its documents decide, and syncs by the rows where the account says they still do. */
+export async function crossBackOrSync(): Promise<void> {
+  await crossBackNow();
+  if (rowsDecideHere()) await rowSync();
 }
 
 /* ---------- what else asks the rows' sync ---------- */
