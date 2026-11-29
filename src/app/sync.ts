@@ -2195,17 +2195,19 @@ function mergeIn(text: string, own: boolean): void {
   // What became of what was done here, when the workout it was done in was closed in the other tab.
   if (kept) draftNote(dr0, kept, 'in another tab');
 }
-/* Two tabs that change one session before either has heard the other's save hold two copies of it. The last save both
-   shared is known whole here (this tab's own, which the other read), so the two are joined against it, set by set and
-   field by field, the later copy's value where both changed one (each copy's own record time), as the rows join two
-   phones' copies (rowsync.ts joinSession): a set ticked in one tab and a note typed in the other both stay. */
-/** `mine` and `theirs` with each session both changed since `base` replaced by the two joined, and each joined session's record key with the later of its two times (above). */
+/* Two tabs that change one session before either has heard the other's save hold two copies of it. Where the two hold
+   different sets (one ticked a set the other's copy lacks), the later copy kept whole would drop a set, so the two are
+   joined against the last save both shared, known whole here (this tab's own, which the other read): set by set, and
+   field by field, the later copy's value where both changed one, by each copy's own record time, else the other tab's,
+   as the rows join two phones' copies of a session lately a workout (rowsync.ts joinSession). Any other change of one
+   session in both tabs is one record edited in two tabs (clashRule), said and taken back as such. */
+/** `mine` and `theirs` with each session whose two changed copies hold different sets replaced by the two joined, and each joined session's record key with the later of its two times (above). */
 function tabsJoin(
   base: State,
   mine: State,
   theirs: State,
   times: Record<string, Record<string, number>> | null,
-  stat: { conflicts: number }
+  stat: { conflicts: number; byTime: number; lost: Lost[] }
 ): { mine: State; theirs: State; joined: [string, number][] } {
   const joined: [string, number][] = [];
   const by = new Map<string, Session>();
@@ -2223,11 +2225,18 @@ function tabsJoin(
     const ca = canon(a),
       cb = canon(b),
       co = canon(o);
-    if (ca === cb || ca === co || cb === co) continue;
+    if (ca === cb || ca === co || cb === co || canon(a.ex) === canon(b.ex)) continue;
     const key = recordKey('sessions', a.id);
     const tm = timeIn(cloud.recAt, key),
       tt = timeIn(times, key);
-    by.set(a.id, mergeSession(o, a, b, (tt ?? 0) > (tm ?? 0), stat));
+    const timed = tm !== undefined && tt !== undefined;
+    const theirsLater = !timed || tt > tm;
+    const c0 = stat.conflicts;
+    by.set(a.id, mergeSession(o, a, b, theirsLater, stat));
+    // A value chosen between the two is said as the merge says it, and Undo of the change here goes back to the other's copy.
+    const n = stat.conflicts - c0;
+    if (n && timed) stat.byTime += n;
+    if (n && !theirsLater) stat.lost.push({ key, base: Hx(o), copy: b });
     joined.push([key, Math.max(tm ?? 0, tt ?? 0)]);
   }
   if (!by.size) return { mine, theirs, joined };

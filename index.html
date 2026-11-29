@@ -16726,10 +16726,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const b2 = theirs.sessions.find((x2) => x2.id === a2.id), o3 = base.sessions.find((x2) => x2.id === a2.id);
       if (!b2 || !o3) continue;
       const ca = canon(a2), cb = canon(b2), co = canon(o3);
-      if (ca === cb || ca === co || cb === co) continue;
+      if (ca === cb || ca === co || cb === co || canon(a2.ex) === canon(b2.ex)) continue;
       const key = recordKey("sessions", a2.id);
       const tm = timeIn(cloud.recAt, key), tt = timeIn(times, key);
-      by.set(a2.id, mergeSession(o3, a2, b2, (tt ?? 0) > (tm ?? 0), stat));
+      const timed = tm !== void 0 && tt !== void 0;
+      const theirsLater = !timed || tt > tm;
+      const c0 = stat.conflicts;
+      by.set(a2.id, mergeSession(o3, a2, b2, theirsLater, stat));
+      const n3 = stat.conflicts - c0;
+      if (n3 && timed) stat.byTime += n3;
+      if (n3 && !theirsLater) stat.lost.push({ key, base: Hx(o3), copy: b2 });
       joined2.push([key, Math.max(tm ?? 0, tt ?? 0)]);
     }
     if (!by.size) return { mine, theirs, joined: joined2 };
