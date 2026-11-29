@@ -158,7 +158,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two
   phones or in two tabs keeps the later edit by that record's own edit time, kept in the sync notes and sent beside
   its document (`recAt`, `rt`), never in the record; where either copy has none (an older build), its document's edit
-  time decides, and between tabs the other tab's copy (2.76). Every time a phone writes is later than every time it
+  time decides, and between tabs the other tab's copy (2.76). A session two tabs both changed is joined set by set and
+  field by field against the last save both shared (`tabsJoin`, sync.ts). Every time a phone writes is later than every time it
   has seen (`laterThanSeen`). These times move only for the lifter's change: what the app writes on its own (a fix
   made at start, its own bookkeeping, a name it keeps, a newer build's reading of an old log) is sent, but moves none
   (`app` in act.ts, `editsNoted` and `seenAsIs` in edits.ts). The moment a record was deleted (`at` in Recently deleted)
@@ -196,7 +197,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   of it, reading the documents into its log with each of its own changes not yet in the rows decided against the
   documents' copy by the same rule. A write with no answer is never forgotten: one the next read does not bring is
   superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
-  one phone that change one record in the same moment keep the later copy whole (PENDING NEW-226).
+  one phone that change one session in the same moment join it set by set against the last save both shared (`tabsJoin`).
 - **The app's error log (2.79, `errlog.ts`, SUPABASE.md Part 9):** only faults, cut to a fixed shape with nothing of
   the log, a field, a name or an email; once a visit each, ten at most, signed in and online, never waited for.
 - **Numbers:** no number without a source in `docs/EVIDENCE.md`; a convention is labelled as one there and as a rule of thumb on screen. Studies are named in the Guide's Sources, not in tips (V, 2026-11-08).
