@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-3VJ8ceVr79Bdt2UqPPdGomUQQcwHH/MukybvYRxpu24=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-Dbipxoq9B5rtFY2GeZ0VAQRARJZ0TLMLmFmK71UhmgY=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.11.28-r128">
@@ -2727,6 +2727,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const n3 = of === "goal" ? rec(n0)?.w : n0;
     return (v3 === "kg" || v3 === "lb") && typeof n3 === "number" && unitOnGrid(n3) === v3;
   }
+  function deletedAt(f3, k2) {
+    return k2 === "at" && trashKind(f3.kind) !== null && !!rec(f3.data) && typeof f3.date === "string";
+  }
   function savedEquip(f3, k2) {
     if (k2 !== "equip" || typeof f3.id !== "string" || typeof f3.equip !== "string") return void 0;
     const was = equipAsSaved({
@@ -2750,7 +2753,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const list = arr(x2);
     if (list) return "[" + list.map(canon).join(",") + "]";
     const f3 = rec(x2) || {};
-    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2)).sort().map((k2) => JSON.stringify(k2) + ":" + canon(savedEquip(f3, k2) ?? f3[k2])).join(",") + "}";
+    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2) && !deletedAt(f3, k2)).sort().map((k2) => JSON.stringify(k2) + ":" + canon(savedEquip(f3, k2) ?? f3[k2])).join(",") + "}";
   }
   var Hx = (x2) => hashStr(canon(unkept(x2)));
   var sameRecord = (a2, b2) => canon(unkept(a2)) === canon(unkept(b2));
@@ -5593,8 +5596,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const x2 of extra) putAside(trash, x2, kind);
     return [...byId.values()];
   }
+  var asideId = (x2) => fixId(x2.id + "-dup" + hashStr(canon(x2)).slice(0, DUP_HASH));
+  var asideOf = (t4, id) => t4.clash === true && t4.id === asideId({ ...t4.data, id });
   function putAside(trash, x2, kind) {
-    const id = fixId(x2.id + "-dup" + hashStr(canon(x2)).slice(0, DUP_HASH));
+    const id = asideId(x2);
     if (trash.some((t4) => t4.id === id)) return;
     const kept = trashKept([...trash, { id, kind, date: x2.date, data: { ...rec(x2), id }, clash: true }]);
     trash.splice(0, trash.length, ...kept);
@@ -6317,7 +6322,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (ok) indexAside({ acct: id, sessions, at: at2 });
     return ok;
   }
-  async function asideOf(acct2) {
+  async function asideOf2(acct2) {
     const id = fixId(acct2);
     const hit = (await asideAll()).find(([k2]) => k2 === id);
     const A2 = hit ? hit[1] : null;
@@ -13834,7 +13839,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         if (g2.k === DRAFT_KEY) agree(W2, { t: o3.t, dev: o3.dev, a: o3.a }, o3.copy ?? null);
         continue;
       }
-      if (h3 && sameHeld(h3, X)) continue;
+      const m3 = mine.get(g2.k);
+      if (h3 && sameHeld(h3, X)) {
+        takeMoment(g2, m3, X, takes2);
+        continue;
+      }
       if (g2.k === DRAFT_KEY) {
         draftRow2 = g2;
         continue;
@@ -13847,8 +13856,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         N2.rows[g2.k] = X;
         continue;
       }
-      const m3 = mine.get(g2.k);
       const d3 = rule(m3, h3, g2, W2);
+      if (d3.v === "same") takeMoment(g2, m3, X, takes2);
       if (d3.v === "keep") kept.push([g2.k, lifterOf(m3, h3).t, X.t]);
       N2.rows[g2.k] = X;
       if (d3.v === "join") {
@@ -13857,7 +13866,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         const joined2 = joinSession(g2, baseFor2(W2, g2.id), theirsLater, stat);
         if (joined2) {
           takes2.push(joined2);
-          joins.push(g2.k);
+          joins.push([g2.k, Math.max(X.t, lifterOf(m3, h3).t)]);
           sd.clashes += stat.conflicts;
           if (stat.conflicts && !theirsLater && h3) lostOf(lost, g2.k, h3.s, g2.body);
         }
@@ -13875,7 +13884,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (takes2.length || order) setState(withTaken(state, takes2, order));
     timesAsRows(N2, [...rows2.keys()]);
-    for (const k2 of joins) stamp(k2);
+    for (const [k2, over] of joins) stamp(k2, over);
     for (const [k2, t4, over] of kept) keptOver(k2, t4, over);
     undoKeeps(lost);
     if (photo) takePhoto(N2, photo);
@@ -13884,6 +13893,14 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     seenAsIs();
     saveMeta();
     fx.rerenderKeepScroll();
+  }
+  function takeMoment(g2, m3, X, takes2) {
+    if (!m3 || m3.place !== "trash" || placeOf2(X) !== "trash" || m3.s !== X.s) return;
+    if (X.day !== (m3.day || "") || X.clash !== !!m3.clash) return;
+    const at2 = ansNum(g2.X["gone_t"]);
+    if (!(at2 > 0) || at2 === m3.gone) return;
+    const t4 = takenOf(g2);
+    if (t4) takes2.push(t4);
   }
   function joinSession(g2, last, theirsLater, stat) {
     const have = state.sessions.find((s3) => s3.id === g2.id);
@@ -14002,6 +14019,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         bytes += size;
         at2++;
       }
+      const was = new Map(part.map((r4) => [keyOf(r4.kind, r4.id), W2.out[keyOf(r4.kind, r4.id)]]));
       for (const r4 of part) W2.out[keyOf(r4.kind, r4.id)] = outOf(r4, N2.n);
       nowOut(W2);
       let ans;
@@ -14012,7 +14030,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         c4.pushBytes += JSON.stringify(part).length;
       } catch (e5) {
         if (!/rows_draft_(stale|time)/.test(said3(e5))) throw e5;
-        for (const r4 of part) delete W2.out[keyOf(r4.kind, r4.id)];
+        for (const [k2, o3] of was)
+          if (o3) W2.out[k2] = o3;
+          else delete W2.out[k2];
+        nowOut(W2);
         return true;
       }
       if (!ans) {
@@ -14063,14 +14084,25 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (g2.k === PHOTO_KEY2 && r4) photoSent(r4.t, cloud.uid || "");
       const wb = g2.X["was_body"];
       if (typeof wb !== "string" || !r4) continue;
-      if (putBack(mine.get(g2.k), was)) {
-        const t4 = takenOf({ ...g2, body: wb, X: { ...g2.X, gone_saw: null, gone_saw_dev: null } });
+      const prev = replaced(g2, wb);
+      const m3 = mine.get(g2.k);
+      const d3 = rule(m3, was, prev, W2);
+      const P2 = heldAfter(prev.X, was);
+      if (d3.v === "take" || d3.v === "join") {
+        const stat = { conflicts: 0 };
+        const theirsLater = later(
+          { t: P2.t, dev: P2.dev, a: P2.a },
+          { t: lifterOf(m3, was).t, dev: cloud.devId || "", a: 0 }
+        );
+        const t4 = d3.v === "join" ? joinSession(prev, baseFor2(W2, g2.id), theirsLater, stat) : takenOf(prev);
         if (t4) {
           back2.push(t4);
           overs.push([g2.k, X.t]);
           again2 = true;
         }
-      } else {
+        sd.clashes += stat.conflicts;
+        if (stat.conflicts && !theirsLater && was) lostOf(lost, g2.k, was.s, wb);
+      } else if (d3.clash) {
         sd.clashes++;
         if (was) lostOf(lost, g2.k, was.s, wb);
       }
@@ -14084,6 +14116,18 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (kept.size) takeRows(N2, W2, kept, sd);
     return again2;
+  }
+  function replaced(g2, body) {
+    const X = { t: g2.X["was_t"], dev: g2.X["was_dev"], a: g2.X["was_a"], sum: g2.X["was_sum"] };
+    if (g2.X["was_live"] === false)
+      Object.assign(X, {
+        gone_saw: X["t"],
+        gone_saw_dev: X["dev"],
+        gone_good: false,
+        gone_day: today(),
+        gone_clash: false
+      });
+    return { ...g2, body, X };
   }
   var fp = (x2) => Hx(x2);
   function baseSides() {
@@ -14395,7 +14439,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (!d3.exists || !isChunkId(d3.id)) continue;
       const b2 = rec(d3.data());
       if (!b2 || typeof b2["json"] !== "string") continue;
-      if (b2["back"] === true) continue;
+      if (b2["back"] === true) {
+        out.unread = true;
+        continue;
+      }
       let D2;
       try {
         D2 = normChunk(d3.id, parseJson(b2["json"]));
@@ -14579,8 +14626,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     W2.crossed = false;
     nowOut(W2);
   }
-  function stamp(k2, over = 0) {
-    const at2 = Math.max(laterThanSeen(Date.now()), over + 1);
+  function stamp(k2, over) {
+    const at2 = over + 1;
     const ch = chunksOf(state);
     for (const id in ch)
       if (id !== "draft") {
@@ -16146,6 +16193,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       conflictNote({ conflicts: said4 });
       return rowSync();
     }
+    const other = storedElsewhere();
+    if (other != null) mergeIn(other, false);
     notesCatchUp();
     writers = writersOf(snap.docs);
     const ph = snap.docs.find((x2) => x2.id === PHOTO_DOC && x2.exists);
@@ -16357,7 +16406,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     readStored();
     const from = cloud.acct;
     if (from === id) return true;
-    const aside = await asideOf(id);
+    const aside = await asideOf2(id);
     if (!from && !aside) {
       cloud.meta = {};
       cloud.sent = {};
@@ -16820,8 +16869,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       for (const id of ids) {
         const now3 = placeIn(state, kind, id);
         if (now3 === placeIn(post, kind, id)) continue;
+        const aside = (t4) => asideOf(t4, id) && !state.trash.some((x2) => x2.id === t4.id);
         const trash = [
-          ...next2.trash.filter((t4) => !(t4.kind === kind && t4.id === id)),
+          ...next2.trash.filter((t4) => !(t4.kind === kind && (t4.id === id || aside(t4)))),
           ...now3 === "trash" ? state.trash.filter((t4) => t4.kind === kind && t4.id === id) : []
         ];
         const keep = (was, here) => {
