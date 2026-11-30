@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-rROQ6DrV1noiFm+ZeNliad2MWXfiwiX2YcCKHnHVlmU=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-RP/BdhI3IUlbqcVx3+5IZXZoMdtSPljVIdyAhXOg24I=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.11.29-r129">
@@ -2657,19 +2657,28 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     M3.c._keys = out;
     return out;
   }
-  function machineInUseIn(M3, exId) {
+  function machineInUseIn(M3, exId, T2) {
     const keys = liftKeysIn(M3).get(exId) || [];
     const d3 = M3.s.draft;
-    if (!d3) return keys.length ? keys[keys.length - 1].mk : FIRST_MACHINE;
-    const bs = d3.ex.filter((b2) => b2.exId === exId);
-    const picked = bs.find((b2) => b2.mc)?.mc;
-    if (picked) return picked;
-    const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
-    if (own2) return own2.mk;
-    if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
+    let by = T2;
+    let skip = null;
+    if (d3 && (T2 === void 0 || d3.date <= T2)) {
+      const bs = d3.ex.filter((b2) => b2.exId === exId);
+      const picked = bs.find((b2) => b2.mc)?.mc;
+      if (picked) return picked;
+      const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
+      if (own2) return own2.mk;
+      if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
+      by = d3.date;
+      skip = d3.editingId || null;
+    }
     for (let i5 = keys.length - 1; i5 >= 0; i5--)
-      if (keys[i5].date <= d3.date && keys[i5].sid !== d3.editingId) return keys[i5].mk;
+      if ((by === void 0 || keys[i5].date <= by) && keys[i5].sid !== skip) return keys[i5].mk;
     return FIRST_MACHINE;
+  }
+  function machineKeyIn(M3, exId, T2) {
+    const k2 = machineInUseIn(M3, exId, T2);
+    return k2 === NEW_MACHINE ? newKeyIn(M3) : k2;
   }
   function newKeyIn(M3) {
     const d3 = M3.s.draft;
@@ -2690,9 +2699,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function EXIn(M3, id) {
     const e5 = exStoredIn(M3, id);
     if (!e5.machineU && !e5.machineKind || !onMachines(e5)) return e5;
-    const k02 = machineInUseIn(M3, id);
-    const key = k02 === NEW_MACHINE ? newKeyIn(M3) : k02;
-    if (!key) return e5;
+    return exOnIn(M3, id, machineKeyIn(M3, id));
+  }
+  function exOnIn(M3, id, key) {
+    const e5 = exStoredIn(M3, id);
+    if (!key || !e5.machineU && !e5.machineKind || !onMachines(e5)) return e5;
     let out = e5;
     if (e5.machineU) {
       const u4 = machineUnitIn(M3, id, key);
@@ -7457,24 +7468,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function liftReadIn(M3, exId, T2) {
     const every = IDXIn(M3).byEx[exId] || [];
     const all = T2 === void 0 ? every : every.filter((x2) => x2.date <= T2);
-    const d3 = M3.s.draft;
-    if (d3 && (T2 === void 0 || d3.date <= T2)) {
-      const bs = d3.ex.filter((b2) => b2.exId === exId);
-      const mc = bs.find((b2) => b2.mc)?.mc;
-      if (mc) return onMachine(all, mc);
-      if (bs.some((b2) => b2.nw)) return onMachine(all.filter((x2) => x2.date > d3.date));
-    }
-    return onMachine(all);
+    const key = machineKeyIn(M3, exId, T2);
+    return key ? onMachine(all, key) : [];
   }
   function draftMachineIn(M3, exId) {
     return M3.s.draft ? machineInUseIn(M3, exId) : null;
   }
   function machineToSaveIn(M3, exId) {
     if (!onMachines(EXIn(M3, exId)) && !M3.s.sessions.some((s3) => s3.ex.some((b2) => b2.exId === exId && !!b2.mc))) return null;
-    const d3 = M3.s.draft;
-    if (!d3) return null;
-    const key = draftMachineIn(M3, exId);
-    return key === NEW_MACHINE ? d3.editingId || d3.id || null : key;
+    return M3.s.draft ? machineKeyIn(M3, exId) : null;
   }
   var loadKey = (w2) => Math.round(w2 * MILLIONTHS);
   function loadUnitIn(M3, exId, w2) {
@@ -7826,8 +7828,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function idxLiftIn(M3, id, exps, maxBest, anchor, winStart, prs) {
     const sc = trendScope(exps, anchor);
     const { real, curRR, inRange, lastReal } = sc;
-    const cur2 = onMachine(exps);
-    const exI = EXIn(M3, id);
+    const curKey = exps.length ? exps[exps.length - 1].mk : FIRST_MACHINE;
+    const cur2 = onMachine(exps, curKey);
+    const exI = exOnIn(M3, id, curKey);
     const plC = basePlanIn(M3, id);
     const capL = lastReal ? capOfIn(M3, exI, plC, lastReal.topW) : null;
     const capped = !!lastReal && atCapOfIn(M3, exI, plC, lastReal.topW, capL);
@@ -31354,9 +31357,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         cardio: [],
         notes: light ? LIGHTER_NOTE : deload ? DELOAD_NOTE : "",
         editingId: null,
-        ex: items.map((it) => newBlock(it.exId, it, { deload, light, before: today() }))
+        ex: []
       },
-      true
+      true,
+      () => items.map((it) => newBlock(it.exId, it, { deload, light, before: today() }))
     );
   }
   function wkGo(t4) {
@@ -31569,7 +31573,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           if (n3) p3.sets = deload ? lighterSets(n3) : n3;
           return blockPlan(p3);
         };
-        const ex = s3.ex.map((b2) => {
+        const cards = () => s3.ex.map((b2) => {
           const nb = newBlock(b2.exId, plan(b2), { deload, before: today() });
           const n3 = b2.sets.filter(isWork).length;
           if (deload && n3 && !(day && day.items.some((i5) => i5.exId === b2.exId))) nb.full = Math.min(n3, MAX_FULL);
@@ -31591,9 +31595,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
             cardio: [],
             notes: deload ? DELOAD_NOTE : "",
             editingId: null,
-            ex
-          } : { ...freeDraft(s3.free ? s3.dayName : `Again: ${s3.dayName}`.slice(0, AGAIN_CHARS), ex), deload },
-          true
+            ex: []
+          } : { ...freeDraft(s3.free ? s3.dayName : `Again: ${s3.dayName}`.slice(0, AGAIN_CHARS), []), deload },
+          true,
+          cards
         );
         toast(day ? `${day.name} started with the same exercises` : "Started as a freestyle session");
       };
@@ -31683,7 +31688,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       ui.eqLast = m3.equip.slice();
       closeModal();
       const deload = isDeloadWeek();
-      const ex = pl.flatMap((x2) => {
+      const cards = () => pl.flatMap((x2) => {
         if (!x2.to) return [];
         const it = deload ? { ...x2.it, sets: lighterSets(x2.it.sets) } : x2.it;
         const sp = x2.from ? swapPlan(it, x2.from, x2.to, R2, day.id) : { ...it };
@@ -31712,9 +31717,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           cardio: [],
           notes: [deload ? DELOAD_NOTE : "", note].filter(Boolean).join(" "),
           editingId: null,
-          ex
+          ex: []
         },
-        true
+        true,
+        cards
       );
     },
     pastOpen,
