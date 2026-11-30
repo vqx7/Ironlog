@@ -76,7 +76,7 @@ import {
   workLoad
 } from './formulas';
 import { EXTRA_MAX, sessCmp } from './records';
-import { dbListOf, gymClean, platesMode, platesPerSide } from './gym';
+import { dbListOf, gymClean, kindFields, kindOf, kindable, platesMode, platesPerSide } from './gym';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { REGION_WKS, VOL_MODES } from './layout';
 import { editFp, effW, greyW, hintOnce, joinAdjacent, overSets, sameExOnce, savedEx, whyTarget } from './session';
@@ -475,6 +475,9 @@ function exposeForTests(): void {
     B3_PARTS,
     THREE_URLS,
     platesPerSide,
+    kindable,
+    kindOf,
+    kindFields,
     get state() {
       return state;
     },
