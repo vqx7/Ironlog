@@ -15,7 +15,7 @@
 import { addDays, isNum, mulberry, today, uid, weekStart, WEEK_DAYS } from './util';
 import { IN, LB } from './units';
 import { isCompound, loadMode } from './library';
-import { platesMode } from './gym';
+import { platesMode } from './library';
 import { DEMO_WEEKS } from './importing';
 import { DELOAD_NOTE } from './session';
 import { cleanSess } from './normalize';

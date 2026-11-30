@@ -415,8 +415,6 @@ interface Fx {
   closeModal(): void;
   /** Reads the workout just brought back from being set aside against the log as it is now (the session's draftBack); inside the change that brings it back. */
   draftBack(): void;
-  /** Puts each lift of the workout in progress on the kind its machine in use was picked as (the session's kindsInUse); after the change that brings a workout back. */
-  kindsInUse(): void;
 }
 /* Set once at start, before anything that could call an effect runs (the !
    says so), as state is set by load(). */

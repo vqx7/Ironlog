@@ -357,34 +357,55 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r129 (2026-11-29, version 2.80; a machine is a stack or plates, tracker rows NEW-255 to NEW-257)
+### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-257 and REV42)
 
 V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack
-column, typed as the plates' total with "35 pounds each side" in its setup. V asked for an easy switch between a stack
-machine and a plate machine for the same lift, then for it done properly the first time.
+column, typed as the plates' total with "35 pounds each side" in its setup; at 70 lb the stack's 10 lb step held him at
+70. V asked for an easy switch between stack and plates for one lift on the same machine or another, built from the
+core with one rule and no special cases.
 
 - **The cause:** how a machine is loaded was two settings of the exercise (`load`, "Weight is entered as", and `plates`,
-  "Plate helper"), in Edit exercise only, with six library machines defaulting to plates (`PLATE_SIDE_IDS`) and every
-  other machine to a stack; since 2.67 a machine lift is read machine by machine, and its unit and setup moved to the
-  machine, but this stayed on the exercise.
-- **The setting:** `Exercise.machineKind` (types.ts), a stack or plates by machine key, absent until picked; cleaned by
-  `machineKinds` and placed last in `cleanExercise`, joined machine by machine (`MACHINE_FIELDS`, `joinExercises`).
-  `kindable`, `kindOf` and `kindFields` (gym.ts) are the pure rule: a machine or cable lift whose number is a stack's
-  setting or a total; Stack is `load` stack with `plates` none, Plates `load` total with `plates` side, each left unset
-  where the equipment gives it.
-- **Where it changes:** the lift's sheet (`unitSheet`, sheetslift.ts) has Loaded with, Stack or Plates, in a workout;
-  `liftKind` (actslift.ts) sets the lift and the machine's kind in one Undo step, the first pick keeping every other
-  machine as it was; `pickMachine` brings a machine's kind back, and a machine added takes the lift's kind once the lift
-  has kinds; `kindsInUse` (worksets.ts) brings it back as the machine comes into use without a pick (a workout begun,
-  `begin` in actsstart.ts; one set aside brought back, park.ts through `fx.kindsInUse`), as the app's own change;
-  `exSave` (actspick.ts) drops the kinds when Edit exercise changes how the lift is loaded, which then holds on every
-  machine. The sheet says "Total of the plates on it." on a machine or cable lift typed as a total (`loadLong`), and
-  the badge's label names the kind.
+  "Plate helper"), in Edit exercise only, six library machines defaulting to plates (`PLATE_SIDE_IDS`) and every other
+  machine to a stack. One lift is often done on a pin machine at one gym and a plate machine at another.
+- **The rule:** a machine's settings are the machine's own. Its kg or lb (`machineU`, L4-5) and, on a machine or cable
+  lift, Stack or Plates (`machineKind`) are kept for each machine as its name is (`nameMachine`), whether or not a
+  session is on it now (before, a machine's unit was dropped when another's was picked while no session was on it, as
+  in a workout set aside on a machine added in it: NEW-259), and read wherever the machine is in use: `EXIn`
+  (model.ts) gives the lift as the machine in use has them, that machine worked out on each read by `machineInUseIn`
+  (the one picked in the workout, an edit's own, a new one the workout adds, else the one last done on by the
+  workout's day, else by today). Nothing is copied onto the lift. A machine with none picked reads the lift's own setting; an entry the same as the lift's own is no entry. The
+  record as stored is `exStoredIn`'s, which the index (each past session read as logged) and anything reading the
+  record itself use.
+- **Why read, not copied:** the first build kept the kind per machine but copied it onto the lift as a machine came
+  into use (a pick, a workout begun, one set aside brought back). REV42 found every other path missed the copy: a lift
+  added after the workout began, Freestyle, Today's preview, a workout's date moved, Undo of a discard, an edit's
+  machine added, a phone on 2.79 (REV42-1 and REV42-3 to REV42-8), and the copy wrote device-local context (the machine
+  in use) into a synced record. The unit had the same flaw (NEW-257): a workout discarded on a machine in kg left the
+  next, on the machine last done on, in kg. Read from the model, every path reads the same machine. The machine pick
+  no longer copies the machine's unit onto the lift either.
+- **The switch:** the lift's sheet (`unitSheet`, sheetslift.ts), opened by its lb chip, has Loaded with, Stack or Plates,
+  on a machine or cable lift (`kindable`, library.ts), in a workout and an edit as the unit is (`liftKind`, actslift.ts,
+  one Undo step); a card not started reads its target again, one started or in an edit keeps it in the new words. The
+  sheet says "Total of the plates on it." on a machine or cable lift typed as a total (`loadLong`), and the badge's
+  label names the kind.
+- **Edit exercise:** shows the lift as on the machine in use (its unit, how it is loaded) and saves the lift's own
+  settings: left as shown, every machine keeps its kind; "Weight is entered as" or "Plate helper" changed there sets
+  every machine (each machine's kind goes), and a lift no longer a machine or cable lift keeps none.
+- **A stack steps as one** (`gymStepIn`): a lift read as a stack takes the stack's step whatever its plate setting holds;
+  before, a stack with plates a side stepped by Your gym's plates (REV42-2).
+- **The model's caches:** `invalidateIn` puts back every cache as `freshCaches` makes it, so one added to `Caches` is
+  dropped with the rest (`liftKeysIn`'s `_keys` was missed while building, found by the History-edit reproduction). The
+  index finds each session's machine by session, not by place in the list.
 - **What does not change:** the number is what is on the machine either way, so no set, weight lifted, PR or reading
-  moves; what follows the kind is the step (a stack's 10 lb or 5 kg, or Your gym's stack step; plates two of Your gym's
-  smallest plates, else 5 lb or 2.5 kg) and, on Stats, a compound lift's estimate as a load.
-- **Tests:** tests/session.js L-48, tests/personas.js 22, tests/migration.js (a save of 2.79 and back), L-38's sheet
-  words; each rule broken once in a copy of the page fails L-48.
+  moves; what follows the kind is the step and, on Stats, a compound lift's estimate as a load. A log never switched
+  is stored byte for byte as on r128 but for one thing: a machine picked no longer writes its unit onto the lift (r128
+  wrote "unit" there on the first pick, so a lift following the app's unit stopped following it).
+- **Mixed builds:** a 2.79 phone keeps `machineKind` (keepExtra) and reads the lift's own setting on every machine. An
+  Edit exercise change made there leaves the kinds the 2.80 phone reads for its machines, until a tap there (NEW-258).
+- **Tests:** tests/session.js L-48 (the switch, each machine its own, Today's preview, a lift added, a workout set
+  aside, Undo of a discard, a date moved, a History edit's machine, Edit exercise, saved and opened again, stored) and
+  L-46 (a unit kept for a machine set aside, NEW-259; the unit after a discard, NEW-257), tests/personas.js 22, tests/engine.js (machine scenarios keeping
+  model.ts wholly run), tests/migration.js (r118's field order, the 2.79 round trip), tests/r43.js.
 
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)
 

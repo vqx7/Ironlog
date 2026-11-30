@@ -107,8 +107,9 @@
 //      two weeks logged on the plate machine as the total in a Stack column; the lift's lb tapped, Plates: the column
 //      says Total and the next load is 75 (a 2.5 lb plate a side), where the stack's 10 lb step held him at 70, with
 //      nothing logged changed; Finish;
-//      the next week a pin machine added at the other gym, its lb tapped, Stack, and it steps 10 lb; the week after,
-//      back on the plate machine by its name: plates again, read from its own sessions; History as typed throughout.
+//      the next week a pin machine added at the other gym: the lift still reads plates (one setting for the lift), its lb
+//      tapped, Stack; the week after, back on the plate machine by its name, Plates tapped again: 75 from its own
+//      sessions; History as typed throughout.
 // Run on r59 (`node tests/personas.js baselines/r59.html`) to see which of
 // these the build before already got wrong. PERSONAS=1,3 runs some of them.
 const { open, engine, touchDriver, placeOf } = require('./h');
@@ -1416,10 +1417,9 @@ async function finish() {
     await page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
     await page.fill('#mcName', 'Hammer pin'); await page.click('#modal [data-act="machineNameSave"]'); await wait(200);
     if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
-    const added = await card();
-    await kind('stack');
     const pin = await card();
-    ok(added.head === 'TOTAL' && pin.head === 'STACK' && pin.machine === 'Hammer pin', '22. Hammer pin added starts as the machine he came from, plates; its lb tapped, Stack: the column says Stack', { added, pin });
+    // Plates were said of the Atlantis alone: a machine added has none of its own, so it reads the lift's own setting.
+    ok(pin.head === 'STACK' && pin.machine === 'Hammer pin', '22. Hammer pin added: plates were said of the Atlantis alone, so the pin machine reads as a stack with nothing tapped', pin);
     for (const s of [0, 1]) { await H.type('w', 0, s, 50); await H.type('r', 0, s, 12); await H.effort(0, s, 1); await H.quiet(); await H.tick(0, s); }
     await H.finish();
     // The Monday after, back at the Atlantis: picked by its name in the Machine sheet, plates again, from its own 75 x 10.
@@ -1433,7 +1433,7 @@ async function finish() {
     if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
     const back = { card: await card(), row: await H.row(0, 0) };
     ok(onPin.head === 'STACK' && onPin.machine === 'Hammer pin' && back.card.head === 'TOTAL' && back.card.machine === 'Atlantis PW335' && Number(back.row.w) === 75,
-      '22. the week after: on Hammer pin, a stack, as last done; Atlantis picked by name: plates again, asking 75 from its own 75 x 10 (10 reps, short of the top, the load repeats)', { onPin, back });
+      '22. the week after: on Hammer pin, a stack, as last done; Atlantis picked by name is on plates again with nothing tapped, asking 75 from its own 75 x 10 (10 reps, short of the top, the load repeats)', { onPin, back });
     ok(JSON.stringify(await typed()) === JSON.stringify([addD(T0, -14) + ':70x11,70x11', addD(T0, -7) + ':70x12,70x12', T0 + ':75x10,75x10', addD(T0, 7) + ':50x12,50x12']), '22. History keeps every session as typed', await typed());
     ok(!H.P.errors.length, '22. no page errors', H.P.errors);
     await H.P.ctx.close();

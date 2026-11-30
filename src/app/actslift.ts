@@ -26,7 +26,7 @@ import {
   loadReadOf,
   typedBoundOf
 } from './live';
-import { NEW_MACHINE } from './analytics';
+import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import { state, ui } from './store';
 import { act } from './act';
@@ -35,8 +35,8 @@ import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from '
 import { toast } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
-import { blockWords, distIn, fillSets, parseSets, putKind, refreshBlock, refreshEx } from './worksets';
-import { kindOf, kindable } from './gym';
+import { blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
+import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
 
@@ -78,19 +78,11 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
   const ed = d.editingId;
   // A new machine in an edit is named by the session's own key, which is the machine it is on already when it began one.
   if (ed && k === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
-  // The machine's unit: the one picked for the lift while on it, else the one its last session's heaviest set was entered in.
-  const u = was && !ed ? was.mu : null;
   const key = k === NEW_MACHINE ? newMachineKey() : k;
-  /* Its kind, a stack or plates, as picked while the lift was on it (liftKind). Once the lift's machines have kinds, one
-     added is the kind the lift is on as it is added, so picking it again brings that back. In an edit, as the unit. */
-  const kind: MachineKind | undefined = was && !ed && e.machineKind && kindable(e) ? e.machineKind[k] : undefined;
-  const keepKind = !ed && k === NEW_MACHINE && !!key && !!e.machineKind && kindable(e);
   act(
     () => {
-      // Marked in it, the app's unit too (liftUnit).
-      if (u) e.unit = u;
-      if (kind && kind !== kindOf(e)) putKind(e, kind);
-      if (keepKind && key) e.machineKind = { ...e.machineKind, [key]: kindOf(e) };
+      /* Nothing of the machine's is copied onto the lift: its unit and how it is loaded are read where it is in use
+         (model.ts EXIn), so a workout set aside, discarded or begun on another machine reads each as it is kept. */
       for (const b of d.ex)
         if (b.exId === b0.exId) {
           if (ed) pickName(b, k === NEW_MACHINE ? ed : k);
@@ -258,24 +250,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (ui.modal && ui.modal.kind === 'unit') closeModal();
     if (!d || !b || !e) return;
     // The unit picked in the exercise's sheet. One the lift's weights are in already changes nothing: the unit it is
-    // marked in, or the app's for a lift following it, with Your gym in that unit or none set.
+    // marked in on the machine it is on (model.ts EXIn), or the app's for a lift following it, with Your gym in that
+    // unit or none set.
+    const cur = EX(b.exId);
     const to: 'kg' | 'lb' =
-      t.dataset.v === 'kg' || t.dataset.v === 'lb' ? t.dataset.v : liftU(e) === 'kg' ? 'lb' : 'kg';
+      t.dataset.v === 'kg' || t.dataset.v === 'lb' ? t.dataset.v : liftU(cur) === 'kg' ? 'lb' : 'kg';
     const g = state.settings.gym;
-    if (to === e.unit || (!e.unit && to === appU() && (!g || g.u === to))) return;
-    /* On a machine, cable or Smith lift the unit is that machine's too, so picking the machine again brings it
-       (pickMachine): kept beside those of the lift's other machines, a machine no session is on any more left out. */
+    if (to === cur.unit || (!cur.unit && to === appU() && (!g || g.u === to))) return;
+    /* On a machine, cable or Smith lift the unit is that machine's (machineU), read wherever the machine is in use
+       (model.ts EXIn): kept beside those of the lift's other machines, each as its name is (nameMachine), whether or
+       not a session is on it now, since a workout set aside, a session in Recently deleted or Undo can bring it back.
+       The lift's own unit is set too, for a machine added after with none of its own, and for a phone not yet
+       updated, which reads the lift's alone. */
     const on = onMachines(e) ? draftMachine(b.exId) : null;
     const key = on === NEW_MACHINE ? newMachineKey() : on;
-    const has = new Set(liftMachines(b.exId).map(x => x.key));
     act(
       () => {
         e.unit = to;
-        if (key)
-          e.machineU = {
-            ...Object.fromEntries(Object.entries(e.machineU || {}).filter(([k]) => has.has(k) && k !== key)),
-            [key]: to
-          };
+        if (key) e.machineU = { ...(e.machineU || {}), [key]: to };
         /* A block not started reads its target again in the new unit; one with a set done keeps what it started
            with, as for a change of the app's unit, its words said again in the new unit, so the sets done at the
            load asked still count; an edit of a saved session reads nothing again of today's. */
@@ -290,34 +282,34 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
     toast(`${e.name} in ${to}`, true);
   },
-  /* A machine or cable lift's machine said to be a stack or plates, in the lift's sheet: the lift reads as that
-     kind from then on, and the kind is that machine's, so picking it again brings it (pickMachine), as its unit. The
-     first kind picked for a lift keeps every other machine it was done on as it was. The number typed means what is on
-     the machine either way, so no set logged changes; a card not started reads its target again in the new steps, one
-     with a set done keeps what it started with. A workout only: an edit of a saved session reads the lift as it is. */
+  /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
+     it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
+     A machine with none picked reads the lift's own setting, Edit exercise's, so the other machines stay as they were,
+     each kept as its name and unit are (nameMachine, liftUnit); an entry the same as the lift's own is no entry. The
+     number typed is what is on the machine either way, so no set logged changes; as for its unit (liftUnit), a card not
+     started reads its target again in the new steps, one with a set done, or in an edit, keeps its target in the new
+     words. */
   liftKind(t) {
     const d = state.draft;
     const b = d && d.ex[Number(t.dataset.b)];
     const e = b && state.exercises.find(x => x.id === b.exId);
     if (ui.modal && ui.modal.kind === 'unit') closeModal();
-    if (!d || d.editingId || !b || !e || !kindable(e)) return;
+    if (!d || !b || !e || !kindable(e)) return;
     const to: MachineKind = t.dataset.v === 'plates' ? 'plates' : 'stack';
-    const was = kindOf(e);
-    if (to === was) return;
+    if (to === kindOf(EX(b.exId))) return;
     const on = draftMachine(b.exId);
     const key = on === NEW_MACHINE ? newMachineKey() : on;
+    if (!key) return;
     act(
       () => {
-        putKind(e, to);
-        if (key) {
-          const next: Record<string, MachineKind> = { ...(e.machineKind || {}) };
-          for (const m of liftMachines(b.exId)) if (!(m.key in next)) next[m.key] = was;
-          next[key] = to;
-          e.machineKind = next;
-        }
+        const next: Record<string, MachineKind> = { ...(e.machineKind || {}) };
+        if (to !== kindOf(e)) next[key] = to;
+        else delete next[key];
+        if (Object.keys(next).length) e.machineKind = next;
+        else delete e.machineKind;
         for (const x of d.ex)
           if (x.exId === b.exId) {
-            if (!x.sets.some(s => s.done)) refreshBlock(x);
+            if (!d.editingId && !x.sets.some(s => s.done)) refreshBlock(x);
             else blockWords(x);
           }
       },

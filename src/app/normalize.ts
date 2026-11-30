@@ -30,8 +30,7 @@ import type {
   Unit
 } from './types';
 import type { DraftLike } from './session';
-import { sameExOnce } from './session';
-import { isWork } from './formulas';
+
 import { machineKeys } from './model';
 import type { State } from './store';
 import { clampN, hashStr, isDate, isNum, numOr, r1, r3, HUNDREDTHS, WEEK_DAYS, SUNDAY } from './util';
@@ -97,13 +96,14 @@ import {
   EFFORT_TOP,
   V_PER_SIDE,
   V_NEW_MUSCLES,
-  sessCmp
+  sessCmp,
+  isWork
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
 import { profClean } from './profile';
 import { canon, oneSession, sameRecord } from './merge';
-import { cleanName, keptName } from './machines';
+import { cleanName, keptName, sameExOnce } from './machines';
 import {
   DEFAULT_HIDDEN,
   DSEC_FOLDED,

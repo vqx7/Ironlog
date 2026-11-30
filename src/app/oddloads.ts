@@ -9,7 +9,8 @@ import { liftReadIn } from './analytics';
 import { loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
-import { LIGHTER_LOAD, isMissed, isWork, sinceLongBreak } from './formulas';
+import { isWork } from './records';
+import { LIGHTER_LOAD, isMissed, sinceLongBreak } from './formulas';
 import { effW } from './session';
 import { bwAtIn, bwLoadIn } from './setread';
 

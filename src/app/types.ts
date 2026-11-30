@@ -39,7 +39,7 @@ export type Unit = 'kg' | 'lb';
 /** How the load number on an exercise reads (loadMode). */
 export type LoadMode = 'each' | 'total' | 'side' | 'stack' | 'bw';
 
-/** How a machine or cable is loaded: a stack set by a pin, or plates put on it (Exercise.machineKind). */
+/** How a machine or cable lift is loaded: a stack set by a pin, or plates put on it (library.ts kindOf, Exercise.machineKind). */
 export type MachineKind = 'stack' | 'plates';
 
 /** An exercise as the log keeps it: the library's built-ins and the lifter's own.
@@ -85,9 +85,9 @@ export interface Exercise {
   /** How each of the lift's machines is set (seat 4, wide handle), by the machine's key, as the lifter typed it; absent
       until one is typed. Last, where a build before it keeps the fields it does not know. */
   machineSet?: Record<string, string> | undefined;
-  /** Whether each of the lift's machines is loaded with a stack or plates, by the machine's key, as the lifter picked it
-      while the lift was on that machine (the unit sheet); absent until one is picked. Last, where a build before it keeps
-      the fields it does not know. */
+  /** Whether each of the lift's machines is loaded with a stack or plates, by the machine's key, where one was picked
+      for it while the lift was on it (the unit sheet) and differs from the lift's own; absent until one is. Last, where
+      a build before it keeps the fields it does not know. Read by model.ts EXIn, never copied onto the lift. */
   machineKind?: Record<string, MachineKind> | undefined;
 }
 

@@ -62,7 +62,7 @@ import {
   weeksAvg
 } from './live';
 import { state, ui } from './store';
-import { NEW_MACHINE } from './analytics';
+import { NEW_MACHINE } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
 

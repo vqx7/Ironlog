@@ -76,10 +76,12 @@ import {
   workLoad
 } from './formulas';
 import { EXTRA_MAX, sessCmp } from './records';
-import { dbListOf, gymClean, kindFields, kindOf, kindable, platesMode, platesPerSide } from './gym';
+import { dbListOf, gymClean, platesPerSide } from './gym';
+import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { REGION_WKS, VOL_MODES } from './layout';
-import { editFp, effW, greyW, hintOnce, joinAdjacent, overSets, sameExOnce, savedEx, whyTarget } from './session';
+import { editFp, effW, greyW, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
+import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
 import { prName } from './prs';
 import { aboveMax, belowMin } from './volume';
@@ -315,7 +317,6 @@ import {
   calDueIdx,
   draftBack,
   draftPlanMin,
-  kindsInUse,
   fillSets,
   greyR,
   lastNoteOf,
@@ -931,8 +932,7 @@ function start(): void {
     obGate,
     ask,
     closeModal,
-    draftBack,
-    kindsInUse
+    draftBack
   });
   // The app's error log listens from the first error recorded (errlog.ts).
   errlogStart();

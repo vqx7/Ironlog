@@ -309,3 +309,8 @@ export function picIds(v: unknown): string[] | undefined {
     if (typeof x === 'string' && isPicId(x) && !out.includes(x) && out.length < PIC_KEEP) out.push(x);
   return out.length ? out : undefined;
 }
+
+/** A working set: not a warm-up, and reps done. Reps are null on a row with
+    none typed, which Number reads as 0. */
+export const isWork = (s: { warm?: boolean | undefined; r: number | string | null }): boolean =>
+  !s.warm && Number(s.r) > 0;

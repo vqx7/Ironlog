@@ -9,7 +9,7 @@ import { act } from './act';
 import { parkedHere, unpark } from './park';
 import { CARDIOL } from './library';
 import { fixSupersets, linkToggle } from './routines';
-import { isMissed, isWork, DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
+import { isMissed, DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
 import { today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
 
@@ -83,7 +83,7 @@ import {
   prOfBatch
 } from './worksets';
 import { BACK_SAID, finish, finishNow } from './workfinish';
-import { LIMITS, EFFORT_TOP } from './records';
+import { LIMITS, EFFORT_TOP, isWork } from './records';
 
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
 

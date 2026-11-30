@@ -5,11 +5,10 @@
    (inProgress). */
 
 import { uid, numIn } from './util';
-import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, loadMode } from './library';
+import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode } from './library';
 import { dayLabel, fixSupersets, partOf, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
 import { joinRows, joinable } from './session';
-import { kindable, platesMode } from './gym';
 import { LIMITS } from './records';
 import {
   activeRoutine,
@@ -532,8 +531,11 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // The log's own exercise: a deleted one has nothing to edit.
     const src = state.exercises.find(x => x.id === t.dataset.ex);
     if (!src) return;
-    const e: ExEdit = structuredClone(src);
-    const sh = shownNumbers(src);
+    /* The lift as on the machine it is on (model.ts EXIn), as every screen shows it: its numbers in the unit that
+       machine's weights are in, and how it is loaded as that machine is. What is saved is the lift's own (exSave). */
+    const on = EX(src.id);
+    const e: ExEdit = { ...structuredClone(src), unit: on.unit, load: on.load, plates: on.plates ?? null };
+    const sh = shownNumbers({ ...src, unit: e.unit });
     e.incRaw = sh.inc;
     e.bwfRaw = String(Math.round(bwShare(e) * BWF_PCT.whole));
     e.maxRaw = sh.max;
@@ -573,7 +575,8 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // A field saved as it was shown keeps its number as set (shownNumbers): one set in the other unit is shown as its
     // match on this unit's equipment, and saved as that it would move on every switch of units (100 kg, 220 lb, 97.5 kg).
     const was = m.isNew ? undefined : state.exercises.find(x => x.id === e.id);
-    const sh = was ? shownNumbers(was) : null;
+    // As the editor showed them: in the unit the lift's weights are in on the machine it is on (exEdit).
+    const sh = was ? shownNumbers({ ...was, unit: EX(was.id).unit }) : null;
     // A number entered is kept with the unit its field shows it in, the lift's; one left as shown keeps its own.
     const u = liftU(e);
     // A step entered goes on the lift's plan items too (stepOnPlans), once the exercise is saved below.
@@ -642,16 +645,24 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       toast('Not changed: logged with added weight. For machine help, pick **Assisted Pull-up** or **Assisted Dip**.');
       return;
     }
+    /* The editor showed the lift as on the machine it is on (exEdit); what is saved is the lift's own. Its unit, not set
+       here, stays the lift's own; the numbers typed were read in the unit shown, above. How it is loaded, changed here, is
+       set for every machine it is done on: the kinds picked machine by machine (liftKind) go. Left as shown, the lift
+       keeps its own setting and each machine its kind. */
+    const shown = was ? EX(was.id) : null;
+    const set = savedExercise(e);
+    const kindSet = !!shown && (loadMode(shown) !== loadMode(set) || platesMode(shown) !== platesMode(set));
+    if (was) {
+      if (was.unit) e.unit = was.unit;
+      else delete e.unit;
+      if (!kindSet) {
+        if (was.load) e.load = was.load;
+        else delete e.load;
+        e.plates = was.plates ?? null;
+      }
+    }
     const saved = savedExercise(e);
-    /* How the lift is loaded, set here, is set for every machine it is done on: the kinds picked machine by machine
-       (liftKind) go, so each reads it as saved here. Kept where it is unchanged, and while the lift is a machine or cable
-       lift that can have them. */
-    if (
-      old &&
-      saved.machineKind &&
-      (!kindable(saved) || loadMode(old) !== loadMode(saved) || platesMode(old) !== platesMode(saved))
-    )
-      delete saved.machineKind;
+    if (saved.machineKind && (kindSet || !kindable(saved))) delete saved.machineKind;
     act(() => {
       if (m.isNew) state.exercises.push(saved);
       else {

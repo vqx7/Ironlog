@@ -4,10 +4,12 @@
    else: a test hands it a log and a date, and the app hands it the one live
    model (live.ts). */
 
-import type { EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
+import type { DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
 import { EPS_SAME, weekStart } from './util';
-import { MK, exJoints } from './library';
-import { sessCmp } from './records';
+import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
+
+import { sameExOnce } from './machines';
+import { sessCmp, isWork } from './records';
 
 /** One working set as the analytics read it: the load as typed (`w`), the
     total moved (`load`, a bodyweight share added on a bodyweight lift), the
@@ -98,6 +100,9 @@ export interface Exposure {
    another machine or gym starts it over. */
 /** The key of a lift's first machine, the one its unmarked sessions before any mark were done on. */
 export const FIRST_MACHINE = '0';
+
+/** What machineInUseIn answers when the session in progress marks the lift done on a new machine. */
+export const NEW_MACHINE = 'new';
 
 /** Gives each of a lift's sessions (in date order) the key of the machine it was done on (above). */
 export function machineKeys<X extends { sid: string; nw?: true | undefined; named?: string | undefined; mk: string }>(
@@ -356,6 +361,8 @@ interface Caches {
   _plates: Map<string, readonly number[]> | null;
   /** Each lift's logged loads and the unit each was entered in (analytics.ts loadUnitIn), by lift. */
   _units: Map<string, Map<number, Unit | null>> | null;
+  /** Each lift's sessions with working sets and the machine each is on (liftKeysIn), by lift. */
+  _keys: Map<string, LiftKey[]> | null;
 }
 
 /** The model: the log, the date the engine reads as today, the caches, and, for one lift's numbers, the unit they are worked out in. */
@@ -379,7 +386,8 @@ export function freshCaches(): Caches {
     _bwRef: undefined,
     _pace: null,
     _plates: null,
-    _units: null
+    _units: null,
+    _keys: null
   };
 }
 
@@ -463,11 +471,109 @@ export function liftModelIn(M: Model, ex: Pick<Exercise, 'unit'> | null | undefi
   return M.u === u ? M : { ...M, u };
 }
 
-/* An exercise by id, from a map of the log's exercises built once per
+/* ---------- the machine a lift is on, and its own settings ---------- */
+
+/** One of a lift's sessions with working sets: its id and day, its marks (a new machine begun, the machine it names),
+    the machine it is on (machineKeys) and its sets. */
+interface LiftKey {
+  sid: string;
+  date: string;
+  nw?: true | undefined;
+  named?: string | undefined;
+  mk: string;
+  sets: readonly DraftSet[];
+}
+
+/* Which machine each session of a lift was on, read once for every reader: the index's sessions of a lift
+   (analytics.ts IDXIn takes each one's machine from here, its sessions being these in this order), the machine a lift
+   is on now and a machine's own unit. A lift's sessions with working sets, oldest first, one for each block of it as
+   a session's numbers read it (sameExOnce), each keyed by machineKeys. */
+/** Each lift's sessions with working sets, oldest first, each with the machine it is on (above); built once per change. */
+export function liftKeysIn(M: Model): Map<string, LiftKey[]> {
+  if (M.c._keys) return M.c._keys;
+  const out = new Map<string, LiftKey[]>();
+  for (const ss of sortedSessionsIn(M))
+    for (const b of sameExOnce(ss.ex)) {
+      if (!b.sets.some(isWork)) continue;
+      const xs = out.get(b.exId) || [];
+      out.set(b.exId, xs);
+      xs.push({ sid: ss.id, date: ss.date, nw: b.nw, named: b.mc, mk: FIRST_MACHINE, sets: b.sets });
+    }
+  for (const xs of out.values()) machineKeys(xs);
+  M.c._keys = out;
+  return out;
+}
+
+/* The machine a lift is on now, the one whose own settings it reads: in the session in progress, the one picked for it
+   (a block's mc); in an edit, the one the session was saved on; NEW_MACHINE where the session marks the lift done on a
+   new one (a block's nw); else the one it was last done on by the session's day. With no session in progress, the one
+   it was last done on. */
+/** The machine lift `exId` is on now (above). */
+export function machineInUseIn(M: Model, exId: string): string {
+  const keys = liftKeysIn(M).get(exId) || [];
+  const d = M.s.draft;
+  if (!d) return keys.length ? keys[keys.length - 1].mk : FIRST_MACHINE;
+  const bs = d.ex.filter(b => b.exId === exId);
+  const picked = bs.find(b => b.mc)?.mc;
+  if (picked) return picked;
+  const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
+  if (own) return own.mk;
+  if (bs.some(b => b.nw)) return NEW_MACHINE;
+  const prior = keys.filter(x => x.date <= d.date && x.sid !== d.editingId);
+  return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+}
+
+/** The key a machine the session in progress adds is kept under until it is saved: an edit's session, else the workout's own id (display.ts newMachineKey). */
+function newKeyIn(M: Model): string | null {
+  const d = M.s.draft;
+  return d ? d.editingId || d.id || null : null;
+}
+
+/* A machine's weights are in the unit picked for the lift while it was on it (Exercise.machineU), else in the unit its
+   last session's heaviest working set was entered in (G-22). */
+/** The unit machine `key` of lift `exId` has its weights in (above), or null where it has none picked and no sets. */
+function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
+  const e = exStoredIn(M, exId);
+  const own = e.machineU ? e.machineU[key] : undefined;
+  if (own) return own;
+  const on = (liftKeysIn(M).get(exId) || []).filter(x => x.mk === key);
+  const last = on[on.length - 1];
+  if (!last) return null;
+  let top: DraftSet | null = null;
+  for (const x of last.sets) if (isWork(x) && (!top || (Number(x.w) || 0) > (Number(top.w) || 0))) top = x;
+  return (top && top.u) || null;
+}
+
+/* A lift as every rule and screen reads it: on a machine, cable or Smith lift with settings of its own machine by
+   machine, the lift as the machine it is on now has them, read here rather than copied onto the lift, so whatever the
+   path by which a machine comes into use (a pick, a workout begun, a lift added, an edit, a date moved, Undo, another
+   phone), every reader sees the same machine and the same settings. Its weights' unit is the machine's (machineUnitIn),
+   where the lift has a unit picked on any machine; how it is loaded, a stack or plates, is the machine's where one was
+   picked for it (Exercise.machineKind), else the lift's own. A machine added in the session reads what was picked for it
+   there, else the lift's own. The record itself, as Edit exercise and the saved log hold it, is exStoredIn's. */
+/** A lift by id, as on the machine it is on now (above). */
+export function EXIn(M: Model, id: string): ExerciseLike {
+  const e = exStoredIn(M, id);
+  if ((!e.machineU && !e.machineKind) || !onMachines(e)) return e;
+  const k0 = machineInUseIn(M, id);
+  const key = k0 === NEW_MACHINE ? newKeyIn(M) : k0;
+  if (!key) return e;
+  let out: ExerciseLike = e;
+  if (e.machineU) {
+    const u = k0 === NEW_MACHINE ? e.machineU[key] : machineUnitIn(M, id, key);
+    if (u && u !== e.unit) out = { ...out, unit: u };
+  }
+  const kind = e.machineKind ? e.machineKind[key] : undefined;
+  if (kind && kindable(e) && kind !== kindOf(e)) out = { ...out, ...kindFields(e, kind) };
+  return out;
+}
+
+/* An exercise by id as stored, from a map of the log's exercises built once per
    change. No prototype: an exercise id such as "constructor" must not find
    Object's. Object.create(null) is typed any, so the cast names the map it
    becomes. */
-export function EXIn(M: Model, id: string): ExerciseLike {
+/** A lift's record by id, as stored (Edit exercise's settings, the machines' own beside them): the index and anything reading the record itself. */
+export function exStoredIn(M: Model, id: string): ExerciseLike {
   if (!M.c.EXMAP) {
     M.c.EXMAP = Object.create(null) as Record<string, Exercise>;
     for (const e of M.s.exercises) M.c.EXMAP[e.id] = e;
@@ -487,7 +593,7 @@ export function EXIn(M: Model, id: string): ExerciseLike {
 }
 
 /** An exercise's name by id. */
-export const exNameIn = (M: Model, id: string): string => EXIn(M, id).name;
+export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name;
 
 /** The routine in use: the one chosen, else the first. */
 export function activeRoutineIn(M: Model): Routine {
@@ -496,14 +602,8 @@ export function activeRoutineIn(M: Model): Routine {
 
 /** Clears every value built from the log, so the next read builds it again. */
 export function invalidateIn(M: Model): void {
-  M.c._idx = null;
-  M.c._dix = null;
-  M.c.EXMAP = null;
-  M.c._eff = null;
-  M.c._bwRef = undefined;
-  M.c._pace = null;
-  M.c._units = null;
-  M.c._plates = null;
+  // Every cache as it starts, so one added to Caches is dropped with the rest.
+  Object.assign(M.c, freshCaches());
 }
 
 /** Whether sets at RIR 4 to 5 count as half a set: the setting, and RIR in use. */

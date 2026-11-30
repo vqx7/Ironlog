@@ -12,9 +12,12 @@ import {
   EXIn,
   activeRoutineIn,
   exInjuryIn,
+  exStoredIn,
   freeModeIn,
   FIRST_MACHINE,
-  machineKeys,
+  NEW_MACHINE,
+  liftKeysIn,
+  machineInUseIn,
   machinesOf,
   onMachine,
   sortedSessionsIn,
@@ -29,7 +32,6 @@ import {
   atLoad,
   e1,
   isMissed,
-  isWork,
   lighter,
   longBreak,
   LONG_BREAK_DAYS,
@@ -52,12 +54,12 @@ import {
   RIR_TREND,
   DRIFT_N
 } from './formulas';
-import { sameExOnce } from './session';
+import { sameExOnce } from './machines';
 import { trendScope, trendW, liftTrendIn, stallLeftOut, stallReads, stallScopesIn, stallStretch } from './trend';
 import { basePlanIn, routinePlanIn } from './routines';
 import { atCapOfIn, capOfIn } from './gym';
 import { fmtDateFrom, missedTag } from './format';
-import { LIMITS } from './records';
+import { LIMITS, isWork } from './records';
 import { hardCreditIn, isHardIn, loadOfIn, noBodyIn, prLoadIn, rirEffIn, rirEstIn, tonnageIn } from './setread';
 import { atUsualLoad, atUsualWork, idxShort } from './usual';
 import { idxPRsIn, prBestOf } from './prs';
@@ -97,8 +99,11 @@ export function IDXIn(M: Model): Idx {
   const sessions = sortedSessionsIn(M);
   const V = idxSessionsIn(M, sessions);
   const byEx = V.byEx;
+  // Each session's machine as the model reads it (liftKeysIn), found by the session: a lift has one entry a session.
+  const keys = liftKeysIn(M);
   for (const id of Object.keys(byEx)) {
-    machineKeys(byEx[id]);
+    const on = new Map((keys.get(id) || []).map(k => [k.sid, k.mk]));
+    for (const x of byEx[id]) x.mk = on.get(x.sid) ?? FIRST_MACHINE;
     markBreaks(byEx[id]);
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
@@ -165,25 +170,9 @@ export function liftReadIn(M: Model, exId: string, T?: string): Exposure[] {
   return onMachine(all);
 }
 
-/* The machine a lift of the session in progress is on: the one picked for it (a block's mc); in an edit, the one it
-   was saved on; NEW_MACHINE when the session marks it done on a new one (a block's nw); else the one it was last done
-   on by the session's day. */
-/** What liftMachineIn answers when the session in progress marks the lift done on a new machine. */
-export const NEW_MACHINE = 'new';
-
-/** The machine a lift of the session in progress is on (above); null with no session in progress. */
+/** The machine a lift of the session in progress is on (model.ts machineInUseIn, the one reading every rule takes); null with no session in progress. */
 export function draftMachineIn(M: Model, exId: string): string | null {
-  const d = M.s.draft;
-  if (!d) return null;
-  const bs = d.ex.filter(b => b.exId === exId);
-  const picked = bs.find(b => b.mc)?.mc;
-  if (picked) return picked;
-  const every = IDXIn(M).byEx[exId] || [];
-  const own = d.editingId ? every.find(x => x.sid === d.editingId) : undefined;
-  if (own) return own.mk;
-  if (bs.some(b => b.nw)) return NEW_MACHINE;
-  const prior = every.filter(x => x.date <= d.date && x.sid !== d.editingId);
-  return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+  return M.s.draft ? machineInUseIn(M, exId) : null;
 }
 
 /* Saved, every session of a machine lift names the machine it is shown on (draftMachineIn), so a session's machine
@@ -210,8 +199,6 @@ interface LiftMachine {
   /** The unit `w` was entered in, as stored with its set. */
   u: Unit | null;
   r: number;
-  /** The unit the machine's weights are in: the one picked for the lift while on it (Exercise.machineU), else `u`. */
-  mu: Unit | null;
 }
 
 /* A load of a lift's history is read with the unit its set was entered in, as stored with it. A rule handed only the
@@ -236,7 +223,6 @@ export function loadUnitIn(M: Model, exId: string, w: number): Unit | null | und
 
 /** The machines a lift was done on, the one used most lately first, each known by the heaviest set of its last session. */
 export function liftMachinesIn(M: Model, exId: string): LiftMachine[] {
-  const own = EXIn(M, exId).machineU || {};
   return machinesOf(IDXIn(M).byEx[exId] || [])
     .map(g => {
       const x = g[g.length - 1];
@@ -247,8 +233,7 @@ export function liftMachinesIn(M: Model, exId: string): LiftMachine[] {
         date: x.date,
         w: x.topW,
         u,
-        r: at.length ? Math.max(...at.map(p => p.r)) : x.topReps,
-        mu: own[g[0].mk] ?? u
+        r: at.length ? Math.max(...at.map(p => p.r)) : x.topReps
       };
     })
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -397,7 +382,8 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
     const dx = dayMeta[ss.date] || (dayMeta[ss.date] = {});
     for (const b of sameExOnce(ss.ex)) {
-      const ex = EXIn(M, b.exId);
+      // The record as stored: each past session is read as logged, not as the machine in use now has its settings.
+      const ex = exStoredIn(M, b.exId);
       const novel = !seenEx.has(b.exId);
       const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
       rirLogged += rc.logged;

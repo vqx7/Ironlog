@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
 import { JOINTS, MUSCLES, onMachines, rackKind } from './library';
-import { kindOf, kindable } from './gym';
+import { kindOf, kindable } from './library';
 import {
   draftMachine,
   EX,
@@ -24,7 +24,7 @@ import {
   listLabel,
   loadReadOf
 } from './live';
-import { NEW_MACHINE } from './analytics';
+import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import {
   canAddMachine,
@@ -116,45 +116,37 @@ export function maxSheet(m: { exId: string }): TemplateResult {
     <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
+/** The units a lift's weights can be in, as its sheet offers them. */
+const UNIT_CHOICES: readonly (readonly [string, string])[] = [
+  ['lb', 'lb'],
+  ['kg', 'kg']
+];
+/** How a machine or cable lift can be loaded, as its sheet offers it (liftKind). */
+const KIND_CHOICES: readonly (readonly [string, string])[] = [
+  ['stack', 'Stack'],
+  ['plates', 'Plates']
+];
+
 /* The exercise's badge opens this: what its load column holds, in a few words, and the unit its weights are marked in
-   (390's Release B). A unit picked is kept on the lift, the app's unit too (liftUnit). On a machine or cable lift in a
-   workout, whether the machine it is on is a stack or plates, kept for that machine (liftKind). */
+   (390's Release B). A unit picked is kept on the lift, the app's unit too (liftUnit), and for the machine it is on. On a
+   machine or cable lift, whether the machine it is on is loaded with a stack or plates, kept for that machine
+   (liftKind). */
 /** What a session's exercise holds in its load column, its weights' unit, lb or kg, and on a machine its stack or plates. */
 export function unitSheet(m: { b: number }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
   const ex = EX(b.exId);
   const u = liftU(ex);
-  const d = state.draft;
-  const kind = d && !d.editingId && kindable(ex) ? kindOf(ex) : null;
-  const seg = <V extends string>(label: string, act: string, list: readonly (readonly [V, string])[], on: V) =>
+  const kind = kindable(ex) ? kindOf(ex) : null;
+  // A row of choices, the one in use on: its label, the action a choice takes, and each choice's value and words.
+  const seg = (label: string, act: string, list: readonly (readonly [string, string])[], on: string): TemplateResult =>
     html`<div class="row spread u-mt10"><span>${label}</span><div class="seg" role="group" aria-label=${label}>${list.map(
       ([k, l]) =>
         html`<button class=${k === on ? 'chip on' : 'chip'} data-act=${act} data-b=${m.b} data-v=${k} aria-pressed=${String(k === on)}>${l}</button>`
     )}</div></div>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p>${loadLong(ex)}</p>
-    ${seg(
-      'Weights in',
-      'liftUnit',
-      [
-        ['lb', 'lb'],
-        ['kg', 'kg']
-      ] as const,
-      u
-    )}${
-      kind
-        ? seg(
-            'Loaded with',
-            'liftKind',
-            [
-              ['stack', 'Stack'],
-              ['plates', 'Plates']
-            ] as const,
-            kind
-          )
-        : ''
-    }</div>`;
+    ${seg('Weights in', 'liftUnit', UNIT_CHOICES, u)}${kind ? seg('Loaded with', 'liftKind', KIND_CHOICES, kind) : ''}</div>`;
 }
 
 /* A machine lift's machines (390 C), by the names the lifter gives them (V, 2026-11-15): the ones it was done on, the

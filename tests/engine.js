@@ -456,6 +456,22 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
   return per;
 }
 
+// A machine lift whose machines keep their own settings (2.80, model.ts EXIn): Cybex, its first, kept as plates, its
+// weights in lb (200 and 205 lb); Hammer, added, a stack in kg (27.5 kg). Read with no workout in progress (on Cybex,
+// the last done on), in a workout marking it done on a new machine kept as plates in kg, in an edit of the Hammer
+// session, and with Hammer picked, which no wide history reaches (none keeps a machine's settings).
+const MACHINE_SCENARIOS = [
+  null,
+  { ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }] },
+  { editingId: 'mk1', at: -21, ex: [{ exId: 'machPress', sets: [{ w: 27.5, r: 10, rir: 2, done: true }] }] },
+  { ex: [{ exId: 'machPress', mc: 'mk1', sets: [{ w: null, r: null }] }] }
+].map(dr => (h, { LIB }) => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [] },
+  exercises: [...h.raw.exercises.filter(e => e.id !== 'machPress'), { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', mk1: 'Hammer' }, machineU: { mk1: 'kg', mkd: 'kg' }, machineKind: { 0: 'plates', mkd: 'plates' } }],
+  sessions: [[-28, 200 * 0.45359237, {}], [-21, 27.5, { nw: true }], [-14, 205 * 0.45359237, { mc: '0' }]].map(([n, w, more], i) => ({ id: 'mk' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+    ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),
+  draft: dr && { id: 'mkd', date: day(h.today, dr.at || 0), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ...(dr.editingId ? { editingId: dr.editingId } : {}), ex: dr.ex } } }));
+
+
 (async () => {
   // The page's answers and its normalized logs, and its language and time zone.
   const browser = await engine.launch();
@@ -466,8 +482,9 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
   const intl = await B.page.evaluate(() => { const o = Intl.DateTimeFormat().resolvedOptions(); return { locale: o.locale, timeZone: o.timeZone }; });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-engine-'));
   const histories = [], batches = [], made = [];
-  for (let i = 0; i < K + SCENARIOS.length; i++) {
-    const h = i < K ? wide(52000 + i, LIB) : SCENARIOS[i - K](wide(52000 + i, LIB), { LIB, BANDS });
+  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS];
+  for (let i = 0; i < K + ALL.length; i++) {
+    const h = i < K ? wide(52000 + i, LIB) : ALL[i - K](wide(52000 + i, LIB), { LIB, BANDS });
     await B.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
     const d = await B.page.evaluate(digest, specOf(h));
     const lines = d.split('\n');
@@ -482,9 +499,9 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
       for (const [name, argsOf] of Object.entries(extra)) for (const args of new Function(`return (${argsOf})`)()(L.state, spec.ids)) { let r; try { r = L[name](...args); } catch (e) { r = err(e); } out.push(name + '\t' + ser(args) + '\t' + ser(r)); }
       return out;
     }, [sp, Object.fromEntries(Object.entries(EXTRA).map(([k, f]) => [k, f.toString()]))]));
-    if (i >= K) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
+    if (i >= K && i < K + SCENARIOS.length) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
     histories.push({ seed: 52000 + i, today: h.today, state, calls });
-    if (histories.length === BATCH || i === K + SCENARIOS.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
+    if (histories.length === BATCH || i === K + ALL.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
   }
   ok(/Volume advice appears here after your second week back/.test(made[0] || '') && /Every muscle on plan, nothing stalled/.test(made[1] || '') && /Every muscle at target, nothing stalled/.test(made[3] || '') && /Chest strength is falling over \d+ weeks/.test(made[4] || '') && /is at the top of its range at [^:]+ and has stalled over the last \d+ weeks: it is due a step up/.test(made[5] || '') && /Every muscle at target, nothing stalled/.test(made[6] || '') && /Barbell Bench Press has stalled\. Try another rep range/.test(made[made.length - 3] || '') && /"DB Bench Press is falling over \d+ weeks\. Check sleep and recovery before adding sets\./.test(made[made.length - 1] || ''), 'the hand-made histories reach the coach lines they were made for', made);
   ok(!B.errors.length, 'no page errors while the page answered', B.errors.slice(0, 3));
@@ -526,7 +543,7 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
     ok(res.locale === intl.locale && res.timeZone === intl.timeZone, `Node read dates in the page's language and time zone (${intl.locale}, ${intl.timeZone})`, { node: [res.locale, res.timeZone], page: intl });
     const missing = ADAPTERS.filter(n => !(res.names[n] > 0));
     ok(ADAPTERS.length >= 79 && missing.length === 0 && Object.keys(res.names).length === ADAPTERS.length + PLAIN.length && PLAIN.every(n => res.names[n] > 0), `all ${ADAPTERS.length} adapters in live.ts and ${PLAIN.join(', ')} were called in Node (${Object.keys(res.names).length})`, { missing, names: Object.keys(res.names) });
-    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
+    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
     ok(res.again === res.calls, `and gives it again on a second fresh model (${res.again} of ${res.calls})`);
     ok(res.tables > 40, `every table the modules keep was frozen for the run, so no write to one passes (${res.tables})`);
     ok(res.watched > 0 && !res.wroteAny, `no call tried to change the log, watched on every tenth history's second round, a caught error included (${res.watched} calls)`, res.writes);

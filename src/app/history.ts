@@ -13,8 +13,8 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
 import { CARDIOL, CWHENL } from './library';
 import { fmtDate, fmtDateRow, sessTm } from './format';
-import { isWork } from './formulas';
-import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
+
+import { TRASH_DAYS, TRASH_MAX, sessCmp, isWork } from './records';
 import { CHK_Q, chkWord } from './coach';
 import { addDays, today, weekStart, WEEK_DAYS } from './util';
 import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp } from './live';

@@ -507,8 +507,9 @@ for(const [file,label] of [['baselines/r128.html','r128'],['baselines/r127.html'
   await N.ctx.close();
 }
 // A machine's stack or plates (2.80): a save from 2.79, whose lifts hold no kinds, loads with none and reads every machine
-// as it did; kinds picked here survive a save, the app opened again, and 2.79 opening the same log and saving it, which
-// keeps the field it does not know (keepExtra) and reads the lift by its load and plate settings, as picked last here.
+// as it did; kinds picked here, kept for each machine and never copied onto the lift, survive a save, the app opened
+// again, and 2.79 opening the same log and saving it, which keeps the field it does not know (keepExtra) and reads every
+// machine by the lift's own setting, as it always did.
 {
   const P=await open('baselines/r128.html',{browser,clock:'2026-11-20T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.saveNow();});
@@ -516,14 +517,15 @@ for(const [file,label] of [['baselines/r128.html','r128'],['baselines/r127.html'
   const N=await open('index.html',{browser,state:raw,clock:'2026-11-20T10:00:00'});
   const none=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const e=L.state.exercises.find(x=>x.id==='machPress');return {has:localStorage.getItem('ironlog.v1').includes('machineKind'),load:e.load??null,plates:e.plates??null};});
   ok(JSON.stringify(none)==='{"has":false,"load":null,"plates":null}','r128: a lift saved by 2.79 loads with no kinds, read as before',none);
-  await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const e=L.state.exercises.find(x=>x.id==='machPress');e.machineKind={0:'plates',c1:'stack'};e.load='total';e.plates='side';});L.saveNow();});
+  await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const e=L.state.exercises.find(x=>x.id==='machPress');e.machines={0:'Cybex',c1:'Hammer'};e.machineKind={0:'plates'};});L.saveNow();});
   const ours=JSON.parse(await N.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await N.ctx.close();
   const O=await open('baselines/r128.html',{browser,state:ours,clock:'2026-11-20T11:00:00'});
   await O.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.settings.lastExport='2026-11-20';});L.saveNow();});
+  const old=await O.page.evaluate(()=>{const e=window.__ironlog.EX('machPress');return {load:e.load??null,plates:e.plates??null};});
   const viaOld=JSON.parse(await O.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await O.ctx.close();
   const A=await open('index.html',{browser,state:viaOld,clock:'2026-11-20T12:00:00'});
-  const back=await A.page.evaluate(()=>{const e=window.__ironlog.state.exercises.find(x=>x.id==='machPress');return {kinds:e.machineKind||null,load:e.load??null,plates:e.plates??null,last:Object.keys(e).pop()};});
-  ok(JSON.stringify(back)==='{"kinds":{"0":"plates","c1":"stack"},"load":"total","plates":"side","last":"machineKind"}','r128: kinds picked here, saved, opened by 2.79 and saved there, come back whole',back);
+  const back=await A.page.evaluate(()=>{const L=window.__ironlog;const e=L.state.exercises.find(x=>x.id==='machPress');const r=L.EX('machPress');return {kinds:e.machineKind||null,load:e.load??null,plates:e.plates??null,last:Object.keys(e).pop(),reads:[r.load??null,r.plates??null]};});
+  ok(JSON.stringify(old)==='{"load":null,"plates":null}'&&JSON.stringify(back)==='{"kinds":{"0":"plates"},"load":null,"plates":null,"last":"machineKind","reads":["total","side"]}','r128: a kind picked here, saved, opened by 2.79 (which reads the lift by its own setting) and saved there, comes back whole, and the machine reads it again',{old,back});
   ok(!A.errors.length,'no console errors with machine kinds',A.errors);
   await A.ctx.close();
 }
