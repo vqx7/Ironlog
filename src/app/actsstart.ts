@@ -47,12 +47,17 @@ const blockPlan = (p: Plan): DraftBlock['plan'] => ({ ...p, ss: p.ss ?? null });
    the screen on; a past workout typed in and an edit of a saved session do
    neither. A workout notes when it was opened (startedAt); its clock starts when the lifting does
    (begunAt, session.ts clockStart), so one set up ahead times the same as one opened at the gym. */
-/** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit. */
-function begin(d: DraftLike, live: boolean): void {
+/* A workout's cards read the machine each lift is on in that workout (model.ts machineInUseIn), so cards made for it
+   are made with it as the workout in progress (`cards`), as every card added to it later is. One begun today reads the
+   same machines either way; a past workout, made beside none or beside one set aside, would read the machines of
+   another day. */
+/** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit, with the cards `cards` makes. */
+function begin(d: DraftLike, live: boolean, cards?: () => DraftBlock[]): void {
   ui.away = null;
   act(
     () => {
       state.draft = d;
+      if (cards) d.ex = cards();
       if (live) d.note0 = d.notes || '';
     },
     { inProgress: true }
@@ -75,14 +80,15 @@ function begin(d: DraftLike, live: boolean): void {
    say which day Deload week was tapped, so a workout logged for a day before
    it opened and saved as one. It is logged as what was done, and a lift done
    lighter reads lighter from its numbers. */
-/** A past workout's session: the routine day given, or a blank one, on its date. */
-function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): DraftLike {
+/** A past workout's session: the routine day given, or a blank one, on its date, and what makes its cards (begin). */
+function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: DraftLike; cards: () => DraftBlock[] } {
   const R = activeRoutine();
   const day0 = di == null ? null : R.days[di];
-  if (!day0 || di == null) return { ...freeDraft('Freestyle'), date, startedAt: null, past: true };
+  if (!day0 || di == null)
+    return { d: { ...freeDraft('Freestyle'), date, startedAt: null, past: true }, cards: () => [] };
   // One of the day's two workouts on a fixed-weekday routine, not both in one.
   const day = R.schedule === 'weekly' ? dayWorkout(day0, part) : day0;
-  return {
+  const d: DraftLike = {
     id: uid(),
     startedAt: null,
     date,
@@ -98,8 +104,9 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): DraftLike 
     notes: '',
     note0: '',
     editingId: null,
-    ex: day.items.map(it => newBlock(it.exId, it, { before: date }))
+    ex: []
   };
+  return { d, cards: () => day.items.map(it => newBlock(it.exId, it, { before: date })) };
 }
 
 /* A start with a workout already open opens that one instead: Today
@@ -559,7 +566,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       wakeOff();
       ui.tab = 'today';
       ui.todayDay = null;
-      begin(pastDraft(date, di, part), false);
+      const past = pastDraft(date, di, part);
+      begin(past.d, false, past.cards);
       if (di == null)
         openModal(
           m.old

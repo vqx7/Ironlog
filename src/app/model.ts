@@ -519,8 +519,10 @@ export function machineInUseIn(M: Model, exId: string): string {
   const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
   if (own) return own.mk;
   if (bs.some(b => b.nw)) return NEW_MACHINE;
-  const prior = keys.filter(x => x.date <= d.date && x.sid !== d.editingId);
-  return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+  // The last session by the workout's day, newest first (keys are oldest first).
+  for (let i = keys.length - 1; i >= 0; i--)
+    if (keys[i].date <= d.date && keys[i].sid !== d.editingId) return keys[i].mk;
+  return FIRST_MACHINE;
 }
 
 /** The key a machine the session in progress adds is kept under until it is saved: an edit's session, else the workout's own id (display.ts newMachineKey). */
@@ -530,14 +532,15 @@ function newKeyIn(M: Model): string | null {
 }
 
 /* A machine's weights are in the unit picked for the lift while it was on it (Exercise.machineU), else in the unit its
-   last session's heaviest working set was entered in (G-22). */
+   last session's heaviest working set was entered in (G-22, L4-5): a machine's kg or lb is the machine's own. */
 /** The unit machine `key` of lift `exId` has its weights in (above), or null where it has none picked and no sets. */
 function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
   const e = exStoredIn(M, exId);
   const own = e.machineU ? e.machineU[key] : undefined;
   if (own) return own;
-  const on = (liftKeysIn(M).get(exId) || []).filter(x => x.mk === key);
-  const last = on[on.length - 1];
+  const keys = liftKeysIn(M).get(exId) || [];
+  let last: LiftKey | undefined;
+  for (let i = keys.length - 1; i >= 0 && !last; i--) if (keys[i].mk === key) last = keys[i];
   if (!last) return null;
   let top: DraftSet | null = null;
   for (const x of last.sets) if (isWork(x) && (!top || (Number(x.w) || 0) > (Number(top.w) || 0))) top = x;
@@ -548,21 +551,19 @@ function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
    machine, the lift as the machine it is on now has them, read here rather than copied onto the lift, so whatever the
    path by which a machine comes into use (a pick, a workout begun, a lift added, an edit, a date moved, Undo, another
    phone), every reader sees the same machine and the same settings. Its weights' unit is the machine's (machineUnitIn),
-   where the lift has a unit picked on any machine; how it is loaded, a stack or plates, is the machine's where one was
-   picked for it (Exercise.machineKind), else the lift's own. A machine added in the session reads what was picked for it
-   there, else the lift's own. The record itself, as Edit exercise and the saved log hold it, is exStoredIn's. */
+   else the lift's own; how it is loaded, a stack or plates, is the machine's where one was picked for it
+   (Exercise.machineKind), else the lift's own. The record itself, as Edit exercise and the saved log hold it, is
+   exStoredIn's. */
 /** A lift by id, as on the machine it is on now (above). */
 export function EXIn(M: Model, id: string): ExerciseLike {
   const e = exStoredIn(M, id);
-  if ((!e.machineU && !e.machineKind) || !onMachines(e)) return e;
+  if (!onMachines(e)) return e;
   const k0 = machineInUseIn(M, id);
   const key = k0 === NEW_MACHINE ? newKeyIn(M) : k0;
   if (!key) return e;
   let out: ExerciseLike = e;
-  if (e.machineU) {
-    const u = k0 === NEW_MACHINE ? e.machineU[key] : machineUnitIn(M, id, key);
-    if (u && u !== e.unit) out = { ...out, unit: u };
-  }
+  const u = machineUnitIn(M, id, key);
+  if (u && u !== e.unit) out = { ...out, unit: u };
   const kind = e.machineKind ? e.machineKind[key] : undefined;
   if (kind && kindable(e) && kind !== kindOf(e)) out = { ...out, ...kindFields(e, kind) };
   return out;

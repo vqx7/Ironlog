@@ -393,6 +393,12 @@ core with one rule and no special cases.
   every machine (each machine's kind goes), and a lift no longer a machine or cable lift keeps none.
 - **A stack steps as one** (`gymStepIn`): a lift read as a stack takes the stack's step whatever its plate setting holds;
   before, a stack with plates a side stepped by Your gym's plates (REV42-2).
+- **Round two (REV42-9 to REV42-12):** the savers of Heaviest available, Load step and Goal read the lift as their
+  sheets show it (`EX`) and write the record (before, a number typed in the machine's lb was kept as kg). A past
+  workout's cards are made with it as the workout in progress (actsstart.ts `begin`'s `cards`), so they read the
+  machine of its own day. Every machine lift reads each machine's unit by G-22 (picked on it, else its last session's,
+  else the lift's own) on every path, as 2.79 read it on a pick. A machine added in a workout starts in the unit the
+  lift is in on the machine it is on, kept as the new machine's own where it is not the lift's (2.79's reading).
 - **The model's caches:** `invalidateIn` puts back every cache as `freshCaches` makes it, so one added to `Caches` is
   dropped with the rest (`liftKeysIn`'s `_keys` was missed while building, found by the History-edit reproduction). The
   index finds each session's machine by session, not by place in the list.
@@ -404,7 +410,7 @@ core with one rule and no special cases.
   Edit exercise change made there leaves the kinds the 2.80 phone reads for its machines, until a tap there (NEW-258).
 - **Tests:** tests/session.js L-48 (the switch, each machine its own, Today's preview, a lift added, a workout set
   aside, Undo of a discard, a date moved, a History edit's machine, Edit exercise, saved and opened again, stored) and
-  L-46 (a unit kept for a machine set aside, NEW-259; the unit after a discard, NEW-257), tests/personas.js 22, tests/engine.js (machine scenarios keeping
+  L-46 (a unit kept for a machine set aside, NEW-259; the unit after a discard, NEW-257; REV42-9 to REV42-12), tests/personas.js 22, tests/engine.js (machine scenarios keeping
   model.ts wholly run), tests/migration.js (r118's field order, the 2.79 round trip), tests/r43.js.
 
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)

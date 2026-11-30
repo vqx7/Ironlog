@@ -231,10 +231,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   L4-5; 2.80, V's friend): the unit picked while the lift is on a machine (`machineU`) and Stack or Plates picked in its
   lb sheet (`machineKind`) are kept for that machine as its name is, whether or not a session is on it now, and read
   wherever the machine is in use (`EXIn`, model.ts, the machine in use worked out on each read by `machineInUseIn`),
-  never copied onto the lift, so a pick, a workout begun, a lift added, a date moved, Undo, a workout set aside, an edit
-  and another phone all read the same (REV42, NEW-257); the record as stored is `exStoredIn`'s. A machine with none
-  picked reads the lift's own setting; Edit exercise shows the lift as on the machine in use, and how it is loaded,
-  changed there, is set for every machine. Stack reads as the library's pin machines, Plates as its Leg Press; the
+  never copied onto the lift, so a pick, a workout begun, a lift added, a date moved, Undo, a workout set aside, a past
+  workout, an edit and another phone all read the same (REV42, NEW-257); the record as stored is `exStoredIn`'s, and
+  what a sheet shows of the lift is what its Save keeps. A machine with no unit picked reads the unit its last session
+  was typed in, a new one the unit of the machine it was added from; with no kind picked, the lift's own. Edit exercise
+  shows the lift as on the machine in use, and how it is loaded, changed there, is set for every machine. Stack reads as the library's pin machines, Plates as its Leg Press; the
   number typed is what is on the machine either way, so no set logged changes, and a lift read as a stack steps as
   one. A machine lift's session names the machine it was done on
   (`mc`) when it is saved or a machine is picked for it, and an import of the app's own file by the machine's name,

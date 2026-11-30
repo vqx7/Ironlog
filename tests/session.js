@@ -2680,6 +2680,67 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         'L-46: kg picked on Hammer and the workout discarded: Today\'s card and the next workout are on Cybex, the machine last done on, in lb, asking what they asked before (NEW-257)', { p0, p1, a, b, c });
       await P.close();
     }
+
+    /* The lift as its sheets show it is the lift their Save keeps (REV42-9): on Cybex, in lb, with Hammer marked kg,
+       Heaviest available, Load step and Goal ask in lb and keep what is typed in lb; Load step saved with nothing typed
+       changes nothing. */
+    {
+      const P = await open(); const X = sw(P);
+      const rec = () => P.ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'machPress'); const lb = v => (v == null ? null : Math.round((v / 0.45359237) * 100) / 100); return { max: lb(e.maxLoad), maxU: e.maxLoadU || null, inc: e.inc ?? null, incU: e.incU || null, goal: e.goal ? [lb(e.goal.w), e.goal.r] : null, goalU: e.goalU || null }; });
+      const menu = async op => { await P.tap('#view [data-act="bMenu"][data-b="0"]', 250); await P.tap(`#modal [data-act="bMenuDo"][data-op="${op}"]`, 300); };
+      const label = id => P.ev(id => { const f = document.getElementById(id); const l = f && (f.closest('label') || document.querySelector(`label[for="${id}"]`)); return l ? l.innerText.replace(/\s+/g, ' ').trim() : (document.querySelector('#modal .sheet') || {}).innerText; }, id);
+      await start(P); await X.sheet(); await X.pick('c1'); await toUnit(P, 0, 'kg'); await X.sheet(); await X.pick('0');
+      const on = await P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return b ? b.innerText.trim() : null; });
+      await menu('bMax'); const lMax = await label('maxVal'); await P.page.fill('#maxVal', '300'); await P.tap('#modal [data-act="maxSave"]', 350);
+      const a = await rec();
+      await menu('bInc'); await P.tap('#modal [data-act="incSave"]', 350);
+      const b = await rec();
+      await P.ev(() => window.__ironlog.ACT.goalOpen({ dataset: { ex: 'machPress' } })); await wait(200);
+      await P.page.fill('#goalW', '250'); await P.page.fill('#goalR', '8'); await P.tap('#modal [data-act="goalSave"]', 350);
+      const c = await rec();
+      ok(on === 'lb' && /lb/.test(lMax || '') && a.max === 300 && a.maxU === 'lb' && b.inc === a.inc && b.incU === a.incU && JSON.stringify(c.goal) === '[250,8]' && c.goalU === 'lb',
+        'L-46: on Cybex in lb with Hammer marked kg, Heaviest available, Load step and Goal keep what is typed in lb, as their sheets ask, and Load step saved untouched changes nothing (REV42-9)', { on, lMax, a, b, c });
+      await P.close();
+    }
+
+    /* A machine's unit with none picked on it is the one its sessions were typed in, on every path (G-22, L4-5): with the
+       app switched to kg, the workout begun on Cybex and Cybex picked again both read lb, as its weights were typed
+       (REV42-11). */
+    {
+      const P = await open(); const X = sw(P);
+      const card = () => P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return { u: b ? b.innerText.trim() : null, grey: [...document.querySelectorAll('#blk-0 input[data-f="w"]')].map(i => i.value || i.placeholder), on: window.__ironlog.draftMachine('machPress') }; });
+      await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.unit = 'kg'; }); L.invalidate(); L.render(); }); await wait(150);
+      await start(P); const a = await card();
+      await X.sheet(); await X.pick('b1'); await X.sheet(); await X.pick('0'); const b = await card();
+      ok(a.on === '0' && a.u === 'lb' && a.grey[0] === '210' && b.u === 'lb' && b.grey[0] === '210', 'L-46: the app in kg, a machine with no unit picked reads the unit its sessions were typed in: the workout begun on Cybex, and Cybex picked again, ask 210 lb (REV42-11)', { a, b });
+      await P.close();
+    }
+
+    /* A machine added in a workout starts in the kg or lb the lift is in on the machine it is on (REV42-12): Hammer
+       marked kg, then on Cybex in lb, a machine added reads lb. */
+    {
+      const P = await open(); const X = sw(P);
+      const badge = () => P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return b ? b.innerText.trim() : null; });
+      await start(P); await X.sheet(); await X.pick('c1'); await toUnit(P, 0, 'kg'); await X.sheet(); await X.pick('0');
+      const a = await badge();
+      await X.sheet(); await addMachine(P, 'Panatta'); if (await P.modal()) { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
+      const b = { u: await badge(), on: await P.ev(() => window.__ironlog.draftMachine('machPress')) };
+      ok(a === 'lb' && b.on === 'new' && b.u === 'lb', 'L-46: Hammer marked kg, a machine added while on Cybex in lb starts in lb (REV42-12)', { a, b });
+      await P.close();
+    }
+
+    /* A past workout reads the machine of its own day, in its unit, as it opens (REV42-10): a workout on Hammer in kg set
+       aside, a past workout for Nov 9, when the lift was on its second machine (in lb), reads it as opened as it does when
+       its date is moved to Nov 8 and its cards are read again. */
+    {
+      const P = await open(); const X = sw(P);
+      const card = () => P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return { u: b ? b.innerText.trim() : null, grey: [...document.querySelectorAll('#blk-0 input[data-f="w"]')].map(i => i.value || i.placeholder), on: window.__ironlog.draftMachine('machPress') }; });
+      await start(P); await X.sheet(); await X.pick('c1'); await toUnit(P, 0, 'kg'); await X.sets(0, 30, [12]);
+      await X.past('2026-11-09'); const a = await card();
+      await X.date('2026-11-08'); const b = await card();
+      ok(a.on === 'b1' && a.u === 'lb' && JSON.stringify(a) === JSON.stringify(b), 'L-46: a workout on Hammer in kg set aside, a past workout for Nov 9 is on the second machine, in lb, as it reads when its cards are read again (REV42-10)', { a, b });
+      await P.close();
+    }
   }
 
   /* ---------- L-48: a machine is loaded with a stack or plates, each machine its own, one tap from the workout (2.80;
@@ -2856,6 +2917,16 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await X.finish();
       const after = await onOf();
       ok48(before === 'c1' && a.machine === 'c1' && a.head === 'TOTAL' && after === 'c1', 'an edit of a session naming no machine, on Hammer by its mark though the session before it was on Cybex by name: the edit is on Hammer, reads its plates, and is saved there', { before, a, after });
+      await P.close();
+    }
+
+    // A past workout reads the machine of its own day (REV42-10): Cybex set to plates, the workout discarded, a past
+    // workout for Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 60.
+    {
+      const P = await open48(); const X = H48(P);
+      await start(P); await X.kindTo('plates'); await X.discard();
+      await X.past('2026-10-30'); const a = await X.look();
+      ok48(a.machine === 'c1' && a.head === 'STACK' && all(a, '60'), 'Cybex set to plates and the workout discarded, a past workout for Oct 30 is on Hammer, a stack, asking 60', a);
       await P.close();
     }
 

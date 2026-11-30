@@ -79,6 +79,9 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
   // A new machine in an edit is named by the session's own key, which is the machine it is on already when it began one.
   if (ed && k === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
   const key = k === NEW_MACHINE ? newMachineKey() : k;
+  /* A machine added in a workout starts in the kg or lb the lift is in on the machine it is on: most often the same gym's.
+     Kept as the new machine's own where it is not the lift's own; an edit's new machine has its session's sets to say. */
+  const here = k === NEW_MACHINE && !ed ? liftU(EX(b0.exId)) : null;
   act(
     () => {
       /* Nothing of the machine's is copied onto the lift: its unit and how it is loaded are read where it is in use
@@ -98,6 +101,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
       if (k === NEW_MACHINE && key) {
         nameMachine(e, key, name);
         setMachine(e, key, setup);
+        if (here && here !== liftU(e)) e.machineU = { ...(e.machineU || {}), [key]: here };
       }
       if (!ed) for (const b of d.ex) if (b.exId === b0.exId) refreshBlock(b);
     },
@@ -410,9 +414,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const n = numIn(fieldText('maxVal'));
+    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
+    const sh = EX(e.id);
     /* Saved as it was shown, it is kept as set, with its unit: one set in the other unit is shown as its match on this
        unit's equipment (liftMax), and saved as that match it would move with every switch of units. */
-    if (e.maxLoad != null && n != null && String(numIn(fmtWOf(e, liftMax(e) ?? 0))) === String(n)) {
+    if (e.maxLoad != null && n != null && String(numIn(fmtWOf(sh, liftMax(sh) ?? 0))) === String(n)) {
       closeModal();
       return;
     }
@@ -421,11 +427,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     closeModal();
-    // Kept as entered, in the lift's unit, which the field shows it in.
+    // Kept as entered, in the unit the field shows it in.
     act(() => {
       if (n != null && n > 0) {
-        e.maxLoad = kg(e, Math.min(n, liftU(e) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
-        e.maxLoadU = liftU(e);
+        e.maxLoad = kg(sh, Math.min(n, liftU(sh) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
+        e.maxLoadU = liftU(sh);
       } else {
         delete e.maxLoad;
         delete e.maxLoadU;
@@ -433,10 +439,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     refreshEx(e.id);
     rerenderKeepScroll();
+    const now = EX(e.id);
     toast(
-      e.maxLoad != null
-        ? `Heaviest available for ${e.name}: ${fmtWOf(e, liftMax(e) ?? 0)} ${liftU(e)}`
-        : `No limit for ${e.name}`
+      now.maxLoad != null
+        ? `Heaviest available for ${now.name}: ${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}`
+        : `No limit for ${now.name}`
     );
   },
   goalOpen(t) {
@@ -464,11 +471,13 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     /* A load saved as it was shown is kept as set, with its unit: one set in the other unit is shown as its match on
-       this unit's equipment. Any other is kept as entered, in the lift's unit, which the field shows it in. */
+       this unit's equipment. Any other is kept as entered, in the unit the field shows it in: the unit of the machine
+       the lift is on (model.ts EXIn), as the sheet showed it. */
+    const sh = EX(e.id);
     const was = e.goal;
-    const same = !!was && w != null && String(numIn(fmtWOf(e, loadReadOf(e, was.w, e.goalU)))) === String(w);
-    const goal = { w: same && was ? was.w : kg(e, w || 0), r };
-    const gu = same ? e.goalU : liftU(e);
+    const same = !!was && w != null && String(numIn(fmtWOf(sh, loadReadOf(sh, was.w, e.goalU)))) === String(w);
+    const goal = { w: same && was ? was.w : kg(sh, w || 0), r };
+    const gu = same ? e.goalU : liftU(sh);
     act(
       () => {
         e.goal = goal;
@@ -479,7 +488,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    toast(`Goal set: ${goalWords(e, goal)}`, true);
+    toast(`Goal set: ${goalWords(EX(e.id), goal)}`, true);
   },
   goalClear() {
     const m = ui.modal;
@@ -520,22 +529,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
     // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
-    if (!sheet.typed && String(numIn(fmtWOf(e, incOf(e, sheet.plan)))) === String(n)) {
+    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
+    const sh = EX(e.id);
+    if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n)) {
       closeModal();
       return;
     }
-    const inc = typedBoundOf(e, n, LIMITS.step);
+    const inc = typedBoundOf(sh, n, LIMITS.step);
     closeModal();
-    // Kept as entered, in the lift's unit, which the field shows it in; on every day of its plans (stepOnPlans).
+    // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
     act(() => {
       e.inc = inc;
-      if (inc > 0) e.incU = liftU(e);
+      if (inc > 0) e.incU = liftU(sh);
       else delete e.incU;
       stepOnPlans(state.routines, e.id, inc);
     });
     refreshEx(e.id);
     rerenderKeepScroll();
-    toast(`Load step for ${e.name}: ${fmtWOf(e, inc)} ${liftU(e)}`);
+    toast(`Load step for ${e.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
   },
   cardioNew() {
     openModal({ kind: 'cardio' });
