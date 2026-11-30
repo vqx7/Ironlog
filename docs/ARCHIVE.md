@@ -396,9 +396,11 @@ core with one rule and no special cases.
 - **Round two (REV42-9 to REV42-12):** the savers of Heaviest available, Load step and Goal read the lift as their
   sheets show it (`EX`) and write the record (before, a number typed in the machine's lb was kept as kg). A past
   workout's cards are made with it as the workout in progress (actsstart.ts `begin`'s `cards`), so they read the
-  machine of its own day. Every machine lift reads each machine's unit by G-22 (picked on it, else its last session's,
-  else the lift's own) on every path, as 2.79 read it on a pick. A machine added in a workout starts in the unit the
-  lift is in on the machine it is on, kept as the new machine's own where it is not the lift's (2.79's reading).
+  machine of its own day. A machine added in a workout starts in the unit the lift is in on the machine it is on, kept
+  as the new machine's own where it is not the lift's (2.79's reading). REV42-11 is no fault: a lift with no unit
+  picked on any machine follows the app's unit on every machine (tests/lifter.js steady), now at a workout's start and
+  on a pick alike; b5b9d02 read every machine's sessions' unit instead, which left a cable lift in kg after the app was
+  switched to lb (GitHub's WebKit shard 3), and fa80616 took it back.
 - **The model's caches:** `invalidateIn` puts back every cache as `freshCaches` makes it, so one added to `Caches` is
   dropped with the rest (`liftKeysIn`'s `_keys` was missed while building, found by the History-edit reproduction). The
   index finds each session's machine by session, not by place in the list.
