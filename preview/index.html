@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-LGDIC2nxA/AJIRKWpyVJzc0zYu6ctsyq+OQt/DyhmRw=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-noWe20cdXSsUvGSM9mvrXslac53XVFhePhfHcDGVKBc=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.11.28-r128">
@@ -11660,7 +11660,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var layoutBody = null;
   var layoutFor = null;
   var layoutText = null;
-  var keptSeen = null;
   var asked = null;
   var asking = 0;
   var written = null;
@@ -11679,7 +11678,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       });
       if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
       layoutText = text;
-      keptSeen = prefGet(LAYOUT_KEY);
     }
     if (blocked && !was && ctx) ctx.stop();
   }
@@ -12156,6 +12154,20 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return blocked;
   }
+  async function docsDecideNow() {
+    const R2 = cloud.db && cloud.db.rows;
+    if (!R2) return false;
+    try {
+      const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
+      const L2 = p3 ? layoutOf(p3["layout"]) : null;
+      if (!L2) return false;
+      heed(L2);
+      return L2.decides === "docs" && !blocked;
+    } catch (e5) {
+      log("rows-gate", e5);
+      return false;
+    }
+  }
   function rowsBlocked() {
     keptRead();
     return blocked;
@@ -12165,12 +12177,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return decide;
   }
   function keptRead() {
-    if (!cloud.uid || !cloud.db || !cloud.db.rows) return;
-    const stored = prefGet(LAYOUT_KEY);
-    if (layoutFor === cloud.uid && stored === keptSeen) return;
+    if (layoutFor === cloud.uid || !cloud.uid || !cloud.db || !cloud.db.rows) return;
     layoutFor = cloud.uid;
-    layoutText = stored;
-    keptSeen = stored;
+    layoutText = prefGet(LAYOUT_KEY);
     let L2 = null;
     try {
       L2 = rec(parseJson(layoutText || "null"));
@@ -14771,7 +14780,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const C2 = ctxNow();
     const S4 = ctx2;
     const acct2 = cloud.uid;
-    if (!C2 || !S4 || !acct2) return;
+    if (!C2 || !S4 || !acct2 || !nowFor(acct2, C2.ep()).crossed) return;
+    if (!await docsDecideNow() || cloud.uid !== acct2) return;
     const { N: N2 } = notesFor(acct2, C2.ep());
     const W2 = nowFor(acct2, C2.ep());
     if (!W2.crossed) return;
@@ -14782,6 +14792,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     W2.out = {};
     W2.held = null;
     writeAll(N2, W2);
+  }
+  async function crossBackOrSync() {
+    await crossBackNow();
+    if (rowsDecideHere()) await rowSync();
   }
   function rowsUnsent() {
     if (!cloud.on || !cloud.uid) return false;
@@ -15763,7 +15777,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function cloudFlush() {
     if (!cloud.on) return;
     if (rowsDecideHere()) return rowSync();
-    if (rowsBackDue()) return crossBackNow();
+    if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
     if (!pulled) return cloudPull();
     const asked2 = rowsAsked();
@@ -16255,7 +16269,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function pullAll(said4) {
     if (!cloud.on || !cloud.db) return;
     if (rowsDecideHere()) return rowSync();
-    if (rowsBackDue()) return crossBackNow();
+    if (rowsBackDue()) return crossBackOrSync();
     if (editsPending()) trackEdits();
     if (offline()) {
       conflictNote({ conflicts: said4 });
