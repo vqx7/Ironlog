@@ -401,6 +401,12 @@ core with one rule and no special cases.
   picked on any machine follows the app's unit on every machine (tests/lifter.js steady), now at a workout's start and
   on a pick alike; b5b9d02 read every machine's sessions' unit instead, which left a cable lift in kg after the app was
   switched to lb (GitHub's WebKit shard 3), and fa80616 took it back.
+- **One rule for the machine (V, 2026-11-30: "Get them all done now"):** `machineInUseIn` takes the day read, and the
+  sessions a target comes from (analytics.ts `liftReadIn`) and the machine a session is saved on (`machineToSaveIn`)
+  ask it, through `machineKeyIn`, as a lift's settings do; before, `liftReadIn` held its own copy of the rule. The
+  index reads each lift with the settings of the machine it was last done on (`exOnIn`), not the workout's, since it
+  is kept between changes of the log. Every workout's cards are made with it as the workout in progress (`begin`'s
+  `cards`): a day, Do again, Limited equipment and a past workout alike.
 - **The model's caches:** `invalidateIn` puts back every cache as `freshCaches` makes it, so one added to `Caches` is
   dropped with the rest (`liftKeysIn`'s `_keys` was missed while building, found by the History-edit reproduction). The
   index finds each session's machine by session, not by place in the list.

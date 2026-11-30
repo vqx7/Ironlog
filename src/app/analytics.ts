@@ -15,9 +15,10 @@ import {
   exStoredIn,
   freeModeIn,
   FIRST_MACHINE,
-  NEW_MACHINE,
+  exOnIn,
   liftKeysIn,
   machineInUseIn,
+  machineKeyIn,
   machinesOf,
   onMachine,
   sortedSessionsIn,
@@ -151,23 +152,17 @@ export function IDXIn(M: Model): Idx {
   return M.c._idx;
 }
 
-/* The sessions of a lift its rules read up to a date: those on one machine (machineKeys), the machine the session
-   in progress picked for it (a block's mc), else the one it was last done on. While the session in progress marks it
-   done on a new machine (a block's nw), only those after that session's day, since it starts the lift over: none until
-   one is logged after it. The target, the return after a break, the next sets, the rack's spacing, a load far off and
-   the live PR read a lift through this. */
+/* The sessions of a lift its rules read up to a date: those on the machine it is on in that reading, by the one rule
+   that also gives its settings (model.ts machineInUseIn), so a target is never read from one machine's sessions in
+   another's unit or steps. A machine the session in progress adds has none: the lift starts over there. The target,
+   the return after a break, the next sets, the rack's spacing, a load far off and the live PR read a lift through
+   this. */
 /** A lift's sessions up to a date (all of them with none) as its rules read them: on the machine in use. */
 export function liftReadIn(M: Model, exId: string, T?: string): Exposure[] {
   const every = IDXIn(M).byEx[exId] || [];
   const all = T === undefined ? every : every.filter(x => x.date <= T);
-  const d = M.s.draft;
-  if (d && (T === undefined || d.date <= T)) {
-    const bs = d.ex.filter(b => b.exId === exId);
-    const mc = bs.find(b => b.mc)?.mc;
-    if (mc) return onMachine(all, mc);
-    if (bs.some(b => b.nw)) return onMachine(all.filter(x => x.date > d.date));
-  }
-  return onMachine(all);
+  const key = machineKeyIn(M, exId, T);
+  return key ? onMachine(all, key) : [];
 }
 
 /** The machine a lift of the session in progress is on (model.ts machineInUseIn, the one reading every rule takes); null with no session in progress. */
@@ -185,10 +180,7 @@ export function machineToSaveIn(M: Model, exId: string): string | null {
      name machines goes on naming them whatever it is filed as now (a lift the library refiled from the machines, or
      set to a free weight in the editor), so a session saved or edited stays on the machine it is read on. */
   if (!onMachines(EXIn(M, exId)) && !M.s.sessions.some(s => s.ex.some(b => b.exId === exId && !!b.mc))) return null;
-  const d = M.s.draft;
-  if (!d) return null;
-  const key = draftMachineIn(M, exId);
-  return key === NEW_MACHINE ? d.editingId || d.id || null : key;
+  return M.s.draft ? machineKeyIn(M, exId) : null;
 }
 
 /** One machine a lift was done on, for the Machine sheet: its key, the day it was last done on it, and that day's heaviest set (load and reps). */
@@ -870,12 +862,15 @@ function idxLiftIn(
      purpose is not evidence of a stall. */
   const sc = trendScope(exps, anchor);
   const { real, curRR, inRange, lastReal } = sc;
-  // The lift as it is now: its sessions on the machine it was last done on, which its bests and readings come from; its count is every session.
-  const cur = onMachine(exps);
+  /* The lift as it is now: its sessions on the machine it was last done on, which its bests and readings come from; its
+     count is every session. Read with that machine's settings (exOnIn), not the session in progress's: the index is
+     kept from one change of the log to the next, whatever a workout picks meanwhile. */
+  const curKey = exps.length ? exps[exps.length - 1].mk : FIRST_MACHINE;
+  const cur = onMachine(exps, curKey);
   /* At the heaviest load the machine or rack has, progress moves to reps and
      then to harder reps (tempo, pauses, one side), which the load-based PR
      tests cannot see. Such a lift is marked capped rather than stalled. */
-  const exI = EXIn(M, id);
+  const exI = exOnIn(M, id, curKey);
   // The top of the rack in Your gym is a cap too: a lift at the heaviest dumbbell is not stalled.
   const plC = basePlanIn(M, id);
   const capL = lastReal ? capOfIn(M, exI, plC, lastReal.topW) : null;

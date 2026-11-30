@@ -230,7 +230,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   and, on a machine or cable lift, whether it is loaded with a stack or plates are the machine's own (the full review's
   L4-5; 2.80, V's friend): the unit picked while the lift is on a machine (`machineU`) and Stack or Plates picked in its
   lb sheet (`machineKind`) are kept for that machine as its name is, whether or not a session is on it now, and read
-  wherever the machine is in use (`EXIn`, model.ts, the machine in use worked out on each read by `machineInUseIn`),
+  wherever the machine is in use (`EXIn`, model.ts, the machine in use worked out on each read by `machineInUseIn`,
+  the one rule the sessions a target comes from and the machine a session is saved on ask too),
   never copied onto the lift, so a pick, a workout begun, a lift added, a date moved, Undo, a workout set aside, a past
   workout, an edit and another phone all read the same (REV42, NEW-257); the record as stored is `exStoredIn`'s, and
   what a sheet shows of the lift is what its Save keeps. On a lift with a unit picked on a machine, one with none picked

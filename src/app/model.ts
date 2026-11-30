@@ -504,25 +504,39 @@ export function liftKeysIn(M: Model): Map<string, LiftKey[]> {
   return out;
 }
 
-/* The machine a lift is on now, the one whose own settings it reads: in the session in progress, the one picked for it
-   (a block's mc); in an edit, the one the session was saved on; NEW_MACHINE where the session marks the lift done on a
-   new one (a block's nw); else the one it was last done on by the session's day. With no session in progress, the one
-   it was last done on. */
-/** The machine lift `exId` is on now (above). */
-export function machineInUseIn(M: Model, exId: string): string {
+/* The one rule for which machine a lift is on, read by everything that reads a lift by its machine: its settings
+   (EXIn), the sessions its target and readings come from (analytics.ts liftReadIn) and the machine a session is saved
+   on (machineToSaveIn). For a reading of the session in progress's day or later, that session decides: the machine
+   picked for the lift in it (a block's mc); in an edit, the one the session was saved on; NEW_MACHINE where it marks the
+   lift done on a new one (a block's nw); else the one the lift was last done on by its day. Any other reading, of a day
+   before it or with no session in progress, takes the one the lift was last done on by the day read (by today with
+   none). */
+/** The machine lift `exId` is on in a reading of day `T` (today, or the session in progress's day, when none is given; above). */
+export function machineInUseIn(M: Model, exId: string, T?: string): string {
   const keys = liftKeysIn(M).get(exId) || [];
   const d = M.s.draft;
-  if (!d) return keys.length ? keys[keys.length - 1].mk : FIRST_MACHINE;
-  const bs = d.ex.filter(b => b.exId === exId);
-  const picked = bs.find(b => b.mc)?.mc;
-  if (picked) return picked;
-  const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
-  if (own) return own.mk;
-  if (bs.some(b => b.nw)) return NEW_MACHINE;
-  // The last session by the workout's day, newest first (keys are oldest first).
+  let by = T;
+  let skip: string | null = null;
+  if (d && (T === undefined || d.date <= T)) {
+    const bs = d.ex.filter(b => b.exId === exId);
+    const picked = bs.find(b => b.mc)?.mc;
+    if (picked) return picked;
+    const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
+    if (own) return own.mk;
+    if (bs.some(b => b.nw)) return NEW_MACHINE;
+    by = d.date;
+    skip = d.editingId || null;
+  }
+  // The last session by that day, newest first (keys are oldest first).
   for (let i = keys.length - 1; i >= 0; i--)
-    if (keys[i].date <= d.date && keys[i].sid !== d.editingId) return keys[i].mk;
+    if ((by === undefined || keys[i].date <= by) && keys[i].sid !== skip) return keys[i].mk;
   return FIRST_MACHINE;
+}
+
+/** The key of the machine lift `exId` is on in a reading of day `T` (machineInUseIn): a new one's is the session's that adds it (newKeyIn). */
+export function machineKeyIn(M: Model, exId: string, T?: string): string | null {
+  const k = machineInUseIn(M, exId, T);
+  return k === NEW_MACHINE ? newKeyIn(M) : k;
 }
 
 /** The key a machine the session in progress adds is kept under until it is saved: an edit's session, else the workout's own id (display.ts newMachineKey). */
@@ -560,9 +574,13 @@ function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
 export function EXIn(M: Model, id: string): ExerciseLike {
   const e = exStoredIn(M, id);
   if ((!e.machineU && !e.machineKind) || !onMachines(e)) return e;
-  const k0 = machineInUseIn(M, id);
-  const key = k0 === NEW_MACHINE ? newKeyIn(M) : k0;
-  if (!key) return e;
+  return exOnIn(M, id, machineKeyIn(M, id));
+}
+
+/** Lift `id` as machine `key` has its settings (EXIn's rule, for a machine named rather than the one in use), or as stored with no key. */
+export function exOnIn(M: Model, id: string, key: string | null): ExerciseLike {
+  const e = exStoredIn(M, id);
+  if (!key || (!e.machineU && !e.machineKind) || !onMachines(e)) return e;
   let out: ExerciseLike = e;
   if (e.machineU) {
     const u = machineUnitIn(M, id, key);
