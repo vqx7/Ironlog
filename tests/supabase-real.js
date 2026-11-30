@@ -2,7 +2,8 @@
 // Postgres server of tests/sql-two.js cannot show, Supabase's data API, its sign-in, its row rule, its limits and its
 // timeouts. Runs only in the workflow's job `supabase`, against a test project that holds no real data (OWNER.md G1),
 // the one suite that reaches an outside service. Its three secrets:
-//   SUPA_TEST_URL, SUPA_TEST_ANON_KEY   the test project's address and publishable key
+//   SUPA_TEST_URL, SUPA_TEST_ANON_KEY   the test project's address (https://<project>.supabase.co, nothing after it) and
+//                                       publishable key
 //   SUPA_TEST_DB_URL                    its database's session pooler connection string, with the password
 // With them missing it says it was skipped and passes. SUPA_TEST_FAKE=1 runs the same calls against the stand-in server
 // (tests/fake-supabase.js) instead, with no tables to set up: how this suite's own client side is tried without a project.
@@ -31,6 +32,12 @@ const FAKE = process.env.SUPA_TEST_FAKE === '1';
   } else if (!URL || !KEY || !DB) {
     console.log('note skipped: no test project (SUPA_TEST_URL, SUPA_TEST_ANON_KEY and SUPA_TEST_DB_URL, OWNER.md G1); the GitHub workflow runs this suite in its job `supabase` once they are set\nALL PASS (nothing run here)');
     process.exit(0);
+  }
+  /* The project's address alone: the Data API's (ending /rest/v1) sends every sign-in to a path that is not there,
+     which the app can only report as something gone wrong with the account. Said here by name instead. */
+  if (!FAKE && new globalThis.URL(URL).pathname.replace(/\/+$/, '') !== '') {
+    console.log(`FAIL SUPA_TEST_URL holds a path (${new globalThis.URL(URL).pathname}): set it to the project's address alone, https://<project>.supabase.co (OWNER.md G1)`);
+    process.exit(1);
   }
   const psql = text => execFileSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', DB], { input: text, encoding: 'utf8', maxBuffer: 64 << 20 });
 

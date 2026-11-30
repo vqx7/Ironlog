@@ -864,7 +864,7 @@ From 2.79 every pull request also runs the app's own account code against a real
 
 1. Supabase > New project. Name it `ironlog-test`, any region, the free plan. Keep the database password it shows: step 4 needs it.
 2. In the new project: Authentication > Sign In / Providers > Email: turn "Confirm email" off, and Save. The checks make their two accounts (`ci-a@ironapp.org`, `ci-b@ironapp.org`) with no email sent.
-3. Project Settings > API Keys: copy the publishable key. Project Settings > Data API: copy the project's URL.
+3. Project Settings > API Keys: copy the publishable key (it starts `sb_publishable_`). The project's home page (its name at the top left): copy the URL under the name, `https://<project>.supabase.co`, with nothing after it (not the Data API's address, which ends `/rest/v1`).
 4. The Connect button at the top > Session pooler: copy its connection string, and put the database password from step 1 in place of `[YOUR-PASSWORD]`.
 5. On GitHub: the Ironlog repository > Settings > Secrets and variables > Actions > New repository secret, three times: `SUPA_TEST_URL` (step 3's URL), `SUPA_TEST_ANON_KEY` (step 3's key) and `SUPA_TEST_DB_URL` (step 4's string).
 
