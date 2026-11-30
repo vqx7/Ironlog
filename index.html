@@ -2674,13 +2674,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function EXIn(M3, id) {
     const e5 = exStoredIn(M3, id);
-    if (!onMachines(e5)) return e5;
+    if (!e5.machineU && !e5.machineKind || !onMachines(e5)) return e5;
     const k02 = machineInUseIn(M3, id);
     const key = k02 === NEW_MACHINE ? newKeyIn(M3) : k02;
     if (!key) return e5;
     let out = e5;
-    const u4 = machineUnitIn(M3, id, key);
-    if (u4 && u4 !== e5.unit) out = { ...out, unit: u4 };
+    if (e5.machineU) {
+      const u4 = machineUnitIn(M3, id, key);
+      if (u4 && u4 !== e5.unit) out = { ...out, unit: u4 };
+    }
     const kind = e5.machineKind ? e5.machineKind[key] : void 0;
     if (kind && kindable(e5) && kind !== kindOf(e5)) out = { ...out, ...kindFields(e5, kind) };
     return out;

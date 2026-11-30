@@ -531,8 +531,9 @@ function newKeyIn(M: Model): string | null {
   return d ? d.editingId || d.id || null : null;
 }
 
-/* A machine's weights are in the unit picked for the lift while it was on it (Exercise.machineU), else in the unit its
-   last session's heaviest working set was entered in (G-22, L4-5): a machine's kg or lb is the machine's own. */
+/* On a lift with a unit picked on any of its machines, a machine's weights are in the unit picked for the lift while it
+   was on it (Exercise.machineU), else in the unit its last session's heaviest working set was entered in (G-22, L4-5): a
+   machine's kg or lb is the machine's own. */
 /** The unit machine `key` of lift `exId` has its weights in (above), or null where it has none picked and no sets. */
 function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
   const e = exStoredIn(M, exId);
@@ -550,20 +551,23 @@ function machineUnitIn(M: Model, exId: string, key: string): Unit | null {
 /* A lift as every rule and screen reads it: on a machine, cable or Smith lift with settings of its own machine by
    machine, the lift as the machine it is on now has them, read here rather than copied onto the lift, so whatever the
    path by which a machine comes into use (a pick, a workout begun, a lift added, an edit, a date moved, Undo, another
-   phone), every reader sees the same machine and the same settings. Its weights' unit is the machine's (machineUnitIn),
-   else the lift's own; how it is loaded, a stack or plates, is the machine's where one was picked for it
-   (Exercise.machineKind), else the lift's own. The record itself, as Edit exercise and the saved log hold it, is
-   exStoredIn's. */
+   phone), every reader sees the same machine and the same settings. Its weights' unit is the machine's (machineUnitIn)
+   on a lift with a unit picked on any machine; a lift with none follows its own unit, the app's, on every machine, as
+   a free weight does when the app's unit changes. How it is loaded, a stack or plates, is the machine's where one was
+   picked for it (Exercise.machineKind), else the lift's own. The record itself, as Edit exercise and the saved log hold
+   it, is exStoredIn's. */
 /** A lift by id, as on the machine it is on now (above). */
 export function EXIn(M: Model, id: string): ExerciseLike {
   const e = exStoredIn(M, id);
-  if (!onMachines(e)) return e;
+  if ((!e.machineU && !e.machineKind) || !onMachines(e)) return e;
   const k0 = machineInUseIn(M, id);
   const key = k0 === NEW_MACHINE ? newKeyIn(M) : k0;
   if (!key) return e;
   let out: ExerciseLike = e;
-  const u = machineUnitIn(M, id, key);
-  if (u && u !== e.unit) out = { ...out, unit: u };
+  if (e.machineU) {
+    const u = machineUnitIn(M, id, key);
+    if (u && u !== e.unit) out = { ...out, unit: u };
+  }
   const kind = e.machineKind ? e.machineKind[key] : undefined;
   if (kind && kindable(e) && kind !== kindOf(e)) out = { ...out, ...kindFields(e, kind) };
   return out;

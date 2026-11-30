@@ -2703,16 +2703,16 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.close();
     }
 
-    /* A machine's unit with none picked on it is the one its sessions were typed in, on every path (G-22, L4-5): with the
-       app switched to kg, the workout begun on Cybex and Cybex picked again both read lb, as its weights were typed
-       (REV42-11). */
+    /* A lift with no unit picked on any machine follows its own unit, the app's, on every machine, as a free weight does
+       when the app's unit changes (tests/lifter.js steady): with the app switched to kg, the workout begun on Cybex and
+       Cybex picked again read alike, in kg (REV42-11; r128 began in kg and brought lb on a pick). */
     {
       const P = await open(); const X = sw(P);
       const card = () => P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return { u: b ? b.innerText.trim() : null, grey: [...document.querySelectorAll('#blk-0 input[data-f="w"]')].map(i => i.value || i.placeholder), on: window.__ironlog.draftMachine('machPress') }; });
       await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.unit = 'kg'; }); L.invalidate(); L.render(); }); await wait(150);
       await start(P); const a = await card();
       await X.sheet(); await X.pick('b1'); await X.sheet(); await X.pick('0'); const b = await card();
-      ok(a.on === '0' && a.u === 'lb' && a.grey[0] === '210' && b.u === 'lb' && b.grey[0] === '210', 'L-46: the app in kg, a machine with no unit picked reads the unit its sessions were typed in: the workout begun on Cybex, and Cybex picked again, ask 210 lb (REV42-11)', { a, b });
+      ok(a.on === '0' && a.u === 'kg' && b.u === 'kg' && JSON.stringify(a.grey) === JSON.stringify(b.grey), 'L-46: the app in kg, a lift with no unit picked on any machine reads kg on Cybex as the workout begins and when Cybex is picked again, asking the same (REV42-11)', { a, b });
       await P.close();
     }
 

@@ -62,7 +62,7 @@ const kg = (ex: Pick<Exercise, 'unit'> | null | undefined, n: number): number =>
 
 /* A machine picked for a lift in a session (390 C): every block of it is on that machine, read from that machine's
    sessions alone. In a workout its target is read again, the sets done kept (a target from another machine is no
-   target here), and a machine done on before brings its own kg or lb (as its weights were typed); New machine marks
+   target here), and a machine done on before brings its own kg or lb (model.ts EXIn); New machine marks
    the lift's session new (nw), so it starts there, under the name given it if any (V, 2026-11-15). In an edit from
    History the pick names this session's machine and nothing else, never the sessions after it or the lift's unit: a
    machine done on before by its key, a new one by the session's own; its mark, which later sessions may follow, and
