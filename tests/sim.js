@@ -167,6 +167,8 @@ function phoneOf(dir, o = {}) {
   /** Freezes the tab, as iOS does in the background: its timers, its requests and its locks wait until thawed. */
   P.freeze = () => { if (!P.frozen) P.frozen = new Promise(r => { P.thawIt = r; }); return P; };
   P.thaw = () => { const t = P.thawIt; P.frozen = null; P.thawIt = null; if (t) t(); setImmediate(() => P.hear()); return P; };
+  /** The signal comes back, met as account.ts's 'online' listener meets it (not in this bundle): a sync that says it is offline goes now, with a pull (`resume`). */
+  P.online = async () => { P.off = false; if (E.cloud.on && E.cloud.status === 'offline') { E.cloud.retry = 0; await E.cq(E.cloudPull); } await P.settle(); };
   /** The app's start: the log read from storage (a new log when there is none), then the sync's notes. */
   P.start = seed => {
     if (seed && !ls.has(E.KEY)) { const s = E.normalize(null); seed(s); ls.set(E.KEY, JSON.stringify(E.normalize(s))); }

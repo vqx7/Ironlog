@@ -12142,16 +12142,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function docsDecideNow() {
     const R2 = cloud.db && cloud.db.rows;
     if (!R2) return false;
-    try {
-      const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
-      const L2 = p3 ? layoutOf(p3["layout"]) : null;
-      if (!L2) return false;
-      heed(L2);
-      return L2.decides === "docs" && !blocked;
-    } catch (e5) {
-      log("rows-gate", e5);
-      return false;
-    }
+    const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
+    const L2 = p3 ? layoutOf(p3["layout"]) : null;
+    if (!L2) return null;
+    heed(L2);
+    return L2.decides === "docs" && !blocked;
   }
   function rowsBlocked() {
     keptRead();
@@ -14766,7 +14761,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const S4 = ctx2;
     const acct2 = cloud.uid;
     if (!C2 || !S4 || !acct2 || !nowFor(acct2, C2.ep()).crossed) return;
-    if (!await docsDecideNow() || cloud.uid !== acct2) return;
+    let docs;
+    try {
+      docs = await docsDecideNow();
+    } catch (e5) {
+      log("rows-gate", e5);
+      S4.fail(e5);
+      return;
+    }
+    if (docs === null) {
+      const e5 = new Error("rows-layout: the account holds no layout this build reads");
+      log("rows-gate", e5);
+      S4.fail(e5);
+      return;
+    }
+    if (!docs || cloud.uid !== acct2) return;
     const { N: N2 } = notesFor(acct2, C2.ep());
     const W2 = nowFor(acct2, C2.ep());
     if (!W2.crossed) return;

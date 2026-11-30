@@ -1056,40 +1056,117 @@ const EDGE = {
   /* A tab crosses back only on the account's own word, asked as it crosses, never on a reading of the layout it holds,
      which can be older than the account's: its read answered just before another phone switches the account and
      taken in just after (that phone's crossing reaches this tab's phone through the other tab), or the layout kept on
-     the phone written for another account or left unreadable. The open workout keeps every set ticked, it is never
-     saved to History while open, and nothing is said of it. */
+     the phone, met as the app opens, written for another account or left unreadable, with a set ticked and not yet
+     sent when the app was closed. The open workout keeps every set ticked, it is never saved to History while open,
+     and nothing is said of it. */
   async 'a tab never crosses back on a reading of the layout older than the account\'s'(dir, R) {
     const out = [];
     const layoutKey = P => P.E.KEY + '.rows.layout';
-    const ways = {
-      'a read answered before the switch, taken in after': {
-        o: { switchable: true },
-        before: async r => {
-          const [A, B, C] = r.phones;
-          let inside = null;
-          A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after') { A.hook = null; inside = await C.E.switchNow(); await C.tick(); await B.sync(); } };
-          await r.run(S6(0, 'sync'));
-          return inside === true ? [] : ['the account did not switch inside A\'s read'];
-        },
-        after: async () => []
-      },
-      'the kept layout another account\'s': { o: { switched: true }, before: async () => [], after: async r => { const A = r.phones[0]; A.ls.set(layoutKey(A), JSON.stringify({ acct: 'v', decides: 'docs', level: 1 })); return []; } },
-      'the kept layout unreadable': { o: { switched: true }, before: async () => [], after: async r => { const A = r.phones[0]; A.ls.set(layoutKey(A), '{"acct":'); return []; } }
-    };
-    for (const [way, w] of Object.entries(ways)) {
-      const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, ...w.o, script: [S6(0, 'check')] });
-      const got = [...(await w.before(r))];
-      for (const x of [S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 })]) await r.run(x);
-      got.push(...(await w.after(r)));
-      for (const x of [S6(0, 'tick', { i: 2 }), S6(0, 'sync'), S6(0, 'check')]) await r.run(x);
-      got.push(...said(r), ...toldOf(r, /workout/i));
+    const openWith = (r, want) => {
+      const got = [...said(r), ...toldOf(r, /workout/i)];
       for (const P of r.phones) {
         const d = P.state().draft;
         const reps = d && d.id === 'k2' ? d.ex[0].sets.filter(x => x.done).map(x => x.r) : null;
-        if (JSON.stringify(reps) !== '[11,13]') got.push(`the workout open on ${P.name} holds ${JSON.stringify(reps)}, not [11,13]`);
+        if (JSON.stringify(reps) !== JSON.stringify(want)) got.push(`the workout open on ${P.name} holds ${JSON.stringify(reps)}, not ${JSON.stringify(want)}`);
         if (P.state().sessions.some(x => x.id === 'k2')) got.push(`a session k2 is in History on ${P.name}`);
       }
+      return got;
+    };
+    {
+      const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switchable: true, script: [S6(0, 'check')] });
+      const [A, B, C] = r.phones;
+      let inside = null;
+      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after') { A.hook = null; inside = await C.E.switchNow(); await C.tick(); await B.sync(); } };
+      await r.run(S6(0, 'sync'));
+      const got = inside === true ? [] : ['the account did not switch inside A\'s read'];
+      for (const x of [S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 }), S6(0, 'tick', { i: 2 }), S6(0, 'sync'), S6(0, 'check')]) await r.run(x);
+      got.push(...openWith(r, [11, 13]));
+      if (got.length) out.push('a read answered before the switch, taken in after: ' + got.slice(0, 3).join('; '));
+    }
+    for (const [way, text] of [['the app opened with the kept layout another account\'s', JSON.stringify({ acct: 'v', decides: 'docs', level: 1 })], ['the app opened with the kept layout unreadable', '{"acct":']]) {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 }), S6(0, 'check')] });
+      const A = r.phones[0];
+      A.ls.set(layoutKey(A), text);
+      A.off = true;
+      await r.run(S6(0, 'tick', { i: 2 }));
+      await r.run(S6(1, 'tick', { i: 1 }));
+      const A2 = phoneOf(dir, { name: 'A', clock: r.clock, seed: 101, storage: A.ls }).start();
+      A2.signIn(r.C);
+      r.phones[0] = A2;
+      await A2.pull();
+      await r.run(S6(0, 'check'));
+      const got = openWith(r, [11, 12, 13]);
       if (got.length) out.push(way + ': ' + got.slice(0, 3).join('; '));
+    }
+    return out;
+  },
+  /* A crossing back asks the account first (above). Where that ask gets no answer, or an answer with no layout this
+     build reads, the sync says so and tries again, as for any request that fails, and what the lifter typed is sent
+     once it can be, never left on the phone with nothing said: after another phone's Switch back, the ask lost once
+     with signal; two tabs, the other switching the account, this one with no signal until it comes back; and the
+     account's rows lost, where nothing is crossed and every log keeps what it holds. */
+  async 'a crossing back whose ask fails says so and tries again'(dir, R) {
+    const out = [];
+    const docNote = (r, id) => { const D = r.C.all('u'); for (const d of Object.values(D)) for (const x of (d && d.sessions) || []) if (x.id === id) return x.notes; return null; };
+    const rowNote = async (r, id) => { const x = (await r.C.rows()).find(y => y.kind === 'session' && y.id === id); return x ? JSON.parse(x.body).notes : null; };
+    const crossed = P => { try { return !!(JSON.parse(P.ls.get(P.E.KEY + '.rows.now') || 'null') || {}).crossed; } catch (e) { return 'unreadable'; } };
+    const noAnswer = () => Object.assign(new Error('offline'), { code: 'unavailable' });
+    {
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
+      const [A, B] = r.phones;
+      const got = [];
+      if ((await A.E.switchBack()) !== 'done') got.push('Switch back did not finish');
+      let heard = false, lost = false;
+      B.hook = async (kind, when) => {
+        if (heard && !lost && when === 'before') { lost = true; throw noAnswer(); }
+        if (kind === 'rows-pull' && when === 'after') heard = true;
+      };
+      await r.run(S6(1, 'note', { id: 's1', v: 'typed on B' }));
+      if (!lost) got.push('no request of B went unanswered');
+      if (B.E.cloud.status !== 'offline') got.push(`B says "${B.E.cloud.status}" once its ask got no answer`);
+      for (let i = 0; i < 10; i++) { r.clock.t += 61000; await B.tick(); }
+      B.hook = null;
+      if (docNote(r, 's1') !== 'typed on B') got.push(`ten minutes on, the account's documents hold s1's note ${JSON.stringify(docNote(r, 's1'))}`);
+      if (crossed(B) !== false) got.push('B has not crossed back');
+      await r.run(S6(0, 'check'));
+      got.push(...said(r));
+      if (got.length) out.push('after a Switch back, the ask lost once: ' + got.slice(0, 3).join('; '));
+    }
+    {
+      const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switchable: true, script: [S6(0, 'check')] });
+      const [A, B] = r.phones;
+      const got = [];
+      if (!(await B.E.switchNow())) got.push('the account did not switch');
+      await B.tick();
+      A.off = true; B.off = true;
+      await r.run(S6(0, 'note', { id: 's1', v: 'typed in tab A, no signal' }));
+      if (A.E.cloud.status !== 'offline') got.push(`tab A says "${A.E.cloud.status}" with no signal`);
+      B.off = false;
+      await A.online();
+      for (let i = 0; i < 3; i++) { r.clock.t += 61000; await A.tick(); }
+      if ((await rowNote(r, 's1')) !== 'typed in tab A, no signal') got.push(`with the signal back, the account's row of s1 holds note ${JSON.stringify(await rowNote(r, 's1'))}`);
+      await r.run(S6(0, 'check'));
+      got.push(...said(r));
+      if (got.length) out.push('two tabs, no signal: ' + got.slice(0, 3).join('; '));
+    }
+    {
+      const name = acct();
+      const r = await history({ dirs: [dir, dir], rows: R, name, strict: true, switched: true, script: [S6(1, 'note', { id: 's1', v: 'typed before the loss' }), S6(0, 'check')] });
+      const [A, B] = r.phones;
+      const got = [];
+      await R.admin(`delete from public.records where user_id = $1`, [R.uuidOf(name)]);
+      r.versions.clear();
+      await r.run(S6(1, 'note', { id: 's2', v: 'typed after the loss' }));
+      for (let i = 0; i < 10; i++) { r.clock.t += 61000; await B.tick(); }
+      await A.sync();
+      for (const P of r.phones) {
+        if (P.E.cloud.status !== 'offline') got.push(`${P.name} says "${P.E.cloud.status}" with the account's rows gone`);
+        const n1 = (P.state().sessions.find(x => x.id === 's1') || {}).notes;
+        if (n1 !== 'typed before the loss') got.push(`${P.name}'s s1 holds note ${JSON.stringify(n1)}`);
+      }
+      const n2 = (B.state().sessions.find(x => x.id === 's2') || {}).notes;
+      if (n2 !== 'typed after the loss') got.push(`B's s2 holds note ${JSON.stringify(n2)}`);
+      if (got.length) out.push('the account\'s rows lost: ' + got.slice(0, 3).join('; '));
     }
     return out;
   },
@@ -1772,7 +1849,9 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a copy the account holds as this phone does weighed by its time here', `    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));`, `    restoresKept(parts, () => undefined);`, ['a deletion half landed stands against a copy changed and changed back unseen']],
       ['a put-back read from the Recently deleted agreed alone', `      return ids.has(id) && there.has(id);`, `      return ids.has(id);`, ['a record deleted for good never comes back from a phone whose deletion met an edit']],
       ['two tabs\' copies of a session with no row ids joined set by set', `    if (!o.ex.every(e => e.sets.every(x => typeof x.rid === 'string'))) continue;\n`, ``, ['two tabs editing a session from before row ids never hold its sets twice']],
-      ['a crossing back made on the reading this tab holds, not on the account\'s word asked then', `  if (!(await docsDecideNow()) || cloud.uid !== acct) return;\n`, ``, ['a tab that has not heard the switch never crosses back', 'a tab never crosses back on a reading of the layout older than the account\'s']],
+      ['a crossing back made on the reading this tab holds, not on the account\'s word asked then', `    docs = await docsDecideNow();\n`, `    docs = true;\n`, ['a tab that has not heard the switch never crosses back', 'a tab never crosses back on a reading of the layout older than the account\'s']],
+      ['a crossing back whose ask gets no answer leaves the sync as it was', `    log('rows-gate', e);\n    S.fail(e);\n    return;\n  }\n  /* An answer`, `    log('rows-gate', e);\n    return;\n  }\n  /* An answer`, ['a crossing back whose ask fails says so and tries again']],
+      ['a crossing back whose answer holds no layout stops with nothing said', `  if (docs === null) {\n`, `  if (docs === undefined) {\n`, ['a crossing back whose ask fails says so and tries again']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],

@@ -1991,7 +1991,24 @@ async function crossBackNow(): Promise<void> {
      answer taken in after the switch it came before, or the layout kept on the phone, which another tab writes (for
      another account too) and which may not read. Crossing back on that would read the frozen documents over the
      rows. */
-  if (!(await docsDecideNow()) || cloud.uid !== acct) return;
+  let docs: boolean | null;
+  try {
+    docs = await docsDecideNow();
+  } catch (e) {
+    // No answer: the sync says so and tries again, as it does for any request that fails.
+    log('rows-gate', e);
+    S.fail(e);
+    return;
+  }
+  /* An answer with no layout this build can read leaves nothing to cross back to: the sync says it could not save and
+     tries again, rather than stopping with nothing said. */
+  if (docs === null) {
+    const e = new Error('rows-layout: the account holds no layout this build reads');
+    log('rows-gate', e);
+    S.fail(e);
+    return;
+  }
+  if (!docs || cloud.uid !== acct) return;
   const { N } = notesFor(acct, C.ep());
   const W = nowFor(acct, C.ep());
   if (!W.crossed) return;

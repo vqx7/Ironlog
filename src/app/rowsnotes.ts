@@ -750,21 +750,15 @@ async function gate(): Promise<boolean> {
   }
   return blocked;
 }
-/** Asks the account for its layout now and takes it in: whether it answers that its documents decide, at a level this build syncs. False where it says otherwise, holds no layout or gives no answer. */
-export async function docsDecideNow(): Promise<boolean> {
+/** Asks the account for its layout now and takes it in: true where it answers that its documents decide, at a level this build syncs, false where it says otherwise, null where its answer holds no layout this build can read. A request that gets no answer throws, for the caller to handle as its sync handles any failed request. */
+export async function docsDecideNow(): Promise<boolean | null> {
   const R = cloud.db && cloud.db.rows;
   if (!R) return false;
-  try {
-    const p = rec(await soon(R.pull(PAST_ALL, 1)));
-    const L = p ? layoutOf(p['layout']) : null;
-    if (!L) return false;
-    heed(L);
-    return L.decides === 'docs' && !blocked;
-  } catch (e) {
-    // No answer: nothing waits on it, and the next sync asks again.
-    log('rows-gate', e);
-    return false;
-  }
+  const p = rec(await soon(R.pull(PAST_ALL, 1)));
+  const L = p ? layoutOf(p['layout']) : null;
+  if (!L) return null;
+  heed(L);
+  return L.decides === 'docs' && !blocked;
 }
 /** Whether the account's layout asks for a build newer than this one, as last read: this visit, or by an earlier one (kept on the phone for the account). */
 export function rowsBlocked(): boolean {
