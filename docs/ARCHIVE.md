@@ -357,6 +357,35 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r129 (2026-11-29, version 2.80; a machine is a stack or plates, tracker rows NEW-255 to NEW-257)
+
+V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack
+column, typed as the plates' total with "35 pounds each side" in its setup. V asked for an easy switch between a stack
+machine and a plate machine for the same lift, then for it done properly the first time.
+
+- **The cause:** how a machine is loaded was two settings of the exercise (`load`, "Weight is entered as", and `plates`,
+  "Plate helper"), in Edit exercise only, with six library machines defaulting to plates (`PLATE_SIDE_IDS`) and every
+  other machine to a stack; since 2.67 a machine lift is read machine by machine, and its unit and setup moved to the
+  machine, but this stayed on the exercise.
+- **The setting:** `Exercise.machineKind` (types.ts), a stack or plates by machine key, absent until picked; cleaned by
+  `machineKinds` and placed last in `cleanExercise`, joined machine by machine (`MACHINE_FIELDS`, `joinExercises`).
+  `kindable`, `kindOf` and `kindFields` (gym.ts) are the pure rule: a machine or cable lift whose number is a stack's
+  setting or a total; Stack is `load` stack with `plates` none, Plates `load` total with `plates` side, each left unset
+  where the equipment gives it.
+- **Where it changes:** the lift's sheet (`unitSheet`, sheetslift.ts) has Loaded with, Stack or Plates, in a workout;
+  `liftKind` (actslift.ts) sets the lift and the machine's kind in one Undo step, the first pick keeping every other
+  machine as it was; `pickMachine` brings a machine's kind back, and a machine added takes the lift's kind once the lift
+  has kinds; `kindsInUse` (worksets.ts) brings it back as the machine comes into use without a pick (a workout begun,
+  `begin` in actsstart.ts; one set aside brought back, park.ts through `fx.kindsInUse`), as the app's own change;
+  `exSave` (actspick.ts) drops the kinds when Edit exercise changes how the lift is loaded, which then holds on every
+  machine. The sheet says "Total of the plates on it." on a machine or cable lift typed as a total (`loadLong`), and
+  the badge's label names the kind.
+- **What does not change:** the number is what is on the machine either way, so no set, weight lifted, PR or reading
+  moves; what follows the kind is the step (a stack's 10 lb or 5 kg, or Your gym's stack step; plates two of Your gym's
+  smallest plates, else 5 lb or 2.5 kg) and, on Stats, a compound lift's estimate as a load.
+- **Tests:** tests/session.js L-48, tests/personas.js 22, tests/migration.js (a save of 2.79 and back), L-38's sheet
+  words; each rule broken once in a copy of the page fails L-48.
+
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)
 
 - **The fold's glide (NEW-63):** `autoFold` (worksets.ts) hands the next exercise to `foldGlide`, which holds the space the fold took away as a margin above it and gives it back over `FOLD_MS.glide` while the page scrolls, ending where `scrollIntoView` put it (the exercise's scroll margin and the page's scroll padding); a touch or a wheel stops it, reduced motion goes straight there, a focused field in it keeps it still. Until r71 the anchoring `scrollBy` stopped at the top when the fold took away more than the page was scrolled, so the screen showed the session's title and glided back down (r60 and later).

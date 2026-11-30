@@ -39,6 +39,9 @@ export type Unit = 'kg' | 'lb';
 /** How the load number on an exercise reads (loadMode). */
 export type LoadMode = 'each' | 'total' | 'side' | 'stack' | 'bw';
 
+/** How a machine or cable is loaded: a stack set by a pin, or plates put on it (Exercise.machineKind). */
+export type MachineKind = 'stack' | 'plates';
+
 /** An exercise as the log keeps it: the library's built-ins and the lifter's own.
     Optional fields are absent unless set (normalize), so records keep their hash. */
 export interface Exercise {
@@ -82,6 +85,10 @@ export interface Exercise {
   /** How each of the lift's machines is set (seat 4, wide handle), by the machine's key, as the lifter typed it; absent
       until one is typed. Last, where a build before it keeps the fields it does not know. */
   machineSet?: Record<string, string> | undefined;
+  /** Whether each of the lift's machines is loaded with a stack or plates, by the machine's key, as the lifter picked it
+      while the lift was on that machine (the unit sheet); absent until one is picked. Last, where a build before it keeps
+      the fields it does not know. */
+  machineKind?: Record<string, MachineKind> | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */

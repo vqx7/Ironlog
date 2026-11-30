@@ -2,7 +2,7 @@
    stack step, and how a saved gym is cleaned; and how plates load on an
    exercise, and the steps the engine reads from them. */
 
-import type { DbRack, Exercise, Gym, Plan } from './types';
+import type { DbRack, Exercise, Gym, MachineKind, Plan } from './types';
 import type { ExerciseLike, Model } from './model';
 import { isNum, r3, EPS_SAME } from './util';
 import { LB, STEP_LB, stepReadIn, unitStepIn, BAR, TYPED_STEP, loadReadAs, loadReadIn, planStepUnit } from './units';
@@ -211,6 +211,35 @@ export function platesMode(ex: Pick<Exercise, 'id' | 'bw' | 'equip' | 'plates'>)
   if (ex.equip === 'landmine') return 'sleeve';
   if (PLATE_SIDE_IDS.includes(ex.id)) return 'side';
   return 'none';
+}
+
+/* A machine or cable is loaded with a stack set by a pin or with plates put on it, and a lift done on several machines
+   can meet both. Either way the number typed is what is on the machine, the stack's setting or the plates' total, so
+   no number logged changes meaning when a machine is said to be the other kind; what follows the kind is how the lift
+   steps and the loads it is given. Stack reads as the library's pin machines do, plates as its Leg Press does. */
+/** Whether a lift's machines are each a stack or plates: a machine or cable lift whose number is a stack's setting or the total on it, not bodyweight, assisted or timed. */
+export function kindable(ex: Pick<Exercise, 'id' | 'bw' | 'load' | 'equip' | 'assist' | 'timed'>): boolean {
+  if ((ex.equip !== 'machine' && ex.equip !== 'cable') || ex.bw || ex.assist || ex.timed) return false;
+  const m = loadMode(ex);
+  return m === 'stack' || m === 'total';
+}
+
+/** How a lift's machine is loaded as the lift reads now: a stack where its number is a stack's setting, else plates. */
+export function kindOf(ex: Pick<Exercise, 'id' | 'bw' | 'load' | 'equip'>): MachineKind {
+  return loadMode(ex) === 'stack' ? 'stack' : 'plates';
+}
+
+/** The lift's load and plate settings that read it as `kind`, each left unset where the lift's equipment gives it already, so a lift set back to its own kind holds what it held before it was set. */
+export function kindFields(
+  ex: Pick<Exercise, 'id' | 'bw' | 'equip'>,
+  kind: MachineKind
+): { load: 'stack' | 'total' | undefined; plates: 'side' | 'none' | null } {
+  const load = kind === 'stack' ? 'stack' : 'total';
+  const plates = kind === 'stack' ? 'none' : 'side';
+  return {
+    load: loadMode({ ...ex, load: undefined }) === load ? undefined : load,
+    plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
+  };
 }
 
 /* ---------- the steps the engine reads from Your gym ---------- */

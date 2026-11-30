@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.11.28-r128">
+<meta name="app-build" content="2026.11.29-r129">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2318,8 +2318,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.79";
-  var APP_VERSION = "2026.11.28-r128";
+  var DISPLAY_VERSION = "2.80";
+  var APP_VERSION = "2026.11.29-r129";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -4261,6 +4261,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (PLATE_SIDE_IDS.includes(ex.id)) return "side";
     return "none";
   }
+  function kindable(ex) {
+    if (ex.equip !== "machine" && ex.equip !== "cable" || ex.bw || ex.assist || ex.timed) return false;
+    const m3 = loadMode(ex);
+    return m3 === "stack" || m3 === "total";
+  }
+  function kindOf(ex) {
+    return loadMode(ex) === "stack" ? "stack" : "plates";
+  }
+  function kindFields(ex, kind) {
+    const load2 = kind === "stack" ? "stack" : "total";
+    const plates = kind === "stack" ? "none" : "side";
+    return {
+      load: loadMode({ ...ex, load: void 0 }) === load2 ? void 0 : load2,
+      plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
+    };
+  }
   function gymRackIn(M3, ex, plan) {
     M3 = liftModelIn(M3, ex);
     const g2 = gymOfIn(M3);
@@ -5153,13 +5169,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       // The lifter's pick of the equipment a refiled lift had (LIB_EQUIP_BEFORE), last, where an older build keeps it.
       equipOwn: e5.equipOwn === true ? true : void 0,
       // How each machine is set, as typed: absent until one is, last, where an older build keeps it.
-      machineSet: machineTexts(e5.machineSet, LIMITS.machineSet)
+      machineSet: machineTexts(e5.machineSet, LIMITS.machineSet),
+      // Whether each machine is a stack or plates, as picked while the lift was on it: absent until one is, last.
+      machineKind: machineKinds(e5.machineKind)
     });
   }
   var CUSTOM_MADE_WITH = /* @__PURE__ */ new Set(["name", "primary", "equip"]);
   var UNIT_OF = { inc: "incU", maxLoad: "maxLoadU", barKg: "barU", goal: "goalU" };
   var UNIT_FIELDS = new Set(Object.values(UNIT_OF));
-  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet"]);
+  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet", "machineKind"]);
   function joinExercises(base, other) {
     const lib = new Map(libExercises().map((e5) => [e5.id, e5]));
     const theirs = new Map(other.map((e5) => [e5.id, e5]));
@@ -5180,7 +5198,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           if (u4) joined2[u4] = oR[u4];
         }
       }
-      for (const f3 of ["machines", "machineU", "machineSet"]) {
+      for (const f3 of ["machines", "machineU", "machineSet", "machineKind"]) {
         const theirs2 = o3[f3];
         if (!theirs2) continue;
         const mine = { ...b2[f3] || {} };
@@ -5217,6 +5235,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const [k2, x2] of Object.entries(r4)) {
       if (n3 >= LIMITS.machineNames) break;
       if (!MACHINE_KEY.test(k2) || x2 !== "kg" && x2 !== "lb") continue;
+      out[k2] = x2;
+      n3++;
+    }
+    return n3 ? out : void 0;
+  }
+  function machineKinds(v3) {
+    const r4 = rec(v3);
+    if (!r4 || Array.isArray(v3)) return void 0;
+    const out = {};
+    let n3 = 0;
+    for (const [k2, x2] of Object.entries(r4)) {
+      if (n3 >= LIMITS.machineNames) break;
+      if (!MACHINE_KEY.test(k2) || x2 !== "stack" && x2 !== "plates") continue;
       out[k2] = x2;
       n3++;
     }
@@ -7124,20 +7155,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const src = k2 && c4.cls[k2].recent >= CAL_MIN ? c4.cls[k2] : c4;
     return src.recent >= CAL_MIN && src.bias ? Math.min(EFFORT_TOP, Math.max(0, v3 + src.bias)) : v3;
   }
-  var kindOf = (ex) => ex ? isCompound(ex) ? "c" : "i" : null;
+  var kindOf2 = (ex) => ex ? isCompound(ex) ? "c" : "i" : null;
   function rirEffIn(M3, s3, ex, at2) {
     const m3 = M3.s.settings.rirMode;
     if (m3 === "off") return null;
     const v3 = typedRir(s3);
     if (v3 == null) return null;
-    return s3.cal || m3 !== "cal" || v3 > E1_MAX_RIR ? v3 : correctedOf(M3, v3, kindOf(ex), viewOf(M3, at2));
+    return s3.cal || m3 !== "cal" || v3 > E1_MAX_RIR ? v3 : correctedOf(M3, v3, kindOf2(ex), viewOf(M3, at2));
   }
   function usualFrom(M3, ex, v3) {
     const saved = effortsIn(M3).rated.get(ex.id) || [];
     const got = before(saved, v3.own && v3.own.rated.get(ex.id) || [], v3);
     if (got.length < RIR_USUAL_MIN) return null;
     if (M3.s.settings.rirMode !== "cal") return median(got.map((p3) => p3.rir));
-    const k2 = kindOf(ex);
+    const k2 = kindOf2(ex);
     return median(got.map((p3) => correctedOf(M3, p3.rir, k2, v3)));
   }
   function firstOf(M3, ex, v3) {
@@ -17175,7 +17206,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   function loadLong(ex) {
     if (ex.assist) return "Assistance on the machine.";
-    return LOAD_LONG[loadMode(ex)] || (ex.equip === "barbell" ? "Total weight, bar included." : ex.equip === "dumbbell" ? "Weight of the dumbbell." : "Total weight.");
+    return LOAD_LONG[loadMode(ex)] || (ex.equip === "barbell" ? "Total weight, bar included." : ex.equip === "dumbbell" ? "Weight of the dumbbell." : ex.equip === "machine" || ex.equip === "cable" ? "Total of the plates on it." : "Total weight.");
   }
   function loadColWord(ex) {
     if (ex.assist) return "Assist";
@@ -18848,7 +18879,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     sheets = t4;
     afterSheet = after2;
   }
-  function kindOf2(t4, m3) {
+  function kindOf3(t4, m3) {
     const k2 = m3.kind;
     return t4[k2];
   }
@@ -18869,7 +18900,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       el.hidden = true;
       return;
     }
-    const h3 = sheets ? kindOf2(sheets, m3).draw(m3) : null;
+    const h3 = sheets ? kindOf3(sheets, m3).draw(m3) : null;
     if (h3 === null) {
       ui.modal = null;
       el.hidden = true;
@@ -18964,7 +18995,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     document.body.classList.remove("modal-open");
     lastDrawn = null;
     if (was && sheets) {
-      const k2 = kindOf2(sheets, was);
+      const k2 = kindOf3(sheets, was);
       if (k2.closed) k2.closed(was);
     }
     if (drawnBeforeToday()) rerenderKeepScroll();
@@ -20253,6 +20284,7 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       throw e5;
     }
     ui.away = d3.id;
+    fx.kindsInUse();
     return true;
   }
   function parkSettle() {
@@ -21558,6 +21590,32 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       if (b2.sets.some((x2) => x2.done)) blockWords(b2);
       else refreshBlock(b2);
     }
+  }
+  function putKind(e5, kind) {
+    const f3 = kindFields(e5, kind);
+    if (f3.load) e5.load = f3.load;
+    else delete e5.load;
+    e5.plates = f3.plates;
+  }
+  function kindsInUse() {
+    const d3 = state.draft;
+    if (!d3 || d3.editingId || d3.past) return;
+    const due = [];
+    for (const id of new Set(d3.ex.map((b2) => b2.exId))) {
+      const e5 = state.exercises.find((x2) => x2.id === id);
+      if (!e5 || !e5.machineKind || !kindable(e5)) continue;
+      const k2 = draftMachine(id);
+      const want = k2 && k2 !== NEW_MACHINE ? e5.machineKind[k2] : void 0;
+      if (want && want !== kindOf(e5)) due.push([e5, want]);
+    }
+    if (!due.length) return;
+    act(
+      () => {
+        for (const [e5, want] of due) putKind(e5, want);
+        for (const b2 of d3.ex) if (due.some(([e5]) => e5.id === b2.exId) && !b2.sets.some((x2) => x2.done)) refreshBlock(b2);
+      },
+      { app: true }
+    );
   }
   function refreshEx(exId) {
     const d3 = state.draft;
@@ -27235,7 +27293,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     const work = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
     const canFill = !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && !s3.warm && !s3.drop && s3.r == null && lastRFor(b2, i5) != null);
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`} · ${p3.rest}s${b2.inj ? b` · <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}${machineTag(d3, b2.exId)}</p></div>
-      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${!d3.editingId && kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}<span class="tp muted u-dblock">${lastHead(b2, dupB)}</span>${bl ? b`<span class="tp muted u-dblock">${bl}</span>` : ""}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration set</button> <button class="linkbtn tall" data-act="calSnooze">Not now</button></p>` : ""}
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
@@ -31122,6 +31180,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         return;
       }
       const saved = savedExercise(e5);
+      if (old && saved.machineKind && (!kindable(saved) || loadMode(old) !== loadMode(saved) || platesMode(old) !== platesMode(saved)))
+        delete saved.machineKind;
       act(() => {
         if (m3.isNew) state.exercises.push(saved);
         else {
@@ -31175,6 +31235,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       },
       { inProgress: true }
     );
+    if (live2) kindsInUse();
     pageTo(0);
     render();
     if (live2) wakeOn();
@@ -31741,9 +31802,13 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (ed && k2 === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
     const u4 = was && !ed ? was.mu : null;
     const key = k2 === NEW_MACHINE ? newMachineKey() : k2;
+    const kind = was && !ed && e5.machineKind && kindable(e5) ? e5.machineKind[k2] : void 0;
+    const keepKind = !ed && k2 === NEW_MACHINE && !!key && !!e5.machineKind && kindable(e5);
     act(
       () => {
         if (u4) e5.unit = u4;
+        if (kind && kind !== kindOf(e5)) putKind(e5, kind);
+        if (keepKind && key) e5.machineKind = { ...e5.machineKind, [key]: kindOf(e5) };
         for (const b2 of d3.ex)
           if (b2.exId === b0.exId) {
             if (ed) pickName(b2, k2 === NEW_MACHINE ? ed : k2);
@@ -31918,6 +31983,42 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       );
       rerenderKeepScroll();
       toast(`${e5.name} in ${to}`, true);
+    },
+    /* A machine or cable lift's machine said to be a stack or plates, in the lift's sheet: the lift reads as that
+       kind from then on, and the kind is that machine's, so picking it again brings it (pickMachine), as its unit. The
+       first kind picked for a lift keeps every other machine it was done on as it was. The number typed means what is on
+       the machine either way, so no set logged changes; a card not started reads its target again in the new steps, one
+       with a set done keeps what it started with. A workout only: an edit of a saved session reads the lift as it is. */
+    liftKind(t4) {
+      const d3 = state.draft;
+      const b2 = d3 && d3.ex[Number(t4.dataset.b)];
+      const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
+      if (ui.modal && ui.modal.kind === "unit") closeModal();
+      if (!d3 || d3.editingId || !b2 || !e5 || !kindable(e5)) return;
+      const to = t4.dataset.v === "plates" ? "plates" : "stack";
+      const was = kindOf(e5);
+      if (to === was) return;
+      const on = draftMachine(b2.exId);
+      const key = on === NEW_MACHINE ? newMachineKey() : on;
+      act(
+        () => {
+          putKind(e5, to);
+          if (key) {
+            const next2 = { ...e5.machineKind || {} };
+            for (const m3 of liftMachines(b2.exId)) if (!(m3.key in next2)) next2[m3.key] = was;
+            next2[key] = to;
+            e5.machineKind = next2;
+          }
+          for (const x2 of d3.ex)
+            if (x2.exId === b2.exId) {
+              if (!x2.sets.some((s3) => s3.done)) refreshBlock(x2);
+              else blockWords(x2);
+            }
+        },
+        { undo: true }
+      );
+      rerenderKeepScroll();
+      toast(`${e5.name} on ${to === "plates" ? "plates" : "a stack"}`, true);
     },
     bCal(t4) {
       const bi = Number(t4.dataset.b);
@@ -34064,7 +34165,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Back after more than ${BACK_DAYS / WEEK_DAYS} weeks off a lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve (rule of thumb). The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first session back is the lift's new start: its trend and stall test start again from it, never drawn across the break. Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load (rule of thumb). Back at it in fewer than your planned sets, the next session asks every set at it, for the fewest reps you did there. Then the usual rules. A Lighter day or a deload as the first session back sets no target, so the session after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back after more than ${awayWords(LONG_BREAK_DAYS)} off a lift</b>, it starts fresh, as a lift never done: pick a load for your first session back and the next is worked out from it, so nothing from before the break is asked of you (rule of thumb: after that long, the strength left varies too much to guess). Your records stay. All-time bests keeps the best you ever did and, beside it, your best since you came back; a set is a PR only when it beats every set you ever did, and the recap says when you beat your best since you came back.</p>
    <p><b>Your gym</b> (Settings): the dumbbells, kettlebells, plates, and stack steps you have. Suggestions stay on them, and a weight you type for a dumbbell counts as the nearest one.</p>
-   <p><b>Machine</b> (in a machine, cable or Smith machine lift's ⋯ menu during a session, or tap the machine's name on the card): the machines the lift was done on, by the names you give them, and Add a machine; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. The lift's note sheet asks for the same two above the day's note, and the card then says them under the lift ("Machine: Hammer Strength · Seat 4"). A machine with no name shows the weight last done on it. Each machine keeps its own targets, PRs, bests, trend, and kg or lb, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. A lift stays on the machine it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
+   <p><b>Machine</b> (in a machine, cable or Smith machine lift's ⋯ menu during a session, or tap the machine's name on the card): the machines the lift was done on, by the names you give them, and Add a machine; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. The lift's note sheet asks for the same two above the day's note, and the card then says them under the lift ("Machine: Hammer Strength · Seat 4"). A machine with no name shows the weight last done on it. Each machine keeps its own targets, PRs, bests, trend, and kg or lb, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. On a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine is loaded with a stack or plates; each machine keeps its own, and you type the total on it either way. A lift stays on the machine it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>New machine or gym</b> (in a free weight's ⋯ menu): the lift starts over from that session, as from a first one, so its loads there give no target, PR, or best. Earlier sessions stay in <b>History</b> and its chart. Tap it again before Finish to take it off. Use it only when the loads there don't compare: plates and dumbbells weigh the same at every gym.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
@@ -34292,11 +34393,30 @@ Or skip the sets left.${repeats}`,
     if (!b2) return null;
     const ex = EX(b2.exId);
     const u4 = liftU(ex);
+    const d3 = state.draft;
+    const kind = d3 && !d3.editingId && kindable(ex) ? kindOf(ex) : null;
+    const seg = (label, act2, list, on) => b`<div class="row spread u-mt10"><span>${label}</span><div class="seg" role="group" aria-label=${label}>${list.map(
+      ([k2, l4]) => b`<button class=${k2 === on ? "chip on" : "chip"} data-act=${act2} data-b=${m3.b} data-v=${k2} aria-pressed=${String(k2 === on)}>${l4}</button>`
+    )}</div></div>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p>${loadLong(ex)}</p>
-    <div class="row spread u-mt10"><span>Weights in</span><div class="seg" role="group" aria-label="Weights in">${["lb", "kg"].map(
-      (k2) => b`<button class=${k2 === u4 ? "chip on" : "chip"} data-act="liftUnit" data-b=${m3.b} data-v=${k2} aria-pressed=${String(k2 === u4)}>${k2}</button>`
-    )}</div></div></div>`;
+    ${seg(
+      "Weights in",
+      "liftUnit",
+      [
+        ["lb", "lb"],
+        ["kg", "kg"]
+      ],
+      u4
+    )}${kind ? seg(
+      "Loaded with",
+      "liftKind",
+      [
+        ["stack", "Stack"],
+        ["plates", "Plates"]
+      ],
+      kind
+    ) : ""}</div>`;
   }
   function machineSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -34393,7 +34513,7 @@ Or skip the sets left.${repeats}`,
         archived: e5.archived,
         assist: e5.assist || void 0
       });
-      return b`<label class="field">${labelTip("lt-ex-load", "Weight is entered as", "What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides." + (has ? " Changing it does not convert sets already logged." : ""))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e5.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.load === k2}>${l4}</option>`)}</select></label>`;
+      return b`<label class="field">${labelTip("lt-ex-load", "Weight is entered as", "What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides." + (has ? " Changing it does not convert sets already logged." : "") + (e5.machineKind ? " Set here, it holds on every machine of this lift." : ""))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e5.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.load === k2}>${l4}</option>`)}</select></label>`;
     };
     const save = m3.isNew && m3.back && m3.back.kind === "picker" ? SAVE_INTO[m3.back.mode || ""] || "Save exercise" : "Save exercise";
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.isNew ? "New exercise" : "Edit exercise"}</h3>${closeX()}</div><div class="stack">
@@ -34412,7 +34532,7 @@ Or skip the sets left.${repeats}`,
     <details class="more" ?open=${!m3.back || !!m3.moreOpen}><summary>More options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
     <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e5.rare}>Mark as less common</label>
     <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load step (${liftU(e5)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
-    <label class="field">${labelTip("lt-ex-plates", "Plate helper", "What to load, shown under the sets in a session")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
+    <label class="field">${labelTip("lt-ex-plates", "Plate helper", "How plates go on. With your plates in **Your gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for this lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
     <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest available (${liftU(e5)}${e5.bw ? ", added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
     <label class="field">Notes and cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e5.note || ""}</textarea></label></div></details>
@@ -35610,7 +35730,8 @@ Or skip the sets left.${repeats}`,
       obGate,
       ask,
       closeModal,
-      draftBack
+      draftBack,
+      kindsInUse
     });
     errlogStart();
     storageStart();

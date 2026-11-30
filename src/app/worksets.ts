@@ -8,6 +8,8 @@
 
 import { act } from './act';
 import { isCompound } from './library';
+import { kindFields, kindOf, kindable } from './gym';
+import { NEW_MACHINE } from './analytics';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords, MISSED_SAID } from './format';
 import { e1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
@@ -25,6 +27,7 @@ import {
   calStats,
   dayMinutes,
   daysOff,
+  draftMachine,
   EX,
   exName,
   fmtWOf,
@@ -53,7 +56,17 @@ import {
 import { sessionShown, state, ui } from './store';
 import { lastDup, effTarget, newRow, greyW, greyU, effW, effU, blockDone, madeLoad, setLoad } from './session';
 import type { BlkRef } from './session';
-import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
+import type {
+  DraftBlock,
+  DraftSet,
+  Exercise,
+  MachineKind,
+  Routine,
+  PlanItem,
+  NextSetsAdj,
+  Session,
+  Unit
+} from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
 import { fmtE, setShort, rirShow, wasE } from './display';
@@ -690,6 +703,41 @@ export function draftBack(): void {
     if (b.sets.some(x => x.done)) blockWords(b);
     else refreshBlock(b);
   }
+}
+
+/** Sets lift `e` to read as loaded with `kind` (gym.ts kindFields), inside a change. */
+export function putKind(e: Exercise, kind: MachineKind): void {
+  const f = kindFields(e, kind);
+  if (f.load) e.load = f.load;
+  else delete e.load;
+  e.plates = f.plates;
+}
+
+/* A machine coming into use brings the kind it was picked as (Exercise.machineKind), as a pick of it does: a workout
+   begun on the machine a lift was last done on, or one set aside brought back on the machine picked in it, reads the
+   lift as that machine is loaded, its cards not started reading their targets again. A lift on a machine with no kind
+   picked, or on one added in the workout, reads as it does. The app's own change, which moves no edit time: the kind
+   is the one the lifter picked on that machine. A past workout and an edit read the lift as it is. */
+/** Puts each lift of the workout in progress on the kind its machine in use was picked as, where it reads otherwise (above). */
+export function kindsInUse(): void {
+  const d = state.draft;
+  if (!d || d.editingId || d.past) return;
+  const due: [Exercise, MachineKind][] = [];
+  for (const id of new Set(d.ex.map(b => b.exId))) {
+    const e = state.exercises.find(x => x.id === id);
+    if (!e || !e.machineKind || !kindable(e)) continue;
+    const k = draftMachine(id);
+    const want = k && k !== NEW_MACHINE ? e.machineKind[k] : undefined;
+    if (want && want !== kindOf(e)) due.push([e, want]);
+  }
+  if (!due.length) return;
+  act(
+    () => {
+      for (const [e, want] of due) putKind(e, want);
+      for (const b of d.ex) if (due.some(([e]) => e.id === b.exId) && !b.sets.some(x => x.done)) refreshBlock(b);
+    },
+    { app: true }
+  );
 }
 
 /* A change to an exercise or its plan reaches the session in progress:

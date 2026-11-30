@@ -25,7 +25,7 @@ import { toast, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
 import type { Tap } from './workstate';
-import { draftEntered, keepLiftMachine, newBlock, rowBlank, shortPlan, takeBackMachine } from './worksets';
+import { draftEntered, keepLiftMachine, kindsInUse, newBlock, rowBlank, shortPlan, takeBackMachine } from './worksets';
 import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
@@ -57,6 +57,8 @@ function begin(d: DraftLike, live: boolean): void {
     },
     { inProgress: true }
   );
+  // The machines its lifts are on bring the kinds they were picked as.
+  if (live) kindsInUse();
   pageTo(0);
   render();
   if (live) wakeOn();

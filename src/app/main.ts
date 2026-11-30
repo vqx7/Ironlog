@@ -315,6 +315,7 @@ import {
   calDueIdx,
   draftBack,
   draftPlanMin,
+  kindsInUse,
   fillSets,
   greyR,
   lastNoteOf,
@@ -927,7 +928,8 @@ function start(): void {
     obGate,
     ask,
     closeModal,
-    draftBack
+    draftBack,
+    kindsInUse
   });
   // The app's error log listens from the first error recorded (errlog.ts).
   errlogStart();

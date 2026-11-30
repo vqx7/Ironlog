@@ -157,6 +157,8 @@ export function unpark(): boolean {
     throw e;
   }
   ui.away = d.id;
+  // The machines picked in it bring their kinds, as the workout reads the log again above.
+  fx.kindsInUse();
   return true;
 }
 

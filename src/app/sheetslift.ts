@@ -10,6 +10,7 @@ import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
 import { JOINTS, MUSCLES, onMachines, rackKind } from './library';
+import { kindOf, kindable } from './gym';
 import {
   draftMachine,
   EX,
@@ -116,21 +117,44 @@ export function maxSheet(m: { exId: string }): TemplateResult {
 }
 
 /* The exercise's badge opens this: what its load column holds, in a few words, and the unit its weights are marked in
-   (390's Release B). A unit picked is kept on the lift, the app's unit too (liftUnit). */
-/** What a session's exercise holds in its load column, and its weights' unit, lb or kg. */
+   (390's Release B). A unit picked is kept on the lift, the app's unit too (liftUnit). On a machine or cable lift in a
+   workout, whether the machine it is on is a stack or plates, kept for that machine (liftKind). */
+/** What a session's exercise holds in its load column, its weights' unit, lb or kg, and on a machine its stack or plates. */
 export function unitSheet(m: { b: number }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
   const ex = EX(b.exId);
   const u = liftU(ex);
+  const d = state.draft;
+  const kind = d && !d.editingId && kindable(ex) ? kindOf(ex) : null;
+  const seg = <V extends string>(label: string, act: string, list: readonly (readonly [V, string])[], on: V) =>
+    html`<div class="row spread u-mt10"><span>${label}</span><div class="seg" role="group" aria-label=${label}>${list.map(
+      ([k, l]) =>
+        html`<button class=${k === on ? 'chip on' : 'chip'} data-act=${act} data-b=${m.b} data-v=${k} aria-pressed=${String(k === on)}>${l}</button>`
+    )}</div></div>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p>${loadLong(ex)}</p>
-    <div class="row spread u-mt10"><span>Weights in</span><div class="seg" role="group" aria-label="Weights in">${(
-      ['lb', 'kg'] as const
-    ).map(
-      k =>
-        html`<button class=${k === u ? 'chip on' : 'chip'} data-act="liftUnit" data-b=${m.b} data-v=${k} aria-pressed=${String(k === u)}>${k}</button>`
-    )}</div></div></div>`;
+    ${seg(
+      'Weights in',
+      'liftUnit',
+      [
+        ['lb', 'lb'],
+        ['kg', 'kg']
+      ] as const,
+      u
+    )}${
+      kind
+        ? seg(
+            'Loaded with',
+            'liftKind',
+            [
+              ['stack', 'Stack'],
+              ['plates', 'Plates']
+            ] as const,
+            kind
+          )
+        : ''
+    }</div>`;
 }
 
 /* A machine lift's machines (390 C), by the names the lifter gives them (V, 2026-11-15): the ones it was done on, the

@@ -203,7 +203,9 @@ export function loadLong(ex: ExerciseLike): string {
       ? 'Total weight, bar included.'
       : ex.equip === 'dumbbell'
         ? 'Weight of the dumbbell.'
-        : 'Total weight.')
+        : ex.equip === 'machine' || ex.equip === 'cable'
+          ? 'Total of the plates on it.'
+          : 'Total weight.')
   );
 }
 

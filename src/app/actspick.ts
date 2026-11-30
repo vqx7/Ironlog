@@ -5,11 +5,11 @@
    (inProgress). */
 
 import { uid, numIn } from './util';
-import { BWF, LIB_EQUIP_BEFORE, MK, bwShare } from './library';
+import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, loadMode } from './library';
 import { dayLabel, fixSupersets, partOf, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
 import { joinRows, joinable } from './session';
-import { platesMode } from './gym';
+import { kindable, platesMode } from './gym';
 import { LIMITS } from './records';
 import {
   activeRoutine,
@@ -643,6 +643,15 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const saved = savedExercise(e);
+    /* How the lift is loaded, set here, is set for every machine it is done on: the kinds picked machine by machine
+       (liftKind) go, so each reads it as saved here. Kept where it is unchanged, and while the lift is a machine or cable
+       lift that can have them. */
+    if (
+      old &&
+      saved.machineKind &&
+      (!kindable(saved) || loadMode(old) !== loadMode(saved) || platesMode(old) !== platesMode(saved))
+    )
+      delete saved.machineKind;
     act(() => {
       if (m.isNew) state.exercises.push(saved);
       else {

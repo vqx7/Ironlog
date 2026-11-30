@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r128, version 2.79, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r129, version 2.80, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -228,7 +228,12 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
   it is on, the one last done on unless another is picked; its sets and volume count as one exercise; its kg or lb is
   the machine's own: the unit picked while the lift is on a machine is kept for that machine (`machineU`) and comes
-  back when it is picked again (the full review's L4-5). A machine lift's session names the machine it was done on
+  back when it is picked again (the full review's L4-5). On a machine or cable lift whether the machine is loaded with
+  a stack or plates is the machine's own too (`machineKind`, 2.80, V's friend): picked in the lift's lb sheet in a
+  workout, kept for that machine, the first pick keeping every other machine as it was, and brought back when the
+  machine is picked or comes into use (`kindsInUse`, the app's own change); Stack reads as the library's pin machines,
+  Plates as its Leg Press, and the number typed is what is on the machine either way, so no set logged changes;
+  how a lift is loaded, set in Edit exercise, holds on every machine. A machine lift's session names the machine it was done on
   (`mc`) when it is saved or a machine is picked for it, and an import of the app's own file by the machine's name,
   joining the lift's machine of that name (L4-14). A session that names none (saved before sessions named their
   machine, or by a build or a file that names none) is read on the machine its New machine marks give: that of the
