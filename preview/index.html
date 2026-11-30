@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-VrLK8CBOxk2/Clw6gtyKFc44NHAD6tv8mWfFmiUh8CA=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-ciNK5Tfye/czIReuB6dtb68yPv7CzPknAPZaAvIZRpY=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.11.28-r128">
+<meta name="app-build" content="2026.11.29-r129">
 <title>Ironlog Preview</title>
 <script>window.IRONLOG_APP=true;window.IRONLOG_ENV='preview';window.__installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installEvt=e;if(window.ironlogInstallReady)window.ironlogInstallReady();});
@@ -2111,6 +2111,30 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (ex.equip === "cable" || ex.equip === "machine" && !PLATE_SIDE_IDS.includes(ex.id)) return "stack";
     return "total";
   }
+  function platesMode(ex) {
+    if (ex.plates) return ex.plates;
+    if (ex.bw) return "none";
+    if (ex.equip === "barbell") return "bar";
+    if (ex.equip === "landmine") return "sleeve";
+    if (PLATE_SIDE_IDS.includes(ex.id)) return "side";
+    return "none";
+  }
+  function kindable(ex) {
+    if (ex.equip !== "machine" && ex.equip !== "cable" || ex.bw || ex.assist || ex.timed) return false;
+    const m3 = loadMode(ex);
+    return m3 === "stack" || m3 === "total";
+  }
+  function kindOf(ex) {
+    return loadMode(ex) === "stack" ? "stack" : "plates";
+  }
+  function kindFields(ex, kind) {
+    const load2 = kind === "stack" ? "stack" : "total";
+    const plates = kind === "stack" ? "none" : "side";
+    return {
+      load: loadMode({ ...ex, load: void 0 }) === load2 ? void 0 : load2,
+      plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
+    };
+  }
   var KIN_UNI = /lunge|split squat|step-up|single[- ]|one[- ]arm|1-arm|pistol|bulgarian|cossack|unilateral/i;
   var LOAD_STEPS = {
     kg: [2.5, 2, 1, 0.5],
@@ -2325,6 +2349,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (typeof x2 === "string" && isPicId(x2) && !out.includes(x2) && out.length < PIC_KEEP) out.push(x2);
     return out.length ? out : void 0;
   }
+  var isWork = (s3) => !s3.warm && Number(s3.r) > 0;
 
   // src/app/config.ts
   var STORAGE_ID = "ironlog";
@@ -2333,8 +2358,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.79";
-  var APP_VERSION = "2026.11.28-r128";
+  var DISPLAY_VERSION = "2.80";
+  var APP_VERSION = "2026.11.29-r129";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -2428,190 +2453,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PHOTO_DOC = "photo";
   var isChunkId = (id) => id === "core" || id === "draft" || /^s-\d{4}-\d{2}-[12]$/.test(id) || /^b-\d{4}$/.test(id);
 
-  // src/app/model.ts
-  function unitAt(pts, w2) {
-    for (const p3 of pts) if (p3.u && Math.abs(p3.w - w2) < EPS_SAME) return p3.u;
-    return null;
-  }
-  var FIRST_MACHINE = "0";
-  function machineKeys(xs) {
-    let stretch = FIRST_MACHINE;
-    for (const x2 of xs) {
-      if (x2.nw) stretch = x2.sid;
-      x2.mk = x2.named || stretch;
-    }
-  }
-  function onMachine(xs, key) {
-    const k2 = key ?? (xs.length ? xs[xs.length - 1].mk : FIRST_MACHINE);
-    return xs.filter((x2) => x2.mk === k2);
-  }
-  function machinesOf(xs) {
-    const by = /* @__PURE__ */ new Map();
-    for (const x2 of xs) {
-      const g2 = by.get(x2.mk);
-      if (g2) g2.push(x2);
-      else by.set(x2.mk, [x2]);
-    }
-    return [...by.values()];
-  }
-  function freshCaches() {
-    return {
-      EXMAP: null,
-      _idx: null,
-      _dix: null,
-      _eff: null,
-      _bwRef: void 0,
-      _pace: null,
-      _plates: null,
-      _units: null
-    };
-  }
-  function modelOf(s3, today2) {
-    return { s: s3, today: today2, c: freshCaches() };
-  }
-  function isDeloadWeekIn(M3) {
-    return !!M3.s.deloadWeek && M3.s.deloadWeek === weekStart(M3.today());
-  }
-  function freeModeIn(M3) {
-    return M3.s.settings.todayStart === "free";
-  }
-  function isRestWeekIn(M3, ws) {
-    const r4 = M3.s.settings.restWeeks;
-    return Array.isArray(r4) && r4.includes(ws);
-  }
-  function injuredSetIn(M3) {
-    return new Set((M3.s.injuries || []).map((x2) => x2.m));
-  }
-  function exInjuryIn(M3, ex) {
-    const s3 = injuredSetIn(M3);
-    if (!s3.size) return null;
-    if (s3.has(ex.primary)) return ex.primary;
-    for (const m3 of ex.secondary) if (s3.has(m3)) return m3;
-    for (const j3 of exJoints(ex)) if (s3.has(j3)) return j3;
-    return null;
-  }
-  var UIn = (M3) => M3.u ?? M3.s.settings.unit;
-  var appUIn = (M3) => M3.s.settings.unit;
-  var liftUIn = (M3, ex) => ex && ex.unit || appUIn(M3);
-  var bodyIn = (M3) => ({ unit: M3.s.settings.bwUnit });
-  var bodyUIn = (M3) => liftUIn(M3, bodyIn(M3));
-  function appModelIn(M3) {
-    return M3.u === void 0 ? M3 : { ...M3, u: void 0 };
-  }
-  function liftModelIn(M3, ex) {
-    const u4 = ex && ex.unit;
-    if (!u4) return appModelIn(M3);
-    return M3.u === u4 ? M3 : { ...M3, u: u4 };
-  }
-  function EXIn(M3, id) {
-    if (!M3.c.EXMAP) {
-      M3.c.EXMAP = /* @__PURE__ */ Object.create(null);
-      for (const e5 of M3.s.exercises) M3.c.EXMAP[e5.id] = e5;
-    }
-    return M3.c.EXMAP[id] || {
-      id,
-      name: "Deleted exercise",
-      primary: "",
-      secondary: [],
-      equip: "other",
-      bw: false,
-      archived: true
-    };
-  }
-  var exNameIn = (M3, id) => EXIn(M3, id).name;
-  function activeRoutineIn(M3) {
-    return M3.s.routines.find((r4) => r4.id === M3.s.activeRoutineId) || M3.s.routines[0];
-  }
-  function invalidateIn(M3) {
-    M3.c._idx = null;
-    M3.c._dix = null;
-    M3.c.EXMAP = null;
-    M3.c._eff = null;
-    M3.c._bwRef = void 0;
-    M3.c._pace = null;
-    M3.c._units = null;
-    M3.c._plates = null;
-  }
-  var rirHalfOnIn = (M3) => M3.s.settings.rirHalf === true && M3.s.settings.rirMode !== "off";
-  function sortedSessionsIn(M3) {
-    return [...M3.s.sessions].sort(sessCmp);
-  }
-  function gymOfIn(M3) {
-    const g2 = M3.s.settings.gym;
-    if (!g2 || typeof g2 !== "object") return null;
-    return M3.u && g2.u !== M3.u ? null : g2;
-  }
-  function profIn(M3) {
-    return M3.s.settings.profile || {};
-  }
-  var NO_BAND = [0, 0];
-  function bandOfIn(M3, m3) {
-    for (const k2 of MK) if (k2 === m3) return M3.s.settings.bands[k2];
-    return NO_BAND;
-  }
-
-  // src/app/units.ts
-  var LB = 0.45359237, IN = 2.54;
-  var KM_MI = 1.609344;
-  var FT_IN = 12;
-  var BAR = { lb: 45, kg: 20 };
-  var DEFAULT_STEP = { kg: 2.5, lb: 5 };
-  var STEP_LB = DEFAULT_STEP.lb * LB;
-  var EQUIP_STEP = {
-    bar: { lb: 10, kg: 5 },
-    stack: { lb: 10, kg: 5 },
-    each: { lb: 5, kg: 2 }
-  };
-  var onStep = (v3, step) => Math.abs(v3 / step - Math.round(v3 / step)) < EPS_SAME;
-  var TYPED_STEP = 0.05;
-  function unitOnGrid(kg2) {
-    const a2 = Math.abs(kg2);
-    if (!(a2 > 0)) return null;
-    const k2 = onStep(a2, TYPED_STEP), l4 = onStep(a2 / LB, TYPED_STEP);
-    return k2 === l4 ? null : k2 ? "kg" : "lb";
-  }
-  var PER_ONE = Math.round(1 / TYPED_STEP);
-  function onUnitSteps(kg2, u4) {
-    const k2 = u4 === "lb" ? LB : 1;
-    return Math.round(kg2 / k2 * PER_ONE) / PER_ONE * k2;
-  }
-  var otherUnitIn = (M3, u4) => u4 != null && u4 !== UIn(M3);
-  var PLATES_LB = [45, 35, 25, 10, 5, 2.5], PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
-  var CHANGE_PLATES = { kg: [2, 1.5, 1, 0.5], lb: [1.25] };
-  var inUnitIn = (M3, kg2) => UIn(M3) === "lb" ? kg2 / LB : kg2;
-  var kgOfIn = (M3, v3) => UIn(M3) === "lb" ? v3 * LB : v3;
-  function typedBoundIn(M3, v3, most) {
-    return kgOfIn(M3, Math.min(v3, Math.floor(inUnitIn(M3, most) / TYPED_STEP + EPS_SAME) * TYPED_STEP));
-  }
-  var typedBoundOfIn = (M3, ex, v3, most) => typedBoundIn(liftModelIn(M3, ex), v3, most);
-  var toDIn = (M3, kg2) => kg2 == null ? null : inUnitIn(M3, kg2);
-  var fromDIn = (M3, v3) => v3 == null ? null : kgOfIn(M3, v3);
-  var stepReadOfIn = (M3, ex, v3, u4) => stepReadIn(liftModelIn(M3, ex), v3, u4);
-  var toDOfIn = (M3, ex, kg2) => toDIn(liftModelIn(M3, ex), kg2);
-  var fromDOfIn = (M3, ex, v3) => fromDIn(liftModelIn(M3, ex), v3);
-  var toDAppIn = (M3, kg2) => toDIn(appModelIn(M3), kg2);
-  var fromDAppIn = (M3, v3) => fromDIn(appModelIn(M3), v3);
-  var typedBoundAppIn = (M3, v3, most) => typedBoundIn(appModelIn(M3), v3, most);
-  var toDBodyIn = (M3, kg2) => toDOfIn(M3, bodyIn(M3), kg2);
-  var fromDBodyIn = (M3, v3) => fromDOfIn(M3, bodyIn(M3), v3);
-  function unitStepIn(M3) {
-    return UIn(M3) === "kg" ? DEFAULT_STEP.kg : STEP_LB;
-  }
-  function stepReadIn(M3, v3, t4) {
-    const u4 = UIn(M3);
-    if (t4 == null || t4 === u4 || !(v3 > 0)) return v3;
-    const k2 = u4 === "lb" ? LB : 1, d3 = DEFAULT_STEP[u4];
-    return Math.min(LIMITS.step, d3 * 2 ** Math.round(Math.log2(v3 / k2 / d3)) * k2);
-  }
-  function loadReadAs(kg2, t4, u4) {
-    if (t4 == null || t4 === u4) return kg2;
-    const k2 = u4 === "lb" ? LB : 1, d3 = DEFAULT_STEP[u4];
-    return Math.max(1, Math.round(kg2 / k2 / d3)) * d3 * k2;
-  }
-  var loadReadIn = (M3, kg2, t4) => loadReadAs(kg2, t4, UIn(M3));
-  var loadReadOfIn = (M3, ex, kg2, t4) => loadReadIn(liftModelIn(M3, ex), kg2, t4);
-  var planStepUnit = (v3) => unitOnGrid(v3);
-
   // src/app/machines.ts
   function keptName(key) {
     return { mc: key, kp: true };
@@ -2703,6 +2544,263 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     });
     return put ? { ...p3, ex } : p3;
   }
+  function sameExOnce(ex) {
+    const by = /* @__PURE__ */ new Map();
+    const out = [];
+    for (const b2 of ex) {
+      const k2 = b2.exId + (b2.light ? "|l" : "");
+      const a2 = by.get(k2);
+      if (!a2) {
+        const c4 = { ...b2, sets: [...b2.sets] };
+        by.set(k2, c4);
+        out.push(c4);
+        continue;
+      }
+      const wa = a2.sets.filter(isWork).length, wb = b2.sets.filter(isWork).length;
+      a2.sets.push(...b2.sets);
+      if (b2.nw) a2.nw = true;
+      if (!a2.mc) copyName(a2, b2);
+      if (wb > wa && b2.rr) a2.rr = b2.rr;
+      else if (!a2.rr && b2.rr) a2.rr = b2.rr;
+    }
+    return out;
+  }
+
+  // src/app/model.ts
+  function unitAt(pts, w2) {
+    for (const p3 of pts) if (p3.u && Math.abs(p3.w - w2) < EPS_SAME) return p3.u;
+    return null;
+  }
+  var FIRST_MACHINE = "0";
+  var NEW_MACHINE = "new";
+  function machineKeys(xs) {
+    let stretch = FIRST_MACHINE;
+    for (const x2 of xs) {
+      if (x2.nw) stretch = x2.sid;
+      x2.mk = x2.named || stretch;
+    }
+  }
+  function onMachine(xs, key) {
+    const k2 = key ?? (xs.length ? xs[xs.length - 1].mk : FIRST_MACHINE);
+    return xs.filter((x2) => x2.mk === k2);
+  }
+  function machinesOf(xs) {
+    const by = /* @__PURE__ */ new Map();
+    for (const x2 of xs) {
+      const g2 = by.get(x2.mk);
+      if (g2) g2.push(x2);
+      else by.set(x2.mk, [x2]);
+    }
+    return [...by.values()];
+  }
+  function freshCaches() {
+    return {
+      EXMAP: null,
+      _idx: null,
+      _dix: null,
+      _eff: null,
+      _bwRef: void 0,
+      _pace: null,
+      _plates: null,
+      _units: null,
+      _keys: null
+    };
+  }
+  function modelOf(s3, today2) {
+    return { s: s3, today: today2, c: freshCaches() };
+  }
+  function isDeloadWeekIn(M3) {
+    return !!M3.s.deloadWeek && M3.s.deloadWeek === weekStart(M3.today());
+  }
+  function freeModeIn(M3) {
+    return M3.s.settings.todayStart === "free";
+  }
+  function isRestWeekIn(M3, ws) {
+    const r4 = M3.s.settings.restWeeks;
+    return Array.isArray(r4) && r4.includes(ws);
+  }
+  function injuredSetIn(M3) {
+    return new Set((M3.s.injuries || []).map((x2) => x2.m));
+  }
+  function exInjuryIn(M3, ex) {
+    const s3 = injuredSetIn(M3);
+    if (!s3.size) return null;
+    if (s3.has(ex.primary)) return ex.primary;
+    for (const m3 of ex.secondary) if (s3.has(m3)) return m3;
+    for (const j3 of exJoints(ex)) if (s3.has(j3)) return j3;
+    return null;
+  }
+  var UIn = (M3) => M3.u ?? M3.s.settings.unit;
+  var appUIn = (M3) => M3.s.settings.unit;
+  var liftUIn = (M3, ex) => ex && ex.unit || appUIn(M3);
+  var bodyIn = (M3) => ({ unit: M3.s.settings.bwUnit });
+  var bodyUIn = (M3) => liftUIn(M3, bodyIn(M3));
+  function appModelIn(M3) {
+    return M3.u === void 0 ? M3 : { ...M3, u: void 0 };
+  }
+  function liftModelIn(M3, ex) {
+    const u4 = ex && ex.unit;
+    if (!u4) return appModelIn(M3);
+    return M3.u === u4 ? M3 : { ...M3, u: u4 };
+  }
+  function liftKeysIn(M3) {
+    if (M3.c._keys) return M3.c._keys;
+    const out = /* @__PURE__ */ new Map();
+    for (const ss of sortedSessionsIn(M3))
+      for (const b2 of sameExOnce(ss.ex)) {
+        if (!b2.sets.some(isWork)) continue;
+        const xs = out.get(b2.exId) || [];
+        out.set(b2.exId, xs);
+        xs.push({ sid: ss.id, date: ss.date, nw: b2.nw, named: b2.mc, mk: FIRST_MACHINE, sets: b2.sets });
+      }
+    for (const xs of out.values()) machineKeys(xs);
+    M3.c._keys = out;
+    return out;
+  }
+  function machineInUseIn(M3, exId) {
+    const keys = liftKeysIn(M3).get(exId) || [];
+    const d3 = M3.s.draft;
+    if (!d3) return keys.length ? keys[keys.length - 1].mk : FIRST_MACHINE;
+    const bs = d3.ex.filter((b2) => b2.exId === exId);
+    const picked = bs.find((b2) => b2.mc)?.mc;
+    if (picked) return picked;
+    const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
+    if (own2) return own2.mk;
+    if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
+    const prior = keys.filter((x2) => x2.date <= d3.date && x2.sid !== d3.editingId);
+    return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+  }
+  function newKeyIn(M3) {
+    const d3 = M3.s.draft;
+    return d3 ? d3.editingId || d3.id || null : null;
+  }
+  function machineUnitIn(M3, exId, key) {
+    const e5 = exStoredIn(M3, exId);
+    const own2 = e5.machineU ? e5.machineU[key] : void 0;
+    if (own2) return own2;
+    const on = (liftKeysIn(M3).get(exId) || []).filter((x2) => x2.mk === key);
+    const last = on[on.length - 1];
+    if (!last) return null;
+    let top = null;
+    for (const x2 of last.sets) if (isWork(x2) && (!top || (Number(x2.w) || 0) > (Number(top.w) || 0))) top = x2;
+    return top && top.u || null;
+  }
+  function EXIn(M3, id) {
+    const e5 = exStoredIn(M3, id);
+    if (!e5.machineU && !e5.machineKind || !onMachines(e5)) return e5;
+    const k02 = machineInUseIn(M3, id);
+    const key = k02 === NEW_MACHINE ? newKeyIn(M3) : k02;
+    if (!key) return e5;
+    let out = e5;
+    if (e5.machineU) {
+      const u4 = k02 === NEW_MACHINE ? e5.machineU[key] : machineUnitIn(M3, id, key);
+      if (u4 && u4 !== e5.unit) out = { ...out, unit: u4 };
+    }
+    const kind = e5.machineKind ? e5.machineKind[key] : void 0;
+    if (kind && kindable(e5) && kind !== kindOf(e5)) out = { ...out, ...kindFields(e5, kind) };
+    return out;
+  }
+  function exStoredIn(M3, id) {
+    if (!M3.c.EXMAP) {
+      M3.c.EXMAP = /* @__PURE__ */ Object.create(null);
+      for (const e5 of M3.s.exercises) M3.c.EXMAP[e5.id] = e5;
+    }
+    return M3.c.EXMAP[id] || {
+      id,
+      name: "Deleted exercise",
+      primary: "",
+      secondary: [],
+      equip: "other",
+      bw: false,
+      archived: true
+    };
+  }
+  var exNameIn = (M3, id) => exStoredIn(M3, id).name;
+  function activeRoutineIn(M3) {
+    return M3.s.routines.find((r4) => r4.id === M3.s.activeRoutineId) || M3.s.routines[0];
+  }
+  function invalidateIn(M3) {
+    Object.assign(M3.c, freshCaches());
+  }
+  var rirHalfOnIn = (M3) => M3.s.settings.rirHalf === true && M3.s.settings.rirMode !== "off";
+  function sortedSessionsIn(M3) {
+    return [...M3.s.sessions].sort(sessCmp);
+  }
+  function gymOfIn(M3) {
+    const g2 = M3.s.settings.gym;
+    if (!g2 || typeof g2 !== "object") return null;
+    return M3.u && g2.u !== M3.u ? null : g2;
+  }
+  function profIn(M3) {
+    return M3.s.settings.profile || {};
+  }
+  var NO_BAND = [0, 0];
+  function bandOfIn(M3, m3) {
+    for (const k2 of MK) if (k2 === m3) return M3.s.settings.bands[k2];
+    return NO_BAND;
+  }
+
+  // src/app/units.ts
+  var LB = 0.45359237, IN = 2.54;
+  var KM_MI = 1.609344;
+  var FT_IN = 12;
+  var BAR = { lb: 45, kg: 20 };
+  var DEFAULT_STEP = { kg: 2.5, lb: 5 };
+  var STEP_LB = DEFAULT_STEP.lb * LB;
+  var EQUIP_STEP = {
+    bar: { lb: 10, kg: 5 },
+    stack: { lb: 10, kg: 5 },
+    each: { lb: 5, kg: 2 }
+  };
+  var onStep = (v3, step) => Math.abs(v3 / step - Math.round(v3 / step)) < EPS_SAME;
+  var TYPED_STEP = 0.05;
+  function unitOnGrid(kg2) {
+    const a2 = Math.abs(kg2);
+    if (!(a2 > 0)) return null;
+    const k2 = onStep(a2, TYPED_STEP), l4 = onStep(a2 / LB, TYPED_STEP);
+    return k2 === l4 ? null : k2 ? "kg" : "lb";
+  }
+  var PER_ONE = Math.round(1 / TYPED_STEP);
+  function onUnitSteps(kg2, u4) {
+    const k2 = u4 === "lb" ? LB : 1;
+    return Math.round(kg2 / k2 * PER_ONE) / PER_ONE * k2;
+  }
+  var otherUnitIn = (M3, u4) => u4 != null && u4 !== UIn(M3);
+  var PLATES_LB = [45, 35, 25, 10, 5, 2.5], PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+  var CHANGE_PLATES = { kg: [2, 1.5, 1, 0.5], lb: [1.25] };
+  var inUnitIn = (M3, kg2) => UIn(M3) === "lb" ? kg2 / LB : kg2;
+  var kgOfIn = (M3, v3) => UIn(M3) === "lb" ? v3 * LB : v3;
+  function typedBoundIn(M3, v3, most) {
+    return kgOfIn(M3, Math.min(v3, Math.floor(inUnitIn(M3, most) / TYPED_STEP + EPS_SAME) * TYPED_STEP));
+  }
+  var typedBoundOfIn = (M3, ex, v3, most) => typedBoundIn(liftModelIn(M3, ex), v3, most);
+  var toDIn = (M3, kg2) => kg2 == null ? null : inUnitIn(M3, kg2);
+  var fromDIn = (M3, v3) => v3 == null ? null : kgOfIn(M3, v3);
+  var stepReadOfIn = (M3, ex, v3, u4) => stepReadIn(liftModelIn(M3, ex), v3, u4);
+  var toDOfIn = (M3, ex, kg2) => toDIn(liftModelIn(M3, ex), kg2);
+  var fromDOfIn = (M3, ex, v3) => fromDIn(liftModelIn(M3, ex), v3);
+  var toDAppIn = (M3, kg2) => toDIn(appModelIn(M3), kg2);
+  var fromDAppIn = (M3, v3) => fromDIn(appModelIn(M3), v3);
+  var typedBoundAppIn = (M3, v3, most) => typedBoundIn(appModelIn(M3), v3, most);
+  var toDBodyIn = (M3, kg2) => toDOfIn(M3, bodyIn(M3), kg2);
+  var fromDBodyIn = (M3, v3) => fromDOfIn(M3, bodyIn(M3), v3);
+  function unitStepIn(M3) {
+    return UIn(M3) === "kg" ? DEFAULT_STEP.kg : STEP_LB;
+  }
+  function stepReadIn(M3, v3, t4) {
+    const u4 = UIn(M3);
+    if (t4 == null || t4 === u4 || !(v3 > 0)) return v3;
+    const k2 = u4 === "lb" ? LB : 1, d3 = DEFAULT_STEP[u4];
+    return Math.min(LIMITS.step, d3 * 2 ** Math.round(Math.log2(v3 / k2 / d3)) * k2);
+  }
+  function loadReadAs(kg2, t4, u4) {
+    if (t4 == null || t4 === u4) return kg2;
+    const k2 = u4 === "lb" ? LB : 1, d3 = DEFAULT_STEP[u4];
+    return Math.max(1, Math.round(kg2 / k2 / d3)) * d3 * k2;
+  }
+  var loadReadIn = (M3, kg2, t4) => loadReadAs(kg2, t4, UIn(M3));
+  var loadReadOfIn = (M3, ex, kg2, t4) => loadReadIn(liftModelIn(M3, ex), kg2, t4);
+  var planStepUnit = (v3) => unitOnGrid(v3);
 
   // src/app/merge.ts
   function winsFor(w2, key, stat) {
@@ -3140,7 +3238,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (e5 < w2 - EPS && e5 >= lo && (best === w2 || e5 > best) && eu === (u4 === "kg" ? "lb" : "kg")) best = e5;
     return best;
   }
-  var isWork = (s3) => !s3.warm && Number(s3.r) > 0;
   var isMissed = (s3) => s3.r !== null && s3.r !== "" && +s3.r === 0;
   var HARD_RIR = 3;
   var HALF_SET = 0.5;
@@ -3296,404 +3393,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var SESSION_CAP = 11;
   var SHORT_MIN_SETS = 2;
   var JUMP_TIP = `When every set reaches the top of the rep range, the load goes up by about this share, in whole load steps and at least one step. Blank: ${pct1(JUMP_COMPOUND)}% on compound lifts, ${pct1(JUMP_ISOLATION)}% on isolation lifts, a rule of thumb. 0: one step every time. Until then the target is to beat last time's total reps at the same load. When the step is large for the load, a few more reps come first, so the new load starts inside the range.`;
-
-  // src/app/format.ts
-  var fmtDateRow = (s3) => parse(s3).toLocaleDateString(void 0, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...yearOf(s3) === yearOf(today()) ? {} : { year: "numeric" }
-  });
-  function todayEye() {
-    const d3 = /* @__PURE__ */ new Date();
-    return d3.toLocaleDateString(void 0, { weekday: "short" }) + " " + d3.toLocaleDateString(void 0, { month: "short", day: "numeric" });
-  }
-  function sessTm(x2) {
-    try {
-      return x2.t ? new Date(x2.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    } catch (e5) {
-      return "";
-    }
-  }
-  function agoTxt(k2) {
-    return k2 === 0 ? "today" : k2 === 1 ? "yesterday" : `${k2} days ago`;
-  }
-  var WD2 = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-  var MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December"
-  ];
-  var MIN_STEP = 5, MIN_STEP_FROM = 10;
-  var min5 = (m3) => m3 >= MIN_STEP_FROM ? Math.round(m3 / MIN_STEP) * MIN_STEP : Math.max(1, Math.round(m3));
-  var estMin = (n3) => `~${n3} min`;
-  var STAMP_FROM = 5, STAMP_TO = 16;
-  var stampShort = (t4) => t4.slice(STAMP_FROM, STAMP_TO).replace("T", " ");
-  var NIL = "–";
-  var missedTag = (s3) => isMissed(s3) ? " missed" : "";
-  var DIRTY_SAID = "Save or cancel first. Your changes are still here.";
-  var MISSED_SAID = "Logged as missed.";
-  var fmtG = (v3) => String(r3(v3));
-  var repSpan = (lo, hi, sep = " to ") => +lo === +hi ? `${+lo}` : `${+lo}${sep}${+hi}`;
-  var YEAR_DAYS = 365.25;
-  var YEAR_MONTHS = 12;
-  var AWAY_MONTHS_MAX = 24;
-  function awayWords(days) {
-    const months = Math.round(days * YEAR_MONTHS / YEAR_DAYS);
-    if (months < AWAY_MONTHS_MAX) return `${months} month${months === 1 ? "" : "s"}`;
-    return `${Math.floor(months / YEAR_MONTHS)} years`;
-  }
-  var rangeWords = (p3) => +p3.repMin === +p3.repMax ? `target of ${+p3.repMin}` : `${+p3.repMin}-${+p3.repMax} range`;
-  var DTF = {};
-  var dtf = (k2, o3) => DTF[k2] || (DTF[k2] = new Intl.DateTimeFormat(void 0, o3));
-  var fmtWith = (k2, o3, s3) => {
-    const d3 = parse(s3);
-    return isNaN(+d3) ? "" : dtf(k2, o3).format(d3);
-  };
-  var fmtDay = (s3) => fmtWith("d", { month: "short", day: "numeric" }, s3);
-  var fmtDateFrom = (s3, now3) => yearOf(s3) === yearOf(now3) ? fmtDay(s3) : fmtWith("dy", { month: "short", day: "numeric", year: "numeric" }, s3);
-  var fmtDate = (s3) => fmtDateFrom(s3, today());
-  function effScale(v3) {
-    return v3 === "half" || v3 === "rpe" ? v3 : "whole";
-  }
-  function effAt(scale, rir) {
-    return scale === "rpe" ? String(r1(EFFORT_TOP - rir)) : String(r1(rir));
-  }
-  var LIGHT_RIR = 3;
-  var effLeast = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)} or more reps in reserve`;
-  var effLeastShort = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)}+ RIR`;
-
-  // src/app/session.ts
-  function greyW(b2, si) {
-    const s3 = b2 && b2.sets[si];
-    if (!s3 || s3.warm || s3.drop) return null;
-    for (let i5 = si - 1; i5 >= 0; i5--) {
-      const x2 = b2.sets[i5];
-      if (!x2.warm && !x2.drop && x2.w != null && !isMissed(x2)) return b2.adj && b2.adj.at === i5 ? b2.adj.w : x2.w;
-    }
-    return b2.sw == null ? null : b2.sw;
-  }
-  function effW(b2, si) {
-    const s3 = b2 && b2.sets[si];
-    if (!s3) return null;
-    return s3.w != null ? s3.w : greyW(b2, si);
-  }
-  function greyU(b2, si) {
-    const s3 = b2 && b2.sets[si];
-    if (!b2 || !s3 || s3.warm || s3.drop) return null;
-    for (let i5 = si - 1; i5 >= 0; i5--) {
-      const x2 = b2.sets[i5];
-      if (!x2 || x2.warm || x2.drop || x2.w == null || isMissed(x2)) continue;
-      return b2.adj && b2.adj.at === i5 ? unitOnGrid(b2.adj.w) : x2.u ?? null;
-    }
-    return b2.sw == null ? null : unitOnGrid(b2.sw);
-  }
-  function effU(b2, si) {
-    const s3 = b2 && b2.sets[si];
-    if (!s3) return null;
-    return s3.w != null ? s3.u ?? null : greyU(b2, si);
-  }
-  function effTarget(b2) {
-    const t4 = b2.tgt;
-    if (!t4 || t4.kind !== "reps") return t4;
-    const nw = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
-    if (!Array.isArray(t4.rs) || !(nw > 0) || nw >= Number(t4.n)) return t4;
-    return { ...t4, n: nw, total: t4.rs.slice(0, nw).reduce((a2, v3) => a2 + v3, 0) };
-  }
-  function whyTarget(b2) {
-    if (!b2) return "";
-    const h3 = (b2.hint || b2.text || "").trim(), l4 = (b2.last || "").trim();
-    const reason = l4 && h3.startsWith(l4) ? h3.slice(l4.length).trim() : h3;
-    const basis = b2.basis ? ` The target comes from your last full session, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
-    return (reason + basis).trim();
-  }
-  function targetText(b2) {
-    const t4 = b2.tgt, e5 = effTarget(b2);
-    if (!t4 || t4 === e5 || !b2.target) return b2.target;
-    const m3 = b2.target.match(
-      /^(\d+)(s?)\+ (reps )?(?:in one set|over (?:your first )?\d+ sets|in one hold|over (?:your first )?\d+ holds)( at .*)$/
-    );
-    if (!m3) return b2.target;
-    const [, , s3, reps, at2] = m3;
-    const hold = s3 === "s";
-    const over = e5.n === 1 ? hold ? "in one hold" : "in one set" : `over ${e5.n} ${hold ? "holds" : "sets"}`;
-    return `${Number(e5.total) + 1}${s3}+ ${reps || ""}${over}${at2}`;
-  }
-  function overSets(n3, plan, kind) {
-    const w2 = kind === "hold" ? "hold" : "set";
-    if (n3 === 1) return `in one ${w2}`;
-    return Number(plan && plan.sets) > n3 ? `over your first ${n3} ${w2}s` : `over ${n3} ${w2}s`;
-  }
-  function blockDone(b2) {
-    const w2 = b2.sets.filter((x2) => !x2.warm);
-    return w2.length > 0 && w2.every((x2) => x2.done);
-  }
-  function sessProgress(d3) {
-    let n3 = 0, k2 = 0;
-    for (const b2 of d3.ex)
-      for (const x2 of b2.sets)
-        if (!x2.warm) {
-          n3++;
-          if (x2.done) k2++;
-        }
-    return { n: n3, k: k2, pct: n3 ? k2 / n3 * PERCENT : 0 };
-  }
-  function lastDup(d3, bi) {
-    const b2 = d3.ex[bi];
-    return !!b2 && d3.ex.slice(0, bi).some((x2) => x2.exId === b2.exId && !!x2.light === !!b2.light);
-  }
-  function lastCell(b2, i5, dup) {
-    return !dup && Array.isArray(b2.prev) && i5 >= 0 && i5 < b2.prev.length ? b2.prev[i5] : "";
-  }
-  function lastHead(b2, dup) {
-    const t4 = b2.last || "";
-    if (dup || !Array.isArray(b2.prev) || !b2.prev.length || b2.prevOff) return t4;
-    const k2 = t4.indexOf("):");
-    return k2 > 0 ? t4.slice(0, k2 + 1) : t4;
-  }
-  function joinable(a2, b2) {
-    return !!a2 && !!b2 && a2.exId === b2.exId && !a2.light === !b2.light;
-  }
-  function joinRows(into, from) {
-    const rows2 = from.sets.filter((x2) => !x2.warm && !x2.drop && !x2.done);
-    into.sets.push(...rows2);
-    into.plan = { ...into.plan, sets: into.sets.filter((x2) => !x2.warm && !x2.drop).length };
-    return rows2;
-  }
-  function savedEx(b2) {
-    const rr = b2.keepRR !== void 0 ? b2.keepRR : b2.plan && Number(b2.plan.repMin) > 0 && Number(b2.plan.repMax) > 0 ? [Number(b2.plan.repMin), Number(b2.plan.repMax)] : null;
-    return {
-      exId: b2.exId,
-      note: b2.note || "",
-      rr,
-      light: b2.light ? true : void 0,
-      ...b2.inj ? { inj: b2.inj } : {},
-      sets: b2.sets.filter((s3) => s3.done).map((s3) => ({
-        w: s3.w == null ? 0 : s3.w,
-        r: Number(s3.r),
-        rir: s3.rir == null || s3.rir === "" ? null : Number(s3.rir),
-        warm: !!s3.warm,
-        drop: !!s3.drop && !s3.warm,
-        cal: s3.cal && !s3.warm ? s3.cal : void 0,
-        // The row's own id, last, where a build before it keeps the unknown field.
-        ...typeof s3.rid === "string" ? { rid: s3.rid } : {},
-        // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
-        ...s3.sg && !s3.warm && !s3.drop && !s3.cal ? { sg: [...s3.sg] } : {},
-        // The unit its load was entered in, last, as normalize writes it.
-        ...s3.u && s3.w ? { u: s3.u } : {}
-      })),
-      // The note's pictures; put last by picsLast once the plan's sets and a new-machine mark are on.
-      ...b2.pics && b2.pics.length ? { pics: [...b2.pics] } : {}
-    };
-  }
-  function picsLast(ex) {
-    return ex.map((b2) => {
-      const { pics, ...rest } = b2;
-      return pics ? { ...rest, pics } : b2;
-    });
-  }
-  function typedMin(d3) {
-    if (!d3.editingId && !d3.past) return null;
-    const t4 = Number(d3.durMin);
-    return Number.isInteger(t4) && t4 >= 1 && t4 <= LIMITS.minutes ? t4 : null;
-  }
-  function draftSession(d3, empty) {
-    if (d3.editingId) return null;
-    const picked = (exId) => d3.ex.find((b2) => b2.exId === exId && b2.mc)?.mc ?? null;
-    const ex = picsLast(withNew(joinAdjacent(d3.ex.map(savedEx).filter((b2) => b2.sets.length)), d3, picked));
-    if (!ex.length && !empty) return null;
-    const chk = cleanChk(d3.chk);
-    return {
-      id: d3.id,
-      date: d3.date,
-      dayIdx: d3.dayIdx,
-      dayId: d3.dayId || null,
-      dayName: (d3.dayName || "").trim() || "Session",
-      routineId: d3.routineId,
-      ex,
-      notes: d3.notes || "",
-      durMin: typedMin(d3),
-      deload: !!d3.deload,
-      light: !!d3.light,
-      free: d3.free ? true : void 0,
-      demo: false,
-      ...chk ? { chk } : {},
-      ...(d3.begunAt || d3.startedAt || 0) > 0 ? { t: d3.begunAt || d3.startedAt || 0 } : {},
-      ...d3.pics && d3.pics.length ? { pics: [...d3.pics] } : {},
-      // The day's second workout, last, as normalize writes it.
-      ...d3.part === 2 ? { part: 2 } : {}
-    };
-  }
-  function draftCardio(d3) {
-    return (d3.cardio || []).filter((c4) => (c4.min || 0) > 0).map((c4) => ({ ...c4, date: d3.date }));
-  }
-  function joinAdjacent(ex) {
-    const out = [];
-    for (const b2 of ex) {
-      const a2 = out[out.length - 1];
-      if (a2 && a2.exId === b2.exId && !a2.light === !b2.light) {
-        a2.sets = [...a2.sets, ...b2.sets];
-        if (b2.note && b2.note.trim()) a2.note = [a2.note, b2.note].filter((x2) => x2 && x2.trim()).join(" ");
-        if (b2.pics && b2.pics.length) a2.pics = picIds([...a2.pics || [], ...b2.pics]);
-        if (!a2.rr && b2.rr) a2.rr = b2.rr;
-        continue;
-      }
-      out.push({ ...b2, sets: [...b2.sets] });
-    }
-    return out;
-  }
-  function sameExOnce(ex) {
-    const by = /* @__PURE__ */ new Map();
-    const out = [];
-    for (const b2 of ex) {
-      const k2 = b2.exId + (b2.light ? "|l" : "");
-      const a2 = by.get(k2);
-      if (!a2) {
-        const c4 = { ...b2, sets: [...b2.sets] };
-        by.set(k2, c4);
-        out.push(c4);
-        continue;
-      }
-      const wa = a2.sets.filter(isWork).length, wb = b2.sets.filter(isWork).length;
-      a2.sets.push(...b2.sets);
-      if (b2.nw) a2.nw = true;
-      if (!a2.mc) copyName(a2, b2);
-      if (wb > wa && b2.rr) a2.rr = b2.rr;
-      else if (!a2.rr && b2.rr) a2.rr = b2.rr;
-    }
-    return out;
-  }
-  function markedNew(d3, exId) {
-    return d3.ex.some((b2) => b2.exId === exId && !!b2.nw);
-  }
-  function withNew(ex, d3, mcOf) {
-    return ex.map((b2) => {
-      const mc = mcOf(b2.exId);
-      const nw = markedNew(d3, b2.exId) ? { nw: true } : {};
-      const name = savedName(
-        mc,
-        d3.ex.filter((x2) => x2.exId === b2.exId)
-      );
-      return mc || markedNew(d3, b2.exId) ? { ...b2, ...nw, ...name } : b2;
-    });
-  }
-  function setLoad(x2, kg2, u4) {
-    x2.w = kg2;
-    if (kg2 != null && Math.abs(kg2) > 0 && u4) x2.u = u4;
-    else delete x2.u;
-  }
-  function madeLoad(x2, kg2) {
-    setLoad(x2, kg2, kg2 == null ? null : unitOnGrid(kg2));
-  }
-  function newRow(over) {
-    return {
-      w: null,
-      r: null,
-      rir: null,
-      warm: false,
-      drop: false,
-      done: false,
-      ...over,
-      rid: over && typeof over.rid === "string" ? over.rid : uid()
-    };
-  }
-  function freeDraft(name, ex) {
-    return {
-      id: uid(),
-      startedAt: Date.now(),
-      date: today(),
-      dayIdx: 0,
-      dayId: null,
-      dayName: name,
-      routineId: "",
-      free: true,
-      deload: false,
-      light: false,
-      cardio: [],
-      notes: "",
-      editingId: null,
-      ex: ex || []
-    };
-  }
-  function begunIn(d3) {
-    return d3.ex.some((b2) => b2.sets.some((s3) => s3.done || s3.r != null)) || (d3.cardio || []).some((c4) => !!c4.min && c4.min > 0);
-  }
-  function clockStart(d3, wasBegun) {
-    if (!d3 || d3.past || d3.editingId) return;
-    const begun = begunIn(d3);
-    if (begun && !wasBegun && !d3.begunAt) {
-      d3.begunAt = Date.now();
-      const day = today();
-      if (d3.startedAt && d3.date === iso(new Date(d3.startedAt)) && d3.date < day) {
-        d3.date = day;
-        if (readAgain) readAgain(d3);
-      }
-    } else if (!begun && d3.begunAt !== void 0) delete d3.begunAt;
-  }
-  var readAgain = null;
-  function onDayMoved(f3) {
-    readAgain = f3;
-  }
-  function editFp(d3) {
-    return JSON.stringify({
-      date: d3.date,
-      notes: (d3.notes || "").trim(),
-      pics: (d3.pics || []).join(),
-      ex: d3.ex.map((b2) => [
-        b2.exId,
-        (b2.note || "").trim(),
-        // A new machine or gym marked or taken off is an edit too, and so is another machine picked.
-        !!b2.nw,
-        b2.mc || "",
-        // So is a picture added or taken off.
-        (b2.pics || []).join(),
-        b2.sets.map((x2) => [
-          x2.w == null ? null : +x2.w,
-          x2.r == null || x2.r === "" ? null : +x2.r,
-          x2.rir == null || x2.rir === "" ? null : +x2.rir,
-          !!x2.done,
-          !!x2.warm,
-          !!x2.drop
-        ])
-      ]),
-      c: (d3.cardio || []).map((c4) => [c4.kind, c4.min, c4.hr, c4.dist || null])
-    });
-  }
-  var DELOAD_NOTE = `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
-  var LIGHTER_NOTE = `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
-  var RIR_OPTS = Array.from({ length: RIR_CALL_TOP + 1 }, (_2, i5) => String(i5));
-  var RIR_HALF_OPTS = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_2, i5) => String(i5 / 2));
-  var HINT_ONCE = [
-    "Half the usual sets, nothing to beat.",
-    "Next time's load is worked out from this.",
-    "If the first set is off, change the load.",
-    "Next time picks up from here."
-  ];
-  function hintOnce(t4, again2, kind, seen) {
-    if (!t4) return "";
-    if (again2) {
-      const key = "first:" + kind;
-      if (seen.has(key)) return again2;
-      seen.add(key);
-      return t4;
-    }
-    let out = t4;
-    for (const x2 of HINT_ONCE)
-      if (out.includes(x2)) {
-        if (seen.has(x2)) out = out.replace(" " + x2, "").replace(x2, "");
-        else seen.add(x2);
-      }
-    return out.trim();
-  }
 
   // src/app/routines.ts
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -4268,14 +3967,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return out;
   }
-  function platesMode(ex) {
-    if (ex.plates) return ex.plates;
-    if (ex.bw) return "none";
-    if (ex.equip === "barbell") return "bar";
-    if (ex.equip === "landmine") return "sleeve";
-    if (PLATE_SIDE_IDS.includes(ex.id)) return "side";
-    return "none";
-  }
   function gymRackIn(M3, ex, plan) {
     M3 = liftModelIn(M3, ex);
     const g2 = gymOfIn(M3);
@@ -4323,7 +4014,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const g2 = gymOfIn(M3);
     if (!g2 || !ex || ex.bw || ex.timed) return null;
     const pm = platesMode(ex), m3 = loadMode(ex);
-    if (Array.isArray(g2.plates) && g2.plates.length && pm !== "none") {
+    if (m3 !== "stack" && Array.isArray(g2.plates) && g2.plates.length && pm !== "none") {
       const mn = Math.min(...g2.plates);
       return gymK(g2, m3 === "side" || pm === "sleeve" ? mn : 2 * mn);
     }
@@ -5168,13 +4859,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       // The lifter's pick of the equipment a refiled lift had (LIB_EQUIP_BEFORE), last, where an older build keeps it.
       equipOwn: e5.equipOwn === true ? true : void 0,
       // How each machine is set, as typed: absent until one is, last, where an older build keeps it.
-      machineSet: machineTexts(e5.machineSet, LIMITS.machineSet)
+      machineSet: machineTexts(e5.machineSet, LIMITS.machineSet),
+      // Whether each machine is a stack or plates, as picked while the lift was on it: absent until one is, last.
+      machineKind: machineKinds(e5.machineKind)
     });
   }
   var CUSTOM_MADE_WITH = /* @__PURE__ */ new Set(["name", "primary", "equip"]);
   var UNIT_OF = { inc: "incU", maxLoad: "maxLoadU", barKg: "barU", goal: "goalU" };
   var UNIT_FIELDS = new Set(Object.values(UNIT_OF));
-  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet"]);
+  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet", "machineKind"]);
   function joinExercises(base, other) {
     const lib = new Map(libExercises().map((e5) => [e5.id, e5]));
     const theirs = new Map(other.map((e5) => [e5.id, e5]));
@@ -5195,7 +4888,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           if (u4) joined2[u4] = oR[u4];
         }
       }
-      for (const f3 of ["machines", "machineU", "machineSet"]) {
+      for (const f3 of ["machines", "machineU", "machineSet", "machineKind"]) {
         const theirs2 = o3[f3];
         if (!theirs2) continue;
         const mine = { ...b2[f3] || {} };
@@ -5232,6 +4925,19 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const [k2, x2] of Object.entries(r4)) {
       if (n3 >= LIMITS.machineNames) break;
       if (!MACHINE_KEY.test(k2) || x2 !== "kg" && x2 !== "lb") continue;
+      out[k2] = x2;
+      n3++;
+    }
+    return n3 ? out : void 0;
+  }
+  function machineKinds(v3) {
+    const r4 = rec(v3);
+    if (!r4 || Array.isArray(v3)) return void 0;
+    const out = {};
+    let n3 = 0;
+    for (const [k2, x2] of Object.entries(r4)) {
+      if (n3 >= LIMITS.machineNames) break;
+      if (!MACHINE_KEY.test(k2) || x2 !== "stack" && x2 !== "plates") continue;
       out[k2] = x2;
       n3++;
     }
@@ -7139,20 +6845,20 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const src = k2 && c4.cls[k2].recent >= CAL_MIN ? c4.cls[k2] : c4;
     return src.recent >= CAL_MIN && src.bias ? Math.min(EFFORT_TOP, Math.max(0, v3 + src.bias)) : v3;
   }
-  var kindOf = (ex) => ex ? isCompound(ex) ? "c" : "i" : null;
+  var kindOf2 = (ex) => ex ? isCompound(ex) ? "c" : "i" : null;
   function rirEffIn(M3, s3, ex, at2) {
     const m3 = M3.s.settings.rirMode;
     if (m3 === "off") return null;
     const v3 = typedRir(s3);
     if (v3 == null) return null;
-    return s3.cal || m3 !== "cal" || v3 > E1_MAX_RIR ? v3 : correctedOf(M3, v3, kindOf(ex), viewOf(M3, at2));
+    return s3.cal || m3 !== "cal" || v3 > E1_MAX_RIR ? v3 : correctedOf(M3, v3, kindOf2(ex), viewOf(M3, at2));
   }
   function usualFrom(M3, ex, v3) {
     const saved = effortsIn(M3).rated.get(ex.id) || [];
     const got = before(saved, v3.own && v3.own.rated.get(ex.id) || [], v3);
     if (got.length < RIR_USUAL_MIN) return null;
     if (M3.s.settings.rirMode !== "cal") return median(got.map((p3) => p3.rir));
-    const k2 = kindOf(ex);
+    const k2 = kindOf2(ex);
     return median(got.map((p3) => correctedOf(M3, p3.rir, k2, v3)));
   }
   function firstOf(M3, ex, v3) {
@@ -7331,6 +7037,81 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return { pct, slope, slopeSe, moving, falling, pLo, pHi, spanW, loadUp };
   }
+
+  // src/app/format.ts
+  var fmtDateRow = (s3) => parse(s3).toLocaleDateString(void 0, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...yearOf(s3) === yearOf(today()) ? {} : { year: "numeric" }
+  });
+  function todayEye() {
+    const d3 = /* @__PURE__ */ new Date();
+    return d3.toLocaleDateString(void 0, { weekday: "short" }) + " " + d3.toLocaleDateString(void 0, { month: "short", day: "numeric" });
+  }
+  function sessTm(x2) {
+    try {
+      return x2.t ? new Date(x2.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    } catch (e5) {
+      return "";
+    }
+  }
+  function agoTxt(k2) {
+    return k2 === 0 ? "today" : k2 === 1 ? "yesterday" : `${k2} days ago`;
+  }
+  var WD2 = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+  var MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ];
+  var MIN_STEP = 5, MIN_STEP_FROM = 10;
+  var min5 = (m3) => m3 >= MIN_STEP_FROM ? Math.round(m3 / MIN_STEP) * MIN_STEP : Math.max(1, Math.round(m3));
+  var estMin = (n3) => `~${n3} min`;
+  var STAMP_FROM = 5, STAMP_TO = 16;
+  var stampShort = (t4) => t4.slice(STAMP_FROM, STAMP_TO).replace("T", " ");
+  var NIL = "–";
+  var missedTag = (s3) => isMissed(s3) ? " missed" : "";
+  var DIRTY_SAID = "Save or cancel first. Your changes are still here.";
+  var MISSED_SAID = "Logged as missed.";
+  var fmtG = (v3) => String(r3(v3));
+  var repSpan = (lo, hi, sep = " to ") => +lo === +hi ? `${+lo}` : `${+lo}${sep}${+hi}`;
+  var YEAR_DAYS = 365.25;
+  var YEAR_MONTHS = 12;
+  var AWAY_MONTHS_MAX = 24;
+  function awayWords(days) {
+    const months = Math.round(days * YEAR_MONTHS / YEAR_DAYS);
+    if (months < AWAY_MONTHS_MAX) return `${months} month${months === 1 ? "" : "s"}`;
+    return `${Math.floor(months / YEAR_MONTHS)} years`;
+  }
+  var rangeWords = (p3) => +p3.repMin === +p3.repMax ? `target of ${+p3.repMin}` : `${+p3.repMin}-${+p3.repMax} range`;
+  var DTF = {};
+  var dtf = (k2, o3) => DTF[k2] || (DTF[k2] = new Intl.DateTimeFormat(void 0, o3));
+  var fmtWith = (k2, o3, s3) => {
+    const d3 = parse(s3);
+    return isNaN(+d3) ? "" : dtf(k2, o3).format(d3);
+  };
+  var fmtDay = (s3) => fmtWith("d", { month: "short", day: "numeric" }, s3);
+  var fmtDateFrom = (s3, now3) => yearOf(s3) === yearOf(now3) ? fmtDay(s3) : fmtWith("dy", { month: "short", day: "numeric", year: "numeric" }, s3);
+  var fmtDate = (s3) => fmtDateFrom(s3, today());
+  function effScale(v3) {
+    return v3 === "half" || v3 === "rpe" ? v3 : "whole";
+  }
+  function effAt(scale, rir) {
+    return scale === "rpe" ? String(r1(EFFORT_TOP - rir)) : String(r1(rir));
+  }
+  var LIGHT_RIR = 3;
+  var effLeast = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)} or more reps in reserve`;
+  var effLeastShort = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)}+ RIR`;
 
   // src/app/usual.ts
   var USUAL_SHARE = 0.97;
@@ -7624,8 +7405,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const sessions = sortedSessionsIn(M3);
     const V2 = idxSessionsIn(M3, sessions);
     const byEx = V2.byEx;
+    const keys = liftKeysIn(M3);
     for (const id of Object.keys(byEx)) {
-      machineKeys(byEx[id]);
+      const on = new Map((keys.get(id) || []).map((k2) => [k2.sid, k2.mk]));
+      for (const x2 of byEx[id]) x2.mk = on.get(x2.sid) ?? FIRST_MACHINE;
       markBreaks(byEx[id]);
     }
     const anchor = sessions.length ? sessions[sessions.length - 1].date : M3.today();
@@ -7681,19 +7464,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return onMachine(all);
   }
-  var NEW_MACHINE = "new";
   function draftMachineIn(M3, exId) {
-    const d3 = M3.s.draft;
-    if (!d3) return null;
-    const bs = d3.ex.filter((b2) => b2.exId === exId);
-    const picked = bs.find((b2) => b2.mc)?.mc;
-    if (picked) return picked;
-    const every = IDXIn(M3).byEx[exId] || [];
-    const own2 = d3.editingId ? every.find((x2) => x2.sid === d3.editingId) : void 0;
-    if (own2) return own2.mk;
-    if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
-    const prior = every.filter((x2) => x2.date <= d3.date && x2.sid !== d3.editingId);
-    return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+    return M3.s.draft ? machineInUseIn(M3, exId) : null;
   }
   function machineToSaveIn(M3, exId) {
     if (!onMachines(EXIn(M3, exId)) && !M3.s.sessions.some((s3) => s3.ex.some((b2) => b2.exId === exId && !!b2.mc))) return null;
@@ -7715,7 +7487,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return m3.has(k2) ? m3.get(k2) : void 0;
   }
   function liftMachinesIn(M3, exId) {
-    const own2 = EXIn(M3, exId).machineU || {};
     return machinesOf(IDXIn(M3).byEx[exId] || []).map((g2) => {
       const x2 = g2[g2.length - 1];
       const at2 = x2.pts.filter((p3) => Math.abs(p3.w - x2.topW) < EPS_SAME);
@@ -7725,8 +7496,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         date: x2.date,
         w: x2.topW,
         u: u4,
-        r: at2.length ? Math.max(...at2.map((p3) => p3.r)) : x2.topReps,
-        mu: own2[g2[0].mk] ?? u4
+        r: at2.length ? Math.max(...at2.map((p3) => p3.r)) : x2.topReps
       };
     }).sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : 0);
   }
@@ -7804,7 +7574,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
       const dx = dayMeta2[ss.date] || (dayMeta2[ss.date] = {});
       for (const b2 of sameExOnce(ss.ex)) {
-        const ex = EXIn(M3, b2.exId);
+        const ex = exStoredIn(M3, b2.exId);
         const novel = !seenEx.has(b2.exId);
         const rc = tallyIn(M3, ss, b2, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
         rirLogged += rc.logged;
@@ -8471,6 +8241,308 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       front: front.map((f3) => ({ p: f3.p, date: f3.date, sid: f3.sid })),
       last
     };
+  }
+
+  // src/app/session.ts
+  function greyW(b2, si) {
+    const s3 = b2 && b2.sets[si];
+    if (!s3 || s3.warm || s3.drop) return null;
+    for (let i5 = si - 1; i5 >= 0; i5--) {
+      const x2 = b2.sets[i5];
+      if (!x2.warm && !x2.drop && x2.w != null && !isMissed(x2)) return b2.adj && b2.adj.at === i5 ? b2.adj.w : x2.w;
+    }
+    return b2.sw == null ? null : b2.sw;
+  }
+  function effW(b2, si) {
+    const s3 = b2 && b2.sets[si];
+    if (!s3) return null;
+    return s3.w != null ? s3.w : greyW(b2, si);
+  }
+  function greyU(b2, si) {
+    const s3 = b2 && b2.sets[si];
+    if (!b2 || !s3 || s3.warm || s3.drop) return null;
+    for (let i5 = si - 1; i5 >= 0; i5--) {
+      const x2 = b2.sets[i5];
+      if (!x2 || x2.warm || x2.drop || x2.w == null || isMissed(x2)) continue;
+      return b2.adj && b2.adj.at === i5 ? unitOnGrid(b2.adj.w) : x2.u ?? null;
+    }
+    return b2.sw == null ? null : unitOnGrid(b2.sw);
+  }
+  function effU(b2, si) {
+    const s3 = b2 && b2.sets[si];
+    if (!s3) return null;
+    return s3.w != null ? s3.u ?? null : greyU(b2, si);
+  }
+  function effTarget(b2) {
+    const t4 = b2.tgt;
+    if (!t4 || t4.kind !== "reps") return t4;
+    const nw = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
+    if (!Array.isArray(t4.rs) || !(nw > 0) || nw >= Number(t4.n)) return t4;
+    return { ...t4, n: nw, total: t4.rs.slice(0, nw).reduce((a2, v3) => a2 + v3, 0) };
+  }
+  function whyTarget(b2) {
+    if (!b2) return "";
+    const h3 = (b2.hint || b2.text || "").trim(), l4 = (b2.last || "").trim();
+    const reason = l4 && h3.startsWith(l4) ? h3.slice(l4.length).trim() : h3;
+    const basis = b2.basis ? ` The target comes from your last full session, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
+    return (reason + basis).trim();
+  }
+  function targetText(b2) {
+    const t4 = b2.tgt, e5 = effTarget(b2);
+    if (!t4 || t4 === e5 || !b2.target) return b2.target;
+    const m3 = b2.target.match(
+      /^(\d+)(s?)\+ (reps )?(?:in one set|over (?:your first )?\d+ sets|in one hold|over (?:your first )?\d+ holds)( at .*)$/
+    );
+    if (!m3) return b2.target;
+    const [, , s3, reps, at2] = m3;
+    const hold = s3 === "s";
+    const over = e5.n === 1 ? hold ? "in one hold" : "in one set" : `over ${e5.n} ${hold ? "holds" : "sets"}`;
+    return `${Number(e5.total) + 1}${s3}+ ${reps || ""}${over}${at2}`;
+  }
+  function overSets(n3, plan, kind) {
+    const w2 = kind === "hold" ? "hold" : "set";
+    if (n3 === 1) return `in one ${w2}`;
+    return Number(plan && plan.sets) > n3 ? `over your first ${n3} ${w2}s` : `over ${n3} ${w2}s`;
+  }
+  function blockDone(b2) {
+    const w2 = b2.sets.filter((x2) => !x2.warm);
+    return w2.length > 0 && w2.every((x2) => x2.done);
+  }
+  function sessProgress(d3) {
+    let n3 = 0, k2 = 0;
+    for (const b2 of d3.ex)
+      for (const x2 of b2.sets)
+        if (!x2.warm) {
+          n3++;
+          if (x2.done) k2++;
+        }
+    return { n: n3, k: k2, pct: n3 ? k2 / n3 * PERCENT : 0 };
+  }
+  function lastDup(d3, bi) {
+    const b2 = d3.ex[bi];
+    return !!b2 && d3.ex.slice(0, bi).some((x2) => x2.exId === b2.exId && !!x2.light === !!b2.light);
+  }
+  function lastCell(b2, i5, dup) {
+    return !dup && Array.isArray(b2.prev) && i5 >= 0 && i5 < b2.prev.length ? b2.prev[i5] : "";
+  }
+  function lastHead(b2, dup) {
+    const t4 = b2.last || "";
+    if (dup || !Array.isArray(b2.prev) || !b2.prev.length || b2.prevOff) return t4;
+    const k2 = t4.indexOf("):");
+    return k2 > 0 ? t4.slice(0, k2 + 1) : t4;
+  }
+  function joinable(a2, b2) {
+    return !!a2 && !!b2 && a2.exId === b2.exId && !a2.light === !b2.light;
+  }
+  function joinRows(into, from) {
+    const rows2 = from.sets.filter((x2) => !x2.warm && !x2.drop && !x2.done);
+    into.sets.push(...rows2);
+    into.plan = { ...into.plan, sets: into.sets.filter((x2) => !x2.warm && !x2.drop).length };
+    return rows2;
+  }
+  function savedEx(b2) {
+    const rr = b2.keepRR !== void 0 ? b2.keepRR : b2.plan && Number(b2.plan.repMin) > 0 && Number(b2.plan.repMax) > 0 ? [Number(b2.plan.repMin), Number(b2.plan.repMax)] : null;
+    return {
+      exId: b2.exId,
+      note: b2.note || "",
+      rr,
+      light: b2.light ? true : void 0,
+      ...b2.inj ? { inj: b2.inj } : {},
+      sets: b2.sets.filter((s3) => s3.done).map((s3) => ({
+        w: s3.w == null ? 0 : s3.w,
+        r: Number(s3.r),
+        rir: s3.rir == null || s3.rir === "" ? null : Number(s3.rir),
+        warm: !!s3.warm,
+        drop: !!s3.drop && !s3.warm,
+        cal: s3.cal && !s3.warm ? s3.cal : void 0,
+        // The row's own id, last, where a build before it keeps the unknown field.
+        ...typeof s3.rid === "string" ? { rid: s3.rid } : {},
+        // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
+        ...s3.sg && !s3.warm && !s3.drop && !s3.cal ? { sg: [...s3.sg] } : {},
+        // The unit its load was entered in, last, as normalize writes it.
+        ...s3.u && s3.w ? { u: s3.u } : {}
+      })),
+      // The note's pictures; put last by picsLast once the plan's sets and a new-machine mark are on.
+      ...b2.pics && b2.pics.length ? { pics: [...b2.pics] } : {}
+    };
+  }
+  function picsLast(ex) {
+    return ex.map((b2) => {
+      const { pics, ...rest } = b2;
+      return pics ? { ...rest, pics } : b2;
+    });
+  }
+  function typedMin(d3) {
+    if (!d3.editingId && !d3.past) return null;
+    const t4 = Number(d3.durMin);
+    return Number.isInteger(t4) && t4 >= 1 && t4 <= LIMITS.minutes ? t4 : null;
+  }
+  function draftSession(d3, empty) {
+    if (d3.editingId) return null;
+    const picked = (exId) => d3.ex.find((b2) => b2.exId === exId && b2.mc)?.mc ?? null;
+    const ex = picsLast(withNew(joinAdjacent(d3.ex.map(savedEx).filter((b2) => b2.sets.length)), d3, picked));
+    if (!ex.length && !empty) return null;
+    const chk = cleanChk(d3.chk);
+    return {
+      id: d3.id,
+      date: d3.date,
+      dayIdx: d3.dayIdx,
+      dayId: d3.dayId || null,
+      dayName: (d3.dayName || "").trim() || "Session",
+      routineId: d3.routineId,
+      ex,
+      notes: d3.notes || "",
+      durMin: typedMin(d3),
+      deload: !!d3.deload,
+      light: !!d3.light,
+      free: d3.free ? true : void 0,
+      demo: false,
+      ...chk ? { chk } : {},
+      ...(d3.begunAt || d3.startedAt || 0) > 0 ? { t: d3.begunAt || d3.startedAt || 0 } : {},
+      ...d3.pics && d3.pics.length ? { pics: [...d3.pics] } : {},
+      // The day's second workout, last, as normalize writes it.
+      ...d3.part === 2 ? { part: 2 } : {}
+    };
+  }
+  function draftCardio(d3) {
+    return (d3.cardio || []).filter((c4) => (c4.min || 0) > 0).map((c4) => ({ ...c4, date: d3.date }));
+  }
+  function joinAdjacent(ex) {
+    const out = [];
+    for (const b2 of ex) {
+      const a2 = out[out.length - 1];
+      if (a2 && a2.exId === b2.exId && !a2.light === !b2.light) {
+        a2.sets = [...a2.sets, ...b2.sets];
+        if (b2.note && b2.note.trim()) a2.note = [a2.note, b2.note].filter((x2) => x2 && x2.trim()).join(" ");
+        if (b2.pics && b2.pics.length) a2.pics = picIds([...a2.pics || [], ...b2.pics]);
+        if (!a2.rr && b2.rr) a2.rr = b2.rr;
+        continue;
+      }
+      out.push({ ...b2, sets: [...b2.sets] });
+    }
+    return out;
+  }
+  function markedNew(d3, exId) {
+    return d3.ex.some((b2) => b2.exId === exId && !!b2.nw);
+  }
+  function withNew(ex, d3, mcOf) {
+    return ex.map((b2) => {
+      const mc = mcOf(b2.exId);
+      const nw = markedNew(d3, b2.exId) ? { nw: true } : {};
+      const name = savedName(
+        mc,
+        d3.ex.filter((x2) => x2.exId === b2.exId)
+      );
+      return mc || markedNew(d3, b2.exId) ? { ...b2, ...nw, ...name } : b2;
+    });
+  }
+  function setLoad(x2, kg2, u4) {
+    x2.w = kg2;
+    if (kg2 != null && Math.abs(kg2) > 0 && u4) x2.u = u4;
+    else delete x2.u;
+  }
+  function madeLoad(x2, kg2) {
+    setLoad(x2, kg2, kg2 == null ? null : unitOnGrid(kg2));
+  }
+  function newRow(over) {
+    return {
+      w: null,
+      r: null,
+      rir: null,
+      warm: false,
+      drop: false,
+      done: false,
+      ...over,
+      rid: over && typeof over.rid === "string" ? over.rid : uid()
+    };
+  }
+  function freeDraft(name, ex) {
+    return {
+      id: uid(),
+      startedAt: Date.now(),
+      date: today(),
+      dayIdx: 0,
+      dayId: null,
+      dayName: name,
+      routineId: "",
+      free: true,
+      deload: false,
+      light: false,
+      cardio: [],
+      notes: "",
+      editingId: null,
+      ex: ex || []
+    };
+  }
+  function begunIn(d3) {
+    return d3.ex.some((b2) => b2.sets.some((s3) => s3.done || s3.r != null)) || (d3.cardio || []).some((c4) => !!c4.min && c4.min > 0);
+  }
+  function clockStart(d3, wasBegun) {
+    if (!d3 || d3.past || d3.editingId) return;
+    const begun = begunIn(d3);
+    if (begun && !wasBegun && !d3.begunAt) {
+      d3.begunAt = Date.now();
+      const day = today();
+      if (d3.startedAt && d3.date === iso(new Date(d3.startedAt)) && d3.date < day) {
+        d3.date = day;
+        if (readAgain) readAgain(d3);
+      }
+    } else if (!begun && d3.begunAt !== void 0) delete d3.begunAt;
+  }
+  var readAgain = null;
+  function onDayMoved(f3) {
+    readAgain = f3;
+  }
+  function editFp(d3) {
+    return JSON.stringify({
+      date: d3.date,
+      notes: (d3.notes || "").trim(),
+      pics: (d3.pics || []).join(),
+      ex: d3.ex.map((b2) => [
+        b2.exId,
+        (b2.note || "").trim(),
+        // A new machine or gym marked or taken off is an edit too, and so is another machine picked.
+        !!b2.nw,
+        b2.mc || "",
+        // So is a picture added or taken off.
+        (b2.pics || []).join(),
+        b2.sets.map((x2) => [
+          x2.w == null ? null : +x2.w,
+          x2.r == null || x2.r === "" ? null : +x2.r,
+          x2.rir == null || x2.rir === "" ? null : +x2.rir,
+          !!x2.done,
+          !!x2.warm,
+          !!x2.drop
+        ])
+      ]),
+      c: (d3.cardio || []).map((c4) => [c4.kind, c4.min, c4.hr, c4.dist || null])
+    });
+  }
+  var DELOAD_NOTE = `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
+  var LIGHTER_NOTE = `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
+  var RIR_OPTS = Array.from({ length: RIR_CALL_TOP + 1 }, (_2, i5) => String(i5));
+  var RIR_HALF_OPTS = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_2, i5) => String(i5 / 2));
+  var HINT_ONCE = [
+    "Half the usual sets, nothing to beat.",
+    "Next time's load is worked out from this.",
+    "If the first set is off, change the load.",
+    "Next time picks up from here."
+  ];
+  function hintOnce(t4, again2, kind, seen) {
+    if (!t4) return "";
+    if (again2) {
+      const key = "first:" + kind;
+      if (seen.has(key)) return again2;
+      seen.add(key);
+      return t4;
+    }
+    let out = t4;
+    for (const x2 of HINT_ONCE)
+      if (out.includes(x2)) {
+        if (seen.has(x2)) out = out.replace(" " + x2, "").replace(x2, "");
+        else seen.add(x2);
+      }
+    return out.trim();
   }
 
   // src/app/loadsteps.ts
@@ -17190,7 +17262,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   };
   function loadLong(ex) {
     if (ex.assist) return "Assistance on the machine.";
-    return LOAD_LONG[loadMode(ex)] || (ex.equip === "barbell" ? "Total weight, bar included." : ex.equip === "dumbbell" ? "Weight of the dumbbell." : "Total weight.");
+    return LOAD_LONG[loadMode(ex)] || (ex.equip === "barbell" ? "Total weight, bar included." : ex.equip === "dumbbell" ? "Weight of the dumbbell." : ex.equip === "machine" || ex.equip === "cable" ? "Total of the plates on it." : "Total weight.");
   }
   function loadColWord(ex) {
     if (ex.assist) return "Assist";
@@ -18863,7 +18935,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     sheets = t4;
     afterSheet = after2;
   }
-  function kindOf2(t4, m3) {
+  function kindOf3(t4, m3) {
     const k2 = m3.kind;
     return t4[k2];
   }
@@ -18884,7 +18956,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       el.hidden = true;
       return;
     }
-    const h3 = sheets ? kindOf2(sheets, m3).draw(m3) : null;
+    const h3 = sheets ? kindOf3(sheets, m3).draw(m3) : null;
     if (h3 === null) {
       ui.modal = null;
       el.hidden = true;
@@ -18979,7 +19051,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     document.body.classList.remove("modal-open");
     lastDrawn = null;
     if (was && sheets) {
-      const k2 = kindOf2(sheets, was);
+      const k2 = kindOf3(sheets, was);
       if (k2.closed) k2.closed(was);
     }
     if (drawnBeforeToday()) rerenderKeepScroll();
@@ -23980,10 +24052,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         if (k2 === "jump") f3.it.jump = r1(clamp(n3, 0, LIMITS.jumpPct));
         else if (k2 === "inc") {
           const e5 = state.exercises.find((x2) => x2.id === f3.it.exId);
-          const v3 = typedBoundOf(e5, Math.max(n3, 0), LIMITS.step);
+          const shown2 = e5 ? EX(e5.id) : null;
+          const v3 = typedBoundOf(shown2, Math.max(n3, 0), LIMITS.step);
           if (e5) {
             e5.inc = v3;
-            if (v3 > 0) e5.incU = liftU(e5);
+            if (v3 > 0) e5.incU = liftU(shown2);
             else delete e5.incU;
             stepOnPlans(state.routines, e5.id, v3);
           } else f3.it.inc = v3;
@@ -27250,7 +27323,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     const work = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
     const canFill = !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && !s3.warm && !s3.drop && s3.r == null && lastRFor(b2, i5) != null);
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`} · ${p3.rest}s${b2.inj ? b` · <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}${machineTag(d3, b2.exId)}</p></div>
-      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}<span class="tp muted u-dblock">${lastHead(b2, dupB)}</span>${bl ? b`<span class="tp muted u-dblock">${bl}</span>` : ""}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration set</button> <button class="linkbtn tall" data-act="calSnooze">Not now</button></p>` : ""}
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
@@ -31036,8 +31109,9 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       ui.exBody = false;
       const src = state.exercises.find((x2) => x2.id === t4.dataset.ex);
       if (!src) return;
-      const e5 = structuredClone(src);
-      const sh = shownNumbers(src);
+      const on = EX(src.id);
+      const e5 = { ...structuredClone(src), unit: on.unit, load: on.load, plates: on.plates ?? null };
+      const sh = shownNumbers({ ...src, unit: e5.unit });
       e5.incRaw = sh.inc;
       e5.bwfRaw = String(Math.round(bwShare(e5) * BWF_PCT.whole));
       e5.maxRaw = sh.max;
@@ -31073,7 +31147,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       e5.secondary = e5.secondary.filter((k2) => k2 !== e5.primary);
       const was = m3.isNew ? void 0 : state.exercises.find((x2) => x2.id === e5.id);
-      const sh = was ? shownNumbers(was) : null;
+      const sh = was ? shownNumbers({ ...was, unit: EX(was.id).unit }) : null;
       const u4 = liftU(e5);
       let stepEntered = false;
       if (sh && e5.incRaw === sh.inc) delete e5.incRaw;
@@ -31136,7 +31210,20 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         toast("Not changed: logged with added weight. For machine help, pick **Assisted Pull-up** or **Assisted Dip**.");
         return;
       }
+      const shown2 = was ? EX(was.id) : null;
+      const set = savedExercise(e5);
+      const kindSet = !!shown2 && (loadMode(shown2) !== loadMode(set) || platesMode(shown2) !== platesMode(set));
+      if (was) {
+        if (was.unit) e5.unit = was.unit;
+        else delete e5.unit;
+        if (!kindSet) {
+          if (was.load) e5.load = was.load;
+          else delete e5.load;
+          e5.plates = was.plates ?? null;
+        }
+      }
       const saved = savedExercise(e5);
+      if (saved.machineKind && (kindSet || !kindable(saved))) delete saved.machineKind;
       act(() => {
         if (m3.isNew) state.exercises.push(saved);
         else {
@@ -31754,11 +31841,9 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (k2 !== NEW_MACHINE && !was) return;
     const ed = d3.editingId;
     if (ed && k2 === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
-    const u4 = was && !ed ? was.mu : null;
     const key = k2 === NEW_MACHINE ? newMachineKey() : k2;
     act(
       () => {
-        if (u4) e5.unit = u4;
         for (const b2 of d3.ex)
           if (b2.exId === b0.exId) {
             if (ed) pickName(b2, k2 === NEW_MACHINE ? ed : k2);
@@ -31909,20 +31994,16 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
       if (ui.modal && ui.modal.kind === "unit") closeModal();
       if (!d3 || !b2 || !e5) return;
-      const to = t4.dataset.v === "kg" || t4.dataset.v === "lb" ? t4.dataset.v : liftU(e5) === "kg" ? "lb" : "kg";
+      const cur2 = EX(b2.exId);
+      const to = t4.dataset.v === "kg" || t4.dataset.v === "lb" ? t4.dataset.v : liftU(cur2) === "kg" ? "lb" : "kg";
       const g2 = state.settings.gym;
-      if (to === e5.unit || !e5.unit && to === appU() && (!g2 || g2.u === to)) return;
+      if (to === cur2.unit || !cur2.unit && to === appU() && (!g2 || g2.u === to)) return;
       const on = onMachines(e5) ? draftMachine(b2.exId) : null;
       const key = on === NEW_MACHINE ? newMachineKey() : on;
-      const has = new Set(liftMachines(b2.exId).map((x2) => x2.key));
       act(
         () => {
           e5.unit = to;
-          if (key)
-            e5.machineU = {
-              ...Object.fromEntries(Object.entries(e5.machineU || {}).filter(([k2]) => has.has(k2) && k2 !== key)),
-              [key]: to
-            };
+          if (key) e5.machineU = { ...e5.machineU || {}, [key]: to };
           for (const x2 of d3.ex)
             if (x2.exId === b2.exId) {
               if (!d3.editingId && !x2.sets.some((s3) => s3.done)) refreshBlock(x2);
@@ -31933,6 +32014,42 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       );
       rerenderKeepScroll();
       toast(`${e5.name} in ${to}`, true);
+    },
+    /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
+       it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
+       A machine with none picked reads the lift's own setting, Edit exercise's, so the other machines stay as they were,
+       each kept as its name and unit are (nameMachine, liftUnit); an entry the same as the lift's own is no entry. The
+       number typed is what is on the machine either way, so no set logged changes; as for its unit (liftUnit), a card not
+       started reads its target again in the new steps, one with a set done, or in an edit, keeps its target in the new
+       words. */
+    liftKind(t4) {
+      const d3 = state.draft;
+      const b2 = d3 && d3.ex[Number(t4.dataset.b)];
+      const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
+      if (ui.modal && ui.modal.kind === "unit") closeModal();
+      if (!d3 || !b2 || !e5 || !kindable(e5)) return;
+      const to = t4.dataset.v === "plates" ? "plates" : "stack";
+      if (to === kindOf(EX(b2.exId))) return;
+      const on = draftMachine(b2.exId);
+      const key = on === NEW_MACHINE ? newMachineKey() : on;
+      if (!key) return;
+      act(
+        () => {
+          const next2 = { ...e5.machineKind || {} };
+          if (to !== kindOf(e5)) next2[key] = to;
+          else delete next2[key];
+          if (Object.keys(next2).length) e5.machineKind = next2;
+          else delete e5.machineKind;
+          for (const x2 of d3.ex)
+            if (x2.exId === b2.exId) {
+              if (!d3.editingId && !x2.sets.some((s3) => s3.done)) refreshBlock(x2);
+              else blockWords(x2);
+            }
+        },
+        { undo: true }
+      );
+      rerenderKeepScroll();
+      toast(`${e5.name} on ${to === "plates" ? "plates" : "a stack"}`, true);
     },
     bCal(t4) {
       const bi = Number(t4.dataset.b);
@@ -34079,7 +34196,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Back after more than ${BACK_DAYS / WEEK_DAYS} weeks off a lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve (rule of thumb). The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first session back is the lift's new start: its trend and stall test start again from it, never drawn across the break. Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load (rule of thumb). Back at it in fewer than your planned sets, the next session asks every set at it, for the fewest reps you did there. Then the usual rules. A Lighter day or a deload as the first session back sets no target, so the session after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back after more than ${awayWords(LONG_BREAK_DAYS)} off a lift</b>, it starts fresh, as a lift never done: pick a load for your first session back and the next is worked out from it, so nothing from before the break is asked of you (rule of thumb: after that long, the strength left varies too much to guess). Your records stay. All-time bests keeps the best you ever did and, beside it, your best since you came back; a set is a PR only when it beats every set you ever did, and the recap says when you beat your best since you came back.</p>
    <p><b>Your gym</b> (Settings): the dumbbells, kettlebells, plates, and stack steps you have. Suggestions stay on them, and a weight you type for a dumbbell counts as the nearest one.</p>
-   <p><b>Machine</b> (in a machine, cable or Smith machine lift's ⋯ menu during a session, or tap the machine's name on the card): the machines the lift was done on, by the names you give them, and Add a machine; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. The lift's note sheet asks for the same two above the day's note, and the card then says them under the lift ("Machine: Hammer Strength · Seat 4"). A machine with no name shows the weight last done on it. Each machine keeps its own targets, PRs, bests, trend, and kg or lb, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. A lift stays on the machine it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
+   <p><b>Machine</b> (in a machine, cable or Smith machine lift's ⋯ menu during a session, or tap the machine's name on the card): the machines the lift was done on, by the names you give them, and Add a machine; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. The lift's note sheet asks for the same two above the day's note, and the card then says them under the lift ("Machine: Hammer Strength · Seat 4"). A machine with no name shows the weight last done on it. Each machine keeps its own targets, PRs, bests, trend, and kg or lb, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. On a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates; each machine keeps its own, and you type the total on it either way. A lift stays on the machine it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>New machine or gym</b> (in a free weight's ⋯ menu): the lift starts over from that session, as from a first one, so its loads there give no target, PR, or best. Earlier sessions stay in <b>History</b> and its chart. Tap it again before Finish to take it off. Use it only when the loads there don't compare: plates and dumbbells weigh the same at every gym.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
@@ -34302,16 +34419,26 @@ Or skip the sets left.${repeats}`,
     <p class="small muted">Top of the stack or biggest dumbbell. Blank for no limit.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
   }
+  var UNIT_CHOICES = [
+    ["lb", "lb"],
+    ["kg", "kg"]
+  ];
+  var KIND_CHOICES = [
+    ["stack", "Stack"],
+    ["plates", "Plates"]
+  ];
   function unitSheet(m3) {
     const b2 = blockAt(m3.b);
     if (!b2) return null;
     const ex = EX(b2.exId);
     const u4 = liftU(ex);
+    const kind = kindable(ex) ? kindOf(ex) : null;
+    const seg = (label, act2, list, on) => b`<div class="row spread u-mt10"><span>${label}</span><div class="seg" role="group" aria-label=${label}>${list.map(
+      ([k2, l4]) => b`<button class=${k2 === on ? "chip on" : "chip"} data-act=${act2} data-b=${m3.b} data-v=${k2} aria-pressed=${String(k2 === on)}>${l4}</button>`
+    )}</div></div>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p>${loadLong(ex)}</p>
-    <div class="row spread u-mt10"><span>Weights in</span><div class="seg" role="group" aria-label="Weights in">${["lb", "kg"].map(
-      (k2) => b`<button class=${k2 === u4 ? "chip on" : "chip"} data-act="liftUnit" data-b=${m3.b} data-v=${k2} aria-pressed=${String(k2 === u4)}>${k2}</button>`
-    )}</div></div></div>`;
+    ${seg("Weights in", "liftUnit", UNIT_CHOICES, u4)}${kind ? seg("Loaded with", "liftKind", KIND_CHOICES, kind) : ""}</div>`;
   }
   function machineSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -34408,7 +34535,7 @@ Or skip the sets left.${repeats}`,
         archived: e5.archived,
         assist: e5.assist || void 0
       });
-      return b`<label class="field">${labelTip("lt-ex-load", "Weight is entered as", "What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides." + (has ? " Changing it does not convert sets already logged." : ""))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e5.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.load === k2}>${l4}</option>`)}</select></label>`;
+      return b`<label class="field">${labelTip("lt-ex-load", "Weight is entered as", "What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides." + (has ? " Changing it does not convert sets already logged." : "") + (e5.machineKind ? " Set here, it holds on every machine of this lift." : ""))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e5.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.load === k2}>${l4}</option>`)}</select></label>`;
     };
     const save = m3.isNew && m3.back && m3.back.kind === "picker" ? SAVE_INTO[m3.back.mode || ""] || "Save exercise" : "Save exercise";
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.isNew ? "New exercise" : "Edit exercise"}</h3>${closeX()}</div><div class="stack">
@@ -34427,7 +34554,7 @@ Or skip the sets left.${repeats}`,
     <details class="more" ?open=${!m3.back || !!m3.moreOpen}><summary>More options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
     <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e5.rare}>Mark as less common</label>
     <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load step (${liftU(e5)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
-    <label class="field">${labelTip("lt-ex-plates", "Plate helper", "What to load, shown under the sets in a session")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
+    <label class="field">${labelTip("lt-ex-plates", "Plate helper", "How plates go on. With your plates in **Your gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for this lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
     <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest available (${liftU(e5)}${e5.bw ? ", added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
     <label class="field">Notes and cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e5.note || ""}</textarea></label></div></details>
@@ -35191,6 +35318,9 @@ Or skip the sets left.${repeats}`,
       B3_PARTS,
       THREE_URLS,
       platesPerSide,
+      kindable,
+      kindOf,
+      kindFields,
       get state() {
         return state;
       },
