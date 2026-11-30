@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-ciNK5Tfye/czIReuB6dtb68yPv7CzPknAPZaAvIZRpY=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-rROQ6DrV1noiFm+ZeNliad2MWXfiwiX2YcCKHnHVlmU=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.11.29-r129">
@@ -2667,8 +2667,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
     if (own2) return own2.mk;
     if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
-    const prior = keys.filter((x2) => x2.date <= d3.date && x2.sid !== d3.editingId);
-    return prior.length ? prior[prior.length - 1].mk : FIRST_MACHINE;
+    for (let i5 = keys.length - 1; i5 >= 0; i5--)
+      if (keys[i5].date <= d3.date && keys[i5].sid !== d3.editingId) return keys[i5].mk;
+    return FIRST_MACHINE;
   }
   function newKeyIn(M3) {
     const d3 = M3.s.draft;
@@ -2678,8 +2679,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const e5 = exStoredIn(M3, exId);
     const own2 = e5.machineU ? e5.machineU[key] : void 0;
     if (own2) return own2;
-    const on = (liftKeysIn(M3).get(exId) || []).filter((x2) => x2.mk === key);
-    const last = on[on.length - 1];
+    const keys = liftKeysIn(M3).get(exId) || [];
+    let last;
+    for (let i5 = keys.length - 1; i5 >= 0 && !last; i5--) if (keys[i5].mk === key) last = keys[i5];
     if (!last) return null;
     let top = null;
     for (const x2 of last.sets) if (isWork(x2) && (!top || (Number(x2.w) || 0) > (Number(top.w) || 0))) top = x2;
@@ -2693,7 +2695,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (!key) return e5;
     let out = e5;
     if (e5.machineU) {
-      const u4 = k02 === NEW_MACHINE ? e5.machineU[key] : machineUnitIn(M3, id, key);
+      const u4 = machineUnitIn(M3, id, key);
       if (u4 && u4 !== e5.unit) out = { ...out, unit: u4 };
     }
     const kind = e5.machineKind ? e5.machineKind[key] : void 0;
@@ -31268,11 +31270,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   var AGAIN_CHARS = 40;
   var MONTH_RE = /^\d{4}-\d{2}$/;
   var blockPlan = (p3) => ({ ...p3, ss: p3.ss ?? null });
-  function begin(d3, live2) {
+  function begin(d3, live2, cards) {
     ui.away = null;
     act(
       () => {
         state.draft = d3;
+        if (cards) d3.ex = cards();
         if (live2) d3.note0 = d3.notes || "";
       },
       { inProgress: true }
@@ -31284,9 +31287,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   function pastDraft(date, di, part = 1) {
     const R2 = activeRoutine();
     const day0 = di == null ? null : R2.days[di];
-    if (!day0 || di == null) return { ...freeDraft("Freestyle"), date, startedAt: null, past: true };
+    if (!day0 || di == null)
+      return { d: { ...freeDraft("Freestyle"), date, startedAt: null, past: true }, cards: () => [] };
     const day = R2.schedule === "weekly" ? dayWorkout(day0, part) : day0;
-    return {
+    const d3 = {
       id: uid(),
       startedAt: null,
       date,
@@ -31302,8 +31306,9 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       notes: "",
       note0: "",
       editingId: null,
-      ex: day.items.map((it) => newBlock(it.exId, it, { before: date }))
+      ex: []
     };
+    return { d: d3, cards: () => day.items.map((it) => newBlock(it.exId, it, { before: date })) };
   }
   function resumeOpen() {
     if (!state.draft) return false;
@@ -31725,7 +31730,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         wakeOff();
         ui.tab = "today";
         ui.todayDay = null;
-        begin(pastDraft(date, di, part), false);
+        const past = pastDraft(date, di, part);
+        begin(past.d, false, past.cards);
         if (di == null)
           openModal(
             m3.old ? { kind: "picker", mode: "addBlock", title: "The lift of your old best", q: "", m: "", one: true } : { kind: "picker", mode: "addBlock", title: "Add exercise to session", q: "", m: "" }
@@ -31842,6 +31848,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const ed = d3.editingId;
     if (ed && k2 === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
     const key = k2 === NEW_MACHINE ? newMachineKey() : k2;
+    const here = k2 === NEW_MACHINE && !ed ? liftU(EX(b0.exId)) : null;
     act(
       () => {
         for (const b2 of d3.ex)
@@ -31858,6 +31865,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         if (k2 === NEW_MACHINE && key) {
           nameMachine(e5, key, name);
           setMachine(e5, key, setup);
+          if (here && here !== liftU(e5)) e5.machineU = { ...e5.machineU || {}, [key]: here };
         }
         if (!ed) {
           for (const b2 of d3.ex) if (b2.exId === b0.exId) refreshBlock(b2);
@@ -32133,7 +32141,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         return;
       }
       const n3 = numIn(fieldText("maxVal"));
-      if (e5.maxLoad != null && n3 != null && String(numIn(fmtWOf(e5, liftMax(e5) ?? 0))) === String(n3)) {
+      const sh = EX(e5.id);
+      if (e5.maxLoad != null && n3 != null && String(numIn(fmtWOf(sh, liftMax(sh) ?? 0))) === String(n3)) {
         closeModal();
         return;
       }
@@ -32144,8 +32153,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       closeModal();
       act(() => {
         if (n3 != null && n3 > 0) {
-          e5.maxLoad = kg(e5, Math.min(n3, liftU(e5) === "lb" ? MAX_LOAD2.lb : MAX_LOAD2.kg));
-          e5.maxLoadU = liftU(e5);
+          e5.maxLoad = kg(sh, Math.min(n3, liftU(sh) === "lb" ? MAX_LOAD2.lb : MAX_LOAD2.kg));
+          e5.maxLoadU = liftU(sh);
         } else {
           delete e5.maxLoad;
           delete e5.maxLoadU;
@@ -32153,8 +32162,9 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       });
       refreshEx(e5.id);
       rerenderKeepScroll();
+      const now3 = EX(e5.id);
       toast(
-        e5.maxLoad != null ? `Heaviest available for ${e5.name}: ${fmtWOf(e5, liftMax(e5) ?? 0)} ${liftU(e5)}` : `No limit for ${e5.name}`
+        now3.maxLoad != null ? `Heaviest available for ${now3.name}: ${fmtWOf(now3, liftMax(now3) ?? 0)} ${liftU(now3)}` : `No limit for ${now3.name}`
       );
     },
     goalOpen(t4) {
@@ -32180,10 +32190,11 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         toast("Enter a load of 0 or more");
         return;
       }
+      const sh = EX(e5.id);
       const was = e5.goal;
-      const same = !!was && w2 != null && String(numIn(fmtWOf(e5, loadReadOf(e5, was.w, e5.goalU)))) === String(w2);
-      const goal = { w: same && was ? was.w : kg(e5, w2 || 0), r: r4 };
-      const gu = same ? e5.goalU : liftU(e5);
+      const same = !!was && w2 != null && String(numIn(fmtWOf(sh, loadReadOf(sh, was.w, e5.goalU)))) === String(w2);
+      const goal = { w: same && was ? was.w : kg(sh, w2 || 0), r: r4 };
+      const gu = same ? e5.goalU : liftU(sh);
       act(
         () => {
           e5.goal = goal;
@@ -32194,7 +32205,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       );
       closeModal();
       rerenderKeepScroll();
-      toast(`Goal set: ${goalWords(e5, goal)}`, true);
+      toast(`Goal set: ${goalWords(EX(e5.id), goal)}`, true);
     },
     goalClear() {
       const m3 = ui.modal;
@@ -32232,21 +32243,22 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         closeModal();
         return;
       }
-      if (!sheet.typed && String(numIn(fmtWOf(e5, incOf(e5, sheet.plan)))) === String(n3)) {
+      const sh = EX(e5.id);
+      if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n3)) {
         closeModal();
         return;
       }
-      const inc = typedBoundOf(e5, n3, LIMITS.step);
+      const inc = typedBoundOf(sh, n3, LIMITS.step);
       closeModal();
       act(() => {
         e5.inc = inc;
-        if (inc > 0) e5.incU = liftU(e5);
+        if (inc > 0) e5.incU = liftU(sh);
         else delete e5.incU;
         stepOnPlans(state.routines, e5.id, inc);
       });
       refreshEx(e5.id);
       rerenderKeepScroll();
-      toast(`Load step for ${e5.name}: ${fmtWOf(e5, inc)} ${liftU(e5)}`);
+      toast(`Load step for ${e5.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
     },
     cardioNew() {
       openModal({ kind: "cardio" });
