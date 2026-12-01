@@ -256,7 +256,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   of 0 reps is a missed set: kept and shown, counted toward no volume, PR, estimate or trend, read by the next target
   as a set short of the range and as 0 reps, so its session reads below its usual and the target repeats (V, 2026-11-04,
   387-B3), and sets missed never earn a step up (r56.2), and asked about first when its load is well
-  under the session's working load (r55.1). With Your gym's plates set, a bar lift's loads are ones the bar and those
+  under the session's working load (r55.1). A row's grey load is always one a tick takes with no question: a load or
+  reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
+  with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
+  oddloads.ts). With Your gym's plates set, a bar lift's loads are ones the bar and those
   plates make (r55.1). A past week is read against what its routine
   planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
   A PR is a set stronger than every earlier one, this session's earlier sets included, the same PR on every screen
