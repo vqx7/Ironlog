@@ -29,7 +29,6 @@ import {
   lightZero,
   oddLoad,
   saidLoad,
-  stepLoad,
   toDOf
 } from './live';
 import { state, ui } from './store';
@@ -84,7 +83,9 @@ import {
   CAL_OFFER,
   doneChanged,
   onLiftDraw,
-  prOfBatch
+  prOfBatch,
+  stepTo,
+  STEP_SECONDS
 } from './worksets';
 import { BACK_SAID, finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
@@ -99,8 +100,6 @@ import { pageTo } from './frame';
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
 const REORDER_BACK_MS = 30000;
-/** Seconds a timed hold's minus and plus step by: one second is too fine a step to tap toward a 30 to 60 s hold. */
-const STEP_SECONDS = 5;
 
 // The block a tap names by its data-b, or null.
 const tapBlock = (t: Tap): DraftBlock | null => (state.draft && state.draft.ex[Number(t.dataset.b)]) || null;
@@ -449,7 +448,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       r: number | null = null;
     if (f === 'w') {
       if (ex.assist) return;
-      const to = stepLoad(ex, b.plan, effW(b, si, d.date) ?? 0, dir);
+      const to = stepTo(b, si, dir, d.date);
       if (to == null) return;
       /* The next load on the lift's list is a weight of its equipment, made on that equipment's steps in its unit: it
          is stored as that number typed in that unit would be, with that unit, so a 25 lb dumbbell on a lift shown in kg

@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-265 and REV42)
+### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)
 
 V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack
 column, typed as the plates' total with "35 pounds each side" in its setup; at 70 lb the stack's 10 lb step held him at
@@ -450,6 +450,36 @@ core with one rule and no special cases.
   - **NEW-265, + Set filled in:** the row + Set fills in (Fill in on) was not marked the app's, so a load typed above
     left it, and − Set asked about it once the row above was typed. It is marked carried. tests/session.js L-50,
     which fails on a copy with the mark taken out; tests/journey.js "+ Set then − Set" failed on NEW-264 without it.
+  - **NEW-266, what minus and plus add (V, 2026-11-30: "the number in the middle of the pills are confusing because I
+    thought they are supposed to add the number they show"; 18:25: "1 number on the pill. - 10 + for example meaning add
+    or subtract 10 lbs"; 18:31: "a tad smaller as long as they remain usable"; 19:31: "a nice even font for the
+    numbers/text in the middle? Eg "+ 10 lbs -"? Same with reps"):** each pill of the step strip is plain
+    minus and plus around one number, what one tap adds or takes off: on the load the spacing of the lift's own list
+    where the set's load sits (`tapStepIn`, loadsteps.ts, beside `stepLoadIn`, reading the one list the tap reads,
+    `loadsForIn`; with no load the lift's step, `incOfIn`, the number its ⋯ menu's Load step shows), on reps 1, on a
+    hold 5 seconds. A load off the list is read at its rung, so the number is the list's, never a first tap's part-way
+    snap; the set's own load and reps are in its row. The tap and the greyed buttons read `stepTo` (worksets.ts;
+    `STEP_SECONDS` moved beside it). A first version kept the set's load between buttons labelled with the jump; V
+    turned it down ("three numbers per pill"). The pill is drawn smaller (its colour 26 px tall, the signs 17 px), each
+    button still a 44 px square to tap. The number and what it moves are one line in one weight and size, 14 px: "10
+    lb", "1 rep", "5 sec", the lift's own unit read at each draw, so the lb badge or Stack and Plates changes it at once;
+    lb and kg are the same for one or more, a rep is not. Two looks before it V turned down: a small unit inside the pill
+    and one under it (18:43, 19:31). The app writes "lb" everywhere, so the pill does too. tests/r83.js 5 reads "5 kg"
+    and "1 rep", each at least 8 px clear of the signs drawn (the 44 px targets are not drawn, and since NEW-104 the
+    middle may lie over their edges); r87.js 3 reads each pill's text at full strength and 4.5 to 1 or more on its
+    accent in six accents light and dark; r88.js 3 reads the set's load from its row. tests/session.js L-8 sweeps every lift of the library in lb
+    and kg, with and without Your gym's plates, on its own loading, the other (Stack or Plates) and a step of its own
+    (1,368 cases): from a load on its list the number is what plus and minus move, and with no load it is the menu's;
+    with the lift switched to kg up top the pill says 5 kg, and 195 lb typed reads 88.5 kg, plus going to 90 and 95.
+  - **NEW-267, plus past the heaviest available:** with Heaviest available 180 on the bench, plus at 180 went to 190,
+    a load the gym does not have (the same on the live build). `stepLoadIn` keeps plus to the heaviest load the lift
+    has (`capOfIn`), as the engine's own loads do. tests/session.js L-8.
+  - **NEW-268, a rack's spacing before anything is logged:** the sweep found kg dumbbell and kettlebell lifts with
+    nothing logged saying 2.5 kg (the unit's default) where every tap from a load moved 2 kg (the dumbbells' default,
+    V's pick of 2026-11-02) or 4 kg (a kettlebell rack): `rackStepIn` read no spacing with no load and nothing logged,
+    so `incOfIn` fell to the unit's step while the list, read at a load, used the rack's. With nothing logged and no load
+    it now reads the spacing any load would first be read on (the equipment's default, else the rack's largest), so the
+    ⋯ menu's Load step, the pill and the tap say one number from the first session.
 
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)
 

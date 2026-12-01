@@ -223,7 +223,80 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(`${btn('sStep', 0, 0)}[data-sf="r"][data-d="1"]`);
     r = (await P.rows(0))[0];
     ok(r.r === '9' && !r.done, 'L-8: plus on the reps: one more than the grey 8, not ticked', r);
+    /* Each pill says how much one tap adds or takes off, the buttons plain minus and plus (V, 2026-11-30: "− 10 +
+       meaning add or subtract 10 lbs"): on the load the lift's own step, the one its ⋯ menu's Load step shows and sets;
+       on reps one. It never follows a number typed. */
+    // Each pill as read: its minus, what one tap moves with its unit, its plus (a greyed one in brackets).
+    const pills = () => P.ev(() => [...document.querySelectorAll('#blk-0 .stepr-c')].map(c => { const [mi, pl] = [...c.querySelectorAll('.stepr-b')].map(x => (x.disabled ? '(' : '') + x.textContent.trim() + (x.disabled ? ')' : '')); return `${mi} ${c.querySelector('.stepr-v').textContent.trim()} ${pl}`; }).join(' | '));
+    const p0 = await pills();
+    ok(p0 === '− 10 lb + | − 1 rep +', 'L-8: each pill says what one tap adds or takes off: 10 lb on the bench\'s bar, 1 rep', p0);
+    await P.page.fill(field('w', 0, 0), '182'); await P.ev(() => document.activeElement.blur()); await wait(150);
+    const p1 = await pills();
+    await P.page.fill(field('w', 0, 0), '175'); await P.ev(() => document.activeElement.blur()); await wait(150);
+    ok(p1 === p0, 'L-8: a load typed in the set changes nothing on the pills', p1);
+    // The lift's own Load step, set in its ⋯ menu, is what the pill says and what a tap does.
+    await P.tap('#view [data-act="bMenu"][data-b="0"]'); await P.tap('#modal [data-act="bMenuDo"][data-op="bInc"]', 250);
+    await P.page.fill('#incVal', '2.5'); await P.tap('#modal [data-act="incSave"]', 250);
+    const p2 = await pills();
+    await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`);
+    r = (await P.rows(0))[0];
+    ok(p2 === '− 2.5 lb + | − 1 rep +' && r.w === '177.5', 'L-8: Load step set to 2.5 lb: the pill says 2.5 lb, and plus goes from 175 to 177.5', { p2, r });
+    // At the heaviest load the gym has, plus has nothing to add.
+    await P.tap('#view [data-act="bMenu"][data-b="0"]'); await P.tap('#modal [data-act="bMenuDo"][data-op="bMax"]', 250);
+    await P.page.fill('#maxVal', '180'); await P.tap('#modal [data-act="maxSave"]', 250);
+    await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`);
+    const p3 = await pills(); r = (await P.rows(0))[0];
+    ok(r.w === '180' && p3 === '− 2.5 lb (+) | − 1 rep +', 'L-8: at the heaviest available, 180, plus is greyed', { p3, r });
     await P.close();
+    // A lift with no load yet: minus is greyed, and plus gives its first load.
+    const Q = await lifter({ fresh: true });
+    await start(Q);
+    const p4 = await Q.ev(() => { const c = document.querySelector('#blk-0 .stepr-c'); return `${c.querySelector('.stepr-v').textContent.trim()} ` + [...document.querySelectorAll('#blk-0 .stepr-b')].map(x => x.disabled).join(); });
+    ok(p4 === '10 lb true,false,false,false', 'L-8: with no load yet, the pill says the step and minus is greyed', p4);
+    /* The lift's unit changed up top (its lb badge) changes the pill with it, and the load typed is kept as typed: 195 lb
+       reads 88.5 kg, the pill 5 kg, plus goes to the next load a kg bar makes (90) and then 5 kg at a time, and back in
+       lb it reads 195 again. */
+    const toU = async u => { await Q.tap('#view [data-act="unitOpen"][data-b="0"]', 250); await Q.tap(`#modal [data-act="liftUnit"][data-v="${u}"]`, 300); if (await Q.modal()) await Q.ev(() => window.__ironlog.ACT.mClose()); await wait(150); };
+    const said = () => Q.ev(() => [...document.querySelectorAll('#blk-0 .stepr-v')].map(x => x.textContent.trim()).join(' | ') + ' at ' + (document.querySelector('[data-f="w"][data-b="0"][data-s="0"]').value || '-'));
+    await toU('kg'); const u1 = await said(); await toU('lb'); const u2 = await said();
+    await Q.page.fill(field('w', 0, 0), '195'); await Q.ev(() => document.activeElement.blur()); await wait(150);
+    await toU('kg'); const u3 = await said();
+    await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u4 = await said();
+    await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u5 = await said();
+    await toU('lb'); const u6 = await said();
+    ok(u1 === '5 kg | 1 rep at -' && u2 === '10 lb | 1 rep at -' && u3 === '5 kg | 1 rep at 88.5' && u4 === '5 kg | 1 rep at 90' && u5 === '5 kg | 1 rep at 95' && /^10 lb \| 1 rep at 209\.4/.test(u6),
+      'L-8: the lift switched to kg up top, the pill says 5 kg; back in lb, 10 lb; 195 lb typed reads 88.5 kg, plus goes to 90 and 95, and 95 kg reads in lb', { u1, u2, u3, u4, u5, u6 });
+    /* Every lift of the library, in lb and in kg, with and without Your gym's plates, on its own kind of loading, the
+       other (Stack or Plates) where it has one, and a Load step of its own: from a load on its list the pill's number is
+       what plus and minus move, a load off the list says the same (on a rack read from the load itself, the load is the
+       list), and with no load the pill says the step its ⋯ menu shows. */
+    const sweep = await Q.ev(() => {
+      const L = window.__ironlog, S = L.state, LB = 0.45359237;
+      const plan = { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 90 };
+      const setups = [['lb', null], ['kg', null], ['lb', { u: 'lb', plates: [45, 35, 25, 10, 5, 2.5] }], ['kg', { u: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] }]];
+      const bad = []; let n = 0;
+      for (const [u, gym] of setups) {
+        S.settings.unit = u; if (gym) S.settings.gym = gym; else delete S.settings.gym; L.invalidate();
+        for (const e0 of S.exercises)
+          for (const variant of ['own', 'other', 'inc']) {
+            const ex = { ...L.EX(e0.id) };
+            if (ex.bw || ex.timed || ex.assist) continue;
+            if (variant === 'other') { if (!L.kindable(ex)) continue; Object.assign(ex, L.kindFields(ex, L.kindOf(ex) === 'stack' ? 'plates' : 'stack')); }
+            if (variant === 'inc') { ex.inc = u === 'kg' ? 1 : 2.5 * LB; ex.incU = u; }
+            const g = L.stepLoad(ex, plan, u === 'kg' ? 40 : 100 * LB, 1);
+            if (g == null) continue;
+            n++;
+            const step = L.tapStep(ex, plan, g), up = L.stepLoad(ex, plan, g, 1), dn = L.stepLoad(ex, plan, g, -1);
+            const near = (a, b) => Math.abs(a - b) < 0.01;
+            const offOk = L.rackStep(ex) != null || near(L.tapStep(ex, plan, g + 0.3), step);
+            if ((up != null && !near(up - g, step)) || (dn != null && !near(g - dn, step)) || !offOk || !near(L.tapStep(ex, plan, null), L.incOf(ex, plan)))
+              bad.push(`${u}${gym ? ' gym' : ''} ${e0.id}/${variant}: ${L.toD(step)} from ${L.toD(g)}, plus ${up == null ? '-' : L.toD(up)}, minus ${dn == null ? '-' : L.toD(dn)}`);
+          }
+      }
+      return { n, bad: bad.slice(0, 8), count: bad.length };
+    });
+    ok(sweep.n > 1000 && sweep.count === 0, `L-8: on every lift of the library under four gym set-ups (${sweep.n} cases), the pill's number is what plus and minus move, and with no load the step its ⋯ menu shows`, sweep);
+    await Q.close();
   }
 
   /* ---------- L-9: + Set and − Set ---------- */
@@ -2969,8 +3042,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const asked = await X.preview();
       await start(P);
       const a = await X.look();
+      const strip = () => P.ev(() => document.querySelector('#blk-0 .stepr-c .stepr-v').textContent.trim());
+      const la = await strip();
       await X.kindTo('stack');
-      const b = await X.look();
+      const b = await X.look(), lb = await strip();
+      ok48(la === '5 lb' && lb === '10 lb', 'the pill says the machine\'s step: 5 lb on plates, 10 lb on a stack', { la, lb });
       await X.kindTo('plates');
       await P.tap('#view [data-act="sStep"][data-sf="w"][data-d="1"]', 200);
       const up = await P.ev(() => window.__ironlog.state.draft.ex[0].sets[0].w);
@@ -3019,7 +3095,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok49(a[1].w === '1855' && a[2].w === '~185' && a[3].w === '~185', 'a slipped digit (1855 after 185) stays in its own row: the rows under it still show 185 in grey', a);
       await P.page.fill(field('r', 0, 3), '8'); await wait(150);
       const st = await strip(P);
-      ok49(/^SET 4 − 185 lb \+/.test(st), 'the step strip on a row under it reads that row, 185 lb, not 1855', st);
+      ok49(/^SET 4 − 10 lb \+/.test(st), 'the step strip on a row under it says the bar\'s step, 10, nothing of 1855', st);
       await P.tap(tick(0, 3));
       const m0 = await P.modal(), s3 = (await P.draft()).ex[0].sets[3];
       ok49(!m0 && s3.done && lbOf(s3.w) === 185, 'a tick on that row takes 185 with no question', { m0, w: lbOf(s3.w), done: s3.done });

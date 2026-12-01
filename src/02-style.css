@@ -773,17 +773,16 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .stepr{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;margin-top:10px;padding-top:4px;border-top:1px solid var(--line-soft)}
 .stepr-h{flex:none;font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .stepr-row{flex:1 1 0;display:flex;justify-content:flex-end;gap:8px}
-.stepr-g{flex:1 1 0;max-width:150px;position:relative;display:flex;align-items:center;height:44px;color:var(--on-volt)}
-.stepr-g::before{content:"";position:absolute;inset:6px 0;border-radius:16px;background:var(--volt)}
-.stepr-b{position:relative;z-index:1;width:44px;height:44px;flex:none;border:0;padding:0;background:none;color:inherit;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
-.stepr-b:active::after{content:"";position:absolute;inset:6px 0;border-radius:16px;background:rgba(0,0,0,.14)}
+.stepr-c{flex:1 1 0;max-width:124px;display:flex;flex-direction:column}
+.stepr-g{position:relative;display:flex;align-items:center;height:44px;color:var(--on-volt)}
+.stepr-g::before{content:"";position:absolute;inset:9px 4px;border-radius:13px;background:var(--volt)}
+.stepr-b{position:relative;z-index:1;width:44px;height:44px;flex:none;border:0;padding:0;background:none;color:inherit;font-size:17px;font-weight:700;line-height:1;cursor:pointer}
+.stepr-b:active::after{content:"";position:absolute;inset:9px 0;border-radius:13px;background:rgba(0,0,0,.14)}
 .stepr-b:disabled{opacity:.35;cursor:default}
 .stepr-b[data-d="-1"]{padding-right:8px}
 .stepr-b[data-d="1"]{padding-left:8px}
 .stepr-v{position:relative;z-index:1;flex:1 1 auto;margin:0 -12px;display:flex;align-items:baseline;justify-content:center;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
-.stepr-v b{font-size:16px;font-weight:800;letter-spacing:-.01em}
-.stepr-v small{font-size:11px;font-weight:600}
-@media (max-width:379px){.stepr-v small{display:none}}
+.stepr-v b{font-size:14px;font-weight:700}
 .sg.norir{grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) 44px}
 .sg .n.drop{color:var(--blue)}
 /* A drop set sits under its set (r66, 375): set in on a quiet band, its Last column naming it. */

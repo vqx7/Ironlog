@@ -109,11 +109,13 @@ const platesShown = D => D.page.evaluate(re => { const v = document.getElementBy
             const v = R(g.querySelector('.stepr-v b'));
             return { drawn, g: R(g), mi, pl, v, val: g.querySelector('.stepr-v').innerText };
           });
-          return { label: st.querySelector('.stepr-h').innerText, head, st: R(st), groups, sideways: (document.getElementById('page')||document.documentElement).scrollWidth - innerWidth };
+          const f = document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]');
+          return { label: st.querySelector('.stepr-h').innerText, load: f ? f.value || f.placeholder : null, head, st: R(st), groups, sideways: (document.getElementById('page')||document.documentElement).scrollWidth - innerWidth };
         });
         const tag = `${w} px${dark ? ', dark' : ''}`;
         if (!ok(m && m.groups.length === 2, `3. ${tag}: the pills are drawn`, m)) { await D.browser.close(); continue; }
-        ok(/^set 1/i.test(m.label) && /102\.5/.test(m.groups[0].val), `3. ${tag}: the case is set 1, ticked, at a load of 102.5`, { label: m.label, val: m.groups[0].val });
+        // Since 2.80 the pill says the step a tap moves (NEW-266), so the set's load is read from its row.
+        ok(/^set 1/i.test(m.label) && m.load === '102.5', `3. ${tag}: the case is set 1, ticked, at a load of 102.5`, { label: m.label, load: m.load });
         ok(m.groups.every(g => g.drawn <= 34), `3. ${tag}: each pill is drawn at most 34 px tall (it was 48)`, m.groups.map(g => g.drawn));
         ok(m.groups.every(g => g.mi.w >= 44 && g.mi.h >= 44 && g.pl.w >= 44 && g.pl.h >= 44), `3. ${tag}: every minus and plus is a 44 by 44 px target`, m.groups.map(g => [g.mi, g.pl]));
         // The number sits between the glyphs: clear of the middle of each button, where its sign is drawn.
