@@ -275,7 +275,7 @@ export function workoutChange(t: Field): boolean {
       setDone(bi, si, true);
     }
     mixCheck(bi, si);
-    if (fillLoads()) act(() => carryLoad(d.ex[bi], si), { inProgress: true });
+    if (fillLoads()) act(() => carryLoad(d.ex[bi], si, d.date), { inProgress: true });
     redraw();
     return true;
   }

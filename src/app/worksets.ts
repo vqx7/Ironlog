@@ -33,6 +33,10 @@ import {
   invalidate,
   liftRead,
   liftU,
+  effU,
+  effW,
+  greyU,
+  greyW,
   lightZero,
   loadLabel,
   loadOf,
@@ -51,7 +55,7 @@ import {
   listLabel
 } from './live';
 import { sessionShown, state, ui } from './store';
-import { lastDup, effTarget, newRow, greyW, greyU, effW, effU, blockDone, madeLoad, setLoad } from './session';
+import { lastDup, effTarget, newRow, blockDone, madeLoad, setLoad } from './session';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
@@ -176,7 +180,9 @@ export function lastRFor(b: DraftBlock, si: number): number | null {
    last time's reps were at the old load, so a tick without typing would log
    reps never done there. Then the grey number is the set above, else
    the target's minimum. Under an adjusted set: reps done since at the
-   new load, else what the estimate expects there. */
+   new load, else what the estimate expects there. Reps typed and not yet
+   ticked that the app would ask about (oddReps) stay in their own row, as a
+   load far off does (greyWIn), until fixed or logged as typed. */
 /** The grey reps of row si, or null. */
 export function greyR(b: DraftBlock | null | undefined, si: number): number | null {
   const s = b && b.sets[si];
@@ -185,7 +191,7 @@ export function greyR(b: DraftBlock | null | undefined, si: number): number | nu
   if (b.adj && si > b.adj.at) {
     for (let i = si - 1; i > b.adj.at; i--) {
       const x = b.sets[i];
-      if (!x.warm && !x.drop && +(x.r ?? 0) > 0) return +(x.r ?? 0);
+      if (!x.warm && !x.drop && +(x.r ?? 0) > 0 && (x.done || !oddReps(b, x))) return +(x.r ?? 0);
     }
     return b.adj.r;
   }
@@ -194,7 +200,7 @@ export function greyR(b: DraftBlock | null | undefined, si: number): number | nu
   if (lr != null) return lr;
   for (let i = si - 1; i >= 0; i--) {
     const x = b.sets[i];
-    if (!x.warm && !x.drop && +(x.r ?? 0) > 0) return +(x.r ?? 0);
+    if (!x.warm && !x.drop && +(x.r ?? 0) > 0 && (x.done || !oddReps(b, x))) return +(x.r ?? 0);
   }
   const m = +(loadT && b.tgt && +(b.tgt.repMin ?? 0) > 0 ? (b.tgt.repMin ?? 0) : b.plan.repMin);
   return m > 0 ? m : null;
@@ -864,10 +870,10 @@ export function oddReps(b: DraftBlock, s: DraftSet): boolean {
    weight, often none), an assisted lift (the help, which Finish asks about)
    and a timed hold keep their rules. */
 /** Whether row si of a lift that takes a load has no load typed and none in grey, so it cannot be ticked yet. */
-function noLoadYet(b: DraftBlock, si: number): boolean {
+function noLoadYet(b: DraftBlock, si: number, date: string): boolean {
   const s = b.sets[si];
   const ex = EX(b.exId);
-  return !!s && !ex.bw && !ex.timed && s.w == null && greyW(b, si) == null;
+  return !!s && !ex.bw && !ex.timed && s.w == null && greyW(b, si, date) == null;
 }
 
 /* What the app asked of a set, kept with it as it is ticked (391; V 2026-11-12: kept, and shown only when asked for):
@@ -888,13 +894,13 @@ export function noteAsked(d: Pick<Draft, 'editingId' | 'past'>, b: DraftBlock, s
 /* A set being ticked takes its grey load, so a saved set never has an empty
    load that would be stored as 0. Called inside a change given to act. */
 /** A row about to be ticked takes the load it shows in grey. */
-export function settleLoad(b: DraftBlock | null | undefined, si: number): void {
+export function settleLoad(b: DraftBlock | null | undefined, si: number, date: string): void {
   const s = b && b.sets[si];
   if (!s || s.w != null) return;
-  const g = greyW(b, si);
+  const g = greyW(b, si, date);
   if (g == null) return;
   // Taken as it is shown, with the unit of the row it is carried from or the one the app made it in.
-  setLoad(s, g, greyU(b, si));
+  setLoad(s, g, greyU(b, si, date));
 }
 
 /* One place that marks a set done or not done, so the checkmark and
@@ -919,7 +925,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
   const b = d && d.ex[bi];
   const s = b && b.sets[si];
   if (!d || !b || !s) return;
-  if (val && noLoadYet(b, si)) {
+  if (val && noLoadYet(b, si, d.date)) {
     W.needAt = { b: blkRef(bi), s: si };
     redraw();
     toast('Add the weight first');
@@ -932,14 +938,14 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     unloaded.delete(s);
     again = true;
   }
-  const okKey = `${bi}:${si}:${s.r}:${effW(b, si)}`;
+  const okKey = `${bi}:${si}:${s.r}:${effW(b, si, d.date)}`;
   const far = val && W.oddOk !== okKey && !oddReps(b, s) ? oddLoad(b, si, d.date) : null;
   const lz = val && W.oddOk !== okKey && !far && lightZero(b, si, d.date);
   if (val && W.oddOk !== okKey && (far || oddReps(b, s) || lz)) {
     const ex = EX(b.exId);
     const fix = far ? 'w' : 'r';
     confirmBox(
-      `${setShort(ex, { w: effW(b, si), r: s.r, u: effU(b, si) }, !ex.bw)}?`,
+      `${setShort(ex, { w: effW(b, si, d.date), r: s.r, u: effU(b, si, d.date) }, !ex.bw)}?`,
       lz
         ? `0 ${ex.timed ? 'seconds' : 'reps'} at a weight well under today's working weight. Log it as missed, or go back and fix it.`
         : `${far || `${s.r} ${ex.timed ? 'seconds' : 'reps'} is far past your ${rangeWords(b.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
@@ -969,13 +975,16 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     return;
   }
   const wasPR = rowPR(b, si, d);
+  // A load far off, logged as typed: filled in, the rows under it take it now, as they show it in grey (carryLoad).
+  const farLogged = val && fillLoads() && W.oddOk === okKey && oddLoad(b, si, d.date) != null;
   act(
     () => {
       if (val) {
-        settleLoad(b, si);
+        settleLoad(b, si, d.date);
         noteAsked(d, b, si);
       }
       s.done = val;
+      if (farLogged) carryLoad(b, si, d.date);
       assessSet(bi, si);
     },
     { inProgress: true }
@@ -1325,15 +1334,19 @@ export function mixCheck(bi: number, si: number): void {
   );
 }
 
-/* A load typed on a working set fills the empty load fields of the working
-   sets after it (carried, workstate.ts). Called inside a change given to act. */
-export function carryLoad(b: DraftBlock, si: number): void {
+/* Filled in, a row holds what it would show in grey: a load typed on a working set, changed or cleared, gives the rows
+   under it that hold the app's load (appLoad: the suggestion, a load carried down or the adjustment's) what they now
+   show in grey, so they follow it up to a row the lifter typed, whose own rows follow that row. A load the app would ask
+   about and not yet ticked stays in its own row (greyWIn), and is carried once it is logged as typed. Called inside a
+   change given to act. */
+export function carryLoad(b: DraftBlock, si: number, date: string): void {
   const s = b.sets[si];
-  if (!s || s.warm || s.drop || s.w == null) return;
+  if (!s || s.warm || s.drop) return;
+  if (s.w != null && !s.done && oddLoad(b, si, date) != null) return;
   for (let j = si + 1; j < b.sets.length; j++) {
     const x = b.sets[j];
-    if (x.warm || x.drop || x.done || !(x.w == null || carried.has(x))) continue;
-    setLoad(x, s.w, s.u);
+    if (!x || x.warm || x.drop || x.done || !appLoad(b, x)) continue;
+    setLoad(x, greyW(b, j, date), greyU(b, j, date));
     carried.add(x);
   }
 }

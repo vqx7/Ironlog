@@ -113,8 +113,14 @@ export function rowsDiag(): { line: string; findings: Finding[]; hold?: RowsHold
   const waiting = Object.keys(notes.wait).length ? `, ${Object.keys(notes.wait).length} waiting` : '';
   if (rowsDecide()) {
     const L = notes.rows['meta/layout'];
+    const since = L && L.t ? L.t : 0;
+    /* The line says since when the rows decide, so it counts what was found from then: a difference found before the
+       switch stays listed with its time but is none since. Only the newest findings are kept, so where every one kept
+       is from then on and some were dropped, there may have been more. */
+    const diffs = notes.find.filter(f => Date.parse(f.at) >= since).length;
+    const more = diffs === notes.find.length && notes.chk.diffs > notes.find.length;
     return {
-      line: `Saving by rows${L && L.t ? ` since ${seenDay(L.t)}` : ''}, ${n(notes.chk.diffs, 'difference', 'differences')}${waiting}`,
+      line: `Saving by rows${since ? ` since ${seenDay(since)}` : ''}, ${diffs}${more ? ' or more' : ''} ${diffs === 1 && !more ? 'difference' : 'differences'}${waiting}`,
       findings: notes.find,
       back: true
     };

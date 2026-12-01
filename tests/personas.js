@@ -1140,6 +1140,10 @@ async function finish() {
     await H.type('w', 1, 0, 20); await H.type('r', 1, 0, 11); await H.effort(1, 0, 2); await H.quiet(); await H.tick(1, 0);
     const pr = await ev(() => { const b = document.querySelector('#view [data-act="sDone"][data-b="1"][data-s="0"]'); const row = b && b.closest('.sg'); return { pr: row && row.dataset.pr || null, toast: (document.getElementById('toast') || {}).innerText || '' }; });
     ok(!!pr.pr && /PR/.test(pr.toast), '16. 20 lb x 11 at 2 in reserve after x 10: a PR on the row and in the toast', pr);
+    // A slipped digit: 200 typed for the second raise. The row under it keeps 20 until it is fixed (NEW-263, 2.80).
+    await H.type('w', 1, 1, 200);
+    const slip = await H.row(1, 2);
+    ok(Number(slip.w) === 20 && !slip.wTyped, '16. 200 typed for the second raise by a slip: the row under it still shows 20, not 200', slip);
     for (const s of [1, 2]) { await H.type('w', 1, s, 20); await H.type('r', 1, s, 11); await H.effort(1, s, 2); await H.quiet(); await H.tick(1, s); }
     const fin = await H.finish();
     const list = await ev(d => window.__ironlog.IDX().prs.filter(p => p.date === d && p.big).map(p => p.exId), T0);

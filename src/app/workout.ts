@@ -25,14 +25,12 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, EX, exName, liftU, saidLoad, stepLoad } from './live';
+import { bodyU, draftMachine, effW, EX, exName, greyW, liftU, saidLoad, stepLoad } from './live';
 import { sessionShown, state } from './store';
 import {
-  effW,
   RIR_OPTS,
   RIR_HALF_OPTS,
   lastCell,
-  greyW,
   lastDup,
   blockDone,
   whyTarget,
@@ -341,7 +339,7 @@ function setRow(
   const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
   // Last time's set for this row, beside this time's (V): working sets only, by their order.
   const lt = s.warm || s.drop ? '' : lastCell(b, wn - 1, dupB);
-  const gw = s.w == null ? greyW(b, si) : null;
+  const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
   return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${si + 1} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
@@ -367,12 +365,12 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
   const said = name;
-  const w = effW(b, si) ?? 0;
+  const w = effW(b, si, d.date) ?? 0;
   const r = +(s.r ?? greyR(b, si) ?? 0) || 0;
   const btn = (f: 'w' | 'r', dir: '1' | '-1', off: boolean, label: string, txt: string): TemplateResult =>
     html`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
   // The value the set will save, as its row shows it (typed, else grey), so the pill reads as the set's own number.
-  const lw = s.w != null ? s.w : effW(b, si);
+  const lw = s.w != null ? s.w : effW(b, si, d.date);
   const pill = (
     f: 'w' | 'r',
     v: string,

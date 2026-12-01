@@ -112,7 +112,7 @@ The suites and what each checks: `tests/SUITES.md`.
 - **Copy my log from Ironlog (preview only, r29):** the preview's log starts empty, so `ACT.previewCopy` (Settings > Your data, both first-run pages, the empty radar) copies the real log in: `liveLogFetch` reads the live app's `ironlog.v1` on this phone and, signed in, the account's live rows through `window.ironlogLiveDocs` (defined only in the preview build of `scripts/cloud-supabase.js`, read-only), and takes the one with more sessions. An iPhone keeps each home-screen app's storage apart, so there the account copy is the one found. It asks before replacing a preview log, keeps no draft, and has Undo; the live app and its table are never written.
 - **Preview build (r24):** `node scripts/build.js --preview` sets `window.IRONLOG_ENV='preview'`, and `ENV` in the app. It shares the live app's origin (ironapp.org since 2026-10-02; vqx7.github.io/Ironlog forwards there), so everything stored is kept apart by name: `KEY` is `ironlog-preview.v1` (every other key derives from `KEY`), the undo database `ironlog-preview-undo`, the sign-in slot `ironlog-preview.auth` and the sync table `docs_preview` (in `scripts/cloud-supabase.js`), and caches start `ilpreview-` (the live worker clears every other `ironlog-` cache). The live worker leaves navigations under `preview/` to the network, so the preview page can load and install its own worker (scope `preview/`). Name "Ironlog Preview", home-screen label "Preview", striped icon, a labelled PREVIEW tag on the tab bar (r25; the striped edges read as stray dotted lines), "Ironlog Preview" in Settings. No Delete my account in the preview (it would delete the real account). Feedback context carries `env`.
 - **Swap and suggestions (r24):** a swap takes its set count from the rows the exercise has now, not the routine's plan, and keeps `cut`. Each block stores the load the app suggested (`sw`, null when none; absent in drafts from before r24); `refreshBlock` (a date change, a new heaviest load) replaces only rows still on that suggestion, so a typed load is never overwritten.
-- **Grey loads (r25):** a new row's load is `null` and the field shows `greyW(b,si)` in grey: the load of the working set above it (typed, or taken when ticked), else the block's suggestion `b.sw`. `settleLoad` writes the grey load into the row when the set is ticked (`setDone`), and Finish does the same for sets with reps but no tick, so a saved set never has an empty load. `effW` is the typed or grey load; warm-ups, drops, plates, + Set and Type or dictate sets read it. `settings.loadFill==='fill'` (Settings > Rest timer and logging > "Fill in suggested loads"; unset means grey) fills rows as before, with `carryLoad`. Typed loads are never overwritten. From r26 to r34 the first session asked (`loadAskCard`, removed in r35); since then only the Settings switch does, and `ACT.loadAsk` converts the session in progress both ways: fill writes the grey numbers into blank rows, grey empties rows still on the suggestion or carried down.
+- **Grey loads (r25):** a new row's load is `null` and the field shows `greyW(b,si)` in grey: the load of the working set above it (typed, or taken when ticked), else the block's suggestion `b.sw`. Since 2.80 (NEW-263) it is a function of the model, `greyWIn` in oddloads.ts beside the far-off check it reads: a load typed and not yet ticked that the tick would ask about is passed over, so the grey load is always one a tick takes with no question; the screens call it through `greyW(b, si, date)` in live.ts, and Fill in suggested loads holds in each row what it would show in grey (NEW-264). `settleLoad` writes the grey load into the row when the set is ticked (`setDone`), and Finish does the same for sets with reps but no tick, so a saved set never has an empty load. `effW` is the typed or grey load; warm-ups, drops, plates, + Set and Type or dictate sets read it. `settings.loadFill==='fill'` (Settings > Rest timer and logging > "Fill in suggested loads"; unset means grey) fills rows as before, with `carryLoad`. Typed loads are never overwritten. From r26 to r34 the first session asked (`loadAskCard`, removed in r35); since then only the Settings switch does, and `ACT.loadAsk` converts the session in progress both ways: fill writes the grey numbers into blank rows, grey empties rows still on the suggestion or carried down.
 - **Logo (r25):** an upright dumbbell that is also the I of Ironlog, amber plates (`--brand`) on a handle in `--brand-bar`. `scripts/icons.py` draws the icons; `MARK_SVG` and `LOCKUP` in the app draw the same numbers for the first-run pages and the loading screen. The class names are `mk-p` and `mk-h` (`.hb` is the help button). `iconBar`/`iconSheet`: an iPhone home-screen install that had a log before r25 (`HAD_LOG`, read before any save) is told once how to get the new icon, with a warning that removing the app removes the log on the phone unless signed in (`KEY+'.icon25'`).
 - **Problem report safety (r29 audit):** report rows are written by other people, through the API as well as the app. The Inbox shows a screenshot only when it matches `FB_SHOT_RE` (base64 JPEG from start to end) and escapes it; the B1 SQL checks the same pattern, and `feedback_limit` sets `created_at` and `issue_url` itself, so a back-dated row counts toward the day and no sender sets a ticket link.
 - **Problem reports (r25):** see Feedback above; signed in only, Problem, Question or Suggestion (`FB_CATS`, stored as bug, question, idea), 10 to 1,000 characters (`FB_MIN`, `FB_MAX`), one image up to 10 MB (`FB_IMG_MB`), 5 a day (`FB_DAY`, counted in `KEY+'.fbSent'` and enforced by the table's trigger). The menu at the top right (r27; Settings no longer has it) and an exercise's ⋯ menu. `ACT.fbCopy` copies the details for someone signed out.
@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-257 and REV42)
+### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-265 and REV42)
 
 V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack
 column, typed as the plates' total with "35 pounds each side" in its setup; at 70 lb the stack's 10 lb step held him at
@@ -419,7 +419,37 @@ core with one rule and no special cases.
 - **Tests:** tests/session.js L-48 (the switch, each machine its own, Today's preview, a lift added, a workout set
   aside, Undo of a discard, a date moved, a History edit's machine, Edit exercise, saved and opened again, stored) and
   L-46 (a unit kept for a machine set aside, NEW-259; the unit after a discard, NEW-257; REV42-9 to REV42-12), tests/personas.js 22, tests/engine.js (machine scenarios keeping
-  model.ts wholly run), tests/migration.js (r118's field order, the 2.79 round trip), tests/r43.js.
+  model.ts wholly run), tests/migration.js (r118's field order, the 2.79 round trip), tests/r43.js. L-48 also holds the
+  kind carried forward: done on plates at 205 x 12, 12, 12, the next day asks 210 on Today and the card, + goes to 215,
+  and the machine said to be a stack asks 215.
+- **From V's phone test of the preview (2026-11-30):**
+  - **NEW-262, the rows' line after the switch:** "Saving by rows since Nov 30, 1 difference" counted every difference
+    the phone ever found (`chk.diffs`); the one was found on Nov 27, before the switch. The line now counts the findings
+    from the layout's time (`rowsDiag`, rows.ts), the one boundary its "since" names, and says "or more" where only
+    findings since then are kept and some were dropped. A finding before the switch stays listed with its time. The
+    device's row still sends the whole count. tests/rows.js's switch case "after the switch the line counts the
+    differences found since it", with a difference made before the switch and one made after (the account's row
+    drifting with no change numbered), and two broken copies.
+  - **NEW-263, a load far off spreading:** 2222 typed after a 100 lb set showed 2222 in every row under it and in the
+    step strip on them; the check that asks, Log it or Fix it, ran only at the tick. A row's grey load (`greyWIn`,
+    `greyUIn`, `effWIn`, `effUIn`) moved from session.ts to oddloads.ts as functions of the model beside `oddLoadIn`,
+    which reads them, and passes over a load typed and not yet ticked that the tick would ask about. The screens'
+    25 reads (the rows, the strip, the tick, Finish, + Set, warm-ups, drops, Type or dictate sets, Done for the
+    rest) go through `greyW(b, si, date)` in live.ts, on the workout's date as the tick's check is. So the grey load is
+    always one a tick takes with no question; once fixed the rows follow the fix, and once logged as typed the load
+    is the session's own and carried. Reps far past the range (`oddReps`) stay in their own row the same way
+    (`greyR`). `carryLoad` (Fill in suggested loads) keeps a load far off in its row until it is logged, and carries
+    it then. tests/session.js L-49, tests/personas.js 16 (200 typed for a raise of 20 by a slip). tests/essentials.js's
+    Fill in steps now say the rule: 10 typed on a barbell lift, under its 45 lb bar, stays in its own row, and the
+    last row follows the 8 logged rather than 95 typed after it, which the tick would ask about.
+  - **NEW-264, Fill in suggested loads behind grey:** with Fill in on, a load typed left the rows filled with the
+    suggestion as they were, and moved a row carried down past a row the lifter typed. `carryLoad` now gives every row
+    under it that holds the app's load (`appLoad`: the suggestion, carried, or the adjustment's) what it would show in
+    grey, so the rows follow up to a row the lifter typed, whose own rows follow that row, and a load cleared gives
+    them back what is above it. tests/session.js L-50.
+  - **NEW-265, + Set filled in:** the row + Set fills in (Fill in on) was not marked the app's, so a load typed above
+    left it, and − Set asked about it once the row above was typed. It is marked carried. tests/session.js L-50,
+    which fails on a copy with the mark taken out; tests/journey.js "+ Set then − Set" failed on NEW-264 without it.
 
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)
 

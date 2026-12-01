@@ -80,7 +80,7 @@ import { dbListOf, gymClean, platesPerSide } from './gym';
 import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { REGION_WKS, VOL_MODES } from './layout';
-import { editFp, effW, greyW, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
+import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
 import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
 import { prName } from './prs';
@@ -94,6 +94,10 @@ import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
 import { acct, cloud, setFx, setState, state, ui } from './store';
 import {
+  effU,
+  effW,
+  greyU,
+  greyW,
   activeRoutine,
   actualAvg4,
   allTimeBests,
@@ -346,6 +350,7 @@ import { exportCSV, trashTidy } from './actsapp';
 import { parkTidy } from './park';
 import { applyPick, swapPlan } from './actspick';
 import type { State } from './store';
+import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
@@ -456,6 +461,8 @@ function oldLogFixes(): void {
   }
 }
 
+/** The date of the workout open, which a row read from the suites' hook belongs to; today with none open. */
+const onDate = (): string => (state.draft ? state.draft.date : today());
 /** How the suites reach in (CLAUDE.md, Code: keep it): the functions and values they call and read, by name. */
 function exposeForTests(): void {
   window.__ironlog = {
@@ -579,8 +586,11 @@ function exposeForTests(): void {
     BANDS,
     installSheet: (m: Parameters<typeof installSheet>[0]) => markupOf(installSheet(m)),
     siteHost,
-    greyW,
-    effW,
+    // A row's grey load and what it is or will be, with their units: on the date given, else the open workout's, as the screen reads it.
+    greyW: (b: DraftBlock, si: number, date?: string) => greyW(b, si, date ?? onDate()),
+    effW: (b: DraftBlock, si: number, date?: string) => effW(b, si, date ?? onDate()),
+    greyU: (b: DraftBlock, si: number, date?: string) => greyU(b, si, date ?? onDate()),
+    effU: (b: DraftBlock, si: number, date?: string) => effU(b, si, date ?? onDate()),
     greyR,
     lighterLoad,
     heavierLoad,

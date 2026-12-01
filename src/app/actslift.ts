@@ -9,15 +9,19 @@ import { isDate, isNum, numIn, today, uid } from './util';
 import { JK, MK, injLabel, onMachines } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
-import { effU, effW, greyU, greyW, setLoad } from './session';
+import { setLoad } from './session';
 import { rirScale } from './effort';
 import {
   appU,
   draftMachine,
+  effU,
+  effW,
   EX,
   exName,
   fmtWOf,
   fromDOf,
+  greyU,
+  greyW,
   incOf,
   liftMachines,
   liftMax,
@@ -163,9 +167,9 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           b.sets.forEach((x, i) => {
             if (x.done || x.warm || x.drop || x.r != null || x.rir != null) return;
             if (fill && x.w == null) {
-              const g = greyW(b, i);
+              const g = greyW(b, i, d.date);
               if (g != null) {
-                setLoad(x, g, greyU(b, i));
+                setLoad(x, g, greyU(b, i, d.date));
                 if (g !== b.sw) carried.add(x);
               }
             } else if (!fill && (x.w === b.sw || carried.has(x))) {
@@ -643,8 +647,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const fi = b.sets.findIndex(x => !x.done && !x.warm);
-    const defW = fi >= 0 ? effW(b, fi) : null;
-    const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi) : null);
+    const defW = fi >= 0 ? effW(b, fi, d.date) : null;
+    const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi, d.date) : null);
     if (got) {
       const n = fillSets(m.b, got);
       const now = ui.modal;

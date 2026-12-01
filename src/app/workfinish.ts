@@ -107,7 +107,7 @@ function markAll(): void {
         } else
           act(
             () => {
-              settleLoad(b, si);
+              settleLoad(b, si, dd.date);
               noteAsked(dd, b, si);
               s.done = true;
             },

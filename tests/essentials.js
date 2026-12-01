@@ -230,9 +230,10 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const loads = () => ev(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => i.value));
   ok((await loads()).every(v => v === ''), 'no history: the load fields start empty');
   await F.page.fill(W(0), '10'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
-  ok((await loads()).every(v => v === '10'), 'the load on set 1 fills the empty rows below', await loads());
+  // 10 on a barbell lift is under its 45 lb bar, a load the tick asks about, so it stays in its own row until fixed or logged (NEW-263).
+  ok((await loads()).join() === '10,,,', 'a load under the bar typed on set 1 stays in its own row: the tick would ask about it', await loads());
   await F.page.fill(W(0), '100'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
-  ok((await loads()).every(v => v === '100'), 'correcting set 1 corrects the rows it filled', await loads());
+  ok((await loads()).every(v => v === '100'), 'corrected to 100, set 1 fills the empty rows below', await loads());
   await F.page.fill(W(2), '95'); await F.page.dispatchEvent(W(2), 'change'); await F.page.waitForTimeout(80);
   await F.page.fill(W(1), '8'); await F.page.dispatchEvent(W(1), 'change'); await F.page.fill(W(1), '8'); await F.page.waitForTimeout(40);
   await F.page.fill(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, '8'); await F.page.dispatchEvent(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, 'change');
@@ -242,7 +243,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await F.page.click('[data-act="sDone"][data-b="0"][data-s="1"]'); await F.page.waitForTimeout(120);
   await F.page.fill(W(0), '105'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
   const L3 = await loads();
-  ok(L3[0] === '105' && L3[1] === '8' && L3[2] === '95' && L3.slice(3).every(v => v === '105' || v === '95'), 'a row the lifter changed or a done row is never overwritten', L3);
+  /* The last row takes what it shows in grey: the nearest load above that a tick takes with no question. 95, typed after
+     the 8 logged, is more than three times it, so the tick would ask about it, and the row follows the 8 (NEW-263). */
+  ok(L3.join() === '105,8,95,8', 'a row the lifter changed or a done row is never overwritten, and the last row follows the nearest load above a tick takes with no question', L3);
   ok(await ev(() => { const L = window.__ironlog; return L.state.draft.ex[0].sets.every((x, i) => document.querySelector(`.sg input[data-f="w"][data-b="0"][data-s="${i}"]`).value === (x.w == null ? '' : L.fmtW(x.w))); }), 'what the fields show is what is stored');
   ok(F.errors.length === 0, 'no console errors on first run', F.errors);
   await F.browser.close();

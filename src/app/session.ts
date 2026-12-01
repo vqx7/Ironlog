@@ -1,4 +1,4 @@
-/* A session in progress: the grey and effective load of a row, the live
+/* A session in progress: the live
    target, the Last column, a lift done twice, the rest after an exercise, a
    blank session, the fingerprint an edit is compared by, and hints said once.
    What reads the log or the settings to fill a session (suggestions, adjustments) is the engine's. */
@@ -6,55 +6,13 @@
 import type { DraftBlock, DraftSet, Session, SessionEx, Target, Unit } from './types';
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
-import { isMissed, LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
+import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
 import { fmtDate, LIGHT_RIR } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
 
 /* ---------- loads and targets ---------- */
-
-/* The load a row shows in grey while its load field is empty, and the
-   load settleLoad writes in when the set is ticked or saved at Finish: the
-   load of the nearest working set above that has one, else the block's
-   suggestion; none on a warm-up or a drop set. A missed set's load (a
-   lift tried and not made) is passed over, so the row under it shows the
-   last load done. A row that exists means the block does, which the ! on
-   each b below says to TypeScript. */
-export function greyW(b: DraftBlock | null | undefined, si: number): number | null {
-  const s = b && b.sets[si];
-  if (!s || s.warm || s.drop) return null;
-  // After a set the app adjusted from (b.adj), the rows under it carry the adjusted load.
-  for (let i = si - 1; i >= 0; i--) {
-    const x = b!.sets[i];
-    if (!x.warm && !x.drop && x.w != null && !isMissed(x)) return b!.adj && b!.adj.at === i ? b!.adj.w : x.w;
-  }
-  return b!.sw == null ? null : b!.sw;
-}
-
-// What a row's load is or will be: typed, else its grey load.
-export function effW(b: DraftBlock | null | undefined, si: number): number | null {
-  const s = b && b.sets[si];
-  if (!s) return null;
-  return s.w != null ? s.w : greyW(b, si);
-}
-/** The unit of a row's grey load (greyW): the unit stored with the row it is carried from, or the one the app made it in. */
-export function greyU(b: DraftBlock | null | undefined, si: number): Unit | null {
-  const s = b && b.sets[si];
-  if (!b || !s || s.warm || s.drop) return null;
-  for (let i = si - 1; i >= 0; i--) {
-    const x = b.sets[i];
-    if (!x || x.warm || x.drop || x.w == null || isMissed(x)) continue;
-    return b.adj && b.adj.at === i ? unitOnGrid(b.adj.w) : (x.u ?? null);
-  }
-  return b.sw == null ? null : unitOnGrid(b.sw);
-}
-/** The unit of what a row's load is or will be (effW): its own when it has a load, else its grey load's. */
-export function effU(b: DraftBlock | null | undefined, si: number): Unit | null {
-  const s = b && b.sets[si];
-  if (!s) return null;
-  return s.w != null ? (s.u ?? null) : greyU(b, si);
-}
 
 /* A reps target compares today's first n sets at the load with last time's
    first n. When today has fewer working sets (removed, or trimmed by Short on

@@ -16,9 +16,13 @@ import { cleanDraftCardio, LOAD_MAX } from './normalize';
 import { CHK_Q } from './coach';
 import { BWASK_KEY, prefSet } from './storage';
 import {
+  effU,
+  effW,
   EX,
   exName,
   fromDOf,
+  greyU,
+  greyW,
   heavierLoad,
   liftU,
   lighterLoad,
@@ -29,7 +33,7 @@ import {
   toDOf
 } from './live';
 import { state, ui } from './store';
-import { effW, effU, greyW, greyU, blockDone, newRow, editFp, madeLoad, markedNew, setLoad } from './session';
+import { blockDone, newRow, editFp, madeLoad, markedNew, setLoad } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
 import type { DraftBlock } from './types';
@@ -144,8 +148,8 @@ function setRemove(t: Tap): void {
     n = b.sets.slice(0, i + 1).filter(y => !y.warm && !y.drop).length;
   const what = `${x.warm ? 'Warm-up' : x.drop ? 'Drop set' : 'Set ' + n}`;
   // The load as the row shows it: typed, else the grey load the set would take, never 0.
-  const shown = x.w ?? effW(b, i),
-    shownU = x.w != null ? (x.u ?? null) : effU(b, i);
+  const shown = x.w ?? effW(b, i, d.date),
+    shownU = x.w != null ? (x.u ?? null) : effU(b, i, d.date);
   const val =
     +(x.r ?? 0) > 0
       ? // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
@@ -352,7 +356,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         setDone(bi, si, !was);
         if (!was || !b) return;
         if (s.r != null && +s.r === greyR(b, si)) s.r = null;
-        const gw = greyW(b, si);
+        const gw = greyW(b, si, d.date);
         if (!fillLoads() && s.w != null && gw != null && Math.abs(s.w - gw) < EPS) setLoad(s, null, null);
         const o = ordBack.get(b);
         if (o && !b.sets.some(x => x.done) && Date.now() - o.t < REORDER_BACK_MS) {
@@ -404,18 +408,23 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
      it, or what the last set ticked asks for, as a planned row under it would
-     have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load. */
+     have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is
+     (carried), so − Set takes the row back as it came and a load typed above moves it. */
   sAdd(t) {
     const bi = Number(t.dataset.b);
+    const d = state.draft;
     const b = tapBlock(t);
-    if (!b) return;
+    if (!d || !b) return;
     act(
       () => {
         const ld = b.sets.reduce((k, x, i) => (x.done && isWork(x) && !x.drop ? i : k), -1);
         const row = newRow();
         b.sets.push(row);
         if (ld >= 0) assessSet(bi, ld);
-        if (fillLoads()) setLoad(row, effW(b, b.sets.length - 1), effU(b, b.sets.length - 1));
+        if (fillLoads()) {
+          setLoad(row, effW(b, b.sets.length - 1, d.date), effU(b, b.sets.length - 1, d.date));
+          carried.add(row);
+        }
       },
       { inProgress: true }
     );
@@ -428,9 +437,10 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   sStep(t) {
     const bi = Number(t.dataset.b),
       si = Number(t.dataset.s);
+    const d = state.draft;
     const b = tapBlock(t);
     const s = b && b.sets[si];
-    if (!b || !s) return;
+    if (!d || !b || !s) return;
     const ex = EX(b.exId);
     const dir = t.dataset.d === '-1' ? -1 : 1;
     const f = t.dataset.sf === 'w' ? 'w' : 'r';
@@ -439,7 +449,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       r: number | null = null;
     if (f === 'w') {
       if (ex.assist) return;
-      const to = stepLoad(ex, b.plan, effW(b, si) ?? 0, dir);
+      const to = stepLoad(ex, b.plan, effW(b, si, d.date) ?? 0, dir);
       if (to == null) return;
       /* The next load on the lift's list is a weight of its equipment, made on that equipment's steps in its unit: it
          is stored as that number typed in that unit would be, with that unit, so a 25 lb dumbbell on a lift shown in kg
@@ -469,7 +479,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           carried.delete(s);
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
-        if (f === 'w' && fillLoads()) carryLoad(b, si);
+        if (f === 'w' && fillLoads()) carryLoad(b, si, d.date);
       },
       { inProgress: true }
     );
@@ -483,19 +493,20 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      analytic, and are seeded from the working load; each new one goes after
      the ones already there, so they climb to the working load. */
   wAdd(t) {
+    const d = state.draft;
     const b = tapBlock(t);
-    if (!b) return;
+    if (!d || !b) return;
     let base = 0;
     for (let i = 0; i < b.sets.length; i++) {
       const s = b.sets[i];
       if (s.warm || s.drop) continue;
-      const w = +(effW(b, i) ?? 0) || 0;
+      const w = +(effW(b, i, d.date) ?? 0) || 0;
       if (w > 0) {
         base = w;
         break;
       }
     }
-    if (!base) base = Math.max(0, ...b.sets.map((_, i) => +(effW(b, i) ?? 0) || 0));
+    if (!base) base = Math.max(0, ...b.sets.map((_, i) => +(effW(b, i, d.date) ?? 0) || 0));
     const n = b.sets.filter(s => s.warm).length;
     const frac = WARM_RAMP[Math.min(n, WARM_RAMP.length - 1)];
     let at = 0;
@@ -505,7 +516,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
        third warm-up came out at 30 again, the second's load; it takes the next load up, at most the ramp's top share
        of the working load, so a warm-up never reaches it. Where no load fits there, it repeats the one before, never
        a lighter one (not 20, 25, then 20 for a 30 kg bench on 5 kg steps). */
-    const prev = at > 0 ? +(effW(b, at - 1) ?? 0) || 0 : 0;
+    const prev = at > 0 ? +(effW(b, at - 1, d.date) ?? 0) || 0 : 0;
     const top = WARM_RAMP[WARM_RAMP.length - 1] ?? frac;
     if (w != null && prev > 0 && w <= prev + EPS) {
       const up = base * top > prev ? heavierLoad(EX(b.exId), b.plan, prev, base * top, true) : null;
@@ -552,7 +563,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       : '';
     const blocked = left.find(
       ({ s, si }) =>
-        (!ex.bw && !ex.timed && s.w == null && greyW(b, si) == null) ||
+        (!ex.bw && !ex.timed && s.w == null && greyW(b, si, d.date) == null) ||
         (!(+(s.r ?? 0) > 0) && !isMissed(s) && !((greyR(b, si) ?? 0) > 0)) ||
         (isMissed(s) && !s.warm && !s.drop && lightZero(b, si, d.date)) ||
         (s.w != null && !s.warm && !s.drop && oddLoad(b, si, d.date)) ||
@@ -582,8 +593,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const shown = left.map(({ s, si }) => ({
         s,
         si,
-        w: s.w ?? greyW(b, si),
-        u: s.w != null ? (s.u ?? null) : greyU(b, si),
+        w: s.w ?? greyW(b, si, d.date),
+        u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date),
         r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0)
       }));
       act(
@@ -626,13 +637,14 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       );
   },
   dropAdd(t) {
+    const d = state.draft;
     const b = tapBlock(t);
-    if (!b) return;
+    if (!d || !b) return;
     let base = 0;
     for (let i = b.sets.length - 1; i >= 0; i--) {
       const s = b.sets[i];
       if (s.warm || s.drop || isMissed(s)) continue;
-      const w = +(effW(b, i) ?? 0) || 0;
+      const w = +(effW(b, i, d.date) ?? 0) || 0;
       if (w > 0) {
         base = w;
         break;

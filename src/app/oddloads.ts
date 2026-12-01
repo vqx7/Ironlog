@@ -1,7 +1,8 @@
 /* Loads far off: a set ticked at a load far from the lift's own, under the bar, or at 0
-   where the lift is loaded, asked about before it is logged. Each function that reads the log takes the model first. */
+   where the lift is loaded, asked about before it is logged; and the load a row of a workout shows in grey, which
+   passes over a load far off. Each function that reads the log takes the model first. */
 
-import type { DraftBlock } from './types';
+import type { DraftBlock, Unit } from './types';
 import type { Model } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
@@ -11,8 +12,65 @@ import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
 import { isWork } from './records';
 import { LIGHTER_LOAD, isMissed, sinceLongBreak } from './formulas';
-import { effW } from './session';
+import { unitOnGrid } from './units';
 import { bwAtIn, bwLoadIn } from './setread';
+
+/* ---------- a row's grey load ---------- */
+
+/* The load a row shows in grey while its load field is empty, and the load settleLoad writes in when the set is
+   ticked or saved at Finish: the load of the nearest working set above that has one, else the block's suggestion;
+   none on a warm-up or a drop set. A missed set's load (a lift tried and not made) is passed over, so the row under it
+   shows the last load done. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
+   digit stays in its own row, and the rows under it, the step strip on them and a set added keep what they showed
+   until it is fixed, or logged as typed, when it is the session's own. After a set the app adjusted from (b.adj),
+   the rows under it carry the adjusted load. */
+/** The row of block `b` the grey load of row `si` comes from: an index, -1 for the block's suggestion, or null for
+    none (a warm-up or a drop set). */
+function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): number | null {
+  const s = b.sets[si];
+  if (!s || s.warm || s.drop) return null;
+  for (let i = si - 1; i >= 0; i--) {
+    const x = b.sets[i];
+    if (!x || x.warm || x.drop || x.w == null || isMissed(x)) continue;
+    if (!x.done && oddLoadIn(M, b, i, date) != null) continue;
+    return i;
+  }
+  return -1;
+}
+/** The load row `si` of block `b` shows in grey on a workout of `date` (above). */
+export function greyWIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): number | null {
+  if (!b) return null;
+  const i = greyFromIn(M, b, si, date);
+  if (i == null) return null;
+  if (i < 0) return b.sw == null ? null : b.sw;
+  const x = b.sets[i];
+  if (!x) return null;
+  return b.adj && b.adj.at === i ? b.adj.w : x.w;
+}
+/** What row `si`'s load is or will be: typed, else its grey load. */
+export function effWIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): number | null {
+  const s = b && b.sets[si];
+  if (!s) return null;
+  return s.w != null ? s.w : greyWIn(M, b, si, date);
+}
+/** The unit of a row's grey load (greyWIn): the unit stored with the row it is carried from, or the one the app made it in. */
+export function greyUIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): Unit | null {
+  if (!b) return null;
+  const i = greyFromIn(M, b, si, date);
+  if (i == null) return null;
+  if (i < 0) return b.sw == null ? null : unitOnGrid(b.sw);
+  const x = b.sets[i];
+  if (!x) return null;
+  return b.adj && b.adj.at === i ? unitOnGrid(b.adj.w) : (x.u ?? null);
+}
+/** The unit of what a row's load is or will be (effWIn): its own when it has a load, else its grey load's. */
+export function effUIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): Unit | null {
+  const s = b && b.sets[si];
+  if (!s) return null;
+  return s.w != null ? (s.u ?? null) : greyUIn(M, b, si, date);
+}
+
+/* ---------- loads far off ---------- */
 
 /* A load far off (V 2026-10-19: 300 typed after two sets of 50, logged
    without a word). Before a working set is logged the app asks, Log it or
@@ -61,7 +119,7 @@ export function lightZeroIn(M: Model, b: DraftBlock, si: number, date: string): 
   const s = b.sets[si];
   if (!s || s.warm || s.drop || !isMissed(s)) return false;
   const ex = EXIn(M, b.exId);
-  const w = effW(b, si);
+  const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return false;
   const bw = bwLoadIn(M, ex, date);
   let work = b.sw != null && b.sw > 0 ? bw + b.sw : 0;
@@ -80,9 +138,9 @@ export function lightZeroIn(M: Model, b: DraftBlock, si: number, date: string): 
    load within half the last digit shown of the bar is the bar (rackTolIn). A
    barbell curl or skull crusher has no floor (an EZ or fixed bar is often
    lighter), nor a load typed per side. */
-function underBarIn(M: Model, b: DraftBlock, si: number): string | null {
+function underBarIn(M: Model, b: DraftBlock, si: number, date: string): string | null {
   const ex = EXIn(M, b.exId);
-  const w = effW(b, si);
+  const w = effWIn(M, b, si, date);
   if (!b.sets[si] || ex.assist || ex.timed || w == null) return null;
   const bar = loadFloorIn(M, ex);
   if (!(bar > 0) || w >= bar - rackTolIn(M)) return null;
@@ -100,10 +158,10 @@ function underBarIn(M: Model, b: DraftBlock, si: number): string | null {
 export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): string | null {
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
-  const under = underBarIn(M, b, si);
+  const under = underBarIn(M, b, si, date);
   if (!s || s.warm || s.drop) return under;
   const ex = EXIn(M, b.exId);
-  const w = effW(b, si);
+  const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return null;
   const bw = bwLoadIn(M, ex, date);
   const load = bw + w;

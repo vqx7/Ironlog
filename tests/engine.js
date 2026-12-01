@@ -5,7 +5,8 @@
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
 // stallWeeks, stallWords, atRangeTop, avgFirstWeek, lastLighterWeek, muscleStatus,
 // weeksAvg, defBand, appBand, fitFloors, refit, avgWait, sessionWords, prFrame
-// and heavierLoad, since r55 oddLoad, and since r55.1 lightZero, read from live.ts) is called with the page's own arguments
+// and heavierLoad, since r55 oddLoad, since r55.1 lightZero, and since 2.80 greyW, effW, greyU and effU, read from
+// live.ts) is called with the page's own arguments
 // on a fresh model and must give the page's answer, then again on a second
 // fresh model; so is each of PLAIN, the engine's functions the legacy script
 // calls directly that take no model (since r53 avgWeeksTxt, whose lines no
@@ -126,6 +127,10 @@ const EXTRA = {
   // A lift that reads bodyweight with none logged, a loaded lift, and none (NEW-72, 2.29).
   noBody: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).map(e => [e]).concat([[null]]),
   bwNoLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e], [e, { exId: e.id, sets: [{ w: 10, r: 5 }] }], [e, { exId: e.id, sets: [{ w: null, r: 5 }] }]]),
+  // A row's grey load and what it is or will be, with their units (2.80, NEW-263): under a load typed far off and not ticked
+  // (passed over), one not far off, one far off and logged, a missed set, the adjustment's rows, a row with nothing above
+  // it, a warm-up, a cleared block with no suggestion, and a row typed itself; on every lift, with the log's newest date.
+  ...Object.fromEntries(['greyW', 'effW', 'greyU', 'effU'].map(n => [n, (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, o) => ({ exId: id, sw: 40, sets, ...(o || {}) }); return [[b([S(50, 6, true), S(300, 6, false), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(60, 6, false, { u: 'kg' }), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(300, 6, true), S(null, null, false)]), 2, d], [b([S(50, 0, true), S(null, null, false)]), 1, d], [b([S(50, 6, true), S(null, null, false), S(null, null, false)], { adj: { at: 0, w: 55, r: 6, up: true } }), 2, d], [b([S(null, null, false), S(null, null, false)]), 1, d], [b([S(40, 5, false, { warm: true }), S(null, null, false)]), 0, d], [b([S(null, null, false)], { sw: null }), 0, d], [b([S(70, 6, false)]), 0, d], [b([S(1000, 6, false), S(null, null, false)]), 1, d]]; })])),
   lightZero: (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, sw) => ({ exId: id, sw, sets }); return [[b([S(100, 8, true), S(60, 0, false)], 100), 1, d], [b([S(100, 8, true), S(100, 0, false)], 100), 1, d], [b([S(40, 0, false)], 100), 0, d], [b([S(40, 0, false)], null), 0, d], [b([S(40, 0, false, { warm: true })], 100), 0, d], [b([S(40, 8, false)], 100), 0, d]]; }),
   // Each muscle's score as the page reads it, and the shapes no history may hold: none measured, one, two, flat, rising and falling.
   musTrend: () => [...window.__ironlog.IDX().scores.map(x => [x]), [{ clear: false, n: 0, score: 0 }], [{ clear: false, n: 1, score: 0 }], [{ clear: false, n: 2, score: 0 }], [{ clear: true, n: 2, score: 1.5 }], [{ clear: true, n: 1, score: 4.2, wk: 5 }], [{ clear: true, n: 3, score: -6 }]],

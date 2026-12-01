@@ -2959,6 +2959,26 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.close();
     }
 
+    /* Carried forward: a workout done on plates at the top of the range steps up by two 2.5 lb plates the next time,
+       Today's preview and the card alike, and + steps by them; the same machine said to be a stack steps by its 10 lb. */
+    {
+      const P = await lifter({ items: MP, fresh: true, seed, settings: { autoDone: false }, movable: true }); const X = H48(P);
+      await start(P); await X.kindTo('plates'); await X.sets(0, 205, [12, 12, 12]); await X.finish();
+      // The next day, as a lifter comes back to the gym.
+      await P.ev(() => window.__setClock('2026-11-13T10:00:00'));
+      const asked = await X.preview();
+      await start(P);
+      const a = await X.look();
+      await X.kindTo('stack');
+      const b = await X.look();
+      await X.kindTo('plates');
+      await P.tap('#view [data-act="sStep"][data-sf="w"][data-d="1"]', 200);
+      const up = await P.ev(() => window.__ironlog.state.draft.ex[0].sets[0].w);
+      ok48(asked === '210' && a.head === 'TOTAL' && all(a, '210') && Math.round(up / LB * 100) / 100 === 215 && b.head === 'STACK' && all(b, '215'),
+        'done on plates at 205 x 12, 12, 12: the next workout asks 210 on Today and on the card, and + goes to 215; the machine said to be a stack asks 215, a 10 lb step', { asked, a, b, up: up / LB });
+      await P.close();
+    }
+
     // Saved and opened again; the switch in an edit of a saved session; what is stored.
     {
       const P = await open48(); const X = H48(P);
@@ -2978,6 +2998,102 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok48(!st.kind && !st.keys.includes('machineKind'), 'a lift never switched is stored as it was, with no field for it', st);
       await Q.close();
     }
+  }
+
+  /* ---------- L-49: a load or reps far off, typed and not yet ticked, stays in its own row (2.80; V, 2026-11-30, NEW-263:
+     2222 typed after a 100 lb set showed 2222 in every row under it and in the step strip on them). The rows under it
+     show what they showed before, the strip on them too, and a tick there takes that; once it is fixed the rows follow
+     the fix, and once it is logged as typed (Log it) it is the session's own and carried like any load. The same with
+     Fill in loads on, and for reps far past the range. ---------- */
+  if (run('L-49')) {
+    const ok49 = okAs('L-49');
+    const blur = P => P.ev(() => document.activeElement && document.activeElement.blur());
+    const strip = P => P.ev(() => ((document.querySelector('#view .stepr') || {}).innerText || '').replace(/\s+/g, ' ').trim());
+    const lbOf = kg => (kg == null ? null : Math.round(kg / LB * 100) / 100);
+    {
+      const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false } });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '185'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
+      await P.page.fill(field('w', 0, 1), '1855'); await blur(P); await wait(150);
+      const a = await P.rows(0);
+      ok49(a[1].w === '1855' && a[2].w === '~185' && a[3].w === '~185', 'a slipped digit (1855 after 185) stays in its own row: the rows under it still show 185 in grey', a);
+      await P.page.fill(field('r', 0, 3), '8'); await wait(150);
+      const st = await strip(P);
+      ok49(/^SET 4 − 185 lb \+/.test(st), 'the step strip on a row under it reads that row, 185 lb, not 1855', st);
+      await P.tap(tick(0, 3));
+      const m0 = await P.modal(), s3 = (await P.draft()).ex[0].sets[3];
+      ok49(!m0 && s3.done && lbOf(s3.w) === 185, 'a tick on that row takes 185 with no question', { m0, w: lbOf(s3.w), done: s3.done });
+      // Where it was asked (the build before), Fix it, so the checks after it run on the screen as a lifter leaves it.
+      if (m0) await mAlt(P);
+      await P.page.fill(field('w', 0, 1), '190'); await blur(P); await wait(150);
+      const b = await P.rows(0);
+      ok49(b[2].w === '~190', 'fixed to 190, the row under it follows the fix', b);
+      await P.page.fill(field('w', 0, 1), '1855'); await P.page.fill(field('r', 0, 1), '8'); await blur(P); await P.tap(tick(0, 1));
+      const m1 = await P.modal();
+      ok49(m1 && m1.kind === 'confirm' && /1855 lb is more than three times your heaviest set today, 185 lb/.test(m1.text), 'ticked, it is asked about first', m1);
+      await mOk(P);
+      const c = await P.rows(0), s1 = (await P.draft()).ex[0].sets[1];
+      ok49(s1.done && lbOf(s1.w) === 1855 && c[2].w === '~1855', 'logged as typed, it is the session\'s own load: the row under it shows 1855', { c, w: lbOf(s1.w) });
+      await P.close();
+    }
+    {
+      // Fill in loads on, a lift with no suggestion yet: a load typed fills the empty rows under it, as they show it in grey.
+      const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' }, fresh: true });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '100'); await blur(P); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
+      const a0 = await P.rows(0);
+      await P.page.fill(field('w', 0, 1), '1000'); await blur(P); await wait(150);
+      const a = await P.rows(0);
+      ok49(a0[2].w === '100' && a[1].w === '1000' && a[2].w === '100' && a[3].w === '100', 'filled in: a slipped digit (1000 after 100) is not filled into the rows under it', { a0, a });
+      await P.page.fill(field('r', 0, 1), '8'); await blur(P); await P.tap(tick(0, 1)); await mOk(P);
+      const b = await P.rows(0);
+      ok49(b[1].done && b[2].w === '1000' && b[3].w === '1000', 'filled in: logged as typed, it fills the rows under it, as a load typed does', b);
+      await P.close();
+    }
+    {
+      // Reps far past the range on a lift with no last time: the rows under it keep the range's bottom.
+      const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], settings: { autoDone: false }, fresh: true });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '100'); await P.page.fill(field('r', 0, 0), '105'); await blur(P); await wait(150);
+      const a = await P.rows(0);
+      ok49(a[0].r === '105' && a[1].r === '~6' && a[2].r === '~6', 'reps far past the range (105 on 6 to 10) stay in their own row: the rows under it keep 6', a);
+      await P.page.fill(field('r', 0, 0), '10'); await blur(P); await wait(150);
+      const b = await P.rows(0);
+      ok49(b[1].r === '~10' && b[2].r === '~10', 'fixed to 10, the rows under it follow', b);
+      await P.close();
+    }
+  }
+
+  /* ---------- L-50: with Fill in suggested loads on, the rows hold what they would show in grey: a load typed moves the
+     rows under it that hold the app's load (the suggestion, a load carried down or the adjustment's), as grey rows follow
+     it, up to a row the lifter typed, whose own rows follow it; a load cleared gives them back what is above it (2.80;
+     NEW-264: a load typed left the rows filled with the suggestion as they were) ---------- */
+  if (run('L-50')) {
+    const ok50 = okAs('L-50');
+    const blur = P => P.ev(() => document.activeElement && document.activeElement.blur());
+    const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' } });
+    await start(P);
+    const w = async () => (await P.rows(0)).map(x => x.w);
+    const a = await w();
+    await P.page.fill(field('w', 0, 0), '190'); await blur(P); await wait(150);
+    const b = await w();
+    ok50(a.every(x => x === a[0] && /^\d+$/.test(x)) && b.join() === '190,190,190,190', 'filled in: 190 typed in the first set moves the rows filled with the suggestion under it', { a, b });
+    await P.page.fill(field('w', 0, 2), '200'); await blur(P); await wait(150);
+    await P.page.fill(field('w', 0, 0), '195'); await blur(P); await wait(150);
+    const c = await w();
+    ok50(c.join() === '195,195,200,200', 'a row the lifter typed keeps its load, and the row under it follows that row, not the first', c);
+    await P.page.fill(field('w', 0, 0), ''); await blur(P); await wait(150);
+    const d = await w();
+    ok50(d[0] === '~' + a[0] && d[1] === a[0] && d[2] === '200' && d[3] === '200', 'the first set\'s load cleared, the row under it takes the suggestion again', { d, a: a[0] });
+    // + Set fills the new row from the one above it, as the app's: a load typed above moves it, and − Set takes it back with no question.
+    await P.tap(btn('sAdd', 0), 250);
+    const e = await w();
+    await P.page.fill(field('w', 0, 2), '210'); await blur(P); await wait(150);
+    const f = await w();
+    await P.tap(btn('sDel', 0), 250);
+    const m = await P.modal(), g = await w();
+    ok50(e.length === 5 && e[4] === '200' && f[3] === '210' && f[4] === '210' && !m && g.length === 4, '+ Set fills the new row from the row above it; a load typed above moves it, and − Set takes it back with no question', { e, f, m, g });
+    await P.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
