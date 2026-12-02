@@ -186,7 +186,17 @@ export type Modal =
   | ImpPreviewModal
   | (SheetBase & { kind: 'install'; how?: string | undefined })
   | (SheetBase & {
-      kind: 'icon' | 'restwk' | 'injury' | 'routineNew' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'photo';
+      kind:
+        | 'icon'
+        | 'restwk'
+        | 'injury'
+        | 'routineNew'
+        | 'cardio'
+        | 'pickToday'
+        | 'pickEx'
+        | 'checkin'
+        | 'wkmenu'
+        | 'photo';
     })
   /* first: opened from the first pages, where the app's tabs are not open yet. */
   | (SheetBase & { kind: 'menu'; first?: true | undefined })

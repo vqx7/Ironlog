@@ -26,7 +26,7 @@
 //     app in the other, a load typed as shown is the load the plates make, so
 //     its repeat, lighter day, step up and heavier load are as for that load;
 //     this one fails on r55.1 (`baselines/r55-1.html` once it is kept), not r55.
-const { open } = require('./h');
+const { open, wkOp } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FILE = process.argv[2] || 'index.html';
@@ -109,7 +109,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const logSet = async (b, s, w, r) => { if (w != null) await typ(W(b, s), w); await typ(R(b, s), r); await page.click(`[data-act="sDone"][data-b="${b}"][data-s="${s}"]`); await wait(150); const m = await modal(); if (m && m.kind === 'confirm') { await ev(() => window.__ironlog.ACT.mOk()); await wait(100); } };
     const lighten = async () => {
       // The check-in is a sheet behind its button since r69 (a fold at the top of the session until then); the third answer closes it.
-      if (!(await page.$('[data-act="makeLight"]'))) { await page.click('#view [data-act="chkOpen"]'); await wait(80); const ks = await ev(() => [...new Set([...document.querySelectorAll('#modal [data-act="chk"]')].map(b => b.dataset.k))]); for (const k of ks) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`); await wait(80); } }
+      if (!(await page.$('[data-act="makeLight"]'))) { await wkOp(page, 'chkOpen'); const ks = await ev(() => [...new Set([...document.querySelectorAll('#modal [data-act="chk"]')].map(b => b.dataset.k))]); for (const k of ks) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`); await wait(80); } }
       await page.click('[data-act="makeLight"]'); await wait(200);
     };
     await startDay(0); await logSet(0, 0, 60, 8);

@@ -1,6 +1,6 @@
 // r21: logging a missed workout date first (53), every week-bar day tappable
 // (54), the Today card following the theme (57), the grey reps after a swap to
-// a lift with no history (59), Discard at the top and bottom that asks only
+// a lift with no history (59), Discard at the top (in the Workout sheet since 2.81) and bottom that asks only
 // when something was entered (60), and less text for new users (62). Items
 // 55, 56 and 61 need the standalone build: tests/install.js, tests/accounts.js.
 const { open } = require('./h');
@@ -104,8 +104,10 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await page.click('#modal [data-act="mClose"]'); await page.waitForTimeout(60);
 
   // ---- 60: a blank session discards at once, from the bottom too.
-  const bot = await ev(() => { const v = [...document.querySelectorAll('[data-act="discard"]')]; return { n: v.length, bottom: !!document.querySelector('.fin-row [data-act="discard"]') }; });
-  ok(bot.n === 2 && bot.bottom, 'Discard at the top and beside Finish', bot);
+  // Discard at the top since item 60 is in the top's Workout sheet since 2.81 (V, 2026-12-02, UAT-6).
+  const topDiscard = async () => { await page.click('.ph [data-act="wkMenu"]'); await page.waitForTimeout(80); await page.click('#modal [data-op="discard"]'); await page.waitForTimeout(80); };
+  const bot = await ev(() => { const v = [...document.querySelectorAll('#view [data-act="discard"]')]; return { n: v.length, bottom: !!document.querySelector('.fin-row [data-act="discard"]'), menu: !!document.querySelector('.ph [data-act="wkMenu"]') }; });
+  ok(bot.n === 1 && bot.bottom && bot.menu, 'Discard beside Finish, and the Workout button at the top', bot);
   await ev(() => (document.getElementById('page')||document.documentElement).scrollTo(0, (document.getElementById('page')||document.documentElement).scrollHeight));
   await page.click('.fin-row [data-act="discard"]'); await page.waitForTimeout(100);
   ok(await ev(() => window.__ironlog.state.draft === null && !window.__ironlog.ui.modal), 'a blank session is discarded without asking');
@@ -115,15 +117,15 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
   await page.click('.hero [data-act="startAltOpen"]'); await page.waitForTimeout(80);
   await page.click('#modal [data-go="startSession"][data-light="1"]'); await page.waitForTimeout(120);
-  await page.click('.ph [data-act="discard"]'); await page.waitForTimeout(80);
+  await topDiscard();
   ok(await ev(() => window.__ironlog.state.draft === null), 'the app\'s own note on a lighter day does not count as entered');
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120);
   await ev(() => { const d = window.__ironlog.state.draft; d.cardio.push({ id: 'c1', kind: 'bike', min: 10, hr: null, when: 'pre' }); });
-  await page.click('.ph [data-act="discard"]'); await page.waitForTimeout(80);
+  await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm' && !!window.__ironlog.state.draft), 'cardio minutes entered: Discard asks first');
   await page.click('#modal [data-act="mClose"]'); await page.waitForTimeout(40);
   await ev(() => { window.__ironlog.state.draft.cardio = []; window.__ironlog.state.draft.notes = 'Left knee a bit sore'; });
-  await page.click('.ph [data-act="discard"]'); await page.waitForTimeout(80);
+  await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'), 'a note of your own: Discard asks first');
   await page.click('#modal [data-act="mOk"]'); await page.waitForTimeout(80);
   ok(await ev(() => window.__ironlog.state.draft === null), 'and confirming discards');

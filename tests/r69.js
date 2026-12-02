@@ -26,7 +26,7 @@
 //      on this device and inside Claude.
 //  12  (a guard) Settings, Effort: what RIR is stays on screen (V's r27 ruling, kept: V, 2026-11-03); the setting works.
 // `node tests/r69.js [page]`; R69=1,3 runs some.
-const { open, engine } = require('./h');
+const { open, engine, wkOp } = require('./h');
 let browser;
 const FILE = process.argv[2] || process.env.IRONLOG_FILE || 'index.html';
 const fails = [];
@@ -194,9 +194,11 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(6)) await guard(async () => {
     const D = await demo('today');
     await startToday(D.page);
-    const top = await D.page.evaluate(() => ({ fold: !!document.querySelector('#view [data-sk="logger:checkin"]'), btn: ((document.querySelector('#view .lh-row [data-act="chkOpen"]') || {}).textContent || '').trim() }));
-    ok(!top.fold && top.btn === 'Check-in', '6. the session opens with no check-in above the exercises, and a Check-in button beside the date', top);
-    await D.page.click('#view [data-act="chkOpen"]'); await wait(150);
+    // Since 2.81 the Check-in button is in the Workout sheet, beside the date (V, 2026-12-02; tests/session.js L-51).
+    await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
+    const top = await D.page.evaluate(() => ({ fold: !!document.querySelector('#view [data-sk="logger:checkin"]'), btn: ((document.querySelector('#modal [data-op="chkOpen"]') || {}).textContent || '').trim(), date: !!document.querySelector('#modal input[data-bind="draftDate"]') }));
+    ok(!top.fold && top.btn === 'Check-in' && top.date, '6. the session opens with no check-in above the exercises, and a Check-in button beside the date in the Workout sheet', top);
+    await D.page.click('#modal [data-op="chkOpen"]'); await wait(150);
     const sh = await D.page.evaluate(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, rows: [...document.querySelectorAll('#modal .ci-row')].map(r => r.querySelector('span').textContent + ':' + r.querySelectorAll('[data-act="chk"]').length) }));
     ok(sh.kind === 'checkin' && sh.rows.length === 3, '6. its sheet asks the three questions', sh);
     await D.page.click('#modal [data-act="chk"][data-k="sleep"][data-v="1"]'); await wait(120);
@@ -205,9 +207,12 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(JSON.stringify(two.chk) === '{"sleep":1,"energy":1}' && two.open && two.on === 'sleep1,energy1', '6. two answers saved on the session as before, shown pressed, the sheet still open', two);
     ok(two.light, '6. two low answers: the session offers Make it lighter at its top, as before', two);
     await D.page.click('#modal [data-act="chk"][data-k="joints"][data-v="3"]'); await wait(150);
-    const three = await D.page.evaluate(() => ({ chk: window.__ironlog.state.draft.chk, open: !!window.__ironlog.ui.modal, label: document.querySelector('#view [data-act="chkOpen"]').getAttribute('aria-label') }));
+    const three0 = await D.page.evaluate(() => ({ chk: window.__ironlog.state.draft.chk, open: !!window.__ironlog.ui.modal }));
+    await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
+    const three = { ...three0, label: await D.page.evaluate(() => document.querySelector('#modal [data-op="chkOpen"]').getAttribute('aria-label')) };
+    await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
     ok(JSON.stringify(three.chk) === '{"sleep":1,"energy":1,"joints":3}' && !three.open && /^Check-in: /.test(three.label), '6. the third answer saves and closes the sheet, as it folded the check-in away', three);
-    await D.page.click('#view [data-act="chkOpen"]'); await wait(120);
+    await wkOp(D.page, 'chkOpen');
     await D.page.click('#modal [data-act="chk"][data-k="joints"][data-v="3"]'); await wait(120);
     ok(await D.page.evaluate(() => JSON.stringify(window.__ironlog.state.draft.chk) === '{"sleep":1,"energy":1}'), '6. tapping an answer again clears it, as before');
     await D.page.click('#modal [data-act="mClose"]'); await wait(100);
@@ -220,7 +225,8 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const saved = await D.page.evaluate(() => { const S = window.__ironlog.state; const s = S.sessions.find(x => x.date === '2026-11-03'); return { draft: !!S.draft, chk: s && s.chk }; });
     ok(!saved.draft && JSON.stringify(saved.chk) === '{"sleep":1,"energy":1}', '6. Finish saves the check-in with the session', saved);
     await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); const R = L.activeRoutine(); const di = String(R.days.findIndex(x => !x.rest && x.items.length)); L.ACT.pastOpen({ dataset: { date: '2026-11-01' } }); L.ACT.pastGo({ dataset: { day: di } }); L.render(); }); await wait(200);
-    ok(await D.page.evaluate(() => !!window.__ironlog.state.draft && window.__ironlog.state.draft.past && !document.querySelector('#view [data-act="chkOpen"]') && !/Check-in/.test(document.getElementById('view').innerText)), '6. a past workout has no check-in, as before');
+    ok(await D.page.evaluate(() => !!window.__ironlog.state.draft && window.__ironlog.state.draft.past && !document.querySelector('#view [data-act="chkOpen"]') && !/Check-in/.test(document.getElementById('view').innerText) && (window.__ironlog.ACT.wkMenu(), !document.querySelector('#modal [data-op="chkOpen"]'))), '6. a past workout has no check-in, in its Workout sheet either');
+    await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.ctx.close();
   });

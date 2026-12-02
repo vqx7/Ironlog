@@ -112,7 +112,7 @@
 //      sessions; History as typed throughout.
 // Run on r59 (`node tests/personas.js baselines/r59.html`) to see which of
 // these the build before already got wrong. PERSONAS=1,3 runs some of them.
-const { open, engine, touchDriver, placeOf } = require('./h');
+const { open, engine, touchDriver, placeOf, wkOp } = require('./h');
 let browser;
 const FILE = process.argv[2] || process.env.IRONLOG_FILE || 'index.html';
 const fails = [];
@@ -736,7 +736,7 @@ async function finish() {
     /* Short on time at 15 minutes, as the session starts: what is left fits or says it is still over. (Until 2.32 it
        was opened with one set done, at "Planned: ~15 min", where 15 trimmed only because the trim counted minutes
        its own way, NEW-77; 2.32 says everything fits there. Done sets are kept by every trim, tests/r78.js section 2.) */
-    await page.click('#view [data-act="shortOpen"]'); await wait(150);
+    await wkOp(page, 'shortOpen');
     await page.click('#modal [data-act="shortPick"][data-v="15"]'); await wait(150);
     const st = await ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' '));
     const est = +((st.match(/~(\d+) min after the change/) || [])[1] || NaN);
@@ -887,7 +887,7 @@ async function finish() {
     ok(c.volt === '#ff2d46' && c.red === MAG.hex, '12. tapping Red makes the accent red and the red status colour magenta', c);
     await page.click('#tabs [data-tab="today"]'); await wait(150);
     await H.start();
-    const discard = await ev(() => { const b = document.querySelector('#view .ph [data-act="discard"]'); return b ? getComputedStyle(b).color : null; });
+    const discard = await ev(() => { const b = document.querySelector('#view .fin-row [data-act="discard"]'); return b ? getComputedStyle(b).color : null; });
     ok(discard === MAG.rgb, '12. Discard reads in the magenta, not the accent', discard);
     // A set typed and ticked; the load then selected whole and typed over, as a thumb fixes a typo.
     await H.type('w', 0, 0, 185); await H.type('r', 0, 0, 9); await H.tick(0, 0);
@@ -1076,7 +1076,7 @@ async function finish() {
     await H.type('w', 0, 0, 140); await H.type('r', 0, 0, 10); await H.effort(0, 0, 2); await H.tick(0, 0);
     const h1 = await head();
     ok(/^Started 9:0[01] AM · ~\d+ min left$/.test(h1.meta) && h1.of === `1 of ${planned}` && h1.now === '1' && !/sets? done/.test(h1.meta), '15. one set ticked: the header says when it began and the minutes left, the bar 1 of 6, and the line still says no count', h1);
-    await page.click('#view [data-act="chkOpen"]'); await wait(120);
+    await wkOp(page, 'chkOpen');
     for (const [k, v] of [['sleep', 3], ['energy', 2], ['joints', 3]]) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="${v}"]`); await wait(100); }
     const ck = await ev(() => ({ open: !!window.__ironlog.ui.modal, chk: window.__ironlog.state.draft.chk }));
     ok(!ck.open && JSON.stringify(ck.chk) === '{"sleep":3,"energy":2,"joints":3}', '15. the check-in from its button: three taps, saved on the session, the sheet closed by the third', ck);

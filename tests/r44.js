@@ -303,7 +303,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const list = (b.last.match(/\): (.*)\.$/) || [, ''])[1].split(', ').filter(Boolean);
       return { id: b.exId, cells, list, n: b.sets.filter(x => !x.warm && !x.drop).length, hint: (document.querySelector(`#blk-${bi} .hint .tp`) || {}).textContent || '', last: b.last };
     }); });
-    const want = lc.filter(x => x.list.length).map(x => ({ id: x.id, ok: x.cells.every((c, i) => c === (x.list[i] || '–')), hint: x.hint === x.last.slice(0, x.last.indexOf('):') + 1) }));
+    const want = lc.filter(x => x.list.length).map(x => ({ id: x.id, ok: x.cells.every((c, i) => c === (x.list[i] || '–')), hint: x.hint.split(' · ')[0] === x.last.slice(0, x.last.indexOf('):') + 1) }));
     ok(want.length >= 3 && want.every(x => x.ok && x.hint), `${tag}: each row's Last cell is set n of the session named Last, in order (a dash past it), and the line above names only the session`, [lc[0], want.filter(x => !x.ok || !x.hint)]);
     const lay = await ge(() => { const row = document.querySelector('.sg:not(.head)'); const c = [...row.children].map(x => x.getBoundingClientRect()); const n = row.querySelector('button.n').getBoundingClientRect();
       return { over: (document.getElementById('page')||document.documentElement).scrollWidth > innerWidth, load: Math.round(c[2].width), reps: Math.round(c[3].width), nh: Math.round(n.height), head: [...document.querySelector('.sg.head').children].map(x => x.textContent).join('|') }; });
@@ -319,7 +319,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       // A draft from before r44 (no prev) keeps its whole Last line; Finish saves no copy of the column.
       const old = await ge(() => { const L = window.__ironlog; const d = L.state.draft; const bi = d.ex.findIndex(b => b.last && b.prev && b.prev.length); delete d.ex[bi].prev; L.saveNow(); L.render();
         return { bi, hint: document.querySelector(`#blk-${bi} .hint .tp`) && document.querySelector(`#blk-${bi} .hint .tp`).textContent, last: d.ex[bi].last, cell: document.querySelector(`#blk-${bi} .sg:not(.head) .ls`).textContent }; });
-      ok(old.bi >= 0 && old.last && old.hint === old.last && old.cell === '–', 'a draft from before r44 keeps its whole Last line and shows dashes in the column', old);
+      ok(old.bi >= 0 && old.last && (old.hint || '').split(' · ')[0] === old.last && old.cell === '–', 'a draft from before r44 keeps its whole Last line and shows dashes in the column', old);
       const pv = await ge(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.draft.ex[0].prev = ['185×8', 5, 'x'.repeat(60), null, ...Array(40).fill('1×1')]; const n = L.normalize(s).draft.ex[0].prev; s.draft.ex[0].prev = 'no'; return { n, bad: L.normalize(s).draft.ex[0].prev }; });
       ok(pv.n.length === 30 && pv.n[0] === '185×8' && pv.n[1].length === 40 && pv.bad === undefined, 'a stored Last column keeps strings only, 40 characters each, 30 at most; anything else is dropped', pv);
       const fin = await ge(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets.forEach(s => { s.r = 8; s.done = true; }); L.saveNow(); L.ACT.finishNow(); L.ACT.mClose && L.ACT.mClose(); const ss = L.state.sessions[L.state.sessions.length - 1]; return JSON.stringify(ss).includes('"prev"'); });

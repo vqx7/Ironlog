@@ -853,7 +853,11 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
   },
   cDraftDel: cardioRemove,
-  // The check-in's sheet, from its button beside the date.
+  // The Workout sheet, from its button beside the workout's name.
+  wkMenu() {
+    if (state.draft) openModal({ kind: 'wkmenu' });
+  },
+  // The check-in's sheet, from the Workout sheet.
   chkOpen() {
     if (state.draft) openModal({ kind: 'checkin' });
   },

@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last; tracker rows NEW-269, NEW-270 and REV41-5)
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6 and UAT-16)
 
 - **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
   Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
@@ -392,6 +392,18 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   failure path as a refusal, which asks again; tests/rows.js with the rows put back, and a broken copy. Its
   suspicions: Settings reads only the app's own words (a server's "Service Unavailable" counted, tests/errlog.js);
   `offline` only for a request with no answer.
+- **UAT-6 and UAT-16, the session screen's first screenful (V, 2026-12-02 14:48 PT, option B on the canvas "Ironlog:
+  workout screen options"):** above the first lift sat a row of six controls (the date, Check-in, Short on time,
+  Bodyweight, Save for later, Discard), and the target box spent two lines on last time, so the first set's row began
+  at 582 of 844. The six went into one **Workout** button's sheet (`wkmenuSheet`, workout.ts), each doing what its
+  button did, Bodyweight and Save for later keeping their tips, no field taking the keyboard as it opens (`noKb`,
+  page.ts). Discard was on the screen twice; it stays beside Finish and is last in the sheet, in red, asking first
+  once anything is entered (item 60's rule; tests/flows.js and tests/r21.js moved to the sheet). A past workout or
+  an edit keeps its date and minutes on the screen, since they are what it records. V asked why option B dropped
+  Last and the PR line: they stay, on one line ("Last (Nov 7) · Heaviest 190×8, Oct 24"), since last time's sets are
+  in the Last column already; the Today line stays first as what to do on this set. The first row now starts at 455.
+  tests/session.js L-51 (fails on cff798f); r25, r44, r45, r55-1, r69, r80, r81 and personas reach the moved buttons
+  through the sheet.
 - **Kept:** baselines/r129.html (2.80, live 2026-12-01), in tests/migration.js and tests/wayback.js.
 
 ### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)

@@ -1,4 +1,4 @@
-// Session flows: picker, create-from-picker, pick for me, discard at the top, limited equipment.
+// Session flows: picker, create-from-picker, pick for me, discard from the Workout sheet at the top, limited equipment.
 const {open}=require('./h');
 const fails=[];const ok=(c,m)=>{if(!c){fails.push(m);console.log('FAIL',m);}else console.log('ok  ',m);};
 (async()=>{
@@ -18,8 +18,13 @@ await ev(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(60);
 // start session
 await page.click('.hero [data-act="startSession"]:not([data-light])');
 await page.waitForTimeout(100);
-const top=await ev(()=>{const ph=document.querySelector('.ph');return {topDiscard:!!ph.querySelector('[data-act="discard"]'),all:document.querySelectorAll('[data-act="discard"]').length,tab:document.querySelector('#tabs button[data-tab="today"]').innerText,live:document.querySelector('#tabs button[data-tab="today"]').classList.contains('live'),wlive:!!document.querySelector('#wkbar .w.live')};});
-ok(top.topDiscard&&top.all===2,'discard at the top and beside Finish (item 60)');
+// Discard at the top since item 60, in the top's Workout sheet since 2.81 (V, 2026-12-02, UAT-6): one tap to the sheet,
+// and still beside Finish on the screen.
+const top=await ev(()=>{const ph=document.querySelector('.ph');return {topDiscard:!!ph.querySelector('[data-act="wkMenu"]')&&!ph.querySelector('[data-act="discard"]'),all:document.querySelectorAll('#view [data-act="discard"]').length,fin:!!document.querySelector('#view .fin-row [data-act="discard"]'),tab:document.querySelector('#tabs button[data-tab="today"]').innerText,live:document.querySelector('#tabs button[data-tab="today"]').classList.contains('live'),wlive:!!document.querySelector('#wkbar .w.live')};});
+ok(top.topDiscard&&top.all===1&&top.fin,'the Workout button at the top and Discard beside Finish (item 60, UAT-6)');
+await page.click('.ph [data-act="wkMenu"]');await page.waitForTimeout(80);
+ok(await ev(()=>{const b=document.querySelector('#modal [data-op="discard"]');return !!b&&b.classList.contains('danger')&&b.textContent.trim()==='Discard';}),'the Workout sheet holds Discard, in red');
+await ev(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(60);
 ok(top.tab.trim().toLowerCase()==='session'&&top.live,'today tab reads Session with dot');
 ok(top.wlive,'week bar marks live session today');
 // picker
@@ -87,12 +92,12 @@ const cm=await ev(()=>{const out=[];let on=false;for(const el of document.queryS
 const pec=cm.indexOf('Pec Deck Fly'),cab=cm.findIndex(n=>/Cable/.test(n));
 ok(pec>=0&&(cab<0||pec<cab),'Cable Fly\'s closest matches have Pec Deck Fly, ahead of the cable lifts: '+cm.join(', '));
 await page.click('#modal [data-act="mClose"]');
-// discard at top
+// discard from the Workout sheet at the top
 await ev(()=>(document.getElementById('page')||document.documentElement).scrollTo(0, 0));
 // Reps typed in a set: Discard asks first (a blank session would go at once, see r21.js).
 await page.fill('.sg input[data-f="r"][data-b="0"][data-s="0"]','8');await page.waitForTimeout(30);
-await page.click('.ph [data-act="discard"]');await page.waitForTimeout(50);await page.click('[data-act="mOk"]');await page.waitForTimeout(80);
-ok(await ev(()=>window.__ironlog.state.draft===null),'discard from top works');
+await page.click('.ph [data-act="wkMenu"]');await page.waitForTimeout(80);await page.click('#modal [data-op="discard"]');await page.waitForTimeout(50);await page.click('[data-act="mOk"]');await page.waitForTimeout(80);
+ok(await ev(()=>window.__ironlog.state.draft===null),'Discard from the Workout sheet asks, then discards');
 ok(await ev(()=>document.querySelector('#tabs button[data-tab="today"]').innerText.trim().toLowerCase()==='today'),'tab back to Today');
 // pick for me: day
 await page.click('.hero [data-act="startAltOpen"]');await page.waitForTimeout(80);

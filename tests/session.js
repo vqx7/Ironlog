@@ -99,6 +99,8 @@ async function lifter(o = {}) {
 // The day started from Today's card, as a lifter starts it.
 async function start(P) { await P.page.click('#tabs [data-tab="today"]'); await wait(120); await P.tap('#view .hero [data-act="startSession"]:not([data-light])', 300); }
 const tick = (b, s) => `#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`;
+// A choice in the workout's Workout sheet (2.81, L-51): the sheet opened from its button, then the choice tapped.
+const wkOp = async (P, op, ms = 300) => { await P.tap('#view [data-act="wkMenu"]', 250); await P.tap(`#modal [data-op="${op}"]`, ms); };
 const field = (f, b, s) => `#view input[data-f="${f}"][data-b="${b}"][data-s="${s}"]`;
 /* A machine added in the open Machine sheet (2.70, NEW-168): Add a machine, its name typed (none given, none typed),
    then Add. */
@@ -159,9 +161,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const P = await lifter();
     await start(P);
     await P.tap(tick(0, 0));
-    const away = await P.ev(() => { const b = document.querySelector('#view [data-act="wkAway"]'); return b ? b.textContent.trim() : null; });
+    await P.tap('#view [data-act="wkMenu"]', 250);
+    const away = await P.ev(() => { const b = document.querySelector('#modal [data-op="wkAway"]'); return b ? b.textContent.trim() : null; });
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
     ok(away === 'Save for later', 'L-4: the button to step away from the workout reads "Save for later" (V, 2026-11-13: it read "Save and leave")', away);
-    await P.tap('#view [data-act="wkAway"]', 300);
+    await wkOp(P, 'wkAway', 300);
     ok((await P.toasts()).includes('Saved. Resume it from Today.') && (await P.ev(() => window.__ironlog.ui.tab)) === 'today', 'L-4: backing out says "Saved. Resume it from Today." and goes to Today', await P.toasts());
     await P.tap('#view .hero [data-act="startSession"], #view .hero [data-act="wkResume"]', 300);
     const r = await P.rows(0);
@@ -741,7 +745,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // A set ticked at the top, and reps typed on the last row, where a trim from the end would reach first.
     await P.tap(tick(0, 0)); await P.page.fill(field('r', 0, 5), '8'); await wait(500);
     const before = (await P.draft()).ex.map(b => b.sets.length);
-    await P.tap('#view [data-act="shortOpen"]', 250);
+    await wkOp(P, 'shortOpen', 250);
     await P.tap('#modal [data-act="shortPick"][data-v="15"]', 200);
     const canTrim = await P.ev(() => !!document.querySelector('#modal [data-act="shortApply"]'));
     ok(canTrim, 'L-20: 15 minutes is less than the session needs, so it offers "Trim the session"');
@@ -1022,7 +1026,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // 5. Changing the session date re-reads targets but keeps set counts and typed loads.
     await ev((b) => { const L = window.__ironlog; const x = L.state.draft.ex[b]; x.sets[0].w = 77; L.saveNow(); L.render(); }, bi);
     const counts0 = await ev(() => window.__ironlog.state.draft.ex.map(b => b.sets.length));
-    await ev(() => { const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-09-19'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await ev(() => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-09-19'; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); });
     await page.waitForTimeout(120);
     const counts1 = await ev(() => window.__ironlog.state.draft.ex.map(b => b.sets.length));
     ok(JSON.stringify(counts0) === JSON.stringify(counts1), `a date change keeps every exercise's set count (${counts0} vs ${counts1})`);
@@ -1104,7 +1108,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   if (run('L-30')) {
     const P = await lifter({ settings: { autoDone: false } });
     await start(P);
-    await P.tap('#view [data-act="chkOpen"]', 250);
+    await wkOp(P, 'chkOpen', 250);
     const qs = await P.ev(() => [...document.querySelectorAll('#modal .ci-row')].map(r => [r.querySelector('span').innerText, ...[...r.querySelectorAll('[data-act="chk"]')].map(b => b.innerText)].join(' ')));
     ok(JSON.stringify(qs) === JSON.stringify(['Sleep Poor OK Good', 'Energy Low OK High', 'Aches Sore A little None']), 'L-30: "Check-in" asks three questions, worst answer first: sleep, energy and aches', qs);
     const pressed = () => P.ev(() => [...document.querySelectorAll('#modal [data-act="chk"][aria-pressed="true"]')].map(b => b.dataset.k + b.dataset.v).join());
@@ -1116,7 +1120,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(!!(await P.modal()), 'L-30: two answers keep the sheet open');
     await P.tap('#modal [data-act="chk"][data-k="joints"][data-v="3"]', 250);
     ok(!(await P.modal()), 'L-30: the third answer closes it');
-    const label = await P.ev(() => document.querySelector('#view [data-act="chkOpen"]').getAttribute('aria-label'));
+    await P.tap('#view [data-act="wkMenu"]', 250);
+    const label = await P.ev(() => document.querySelector('#modal [data-op="chkOpen"]').getAttribute('aria-label'));
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
     ok(label === 'Check-in: sleep poor, energy OK, aches none', 'L-30: the button then reads the answers', label);
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
     ok(JSON.stringify((await P.draft()).chk) === JSON.stringify({ sleep: 1, energy: 2, joints: 3 }), 'L-30: the answers are kept with the workout', (await P.draft()).chk);
@@ -1129,7 +1135,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     const card = () => P.ev(() => { const c = document.getElementById('readyCard'); return c ? { text: c.innerText.replace(/\s+/g, ' ').trim(), acts: [...c.querySelectorAll('button[data-act]')].map(b => b.dataset.act + ':' + b.innerText.trim()).filter(x => !/^tip/.test(x)) } : null; });
     ok(!(await card()), 'L-31: no answers, nothing offered');
-    await P.tap('#view [data-act="chkOpen"]', 250); await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="3"]', 150);
+    await wkOp(P, 'chkOpen', 250); await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="3"]', 150);
     let c = await card();
     ok(c && c.text === 'Keep the loads. Leave an extra rep in reserve if it feels heavy.', 'L-31: one low answer (sleep poor): "Keep the loads. Leave an extra rep in reserve if it feels heavy."', c);
     await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="1"]', 150);
@@ -1142,7 +1148,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   if (run('L-32')) {
     const P = await lifter({ settings: { autoDone: false } });
     await start(P);
-    const lowCheckin = async () => { await P.tap('#view [data-act="chkOpen"]', 250); await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="joints"][data-v="3"]', 250); };
+    const lowCheckin = async () => { await wkOp(P, 'chkOpen', 250); await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="joints"][data-v="3"]', 250); };
     await P.tap(tick(0, 0));
     await lowCheckin();
     const raises0 = await P.rows(1), bench0 = await P.rows(0);
@@ -1171,7 +1177,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     const raises0 = await P.rows(1);
     await P.page.fill(field('r', 0, 0), '9'); await P.tap(tick(0, 0)); await P.tap(tick(0, 1)); await P.tap(tick(0, 2));
-    await P.tap('#view [data-act="chkOpen"]', 250); for (const k of ['sleep', 'energy', 'joints']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
+    await wkOp(P, 'chkOpen', 250); for (const k of ['sleep', 'energy', 'joints']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
     await P.tap('#readyCard [data-act="makeLight"]', 300);
     await P.tap(tick(1, 0));
     await P.tap('#view [data-act="finish"]', 400);
@@ -1204,7 +1210,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(d && d.light && d.dayName === 'Push (lighter)', 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" on Today\'s Change sheet starts the day lighter: "Push (lighter)"', d && { light: d.light, name: d.dayName });
     ok(b0.length === 2 && b1.length === 1, 'L-34: every lift with half its sets, rounded up (3 to 2, 2 to 1)', [b0.length, b1.length]);
     ok(b0.every(x => x.w === '~165' && x.r === '~6') && b1[0].w === '~15' && b1[0].r === '~10', 'L-34: at about 90% loads in whole steps (185 to 165, 20 to 15) for the bottom of the range, nothing to beat', { b0, b1 });
-    await P.tap('#view [data-act="chkOpen"]', 250); for (const k of ['sleep', 'energy']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
+    await wkOp(P, 'chkOpen', 250); for (const k of ['sleep', 'energy']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
     ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a lighter day');
     await P.close();
   }
@@ -1220,7 +1226,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     const m0 = await meta(P);
     ok(/^Not started · ~\d+ min left$/.test(m0) && !(await P.draft()).begunAt, 'L-35: opened, the workout reads "Not started", its clock not running', { meta: m0, begunAt: (await P.draft()).begunAt });
-    await P.tap('#view [data-act="wkAway"]', 300);
+    await wkOp(P, 'wkAway', 300);
     await at(P, '10:30');
     await P.tap('#view [data-act="wkResume"]', 300);
     const m1 = await meta(P);
@@ -1321,13 +1327,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const V = await lifter({ settings: { autoDone: false }, movable: true, day: '2026-11-10' });
     await V.ev(() => window.__setClock('2026-11-10T21:00:00'));
     await start(V);
-    await V.tap('#view [data-act="wkAway"]', 300);
+    await wkOp(V, 'wkAway', 300);
     await V.ev(() => { window.__setClock('2026-11-11T10:30:00'); const L = window.__ironlog; L.render(); });
     await V.tap('#view [data-act="wkResume"]', 300);
-    const vd0 = await V.ev(() => document.querySelector('#view input[data-bind="draftDate"]').value);
+    const vd0 = (await V.draft()).date;
     await V.ev(() => window.__setClock('2026-11-11T10:31:00'));
     await V.tap(tick(0, 0));
-    const vd1 = await V.ev(() => document.querySelector('#view input[data-bind="draftDate"]').value);
+    const vd1 = (await V.draft()).date;
     ok(vd0 === '2026-11-10' && vd1 === '2026-11-11', 'L-35: set up the evening before, its first set the next morning moves it to that day (NEW-132)', { before: vd0, after: vd1 });
     await V.ev(() => window.__setClock('2026-11-11T11:16:00'));
     for (const [b, k] of [[0, 1], [0, 2], [1, 0], [1, 1]]) await V.tap(tick(b, k));
@@ -1341,7 +1347,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // A date set by hand stays: opened today, its date set to yesterday to log it there, then a set ticked.
     const H = await lifter({ settings: { autoDone: false }, movable: true });
     await start(H);
-    await H.page.fill('#view input[data-bind="draftDate"]', '2026-11-10'); await H.page.dispatchEvent('#view input[data-bind="draftDate"]', 'change'); await wait(300);
+    await H.tap('#view [data-act="wkMenu"]', 250);
+    await H.page.fill('#modal input[data-bind="draftDate"]', '2026-11-10'); await H.page.dispatchEvent('#modal input[data-bind="draftDate"]', 'change'); await wait(300);
+    await H.ev(() => { const L = window.__ironlog; if (L.ui.modal && L.ui.modal.kind === 'wkmenu') L.ACT.mClose(); }); await wait(150);
     await at(H, '10:31');
     await H.tap(tick(0, 0));
     const hd = await H.ev(() => window.__ironlog.state.draft.date);
@@ -1822,7 +1830,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const finish = async () => { await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; }); await P.tap('#view [data-act="finish"]', 300); for (let k = 0; k < 6; k++) { const m = await P.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } } };
     const edit = async id => { await P.ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); }); await wait(150); await P.tap(`#view [data-act="histToggle"][data-id="${id}"]`, 150); await P.tap(`#view [data-act="histEdit"][data-id="${id}"]`, 300); };
     await edit('g2');
-    await P.ev(() => { const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-10-26'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(200);
+    await P.ev(() => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-10-26'; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); }); await wait(200);
     await finish();
     const g2 = await P.ev(() => window.__ironlog.state.sessions.find(s => s.id === 'g2').ex[0].mc || null);
     await start(P);
@@ -2050,7 +2058,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.close();
       const Q = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, day: '2026-11-18', settings: { autoDone: false } }); const Y = H(Q);
       await Y.edit('m2');
-      await Q.ev(() => { const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-11-16'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(200);
+      await Q.ev(() => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-11-16'; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); }); await wait(200);
       await Y.finish();
       const moved = await each(Q);
       ok(JSON.stringify(moved) === '[["m1","0"],["m0","0"],["m3","m2"],["m2","m2"]]', 'L-41: moved in its edit past the session after it, that session stays on the machine it began (REV21-4)', moved);
@@ -2613,7 +2621,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       return {
         edit: async id => { await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); }); await wait(150); if (!(await ev(id => !!document.querySelector(`#view [data-act="histEdit"][data-id="${id}"]`), id))) await P.tap(`#view [data-act="histToggle"][data-id="${id}"]`, 150); await P.tap(`#view [data-act="histEdit"][data-id="${id}"]`, 300); },
         finish: async () => { await ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; }); await P.tap('#view [data-act="finish"]', 300); for (let k = 0; k < 6; k++) { const m = await P.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(P); else { await ev(() => window.__ironlog.ACT.mClose()); await wait(150); } } },
-        date: async t => { await ev(t => { const el = document.querySelector('input[data-bind="draftDate"]'); el.value = t; el.dispatchEvent(new Event('change', { bubbles: true })); }, t); await wait(200); },
+        date: async t => { await ev(t => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = t; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); }, t); await wait(200); },
         reps: async (b, rs) => { for (let i = 0; i < rs.length; i++) { await P.page.fill(field('r', b, i), String(rs[i])); await ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await wait(60); } },
         del: async id => { await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); }); await wait(150); if (!(await ev(id => !!document.querySelector(`#view [data-act="histDel"][data-id="${id}"]`), id))) await P.tap(`#view [data-act="histToggle"][data-id="${id}"]`, 150); await P.tap(`#view [data-act="histDel"][data-id="${id}"]`, 250); if (await P.modal()) await mOk(P); },
         restore: async id => { await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); }); await wait(150); await ev(() => { const x = document.querySelector('[data-sk="history:trash"]'); if (x) x.open = true; }); await wait(100); await P.tap(`#view [data-act="restore"][data-id="${id}"][data-k="session"]`, 300); },
@@ -2955,7 +2963,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     {
       const P = await open48(); const X = H48(P);
       await start(P); await X.kindTo('plates'); const a = await X.look();
-      await P.ev(() => { const el = document.querySelector('#view input[data-bind="draftDate"]'); el.value = '2026-10-30'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(400);
+      await P.ev(() => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-10-30'; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); }); await wait(400);
       if (await P.modal()) await mOk(P);
       const b = await X.look();
       ok48(a.head === 'TOTAL' && b.machine === 'c1' && b.head === 'STACK' && all(b, '60'), 'the workout\'s date set back to Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 60', { a, b });
@@ -3238,6 +3246,57 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       okF(saved && saved.join() === '285x5,135x8,135x8', `${fill ? 'filled in' : 'grey'}: 285 lb far off in set 1, sets 2 and 3 showing 135: Mark them done and save, then Log it, saves 285 x 5 and 135 x 8 twice, as the rows showed`, { shown, saved });
       await P.close();
     }
+  }
+
+  /* ---------- L-51: the first screenful (V, 2026-12-02, option B on the canvas "Ironlog: workout screen options"): above
+     the first lift, a workout in progress shows its name, its ? and one Workout button, the sheet of what a workout
+     needs now and then; the target box says the target, then last time's date and the heaviest set on one line ---------- */
+  if (run('L-51')) {
+    const ok51 = okAs('L-51');
+    const seed = `(S, L) => { const LB = ${LB}; const mk = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: sets.map(([w, r]) => ({ w: w * LB, r, rir: 2, done: true })) }] }); S.sessions = [mk('o', '2026-10-24', [[190, 8], [190, 7], [185, 7]]), mk('l', '2026-11-07', [[185, 8], [185, 8], [185, 7]])]; }`;
+    const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH], ['dbLateral', 2, 10, 15, REST_RAISE]], seed, settings: { autoDone: false } });
+    await start(P);
+    const top = await P.ev(() => {
+      const ph = document.querySelector('#view .ph');
+      const acts = [...ph.querySelectorAll('[data-act], input')].map(x => x.dataset.act || x.dataset.bind || x.tagName.toLowerCase());
+      const box = [...document.querySelectorAll('#blk-0 .hint .tp.muted')].map(x => x.textContent.trim());
+      const first = document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').getBoundingClientRect().top;
+      const fin = [...document.querySelectorAll('#view .fin-row [data-act]')].map(x => x.dataset.act);
+      return { acts, box, first: Math.round(first), h: innerHeight, fin };
+    });
+    ok51(top.acts.join() === 'help,wkMenu' && top.fin.join() === 'discard,finish', 'a workout in progress shows its ? and one Workout button above the first lift; Discard stays beside Finish', top);
+    ok51(top.box.join(' | ') === 'Last (Nov 7) · Heaviest 190×8, Oct 24', 'the target box says last time\'s date and the heaviest set on one line, the sets in the Last column', top.box);
+    ok51(top.first < top.h * 0.56, `the first set's row starts in the top 56% of a 390 x 844 screen (at ${top.first})`, top);
+    await P.tap('#view [data-act="wkMenu"]', 300);
+    const sheet = await P.ev(() => { const m = document.querySelector('#modal .sheet'); return { kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, items: [...m.querySelectorAll('input, button.fullw')].map(x => (x.dataset.bind || x.textContent.trim())), focus: document.activeElement && document.activeElement.tagName.toLowerCase() }; });
+    ok51(sheet.kind === 'wkmenu' && sheet.items.join() === 'draftDate,Check-in,Short on time,Bodyweight,Save for later,Discard' && sheet.focus !== 'input', 'Workout opens a sheet: the date, Check-in, Short on time, Bodyweight, Save for later and Discard, with no field taking the keyboard', sheet);
+    const tips = await P.ev(() => ['bwOpen', 'wkAway'].map(o => (document.querySelector(`#modal [data-op="${o}"]`) || {}).dataset?.tip || ''));
+    ok51(/without leaving the workout/.test(tips[0]) && /saved as you go/.test(tips[1]), 'Bodyweight and Save for later keep their tips in the sheet', tips);
+    await P.tap('#modal [data-op="chkOpen"]', 300);
+    ok51(((await P.modal()) || {}).kind === 'checkin', 'Check-in there opens the check-in', await P.modal());
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await P.tap(tick(0, 0), 250);
+    await P.tap('#view [data-act="wkMenu"]', 300); await P.tap('#modal [data-op="discard"]', 300);
+    const ask = await P.modal();
+    ok51(ask && ask.kind === 'confirm' && /Discard this session\?/.test(ask.title + ask.text), 'Discard there, with a set logged, asks first', ask);
+    if (ask) await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await P.tap('#view [data-act="wkMenu"]', 300);
+    await P.page.fill('#modal input[data-bind="draftDate"]', '2026-11-10'); await P.ev(() => document.activeElement.blur()); await wait(250);
+    ok51((await P.draft()).date === '2026-11-10', 'the date changed there is the workout\'s', (await P.draft()).date);
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await P.tap('#view [data-act="wkMenu"]', 300); await P.tap('#modal [data-op="wkAway"]', 300);
+    ok51(!(await P.draft()) || (await P.toast()) === 'Saved. Resume it from Today.', 'Save for later there sets the workout aside', await P.toast());
+    await P.close();
+    // A past workout keeps its date and minutes on the screen, which is what it records, and its sheet has no date.
+    const Q = await lifter({ settings: { autoDone: false } });
+    await Q.ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); }); await wait(150);
+    await Q.tap('#view [data-act="pastOpen"]', 250);
+    await Q.tap('#modal [data-act="pastGo"][data-day="0"]', 300);
+    const pa = await Q.ev(() => [...document.querySelectorAll('#view .ph [data-act], #view .ph input')].map(x => x.dataset.act || x.dataset.bind));
+    await Q.tap('#view [data-act="wkMenu"]', 300);
+    const ps = await Q.ev(() => [...document.querySelectorAll('#modal .sheet input, #modal .sheet button.fullw')].map(x => x.dataset.bind || x.textContent.trim()));
+    ok51(pa.join() === 'help,wkMenu,draftDate,draftMin' && !ps.includes('draftDate') && ps.includes('Discard'), 'a past workout shows its date and minutes on the screen; its Workout sheet holds the rest', { pa, ps });
+    await Q.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
