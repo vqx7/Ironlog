@@ -1253,6 +1253,10 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const row = await P.ev(() => { const b = document.querySelector('#view [data-act="restore"][data-id="t22"]'); return b ? b.closest('li').innerText.replace(/\s+/g, ' ') : null; });
     ok(row && /Day 22, .*deleted/.test(row), 'S-8: the deleted session is listed under Recently deleted in History, newest first', row);
     ok((await ids())[0] === 't22', 'S-8: newest first', await ids());
+    /* One day's entries in one order on every phone, by id after the day: the account's rows carry no order of their own,
+       and a phone's limits must drop the same entries wherever a list is made from them (design 3.5, REV35-15). */
+    const sameDay = await P.ev(() => { const L = window.__ironlog; const e = (id, kind) => ({ id, kind, date: '2026-11-10', data: { id, date: '2026-11-01', dayName: id, ex: [] } }); return [L.normalize({ trash: [e('zz', 'session'), e('aa', 'session'), e('mm', 'cardio')] }).trash, L.normalize({ trash: [e('mm', 'cardio'), e('aa', 'session'), e('zz', 'session')] }).trash].map(t => t.map(x => x.id).join(',')); });
+    ok(sameDay[0] === 'aa,mm,zz' && sameDay[1] === 'aa,mm,zz', 'S-8: entries of one day are in one order whatever order they came in: by id', sameDay);
     // Cardio goes there too.
     await P.ev(() => { window.__ironlog.ACT.cardioDel ? window.__ironlog.ACT.cardioDel({ dataset: { id: 'c1' } }) : 0; }); await wait(100);
     if (await P.ev(() => !!window.__ironlog.ui.modal)) await confirmOk(P);
@@ -1264,6 +1268,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     for (let i = 1; i <= 21; i++) { await P.ev(id => window.__ironlog.ACT.histDel({ dataset: { id } }), 't' + i); await wait(40); await P.page.click('#modal [data-act="mOk"]'); await wait(60); }
     const kept = await ids();
     ok(kept.length === TRASH_MAX && kept[0] === 't21' && !kept.includes('old30'), `S-8: Recently deleted keeps the ${TRASH_MAX} most recent, newest first`, kept);
+    // The same after the app is opened again: one day's entries newest deleted first, by the moment each was deleted.
+    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
+    ok(JSON.stringify(await ids()) === JSON.stringify(kept), 'S-8: and in that order when the app is opened again', await ids());
     // Within a size limit: a list past it drops its oldest entries, never the newest.
     // A long session (about 55,000 characters of notes) deleted on top of the 20: the newest stays, the oldest go.
     await P.ev(() => { const L = window.__ironlog; const big = { id: 'huge', date: '2026-11-10', dayIdx: 0, dayName: 'Huge', notes: '', ex: Array.from({ length: 28 }, () => ({ exId: 'bench', notes: 'm'.repeat(1900), sets: [{ w: 60, r: 8, rir: 2, done: true }] })) }; L.act(() => { L.state.sessions.push(big); }); });

@@ -1353,23 +1353,80 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
    something is deleted (act.ts trashShown and toTrash), not here: normalize reads every log the same way on every
    phone (it runs in the sync's comparison too), and by the phone's own date one in Los Angeles kept a deletion that
    one in Tokyo, a day ahead at that instant, dropped. */
-/** Recently deleted as a save holds it: each entry checked, the oldest past the limits dropped. */
-function cleanTrash(listed: unknown[]): Trashed[] {
-  const trash: Trashed[] = listed
-    .flatMap(t0 => {
-      const t = rec(t0);
-      const data = t ? rec(t.data) : null;
-      const kind = t ? trashKind(t.kind) : null;
-      return t && typeof t.id === 'string' && kind && typeof t.date === 'string' && isDate(t.date) && data
-        ? [{ id: fixId(t.id), kind, date: t.date, data, ...(t.clash === true ? { clash: true as const } : {}) }]
-        : [];
-    })
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-    .slice(0, TRASH_MAX);
+/** Recently deleted's one order: newest day first, then newest deleted first (an entry with no moment kept after
+    those with one), then by id and kind. Every writer of the list keeps it (trashKept), and every phone holds the same
+    moment of a deletion (the account's mark of it), so every phone and tab holds one list in one order and its limits
+    drop the same entries, the oldest. */
+const trashOrder = (a: Trashed, b: Trashed): number =>
+  a.date < b.date
+    ? 1
+    : a.date > b.date
+      ? -1
+      : (a.at || 0) !== (b.at || 0)
+        ? (b.at || 0) - (a.at || 0)
+        : a.id < b.id
+          ? -1
+          : a.id > b.id
+            ? 1
+            : a.kind < b.kind
+              ? -1
+              : a.kind > b.kind
+                ? 1
+                : 0;
+/** Recently deleted in its one order, held to its limits (the newest TRASH_MAX, within TRASH_BYTES): what reading
+    the log, a deletion and a copy put aside each leave. */
+export function trashKept(list: readonly Trashed[]): Trashed[] {
+  const trash = [...list].sort(trashOrder).slice(0, TRASH_MAX);
   while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
   return trash;
 }
+/** Recently deleted as a save holds it: each entry checked, the oldest past the limits dropped. */
+function cleanTrash(listed: unknown[]): Trashed[] {
+  return trashKept(
+    listed.flatMap(t0 => {
+      const t = rec(t0);
+      const data = t ? rec(t.data) : null;
+      const kind = t ? trashKind(t.kind) : null;
+      const at = typeof t?.at === 'number' && Number.isFinite(t.at) && t.at > 0 ? t.at : 0;
+      return t && typeof t.id === 'string' && kind && typeof t.date === 'string' && isDate(t.date) && data
+        ? [
+            {
+              id: fixId(t.id),
+              kind,
+              date: t.date,
+              data,
+              ...(t.clash === true ? { clash: true as const } : {}),
+              ...(at ? { at } : {})
+            }
+          ]
+        : [];
+    })
+  );
+}
 
+/** Whether `cur`, a session or cardio entry as normalize cleans it, is the copy entry `t` of Recently deleted holds:
+    compared in their cleaned form (reviveEdited, below); a deleted copy that cannot be cleaned reads as the same. */
+function asDeleted(cur: { id: string }, t: Trashed): boolean {
+  const data = { ...t.data, id: cur.id };
+  try {
+    if (t.kind === 'session') return !okSess(rec(data)) || sameRecord(cleanSess(data, 0), cur);
+    return sameRecord(cleanCardio(data, 0), cur);
+  } catch (e) {
+    // A copy that cannot be cleaned is read as the same record, so the deletion stands.
+    return true;
+  }
+}
+/** Whether `x`, a session or cardio entry as a document holds it, is the copy entry `t` of Recently deleted holds, as reading the log compares them (asDeleted). */
+export function deletedCopy(x: unknown, t: Trashed): boolean {
+  const R = rec(x);
+  if (!R || typeof R.id !== 'string') return false;
+  try {
+    return asDeleted(t.kind === 'session' ? cleanSess(R, 0) : cleanCardio(R, 0), t);
+  } catch (e) {
+    // A copy that cannot be cleaned is no copy of the deleted one: nothing is decided by it.
+    return false;
+  }
+}
 /** The sessions and cardio a save holds, less the deleted ones, and Recently deleted less the ones edited since (below). */
 function reviveEdited(
   sessions: Session[],
@@ -1390,26 +1447,10 @@ function reviveEdited(
     else if (t.kind === 'cardio') tC.set(t.id, t);
   }
   const revived = new Set<string>();
-  const same = (cur: unknown, data: Rec, clean: (x: unknown, i: number) => unknown, ok: (x: unknown) => boolean) => {
-    try {
-      return !ok(data) || sameRecord(clean(data, 0), cur);
-    } catch (e) {
-      // A copy that cannot be cleaned is read as the same record, so the deletion stands.
-      return true;
-    }
-  };
   const kept = sessions.filter(ss => {
     const t = tS.get(ss.id);
     if (!t) return true;
-    if (
-      same(
-        { ...ss, id: ss.id },
-        { ...t.data, id: ss.id },
-        (x, i) => cleanSess(x, i),
-        x => okSess(rec(x))
-      )
-    )
-      return false;
+    if (asDeleted(ss, t)) return false;
     revived.add(t.id);
     return true;
   });
@@ -1422,15 +1463,7 @@ function reviveEdited(
     .filter(c => {
       const t = tC.get(c.id);
       if (!t) return true;
-      if (
-        same(
-          c,
-          { ...t.data, id: c.id },
-          (x, i) => cleanCardio(x, i),
-          x => !!x && typeof x === 'object'
-        )
-      )
-        return false;
+      if (asDeleted(c, t)) return false;
       revived.add(t.id);
       return true;
     });
@@ -1479,16 +1512,18 @@ function dedupe<T extends { id: string; date: string }>(
    one log reads the same on each and the two copies never clash (by its own date, a phone in Los Angeles and one in
    Tokyo would date it a day apart). Marked as a copy put aside (`clash`), which Recently deleted keeps until the lifter
    restores or deletes it: by its own date alone, a session from weeks back would be hidden at once and dropped by the
-   next deletion, its edit with it. Put where Recently deleted's order puts it, newest first, after the entries of its
-   date, and the list held to its limits, so reading the log again gives the same list (cleanTrash). */
+   next deletion, its edit with it. Put where Recently deleted's one order puts it, and the list held to its limits
+   (trashKept), so reading the log again gives the same list. */
+/** The id of copy `x` of a record put aside (above): the record's own, marked with the copy's fingerprint. */
+const asideId = (x: { id: string }): string => fixId(x.id + '-dup' + hashStr(canon(x)).slice(0, DUP_HASH));
+/** Whether entry `t` of Recently deleted is a copy of record `id` put aside (above). */
+export const asideOf = (t: Trashed, id: string): boolean => t.clash === true && t.id === asideId({ ...t.data, id });
 /** Puts copy `x` of a session or cardio entry in Recently deleted as a copy put aside, beside the one the log keeps (above). */
 export function putAside(trash: Trashed[], x: { id: string; date: string }, kind: 'session' | 'cardio'): void {
-  const id = fixId(x.id + '-dup' + hashStr(canon(x)).slice(0, DUP_HASH));
+  const id = asideId(x);
   if (trash.some(t => t.id === id)) return;
-  const at = trash.findIndex(t => t.date < x.date);
-  trash.splice(at < 0 ? trash.length : at, 0, { id, kind, date: x.date, data: { ...rec(x), id }, clash: true });
-  trash.splice(TRASH_MAX);
-  while (trash.length > 1 && JSON.stringify(trash).length > TRASH_BYTES) trash.pop();
+  const kept = trashKept([...trash, { id, kind, date: x.date, data: { ...rec(x), id }, clash: true }]);
+  trash.splice(0, trash.length, ...kept);
 }
 
 /** The weigh-ins a save holds, each checked. */

@@ -476,6 +476,23 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       }
       ok(mods.includes('machines') && bad.length === 0, 'a machine\'s name and the mark of one the app kept are written only in machines.ts', bad);
     }
+    /* Which copy of a record stands, wherever two copies meet once the rows decide, is decided only by rowsrule.ts:
+       no other module makes a verdict (an object giving `v` as same, take, keep or join), so no path keeps a copy of
+       the rule that could drift from it. Read from the syntax tree. */
+    {
+      const VERDICTS = new Set(['same', 'take', 'keep', 'join']);
+      const bad = [];
+      for (const m of mods.filter(x => x !== 'rowsrule')) {
+        const txt = fs.readFileSync(path.join(APP, m + '.ts'), 'utf8');
+        const sf = ts.createSourceFile(m, txt, ts.ScriptTarget.Latest, true);
+        (function walk(n) {
+          if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.parent) && n.name && n.name.getText(sf) === 'v' && ts.isStringLiteralLike(n.initializer) && VERDICTS.has(n.initializer.text))
+            bad.push(`${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.parent.getText(sf).slice(0, 60)}`);
+          ts.forEachChild(n, walk);
+        })(sf);
+      }
+      ok(mods.includes('rowsrule') && bad.length === 0, 'which copy of a record stands is decided only in rowsrule.ts', bad);
+    }
   }
   // The checker is never switched off: no @ts-nocheck or @ts-ignore, and an
   // expected error only where listed with its reason (the second r51 review
@@ -752,14 +769,15 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     ok(builds >= cb, 'when a comment stops naming a build, the number in ARCHITECTURE.md is lowered to match', { builds, cb });
   }
   // Every stored value is read in one place (r56.1, PENDING 305): localStorage
-  // and IndexedDB are named only in storage.ts and sync.ts, and JSON text is
+  // and IndexedDB are named only in storage.ts and the sync's own modules (sync.ts and the save and notes
+  // split out of it, save.ts and syncnotes.ts), and JSON text is
   // parsed only by records.ts's parseJson, so every raw value comes through
   // the readers that check it. The legacy parts keep their account and
   // screen keys until phase 5. Read from the syntax tree's identifiers, so a
   // mention in a comment is not one.
   {
     const hits = [];
-    const ALLOWED = { localStorage: ['storage', 'sync'], indexedDB: ['storage'], sessionStorage: [] };
+    const ALLOWED = { localStorage: ['storage', 'sync', 'save', 'syncnotes'], indexedDB: ['storage'], sessionStorage: [] };
     for (const id of MODS) {
       const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
@@ -770,7 +788,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       };
       walk(sf);
     }
-    ok(hits.length === 0, 'localStorage and IndexedDB are named only in storage.ts and sync.ts, and JSON is parsed only by records.ts (every stored value comes through one reader)', hits);
+    ok(hits.length === 0, 'localStorage and IndexedDB are named only in storage.ts and the sync\'s own modules (sync.ts, save.ts, syncnotes.ts), and JSON is parsed only by records.ts (every stored value comes through one reader)', hits);
   }
   // The screen frame (2.78.1, NEW-218): the page scrolls inside #page and the document never does, so nothing outside
   // frame.ts scrolls or reads the document's scroll, by any of its names (the page itself is scrolled by frame.ts, or

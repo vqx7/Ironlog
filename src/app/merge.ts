@@ -9,7 +9,7 @@
 
 import { hashStr } from './util';
 import { unitOnGrid } from './units';
-import { arr, rec } from './records';
+import { arr, rec, trashKind } from './records';
 import { keptOn, keptOnSession, unkept } from './machines';
 import { equipAsSaved } from './library';
 import type { Rec } from './records';
@@ -17,8 +17,10 @@ import type { Session } from './types';
 import type { DraftLike } from './session';
 
 /** The conflicts a merge counted, and how many of them each record's own edit times decided (byTime). */
-/** A copy that lost a clash to this side's: its key (recordKey), the fingerprint of the copy both sides had agreed on, and the copy itself. */
-export type Lost = { key: string; base: string | undefined; copy: unknown };
+/** A copy that lost a clash to this side's: its key (recordKey), the fingerprint of the copy both sides had agreed on,
+    and the copy itself; or, where the agreed copy is known only by another checksum (the account's rows), `is`, which
+    tells it. */
+export type Lost = { key: string; base: string | undefined; copy: unknown; is?: (v: unknown) => boolean };
 /** What a merge counts: its clashes, those decided by the records' own times, and, when the caller keeps them (`lost`), the other side's copies that lost one. */
 type Stat = { conflicts: number; byTime?: number; lost?: Lost[] };
 
@@ -67,6 +69,16 @@ function givenUnit(f: Readonly<Fields>, k: string): boolean {
   return (v === 'kg' || v === 'lb') && typeof n === 'number' && unitOnGrid(n) === v;
 }
 
+/* The moment of a deletion (`at` on an entry of Recently deleted) is the app's own: it orders one day's entries, newest
+   deleted first, and is no one's edit. Read as absent wherever two copies are compared, as a unit its number gives is,
+   so a build that keeps none (one before it, which writes Recently deleted back without it) holds the same entry, and
+   a restore, an Undo or a Delete for good stands against it; and two phones that dated one deletion apart hold one
+   entry, with no clash said. Saved and sent as it is, so the copy a merge keeps is the one the other phone takes. */
+/** Whether field `k` of record `f` is the moment an entry of Recently deleted was deleted (above). */
+function deletedAt(f: Readonly<Fields>, k: string): boolean {
+  return k === 'at' && trashKind(f.kind) !== null && !!rec(f.data) && typeof f.date === 'string';
+}
+
 /* A lift the library refiled (LIB_EQUIP_BEFORE) reads on its new equipment in memory (normalize.ts), and is saved, sent
    and compared with the old one, as every build before the refile wrote it, unless the lifter picked the old one since
    (equipOwn): so the refile rewrites no log, and the copy a build before it holds is the same record, never a second
@@ -102,21 +114,25 @@ export function storedJson(x: unknown): string {
    logger and the same record after normalize() list their fields in a
    different order; a plain JSON hash called that an edit, and a deleted
    session could come back. A field holding undefined is left out, as JSON
-   leaves it out, and so is a unit its number gives (givenUnit). By here x is an object and not an array; the casts let
-   TypeScript read it by key. */
+   leaves it out, and so are a unit its number gives (givenUnit) and the moment of a deletion (deletedAt). By here x is
+   an object and not an array; the casts let TypeScript read it by key. */
 export function canon(x: unknown): string {
+  return canonOf(x, false);
+}
+/** canon, with the moment of a deletion read too where `moments` (savedWithMoment). */
+function canonOf(x: unknown, moments: boolean): string {
   if (x === undefined) return 'null';
   if (x === null || typeof x !== 'object') return JSON.stringify(x);
   const list = arr(x);
-  if (list) return '[' + list.map(canon).join(',') + ']';
+  if (list) return '[' + list.map(y => canonOf(y, moments)).join(',') + ']';
   // x is an object here, so rec gives its fields (the empty fallback is never used).
   const f = rec(x) || {};
   return (
     '{' +
     Object.keys(f)
-      .filter(k => f[k] !== undefined && !givenUnit(f, k))
+      .filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))
       .sort()
-      .map(k => JSON.stringify(k) + ':' + canon(savedEquip(f, k) ?? f[k]))
+      .map(k => JSON.stringify(k) + ':' + canonOf(savedEquip(f, k) ?? f[k], moments))
       .join(',') +
     '}'
   );
@@ -124,6 +140,16 @@ export function canon(x: unknown): string {
 
 /** A record's fingerprint, as a merge compares it: the machine names the app kept read as absent (machines.ts). */
 export const Hx = (x: unknown): string => hashStr(canon(unkept(x)));
+/* A stored base made by a build that read the moment of a deletion (the preview's builds of 2026-11-28, which saved
+   each entry of Recently deleted fingerprinted with it) names that entry as it saved it: a phone updated from one reads
+   its own entries, unchanged since, as unchanged, so a restore or a Delete for good made elsewhere stands. */
+/** Whether base fingerprint `bh` names copy `x` (its fingerprint `h`), as saved now or as those builds saved it (above). */
+export function namesBase(bh: string | undefined, x: unknown, h: string = Hx(x)): boolean {
+  if (bh === undefined) return false;
+  if (bh === h) return true;
+  const R = rec(x);
+  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));
+}
 
 /** Whether two copies of one record are the same record, the machine names the app kept read as absent (machines.ts). */
 export const sameRecord = (a: unknown, b: unknown): boolean => canon(unkept(a)) === canon(unkept(b));
@@ -183,16 +209,16 @@ export function merge3List(
       // edited there, so keep it.
       const p = (a || b)!,
         ph = a ? ah : rh;
-      if (known && ph === bh) continue;
+      if (known && namesBase(bh, p, ph)) continue;
       out.push(p);
       continue;
     }
     // The copy kept takes the names the app kept on the other where it names none (machines.ts).
-    if (ah === bh) {
+    if (namesBase(bh, a, ah)) {
       out.push(keptOn(b, a));
       continue;
     }
-    if (rh === bh) {
+    if (namesBase(bh, b, rh)) {
       out.push(keptOn(a, b));
       continue;
     }
@@ -447,6 +473,9 @@ export function mergeWorkout(
   stat: Stat
 ): DraftLike {
   const out: DraftLike = { ...local, ex: mergeExercises(base.ex, local.ex, remote.ex, remoteWins, stat, 'place') };
+  /* The workout's own fields (its date, its notes, its day) field by field against the copy agreed, as a session's
+     are (mergeSession): a note typed on one phone while the other ticks sets is kept. */
+  mergeFields(rec(out) || {}, rec(base), rec(local) || {}, rec(remote) || {}, ['ex', 'id'], remoteWins, stat);
   // The next sets adjusted from a set stay on the rows under it when rows were added above it: its place follows its row.
   for (const b of out.ex) {
     const a = b.adj;
@@ -468,6 +497,32 @@ export function mergeWorkout(
   const cardio = merge3List(cardioBase(Bf.cardio), Lf.cardio, Rf.cardio, remoteWins, stat);
   if (cardio.length || Lf.cardio !== undefined || Rf.cardio !== undefined) O.cardio = cardio;
   return out;
+}
+/** The agreed copy of a session less every set the other side's copy lacks: the base a join reads against where the
+    other side may not have held the agreed copy (the documents, two writes read between them). A set this phone
+    agreed that the other side never saw would otherwise read as one it took out, and the join would drop it; a set
+    taken out there that this copy still holds comes back instead, the mistake that can be undone. */
+export function heldBoth(base: Session, other: Session): Session {
+  const O = new Map(blockKeys(other.ex));
+  return {
+    ...base,
+    ex: blockKeys(base.ex).map(([k, b]) => {
+      const o = O.get(k);
+      const ids = new Set(o ? o.sets.flatMap(x => (typeof x.rid === 'string' ? [x.rid] : [])) : []);
+      // A set the other side holds with no id (saved by a build before sets had ids) is matched by what it holds, one to one.
+      const left = o ? o.sets.filter(x => typeof x.rid !== 'string').map(held) : [];
+      return {
+        ...b,
+        sets: b.sets.filter(x => {
+          if (typeof x.rid === 'string' && ids.has(x.rid)) return true;
+          const i = left.indexOf(held(x));
+          if (i < 0) return false;
+          left.splice(i, 1);
+          return true;
+        })
+      };
+    })
+  };
 }
 /** A workout finished on one phone and ticked further on another, joined: the saved session's exercises merged row by row with the ticked sets, against the copy both agreed on as Finish would have saved it (base), every other field value by value. */
 export function mergeSession(

@@ -10,14 +10,15 @@
    tests/r57.js reads every step on the page after each action's tap. */
 
 import { CLOSED_KEY, log, prefDel, prefGet, prefSet, snapshot, undoKeepsNow, undoPersist, undoStack } from './storage';
-import { assemble, baseOf, editsNoted, mergeChunk, saveNow, saveSoon, seenAsIs } from './sync';
+import { assemble, baseOf, mergeChunk, saveNow, saveSoon } from './sync';
+import { editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
 import { chunksOf, emptyChunk } from './chunks';
 import type { Rec } from './records';
 import { invalidate } from './live';
-import { keepMachines, machineReadings, normalize, plainTemplate } from './normalize';
+import { asideOf, keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
 import { begunIn, clockStart } from './session';
-import { TRASH_BYTES, TRASH_DAYS, TRASH_MAX, parseJson, rec } from './records';
+import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
 import type { State } from './store';
 import { fx, setState, state } from './store';
@@ -208,11 +209,14 @@ export function toTrash(kind: Trashed['kind'], data: { id: string }): void {
   if (kind === 'routine' && plainTemplate(data)) return;
   const copy = rec(parseJson(JSON.stringify(data))) ?? {};
   const cutoff = trashCutoff();
-  state.trash = [
-    { id: data.id, kind, date: today(), data: copy },
+  // In Recently deleted's one order and limits (trashKept), the order reading the log gives, so two tabs hold one list.
+  /* Its moment is after every one the list holds, so a deletion here is the newest here whatever the clock did (a
+     phone whose clock was set back), and after every time this phone has seen, as every time it writes is. */
+  const at = Math.max(laterThanSeen(Date.now()), ...state.trash.map(t => (t.at || 0) + 1));
+  state.trash = trashKept([
+    { id: data.id, kind, date: today(), data: copy, at },
     ...state.trash.filter(t => !(t.id === data.id && t.kind === kind) && (t.clash || t.date >= cutoff))
-  ].slice(0, TRASH_MAX);
-  while (state.trash.length > 1 && JSON.stringify(state.trash).length > TRASH_BYTES) state.trash.pop();
+  ]);
 }
 
 /* Recently deleted keeps a deletion TRASH_DAYS days by this phone's date. The days are counted where they are shown
@@ -249,6 +253,61 @@ export function undoNext(): string | null {
   return e ? e.said || '' : null;
 }
 
+/* The merge above reads each document of the log on its own, so a session, cardio entry or routine that moved between
+   Recently deleted and its list since the step (restored or deleted there, on another phone or in another tab) would
+   be read twice: its entry put back by the step's own reversal, its new copy kept as changed since, and the log's
+   reading then taking one for the other. Read per record instead, as the step's rule says: a record whose place
+   (its list, Recently deleted, or nowhere) changed since the step keeps its place and copy now. */
+/** The kinds Recently deleted keeps, each also kept in a list of the log. */
+const MOVING: readonly Trashed['kind'][] = ['session', 'cardio', 'routine'];
+/** The list of log `S` that keeps records of `kind`. */
+const liveOf = (S: State, kind: Trashed['kind']): readonly { id: string }[] =>
+  kind === 'session' ? S.sessions : kind === 'cardio' ? S.cardio : S.routines;
+/** Where record `id` of `kind` is in log `S`. */
+function placeIn(S: State, kind: Trashed['kind'], id: string): 'log' | 'trash' | 'good' {
+  if (liveOf(S, kind).some(x => x.id === id)) return 'log';
+  return S.trash.some(t => t.kind === kind && t.id === id) ? 'trash' : 'good';
+}
+/** The undone log `out`, each record that moved since the step (`post`, right after it) put where it is now (above). */
+function movedSince(pre: State, post: State, out: State): State {
+  let next = out;
+  for (const kind of MOVING) {
+    const ids = new Set<string>();
+    for (const S of [pre, post, state]) {
+      for (const x of liveOf(S, kind)) ids.add(x.id);
+      for (const t of S.trash) if (t.kind === kind) ids.add(t.id);
+    }
+    for (const id of ids) {
+      const now = placeIn(state, kind, id);
+      if (now === placeIn(post, kind, id)) continue;
+      /* Its copy now alone: a copy of it that this Undo's own reading of the log put aside (the record held twice, in
+         the documents of its date before and after a move) goes too. A copy put aside that a log this step knows holds
+         in Recently deleted (before it, after it, or now) is the lifter's, and Undo puts it back as any record. */
+      const aside = (t: Trashed): boolean =>
+        asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));
+      const trash = [
+        ...next.trash.filter(t => !(t.kind === kind && (t.id === id || aside(t)))),
+        ...(now === 'trash' ? state.trash.filter(t => t.kind === kind && t.id === id) : [])
+      ];
+      /* Its copy now, where the undone log keeps it: a record the merge kept in its list stays at its place there, so
+         the log is stored in the order it was, and one not there goes at the end. */
+      const keep = <X extends { id: string }>(was: readonly X[], here: readonly X[]): X[] => {
+        const mine = now === 'log' ? here.find(x => x.id === id) : undefined;
+        const at = was.findIndex(x => x.id === id);
+        const rest = was.filter(x => x.id !== id);
+        if (!mine) return rest;
+        return at < 0 ? [...rest, mine] : [...rest.slice(0, at), mine, ...rest.slice(at)];
+      };
+      next =
+        kind === 'session'
+          ? { ...next, trash, sessions: keep(next.sessions, state.sessions) }
+          : kind === 'cardio'
+            ? { ...next, trash, cardio: keep(next.cardio, state.cardio) }
+            : { ...next, trash, routines: keep(next.routines, state.routines) };
+    }
+  }
+  return next;
+}
 /* A step that took a workout away (one open before it, none after: a Discard) cannot put it back while another workout
    is open: two are never open at once, and the merge would keep the open one and read the step as taken. It waits, kept,
    until that workout is finished or discarded. A step whose state after it was never saved is read as before. */
@@ -275,6 +334,8 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
      in normalize's form or put it in date order took back nothing. */
   const read = (): string => canon(chunksOf(normalize(parseJson(JSON.stringify(state)))));
   const before = read();
+  // The log as it is now, kept whole: an Undo that takes back nothing leaves it exactly so, its order included.
+  const was = JSON.stringify(state);
   let done = false;
   if (e.inv) {
     try {
@@ -314,7 +375,7 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
               }
             : mergeChunk(id, q ? baseOf(id, q) : null, C[id] || emptyChunk(id), P[id] || emptyChunk(id), false, stat);
       }
-      setState(assemble(parts));
+      setState(normalize(movedSince(pre, post, assemble(parts))));
     } catch (x) {
       log('undo', x);
       return 'failed';
@@ -323,7 +384,10 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
   // before the step just undone, not what this undo is about to save.
   const below = undoStack[undoStack.length - 1];
   if (below && below.post == null) below.post = e.pre;
-  if (read() === before) return 'unchanged';
+  if (read() === before) {
+    setState(normalize(parseJson(was)));
+    return 'unchanged';
+  }
   invalidate();
   saveNow();
   return { said: e.said || '' };

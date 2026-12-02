@@ -138,6 +138,9 @@ export interface Trashed {
   data: Rec;
   /** A copy put aside when one session or cardio entry was held twice with different contents (normalize's dedupe): kept until the lifter restores or deletes it, not for the days a deletion is, and dated by its own date. Absent on a deletion. */
   clash?: true | undefined;
+  /** The moment it was deleted, where known (absent on a copy put aside, and on a deletion saved before it was kept):
+      one day's entries in Recently deleted are newest deleted first, the same on every phone (normalize's trashKept). */
+  at?: number | undefined;
 }
 /** The kind of copy Recently deleted holds that a value names, or null. */
 export const trashKind = (v: unknown): Trashed['kind'] | null =>
