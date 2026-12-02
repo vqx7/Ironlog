@@ -1,4 +1,4 @@
-/* A session in progress: the grey and effective load of a row, the live
+/* A session in progress: the live
    target, the Last column, a lift done twice, the rest after an exercise, a
    blank session, the fingerprint an edit is compared by, and hints said once.
    What reads the log or the settings to fill a session (suggestions, adjustments) is the engine's. */
@@ -6,54 +6,13 @@
 import type { DraftBlock, DraftSet, Session, SessionEx, Target, Unit } from './types';
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
-import { isMissed, isWork, LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
+import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
 import { fmtDate, LIGHT_RIR } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
-import { copyName, savedName } from './machines';
+import { savedName } from './machines';
+import type { Joinable } from './machines';
 
 /* ---------- loads and targets ---------- */
-
-/* The load a row shows in grey while its load field is empty, and the
-   load settleLoad writes in when the set is ticked or saved at Finish: the
-   load of the nearest working set above that has one, else the block's
-   suggestion; none on a warm-up or a drop set. A missed set's load (a
-   lift tried and not made) is passed over, so the row under it shows the
-   last load done. A row that exists means the block does, which the ! on
-   each b below says to TypeScript. */
-export function greyW(b: DraftBlock | null | undefined, si: number): number | null {
-  const s = b && b.sets[si];
-  if (!s || s.warm || s.drop) return null;
-  // After a set the app adjusted from (b.adj), the rows under it carry the adjusted load.
-  for (let i = si - 1; i >= 0; i--) {
-    const x = b!.sets[i];
-    if (!x.warm && !x.drop && x.w != null && !isMissed(x)) return b!.adj && b!.adj.at === i ? b!.adj.w : x.w;
-  }
-  return b!.sw == null ? null : b!.sw;
-}
-
-// What a row's load is or will be: typed, else its grey load.
-export function effW(b: DraftBlock | null | undefined, si: number): number | null {
-  const s = b && b.sets[si];
-  if (!s) return null;
-  return s.w != null ? s.w : greyW(b, si);
-}
-/** The unit of a row's grey load (greyW): the unit stored with the row it is carried from, or the one the app made it in. */
-export function greyU(b: DraftBlock | null | undefined, si: number): Unit | null {
-  const s = b && b.sets[si];
-  if (!b || !s || s.warm || s.drop) return null;
-  for (let i = si - 1; i >= 0; i--) {
-    const x = b.sets[i];
-    if (!x || x.warm || x.drop || x.w == null || isMissed(x)) continue;
-    return b.adj && b.adj.at === i ? unitOnGrid(b.adj.w) : (x.u ?? null);
-  }
-  return b.sw == null ? null : unitOnGrid(b.sw);
-}
-/** The unit of what a row's load is or will be (effW): its own when it has a load, else its grey load's. */
-export function effU(b: DraftBlock | null | undefined, si: number): Unit | null {
-  const s = b && b.sets[si];
-  if (!s) return null;
-  return s.w != null ? (s.u ?? null) : greyU(b, si);
-}
 
 /* A reps target compares today's first n sets at the load with last time's
    first n. When today has fewer working sets (removed, or trimmed by Short on
@@ -183,18 +142,6 @@ export function lastHead(b: DraftBlock, dup?: boolean): string {
 }
 
 /* ---------- the same lift twice ---------- */
-
-/** A block of a saved or running session, as the joins read it. */
-type Joinable = {
-  exId: string;
-  light?: boolean | undefined;
-  nw?: true | undefined;
-  mc?: string | undefined;
-  sets: DraftSet[];
-  note?: string | undefined;
-  rr?: [number, number] | null | undefined;
-  pics?: string[] | undefined;
-};
 
 /* The same exercise twice in one session (V): sets done on one lift
    are one exposure of it, whatever order they were logged in. Blocks side by
@@ -407,33 +354,6 @@ export function joinAdjacent<X extends Joinable>(ex: readonly X[]): X[] {
       continue;
     }
     out.push({ ...b, sets: [...b.sets] });
-  }
-  return out;
-}
-
-/* For the numbers, every block of one lift in a session reads as one: one
-   exposure for targets, trends, stalls and PRs (not two sessions on one
-   day, each able to set a PR). */
-export function sameExOnce<X extends Joinable>(ex: readonly X[]): X[] {
-  const by = new Map<string, X>();
-  const out: X[] = [];
-  for (const b of ex) {
-    const k = b.exId + (b.light ? '|l' : '');
-    const a = by.get(k);
-    if (!a) {
-      const c = { ...b, sets: [...b.sets] };
-      by.set(k, c);
-      out.push(c);
-      continue;
-    }
-    const wa = a.sets.filter(isWork).length,
-      wb = b.sets.filter(isWork).length;
-    a.sets.push(...b.sets);
-    // A new machine or gym marks the lift in the session, so its one exposure carries the mark when any block does.
-    if (b.nw) a.nw = true;
-    if (!a.mc) copyName(a, b);
-    if (wb > wa && b.rr) a.rr = b.rr;
-    else if (!a.rr && b.rr) a.rr = b.rr;
   }
   return out;
 }

@@ -23,7 +23,7 @@ src/app/            TypeScript modules, the whole app when this is done
   modals.ts         the open sheet: one type for every sheet, each kind with its fields (r63)
   records.ts        the schema version, limits, id checks, record cleaners (r51)
   chunks.ts         the sync documents; merge.ts, the three-way merge (r51)
-  session.ts        a session in progress: grey loads, live targets, the Last column (r51)
+  session.ts        a session in progress: live targets, the Last column (r51); a row's grey load is oddloads.ts's (2.80), read with the far-off check
   profile.ts        Your training; gym.ts, Your gym (r51)
   loads.ts, prs.ts, trend.ts, volume.ts, goals.ts, charts.ts   words and windows the screens share (r51)
   format.ts, layout.ts, icons.ts, feedback.ts, importing.ts    dates and durations, sections, icons, reports, import parsers (r51)
@@ -118,16 +118,17 @@ V brought two lists of engineering practice from another assistant (Gemini) and 
 
 1. **Types say only what is true**, read with the type checker, so an `any` is found where the word is not written: no name (a parameter, a variable, a destructured binding, any identifier read), call, await or property read in `src/app/` has a type that is any or holds any as a union member or a type argument (`any[]` from `Array.isArray` on an unknown, `Map<any, any>` from a bare `new Map()`, `any[]` from `Array(n)`), except an expression wrapped directly in a cast, which makes it explicit (`JSON.parse` is typed any). An any deeper inside an object's or a function's own type is beyond it. The other ways to tell TypeScript a type it cannot check count as casts: `as` (other than `as const`), a type predicate (`x is T`), and a parameter annotated where its contextual type is any, written in place as the callback (a `String.replace` callback's groups; typing one `unknown` hides nothing and is not counted; a named function passed instead is not read). A function, method or constructor declared without a body is refused: an overload's signature is not checked against the implementation (call signatures in an interface are not read). Every cast and every `!` (a non-null assertion, or a definite assignment such as `let x!: T`) has a comment naming it ("cast", or a `!` standing alone): on its own line, alone on the line above, or leading a statement that holds it. A cast whose written type names a type parameter of a declaration around it is refused, wherever in the type it is named (an object, a function, `keyof`, a conditional, a type argument) and through any alias, interface or `typeof` the type names, since one generic helper would turn any number of casts into calls the count never sees. The counts below are a ratchet, as the legacy script's size is: higher fails, and lower fails until the numbers are lowered, so a cast replaced by a real type stays replaced. Open types (an index signature, or a `Record` keyed by string, whose values are `unknown` or `any`), first found mostly on the shared state the untyped legacy script wrote, are counted the same way and close as their writers are typed (the legacy script is gone since r63; the 11 left are in the modules). What a comment says, and whether one comment on a declaration rightly covers several casts in it, is review's to judge; the count shows any new one in the diff. The numbers were first set at 37, 24 and 6 and restated three times, in review, as the checker was made to see more: values typed any without the word became honest types (the import parser's regular-expression callbacks, `Array<string>(n)`, `new Map<string, ImpItem>()`, the copy of the default section order, `let rpe`), a generic cast became a plain return (`mergeDraft`, `trendW`), the definite assignment `let state!` began to count as a `!`, the twelve `Record<string, unknown>` as open types, the 30 hand-typed regular-expression groups and the two type predicates as casts, and the six `any[]` that `Array.isArray` leaves on an unknown became explained casts to `unknown[]`.
 
-Casts: 49
-Non-null assertions: 21
+Casts: 50
+Non-null assertions: 15
 Open types: 8
 
 **Comments say the reason, not the history (CA-4, 2.62).** A comment in `src/app/` names no tracker row, and a build only where the code still reads what that build saved or does (a field a build before r56.1 left out, the starter routine installs got before r29); the history behind a rule is `docs/ARCHIVE.md`'s. `tests/hygiene.js` refuses a tracker row in a comment and counts the builds named against the number below, which only falls, as the casts' does.
 
 Builds named in comments: 90
 
-Marks in r52's moved code (from baselines/r51.html): 4 casts, 66 non-null assertions
+Marks in r52's moved code (from baselines/r51.html): 3 casts, 66 non-null assertions
 Marks in r56's moved code (from baselines/r55.html): 2 casts, 1 non-null assertions
+r129 (2.80): 3 casts from 4 in r52's moved code: the log's map of exercises, its lookup now `exStoredIn` (the record as stored) beside `EXIn`, the lift as on the machine it is on (model.ts), counted with the code written since (Casts: 50 from 49); no cast added.
 r73 (2.28): 8 open types from 9: a sync document's write typed as the document it is (`CloudDoc`, store.ts) where the store's `set` took any record. 1 non-null assertion from 2 in r56's moved code: the device id `takeLease` asserted, gone with the lease the backend never had (2.27-F1).
 r119 (2.73): 66 non-null assertions from 67 in r52's moved code: kinStartIn's `set!.w` and `set!.r`, read once through the set it chose (`s0`), when the set's unit joined its load (the unit is stored).
 r105 (2.59): 4 casts from 6 and 67 non-null assertions from 68 in r52's moved code: a lift's usual effort (`rirUsualIn`, setread.ts) read as of a workout's day (RC-3), its two `Object.create(null)` records cast to the maps they made became typed `Map`s, and the `!` on its median went with the null the median can now give back.

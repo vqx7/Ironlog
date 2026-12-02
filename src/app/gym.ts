@@ -6,7 +6,7 @@ import type { DbRack, Exercise, Gym, Plan } from './types';
 import type { ExerciseLike, Model } from './model';
 import { isNum, r3, EPS_SAME } from './util';
 import { LB, STEP_LB, stepReadIn, unitStepIn, BAR, TYPED_STEP, loadReadAs, loadReadIn, planStepUnit } from './units';
-import { ONE_DB, PLATE_SIDE_IDS, isCompound, loadMode, rackKind } from './library';
+import { ONE_DB, isCompound, loadMode, platesMode, rackKind } from './library';
 import { UIn, gymOfIn, liftModelIn } from './model';
 import { arr } from './records';
 
@@ -203,16 +203,6 @@ export function dbListOf(d: DbRack | null | undefined): number[] | null {
   return out;
 }
 
-/** How plates load on an exercise: its own choice, else by its equipment. */
-export function platesMode(ex: Pick<Exercise, 'id' | 'bw' | 'equip' | 'plates'>): string {
-  if (ex.plates) return ex.plates;
-  if (ex.bw) return 'none';
-  if (ex.equip === 'barbell') return 'bar';
-  if (ex.equip === 'landmine') return 'sleeve';
-  if (PLATE_SIDE_IDS.includes(ex.id)) return 'side';
-  return 'none';
-}
-
 /* ---------- the steps the engine reads from Your gym ---------- */
 
 /* The loads this lift can be done at, in kg, lightest first, or null: only
@@ -295,7 +285,8 @@ export function gymStepIn(M: Model, ex: ExerciseLike | null | undefined): number
   if (!g || !ex || ex.bw || ex.timed) return null;
   const pm = platesMode(ex),
     m = loadMode(ex);
-  if (Array.isArray(g.plates) && g.plates.length && pm !== 'none') {
+  // A lift read as a stack steps as one, whatever plate setting it holds: a stack's weights are not plates.
+  if (m !== 'stack' && Array.isArray(g.plates) && g.plates.length && pm !== 'none') {
     const mn = Math.min(...g.plates);
     return gymK(g, m === 'side' || pm === 'sleeve' ? mn : 2 * mn);
   }

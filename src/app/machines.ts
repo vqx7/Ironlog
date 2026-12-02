@@ -7,9 +7,9 @@
    it was (nameAsIs), and is saved so unless a machine is picked in the edit (savedName). This module is the only code
    that makes, changes or takes off a name (tests/hygiene.js), so that holds wherever a name is written. */
 
-import { arr, fixId, rec } from './records';
+import { arr, fixId, rec, isWork } from './records';
 import type { Rec } from './records';
-import type { Session } from './types';
+import type { DraftSet, Session } from './types';
 
 /** What an exercise holds of its machine's name: given by the lifter, or kept by the app (`kp`). */
 type Named = { mc?: string | undefined; kp?: true | undefined };
@@ -125,4 +125,43 @@ export function keptOnSession(p: Session, q: Session): Session {
     return { ...b, ...keptName(key) };
   });
   return put ? { ...p, ex } : p;
+}
+
+/** A block of a saved or running session, as the joins read it. */
+export type Joinable = {
+  exId: string;
+  light?: boolean | undefined;
+  nw?: true | undefined;
+  mc?: string | undefined;
+  sets: DraftSet[];
+  note?: string | undefined;
+  rr?: [number, number] | null | undefined;
+  pics?: string[] | undefined;
+};
+
+/* For the numbers, every block of one lift in a session reads as one: one
+   exposure for targets, trends, stalls and PRs (not two sessions on one
+   day, each able to set a PR). */
+export function sameExOnce<X extends Joinable>(ex: readonly X[]): X[] {
+  const by = new Map<string, X>();
+  const out: X[] = [];
+  for (const b of ex) {
+    const k = b.exId + (b.light ? '|l' : '');
+    const a = by.get(k);
+    if (!a) {
+      const c = { ...b, sets: [...b.sets] };
+      by.set(k, c);
+      out.push(c);
+      continue;
+    }
+    const wa = a.sets.filter(isWork).length,
+      wb = b.sets.filter(isWork).length;
+    a.sets.push(...b.sets);
+    // A new machine or gym marks the lift in the session, so its one exposure carries the mark when any block does.
+    if (b.nw) a.nw = true;
+    if (!a.mc) copyName(a, b);
+    if (wb > wa && b.rr) a.rr = b.rr;
+    else if (!a.rr && b.rr) a.rr = b.rr;
+  }
+  return out;
 }

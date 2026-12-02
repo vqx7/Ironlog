@@ -8,8 +8,8 @@
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, fixSupersets, sessDayIdx } from './routines';
-import { isWork, lighterSets } from './formulas';
-import { sessCmp } from './records';
+import { lighterSets } from './formulas';
+import { sessCmp, isWork } from './records';
 import type { DraftBlock, Plan } from './types';
 import { DELOAD_NOTE, LIGHTER_NOTE, editFp, freeDraft, newRow } from './session';
 import type { DraftLike } from './session';
@@ -47,12 +47,17 @@ const blockPlan = (p: Plan): DraftBlock['plan'] => ({ ...p, ss: p.ss ?? null });
    the screen on; a past workout typed in and an edit of a saved session do
    neither. A workout notes when it was opened (startedAt); its clock starts when the lifting does
    (begunAt, session.ts clockStart), so one set up ahead times the same as one opened at the gym. */
-/** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit. */
-function begin(d: DraftLike, live: boolean): void {
+/* A workout's cards read the machine each lift is on in that workout (model.ts machineInUseIn), so every workout's cards
+   are made with it as the workout in progress (`cards`), as every card added to it later is: a past workout, made
+   beside none or beside one set aside, would otherwise read the machines of another day. An edit's cards are the saved
+   session's own, read from nothing. */
+/** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit, with the cards `cards` makes. */
+function begin(d: DraftLike, live: boolean, cards?: () => DraftBlock[]): void {
   ui.away = null;
   act(
     () => {
       state.draft = d;
+      if (cards) d.ex = cards();
       if (live) d.note0 = d.notes || '';
     },
     { inProgress: true }
@@ -75,14 +80,15 @@ function begin(d: DraftLike, live: boolean): void {
    say which day Deload week was tapped, so a workout logged for a day before
    it opened and saved as one. It is logged as what was done, and a lift done
    lighter reads lighter from its numbers. */
-/** A past workout's session: the routine day given, or a blank one, on its date. */
-function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): DraftLike {
+/** A past workout's session: the routine day given, or a blank one, on its date, and what makes its cards (begin). */
+function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: DraftLike; cards: () => DraftBlock[] } {
   const R = activeRoutine();
   const day0 = di == null ? null : R.days[di];
-  if (!day0 || di == null) return { ...freeDraft('Freestyle'), date, startedAt: null, past: true };
+  if (!day0 || di == null)
+    return { d: { ...freeDraft('Freestyle'), date, startedAt: null, past: true }, cards: () => [] };
   // One of the day's two workouts on a fixed-weekday routine, not both in one.
   const day = R.schedule === 'weekly' ? dayWorkout(day0, part) : day0;
-  return {
+  const d: DraftLike = {
     id: uid(),
     startedAt: null,
     date,
@@ -98,8 +104,9 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): DraftLike 
     notes: '',
     note0: '',
     editingId: null,
-    ex: day.items.map(it => newBlock(it.exId, it, { before: date }))
+    ex: []
   };
+  return { d, cards: () => day.items.map(it => newBlock(it.exId, it, { before: date })) };
 }
 
 /* A start with a workout already open opens that one instead: Today
@@ -155,9 +162,10 @@ function startSession(t: Tap): void {
       cardio: [],
       notes: light ? LIGHTER_NOTE : deload ? DELOAD_NOTE : '',
       editingId: null,
-      ex: items.map(it => newBlock(it.exId, it, { deload, light, before: today() }))
+      ex: []
     },
-    true
+    true,
+    () => items.map(it => newBlock(it.exId, it, { deload, light, before: today() }))
   );
 }
 
@@ -388,12 +396,13 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (n) p.sets = deload ? lighterSets(n) : n;
         return blockPlan(p);
       };
-      const ex = s.ex.map(b => {
-        const nb = newBlock(b.exId, plan(b), { deload, before: today() });
-        const n = b.sets.filter(isWork).length;
-        if (deload && n && !(day && day.items.some(i => i.exId === b.exId))) nb.full = Math.min(n, MAX_FULL);
-        return nb;
-      });
+      const cards = (): DraftBlock[] =>
+        s.ex.map(b => {
+          const nb = newBlock(b.exId, plan(b), { deload, before: today() });
+          const n = b.sets.filter(isWork).length;
+          if (deload && n && !(day && day.items.some(i => i.exId === b.exId))) nb.full = Math.min(n, MAX_FULL);
+          return nb;
+        });
       ui.tab = 'today';
       begin(
         day
@@ -411,10 +420,11 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               cardio: [],
               notes: deload ? DELOAD_NOTE : '',
               editingId: null,
-              ex
+              ex: []
             }
-          : { ...freeDraft(s.free ? s.dayName : `Again: ${s.dayName}`.slice(0, AGAIN_CHARS), ex), deload },
-        true
+          : { ...freeDraft(s.free ? s.dayName : `Again: ${s.dayName}`.slice(0, AGAIN_CHARS), []), deload },
+        true,
+        cards
       );
       toast(day ? `${day.name} started with the same exercises` : 'Started as a freestyle session');
     };
@@ -507,16 +517,17 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.eqLast = m.equip.slice();
     closeModal();
     const deload = isDeloadWeek();
-    const ex = pl.flatMap(x => {
-      if (!x.to) return [];
-      const it = deload ? { ...x.it, sets: lighterSets(x.it.sets) } : x.it;
-      // A much harder swap gets a range it can be done in: 3 to 6 reps, 2 in reserve.
-      const sp = x.from ? swapPlan(it, x.from, x.to, R, day.id) : { ...it };
-      if (x.hard) Object.assign(sp, HARD_SWAP);
-      const b = newBlock(x.to, sp, { deload, before: today() });
-      if (x.from) b.swappedFrom = x.from;
-      return [b];
-    });
+    const cards = (): DraftBlock[] =>
+      pl.flatMap(x => {
+        if (!x.to) return [];
+        const it = deload ? { ...x.it, sets: lighterSets(x.it.sets) } : x.it;
+        // A much harder swap gets a range it can be done in: 3 to 6 reps, 2 in reserve.
+        const sp = x.from ? swapPlan(it, x.from, x.to, R, day.id) : { ...it };
+        if (x.hard) Object.assign(sp, HARD_SWAP);
+        const b = newBlock(x.to, sp, { deload, before: today() });
+        if (x.from) b.swappedFrom = x.from;
+        return [b];
+      });
     const sw = eqPlan(day, eq).filter(x => x.from);
     const note = sw.length
       ? 'Limited equipment: ' +
@@ -541,9 +552,10 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         cardio: [],
         notes: [deload ? DELOAD_NOTE : '', note].filter(Boolean).join(' '),
         editingId: null,
-        ex
+        ex: []
       },
-      true
+      true,
+      cards
     );
   },
   pastOpen,
@@ -559,7 +571,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       wakeOff();
       ui.tab = 'today';
       ui.todayDay = null;
-      begin(pastDraft(date, di, part), false);
+      const past = pastDraft(date, di, part);
+      begin(past.d, false, past.cards);
       if (di == null)
         openModal(
           m.old

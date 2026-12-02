@@ -103,11 +103,21 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
     for (const accent of ['blue', 'violet', 'red', 'pink', 'volt', 'ember']) for (const dark of [false, true]) {
       const D = await app({ accent, dark });
       await D.page.click('[data-act="startSession"]'); await wait(500);
-      const r = await D.page.evaluate(() => { const s = document.querySelector('#view .stepr-v small'), v = document.querySelector('#view .stepr-v b'); if (!s) return null; const cs = getComputedStyle(s); return { op: cs.opacity, color: cs.color, vcolor: getComputedStyle(v).color }; });
-      if (!r || r.op !== '1' || r.color !== r.vcolor) out.push({ accent, dark, r });
+      /* Since 2.80 each pill's text is what a tap moves with its unit, "10 lb", "1 rep", one line in one weight and size
+         (V, 2026-11-30): at full strength, and 4.5 to 1 or more against the pill's accent, the stylesheet's rule. */
+      const r = await D.page.evaluate(() => {
+        const lum = c => { const [R, G, B] = c.match(/[\d.]+/g).slice(0, 3).map(v => +v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * R + 0.7152 * G + 0.0722 * B; };
+        return [...document.querySelectorAll('#view .stepr-g')].map(g => {
+          const t = g.querySelector('.stepr-v b'); let op = 1;
+          for (let e = t; e && e !== g.parentElement; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+          const fg = getComputedStyle(t).color, bg = getComputedStyle(g, '::before').backgroundColor, [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+          return { text: t.textContent.trim(), op, fg, bg, ratio: Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100 };
+        });
+      });
+      if (r.length !== 2 || r.some(p => !/^\d[\d.]* (lb|kg|rep|reps|sec)$/.test(p.text) || p.op !== 1 || !(p.ratio >= 4.5))) out.push({ accent, dark, r });
       await D.browser.close();
     }
-    ok(!out.length, '3. REV7-C: the pills\' unit label is at full strength, the colour of the number beside it, in six accents light and dark', out);
+    ok(!out.length, '3. REV7-C: each pill\'s text, what a tap moves with its unit, is at full strength and 4.5 to 1 or more on its accent, in six accents light and dark', out);
   }
 
   if (run(4)) {

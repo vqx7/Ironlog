@@ -16,6 +16,7 @@ import { repeat } from 'lit-html/directives/repeat.js';
 
 import { parkedHeld } from './park';
 import { CARDIO, CWHEN, ML, injLabel, onMachines } from './library';
+import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, effLeastShort, LIGHT_RIR, fmtDate, estMin } from './format';
 import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
@@ -24,14 +25,12 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, EX, exName, liftU, saidLoad, stepLoad } from './live';
+import { bodyU, draftMachine, effW, EX, exName, fmtWOf, greyW, liftU, saidLoad, tapStep } from './live';
 import { sessionShown, state } from './store';
 import {
-  effW,
   RIR_OPTS,
   RIR_HALF_OPTS,
   lastCell,
-  greyW,
   lastDup,
   blockDone,
   whyTarget,
@@ -73,10 +72,13 @@ import {
   rowBlank,
   rowPR,
   liftsOn,
-  stepAt
+  stepAt,
+  stepTo,
+  STEP_SECONDS
 } from './worksets';
 import { LIMITS } from './records';
-import { NEW_MACHINE, PICK_DAYS } from './analytics';
+import { PICK_DAYS } from './analytics';
+import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
 
 /** What the New machine tag on an exercise says, tapped. */
@@ -339,7 +341,7 @@ function setRow(
   const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
   // Last time's set for this row, beside this time's (V): working sets only, by their order.
   const lt = s.warm || s.drop ? '' : lastCell(b, wn - 1, dupB);
-  const gw = s.w == null ? greyW(b, si) : null;
+  const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
   return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${si + 1} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
@@ -365,12 +367,20 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
   const said = name;
-  const w = effW(b, si) ?? 0;
   const r = +(s.r ?? greyR(b, si) ?? 0) || 0;
   const btn = (f: 'w' | 'r', dir: '1' | '-1', off: boolean, label: string, txt: string): TemplateResult =>
     html`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
-  // The value the set will save, as its row shows it (typed, else grey), so the pill reads as the set's own number.
-  const lw = s.w != null ? s.w : effW(b, si);
+  /* Each pill says how much one tap adds or takes off, its buttons plain minus and plus (V, 2026-11-30: "− 10 +
+     meaning add or subtract 10 lbs"): on the load, the lift's own step, the one its ⋯ menu's Load step shows and sets
+     (its equipment's, Your gym's, a machine's stack or plates, or the lifter's own), read where the set's load sits on
+     the lift's own list as the tap reads it (tapStep); on reps one, on a hold five seconds. The set's own load and reps
+     are in its row. A button with nothing that way (the bar, the heaviest the lift has) is greyed, read where the tap
+     reads it (stepTo). The number and what it moves are one line of one weight and size, "10 lb", "1 rep" (V,
+     2026-11-30: a small unit inside or under the pill looked off); a lb or kg is the same for one or more, a rep is
+     not. */
+  const lw = s.w != null ? s.w : effW(b, si, d.date);
+  const step = fmtWOf(ex, tapStep(ex, b.plan, lw ?? null));
+  const by = ex.timed ? String(STEP_SECONDS) : '1';
   const pill = (
     f: 'w' | 'r',
     v: string,
@@ -380,20 +390,20 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
     less: string,
     more: string
   ): TemplateResult =>
-    html`<span class="stepr-g">${btn(f, '-1', dn, less, '−')}<span class="stepr-v" aria-hidden="true"><b>${v}</b><small>${unit}</small></span>${btn(f, '1', up, more, '+')}</span>`;
+    html`<span class="stepr-c"><span class="stepr-g">${btn(f, '-1', dn, less, '−')}<span class="stepr-v" aria-hidden="true"><b>${v} ${unit}</b></span>${btn(f, '1', up, more, '+')}</span></span>`;
   return html`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? 'seconds' : 'reps'}`}><div class="stepr-h"><span class="stepr-l">${said}</span></div><div class="stepr-row">${
     ex.assist
       ? ''
       : pill(
           'w',
-          lw == null ? '–' : loadIn(ex, lw),
+          step,
           liftU(ex),
-          stepLoad(ex, b.plan, w, -1) == null,
-          stepLoad(ex, b.plan, w, 1) == null,
-          'lighter',
-          'heavier'
+          stepTo(b, si, -1, d.date) == null,
+          stepTo(b, si, 1, d.date) == null,
+          `${step} ${liftU(ex)} lighter`,
+          `${step} ${liftU(ex)} heavier`
         )
-  }${pill('r', r ? String(r) : '–', ex.timed ? 'sec' : 'reps', r <= 0, r >= LIMITS.reps, ex.timed ? 'fewer seconds' : 'one rep fewer', ex.timed ? 'more seconds' : 'one rep more')}</div></div>`;
+  }${pill('r', by, ex.timed ? 'sec' : by === '1' ? 'rep' : 'reps', r <= 0, r >= LIMITS.reps, ex.timed ? `${by} seconds fewer` : 'one rep fewer', ex.timed ? `${by} seconds more` : 'one rep more')}</div></div>`;
 }
 
 /* Before the first tick the line keeps its space, blank (picture A of 2026-11-06): it appeared on that tick and
@@ -457,7 +467,7 @@ function blockPart(
     b.lastR.some(r => r != null) &&
     b.sets.some((s, i) => !s.done && !s.warm && !s.drop && s.r == null && lastRFor(b, i) != null);
   return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`} · ${p.rest}s${b.inj ? html` · <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}${machineTag(d, b.exId)}</p></div>
-      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
           ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}<span class="tp muted u-dblock">${lastHead(b, dupB)}</span>${bl ? html`<span class="tp muted u-dblock">${bl}</span>` : ''}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`

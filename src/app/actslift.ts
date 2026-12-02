@@ -4,20 +4,24 @@
    `act`; one to the session in progress alone leaves the caches as they are
    (inProgress). */
 
-import type { DraftSet, Exercise } from './types';
+import type { DraftSet, Exercise, MachineKind } from './types';
 import { isDate, isNum, numIn, today, uid } from './util';
 import { JK, MK, injLabel, onMachines } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
-import { effU, effW, greyU, greyW, setLoad } from './session';
+import { setLoad } from './session';
 import { rirScale } from './effort';
 import {
   appU,
   draftMachine,
+  effU,
+  effW,
   EX,
   exName,
   fmtWOf,
   fromDOf,
+  greyU,
+  greyW,
   incOf,
   liftMachines,
   liftMax,
@@ -26,7 +30,7 @@ import {
   loadReadOf,
   typedBoundOf
 } from './live';
-import { NEW_MACHINE } from './analytics';
+import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import { state, ui } from './store';
 import { act } from './act';
@@ -36,6 +40,7 @@ import { toast } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
 import { blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
+import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
 
@@ -61,7 +66,7 @@ const kg = (ex: Pick<Exercise, 'unit'> | null | undefined, n: number): number =>
 
 /* A machine picked for a lift in a session (390 C): every block of it is on that machine, read from that machine's
    sessions alone. In a workout its target is read again, the sets done kept (a target from another machine is no
-   target here), and a machine done on before brings its own kg or lb (as its weights were typed); New machine marks
+   target here), and a machine done on before brings its own kg or lb (model.ts EXIn); New machine marks
    the lift's session new (nw), so it starts there, under the name given it if any (V, 2026-11-15). In an edit from
    History the pick names this session's machine and nothing else, never the sessions after it or the lift's unit: a
    machine done on before by its key, a new one by the session's own; its mark, which later sessions may follow, and
@@ -77,13 +82,14 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
   const ed = d.editingId;
   // A new machine in an edit is named by the session's own key, which is the machine it is on already when it began one.
   if (ed && k === NEW_MACHINE && draftMachine(b0.exId) === ed) return;
-  // The machine's unit: the one picked for the lift while on it, else the one its last session's heaviest set was entered in.
-  const u = was && !ed ? was.mu : null;
   const key = k === NEW_MACHINE ? newMachineKey() : k;
+  /* A machine added in a workout starts in the kg or lb the lift is in on the machine it is on: most often the same gym's.
+     Kept as the new machine's own where it is not the lift's own; an edit's new machine has its session's sets to say. */
+  const here = k === NEW_MACHINE && !ed ? liftU(EX(b0.exId)) : null;
   act(
     () => {
-      // Marked in it, the app's unit too (liftUnit).
-      if (u) e.unit = u;
+      /* Nothing of the machine's is copied onto the lift: its unit and how it is loaded are read where it is in use
+         (model.ts EXIn), so a workout set aside, discarded or begun on another machine reads each as it is kept. */
       for (const b of d.ex)
         if (b.exId === b0.exId) {
           if (ed) pickName(b, k === NEW_MACHINE ? ed : k);
@@ -99,6 +105,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
       if (k === NEW_MACHINE && key) {
         nameMachine(e, key, name);
         setMachine(e, key, setup);
+        if (here && here !== liftU(e)) e.machineU = { ...(e.machineU || {}), [key]: here };
       }
       if (!ed) for (const b of d.ex) if (b.exId === b0.exId) refreshBlock(b);
     },
@@ -160,9 +167,9 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           b.sets.forEach((x, i) => {
             if (x.done || x.warm || x.drop || x.r != null || x.rir != null) return;
             if (fill && x.w == null) {
-              const g = greyW(b, i);
+              const g = greyW(b, i, d.date);
               if (g != null) {
-                setLoad(x, g, greyU(b, i));
+                setLoad(x, g, greyU(b, i, d.date));
                 if (g !== b.sw) carried.add(x);
               }
             } else if (!fill && (x.w === b.sw || carried.has(x))) {
@@ -251,24 +258,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (ui.modal && ui.modal.kind === 'unit') closeModal();
     if (!d || !b || !e) return;
     // The unit picked in the exercise's sheet. One the lift's weights are in already changes nothing: the unit it is
-    // marked in, or the app's for a lift following it, with Your gym in that unit or none set.
+    // marked in on the machine it is on (model.ts EXIn), or the app's for a lift following it, with Your gym in that
+    // unit or none set.
+    const cur = EX(b.exId);
     const to: 'kg' | 'lb' =
-      t.dataset.v === 'kg' || t.dataset.v === 'lb' ? t.dataset.v : liftU(e) === 'kg' ? 'lb' : 'kg';
+      t.dataset.v === 'kg' || t.dataset.v === 'lb' ? t.dataset.v : liftU(cur) === 'kg' ? 'lb' : 'kg';
     const g = state.settings.gym;
-    if (to === e.unit || (!e.unit && to === appU() && (!g || g.u === to))) return;
-    /* On a machine, cable or Smith lift the unit is that machine's too, so picking the machine again brings it
-       (pickMachine): kept beside those of the lift's other machines, a machine no session is on any more left out. */
+    if (to === cur.unit || (!cur.unit && to === appU() && (!g || g.u === to))) return;
+    /* On a machine, cable or Smith lift the unit is that machine's (machineU), read wherever the machine is in use
+       (model.ts EXIn): kept beside those of the lift's other machines, each as its name is (nameMachine), whether or
+       not a session is on it now, since a workout set aside, a session in Recently deleted or Undo can bring it back.
+       The lift's own unit is set too, for a machine added after with none of its own, and for a phone not yet
+       updated, which reads the lift's alone. */
     const on = onMachines(e) ? draftMachine(b.exId) : null;
     const key = on === NEW_MACHINE ? newMachineKey() : on;
-    const has = new Set(liftMachines(b.exId).map(x => x.key));
     act(
       () => {
         e.unit = to;
-        if (key)
-          e.machineU = {
-            ...Object.fromEntries(Object.entries(e.machineU || {}).filter(([k]) => has.has(k) && k !== key)),
-            [key]: to
-          };
+        if (key) e.machineU = { ...(e.machineU || {}), [key]: to };
         /* A block not started reads its target again in the new unit; one with a set done keeps what it started
            with, as for a change of the app's unit, its words said again in the new unit, so the sets done at the
            load asked still count; an edit of a saved session reads nothing again of today's. */
@@ -282,6 +289,42 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     rerenderKeepScroll();
     toast(`${e.name} in ${to}`, true);
+  },
+  /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
+     it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
+     A machine with none picked reads the lift's own setting, Edit exercise's, so the other machines stay as they were,
+     each kept as its name and unit are (nameMachine, liftUnit); an entry the same as the lift's own is no entry. The
+     number typed is what is on the machine either way, so no set logged changes; as for its unit (liftUnit), a card not
+     started reads its target again in the new steps, one with a set done, or in an edit, keeps its target in the new
+     words. */
+  liftKind(t) {
+    const d = state.draft;
+    const b = d && d.ex[Number(t.dataset.b)];
+    const e = b && state.exercises.find(x => x.id === b.exId);
+    if (ui.modal && ui.modal.kind === 'unit') closeModal();
+    if (!d || !b || !e || !kindable(e)) return;
+    const to: MachineKind = t.dataset.v === 'plates' ? 'plates' : 'stack';
+    if (to === kindOf(EX(b.exId))) return;
+    const on = draftMachine(b.exId);
+    const key = on === NEW_MACHINE ? newMachineKey() : on;
+    if (!key) return;
+    act(
+      () => {
+        const next: Record<string, MachineKind> = { ...(e.machineKind || {}) };
+        if (to !== kindOf(e)) next[key] = to;
+        else delete next[key];
+        if (Object.keys(next).length) e.machineKind = next;
+        else delete e.machineKind;
+        for (const x of d.ex)
+          if (x.exId === b.exId) {
+            if (!d.editingId && !x.sets.some(s => s.done)) refreshBlock(x);
+            else blockWords(x);
+          }
+      },
+      { undo: true }
+    );
+    rerenderKeepScroll();
+    toast(`${e.name} on ${to === 'plates' ? 'plates' : 'a stack'}`, true);
   },
   bCal(t) {
     const bi = Number(t.dataset.b);
@@ -375,9 +418,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const n = numIn(fieldText('maxVal'));
+    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
+    const sh = EX(e.id);
     /* Saved as it was shown, it is kept as set, with its unit: one set in the other unit is shown as its match on this
        unit's equipment (liftMax), and saved as that match it would move with every switch of units. */
-    if (e.maxLoad != null && n != null && String(numIn(fmtWOf(e, liftMax(e) ?? 0))) === String(n)) {
+    if (e.maxLoad != null && n != null && String(numIn(fmtWOf(sh, liftMax(sh) ?? 0))) === String(n)) {
       closeModal();
       return;
     }
@@ -386,11 +431,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     closeModal();
-    // Kept as entered, in the lift's unit, which the field shows it in.
+    // Kept as entered, in the unit the field shows it in.
     act(() => {
       if (n != null && n > 0) {
-        e.maxLoad = kg(e, Math.min(n, liftU(e) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
-        e.maxLoadU = liftU(e);
+        e.maxLoad = kg(sh, Math.min(n, liftU(sh) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
+        e.maxLoadU = liftU(sh);
       } else {
         delete e.maxLoad;
         delete e.maxLoadU;
@@ -398,10 +443,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     refreshEx(e.id);
     rerenderKeepScroll();
+    const now = EX(e.id);
     toast(
-      e.maxLoad != null
-        ? `Heaviest available for ${e.name}: ${fmtWOf(e, liftMax(e) ?? 0)} ${liftU(e)}`
-        : `No limit for ${e.name}`
+      now.maxLoad != null
+        ? `Heaviest available for ${now.name}: ${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}`
+        : `No limit for ${now.name}`
     );
   },
   goalOpen(t) {
@@ -429,11 +475,13 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     /* A load saved as it was shown is kept as set, with its unit: one set in the other unit is shown as its match on
-       this unit's equipment. Any other is kept as entered, in the lift's unit, which the field shows it in. */
+       this unit's equipment. Any other is kept as entered, in the unit the field shows it in: the unit of the machine
+       the lift is on (model.ts EXIn), as the sheet showed it. */
+    const sh = EX(e.id);
     const was = e.goal;
-    const same = !!was && w != null && String(numIn(fmtWOf(e, loadReadOf(e, was.w, e.goalU)))) === String(w);
-    const goal = { w: same && was ? was.w : kg(e, w || 0), r };
-    const gu = same ? e.goalU : liftU(e);
+    const same = !!was && w != null && String(numIn(fmtWOf(sh, loadReadOf(sh, was.w, e.goalU)))) === String(w);
+    const goal = { w: same && was ? was.w : kg(sh, w || 0), r };
+    const gu = same ? e.goalU : liftU(sh);
     act(
       () => {
         e.goal = goal;
@@ -444,7 +492,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    toast(`Goal set: ${goalWords(e, goal)}`, true);
+    toast(`Goal set: ${goalWords(EX(e.id), goal)}`, true);
   },
   goalClear() {
     const m = ui.modal;
@@ -485,22 +533,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
     // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
-    if (!sheet.typed && String(numIn(fmtWOf(e, incOf(e, sheet.plan)))) === String(n)) {
+    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
+    const sh = EX(e.id);
+    if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n)) {
       closeModal();
       return;
     }
-    const inc = typedBoundOf(e, n, LIMITS.step);
+    const inc = typedBoundOf(sh, n, LIMITS.step);
     closeModal();
-    // Kept as entered, in the lift's unit, which the field shows it in; on every day of its plans (stepOnPlans).
+    // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
     act(() => {
       e.inc = inc;
-      if (inc > 0) e.incU = liftU(e);
+      if (inc > 0) e.incU = liftU(sh);
       else delete e.incU;
       stepOnPlans(state.routines, e.id, inc);
     });
     refreshEx(e.id);
     rerenderKeepScroll();
-    toast(`Load step for ${e.name}: ${fmtWOf(e, inc)} ${liftU(e)}`);
+    toast(`Load step for ${e.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
   },
   cardioNew() {
     openModal({ kind: 'cardio' });
@@ -597,8 +647,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const fi = b.sets.findIndex(x => !x.done && !x.warm);
-    const defW = fi >= 0 ? effW(b, fi) : null;
-    const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi) : null);
+    const defW = fi >= 0 ? effW(b, fi, d.date) : null;
+    const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi, d.date) : null);
     if (got) {
       const n = fillSets(m.b, got);
       const now = ui.modal;

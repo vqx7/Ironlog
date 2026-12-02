@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r128, version 2.79, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r129, version 2.80, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -226,9 +226,20 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   shown (`liftReadIn`, r61). A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
   sheet lists the machines it was done on, by the names the lifter gives them (one with none by its last session's
   date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
-  it is on, the one last done on unless another is picked; its sets and volume count as one exercise; its kg or lb is
-  the machine's own: the unit picked while the lift is on a machine is kept for that machine (`machineU`) and comes
-  back when it is picked again (the full review's L4-5). A machine lift's session names the machine it was done on
+  it is on, the one last done on unless another is picked; its sets and volume count as one exercise. Its kg or lb
+  and, on a machine or cable lift, whether it is loaded with a stack or plates are the machine's own (the full review's
+  L4-5; 2.80, V's friend): the unit picked while the lift is on a machine (`machineU`) and Stack or Plates picked in its
+  lb sheet (`machineKind`) are kept for that machine as its name is, whether or not a session is on it now, and read
+  wherever the machine is in use (`EXIn`, model.ts, the machine in use worked out on each read by `machineInUseIn`,
+  the one rule the sessions a target comes from and the machine a session is saved on ask too),
+  never copied onto the lift, so a pick, a workout begun, a lift added, a date moved, Undo, a workout set aside, a past
+  workout, an edit and another phone all read the same (REV42, NEW-257); the record as stored is `exStoredIn`'s, and
+  what a sheet shows of the lift is what its Save keeps. On a lift with a unit picked on a machine, one with none picked
+  reads the unit its last session was typed in, a new one the unit of the machine it was added from; a lift with none
+  picked follows its own unit, the app's, on every machine. A machine with no kind picked reads the lift's own. Edit exercise
+  shows the lift as on the machine in use, and how it is loaded, changed there, is set for every machine. Stack reads as the library's pin machines, Plates as its Leg Press; the
+  number typed is what is on the machine either way, so no set logged changes, and a lift read as a stack steps as
+  one. A machine lift's session names the machine it was done on
   (`mc`) when it is saved or a machine is picked for it, and an import of the app's own file by the machine's name,
   joining the lift's machine of that name (L4-14). A session that names none (saved before sessions named their
   machine, or by a build or a file that names none) is read on the machine its New machine marks give: that of the
@@ -245,7 +256,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   of 0 reps is a missed set: kept and shown, counted toward no volume, PR, estimate or trend, read by the next target
   as a set short of the range and as 0 reps, so its session reads below its usual and the target repeats (V, 2026-11-04,
   387-B3), and sets missed never earn a step up (r56.2), and asked about first when its load is well
-  under the session's working load (r55.1). With Your gym's plates set, a bar lift's loads are ones the bar and those
+  under the session's working load (r55.1). A row's grey load is always one a tick takes with no question: a load or
+  reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
+  with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
+  oddloads.ts). With Your gym's plates set, a bar lift's loads are ones the bar and those
   plates make (r55.1). A past week is read against what its routine
   planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
   A PR is a set stronger than every earlier one, this session's earlier sets included, the same PR on every screen
@@ -263,7 +277,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   Comeback (former bests); no restyle without V's direction; Sunset Coast (2.77.1) is a style beside Standard, chosen in
   Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another
   app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
-  adjustments on by default are V's calls; the top bar sits at the top of every tab and scrolls away with the page, its
+  adjustments on by default are V's calls; each pill of the step strip is plain minus and plus around one number, what a
+  tap adds or takes off: on the load the spacing of the lift's own loads where the set sits (`tapStepIn`, its Load step
+  with no load), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); the top bar sits at the top of every tab and scrolls away with the page, its
   pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 - **Copy:** short, plain, specific; the number and the action on screen, the reasons in a tip or How this works; no
   em dashes, hype or exclamation marks; the serial comma in any list of three; estimated minutes only through

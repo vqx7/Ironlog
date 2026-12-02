@@ -715,12 +715,14 @@ function itemInput(t: Field): void {
       if (k === 'jump') f.it.jump = r1(clamp(n, 0, LIMITS.jumpPct));
       else if (k === 'inc') {
         const e = state.exercises.find(x => x.id === f.it.exId);
+        // In the unit the field shows it in, the lift's on the machine it is on (model.ts EXIn), as the field draws it.
+        const shown = e ? EX(e.id) : null;
         // Within the step's bound in kilograms, the one a save keeps, not 500 in the unit typed (typedBoundIn).
-        const v = typedBoundOf(e, Math.max(n, 0), LIMITS.step);
+        const v = typedBoundOf(shown, Math.max(n, 0), LIMITS.step);
         // The lift's own step, 0 a fixed load, on every day and routine (routines.ts stepOnPlans), kept with the unit its field shows it in.
         if (e) {
           e.inc = v;
-          if (v > 0) e.incU = liftU(e);
+          if (v > 0) e.incU = liftU(shown);
           else delete e.incU;
           stepOnPlans(state.routines, e.id, v);
         } else f.it.inc = v;

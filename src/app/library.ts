@@ -3,7 +3,7 @@
    the rules read from an exercise alone (its movement pattern, whether it is a
    compound lift, its load meaning, its share of bodyweight). Nothing here reads the log or the settings. */
 
-import type { Exercise, LibRow, LoadMode, MuscleKey } from './types';
+import type { Exercise, LibRow, LoadMode, MachineKind, MuscleKey } from './types';
 import { pctOf } from './util';
 
 /* ---------- muscles ---------- */
@@ -728,6 +728,45 @@ export function loadMode(ex: Pick<Exercise, 'id' | 'bw' | 'load' | 'equip'> | nu
   if (ex.equip === 'dumbbell') return ONE_DB.has(ex.id) ? 'total' : 'each';
   if (ex.equip === 'cable' || (ex.equip === 'machine' && !PLATE_SIDE_IDS.includes(ex.id))) return 'stack';
   return 'total';
+}
+
+/** How plates load on an exercise: its own choice, else by its equipment. */
+export function platesMode(ex: Pick<Exercise, 'id' | 'bw' | 'equip' | 'plates'>): string {
+  if (ex.plates) return ex.plates;
+  if (ex.bw) return 'none';
+  if (ex.equip === 'barbell') return 'bar';
+  if (ex.equip === 'landmine') return 'sleeve';
+  if (PLATE_SIDE_IDS.includes(ex.id)) return 'side';
+  return 'none';
+}
+
+/* A machine or cable lift is loaded with a stack set by a pin or with plates put on it. Either way the number typed is
+   what is on the machine, the stack's setting or the plates' total, so no number logged changes meaning when a lift is
+   said to be the other kind; what follows the kind is how the lift steps. Stack reads as the library's pin machines do,
+   plates as its Leg Press does. */
+/** Whether a lift is said to be loaded with a stack or plates: a machine or cable lift whose number is a stack's setting or the total on it, not bodyweight, assisted or timed. */
+export function kindable(ex: Pick<Exercise, 'id' | 'bw' | 'load' | 'equip' | 'assist' | 'timed'>): boolean {
+  if ((ex.equip !== 'machine' && ex.equip !== 'cable') || ex.bw || ex.assist || ex.timed) return false;
+  const m = loadMode(ex);
+  return m === 'stack' || m === 'total';
+}
+
+/** How a lift is loaded as it reads now: a stack where its number is a stack's setting, else plates. */
+export function kindOf(ex: Pick<Exercise, 'id' | 'bw' | 'load' | 'equip'>): MachineKind {
+  return loadMode(ex) === 'stack' ? 'stack' : 'plates';
+}
+
+/** The lift's load and plate settings that read it as `kind`, each left unset where the lift's equipment gives it already, so a lift set back to its own kind holds what it held before it was set. */
+export function kindFields(
+  ex: Pick<Exercise, 'id' | 'bw' | 'equip'>,
+  kind: MachineKind
+): { load: 'stack' | 'total' | undefined; plates: 'side' | 'none' | null } {
+  const load = kind === 'stack' ? 'stack' : 'total';
+  const plates = kind === 'stack' ? 'none' : 'side';
+  return {
+    load: loadMode({ ...ex, load: undefined }) === load ? undefined : load,
+    plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
+  };
 }
 
 // One leg or arm at a time, by name: a lunge is not a squat at 90% of its load.

@@ -5,7 +5,8 @@
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
 // stallWeeks, stallWords, atRangeTop, avgFirstWeek, lastLighterWeek, muscleStatus,
 // weeksAvg, defBand, appBand, fitFloors, refit, avgWait, sessionWords, prFrame
-// and heavierLoad, since r55 oddLoad, and since r55.1 lightZero, read from live.ts) is called with the page's own arguments
+// and heavierLoad, since r55 oddLoad, since r55.1 lightZero, and since 2.80 greyW, effW, greyU, effU and tapStep, read from
+// live.ts) is called with the page's own arguments
 // on a fresh model and must give the page's answer, then again on a second
 // fresh model; so is each of PLAIN, the engine's functions the legacy script
 // calls directly that take no model (since r53 avgWeeksTxt, whose lines no
@@ -37,7 +38,7 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps'];
+const PLAIN = ['avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -80,6 +81,13 @@ const EXTRA = {
   // The plates one side takes (r56.1, PENDING 333): a load typed as shown in lb on kg plates (110.2 lb, 15 kg a side within
   // its tolerance, and strictly), lb plates, the bar alone, and less than the smallest plate.
   platesPerSide: () => [[[25, 20, 15, 10, 5, 2.5, 1.25], 14.993, 0.0113], [[25, 20, 15, 10, 5, 2.5, 1.25], 14.993, 1e-6], [[45, 35, 25, 10, 5, 2.5], 92.5, 0.025], [[45, 35, 25, 10, 5, 2.5], 0, 1e-6], [[25, 20, 15, 10, 5, 2.5, 1.25], 1.2, 1e-6]],
+  // 2.80 (NEW-256): whether a lift's machines are each a stack or plates, the kind it reads as, and the settings that read
+  // it as each: the log's machine and cable lifts, a lift of one's own on a machine, the library's Leg Press, a Smith, a
+  // bodyweight, assisted or timed machine lift, and machine lifts set per side, as a total with plates, and per dumbbell.
+  // (Each is run in the page as its own text, so each names its lifts in full.)
+  kindable: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
+  kindOf: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
+  kindFields: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].flatMap(e => [[e, 'stack'], [e, 'plates']]),
   plannedSets: (s) => s.routines.map(r => [r]), stallWeeks: (s, ids) => ids.map(id => [id]), stallWords: (s, ids) => ids.map(id => [id]), atRangeTop: (s, ids) => ids.map(id => [id]), avgFirstWeek: () => [[]], lastLighterWeek: () => [[]],
   // A week's sets so far and a plain average; the weekly averages, which carry the muscles on plan, reach it through the coach and regionBalance.
   muscleStatus: () => [[{ chest: 5, quads: 22, biceps: 0, serratus: 3 }], [{ chest: 5, quads: 22, biceps: 0 }, true], [null]],
@@ -104,6 +112,8 @@ const EXTRA = {
   prFrame: (s, ids) => ids.flatMap(id => { const ss = s.sessions.filter(x => x.ex.some(b => b.exId === id)); const last = ss[ss.length - 1]; if (!last) return [[id, { w: 20, r: 8 }, '']]; const set = last.ex.find(b => b.exId === id).sets[0], w = +set.w || 0; const other = Math.abs(w / 0.05 - Math.round(w / 0.05)) < 1e-6 ? Math.round(w / 0.45359237 / 5) * 5 * 0.45359237 : Math.round(w / 2.5) * 2.5; return [[id, set, last.date], [id, { ...set, w: other }, last.date], [id, { ...set, w: other, r: (+set.r || 0) + 1 }, last.date], [id, { w: '', r: 5 }, last.date], [id, set, '']]; }),
   // 2.37 (ST-6): minus and plus, the next load down and up from on and off a lift's loads, with a step of its own, and from none.
   stepLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20, 1], [e, null, 20, -1], [e, null, 5.443, 1], [e, { inc: 2.5 }, 50, -1], [e, null, 0, -1], [e, null, 0, 1]]),
+  // 2.80 (NEW-266): what one tap moves a load by, the step strip's number: from a load on the list, off it, none, and with a step of its own.
+  tapStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20], [e, null, 5.443], [e, { inc: 2.5 }, 50], [e, null, null], [e, null, 0], [e, null, 1000]]),
   // 2.37 (ST-6): This block vs last, by the log's own block length.
   blocks: () => [[]],
   heavierLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20, 21], [e, null, 20, 40], [e, null, 5.443, 9], [e, { inc: 2.5 }, 50, 60]]),
@@ -119,6 +129,10 @@ const EXTRA = {
   // A lift that reads bodyweight with none logged, a loaded lift, and none (NEW-72, 2.29).
   noBody: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).map(e => [e]).concat([[null]]),
   bwNoLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e], [e, { exId: e.id, sets: [{ w: 10, r: 5 }] }], [e, { exId: e.id, sets: [{ w: null, r: 5 }] }]]),
+  // A row's grey load and what it is or will be, with their units (2.80, NEW-263): under a load typed far off and not ticked
+  // (passed over), one not far off, one far off and logged, a missed set, the adjustment's rows, a row with nothing above
+  // it, a warm-up, a cleared block with no suggestion, and a row typed itself; on every lift, with the log's newest date.
+  ...Object.fromEntries(['greyW', 'effW', 'greyU', 'effU'].map(n => [n, (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, o) => ({ exId: id, sw: 40, sets, ...(o || {}) }); return [[b([S(50, 6, true), S(300, 6, false), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(60, 6, false, { u: 'kg' }), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(300, 6, true), S(null, null, false)]), 2, d], [b([S(50, 0, true), S(null, null, false)]), 1, d], [b([S(50, 6, true), S(null, null, false), S(null, null, false)], { adj: { at: 0, w: 55, r: 6, up: true } }), 2, d], [b([S(null, null, false), S(null, null, false)]), 1, d], [b([S(40, 5, false, { warm: true }), S(null, null, false)]), 0, d], [b([S(null, null, false)], { sw: null }), 0, d], [b([S(70, 6, false)]), 0, d], [b([S(1000, 6, false), S(null, null, false)]), 1, d]]; })])),
   lightZero: (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, sw) => ({ exId: id, sw, sets }); return [[b([S(100, 8, true), S(60, 0, false)], 100), 1, d], [b([S(100, 8, true), S(100, 0, false)], 100), 1, d], [b([S(40, 0, false)], 100), 0, d], [b([S(40, 0, false)], null), 0, d], [b([S(40, 0, false, { warm: true })], 100), 0, d], [b([S(40, 8, false)], 100), 0, d]]; }),
   // Each muscle's score as the page reads it, and the shapes no history may hold: none measured, one, two, flat, rising and falling.
   musTrend: () => [...window.__ironlog.IDX().scores.map(x => [x]), [{ clear: false, n: 0, score: 0 }], [{ clear: false, n: 1, score: 0 }], [{ clear: false, n: 2, score: 0 }], [{ clear: true, n: 2, score: 1.5 }], [{ clear: true, n: 1, score: 4.2, wk: 5 }], [{ clear: true, n: 3, score: -6 }]],
@@ -449,6 +463,22 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
   return per;
 }
 
+// A machine lift whose machines keep their own settings (2.80, model.ts EXIn): Cybex, its first, kept as plates, its
+// weights in lb (200 and 205 lb); Hammer, added, a stack in kg (27.5 kg). Read with no workout in progress (on Cybex,
+// the last done on), in a workout marking it done on a new machine kept as plates in kg, in an edit of the Hammer
+// session, and with Hammer picked, which no wide history reaches (none keeps a machine's settings).
+const MACHINE_SCENARIOS = [
+  null,
+  { ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }] },
+  { editingId: 'mk1', at: -21, ex: [{ exId: 'machPress', sets: [{ w: 27.5, r: 10, rir: 2, done: true }] }] },
+  { ex: [{ exId: 'machPress', mc: 'mk1', sets: [{ w: null, r: null }] }] }
+].map(dr => (h, { LIB }) => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [] },
+  exercises: [...h.raw.exercises.filter(e => e.id !== 'machPress'), { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', mk1: 'Hammer' }, machineU: { mk1: 'kg', mkd: 'kg' }, machineKind: { 0: 'plates', mkd: 'plates' } }],
+  sessions: [[-28, 200 * 0.45359237, {}], [-21, 27.5, { nw: true }], [-14, 205 * 0.45359237, { mc: '0' }]].map(([n, w, more], i) => ({ id: 'mk' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+    ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),
+  draft: dr && { id: 'mkd', date: day(h.today, dr.at || 0), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ...(dr.editingId ? { editingId: dr.editingId } : {}), ex: dr.ex } } }));
+
+
 (async () => {
   // The page's answers and its normalized logs, and its language and time zone.
   const browser = await engine.launch();
@@ -459,8 +489,9 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
   const intl = await B.page.evaluate(() => { const o = Intl.DateTimeFormat().resolvedOptions(); return { locale: o.locale, timeZone: o.timeZone }; });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-engine-'));
   const histories = [], batches = [], made = [];
-  for (let i = 0; i < K + SCENARIOS.length; i++) {
-    const h = i < K ? wide(52000 + i, LIB) : SCENARIOS[i - K](wide(52000 + i, LIB), { LIB, BANDS });
+  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS];
+  for (let i = 0; i < K + ALL.length; i++) {
+    const h = i < K ? wide(52000 + i, LIB) : ALL[i - K](wide(52000 + i, LIB), { LIB, BANDS });
     await B.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
     const d = await B.page.evaluate(digest, specOf(h));
     const lines = d.split('\n');
@@ -475,9 +506,9 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
       for (const [name, argsOf] of Object.entries(extra)) for (const args of new Function(`return (${argsOf})`)()(L.state, spec.ids)) { let r; try { r = L[name](...args); } catch (e) { r = err(e); } out.push(name + '\t' + ser(args) + '\t' + ser(r)); }
       return out;
     }, [sp, Object.fromEntries(Object.entries(EXTRA).map(([k, f]) => [k, f.toString()]))]));
-    if (i >= K) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
+    if (i >= K && i < K + SCENARIOS.length) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
     histories.push({ seed: 52000 + i, today: h.today, state, calls });
-    if (histories.length === BATCH || i === K + SCENARIOS.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
+    if (histories.length === BATCH || i === K + ALL.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
   }
   ok(/Volume advice appears here after your second week back/.test(made[0] || '') && /Every muscle on plan, nothing stalled/.test(made[1] || '') && /Every muscle at target, nothing stalled/.test(made[3] || '') && /Chest strength is falling over \d+ weeks/.test(made[4] || '') && /is at the top of its range at [^:]+ and has stalled over the last \d+ weeks: it is due a step up/.test(made[5] || '') && /Every muscle at target, nothing stalled/.test(made[6] || '') && /Barbell Bench Press has stalled\. Try another rep range/.test(made[made.length - 3] || '') && /"DB Bench Press is falling over \d+ weeks\. Check sleep and recovery before adding sets\./.test(made[made.length - 1] || ''), 'the hand-made histories reach the coach lines they were made for', made);
   ok(!B.errors.length, 'no page errors while the page answered', B.errors.slice(0, 3));
@@ -519,7 +550,7 @@ function lineCoverage(covDir, bundleFile, mapPayload) {
     ok(res.locale === intl.locale && res.timeZone === intl.timeZone, `Node read dates in the page's language and time zone (${intl.locale}, ${intl.timeZone})`, { node: [res.locale, res.timeZone], page: intl });
     const missing = ADAPTERS.filter(n => !(res.names[n] > 0));
     ok(ADAPTERS.length >= 79 && missing.length === 0 && Object.keys(res.names).length === ADAPTERS.length + PLAIN.length && PLAIN.every(n => res.names[n] > 0), `all ${ADAPTERS.length} adapters in live.ts and ${PLAIN.join(', ')} were called in Node (${Object.keys(res.names).length})`, { missing, names: Object.keys(res.names) });
-    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
+    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
     ok(res.again === res.calls, `and gives it again on a second fresh model (${res.again} of ${res.calls})`);
     ok(res.tables > 40, `every table the modules keep was frozen for the run, so no write to one passes (${res.tables})`);
     ok(res.watched > 0 && !res.wroteAny, `no call tried to change the log, watched on every tenth history's second round, a caught error included (${res.watched} calls)`, res.writes);

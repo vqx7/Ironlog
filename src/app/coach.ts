@@ -22,7 +22,6 @@ import { ON_PLAN_TIP, actualAvg4In, avgWaitIn, muscleStatusIn, recentLighterIn, 
 import {
   GROW_PCT,
   atLoad,
-  isWork,
   lighter,
   STALL,
   LIGHTER_SET_SHARE,
@@ -37,7 +36,7 @@ import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
 import { saidLoadIn } from './loads';
-import { CHECKIN_TOP } from './records';
+import { CHECKIN_TOP, isWork } from './records';
 
 /** The coach's one line: its colour, the advice, the reason behind an i, the action it offers, and whether it says why no weekly average shows yet (`wait`, which Stats' summary shows once, as its Volume line). */
 interface CoachLine {

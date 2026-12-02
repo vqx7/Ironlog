@@ -18,7 +18,8 @@ import { lighter, sameRR } from './formulas';
 import { fmtDate, repSpan } from './format';
 import { bestSet, fmtE, setShort, setStr, topSetPt } from './display';
 import { sessionWord } from './analytics';
-import { PLATE_MODES, platesMode } from './gym';
+import { PLATE_MODES } from './gym';
+import { platesMode } from './library';
 import { B3, exBodyFlat, exMusLegend, exMusParts, exMusWords, mapView } from './map';
 import { state, ui } from './store';
 import { holoLine, labelTip, tipButton } from './view';
@@ -53,7 +54,7 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
       archived: e.archived,
       assist: e.assist || undefined
     });
-    return html`<label class="field">${labelTip('lt-ex-load', 'Weight is entered as', 'What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides.' + (has ? ' Changing it does not convert sets already logged.' : ''))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k, l]) => html`<option value=${k} ?selected=${e.load === k}>${l}</option>`)}</select></label>`;
+    return html`<label class="field">${labelTip('lt-ex-load', 'Weight is entered as', 'What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides.' + (has ? ' Changing it does not convert sets already logged.' : '') + (e.machineKind ? ' Set here, it holds on every machine of this lift.' : ''))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k, l]) => html`<option value=${k} ?selected=${e.load === k}>${l}</option>`)}</select></label>`;
   };
   const save =
     m.isNew && m.back && m.back.kind === 'picker' ? SAVE_INTO[m.back.mode || ''] || 'Save exercise' : 'Save exercise';
@@ -73,7 +74,7 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     <details class="more" ?open=${!m.back || !!m.moreOpen}><summary>More options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
     <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e.rare}>Mark as less common</label>
     <div class="grid2"><label class="field">${labelTip('lt-ex-incRaw', `Load step (${liftU(e)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e.incRaw} placeholder="Usual step"></label>
-    <label class="field">${labelTip('lt-ex-plates', 'Plate helper', 'What to load, shown under the sets in a session')}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k, l]) => html`<option value=${k} ?selected=${(e.plates || 'auto') === k}>${l}</option>`)}</select></label></div>
+    <label class="field">${labelTip('lt-ex-plates', 'Plate helper', "How plates go on. With your plates in **Your gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k, l]) => html`<option value=${k} ?selected=${(e.plates || 'auto') === k}>${l}</option>`)}</select></label></div>
     ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for this lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
     <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest available (${liftU(e)}${e.bw ? ', added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
     <label class="field">Notes and cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>

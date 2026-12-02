@@ -103,6 +103,13 @@
 //  21  Sunset Coast (2.77.1): Style picked in Settings by a tap; Today's card with the sun and palms, Start in the
 //      sunset gradient with dark text, and today in the week bar once trained; the rest timer a dusk strip that turns neon pink as rest ends; the
 //      sets saved as typed; no sideways scroll at 320 px on any tab; kept after a reload; Standard again brings Ember back.
+//  22  a split squat on a plate-loaded machine at one gym and a pin machine at another (2.80, V's friend, 2026-11-29):
+//      two weeks logged on the plate machine as the total in a Stack column; the lift's lb tapped, Plates: the column
+//      says Total and the next load is 75 (a 2.5 lb plate a side), where the stack's 10 lb step held him at 70, with
+//      nothing logged changed; Finish;
+//      the next week a pin machine added at the other gym: the lift still reads plates (one setting for the lift), its lb
+//      tapped, Stack; the week after, back on the plate machine by its name, Plates tapped again: 75 from its own
+//      sessions; History as typed throughout.
 // Run on r59 (`node tests/personas.js baselines/r59.html`) to see which of
 // these the build before already got wrong. PERSONAS=1,3 runs some of them.
 const { open, engine, touchDriver, placeOf } = require('./h');
@@ -1133,6 +1140,10 @@ async function finish() {
     await H.type('w', 1, 0, 20); await H.type('r', 1, 0, 11); await H.effort(1, 0, 2); await H.quiet(); await H.tick(1, 0);
     const pr = await ev(() => { const b = document.querySelector('#view [data-act="sDone"][data-b="1"][data-s="0"]'); const row = b && b.closest('.sg'); return { pr: row && row.dataset.pr || null, toast: (document.getElementById('toast') || {}).innerText || '' }; });
     ok(!!pr.pr && /PR/.test(pr.toast), '16. 20 lb x 11 at 2 in reserve after x 10: a PR on the row and in the toast', pr);
+    // A slipped digit: 200 typed for the second raise. The row under it keeps 20 until it is fixed (NEW-263, 2.80).
+    await H.type('w', 1, 1, 200);
+    const slip = await H.row(1, 2);
+    ok(Number(slip.w) === 20 && !slip.wTyped, '16. 200 typed for the second raise by a slip: the row under it still shows 20, not 200', slip);
     for (const s of [1, 2]) { await H.type('w', 1, s, 20); await H.type('r', 1, s, 11); await H.effort(1, s, 2); await H.quiet(); await H.tick(1, s); }
     const fin = await H.finish();
     const list = await ev(d => window.__ironlog.IDX().prs.filter(p => p.date === d && p.big).map(p => p.exId), T0);
@@ -1373,6 +1384,62 @@ async function finish() {
     const back = await ev(() => ({ style: document.documentElement.dataset.style || null, stored: 'style' in window.__ironlog.state.settings, accent: document.documentElement.dataset.accent, chips: document.querySelectorAll('#view [data-act="accent"]').length }));
     ok(!back.style && !back.stored && back.accent === 'ember' && back.chips === 7 && (await v('--bg')) === '#08090b' && (await v('--volt')) === '#ff6a2b', '21. Standard again: nothing stored, Ember and its swatches back as before', back);
     ok(!H.P.errors.length, '21. no page errors', H.P.errors);
+    await H.P.ctx.close();
+  }
+
+  // ---- 22. A split squat on a plate-loaded machine and on a pin machine (2.80; V's friend, 2026-11-29).
+  if (run(22)) {
+    const T0 = '2026-11-30'; // a Monday
+    const H = await phone(T0);
+    const { ev, page } = H;
+    // His own machine lift, made in Plan as a machine (the app reads a machine as a stack until told otherwise), and two
+    // Mondays on the Atlantis plate machine typed as the plates' total: 70 lb, 35 a side, 12 and 12 at 1 in reserve.
+    await ev(() => { const S = window.__ironlog.state; S.exercises.push({ id: 'c_ssq', name: 'Split Squat Machine', primary: 'quads', secondary: ['glutes'], equip: 'machine', bw: false, rare: false, perSide: false, note: '', custom: true, archived: false, inc: null, plates: null }); });
+    await seed(H, { unit: 'lb', days: [{ id: 'L', name: 'Legs', items: [['c_ssq', 2, 8, 12, 1, 90]] }], sessions: [{ day: 'L', date: addD(T0, -14), ex: [['c_ssq', [[70, 11, 1], [70, 11, 1]]]] }, { day: 'L', date: addD(T0, -7), ex: [['c_ssq', [[70, 12, 1], [70, 12, 1]]]] }] });
+    await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'c_ssq'); e.machines = { 0: 'Atlantis PW335' }; window.__ironlog.saveNow(); });
+    const card = () => ev(() => { const h = document.querySelector('#blk-0 .sg.head .lh'); const t = document.querySelector('#blk-0 .mctag'); return { head: h ? h.innerText.trim().toUpperCase() : null, machine: t ? t.textContent.trim() : null }; });
+    const kind = async v => { await page.click('#view [data-act="unitOpen"][data-b="0"]'); await wait(200); await page.click(`#modal [data-act="liftKind"][data-v="${v}"]`); await wait(250); };
+    const typed = () => ev(() => window.__ironlog.state.sessions.filter(x => x.ex.some(b => b.exId === 'c_ssq')).map(x => x.date + ':' + x.ex[0].sets.map(s => Math.round(s.w / 0.45359237) + 'x' + s.r).join(',')));
+    await H.start();
+    const before = { card: await card(), row: await H.row(0, 0) };
+    // Every set at the top of the range, but a stack steps 10 lb (docs/EVIDENCE.md, Load steps by equipment), 14% of 70:
+    // more than an earned increase, so the load holds and he is asked for the reps again.
+    ok(before.card.head === 'STACK' && Number(before.row.w) === 70 && before.card.machine === 'Atlantis PW335', '22. on Atlantis, as a stack: the column says Stack, and with a stack\'s 10 lb step too big a jump from 70 the load holds at 70', before);
+    const log0 = await typed();
+    await kind('plates');
+    const after = { card: await card(), row: await H.row(0, 0), toast: await H.toast() };
+    // Plates step by a pair of the smallest plates a gym keeps, 2.5 lb a side (the same entry).
+    ok(after.card.head === 'TOTAL' && Number(after.row.w) === 75 && /on plates/.test(after.toast), '22. Plates tapped in the lift\'s lb sheet: the column says Total and the next load is 75, a 2.5 lb plate a side', after);
+    ok(JSON.stringify(await typed()) === JSON.stringify(log0), '22. nothing logged changes: both Mondays still 70 x 12 as typed', await typed());
+    for (const s of [0, 1]) { await H.type('w', 0, s, 75); await H.type('r', 0, s, 10); await H.effort(0, s, 1); await H.quiet(); await H.tick(0, s); }
+    await H.finish();
+    // The next Monday, at the other gym: a pin-loaded split squat, added in the Machine sheet by name.
+    await H.day(addD(T0, 7));
+    await H.start();
+    await page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(100);
+    await page.click('#modal [data-op="machineOpen"]'); await wait(150);
+    await page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
+    await page.fill('#mcName', 'Hammer pin'); await page.click('#modal [data-act="machineNameSave"]'); await wait(200);
+    if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
+    const pin = await card();
+    // Plates were said of the Atlantis alone: a machine added has none of its own, so it reads the lift's own setting.
+    ok(pin.head === 'STACK' && pin.machine === 'Hammer pin', '22. Hammer pin added: plates were said of the Atlantis alone, so the pin machine reads as a stack with nothing tapped', pin);
+    for (const s of [0, 1]) { await H.type('w', 0, s, 50); await H.type('r', 0, s, 12); await H.effort(0, s, 1); await H.quiet(); await H.tick(0, s); }
+    await H.finish();
+    // The Monday after, back at the Atlantis: picked by its name in the Machine sheet, plates again, from its own 75 x 10.
+    await H.day(addD(T0, 14));
+    await H.start();
+    const onPin = await card();
+    await page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(100);
+    await page.click('#modal [data-op="machineOpen"]'); await wait(150);
+    const k0 = await ev(() => [...document.querySelectorAll('#modal [data-act="machinePick"]')].find(b => /Atlantis/.test(b.closest('.mcrow') ? b.closest('.mcrow').innerText : b.innerText))?.dataset.k);
+    await page.click(`#modal [data-act="machinePick"][data-k="${k0}"]`); await wait(250);
+    if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
+    const back = { card: await card(), row: await H.row(0, 0) };
+    ok(onPin.head === 'STACK' && onPin.machine === 'Hammer pin' && back.card.head === 'TOTAL' && back.card.machine === 'Atlantis PW335' && Number(back.row.w) === 75,
+      '22. the week after: on Hammer pin, a stack, as last done; Atlantis picked by name is on plates again with nothing tapped, asking 75 from its own 75 x 10 (10 reps, short of the top, the load repeats)', { onPin, back });
+    ok(JSON.stringify(await typed()) === JSON.stringify([addD(T0, -14) + ':70x11,70x11', addD(T0, -7) + ':70x12,70x12', T0 + ':75x10,75x10', addD(T0, 7) + ':50x12,50x12']), '22. History keeps every session as typed', await typed());
+    ok(!H.P.errors.length, '22. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
 

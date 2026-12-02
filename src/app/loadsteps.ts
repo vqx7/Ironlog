@@ -509,7 +509,12 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
   }
   const logged = xs.some(x => x.pts.some(p => p.w > 0));
   const d = logged || at == null || !(at > 0) ? null : toDIn(M, at);
-  return d == null ? I._rack[key] : fit([d]);
+  if (d != null) return fit([d]);
+  /* Nothing logged and no load to read: the spacing any load would first be read on, the equipment's default where it
+     has one (2 kg dumbbells), else the rack's largest (4 kg kettlebells), so the step a lift says before its first
+     session is the one a tap from its first load makes. */
+  if (!logged) return fromDIn(M, pref != null && all.includes(pref) ? pref : (all[0] ?? 0)) || null;
+  return I._rack[key];
 }
 
 /* A rack read from its spacing: a dumbbell or kettlebell lift with no
@@ -856,9 +861,31 @@ export function heavierLoadIn(
   return up != null && c != null && c >= up - EPS_SAME ? c : null;
 }
 
+/* What one tap of minus or plus moves a set's load by, the number its pill says: the spacing of the lift's own list
+   (loadsForIn, the list the tap reads) where the load sits, from its rung there to the next one up, else from the one
+   below; a load off the list is read at its rung, so the number is the list's, never the part-way snap of a first
+   tap. With no load, the lift's step (incOfIn). */
+/** What one tap of minus or plus moves a load `at` by on a lift, in kg (above). */
+export function tapStepIn(
+  M: Model,
+  ex: ExerciseLike,
+  plan: Pick<Plan, 'inc' | 'jump'> | null | undefined,
+  at: number | null
+): number {
+  M = liftModelIn(M, ex);
+  if (at == null || !(at > 0)) return incOfIn(M, ex, plan);
+  const Ls = loadsForIn(M, ex, plan, at, true);
+  const g = Ls.floor(at) ?? Ls.first ?? at;
+  const up = Ls.above(g);
+  if (up != null) return up - g;
+  const dn = Ls.below(g);
+  return dn != null ? g - dn : incOfIn(M, ex, plan, at);
+}
+
 /* Minus and plus on a set: the next load down or up on the lift's own list (loadsForIn), so a tap lands on
    a load the lift can use, as every rule that moves a load reads it. Down never goes under the bar or the lightest
-   bell (lighterLoadIn); null when there is nothing further that way. */
+   bell (lighterLoadIn), and up never past the heaviest load the lift has (capOfIn), as the engine's own loads keep
+   to it; null when there is nothing further that way. */
 /** The next load on the lift's list below (`dir` -1) or above (1) `from`, or null when there is none. */
 export function stepLoadIn(
   M: Model,
@@ -868,7 +895,11 @@ export function stepLoadIn(
   dir: 1 | -1
 ): number | null {
   M = liftModelIn(M, ex);
-  if (dir > 0) return loadsForIn(M, ex, plan, from, true).above(from);
+  if (dir > 0) {
+    const up = loadsForIn(M, ex, plan, from, true).above(from);
+    const cap = capOfIn(M, ex, plan, from);
+    return up != null && (cap == null || up <= cap + rackTolIn(M)) ? up : null;
+  }
   const w = lighterLoadIn(M, ex, plan, from, from - EPS_SAME, true);
   return w < from - EPS_SAME ? w : null;
 }

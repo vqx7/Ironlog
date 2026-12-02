@@ -204,11 +204,6 @@ export function prSameLoad(w: number, u: 'kg' | 'lb' | null, earlier: ReadonlyMa
 
 /* ---------- sets and sessions ---------- */
 
-/** A working set: not a warm-up, and reps done. Reps are null on a row with
-    none typed, which Number reads as 0. */
-export const isWork = (s: { warm?: boolean | undefined; r: number | string | null }): boolean =>
-  !s.warm && Number(s.r) > 0;
-
 /** A missed set (V 2026-10-19): reps typed as 0, a lift tried and not
     made. Ticked, it is kept and shown as missed, and counts toward no volume,
     PR, estimate or target, which isWork already gives, since it reads reps

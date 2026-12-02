@@ -153,18 +153,20 @@ async function app(o = {}) {
       const a = await look();
       ok(a.name === 'Set 1' && a.btns.length === 4 && a.btns.every(x => x.w >= 44 && x.h >= 44 && !x.off), `5. (${w} px) under the first lift's sets: minus and plus for the load and the reps of Set 1, each 44 px`, a);
       ok(a.wide <= w, `5. (${w} px) no sideways scroll`, a.wide);
-      // V, 2026-11-09: two pills side by side, each wholly in the one accent, ends included (V, 09:42), with the number it changes between its ends.
-      // Since 2.42 (NEW-104) the pill is drawn inside its 44 px targets by the group's ::before, so the accent is read there.
-      const pills = await D.page.evaluate(() => [...document.querySelectorAll('#blk-0 .stepr-g')].map(g => { const r = g.getBoundingClientRect(), t = g.querySelector('.stepr-v b'), tr = t && t.getBoundingClientRect(), bs = [...g.querySelectorAll('button')].map(x => x.getBoundingClientRect()); return { top: Math.round(r.top), v: t ? t.textContent : null, inside: !!tr && tr.left >= bs[0].right - 6 && tr.right <= bs[1].left + 6, accent: (q => q.backgroundImage === 'none' && q.backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--volt').trim().replace(/^#(..)(..)(..)$/, (m, r, gg, b) => `rgb(${parseInt(r, 16)}, ${parseInt(gg, 16)}, ${parseInt(b, 16)})`))((c => (c.content && c.content !== 'none' ? c : getComputedStyle(g)))(getComputedStyle(g, '::before'))) }; }));
-      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === a.w && pills[1].v === a.r && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the load and the reps shown between minus and plus`, pills);
-      await D.page.click('#blk-0 .stepr button[aria-label="Set 1: heavier"]'); await wait(300);
+      // V, 2026-11-09: two pills side by side, each wholly in the one accent, ends included (V, 09:42). Since 2.80 (V,
+      // 2026-11-30, NEW-266) the number between its ends is what one tap moves, the lift's step and one rep, with what it
+      // moves beside it in one even line, "5 kg", "1 rep", at least 8 px clear of the minus and plus drawn (the 44 px targets
+      // around them are not drawn, and the text may lie over their edges). Since 2.42 (NEW-104) the pill is drawn inside its 44 px targets by the group's ::before, so the accent is read there.
+      const pills = await D.page.evaluate(() => [...document.querySelectorAll('#blk-0 .stepr-g')].map(g => { const r = g.getBoundingClientRect(), t = g.querySelector('.stepr-v b'), tr = t && t.getBoundingClientRect(), bs = [...g.querySelectorAll('button')].map(x => x.getBoundingClientRect()); return { top: Math.round(r.top), v: t ? t.textContent : null, inside: !!tr && (gl => tr.left >= gl[0].right + 8 && tr.right <= gl[1].left - 8)([...g.querySelectorAll('button')].map(x => { const q = document.createRange(); q.selectNodeContents(x); return q.getBoundingClientRect(); })), accent: (q => q.backgroundImage === 'none' && q.backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--volt').trim().replace(/^#(..)(..)(..)$/, (m, r, gg, b) => `rgb(${parseInt(r, 16)}, ${parseInt(gg, 16)}, ${parseInt(b, 16)})`))((c => (c.content && c.content !== 'none' ? c : getComputedStyle(g)))(getComputedStyle(g, '::before'))) }; }));
+      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === '5 kg' && pills[1].v === '1 rep' && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the step a tap moves between minus and plus with its unit (5 kg on a bar, 1 rep)`, pills);
+      await D.page.click('#blk-0 .stepr button[data-sf="w"][data-d="1"]'); await wait(300);
       const b = await look();
       ok(+b.w === +a.w + 5 && b.sw === +b.w && !b.done, `5. (${w} px) plus on a barbell lift in kg: the lift's load step up, 5 kg with none of its own (EQUIP_STEP, V 2026-11-02; ${a.w} to ${+a.w + 5}), stored as that number typed, the set not ticked`, { a: a.w, b: b.w, sw: b.sw, done: b.done });
-      await D.page.click('#blk-0 .stepr button[aria-label="Set 1: lighter"]'); await wait(300);
-      await D.page.click('#blk-0 .stepr button[aria-label="Set 1: lighter"]'); await wait(300);
+      await D.page.click('#blk-0 .stepr button[data-sf="w"][data-d="-1"]'); await wait(300);
+      await D.page.click('#blk-0 .stepr button[data-sf="w"][data-d="-1"]'); await wait(300);
       const c = await look();
       ok(+c.w === +a.w - 5, `5. (${w} px) minus twice: one step under where it started`, { a: a.w, c: c.w });
-      await D.page.click('#blk-0 .stepr button[aria-label="Set 1: one rep fewer"]'); await wait(300);
+      await D.page.click('#blk-0 .stepr button[data-sf="r"][data-d="-1"]'); await wait(300);
       const r = await look();
       ok(r.sr === +a.r - 1 && !r.done, `5. (${w} px) minus on reps: one fewer than shown (${a.r} to ${+a.r - 1}), not ticked`, { a: a.r, sr: r.sr });
       await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(400);
@@ -183,10 +185,10 @@ async function app(o = {}) {
       // Typed as a lifter types, which also makes the lift the one minus and plus show on (2.38, NEW-98).
       const type = async (bi, f, v) => { const el = document.querySelector(`#view input[data-f="${f}"][data-b="${bi}"][data-s="0"]`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await wait(150); };
       await type(bb, 'w', '135');
-      strip(bb).querySelector('[aria-label="Set 1: heavier"]').click(); await wait(200);
+      strip(bb).querySelector('[data-sf="w"][data-d="1"]').click(); await wait(200);
       const benchLb = L.state.draft.ex[bb].sets[0].w;
       await type(pl, 'r', '30');
-      strip(pl).querySelector('[aria-label="Set 1: more seconds"]').click(); await wait(200);
+      strip(pl).querySelector('[data-sf="r"][data-d="1"]').click(); await wait(200);
       const plank = L.state.draft.ex[pl].sets[0].r;
       await type(pa, 'r', '6');
       return { bench: document.querySelector(`#view input[data-f="w"][data-b="${bb}"][data-s="0"]`).value, benchLb, typed: L.fromD(145), assist: lbl(pa), plank };
@@ -203,7 +205,7 @@ async function app(o = {}) {
       const bi = L.state.draft.ex.findIndex(x => x.exId === 'latPulldown');
       L.state.draft.ex[bi].sets[0].w = 40; L.invalidate(); L.render(); await wait(100);
       const out = [];
-      for (const k of ['heavier', 'heavier', 'heavier', 'lighter']) { document.querySelector(`#blk-${bi} .stepr [aria-label="Set 1: ${k}"]`).click(); await wait(150); out.push(L.state.draft.ex[bi].sets[0].w); }
+      for (const k of ['1', '1', '1', '-1']) { document.querySelector(`#blk-${bi} .stepr [data-sf="w"][data-d="${k}"]`).click(); await wait(150); out.push(L.state.draft.ex[bi].sets[0].w); }
       return out;
     });
     ok(JSON.stringify(f) === JSON.stringify([41.25, 42.5, 43.75, 42.5]), '5. a 1.25 kg step from 40: 41.25, 42.5 and 43.75 up, 42.5 down, each kept exactly (never rounded to a tenth)', f);
@@ -282,7 +284,7 @@ async function app(o = {}) {
     await D.page.click('[data-act="startSession"]'); await wait(500);
     const g = await D.page.evaluate(() => +document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').placeholder);
     await D.page.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '8'); await wait(300);
-    await D.page.click('#blk-0 [data-act="sStep"][aria-label="Set 1: heavier"]'); await wait(800);
+    await D.page.click('#blk-0 [data-act="sStep"][data-sf="w"][data-d="1"]'); await wait(800);
     const o = await D.page.evaluate(() => { const b = window.__ironlog.state.draft.ex[0]; return b.sets.slice(0, 2).map(s => ({ w: s.w, r: s.r, done: !!s.done })); });
     ok(o[0].done && o[0].w === g + 5 && o[0].r === 8 && o[1].w == null, `7. Auto-mark on: reps typed, then plus on that set's pill steps it (${g} to ${g + 5}), ticked as leaving its field ticks it, and does not touch Set 2`, { g, o });
     await D.browser.close();

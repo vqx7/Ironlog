@@ -2249,6 +2249,47 @@ const HERE = process.env.ROWS_SRC || ROOT;
         return out;
       }
     };
+    /* Once the rows decide, the line says since when and counts what was found since then: a difference found before
+       the switch is no difference since it, and stays listed with its time; one found after it is counted. */
+    gateCases['after the switch the line counts the differences found since it'] = async dir => {
+      const out = [];
+      const name = acct();
+      const r = await history({ dirs: [dir], rows: R, name, strict: false, outside: true, switchable: true, script: [S6(0, 'check')] });
+      const [A] = r.phones;
+      // The account's row of s3 changed from outside the phone: A's next pass records it as a difference and puts it right.
+      await R.call(name, 'records', 'push', [[{ kind: 'session', id: 's3', body: '{"id":"s3","notes":"not what the documents hold"}', t: r.clock.t + 5000, dev: 'dev-other', a: 0 }]]);
+      await r.run(S6(0, 'note', { id: 's2', v: 'a note on A, read by its next pass' }));
+      for (let i = 0; i < 4; i++) { r.clock.t += 61000; await A.tick(); await A.sync(); }
+      if (!/1 difference/.test(line(A))) out.push('A found no difference before the switch: ' + line(A));
+      for (let i = 0; i < 5 && (await decides(r)) !== 'rows'; i++) await day(r, ['A']);
+      if ((await decides(r)) !== 'rows') return [...out, 'never switched: ' + line(A)];
+      const d = A.E.rowsDiag();
+      if (!/^Saving by rows since \w+ \d+, 0 differences$/.test(d.line)) out.push('a difference found before the switch counted after it: ' + d.line);
+      const listed = d.findings.length;
+      if (!listed) out.push('the difference found before the switch is no longer listed');
+      /* The account's row of s1 drifts with no change numbered (its writer's name changed with the table's triggers
+         off, a fault no phone can make): the next day's check finds the notes not what the account holds. */
+      await R.admin(`set session_replication_role = replica`);
+      await R.admin(`update public.records set dev = 'drift' where user_id = $1 and kind = 'session' and id = 's1'`, [R.uuidOf(name)]);
+      await R.admin(`set session_replication_role = origin`);
+      await day(r, ['A']);
+      const d2 = A.E.rowsDiag();
+      if (d2.findings.length !== listed + 1) out.push('the check after the switch found nothing: ' + JSON.stringify(d2.findings.map(f => f.why)));
+      if (!/^Saving by rows since \w+ \d+, 1 difference$/.test(d2.line)) out.push('a difference found after the switch not counted as the only one since it: ' + d2.line);
+      /* Twenty more found since, as a pass writes them: only the newest are kept, so the list holds every one since
+         the switch and the count can no longer say how many were dropped. The line says there may be more. */
+      const K = A.E.KEY + '.rows';
+      const N = JSON.parse(A.ls.get(K));
+      const last = N.find[N.find.length - 1];
+      const more = Array.from({ length: 20 }, (_, i) => ({ ...last, why: last.why + ' ' + i }));
+      N.find = [...N.find, ...more].slice(-20);
+      N.chk.diffs += more.length;
+      A.ls.set(K, JSON.stringify(N));
+      r.clock.t += 61000; await A.tick(); await A.sync();
+      if (!/^Saving by rows since \w+ \d+, 20 or more differences$/.test(A.E.rowsDiag().line)) out.push('findings dropped from the list read as none: ' + A.E.rowsDiag().line);
+      out.push(...said(r));
+      return out;
+    };
     /* Deleted for good on B while A has not yet read the documents that say so: A's copy in Recently deleted is the very
        copy B's mark names, so A leaves the row alone until its documents catch up, and nothing is a difference. */
     gateCases['a record deleted for good on one phone, the other not yet caught up, is no difference'] = async dir => {
@@ -2304,7 +2345,9 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a record gone noted by the other tab written over by the pass', `      for (const k in other.gone) N.gone[k] ??= other.gone[k] ?? 0;\n`, ``, ['a record gone with no delete, read by the other tab during a pass, is still a difference']],
       ['a record gone during a pass not known to the pass', `    for (const k of keys) notes.gone[k] ??= now;`, `    for (const k of keys) void k;`, ['a record gone with no delete during a pass is still a difference']],
       ['a stale copy sent over a mark that names it', `      const stale = !!m && !!h && placeOf(h) !== 'log' && (m.s === h.s || m.s === h.gs) && m.place !== placeOf(h);`, `      const stale = false;`, ['a record deleted for good on one phone, the other not yet caught up, is no difference']],
-      ['a record gone with no delete sent as a plain delete', `      if (!m && N.gone[k] !== undefined) N.wait[k] ??= N.gone[k] ?? now;\n`, ``, ['a record deleted on another phone keeps the count; one gone with no delete restarts it']]
+      ['a record gone with no delete sent as a plain delete', `      if (!m && N.gone[k] !== undefined) N.wait[k] ??= N.gone[k] ?? now;\n`, ``, ['a record deleted on another phone keeps the count; one gone with no delete restarts it']],
+      ['every difference ever found counted once the rows decide', `const diffs = notes.find.filter(f => Date.parse(f.at) >= since).length;`, `const diffs = notes.chk.diffs;`, ['after the switch the line counts the differences found since it']],
+      ['findings dropped from the list read as none', `const more = diffs === notes.find.length && notes.chk.diffs > notes.find.length;`, `const more = false;`, ['after the switch the line counts the differences found since it']]
     ];
     for (const [name, from, to, which] of BROKEN_GATE) {
       let out = [];

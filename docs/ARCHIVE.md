@@ -112,7 +112,7 @@ The suites and what each checks: `tests/SUITES.md`.
 - **Copy my log from Ironlog (preview only, r29):** the preview's log starts empty, so `ACT.previewCopy` (Settings > Your data, both first-run pages, the empty radar) copies the real log in: `liveLogFetch` reads the live app's `ironlog.v1` on this phone and, signed in, the account's live rows through `window.ironlogLiveDocs` (defined only in the preview build of `scripts/cloud-supabase.js`, read-only), and takes the one with more sessions. An iPhone keeps each home-screen app's storage apart, so there the account copy is the one found. It asks before replacing a preview log, keeps no draft, and has Undo; the live app and its table are never written.
 - **Preview build (r24):** `node scripts/build.js --preview` sets `window.IRONLOG_ENV='preview'`, and `ENV` in the app. It shares the live app's origin (ironapp.org since 2026-10-02; vqx7.github.io/Ironlog forwards there), so everything stored is kept apart by name: `KEY` is `ironlog-preview.v1` (every other key derives from `KEY`), the undo database `ironlog-preview-undo`, the sign-in slot `ironlog-preview.auth` and the sync table `docs_preview` (in `scripts/cloud-supabase.js`), and caches start `ilpreview-` (the live worker clears every other `ironlog-` cache). The live worker leaves navigations under `preview/` to the network, so the preview page can load and install its own worker (scope `preview/`). Name "Ironlog Preview", home-screen label "Preview", striped icon, a labelled PREVIEW tag on the tab bar (r25; the striped edges read as stray dotted lines), "Ironlog Preview" in Settings. No Delete my account in the preview (it would delete the real account). Feedback context carries `env`.
 - **Swap and suggestions (r24):** a swap takes its set count from the rows the exercise has now, not the routine's plan, and keeps `cut`. Each block stores the load the app suggested (`sw`, null when none; absent in drafts from before r24); `refreshBlock` (a date change, a new heaviest load) replaces only rows still on that suggestion, so a typed load is never overwritten.
-- **Grey loads (r25):** a new row's load is `null` and the field shows `greyW(b,si)` in grey: the load of the working set above it (typed, or taken when ticked), else the block's suggestion `b.sw`. `settleLoad` writes the grey load into the row when the set is ticked (`setDone`), and Finish does the same for sets with reps but no tick, so a saved set never has an empty load. `effW` is the typed or grey load; warm-ups, drops, plates, + Set and Type or dictate sets read it. `settings.loadFill==='fill'` (Settings > Rest timer and logging > "Fill in suggested loads"; unset means grey) fills rows as before, with `carryLoad`. Typed loads are never overwritten. From r26 to r34 the first session asked (`loadAskCard`, removed in r35); since then only the Settings switch does, and `ACT.loadAsk` converts the session in progress both ways: fill writes the grey numbers into blank rows, grey empties rows still on the suggestion or carried down.
+- **Grey loads (r25):** a new row's load is `null` and the field shows `greyW(b,si)` in grey: the load of the working set above it (typed, or taken when ticked), else the block's suggestion `b.sw`. Since 2.80 (NEW-263) it is a function of the model, `greyWIn` in oddloads.ts beside the far-off check it reads: a load typed and not yet ticked that the tick would ask about is passed over, so the grey load is always one a tick takes with no question; the screens call it through `greyW(b, si, date)` in live.ts, and Fill in suggested loads holds in each row what it would show in grey (NEW-264). `settleLoad` writes the grey load into the row when the set is ticked (`setDone`), and Finish does the same for sets with reps but no tick, so a saved set never has an empty load. `effW` is the typed or grey load; warm-ups, drops, plates, + Set and Type or dictate sets read it. `settings.loadFill==='fill'` (Settings > Rest timer and logging > "Fill in suggested loads"; unset means grey) fills rows as before, with `carryLoad`. Typed loads are never overwritten. From r26 to r34 the first session asked (`loadAskCard`, removed in r35); since then only the Settings switch does, and `ACT.loadAsk` converts the session in progress both ways: fill writes the grey numbers into blank rows, grey empties rows still on the suggestion or carried down.
 - **Logo (r25):** an upright dumbbell that is also the I of Ironlog, amber plates (`--brand`) on a handle in `--brand-bar`. `scripts/icons.py` draws the icons; `MARK_SVG` and `LOCKUP` in the app draw the same numbers for the first-run pages and the loading screen. The class names are `mk-p` and `mk-h` (`.hb` is the help button). `iconBar`/`iconSheet`: an iPhone home-screen install that had a log before r25 (`HAD_LOG`, read before any save) is told once how to get the new icon, with a warning that removing the app removes the log on the phone unless signed in (`KEY+'.icon25'`).
 - **Problem report safety (r29 audit):** report rows are written by other people, through the API as well as the app. The Inbox shows a screenshot only when it matches `FB_SHOT_RE` (base64 JPEG from start to end) and escapes it; the B1 SQL checks the same pattern, and `feedback_limit` sets `created_at` and `issue_url` itself, so a back-dated row counts toward the day and no sender sets a ticket link.
 - **Problem reports (r25):** see Feedback above; signed in only, Problem, Question or Suggestion (`FB_CATS`, stored as bug, question, idea), 10 to 1,000 characters (`FB_MIN`, `FB_MAX`), one image up to 10 MB (`FB_IMG_MB`), 5 a day (`FB_DAY`, counted in `KEY+'.fbSent'` and enforced by the table's trigger). The menu at the top right (r27; Settings no longer has it) and an exercise's ⋯ menu. `ACT.fbCopy` copies the details for someone signed out.
@@ -356,6 +356,130 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   a turn); the photo's checksum kept in the notes (`Notes.ph`).
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
+
+### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)
+
+V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack
+column, typed as the plates' total with "35 pounds each side" in its setup; at 70 lb the stack's 10 lb step held him at
+70. V asked for an easy switch between stack and plates for one lift on the same machine or another, built from the
+core with one rule and no special cases.
+
+- **The cause:** how a machine is loaded was two settings of the exercise (`load`, "Weight is entered as", and `plates`,
+  "Plate helper"), in Edit exercise only, six library machines defaulting to plates (`PLATE_SIDE_IDS`) and every other
+  machine to a stack. One lift is often done on a pin machine at one gym and a plate machine at another.
+- **The rule:** a machine's settings are the machine's own. Its kg or lb (`machineU`, L4-5) and, on a machine or cable
+  lift, Stack or Plates (`machineKind`) are kept for each machine as its name is (`nameMachine`), whether or not a
+  session is on it now (before, a machine's unit was dropped when another's was picked while no session was on it, as
+  in a workout set aside on a machine added in it: NEW-259), and read wherever the machine is in use: `EXIn`
+  (model.ts) gives the lift as the machine in use has them, that machine worked out on each read by `machineInUseIn`
+  (the one picked in the workout, an edit's own, a new one the workout adds, else the one last done on by the
+  workout's day, else by today). Nothing is copied onto the lift. A machine with none picked reads the lift's own setting; an entry the same as the lift's own is no entry. The
+  record as stored is `exStoredIn`'s, which the index (each past session read as logged) and anything reading the
+  record itself use.
+- **Why read, not copied:** the first build kept the kind per machine but copied it onto the lift as a machine came
+  into use (a pick, a workout begun, one set aside brought back). REV42 found every other path missed the copy: a lift
+  added after the workout began, Freestyle, Today's preview, a workout's date moved, Undo of a discard, an edit's
+  machine added, a phone on 2.79 (REV42-1 and REV42-3 to REV42-8), and the copy wrote device-local context (the machine
+  in use) into a synced record. The unit had the same flaw (NEW-257): a workout discarded on a machine in kg left the
+  next, on the machine last done on, in kg. Read from the model, every path reads the same machine. The machine pick
+  no longer copies the machine's unit onto the lift either.
+- **The switch:** the lift's sheet (`unitSheet`, sheetslift.ts), opened by its lb chip, has Loaded with, Stack or Plates,
+  on a machine or cable lift (`kindable`, library.ts), in a workout and an edit as the unit is (`liftKind`, actslift.ts,
+  one Undo step); a card not started reads its target again, one started or in an edit keeps it in the new words. The
+  sheet says "Total of the plates on it." on a machine or cable lift typed as a total (`loadLong`), and the badge's
+  label names the kind.
+- **Edit exercise:** shows the lift as on the machine in use (its unit, how it is loaded) and saves the lift's own
+  settings: left as shown, every machine keeps its kind; "Weight is entered as" or "Plate helper" changed there sets
+  every machine (each machine's kind goes), and a lift no longer a machine or cable lift keeps none.
+- **A stack steps as one** (`gymStepIn`): a lift read as a stack takes the stack's step whatever its plate setting holds;
+  before, a stack with plates a side stepped by Your gym's plates (REV42-2).
+- **Round two (REV42-9 to REV42-12):** the savers of Heaviest available, Load step and Goal read the lift as their
+  sheets show it (`EX`) and write the record (before, a number typed in the machine's lb was kept as kg). A past
+  workout's cards are made with it as the workout in progress (actsstart.ts `begin`'s `cards`), so they read the
+  machine of its own day. A machine added in a workout starts in the unit the lift is in on the machine it is on, kept
+  as the new machine's own where it is not the lift's (2.79's reading). REV42-11 is no fault: a lift with no unit
+  picked on any machine follows the app's unit on every machine (tests/lifter.js steady), now at a workout's start and
+  on a pick alike; b5b9d02 read every machine's sessions' unit instead, which left a cable lift in kg after the app was
+  switched to lb (GitHub's WebKit shard 3), and fa80616 took it back.
+- **One rule for the machine (V, 2026-11-30: "Get them all done now"):** `machineInUseIn` takes the day read, and the
+  sessions a target comes from (analytics.ts `liftReadIn`) and the machine a session is saved on (`machineToSaveIn`)
+  ask it, through `machineKeyIn`, as a lift's settings do; before, `liftReadIn` held its own copy of the rule. The
+  index reads each lift with the settings of the machine it was last done on (`exOnIn`), not the workout's, since it
+  is kept between changes of the log. Every workout's cards are made with it as the workout in progress (`begin`'s
+  `cards`): a day, Do again, Limited equipment and a past workout alike.
+- **The model's caches:** `invalidateIn` puts back every cache as `freshCaches` makes it, so one added to `Caches` is
+  dropped with the rest (`liftKeysIn`'s `_keys` was missed while building, found by the History-edit reproduction). The
+  index finds each session's machine by session, not by place in the list.
+- **What does not change:** the number is what is on the machine either way, so no set, weight lifted, PR or reading
+  moves; what follows the kind is the step and, on Stats, a compound lift's estimate as a load. A log never switched
+  is stored byte for byte as on r128 but for one thing: a machine picked no longer writes its unit onto the lift (r128
+  wrote "unit" there on the first pick, so a lift following the app's unit stopped following it).
+- **Mixed builds:** a 2.79 phone keeps `machineKind` (keepExtra) and reads the lift's own setting on every machine. An
+  Edit exercise change made there leaves the kinds the 2.80 phone reads for its machines, until a tap there (NEW-258).
+- **Tests:** tests/session.js L-48 (the switch, each machine its own, Today's preview, a lift added, a workout set
+  aside, Undo of a discard, a date moved, a History edit's machine, Edit exercise, saved and opened again, stored) and
+  L-46 (a unit kept for a machine set aside, NEW-259; the unit after a discard, NEW-257; REV42-9 to REV42-12), tests/personas.js 22, tests/engine.js (machine scenarios keeping
+  model.ts wholly run), tests/migration.js (r118's field order, the 2.79 round trip), tests/r43.js. L-48 also holds the
+  kind carried forward: done on plates at 205 x 12, 12, 12, the next day asks 210 on Today and the card, + goes to 215,
+  and the machine said to be a stack asks 215.
+- **From V's phone test of the preview (2026-11-30):**
+  - **NEW-262, the rows' line after the switch:** "Saving by rows since Nov 30, 1 difference" counted every difference
+    the phone ever found (`chk.diffs`); the one was found on Nov 27, before the switch. The line now counts the findings
+    from the layout's time (`rowsDiag`, rows.ts), the one boundary its "since" names, and says "or more" where only
+    findings since then are kept and some were dropped. A finding before the switch stays listed with its time. The
+    device's row still sends the whole count. tests/rows.js's switch case "after the switch the line counts the
+    differences found since it", with a difference made before the switch and one made after (the account's row
+    drifting with no change numbered), and two broken copies.
+  - **NEW-263, a load far off spreading:** 2222 typed after a 100 lb set showed 2222 in every row under it and in the
+    step strip on them; the check that asks, Log it or Fix it, ran only at the tick. A row's grey load (`greyWIn`,
+    `greyUIn`, `effWIn`, `effUIn`) moved from session.ts to oddloads.ts as functions of the model beside `oddLoadIn`,
+    which reads them, and passes over a load typed and not yet ticked that the tick would ask about. The screens'
+    25 reads (the rows, the strip, the tick, Finish, + Set, warm-ups, drops, Type or dictate sets, Done for the
+    rest) go through `greyW(b, si, date)` in live.ts, on the workout's date as the tick's check is. So the grey load is
+    always one a tick takes with no question; once fixed the rows follow the fix, and once logged as typed the load
+    is the session's own and carried. Reps far past the range (`oddReps`) stay in their own row the same way
+    (`greyR`). `carryLoad` (Fill in suggested loads) keeps a load far off in its row until it is logged, and carries
+    it then. tests/session.js L-49, tests/personas.js 16 (200 typed for a raise of 20 by a slip). tests/essentials.js's
+    Fill in steps now say the rule: 10 typed on a barbell lift, under its 45 lb bar, stays in its own row, and the
+    last row follows the 8 logged rather than 95 typed after it, which the tick would ask about.
+  - **NEW-264, Fill in suggested loads behind grey:** with Fill in on, a load typed left the rows filled with the
+    suggestion as they were, and moved a row carried down past a row the lifter typed. `carryLoad` now gives every row
+    under it that holds the app's load (`appLoad`: the suggestion, carried, or the adjustment's) what it would show in
+    grey, so the rows follow up to a row the lifter typed, whose own rows follow that row, and a load cleared gives
+    them back what is above it. tests/session.js L-50.
+  - **NEW-265, + Set filled in:** the row + Set fills in (Fill in on) was not marked the app's, so a load typed above
+    left it, and − Set asked about it once the row above was typed. It is marked carried. tests/session.js L-50,
+    which fails on a copy with the mark taken out; tests/journey.js "+ Set then − Set" failed on NEW-264 without it.
+  - **NEW-266, what minus and plus add (V, 2026-11-30: "the number in the middle of the pills are confusing because I
+    thought they are supposed to add the number they show"; 18:25: "1 number on the pill. - 10 + for example meaning add
+    or subtract 10 lbs"; 18:31: "a tad smaller as long as they remain usable"; 19:31: "a nice even font for the
+    numbers/text in the middle? Eg "+ 10 lbs -"? Same with reps"):** each pill of the step strip is plain
+    minus and plus around one number, what one tap adds or takes off: on the load the spacing of the lift's own list
+    where the set's load sits (`tapStepIn`, loadsteps.ts, beside `stepLoadIn`, reading the one list the tap reads,
+    `loadsForIn`; with no load the lift's step, `incOfIn`, the number its ⋯ menu's Load step shows), on reps 1, on a
+    hold 5 seconds. A load off the list is read at its rung, so the number is the list's, never a first tap's part-way
+    snap; the set's own load and reps are in its row. The tap and the greyed buttons read `stepTo` (worksets.ts;
+    `STEP_SECONDS` moved beside it). A first version kept the set's load between buttons labelled with the jump; V
+    turned it down ("three numbers per pill"). The pill is drawn smaller (its colour 26 px tall, the signs 17 px), each
+    button still a 44 px square to tap. The number and what it moves are one line in one weight and size, 14 px: "10
+    lb", "1 rep", "5 sec", the lift's own unit read at each draw, so the lb badge or Stack and Plates changes it at once;
+    lb and kg are the same for one or more, a rep is not. Two looks before it V turned down: a small unit inside the pill
+    and one under it (18:43, 19:31). The app writes "lb" everywhere, so the pill does too. tests/r83.js 5 reads "5 kg"
+    and "1 rep", each at least 8 px clear of the signs drawn (the 44 px targets are not drawn, and since NEW-104 the
+    middle may lie over their edges); r87.js 3 reads each pill's text at full strength and 4.5 to 1 or more on its
+    accent in six accents light and dark; r88.js 3 reads the set's load from its row. tests/session.js L-8 sweeps every lift of the library in lb
+    and kg, with and without Your gym's plates, on its own loading, the other (Stack or Plates) and a step of its own
+    (1,368 cases): from a load on its list the number is what plus and minus move, and with no load it is the menu's;
+    with the lift switched to kg up top the pill says 5 kg, and 195 lb typed reads 88.5 kg, plus going to 90 and 95.
+  - **NEW-267, plus past the heaviest available:** with Heaviest available 180 on the bench, plus at 180 went to 190,
+    a load the gym does not have (the same on the live build). `stepLoadIn` keeps plus to the heaviest load the lift
+    has (`capOfIn`), as the engine's own loads do. tests/session.js L-8.
+  - **NEW-268, a rack's spacing before anything is logged:** the sweep found kg dumbbell and kettlebell lifts with
+    nothing logged saying 2.5 kg (the unit's default) where every tap from a load moved 2 kg (the dumbbells' default,
+    V's pick of 2026-11-02) or 4 kg (a kettlebell rack): `rackStepIn` read no spacing with no load and nothing logged,
+    so `incOfIn` fell to the unit's step while the list, read at a load, used the rack's. With nothing logged and no load
+    it now reads the spacing any load would first be read on (the equipment's default, else the rack's largest), so the
+    ⋯ menu's Load step, the pill and the tap say one number from the first session.
 
 ### r72 (2026-11-04, version 2.27; V's report of the fold's jump on live r71 and the 387 audit of the engines, with V's rulings of 2026-11-04; tracker rows NEW-63, 387-B1 to 387-B7, 387-B9, 387-C1, 387-D)
 

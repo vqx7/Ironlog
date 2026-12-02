@@ -112,8 +112,8 @@ import {
   verdictIn
 } from './coach';
 import { daysOffIn, easierTextIn, suggestCoreIn, suggestIn } from './engine';
-import { heavierLoadIn, stepLoadIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
-import { oddLoadIn, lightZeroIn } from './oddloads';
+import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
+import { oddLoadIn, lightZeroIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
 import {
   bwAtIn,
@@ -320,8 +320,15 @@ export const incOf = live(incOfIn);
 export const heavierLoad = live(heavierLoadIn);
 /** The next load down or up on a lift's list, for minus and plus on a set. */
 export const stepLoad = live(stepLoadIn);
+/** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
+export const tapStep = live(tapStepIn);
 export const oddLoad = live(oddLoadIn);
 export const lightZero = live(lightZeroIn);
+/** A row's grey load, and what its load is or will be, with their units, on the workout's date. */
+export const greyW = live(greyWIn);
+export const effW = live(effWIn);
+export const greyU = live(greyUIn);
+export const effU = live(effUIn);
 export const nextSets = live(nextSetsIn);
 export const bwNoLoad = live(bwNoLoadIn);
 export const lighterLoad = live(lighterLoadIn);
