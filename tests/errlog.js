@@ -148,6 +148,27 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   await wait(1500);
   ok(B.page && !since(n0).some(r => r.area === 'load'), 'an error met as the app starts signed out is not sent after a later sign-in', since(n0));
 
+  // ---- A request the network did not carry (NEW-270, V's phone, 2026-12-01: "rows No connection. Try again when you
+  // have signal." in Settings > More as a logged error). The account code's own error for it, met by the rows' check
+  // as the app opens, is the network's: Settings > More counts and lists no error, nothing is sent, and the rows stay
+  // on for the next sync. Its line stays in the phone's log, for Copy diagnostics. A fault is still counted.
+  const C = await device();
+  fake.addUser('err3@example.com', PW);
+  await C.signIn('err3@example.com');
+  await C.settled(); await wait(1500);
+  await C.page.route(/\/rest\/v1\/rpc\/records(_preview)?_/, r => r.abort('internetdisconnected'));
+  n0 = fake.errors.length;
+  await C.reload(); await wait(2500);
+  const more = async () => { await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(300); return C.ev(() => { const L = window.__ironlog; const t = [...document.querySelectorAll('#view p, #view li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(x => /^Version|logged error|^rows|^import/.test(x)); const all = L.logBuf.map(e => `${e.a}: ${e.m}`); const net = all.filter(x => /No connection/.test(x)); return { t, log: net, others: all.length - net.length, diag: L.rowsDiag() }; }); };
+  const counted = (m, n) => (n === 0 ? !m.t.some(x => /logged error/.test(x)) : m.t.some(x => new RegExp(`· ${n} logged errors?$`).test(x)));
+  const nl = await more();
+  ok(nl.t.some(x => /^Version/.test(x)) && nl.log.length > 0 && counted(nl, nl.others) && !nl.t.some(x => /No connection/.test(x)) && !since(n0).some(r => /^rows/.test(r.area)), 'NEW-270: a rows request with no signal is no logged error in Settings > More and is not sent; its line stays in the log', { more: nl.t, log: nl.log, sent: since(n0) });
+  ok(nl.diag && !/off/i.test(nl.diag.line), 'NEW-270: and the rows stay on for the next sync', nl.diag);
+  await C.page.unroute(/\/rest\/v1\/rpc\/records(_preview)?_/);
+  await C.err('import', 'Cannot read the file');
+  const f1 = await more();
+  ok(f1.others === nl.others + 1 && counted(f1, f1.others) && f1.t.some(x => /^import Cannot read the file/.test(x)) && !f1.t.some(x => /No connection/.test(x)), 'NEW-270: a fault beside it is still counted and listed, the network\'s line not', { t: f1.t, others: f1.others, before: nl.others });
+
   ok(pageErrors.length === 0, 'no error on any page', pageErrors.slice(0, 3));
   await browser.close();
   await fake.close();

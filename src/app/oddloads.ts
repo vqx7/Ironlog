@@ -7,7 +7,7 @@ import type { Model } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
 import { liftReadIn } from './analytics';
-import { loadFloorIn, rackTolIn } from './gym';
+import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
 import { isWork } from './records';
@@ -88,6 +88,9 @@ export function effUIn(M: Model, b: DraftBlock | null | undefined, si: number, d
 export const ODD_SESSION = 3;
 /** How many times a lift's heaviest logged load a set may be before the app asks (a convention, above). */
 export const ODD_BEST = 2;
+/** A lift's first set (nothing today, nothing on the lift) asks when more than this many times the heaviest set logged
+    on any exercise: an extra digit typed (a convention, docs/EVIDENCE.md). */
+const ODD_FIRST = 10;
 /* Bodyweight typed as added load (V's decision 2 of 2026-10-27: pull-ups
    at a bodyweight of 180 lb typed as BW+180 were saved with no question and
    became a PR, "best estimate 463 lb"). Read as totals, added load equal to bodyweight sits exactly on the
@@ -150,6 +153,16 @@ function underBarIn(M: Model, b: DraftBlock, si: number, date: string): string |
     : `${say(w)} is under the ${say(bar)} bar set in **Settings**.`;
 }
 
+/** The heaviest load of any working set logged on or before `date`, on any exercise, in kilograms; 0 with none. */
+function heaviestLoggedIn(M: Model, date: string): number {
+  let most = 0;
+  for (const S of M.s.sessions) {
+    if (S.date > date) continue;
+    for (const e of S.ex) for (const x of e.sets) if (isWork(x) && !x.drop && x.w != null && x.w > most) most = x.w;
+  }
+  return most;
+}
+
 /* Why a set's load is far off its session or the lift's log (a working set
    only, above), or under the bar (any set, underBarIn), or null. The
    comparisons with the session and the log come first, as the more specific;
@@ -194,6 +207,21 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
       }
   if (best > 0 && load > Math.max(best, top) * ODD_BEST + EPS)
     return `${say(w)} is more than twice the heaviest logged on this exercise, ${say(bestW)}.`;
+  /* Nothing today and nothing on the lift (a lift never done, or fresh after a long break): its load is read against
+     what the log does know, so a first set is never taken unasked. Its Heaviest available first, the gym's own word;
+     else the heaviest set logged on any exercise, ten times over: an extra digit, past anything a first set on another
+     lift is (a leg press is several times a bench). A bodyweight lift has its own rules below; a log with nothing in
+     it has nothing to read against. */
+  if (top === 0 && best === 0 && !ex.bw) {
+    const mx = liftMaxIn(M, ex);
+    if (mx != null) {
+      if (w > mx + EPS) return `${say(w)} is more than this exercise's heaviest available, ${say(mx)}.`;
+    } else {
+      const most = heaviestLoggedIn(M, date);
+      if (most > 0 && w > most * ODD_FIRST + EPS)
+        return `${say(w)} is more than ${timesWord(ODD_FIRST)} the heaviest logged on any exercise, ${say(most)}.`;
+    }
+  }
   if (ex.bw && w > 0) {
     const kg = bwAtIn(M, date);
     if (kg != null && kg > 0 && w >= kg * ODD_ADDED_BW - EPS)

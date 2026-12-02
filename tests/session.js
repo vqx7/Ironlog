@@ -3127,6 +3127,36 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.close();
     }
     {
+      /* A lift never done (NEW-269, V's preview, 2026-12-01: 20000 lb on Overhead Cable Triceps Extension ticked with no
+         question). With nothing today and nothing on the lift, its load is read against what the log knows: its
+         Heaviest available, else the heaviest set logged on any exercise (the bench's 185 lb here), as a slipped
+         digit, an extra one typed (ten times). */
+      const P = await lifter({ items: [['ohCableExt', 3, 8, 12, 75], ['bench', 3, 6, 10, REST_BENCH]], settings: { autoDone: false } });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '20000'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
+      const m0 = await P.modal(), d0 = (await P.draft()).ex[0].sets[0].done;
+      ok49(m0 && m0.kind === 'confirm' && /20000 lb is more than ten times the heaviest logged on any exercise, 185 lb/.test(m0.text) && !d0, 'a lift never done: 20000 lb ticked is asked about first, against the heaviest set logged on any exercise', { m0, d0 });
+      if (m0) await mAlt(P);
+      await P.page.fill(field('w', 0, 0), '60'); await blur(P); await P.tap(tick(0, 0));
+      const m1 = await P.modal(), s0 = (await P.draft()).ex[0].sets[0];
+      ok49(!m1 && s0.done && lbOf(s0.w) === 60, 'fixed to 60 lb, a first set no slip, it is ticked with no question', { m1, w: lbOf(s0.w) });
+      await P.close();
+    }
+    {
+      // The same lift with its Heaviest available set (150 lb): a first set past it is asked about, against it.
+      const seed = `(S, L) => { const e = S.exercises.find(x => x.id === 'ohCableExt'); e.maxLoad = 150 * ${LB}; e.maxLoadU = 'lb'; }`;
+      const P = await lifter({ items: [['ohCableExt', 3, 8, 12, 75]], seed, settings: { autoDone: false } });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '200'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
+      const m0 = await P.modal();
+      ok49(m0 && m0.kind === 'confirm' && /200 lb is more than this exercise's heaviest available, 150 lb/.test(m0.text), 'a lift never done, with Heaviest available 150 lb: 200 lb is asked about first, against it', m0);
+      if (m0) await mAlt(P);
+      await P.page.fill(field('w', 0, 0), '150'); await blur(P); await P.tap(tick(0, 0));
+      const m1 = await P.modal();
+      ok49(!m1 && (await P.draft()).ex[0].sets[0].done, 'at 150 lb, its heaviest available, it is ticked with no question', m1);
+      await P.close();
+    }
+    {
       // Reps far past the range on a lift with no last time: the rows under it keep the range's bottom.
       const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], settings: { autoDone: false }, fresh: true });
       await start(P);

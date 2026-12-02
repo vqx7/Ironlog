@@ -1161,6 +1161,8 @@ const EDGE = {
       await A.sync();
       for (const P of r.phones) {
         if (P.E.cloud.status !== 'offline') got.push(`${P.name} says "${P.E.cloud.status}" with the account's rows gone`);
+        // REV41-5: not "Offline", which waiting never ends, but the account needing attention, with why.
+        if (!P.E.cloud.err || !/account/.test(P.E.cloud.err)) got.push(`${P.name} reads "${P.E.cloud.status}: ${P.E.cloud.err}", as offline, not as the account needing attention`);
         const n1 = (P.state().sessions.find(x => x.id === 's1') || {}).notes;
         if (n1 !== 'typed before the loss') got.push(`${P.name}'s s1 holds note ${JSON.stringify(n1)}`);
       }
@@ -1852,6 +1854,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a crossing back made on the reading this tab holds, not on the account\'s word asked then', `    docs = await docsDecideNow();\n`, `    docs = true;\n`, ['a tab that has not heard the switch never crosses back', 'a tab never crosses back on a reading of the layout older than the account\'s']],
       ['a crossing back whose ask gets no answer leaves the sync as it was', `    log('rows-gate', e);\n    S.fail(e);\n    return;\n  }\n  /* An answer`, `    log('rows-gate', e);\n    return;\n  }\n  /* An answer`, ['a crossing back whose ask fails says so and tries again']],
       ['a crossing back whose answer holds no layout stops with nothing said', `  if (docs === null) {\n`, `  if (docs === undefined) {\n`, ['a crossing back whose ask fails says so and tries again']],
+      ['lost rows said as offline, which waiting never ends', `    S.status('offline', ROWS_LOST);\n`, `    S.fail(new Error('rows-layout'));\n`, ['a crossing back whose ask fails says so and tries again']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],

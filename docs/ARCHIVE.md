@@ -357,6 +357,32 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last; tracker rows NEW-269, NEW-270 and REV41-5)
+
+- **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
+  Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
+  lift and its own log, so with neither it read nothing. Now, with nothing today and nothing on the lift (a lift never
+  done, or fresh after a long break), a load past the lift's Heaviest available asks, and with none set, one more than
+  ten times the heaviest set logged on any exercise (`ODD_FIRST`, a convention: an extra digit; three times, the
+  session's factor, would ask about a real leg press beside a bench). A log with nothing in it has nothing to read
+  against. tests/session.js L-49 (fails on 2.80, baselines/r129.html). V first deferred it (17:36), then said go on
+  everything (2026-12-02 12:07); the rule first put to V (twice the heaviest on the same equipment, else 4000 lb)
+  was changed before building: twice asks about a cable row beside cable raises, and 4000 lb was wrong (the field's
+  bound, `LOAD_MAX`, is 20000 lb).
+- **NEW-270, a lost signal said as an error (V, 2026-12-01, the live app: "1 logged error", "rows No connection. Try
+  again when you have signal."):** the account code turned a request the network did not carry into an error with
+  code `error`, so `netFault` read it as the app's own whenever the phone said it was online: the rows' check logged
+  it as a fault, the app's error log sent it to the account, and the rows could stop for the visit. The account code
+  now gives it code `offline`, read by `noSignal` (providers.ts) from the error alone; Settings > More counts and lists
+  only faults (`noSignalSaid` on each line), and the network's lines stay in the log for Copy diagnostics, as the 3D
+  view's addresses and the sync's timeouts are kept (tests/r59.js 10, 11). A first build dropped those lines from
+  the log altogether; r59 caught it. tests/errlog.js (fails on 2.80).
+- **REV41-5, the account's rows lost said as offline:** an answer with no layout (the rows lost on the server) now
+  says the account needs attention, with why (`ROWS_LOST`), never "Offline", which waiting never ends; the log stays
+  on the phone and each sync asks again. tests/rows.js, the lost-rows case in "a crossing back whose ask fails"
+  (fails on 2.80), and its broken copy.
+- **Kept:** baselines/r129.html (2.80, live 2026-12-01), in tests/migration.js and tests/wayback.js.
+
 ### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)
 
 V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack

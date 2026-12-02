@@ -67,7 +67,7 @@ import {
 } from './storage';
 import { cloudPull, cloudStop, cq, photoSyncSoon, setCloud } from './sync';
 import { rowsDiag } from './rows';
-import { AUTH, FB } from './providers';
+import { AUTH, FB, noSignalSaid } from './providers';
 import {
   activeRoutine,
   appBand,
@@ -926,6 +926,9 @@ function helpBody(): TemplateResult {
 /** More: demo data, the version with the error log and, on an account that has rows, how their check stands, the licenses in the installed app, and Erase everything. */
 function moreBody(hasDemo: boolean): TemplateResult {
   const rows = rowsDiag();
+  // The errors said here are faults: a request the network did not carry is said by the save state and tried again,
+  // and its line stays in the log, for Copy diagnostics and a problem report.
+  const faults = logBuf.filter(x => !noSignalSaid(x.m));
   return html`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(
@@ -940,8 +943,8 @@ function moreBody(hasDemo: boolean): TemplateResult {
 </div>
 <div>
 <p class="small u-m0-0-6"><b>Version</b> ${VERSION_LINE}${
-    logBuf.length
-      ? html` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${logBuf.length} logged error${logBuf.length === 1 ? '' : 's'}</span>`
+    faults.length
+      ? html` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${faults.length} logged error${faults.length === 1 ? '' : 's'}</span>`
       : nothing
   }</p>
 ${
@@ -958,8 +961,8 @@ ${
 }`
     : nothing
 }${
-    logBuf.length
-      ? html`<ul class="clist">${logBuf
+    faults.length
+      ? html`<ul class="clist">${faults
           .slice(-LOG_SHOWN)
           .reverse()
           .map(
@@ -971,7 +974,7 @@ ${
       : nothing
   }${
     logBuf.length || rows
-      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${logBuf.length ? html`<button class="btn sm" data-act="diagClear">Clear log</button>` : nothing}</div>
+      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear log</button>` : nothing}</div>
 `
       : nothing
   }${

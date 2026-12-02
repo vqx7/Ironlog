@@ -67,6 +67,7 @@ const SERVICE_CODES = [
   'not_deployed',
   'not_granted',
   'not_set_up',
+  'offline',
   'quota_exceeded',
   'revoked',
   'signin',
@@ -82,15 +83,27 @@ export function codeOf(e: unknown): ServiceCode | null {
   const c = e && typeof e === 'object' && 'code' in e ? e.code : null;
   return typeof c === 'string' && KNOWN.has(c) ? SERVICE_CODES.find(k => k === c) || null : null;
 }
-/** Whether an error is the network's, not the app's: no answer in time, the phone offline, a request that could not
-    be made, or a sign-in refused or gone. The rows stop for this visit on any other error (rows.ts), and the app's
-    error log sends only the others (errlog.ts). */
+/** Whether an error says by itself that the network did not carry a request: no answer in time, or a request that
+    could not be made (the account code's `offline`, the browser's own words). Read from the error alone, never from
+    whether the phone says it is online, so a fault met while offline is still one. */
+function noSignal(e: unknown): boolean {
+  const c = codeOf(e);
+  if (c === 'timeout' || c === 'offline') return true;
+  return noSignalSaid(String(e && typeof e === 'object' && 'message' in e ? e.message : e));
+}
+/** Whether an error's words are the network's (the account code's, a timeout's, the browser's): how a line of the
+    phone's error log, kept as words, is read. */
+export function noSignalSaid(m: string): boolean {
+  return /no answer in|unavailable|offline|No connection|Failed to fetch|NetworkError|Load failed/i.test(m);
+}
+/** Whether an error is the network's, not the app's: a request the network did not carry (above), the phone offline,
+    or a sign-in refused or gone. The rows stop for this visit on any other error (rows.ts), and the app's error log
+    sends only the others (errlog.ts). */
 export function netFault(e: unknown): boolean {
   const c = codeOf(e);
-  if (c === 'timeout' || c === 'revoked' || c === 'gone') return true;
+  if (c === 'revoked' || c === 'gone') return true;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-  const m = e && typeof e === 'object' && 'message' in e ? e.message : e;
-  return /no answer in time|unavailable|offline|Failed to fetch|NetworkError|Load failed/i.test(String(m));
+  return noSignal(e);
 }
 /** An error's message, or the words given when it has none. */
 export function said(e: unknown, or: string): string {

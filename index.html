@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.11.29-r129">
+<meta name="app-build" content="2026.12.02-r130">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2342,8 +2342,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.80";
-  var APP_VERSION = "2026.11.29-r129";
+  var DISPLAY_VERSION = "2.81";
+  var APP_VERSION = "2026.12.02-r130";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -11120,6 +11120,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var ODD_SESSION = 3;
   var ODD_BEST = 2;
+  var ODD_FIRST = 10;
   var ODD_ADDED_BW = 0.9;
   var ODD_ADDED_BEST = 2;
   function lightZeroIn(M3, b2, si, date) {
@@ -11144,6 +11145,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!(bar2 > 0) || w2 >= bar2 - rackTolIn(M3)) return null;
     const say = (x2) => `${loadLabelIn(M3, ex, x2)} ${UIn(M3)}`;
     return (ex.barKg ?? 0) > 0 ? `${say(w2)} is under this lift's ${say(bar2)} bar.` : `${say(w2)} is under the ${say(bar2)} bar set in **Settings**.`;
+  }
+  function heaviestLoggedIn(M3, date) {
+    let most = 0;
+    for (const S4 of M3.s.sessions) {
+      if (S4.date > date) continue;
+      for (const e5 of S4.ex) for (const x2 of e5.sets) if (isWork(x2) && !x2.drop && x2.w != null && x2.w > most) most = x2.w;
+    }
+    return most;
   }
   function oddLoadIn(M3, b2, si, date) {
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
@@ -11179,6 +11188,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
     if (best > 0 && load2 > Math.max(best, top) * ODD_BEST + EPS)
       return `${say(w2)} is more than twice the heaviest logged on this exercise, ${say(bestW)}.`;
+    if (top === 0 && best === 0 && !ex.bw) {
+      const mx = liftMaxIn(M3, ex);
+      if (mx != null) {
+        if (w2 > mx + EPS) return `${say(w2)} is more than this exercise's heaviest available, ${say(mx)}.`;
+      } else {
+        const most = heaviestLoggedIn(M3, date);
+        if (most > 0 && w2 > most * ODD_FIRST + EPS)
+          return `${say(w2)} is more than ${timesWord(ODD_FIRST)} the heaviest logged on any exercise, ${say(most)}.`;
+      }
+    }
     if (ex.bw && w2 > 0) {
       const kg2 = bwAtIn(M3, date);
       if (kg2 != null && kg2 > 0 && w2 >= kg2 * ODD_ADDED_BW - EPS)
@@ -11482,6 +11501,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     "not_deployed",
     "not_granted",
     "not_set_up",
+    "offline",
     "quota_exceeded",
     "revoked",
     "signin",
@@ -11494,12 +11514,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const c4 = e5 && typeof e5 === "object" && "code" in e5 ? e5.code : null;
     return typeof c4 === "string" && KNOWN.has(c4) ? SERVICE_CODES.find((k2) => k2 === c4) || null : null;
   }
+  function noSignal(e5) {
+    const c4 = codeOf(e5);
+    if (c4 === "timeout" || c4 === "offline") return true;
+    return noSignalSaid(String(e5 && typeof e5 === "object" && "message" in e5 ? e5.message : e5));
+  }
+  function noSignalSaid(m3) {
+    return /no answer in|unavailable|offline|No connection|Failed to fetch|NetworkError|Load failed/i.test(m3);
+  }
   function netFault(e5) {
     const c4 = codeOf(e5);
-    if (c4 === "timeout" || c4 === "revoked" || c4 === "gone") return true;
+    if (c4 === "revoked" || c4 === "gone") return true;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
-    const m3 = e5 && typeof e5 === "object" && "message" in e5 ? e5.message : e5;
-    return /no answer in time|unavailable|offline|Failed to fetch|NetworkError|Load failed/i.test(String(m3));
+    return noSignal(e5);
   }
   function said(e5, or) {
     const m3 = e5 && typeof e5 === "object" && "message" in e5 ? e5.message : null;
@@ -13400,6 +13427,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   });
 
   // src/app/rowsync.ts
+  var ROWS_LOST = "Your account holds nothing this app can read. Your log stays on this phone. Report a problem.";
   var ctx2 = null;
   function rowsyncStart(c4) {
     ctx2 = c4;
@@ -14877,9 +14905,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return;
     }
     if (docs === null) {
-      const e5 = new Error("rows-layout: the account holds no layout this build reads");
-      log("rows-gate", e5);
-      S4.fail(e5);
+      log("rows-gate", new Error("rows-layout: the account holds no layout this build reads"));
+      S4.status("offline", ROWS_LOST);
       return;
     }
     if (!docs || cloud.uid !== acct2) return;
@@ -22940,6 +22967,7 @@ ${MUSCLES.map(
   }
   function moreBody(hasDemo2) {
     const rows2 = rowsDiag();
+    const faults = logBuf.filter((x2) => !noSignalSaid(x2.m));
     return b`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(
@@ -22949,15 +22977,15 @@ ${MUSCLES.map(
 <div class="row">${hasDemo2 ? b`<button class="btn" data-act="demoClear">Clear demo data</button>` : b`<button class="btn" data-act="demoLoad">Load demo data</button>`}</div>
 </div>
 <div>
-<p class="small u-m0-0-6"><b>Version</b> ${VERSION_LINE}${logBuf.length ? b` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : "off"} · ${logBuf.length} logged error${logBuf.length === 1 ? "" : "s"}</span>` : A}</p>
+<p class="small u-m0-0-6"><b>Version</b> ${VERSION_LINE}${faults.length ? b` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : "off"} · ${faults.length} logged error${faults.length === 1 ? "" : "s"}</span>` : A}</p>
 ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
 ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">${rows2.hold.text}</span><button class="btn sm" data-act="rowsForget" data-dev=${rows2.hold.dev}>Forget it</button></div>
 ` : rows2.back ? b`<div class="row"><button class="btn sm" data-act="rowsBack">Switch back</button></div>
-` : A}` : A}${logBuf.length ? b`<ul class="clist">${logBuf.slice(-LOG_SHOWN).reverse().map(
+` : A}` : A}${faults.length ? b`<ul class="clist">${faults.slice(-LOG_SHOWN).reverse().map(
       (x2) => b`<li><span class="small"><b>${x2.a}</b> ${x2.m}${x2.n ? ` (${x2.n} times)` : ""}</span><span class="small muted">${stampShort(x2.t)}</span></li>
 `
     )}</ul>
-` : A}${logBuf.length || rows2 ? b`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${logBuf.length ? b`<button class="btn sm" data-act="diagClear">Clear log</button>` : A}</div>
+` : A}${logBuf.length || rows2 ? b`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${faults.length ? b`<button class="btn sm" data-act="diagClear">Clear log</button>` : A}</div>
 ` : A}${window.IRONLOG_APP ? b`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-source licenses</a></p>
 ` : A}</div>
 <div><button class="btn danger" data-act="resetAll">Erase everything</button></div>
