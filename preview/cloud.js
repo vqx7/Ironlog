@@ -185,6 +185,8 @@
     else if (/send a request to the edge function/i.test(msg)) text = 'Could not delete the account. Check your signal, try again, or report a problem.';
     else if (/failed to fetch|network|load failed|fetch/i.test(msg) || e instanceof TypeError) text = 'No connection. Try again when you have signal.';
     const out = new Error(text);
+    // The network's, by its own code (offline), so the app reads it as no fault of its own wherever it meets it.
+    if (text === 'No connection. Try again when you have signal.' && !status) { out.code = 'offline'; return out; }
     if ((text === OTHER || /weak_password|password should/i.test(msg + code)) && msg) out.serverSaid = msg.slice(0, 300);
     // 401/403 from the database means the sign-in is no longer valid: sync
     // switches itself off (cloudFail treats 'revoked' that way).
