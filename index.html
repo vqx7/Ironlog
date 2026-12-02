@@ -2650,8 +2650,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const bs = d3.ex.filter((b2) => b2.exId === exId);
       const picked = bs.find((b2) => b2.mc)?.mc;
       if (picked) return picked;
-      const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
-      if (own2) return own2.mk;
+      const own3 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
+      if (own3) return own3.mk;
       if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
       by = d3.date;
       skip = d3.editingId || null;
@@ -2670,8 +2670,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function machineUnitIn(M3, exId, key) {
     const e5 = exStoredIn(M3, exId);
-    const own2 = e5.machineU ? e5.machineU[key] : void 0;
-    if (own2) return own2;
+    const own3 = e5.machineU ? e5.machineU[key] : void 0;
+    if (own3) return own3;
     const keys = liftKeysIn(M3).get(exId) || [];
     let last;
     for (let i5 = keys.length - 1; i5 >= 0 && !last; i5--) if (keys[i5].mk === key) last = keys[i5];
@@ -4153,9 +4153,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return (s3.ownTargets || []).includes(k2) || (profIn(M3).focus || []).includes(k2);
   }
   function oldOwnTargetsIn(M3) {
-    const s3 = M3.s.settings, own2 = s3.ownTargets || [], focus = profIn(M3).focus || [];
+    const s3 = M3.s.settings, own3 = s3.ownTargets || [], focus = profIn(M3).focus || [];
     const add = MK.filter((k2) => {
-      if (TARGETED.has(k2) || TRACK_ONLY.has(k2) || own2.includes(k2) || focus.includes(k2)) return false;
+      if (TARGETED.has(k2) || TRACK_ONLY.has(k2) || own3.includes(k2) || focus.includes(k2)) return false;
       const a2 = appBandIn(M3, k2), b2 = s3.bands[k2];
       return b2[0] !== a2[0] || b2[1] !== a2[1];
     });
@@ -6789,18 +6789,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (at2.id) out.push(at2.id);
     if (at2.editingId) out.push(at2.editingId);
     const checks = [];
-    const own2 = { date: at2.date, rated: /* @__PURE__ */ new Map(), checks };
-    for (const b2 of at2.ex || []) addRows(M3, own2, b2, at2.date, "", { demo: false, open: true });
-    return { day: at2.date, out, own: own2 };
+    const own3 = { date: at2.date, rated: /* @__PURE__ */ new Map(), checks };
+    for (const b2 of at2.ex || []) addRows(M3, own3, b2, at2.date, "", { demo: false, open: true });
+    return { day: at2.date, out, own: own3 };
   }
   var asSaved = (v3) => !v3.out.length && !v3.own;
-  function before(saved, own2, v3) {
+  function before(saved, own3, v3) {
     const from = addDays(v3.day, -LOOKBACK_DAYS);
     let got = saved.slice(bound(saved, from), bound(saved, v3.day));
     if (v3.out.length) got = got.filter((p3) => !v3.out.includes(p3.sid));
-    if (!own2.length || !v3.own || v3.own.date < from || v3.own.date >= v3.day) return got;
+    if (!own3.length || !v3.own || v3.own.date < from || v3.own.date >= v3.day) return got;
     const at2 = bound(got, addDays(v3.own.date, 1));
-    return [...got.slice(0, at2), ...own2, ...got.slice(at2)];
+    return [...got.slice(0, at2), ...own3, ...got.slice(at2)];
   }
   function calSummary(list) {
     const last = list.slice(-CAL_N);
@@ -7192,7 +7192,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
       }
     function shortOf(x2, before2, plan, saved, reached) {
-      const usual = (v3, own2) => mid(x2.tag ? v3 : [...v3, own2]);
+      const usual = (v3, own3) => mid(x2.tag ? v3 : [...v3, own3]);
       const loads = before2.map((q) => q.topW);
       const was = Math.max(...loads), usualW = usual(loads, x2.topW);
       const up = x2.topW > was + EPS_SAME;
@@ -8176,9 +8176,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const typed = Number(s3.w) || 0;
     const w2 = prSameLoad(typed, s3.u ?? null, seen);
-    const own2 = prLoadIn(M3, ex, s3, date);
+    const own3 = prLoadIn(M3, ex, s3, date);
     const st = exps.length < every.length ? statsUpToIn(M3, exId, exps) : I2.exStats[exId];
-    return { ex, exps, st, heaviest, w: w2, load: own2 + (w2 - typed), own: own2 };
+    return { ex, exps, st, heaviest, w: w2, load: own3 + (w2 - typed), own: own3 };
   }
   function allTimeBestsIn(M3, id, upTo) {
     const all = IDXIn(M3).byEx[id];
@@ -8732,15 +8732,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const steps = (a2, b2) => Math.abs(a2 / b2 - Math.round(a2 / b2)) < RACK_FIT;
       let ws = [], g2 = null;
       for (const x2 of xs.slice(-RACK_READ_N).reverse()) {
-        const own2 = [];
-        for (const p3 of x2.pts) if (p3.w > 0) own2.push(toDIn(M3, p3.w));
-        if (!own2.length) continue;
-        const f3 = fitD([...ws, ...own2]);
+        const own3 = [];
+        for (const p3 of x2.pts) if (p3.w > 0) own3.push(toDIn(M3, p3.w));
+        if (!own3.length) continue;
+        const f3 = fitD([...ws, ...own3]);
         if (ws.length && f3 !== g2) {
-          const h3 = fitD(own2);
+          const h3 = fitD(own3);
           if (f3 == null || g2 == null || h3 == null || !(steps(g2, h3) || steps(h3, g2))) break;
         }
-        ws = [...ws, ...own2];
+        ws = [...ws, ...own3];
         g2 = f3;
       }
       I2._rack[key] = ws.length ? fit(ws) : null;
@@ -11991,7 +11991,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const k2 in gone2) if (typeof gone2[k2] === "number") out.gone[k2] = ansNum(gone2[k2]);
     return out;
   }
-  function notesOut(N2, own2 = true) {
+  function notesOut(N2, own3 = true) {
     if (!device.ok) return;
     const stored = prefGet(ROWS_KEY);
     if (stored !== null && stored !== written) {
@@ -12017,10 +12017,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const text = JSON.stringify({ ...N2, rows: rows2 });
     if (text === stored) {
-      if (own2) written = text;
+      if (own3) written = text;
       return;
     }
-    if (prefSet(ROWS_KEY, text) && own2) written = text;
+    if (prefSet(ROWS_KEY, text) && own3) written = text;
   }
   var forgets = /* @__PURE__ */ new Set();
   function rowsOnForget(f3) {
@@ -12144,14 +12144,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const L2 = layoutOf(ans["layout"]);
       heed(L2);
       if (L2 && L2.made && !N2.made) N2.made = L2.made;
-      let own2 = 0;
+      let own3 = 0;
       for (const x2 of arr(ans["rows"]) || []) {
         const X = rec(x2);
         if (!X || typeof X["kind"] !== "string" || typeof X["id"] !== "string") continue;
         const k2 = keyOf(X["kind"], X["id"]);
         const h3 = heldAfter(X, N2.rows[k2]);
         N2.rows[k2] = h3;
-        if (X["took"] === true && ansNum(X["seq"]) > N2.n) own2++;
+        if (X["took"] === true && ansNum(X["seq"]) > N2.n) own3++;
         const sentRow = part.find((r4) => r4.kind === X["kind"] && r4.id === X["id"]);
         if (X["kind"] === "device") {
           const body = X["body"] !== void 0 ? X["body"] : X["took"] === true && sentRow ? sentRow.body : void 0;
@@ -12164,7 +12164,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
       }
       const top = ansNum(ans["top"]);
-      if (top - N2.n === own2) N2.n = top;
+      if (top - N2.n === own3) N2.n = top;
     }
     return true;
   }
@@ -13231,7 +13231,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
     return { sessions, unnamed, own: new Set(ss.filter((q) => !there.has(q.id)).map((q) => q.id)) };
   }
-  function nameJoined(st, unnamed, own2) {
+  function nameJoined(st, unnamed, own3) {
     const rd = machineReadings(st);
     const named2 = /* @__PURE__ */ new Map();
     for (const [exId, ids] of unnamed)
@@ -13241,7 +13241,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           const r4 = ids.has(q.id) ? rd.get(`${q.id}|${exId}|${light}`) : void 0;
           if (!r4) continue;
           if (to === void 0) to = r4.key;
-          else if (own2.has(r4.key) && !own2.has(to)) {
+          else if (own3.has(r4.key) && !own3.has(to)) {
             const at2 = named2.get(q) || /* @__PURE__ */ new Map();
             for (const i5 of r4.at) at2.set(i5, to);
             named2.set(q, at2);
@@ -13260,7 +13260,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const aside = state.draft && rState.draft && rState.draft.id !== state.draft.id ? rState.draft : null;
     const kept = aside ? draftSession(aside) : null;
     const keptDraft = !!kept && ![...mine.sessions, ...rState.sessions].some((x2) => x2.id === kept.id);
-    const own2 = firstUnnamed(mine.sessions, rState.sessions);
+    const own3 = firstUnnamed(mine.sessions, rState.sessions);
     const trash = unionById(state.trash, rState.trash);
     const acct2 = (list, phone, kind, keep) => {
       const by = new Map(phone.map((x2) => [x2.id, x2]));
@@ -13274,7 +13274,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     const acctSessions = acct2(
       keptDraft && kept ? [...rState.sessions, kept] : rState.sessions,
-      own2.sessions,
+      own3.sessions,
       "session",
       keptOnSession
     ), acctCardio = acct2(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine.cardio, "cardio", (y2) => y2);
@@ -13282,32 +13282,32 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...base,
       exercises: joinExercises(base.exercises, other.exercises),
       routines: unionById(base.routines, other.routines),
-      sessions: unionById(acctSessions, own2.sessions),
+      sessions: unionById(acctSessions, own3.sessions),
       bodyweights: unionById(mine.bodyweights, rState.bodyweights),
       measurements: unionById(mine.measurements, rState.measurements),
       cardio: unionById(acctCardio, mine.cardio),
       trash,
       draft: state.draft || rState.draft
     });
-    nameJoined(joined2, own2.unnamed, own2.own);
+    nameJoined(joined2, own3.unnamed, own3.own);
     return { joined: joined2, keptDraft };
   }
   function joinLogs(base, here) {
     const away = base.draft && here.draft && here.draft.id !== base.draft.id ? base.draft : null;
     const kept = away ? draftSession(away) : null;
-    const own2 = firstUnnamed(kept ? [...here.sessions, kept] : here.sessions, base.sessions);
+    const own3 = firstUnnamed(kept ? [...here.sessions, kept] : here.sessions, base.sessions);
     const joined2 = normalize({
       ...base,
       exercises: joinExercises(base.exercises, here.exercises),
       routines: unionById(base.routines, here.routines),
-      sessions: unionById(base.sessions, own2.sessions),
+      sessions: unionById(base.sessions, own3.sessions),
       bodyweights: unionById(base.bodyweights, here.bodyweights),
       measurements: unionById(base.measurements, here.measurements),
       cardio: unionById(base.cardio, away ? [...here.cardio, ...draftCardio(away)] : here.cardio),
       trash: unionById(arr(base.trash) || [], arr(here.trash) || []),
       draft: here.draft || base.draft
     });
-    nameJoined(joined2, own2.unnamed, own2.own);
+    nameJoined(joined2, own3.unnamed, own3.own);
     return joined2;
   }
 
@@ -14906,7 +14906,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (docs === null) {
       log("rows-gate", new Error("rows-layout: the account holds no layout this build reads"));
-      S4.status("offline", ROWS_LOST);
+      S4.fail(Object.assign(new Error(ROWS_LOST), { code: "denied" }));
       return;
     }
     if (!docs || cloud.uid !== acct2) return;
@@ -16692,12 +16692,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     }
     const n3 = aside ? notesIn2({ meta: aside.meta, editAt: aside.editAt, last: aside.last }, "aside") : null;
-    const own2 = () => {
+    const own3 = () => {
       const o3 = { ...state, routines: state.routines.filter((r4) => !plainTemplate(r4) && !routineEmpty(r4)) };
       stripDemo(o3);
       return o3;
     };
-    const next2 = use ? aside ? aside.state : normalize(null) : aside ? mine ? joinLogs(aside.state, own2()) : aside.state : null;
+    const next2 = use ? aside ? aside.state : normalize(null) : aside ? mine ? joinLogs(aside.state, own3()) : aside.state : null;
     const both = !use && !!aside && mine && !!state.draft && !!aside.state.draft && aside.state.draft.id !== state.draft.id;
     cloud.meta = n3 && n3.meta || {};
     cloud.sent = {};
@@ -16854,7 +16854,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return null;
     }
   }
-  function mergeIn(text, own2) {
+  function mergeIn(text, own3) {
     let incoming, base = null;
     try {
       const raw = parseJson(text);
@@ -16862,7 +16862,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       incoming = normalize(raw);
     } catch (e5) {
       log("tabs", e5);
-      if (own2) {
+      if (own3) {
         device.lastSaved = text;
         saveNow();
       }
@@ -16918,7 +16918,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     saveT = null;
     invalidate();
     resyncLocalH();
-    if (own2 || canon(state) !== canon(incoming)) saveNow();
+    if (own3 || canon(state) !== canon(incoming)) saveNow();
     if (!ui.modal) fx.rerenderKeepScroll();
     else fx.render();
     conflictNote(stat, true);
@@ -21263,6 +21263,7 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     replaceNext: null
   };
   var carried = /* @__PURE__ */ new WeakSet();
+  var own2 = /* @__PURE__ */ new WeakSet();
   var unloaded = /* @__PURE__ */ new WeakSet();
   var adjSrc = /* @__PURE__ */ new WeakMap();
   var blkOpenObj = /* @__PURE__ */ new WeakSet();
@@ -21362,7 +21363,11 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return state.settings.autoAdj !== false;
   }
   function appLoad(b2, x2) {
-    return x2.w == null || !!b2 && x2.w === b2.sw || carried.has(x2) || !!(b2 && b2.adj && Math.abs(x2.w - b2.adj.w) < EPS);
+    return x2.w == null || appMade(b2, x2);
+  }
+  function appMade(b2, x2) {
+    if (x2.w == null || own2.has(x2)) return false;
+    return !!b2 && x2.w === b2.sw || carried.has(x2) || !!(b2 && b2.adj && Math.abs(x2.w - b2.adj.w) < EPS);
   }
   function rowBlank(b2, x2) {
     return !x2.done && x2.r == null && x2.rir == null && appLoad(b2, x2);
@@ -21461,10 +21466,10 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const h3 = prSoFar();
     for (const x2 of exps) if (!x2.dropOnly) prAdd(h3, x2);
     const point = (x2) => {
-      const own2 = prLoad(ex, x2, date);
+      const own3 = prLoad(ex, x2, date);
       return {
-        load: ex.bw ? own2 : loadOf(ex, x2, date),
-        pl: own2,
+        load: ex.bw ? own3 : loadOf(ex, x2, date),
+        pl: own3,
         r: +(x2.r ?? 0),
         w: Number(x2.w) || 0,
         rir: rirEff(x2, ex, at2),
@@ -21690,7 +21695,8 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       sw: sg.w == null ? null : sg.w
     });
     for (const x2 of b2.sets)
-      if (!x2.done && !x2.warm && !x2.drop && x2.r == null && x2.w === oldW && !carried.has(x2)) madeLoad(x2, sg.w ?? null);
+      if (!x2.done && !x2.warm && !x2.drop && x2.r == null && x2.w === oldW && !carried.has(x2) && !own2.has(x2))
+        madeLoad(x2, sg.w ?? null);
   }
   function draftBack() {
     const d3 = state.draft;
@@ -21778,11 +21784,11 @@ It stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     });
     if (prev && (!next2 || next2.at !== prev.at || next2.w !== prev.w))
       rows2(prev.at, (x2) => {
-        if (x2.w != null && Math.abs(x2.w - prev.w) < EPS) madeLoad(x2, prev.from);
+        if (x2.w != null && !own2.has(x2) && Math.abs(x2.w - prev.w) < EPS) madeLoad(x2, prev.from);
       });
     if (next2)
       rows2(next2.at, (x2) => {
-        if (x2.w != null && Math.abs(x2.w - next2.from) < EPS && (x2.w === b2.sw || carried.has(x2))) madeLoad(x2, next2.w);
+        if (x2.w != null && Math.abs(x2.w - next2.from) < EPS && appMade(b2, x2)) madeLoad(x2, next2.w);
       });
   }
   function assessSet(bi, si) {
@@ -22967,7 +22973,7 @@ ${MUSCLES.map(
   }
   function moreBody(hasDemo2) {
     const rows2 = rowsDiag();
-    const faults = logBuf.filter((x2) => !noSignalSaid(x2.m));
+    const faults = logBuf.filter((x2) => !noSignalSaid(x2.m.split(" (server: ")[0] ?? x2.m));
     return b`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(
@@ -23292,7 +23298,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
     bandsDefault() {
       const b2 = state.settings.bands;
       const fit = state.settings.bandsFit ? { ...state.settings.bandsFit } : null;
-      const own2 = state.settings.ownTargets ? [...state.settings.ownTargets] : null;
+      const own3 = state.settings.ownTargets ? [...state.settings.ownTargets] : null;
       const moved = {};
       for (const m3 of MK) {
         const d3 = defBand(m3);
@@ -23315,7 +23321,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           undo: () => {
             if (fit) state.settings.bandsFit = fit;
             else delete state.settings.bandsFit;
-            if (own2) state.settings.ownTargets = own2;
+            if (own3) state.settings.ownTargets = own3;
             for (const m3 of MK) {
               const x2 = moved[m3];
               if (x2 && b2[m3][0] === x2[1][0] && b2[m3][1] === x2[1][1]) b2[m3] = [x2[0][0], x2[0][1]];
@@ -26512,8 +26518,8 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   }
   function topLine() {
     if (updateShowing()) return A;
-    const own2 = state.sessions.some((x2) => !x2.demo);
-    for (const line of own2 ? [iconBar, acctBar, installBar, photoBar] : [installBar, iconBar, acctBar, photoBar]) {
+    const own3 = state.sessions.some((x2) => !x2.demo);
+    for (const line of own3 ? [iconBar, acctBar, installBar, photoBar] : [installBar, iconBar, acctBar, photoBar]) {
       const shown2 = line();
       if (shown2 !== A) return shown2;
     }
@@ -26553,13 +26559,13 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   }
   function offerNote(R2, wd, o3) {
     const slots = weekSlots(R2);
-    const own2 = slots.filter((x2) => x2.di === wd);
-    const ownTodo = own2.find((x2) => !x2.doneOn);
+    const own3 = slots.filter((x2) => x2.di === wd);
+    const ownTodo = own3.find((x2) => !x2.doneOn);
     const name = (slots.find((x2) => x2.di === o3.di && x2.part === o3.part) || { day: { name: "" } }).day.name;
     if (o3.kind === "behind")
       return b`${name}, planned ${DAYS[o3.di]}, is still to do this week.${ownTodo ? b` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? "2" : A}>Do today's ${ownTodo.day.name} instead</button>` : A}`;
-    const last = own2.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
-    const ownName = (own2[0] || { day: { name: "" } }).day.name;
+    const last = own3.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
+    const ownName = (own3[0] || { day: { name: "" } }).day.name;
     return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
   }
   function secondNote(R2, wd) {
@@ -26936,11 +26942,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
        due card, data-in). A grey number in the field is what Save takes, as
        everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces it. */
     addBW(t4) {
-      const own2 = t4 && t4.dataset && t4.dataset["in"];
-      const inp = field(own2 || "bwVal");
+      const own3 = t4 && t4.dataset && t4.dataset["in"];
+      const inp = field(own3 || "bwVal");
       const text = inp ? inp.value || inp.dataset["grey"] || "" : "";
       const v3 = numIn(text);
-      const de = own2 ? null : field("bwDate");
+      const de = own3 ? null : field("bwDate");
       const at2 = t4 && t4.dataset && t4.dataset["date"];
       const date = (at2 && isDate(at2) && at2 <= today() ? at2 : null) || de && de.value || today();
       if (v3 == null || v3 <= 0) {
@@ -27491,6 +27497,8 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
             const kg2 = n3 == null ? null : as ? -Math.min(fromDOf(bx && EX(bx.exId), Math.abs(n3)) ?? 0, -LOAD_MIN) : Math.min(fromDOf(bx && EX(bx.exId), Math.max(n3, 0)) ?? 0, LOAD_MAX);
             setLoad(s3, kg2 === 0 ? 0 : kg2, bx ? liftU(EX(bx.exId)) : null);
             carried.delete(s3);
+            if (kg2 == null) own2.delete(s3);
+            else own2.add(s3);
           } else s3.r = n3 == null ? null : Math.min(Math.max(Math.floor(n3 + EPS), 0), LIMITS.reps);
         },
         { inProgress: true, soon: true }
@@ -31978,7 +31986,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
                   setLoad(x2, g2, greyU(b2, i5, d3.date));
                   if (g2 !== b2.sw) carried.add(x2);
                 }
-              } else if (!fill && (x2.w === b2.sw || carried.has(x2))) {
+              } else if (!fill && appMade(b2, x2)) {
                 setLoad(x2, null, null);
                 carried.delete(x2);
               }
@@ -32501,19 +32509,30 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     }
     return out;
   }
-  function markAll() {
+  function markAll(shown2) {
     const dd = state.draft;
     if (!dd) return;
+    const seen = shown2 ?? new Map(
+      dd.ex.flatMap(
+        (b2) => b2.sets.flatMap(
+          (s3, si) => typedNotDone(s3) ? [[s3, { w: effW(b2, si, dd.date) ?? null, u: effU(b2, si, dd.date) }]] : []
+        )
+      )
+    );
     for (const [bi, b2] of dd.ex.entries())
       for (const [si, s3] of b2.sets.entries())
         if (typedNotDone(s3)) {
           if (oddReps(b2, s3) || oddLoad(b2, si, dd.date) || lightZero(b2, si, dd.date)) {
-            setDone(bi, si, true, false, markAll);
+            setDone(bi, si, true, false, () => markAll(seen));
             if (!s3.done) return;
           } else
             act(
               () => {
-                settleLoad(b2, si, dd.date);
+                const x2 = seen.get(s3);
+                if (x2 && x2.w != null) {
+                  setLoad(s3, x2.w, x2.u);
+                  own2.add(s3);
+                } else settleLoad(b2, si, dd.date);
                 noteAsked(dd, b2, si);
                 s3.done = true;
               },
@@ -32661,7 +32680,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       "Some sets are not marked done",
       `${total} set${total > 1 ? "s have" : " has"} reps entered but no checkmark, so ${total > 1 ? "they" : "it"} will not be saved: ${list}.`,
       `Mark ${total > 1 ? "them" : "it"} done and save`,
-      markAll,
+      () => markAll(),
       false,
       { label: "Save without them", fn: saveAfterRamps }
     );
@@ -32774,10 +32793,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const e5 = EX(pr.exId);
     if (pr.type === "Weight PR") {
       const top = prSet(pr.exId, pr.sid);
-      const own2 = pr.value != null && isCompound(e5) && !(top && top.v > pr.value + EPS_SAME);
+      const own3 = pr.value != null && isCompound(e5) && !(top && top.v > pr.value + EPS_SAME);
       return {
         name: e5.name,
-        what: `Weight PR, ${setShort(e5, pr)}${own2 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,
+        what: `Weight PR, ${setShort(e5, pr)}${own3 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,
         was: e5.assist ? "less help than ever" : isFinite(pr.prevW ?? NaN) ? `heaviest before ${listLabel(e5, pr.prevW ?? 0, pr.prevU, !e5.bw)}` : ""
       };
     }
@@ -33252,6 +33271,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           if (w2 != null) {
             setLoad(s3, w2, wu);
             carried.delete(s3);
+            own2.add(s3);
           } else s3.r = r4;
           if (s3.done && doneChanged(bi, si, f3)) return;
           if (f3 === "w" && fillLoads()) carryLoad(b2, si, d3.date);
@@ -33931,9 +33951,9 @@ Or skip the sets left.${repeats}`,
     if (workoutChange(t4)) return;
     const b2 = t4.dataset.bind;
     if (!b2) return;
-    const own2 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2];
-    if (own2) {
-      own2(t4);
+    const own3 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2];
+    if (own3) {
+      own3(t4);
       return;
     }
     if (b2 === "loadFill") run("loadAsk", { v: t4 instanceof HTMLInputElement && t4.checked ? "fill" : "grey" });

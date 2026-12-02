@@ -166,8 +166,10 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   ok(nl.diag && !/off/i.test(nl.diag.line), 'NEW-270: and the rows stay on for the next sync', nl.diag);
   await C.page.unroute(/\/rest\/v1\/rpc\/records(_preview)?_/);
   await C.err('import', 'Cannot read the file');
+  // A server's own words beside the app's are not the network's: a 503 from a paused project is a fault to see.
+  await C.ev(() => { const e = new Error('Something went wrong with your account. Try again; report a problem if it repeats.'); e.serverSaid = 'Service Unavailable'; window.__ironlog.log('sync-flush', e); });
   const f1 = await more();
-  ok(f1.others === nl.others + 1 && counted(f1, f1.others) && f1.t.some(x => /^import Cannot read the file/.test(x)) && !f1.t.some(x => /No connection/.test(x)), 'NEW-270: a fault beside it is still counted and listed, the network\'s line not', { t: f1.t, others: f1.others, before: nl.others });
+  ok(f1.others === nl.others + 2 && counted(f1, f1.others) && f1.t.some(x => /^import Cannot read the file/.test(x)) && !f1.t.some(x => /No connection/.test(x)), 'NEW-270: a fault beside it, and one a server answered with \"Service Unavailable\", are still counted, the network\'s line not', { t: f1.t, others: f1.others, before: nl.others });
 
   ok(pageErrors.length === 0, 'no error on any page', pageErrors.slice(0, 3));
   await browser.close();

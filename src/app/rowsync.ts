@@ -2004,11 +2004,13 @@ async function crossBackNow(): Promise<void> {
     return;
   }
   /* An answer with no layout this build can read leaves nothing to cross back to: the account's rows were lost (a
-     restore from a copy made before them, a fault on the server). Waiting will not bring them back, so it is said as
-     the account needing attention, with why, never as offline; the log stays here and each sync asks again. */
+     restore from a copy made before them, a fault on the server). It is said as the account needing attention, with
+     why, never as offline; the log stays here. */
   if (docs === null) {
     log('rows-gate', new Error('rows-layout: the account holds no layout this build reads'));
-    S.status('offline', ROWS_LOST);
+    // Said as a refusal is (the reason shown, the account needing attention) and, as any failure, asked again on the
+    // sync's own wait, so the phone is saving again by itself once the rows are back.
+    S.fail(Object.assign(new Error(ROWS_LOST), { code: 'denied' }));
     return;
   }
   if (!docs || cloud.uid !== acct) return;

@@ -928,7 +928,8 @@ function moreBody(hasDemo: boolean): TemplateResult {
   const rows = rowsDiag();
   // The errors said here are faults: a request the network did not carry is said by the save state and tried again,
   // and its line stays in the log, for Copy diagnostics and a problem report.
-  const faults = logBuf.filter(x => !noSignalSaid(x.m));
+  // Read by the app's own words: what a server said beside them (" (server: ...)", storage.ts log) is not the network.
+  const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
   return html`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(

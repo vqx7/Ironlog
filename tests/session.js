@@ -3200,6 +3200,44 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const m = await P.modal(), g = await w();
     ok50(e.length === 5 && e[4] === '200' && f[3] === '210' && f[4] === '210' && !m && g.length === 4, '+ Set fills the new row from the row above it; a load typed above moves it, and − Set takes it back with no question', { e, f, m, g });
     await P.close();
+    {
+      /* A load the lifter typed is theirs whatever its number (REV43-F2): typed back down to the suggestion in set 3,
+         it is not moved by a correction above, and − Set asks before taking it. */
+      const Q = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' } });
+      await start(Q);
+      const ww = async () => (await Q.rows(0)).map(x => x.w);
+      const sw = (await ww())[0];
+      await Q.page.fill(field('w', 0, 0), String(+sw + 10)); await blur(Q); await wait(150);
+      await Q.page.fill(field('w', 0, 2), sw); await blur(Q); await wait(150);
+      await Q.page.fill(field('w', 0, 0), String(+sw + 15)); await blur(Q); await wait(150);
+      const h = await ww();
+      ok50(h.join() === [+sw + 15, +sw + 15, sw, sw].join(), `a load typed equal to the suggestion (${sw} in set 3) is the lifter's: a correction above (to ${+sw + 15}) moves the rows above it, not it or the row under it`, h);
+      await Q.close();
+    }
+  }
+
+  /* ---------- L-18, with a set far off: Finish saves what each row showed when "Mark them done and save" was tapped
+     (REV43-F1: a load far off logged as typed moved the rows under it, grey or filled in, to its load before they were
+     ticked, so they were saved at a load they never showed) ---------- */
+  if (run('L-18')) {
+    const okF = okAs('L-18');
+    const blur = P => P.ev(() => document.activeElement && document.activeElement.blur());
+    for (const fill of [false, true]) {
+      const seed = `(S, L) => { S.sessions = [{ id: 'l', date: '2026-11-07', dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: [8, 8, 8].map(r => ({ w: 135 * ${LB}, r, rir: 2, done: true })) }] }]; }`;
+      const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], seed, settings: { autoDone: false, ...(fill ? { loadFill: 'fill' } : {}) } });
+      await start(P);
+      await P.page.fill(field('w', 0, 0), '285'); await P.page.fill(field('r', 0, 0), '5');
+      await P.page.fill(field('r', 0, 1), '8'); await P.page.fill(field('r', 0, 2), '8'); await blur(P); await wait(200);
+      const shown = (await P.rows(0)).map(x => x.w);
+      await P.tap('#view [data-act="finish"]', 400);
+      for (let k = 0; k < 6; k++) {
+        const m = await P.modal(); if (!m) break;
+        if (m.kind === 'confirm') await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(200); }
+      }
+      const saved = await P.ev(LB => { const S = window.__ironlog.state.sessions.find(x => x.id !== 'l'); return S ? S.ex[0].sets.map(x => `${Math.round(x.w / LB)}x${x.r}`) : null; }, LB);
+      okF(saved && saved.join() === '285x5,135x8,135x8', `${fill ? 'filled in' : 'grey'}: 285 lb far off in set 1, sets 2 and 3 showing 135: Mark them done and save, then Log it, saves 285 x 5 and 135 x 8 twice, as the rows showed`, { shown, saved });
+      await P.close();
+    }
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

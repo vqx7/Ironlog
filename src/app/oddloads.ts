@@ -209,8 +209,9 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
     return `${say(w)} is more than twice the heaviest logged on this exercise, ${say(bestW)}.`;
   /* Nothing today and nothing on the lift (a lift never done, or fresh after a long break): its load is read against
      what the log does know, so a first set is never taken unasked. Its Heaviest available first, the gym's own word;
-     else the heaviest set logged on any exercise, ten times over: an extra digit, past anything a first set on another
-     lift is (a leg press is several times a bench). A bodyweight lift has its own rules below; a log with nothing in
+     else the heaviest set logged on any exercise, ten times over: an extra digit. A log of light lifts alone can make a
+     real first set of a heavy one ask (a leg press after a day of curls), one question that Log it answers; a slip
+     taken unasked would move its bests and targets. A bodyweight lift has its own rules below; a log with nothing in
      it has nothing to read against. */
   if (top === 0 && best === 0 && !ex.bw) {
     const mx = liftMaxIn(M, ex);

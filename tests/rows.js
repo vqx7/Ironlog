@@ -1154,6 +1154,7 @@ const EDGE = {
       const r = await history({ dirs: [dir, dir], rows: R, name, strict: true, switched: true, script: [S6(1, 'note', { id: 's1', v: 'typed before the loss' }), S6(0, 'check')] });
       const [A, B] = r.phones;
       const got = [];
+      const kept = await R.admin(`select * from public.records where user_id = $1`, [R.uuidOf(name)]);
       await R.admin(`delete from public.records where user_id = $1`, [R.uuidOf(name)]);
       r.versions.clear();
       await r.run(S6(1, 'note', { id: 's2', v: 'typed after the loss' }));
@@ -1168,6 +1169,16 @@ const EDGE = {
       }
       const n2 = (B.state().sessions.find(x => x.id === 's2') || {}).notes;
       if (n2 !== 'typed after the loss') got.push(`B's s2 holds note ${JSON.stringify(n2)}`);
+      /* The rows put back as they were (a restore by the account's owner, the account's own rules off so they land as
+         kept): with nothing tapped, each phone asks again on its own and is saving again within ten minutes (REV43-F4:
+         said once, the phones stopped asking and said the account needed attention until the app was opened again). */
+      const gen = (await R.admin(`select column_name from information_schema.columns where table_schema='public' and table_name='records' and (is_generated='ALWAYS' or column_default is not null and identity_generation is not null)`)).map(x => x.column_name);
+      const cols = Object.keys(kept[0] || {}).filter(c => !gen.includes(c));
+      await R.admin(`set session_replication_role = replica`);
+      for (const row of kept) await R.admin(`insert into public.records (${cols.join(',')}) values (${cols.map((_, i) => '$' + (i + 1)).join(',')})`, cols.map(c => row[c]));
+      await R.admin(`set session_replication_role = origin`);
+      for (let i = 0; i < 10; i++) { r.clock.t += 61000; for (const P of r.phones) await P.tick(); }
+      for (const P of r.phones) if (P.E.cloud.status !== 'synced') got.push(`${P.name} reads "${P.E.cloud.status}: ${P.E.cloud.err}" ten minutes after the rows are back, nothing tapped`);
       if (got.length) out.push('the account\'s rows lost: ' + got.slice(0, 3).join('; '));
     }
     return out;
@@ -1885,7 +1896,8 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a crossing back whose ask gets no answer leaves the sync as it was', `    log('rows-gate', e);\n    S.fail(e);\n    return;\n  }\n  /* An answer`, `    log('rows-gate', e);\n    return;\n  }\n  /* An answer`, ['a crossing back whose ask fails says so and tries again']],
       ['a crossing back whose answer holds no layout stops with nothing said', `  if (docs === null) {\n`, `  if (docs === undefined) {\n`, ['a crossing back whose ask fails says so and tries again']],
       ['a Finish\'s session and workout row sent after the rest', `  return [...first, d, ...out.filter(r => keyOf(r.kind, r.id) !== closed)];`, `  return [...out.filter(r => keyOf(r.kind, r.id) !== closed), d, ...first];`, ['a workout finished with more than a push of rows waiting goes with its session in the first push']],
-      ['lost rows said as offline, which waiting never ends', `    S.status('offline', ROWS_LOST);\n`, `    S.fail(new Error('rows-layout'));\n`, ['a crossing back whose ask fails says so and tries again']],
+      ['lost rows said as offline, which waiting never ends', `    S.fail(Object.assign(new Error(ROWS_LOST), { code: 'denied' }));\n`, `    S.fail(new Error('rows-layout'));\n`, ['a crossing back whose ask fails says so and tries again']],
+      ['lost rows said once and never asked again', `    S.fail(Object.assign(new Error(ROWS_LOST), { code: 'denied' }));\n`, `    S.status('offline', ROWS_LOST);\n`, ['a crossing back whose ask fails says so and tries again']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
       ['the workout\'s document left out of the look', `      if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);\n`, ``, ['a set ticked on the other phone just before the switch, its row not written, is kept']],

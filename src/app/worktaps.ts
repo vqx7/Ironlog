@@ -48,6 +48,7 @@ import {
   blkRef,
   setRef,
   carried,
+  own,
   draftSet,
   editFp0,
   keepOpen,
@@ -476,6 +477,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (w != null) {
           setLoad(s, w, wu);
           carried.delete(s);
+          own.add(s);
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
         if (f === 'w' && fillLoads()) carryLoad(b, si, d.date);

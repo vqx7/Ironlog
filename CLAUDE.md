@@ -261,7 +261,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   under the session's working load (r55.1). A row's grey load is always one a tick takes with no question: a load or
   reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
   with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
-  oddloads.ts). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
+  oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
+  (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
   else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
   plates make (r55.1). A past week is read against what its routine
   planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.

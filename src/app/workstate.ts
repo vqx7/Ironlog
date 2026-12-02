@@ -80,6 +80,10 @@ export type Draft = DraftLike;
    typed rows. */
 /** The rows whose load was carried down from a load typed above them (in this visit only). */
 export const carried = new WeakSet<DraftSet>();
+/* A load the lifter typed, stepped or confirmed is theirs, whatever its number: one equal to the suggestion too, so a
+   carry, Fill in or − Set never takes it for the app's. In this visit only, like carried. */
+/** The rows whose load the lifter set (in this visit only). */
+export const own = new WeakSet<DraftSet>();
 
 /* A ticked set whose load is cleared is unticked and waits for its weight:
    a load typed, or the checkmark

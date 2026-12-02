@@ -381,6 +381,17 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   says the account needs attention, with why (`ROWS_LOST`), never "Offline", which waiting never ends; the log stays
   on the phone and each sync asks again. tests/rows.js, the lost-rows case in "a crossing back whose ask fails"
   (fails on 2.80), and its broken copy.
+- **REV43, the independent review of 2.80's fixes and 2.81** (claude/ironlog-rev43-review-report.md), each finding
+  rerun before it was acted on. F1: Finish's "Mark them done and save" with a load far off logged as typed saved the
+  rows under it at that load, not the 135 they showed (new in 2.80): `markAll` now reads each row's shown load once, as
+  Done for the rest does; tests/session.js L-18. F2: with Fill in on, a load typed back down to the suggestion was
+  moved by a correction above (new in 2.80): one rule of whose load a row holds, `appMade`, a load the lifter typed,
+  stepped or confirmed theirs (`own`, for the visit, as `carried` is), read wherever the app moves rows and by − Set;
+  L-50. F3: a real first leg press after a log of curls is asked about (NEW-269): kept, its cost written where the rule
+  is (docs/EVIDENCE.md). F4: lost rows said once and never asked again (2.81's first fix): said through the sync's
+  failure path as a refusal, which asks again; tests/rows.js with the rows put back, and a broken copy. Its
+  suspicions: Settings reads only the app's own words (a server's "Service Unavailable" counted, tests/errlog.js);
+  `offline` only for a request with no answer.
 - **Kept:** baselines/r129.html (2.80, live 2026-12-01), in tests/migration.js and tests/wayback.js.
 
 ### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)
