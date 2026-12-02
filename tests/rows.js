@@ -1172,6 +1172,36 @@ const EDGE = {
     }
     return out;
   },
+  /* A workout finished with more than one push's rows waiting (REV31-N1): its session and the workout's row go in the
+     first push together, so no answer between two pushes can leave the account holding the workout closed and its
+     session missing, or the session saved and the workout still open. A workout started and ticked, its row on the
+     account; then, with no signal, 250 cardio entries typed and the workout finished; then the signal back. */
+  async 'a workout finished with more than a push of rows waiting goes with its session in the first push'(dir, R) {
+    const out = [];
+    const r = await history({ dirs: [dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
+    const [A] = r.phones;
+    await r.run(S6(0, 'start', { id: 'k1', v: '2026-11-20' }));
+    await r.run(S6(0, 'tick', { i: 0 }));
+    await r.run(S6(0, 'check'));
+    if (!(await r.C.rows()).some(x => x.kind === 'draft' && x.body && x.body !== 'null')) out.push('the workout open never reached the account: the case does not test its row');
+    A.off = true;
+    A.edit(S => { for (let i = 0; i < 250; i++) S.cardio.push({ id: 'cx' + i, date: '2026-11-05', kind: 'run', min: 20 + (i % 9), hr: null, when: 'solo', note: '', demo: false }); });
+    await r.run(S6(0, 'finish'));
+    const pushes = [];
+    const Rw = A.E.cloud.db.rows, was = Rw.push.bind(Rw);
+    Rw.push = (rows, top) => { pushes.push(rows.map(x => x.kind + '/' + x.id)); return was(rows, top); };
+    await A.online();
+    for (let i = 0; i < 4; i++) { r.clock.t += 61000; await A.tick(); }
+    const first = pushes.find(p => p.includes('session/k1')) || [];
+    const at = pushes.indexOf(first);
+    if (pushes.length < 2) out.push(`the rows went in ${pushes.length} push(es), not more than one: the case does not reach the limit`);
+    if (first[0] !== 'session/k1' || first[1] !== 'draft/draft') out.push(`the push holding the session (push ${at + 1} of ${pushes.length}) begins ${JSON.stringify(first.slice(0, 3))}, not the session then the workout's row`);
+    if (at !== 0) out.push(`the session went in push ${at + 1}, not the first`);
+    const rows = await r.C.rows();
+    if (!rows.some(x => x.kind === 'session' && x.id === 'k1')) out.push('the account holds no row of the session finished');
+    if (rows.filter(x => x.kind === 'cardio' && /^cx/.test(x.id)).length !== 250) out.push(`the account holds ${rows.filter(x => x.kind === 'cardio' && /^cx/.test(x.id)).length} of the 250 cardio entries`);
+    return out;
+  },
   /* Two phones that delete one session on two days, neither having heard the other, hold one entry of it in Recently
      deleted: the later deletion, as the account keeps it (its mark, SUPABASE.md Part 8), dated its day on every phone,
      and the phones stop writing (REV40). */
@@ -1854,6 +1884,7 @@ const HERE = process.env.ROWS_SRC || ROOT;
       ['a crossing back made on the reading this tab holds, not on the account\'s word asked then', `    docs = await docsDecideNow();\n`, `    docs = true;\n`, ['a tab that has not heard the switch never crosses back', 'a tab never crosses back on a reading of the layout older than the account\'s']],
       ['a crossing back whose ask gets no answer leaves the sync as it was', `    log('rows-gate', e);\n    S.fail(e);\n    return;\n  }\n  /* An answer`, `    log('rows-gate', e);\n    return;\n  }\n  /* An answer`, ['a crossing back whose ask fails says so and tries again']],
       ['a crossing back whose answer holds no layout stops with nothing said', `  if (docs === null) {\n`, `  if (docs === undefined) {\n`, ['a crossing back whose ask fails says so and tries again']],
+      ['a Finish\'s session and workout row sent after the rest', `  return [...first, d, ...out.filter(r => keyOf(r.kind, r.id) !== closed)];`, `  return [...out.filter(r => keyOf(r.kind, r.id) !== closed), d, ...first];`, ['a workout finished with more than a push of rows waiting goes with its session in the first push']],
       ['lost rows said as offline, which waiting never ends', `    S.status('offline', ROWS_LOST);\n`, `    S.fail(new Error('rows-layout'));\n`, ['a crossing back whose ask fails says so and tries again']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
       ['a record\'s copy read from the last document the look read, not from all of them', `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n`, `    const sides = d.id === 'draft' ? new Map<string, DocSide>() : docSides(d.id, D);\n    out.copies.clear();\n`, ['what a phone still on the documents moved or deleted just before the switch crosses once']],
