@@ -127,7 +127,7 @@ function strongCsv(weeks, name) {
     ok(r.sqTrend.pct == null && /spread over 2 weeks/.test(r.bench), 'three sessions over 9 days give no trend, and the lift says what a trend needs', { t: r.sqTrend, h: r.bench });
     ok(!/over 6 weeks/.test(r.bench), 'no "over 6 weeks" for data that spans 9 days', r.bench);
     // The 5 x 5 plan reads as one number of reps, in the session and its texts.
-    const blk = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const b = document.querySelector('.hero [data-act="startSession"]:not([data-light])'); b.click(); return [...document.querySelectorAll('section.block h3 + p.small')].map(s => s.innerText).join(' | '); });
+    const blk = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const b = document.querySelector('.hero [data-act="startSession"]:not([data-light])'); b.click(); return [...document.querySelectorAll('section.block .bh-sub p.small')].map(s => s.innerText).join(' | '); });
     ok(/5\s*×\s*5\b/.test(blk) && !/5-5/.test(blk), 'a 5 x 5 plan shows "5×5", never "5×5-5"', blk.slice(0, 200));
     ok(P.errors.length === 0, 'no page errors (powerlifter)', P.errors);
     await P.browser.close();
