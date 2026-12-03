@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6 and UAT-16)
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17 and NEW-272)
 
 - **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
   Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
@@ -404,6 +404,28 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   in the Last column already; the Today line stays first as what to do on this set. The first row now starts at 455.
   tests/session.js L-51 (fails on cff798f); r25, r44, r45, r55-1, r69, r80, r81 and personas reach the moved buttons
   through the sheet.
+- **UAT-15, the line under each lift's name (V, 2026-12-02 16:59, "aligned with removing the rest line", root causes
+  over patches):** "Chest · 3×6-10 @2 RIR · 120s" took two lines. Measured on every library lift at the plan a new
+  lift gets, at 393 x 852, it took one on 3 of 174; taking the rest seconds off alone made it 102, because the line sat
+  beside the three round buttons in 155 of the card's 361 px, so every lift of the delts, the hamstrings or per side
+  still wrapped (146 of 174 at 375 px). The head is two rows now: the grip, the name and the three buttons, a one-line
+  name centred on them, then the line and the unit badge, from under the name to the card's edge (`.bh` a grid,
+  `.bh-sub`; the buttons' row 4 px taller than they are, so the badge's touch area reaches their edge and no further).
+  The badge already made the head two rows, so the head is no taller: 85 px on average at 393, from 94. The rest
+  seconds are off the line: the rest timer says them as it starts (L-14), and the plan is where they are set. A pill on
+  the line (an injury, New machine) has no dot before it, so one that wraps leaves none behind. At 375 to 430 px all
+  174 lines fit one line; at 320, 126, each fact whole. tests/session.js L-52 (fails on ecf53e1); r34b and r87 read
+  the line and the fold button in their new places.
+- **NEW-272, found building UAT-15:** 2.81's joined line in the target box broke inside a fact when last time and the
+  heaviest set did not fit one line ("... Heaviest 235×10, Oct" over "24", after a session below usual). Its facts are
+  now each whole while they fit a line, with a dot between two on one line and none at the start of one (`factsLine`,
+  workout.ts; `.facts`, the dot clipped where a fact starts a line), so facts that do not fit together take a line
+  each, as before they were joined; the text it reads is the same. tests/session.js L-51 (fails on ecf53e1). Also
+  found: NEW-273, a load's number and its unit on two lines at 320 px only, and NEW-274, 12 names on three lines
+  at 393 px beside the three buttons, both left for V.
+- **UAT-17, closed as not a problem:** a workout opened three days after it began reads "Started Nov 13 · ~8 min left"
+  and "Target:", and Finish saves it on its day with no minutes; the minutes are the sets left, true whenever it is
+  picked up.
 - **Kept:** baselines/r129.html (2.80, live 2026-12-01), in tests/migration.js and tests/wayback.js.
 
 ### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)

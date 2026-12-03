@@ -1562,7 +1562,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
           const h = blk.querySelector('.sg.head .lh'), u = blk.querySelector('[data-act="unitOpen"]');
           /* The plan's sets and range ("3×6-10") as one piece: the text from the sets to the end of the range read by a
              Range, whose line boxes all share one top when it is not broken (at the hyphen, say). */
-          const walk = document.createTreeWalker(blk.querySelector('.bh-m'), NodeFilter.SHOW_TEXT);
+          const walk = document.createTreeWalker(blk.querySelector('.bh-sub'), NodeFilter.SHOW_TEXT);
           const nodes = []; let n; while ((n = walk.nextNode())) nodes.push(n);
           const xi = nodes.findIndex(t => t.textContent.includes('×'));
           let rangeOne = false;
@@ -3296,6 +3296,81 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await Q.tap('#view [data-act="wkMenu"]', 300);
     const ps = await Q.ev(() => [...document.querySelectorAll('#modal .sheet input, #modal .sheet button.fullw')].map(x => x.dataset.bind || x.textContent.trim()));
     ok51(pa.join() === 'help,wkMenu,draftDate,draftMin' && !ps.includes('draftDate') && ps.includes('Discard'), 'a past workout shows its date and minutes on the screen; its Workout sheet holds the rest', { pa, ps });
+    await Q.close();
+    /* Last time and the heaviest set too long for one line (NEW-272: last time below usual, the heaviest set older): each
+       whole on its own line, the second starting its line with no dot, as they read before they were joined; never
+       "Oct" on one line and "24" on the next. */
+    const seed3 = `(S, L) => { const LB = ${LB}; const mk = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: sets.map(([w, r]) => ({ w: w * LB, r, rir: 2, done: true })) }] }); S.sessions = [mk('o', '2026-10-24', [[235, 10], [235, 10], [235, 9]]), mk('l', '2026-11-07', [[225, 8], [225, 8], [225, 7]])]; }`;
+    const R = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], seed: seed3, settings: { autoDone: false } });
+    await start(R);
+    const line = async () => R.ev(() => {
+      const el = document.querySelector('#blk-0 .hint .tp.muted'), er = el.getBoundingClientRect();
+      const facts = [...el.children].map(f => {
+        const tn = [...f.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+        const Rg = document.createRange(); Rg.setStart(tn[0], 0); Rg.setEnd(tn[tn.length - 1], tn[tn.length - 1].textContent.length);
+        const rs = [...Rg.getClientRects()].filter(r => r.width > 0), dot = f.querySelector('.fdot');
+        return { text: tn.map(n => n.textContent).join(''), lines: new Set(rs.map(r => Math.round(r.top))).size, top: Math.round(rs[0].top), atStart: Math.abs(rs[0].left - er.left) < 1, dotSeen: !!dot && dot.getBoundingClientRect().right > er.left + 0.5 };
+      });
+      return { text: el.textContent, facts };
+    });
+    for (const w of [393, 375]) {
+      await R.page.setViewportSize({ width: w, height: 852 }); await wait(200);
+      const l = await line();
+      ok51(l.text === 'Last (Nov 7, below usual) · Heaviest 235×10, Oct 24' && l.facts.length === 2 && l.facts.every(f => f.lines === 1) && l.facts[1].top > l.facts[0].top && l.facts[1].atStart && !l.facts[1].dotSeen,
+        `at ${w} px last time and the heaviest set that do not fit on one line take a line each, each whole, the second with no dot before it (NEW-272)`, l);
+    }
+    await R.page.setViewportSize({ width: 430, height: 852 }); await wait(200);
+    const wide = await line();
+    ok51(wide.facts.length === 2 && wide.facts[0].top === wide.facts[1].top && wide.facts[1].dotSeen, 'at 430 px they fit on one line, with the dot between them', wide);
+    await R.close();
+  }
+
+  /* ---------- L-52: the line under a lift's name (UAT-15, V 2026-12-02): the plan's muscle, sets and range, and effort,
+     on one line on the row of the unit badge, from under the name to the badge, at every phone width from 375 px, on
+     every library lift at the plan a new lift is given; no rest seconds (the timer says them as it starts, L-14); at
+     320 px each fact whole; a pill (an injury, a new machine) with no dot before it ---------- */
+  if (run('L-52')) {
+    const ok52 = okAs('L-52');
+    const seed = `(S, L) => { S.routines[0].days[0].items = L.libExercises().map((e, k) => ({ uid: 'q' + k, exId: e.id, ...L.defPlan(e.id), ss: null })); }`;
+    const P = await lifter({ fresh: true, seed, settings: { autoDone: false } });
+    await start(P);
+    const read = () => P.ev(() => {
+      const d = window.__ironlog.state.draft;
+      return [...document.querySelectorAll('#view section.block:not(.folded)')].map(sec => {
+        const bi = +sec.dataset.bi, p = sec.querySelector('.bh p.small.muted'), u = sec.querySelector('[data-act="unitOpen"]'), h = sec.querySelector('.bh h3');
+        const pr = p.getBoundingClientRect(), ur = u.getBoundingClientRect(), hr = h.getBoundingClientRect();
+        const text = p.textContent.replace(/\s+/g, ' ').trim();
+        const pieces = [...p.querySelectorAll('.bmus, .u-wsnw, .tag, .sslbl')];
+        return {
+          name: h.textContent.trim(), text, lines: Math.round(pr.height / parseFloat(getComputedStyle(p).lineHeight)),
+          row: Math.abs((pr.top + pr.bottom) / 2 - (ur.top + ur.bottom) / 2) <= 3 && pr.top >= hr.bottom, left: Math.abs(pr.left - hr.left) <= 1, beside: pr.right <= ur.left,
+          rest: text.includes(' · ' + d.ex[bi].plan.rest + 's'), whole: pieces.length >= 2 && pieces.every(x => new Set([...x.getClientRects()].map(r => Math.round(r.top))).size === 1)
+        };
+      });
+    });
+    const n = await P.ev(() => window.__ironlog.libExercises().length);
+    for (const w of [375, 390, 393, 414, 430]) {
+      await P.page.setViewportSize({ width: w, height: 844 }); await wait(250);
+      const rows = await read();
+      const bad = rows.filter(r => r.lines !== 1 || !r.row || !r.left || !r.beside || r.rest);
+      ok52(rows.length === n && n > 150 && !bad.length, `at ${w} px each of the ${n} library lifts says its muscle, sets and range, and effort on one line, on the badge's row from under its name to the badge, with no rest seconds`, { n: rows.length, bad: bad.slice(0, 6), of: bad.length });
+    }
+    await P.page.setViewportSize({ width: 320, height: 844 }); await wait(250);
+    const narrow = await read();
+    const broken = narrow.filter(r => !r.whole || r.lines > 2 || !r.row || r.rest);
+    ok52(narrow.length === n && !broken.length, `at 320 px each fact on each line stays whole (the muscle, the sets and range, the effort), on two lines at most, on the badge's row`, { bad: broken.slice(0, 6), of: broken.length, twoLines: narrow.filter(r => r.lines === 2).length });
+    await P.close();
+    // An injury the lift loads and a superset: each pill stands on its own, whole, with no dot before it.
+    const seed2 = `(S) => { S.injuries = [{ id: 'j1', m: 'chest', note: '', date: '${DAY}' }]; S.routines[0].days[0].items.forEach(it => { if (it.exId === 'dbLateral') it.ss = 'A'; }); S.routines[0].days[0].items.push({ uid: 'z1', exId: 'reversePecDeck', sets: 3, repMin: 12, repMax: 20, rir: 1, rest: 60, ss: 'A' }); }`;
+    const Q = await lifter({ seed: seed2, settings: { autoDone: false } });
+    await start(Q);
+    await Q.page.setViewportSize({ width: 393, height: 852 }); await wait(250);
+    const tags = await Q.ev(() => [...document.querySelectorAll('#view section.block .bh p.small.muted')].map(p => {
+      const pill = p.querySelector('.tag, .sslbl');
+      return { text: p.textContent.replace(/\s+/g, ' ').trim(), pill: !!pill && pill.getClientRects().length === 1, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)) };
+    }));
+    ok52(tags.length === 3 && /^Chest · 3×6-10 @3\+ RIR Injury: Chest$/.test(tags[0].text) && tags[0].lines <= 2 && /^A1 Side delts · 2×10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear delts · 3×12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => t.pill && !/·\s*(Injury|New machine)/.test(t.text)) && tags.slice(1).every(t => t.lines === 1),
+      'a bench with a flagged chest ends its line with the pill "Injury: Chest", whole, no dot before it; a superset\'s lines start with A1 and A2 and fit on one line at 393 px', tags);
     await Q.close();
   }
 

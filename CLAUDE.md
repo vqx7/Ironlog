@@ -286,8 +286,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   with no load), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
   workout's first lift only its name, its ? and one **Workout** button, whose sheet holds the date, Check-in, Short on
   time, Bodyweight, Save for later and Discard (Discard also beside Finish; a past workout or an edit keeps its date
-  and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line
-  (V, 2026-12-02, UAT-6, `wkmenuSheet`); the top bar sits at the top of every tab and scrolls away with the page, its
+  and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line, each whole, a line each
+  when they do not fit (V, 2026-12-02, UAT-6, `wkmenuSheet`; NEW-272, `factsLine`); under a lift's name its muscle,
+  sets and range, and effort on one line, on the unit badge's row below the name and the three round buttons, with no
+  rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); the top bar sits at the top of every tab and scrolls away with the page, its
   pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 - **Copy:** short, plain, specific; the number and the action on screen, the reasons in a tip or How this works; no
   em dashes, hype or exclamation marks; the serial comma in any list of three; estimated minutes only through
