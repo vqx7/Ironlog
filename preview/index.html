@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-6vZxSLH0I5nD1yp3rZJpbX4s58mzRPNUhSr/r5WJ/4c=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-BODQGAha+1XyjPiX5+wzlIinqXPO2NixfSiGjk6Tgps=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.12.02-r130">
@@ -27449,8 +27449,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     const rest = marked(
       LOG_HELP + (d3.past ? " Quick entry: no rest timer, and a set counts as done once its reps are typed." : state.settings.autoDone ? " Auto-mark is on: sets tick themselves when you leave the reps field." : "")
     );
-    return rirOff() ? b`Every working set counts as hard. ${rest}<br />To rate how many reps each set had left:
-        <button type="button" class="linkbtn tall" data-act="goEffort">Turn on reps in reserve</button>` : b`${marked(LOG_HELP_ON)}${rest}`;
+    const off2 = rirOff();
+    return b`${off2 ? "Every working set counts as hard. " : marked(LOG_HELP_ON)}${rest}<br />${off2 ? "To rate how many reps each set had left:" : "Rating sets is optional:"}
+    <button type="button" class="linkbtn tall" data-act="rirSwitch" data-v=${off2 ? "on" : "off"}>
+      ${marked(off2 ? "Turn on **Reps in reserve**" : "Turn off **Reps in reserve**")}
+    </button>`;
   }
   function startedWords(t4) {
     const began = iso(new Date(t4)), now3 = today();
@@ -30510,28 +30513,25 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const el = document.querySelector('#view > [data-mkey="layout"]');
       if (el) el.scrollIntoView({ block: "start" });
     },
-    /* Settings' Effort (RIR) opened, from the workout's ? while reps in reserve is off. */
-    goEffort() {
-      if (ui.modal) closeModal();
-      ui.tab = "settings";
-      ui.folds["settings:rir"] = true;
-      pageTo(0);
-      render();
-      const el = document.querySelector('#view > [data-mkey="rir"]');
-      if (el) el.scrollIntoView({ block: "start" });
-    },
-    /* The recap's one-time line: reps in reserve on, as logged, in one tap, with Undo (Settings' Effort (RIR) has the
-       other ways to use it). */
-    rirTurnOn() {
-      if (state.settings.rirMode !== "off") return;
+    /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
+       with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice
+       made, so the recap's line is not offered after it. */
+    rirSwitch(t4) {
+      const on = t4.dataset.v === "on";
+      if (on === !rirOff()) return;
+      prefSet(RIRTIP_KEY, "1");
       act(
         () => {
-          state.settings.rirMode = "on";
+          state.settings.rirMode = on ? "on" : "off";
         },
         { undo: true }
       );
-      renderModal();
-      toast("Reps in reserve on: rate a set in its **RIR** box", true);
+      if (ui.modal) renderModal();
+      else rerenderKeepScroll();
+      toast(
+        on ? "**Reps in reserve** on: rate a set in its **RIR** box" : "**Reps in reserve** off: every working set counts as hard",
+        true
+      );
     },
     goBackup() {
       if (ui.modal) closeModal();
@@ -33006,7 +33006,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a2, c4) => a2 + c4.min, 0)} min`);
     if (demoGone) lines.push("Demo data removed, so your stats show only your own sessions");
     if (!device.ok) lines.unshift("Export a backup from the menu.");
-    const rirTip = state.settings.rirMode === "off" && !prefGet(RIRTIP_KEY);
+    const rirTip = prefGet(RIRTIP_KEY) ? void 0 : state.settings.rirMode === "off" ? "off" : "on";
     if (rirTip) prefSet(RIRTIP_KEY, "1");
     openModal({
       kind: "recap",
@@ -35078,11 +35078,15 @@ Or skip the sets left.${repeats}`,
     <p class="small muted">Three empty training days. Tap Make active to use it.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
   }
+  function recapRir(m3) {
+    if (!m3.rirTip || m3.rirTip === "off" !== rirOff()) return "";
+    return m3.rirTip === "off" ? b`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in reserve</b>.</div><button class="btn fullw" data-act="rirSwitch" data-v="on">Turn on</button>` : b`<div class="hint" id="rirTip">Logging how many reps you had left in each set is optional. Turn off <b>Reps in reserve</b> if you'd rather not.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn off</button>`;
+  }
   function recapSheet(m3) {
     const u4 = m3.upd;
     const prs = m3.prs || [];
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3>${closeX()}</div>${prs.length ? b`<div class="prblk" id="recapPR"><h4>${prs.length === 1 ? "New PR" : `${prs.length} new PRs`}</h4><ul>${prs.map((p3) => b`<li><b>${p3.name}</b>: ${p3.what}${p3.was ? b` <span class="was">(${p3.was})</span>` : ""}</li>`)}</ul></div>` : ""}<ul class="recap">${m3.lines.map((l4) => b`<li>${l4}</li>`)}</ul>${m3.note ? b`<p class="small muted">${m3.note}</p>` : ""}
-    ${m3.rirTip && state.settings.rirMode === "off" ? b`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in reserve</b>.</div><button class="btn fullw" data-act="rirTurnOn">Turn on</button>` : ""}
+    ${recapRir(m3)}
     ${u4 ? b`<div class="hint"><b>Update ${u4.dayName} in your routine?</b><br>${u4.text}. Next time this day starts with the change.</div><button class="btn fullw" data-act="applyUpd">Update ${u4.dayName}</button>` : ""}
     <button class="btn primary fullw u-mt10" data-act="mClose">${u4 ? "Not now" : "Done"}</button></div>`;
   }
