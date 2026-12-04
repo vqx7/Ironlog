@@ -596,7 +596,7 @@ function freshState(): Fresh {
       homeFolded: [],
       wakeLock: false,
       timeBudget: null,
-      rirMode: 'on',
+      rirMode: 'off',
       hidden: DEFAULT_HIDDEN.slice(),
       onboarded: false,
       calSnooze: null
@@ -629,9 +629,10 @@ const muscles = (l: readonly unknown[]): MuscleKey[] =>
 
 /* The settings, merged over the defaults (a save from before a setting
    existed reads it as the app behaved then, not as a new install starts:
-   auto-mark off, nothing hidden, the code's own section order; only a
-   new device or Erase everything, s the fresh state itself, gets the
-   new-install layout and auto-mark on). Each field is worked out from the
+   auto-mark off, RIR on, nothing hidden, the code's own section order; only
+   a new device or Erase everything, as the fresh state itself, gets the
+   new-install layout, auto-mark on and RIR off (V, 2026-12-03: a lifter new
+   to the gym starts without rating effort and turns it on when ready)). Each field is worked out from the
    merged copy and written back into it, the copy's own order kept: a field
    it has stays where it stands, and the four a build added after the others
    (the section order, the folds, the fold flag and the height) go last when
@@ -643,7 +644,7 @@ const muscles = (l: readonly unknown[]): MuscleKey[] =>
 /** The settings of a save, cleaned (above). */
 function cleanSettings(s: Rec, f: Fresh): Settings {
   const fresh = s === f;
-  const base = fresh ? f.settings : { ...f.settings, autoDone: false, hidden: [] };
+  const base = fresh ? f.settings : { ...f.settings, autoDone: false, rirMode: 'on' as const, hidden: [] };
   const st: Rec = { ...base, ...spread(s.settings || {}) };
   // The settings as they came, read beside the merged ones for the two fields whose absence means something (the folds, the removed built-ins).
   const sIn = rec(s.settings) || {};

@@ -51,7 +51,7 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
     const D = await app();
     await D.page.click('[data-act="startSession"]'); await wait(500);
     const n = await D.page.evaluate(() => window.__ironlog.state.draft.ex.length);
-    const btns = await D.page.evaluate(() => [...document.querySelectorAll('#view section.block:not(.folded) .bh-acts [data-act="bFold"]')].length);
+    const btns = await D.page.evaluate(() => [...document.querySelectorAll('#view section.block:not(.folded) .bh-btns [data-act="bFold"]')].length);
     ok(n >= 3 && btns === n, '1. every exercise not done has the fold button at its top right', { n, btns });
     // A load typed in the second lift, then the lift folded.
     await D.page.fill('#view input[data-f="w"][data-b="1"][data-s="0"]', '40'); await wait(300);
@@ -77,7 +77,7 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
       await wait(200); await D.page.fill('#pickQ', q); await wait(200); await D.page.click(`#modal [data-act="pickDo"][data-ex="${id}"]`); await wait(300);
       await D.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
     }
-    const blank = await D.page.evaluate(() => ({ n: window.__ironlog.state.draft.ex.length, btns: [...document.querySelectorAll('#view section.block:not(.folded) .bh-acts [data-act="bFold"]')].length }));
+    const blank = await D.page.evaluate(() => ({ n: window.__ironlog.state.draft.ex.length, btns: [...document.querySelectorAll('#view section.block:not(.folded) .bh-btns [data-act="bFold"]')].length }));
     ok(blank.n === 2 && blank.btns === 2, '1. in a blank session, each exercise added has the fold button', blank);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();

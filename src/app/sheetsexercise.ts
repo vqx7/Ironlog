@@ -26,6 +26,7 @@ import { holoLine, labelTip, tipButton } from './view';
 import { closeX } from './sheetsmisc';
 import { howToLink } from './sheetslift';
 import type { ExEditSheet } from './modals';
+import { rirOff } from './effort';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
@@ -142,7 +143,7 @@ export function liftTrend(exId: string): TemplateResult | string {
   const agrees = e0 == null || e1 == null || (/up/.test(dir) ? e1 > e0 : /down/.test(dir) ? e1 < e0 : true);
   if (isCompound(ex) && agrees && exps.every(x => x.best != null)) {
     const v = exps.map(x => fmtE(ex, x.best));
-    return html`<p class="small muted u-m2-0">Est. 1RM <span class="trend">${v.join(' → ')} ${liftU(ex)}</span>${dir ? ' · ' + dir : ''}${st && !st.useAdj ? html` ${tipButton('Read from loads and reps alone: RIR is rated on too few of its sets to compare sessions fairly.', 'About this trend')}` : ''}</p>`;
+    return html`<p class="small muted u-m2-0">Est. 1RM <span class="trend">${v.join(' → ')} ${liftU(ex)}</span>${dir ? ' · ' + dir : ''}${st && !st.useAdj ? html` ${tipButton(rirOff() ? 'Read from loads and reps.' : 'Read from loads and reps alone: RIR is rated on too few of its sets to compare sessions fairly.', 'About this trend')}` : ''}</p>`;
   }
   return html`<p class="small muted u-m2-0">Top sets <span class="trend">${exps.map(x => topSetPt(ex, x).txt).join(' → ')}</span>${dir ? ' · ' + dir : ''}</p>`;
 }
@@ -185,7 +186,7 @@ export function exHistSheet(m: { exId: string }): TemplateResult {
     ]);
     const f = (n: number | undefined): string => (n || 0).toFixed(1);
     chart = html`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W} ${H}`} width="100%" height=${String(H)} role="img" aria-label=${`Strength reading over the last ${pts.length} full sessions`}>${holoLine('exhg', W)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map(p => p.map(f).join(',')).join(' ')}></polyline>${xy.map(p => svg`<circle cx=${f(p[0])} cy=${f(p[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip="Each full session's working sets read as one number from loads, reps, and RIR when it is rated on most sets. It shows direction only and is not a 1RM. Sessions where the lift was done lighter are left out.">Strength reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
+      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets read as one number from loads${rirOff() ? ' and reps' : ', reps, and RIR when it is rated on most sets'}. It shows direction only and is not a 1RM. Sessions where the lift was done lighter are left out.`}>Strength reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
   }
   const bs = bestSet(exId);
   const best =

@@ -39,11 +39,12 @@ const FILE = process.argv[2] || 'index.html';
 const LB = 0.45359237;
 
 (async () => {
-  const P = await open(FILE, { clock: '2026-10-15T10:00:00', realStarter: true });
+  const P = await open(FILE, { clock: '2026-10-15T10:00:00', realStarter: true, rir: 'on' });
   const { page } = P; const ev = (f, a) => page.evaluate(f, a);
   await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'lb'; L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); L.render(); });
-  // A log of these sessions only, nothing in progress.
-  const log = sessions => ev(sessions => { const L = window.__ironlog; const s = L.state; s.sessions = sessions; s.draft = null; s.deloadWeek = null; s.injuries = []; L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.render(); }, sessions);
+  // A log of these sessions only, nothing in progress, of a lifter who rates reps in reserve (a new install, and one
+  // after Erase everything, starts with it off).
+  const log = sessions => ev(sessions => { const L = window.__ironlog; const s = L.state; s.sessions = sessions; s.draft = null; s.deloadWeek = null; s.injuries = []; s.settings.rirMode = 'on'; L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.render(); }, sessions);
   const ses = (id, date, exId, rr, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId, rr, sets: sets.map(([w, r]) => ({ w, r, rir: 1, warm: false, drop: false })) }] });
   // The starter's first day with only this lift, its rows cut to n when given.
   const start = (exId, n) => ev(([exId, n]) => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; d.ex = d.ex.filter(b => b.exId === exId); if (n) d.ex[0].sets.length = n; d._rampAsked = true; L.ui.tab = 'today'; L.saveNow(); L.render(); }, [exId, n || 0]);

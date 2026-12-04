@@ -357,6 +357,108 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275, NEW-276, NEW-277 and NEW-278)
+
+- **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
+  Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
+  lift and its own log, so with neither it read nothing. Now, with nothing today and nothing on the lift (a lift never
+  done, or fresh after a long break), a load past the lift's Heaviest available asks, and with none set, one more than
+  ten times the heaviest set logged on any exercise (`ODD_FIRST`, a convention: an extra digit; three times, the
+  session's factor, would ask about a real leg press beside a bench). A log with nothing in it has nothing to read
+  against. tests/session.js L-49 (fails on 2.80, baselines/r129.html). V first deferred it (17:36), then said go on
+  everything (2026-12-02 12:07); the rule first put to V (twice the heaviest on the same equipment, else 4000 lb)
+  was changed before building: twice asks about a cable row beside cable raises, and 4000 lb was wrong (the field's
+  bound, `LOAD_MAX`, is 20000 lb).
+- **NEW-270, a lost signal said as an error (V, 2026-12-01, the live app: "1 logged error", "rows No connection. Try
+  again when you have signal."):** the account code turned a request the network did not carry into an error with
+  code `error`, so `netFault` read it as the app's own whenever the phone said it was online: the rows' check logged
+  it as a fault, the app's error log sent it to the account, and the rows could stop for the visit. The account code
+  now gives it code `offline`, read by `noSignal` (providers.ts) from the error alone; Settings > More counts and lists
+  only faults (`noSignalSaid` on each line), and the network's lines stay in the log for Copy diagnostics, as the 3D
+  view's addresses and the sync's timeouts are kept (tests/r59.js 10, 11). A first build dropped those lines from
+  the log altogether; r59 caught it. tests/errlog.js (fails on 2.80).
+- **REV41-5, the account's rows lost said as offline:** an answer with no layout (the rows lost on the server) now
+  says the account needs attention, with why (`ROWS_LOST`), never "Offline", which waiting never ends; the log stays
+  on the phone and each sync asks again. tests/rows.js, the lost-rows case in "a crossing back whose ask fails"
+  (fails on 2.80), and its broken copy.
+- **REV43, the independent review of 2.80's fixes and 2.81** (claude/ironlog-rev43-review-report.md), each finding
+  rerun before it was acted on. F1: Finish's "Mark them done and save" with a load far off logged as typed saved the
+  rows under it at that load, not the 135 they showed (new in 2.80): `markAll` now reads each row's shown load once, as
+  Done for the rest does; tests/session.js L-18. F2: with Fill in on, a load typed back down to the suggestion was
+  moved by a correction above (new in 2.80): one rule of whose load a row holds, `appMade`, a load the lifter typed,
+  stepped or confirmed theirs (`own`, for the visit, as `carried` is), read wherever the app moves rows and by − Set;
+  L-50. F3: a real first leg press after a log of curls is asked about (NEW-269): kept, its cost written where the rule
+  is (docs/EVIDENCE.md). F4: lost rows said once and never asked again (2.81's first fix): said through the sync's
+  failure path as a refusal, which asks again; tests/rows.js with the rows put back, and a broken copy. Its
+  suspicions: Settings reads only the app's own words (a server's "Service Unavailable" counted, tests/errlog.js);
+  `offline` only for a request with no answer.
+- **UAT-6 and UAT-16, the session screen's first screenful (V, 2026-12-02 14:48 PT, option B on the canvas "Ironlog:
+  workout screen options"):** above the first lift sat a row of six controls (the date, Check-in, Short on time,
+  Bodyweight, Save for later, Discard), and the target box spent two lines on last time, so the first set's row began
+  at 582 of 844. The six went into one **Workout** button's sheet (`wkmenuSheet`, workout.ts), each doing what its
+  button did, Bodyweight and Save for later keeping their tips, no field taking the keyboard as it opens (`noKb`,
+  page.ts). Discard was on the screen twice; it stays beside Finish and is last in the sheet, in red, asking first
+  once anything is entered (item 60's rule; tests/flows.js and tests/r21.js moved to the sheet). A past workout or
+  an edit keeps its date and minutes on the screen, since they are what it records. V asked why option B dropped
+  Last and the PR line: they stay, on one line ("Last (Nov 7) · Heaviest 190×8, Oct 24"), since last time's sets are
+  in the Last column already; the Today line stays first as what to do on this set. The first row now starts at 455.
+  tests/session.js L-51 (fails on cff798f); r25, r44, r45, r55-1, r69, r80, r81 and personas reach the moved buttons
+  through the sheet.
+- **UAT-15, the line under each lift's name (V, 2026-12-02 16:59, "aligned with removing the rest line", root causes
+  over patches):** "Chest · 3×6-10 @2 RIR · 120s" took two lines. Measured on every library lift at the plan a new
+  lift gets, at 393 x 852, it took one on 3 of 174; taking the rest seconds off alone made it 102, because the line sat
+  beside the three round buttons in 155 of the card's 361 px, so every lift of the delts, the hamstrings or per side
+  still wrapped (146 of 174 at 375 px). The head is two rows now: the grip, the name and the three buttons, a one-line
+  name centred on them, then the line and the unit badge, from under the name to the card's edge (`.bh` a grid,
+  `.bh-sub`; the buttons' row 4 px taller than they are, so the badge's touch area reaches their edge and no further).
+  The badge already made the head two rows, so the head is no taller: 85 px on average at 393, from 94. The rest
+  seconds are off the line: the rest timer says them as it starts (L-14), and the plan is where they are set. A pill on
+  the line (an injury, New machine) has no dot before it, so one that wraps leaves none behind. At 375 to 430 px all
+  174 lines fit one line; at 320, 126, each fact whole. tests/session.js L-52 (fails on ecf53e1); r34b and r87 read
+  the line and the fold button in their new places.
+- **NEW-272, found building UAT-15:** 2.81's joined line in the target box broke inside a fact when last time and the
+  heaviest set did not fit one line ("... Heaviest 235×10, Oct" over "24", after a session below usual). Its facts are
+  now each whole while they fit a line, with a dot between two on one line and none at the start of one (`factsLine`,
+  workout.ts; `.facts`, the dot clipped where a fact starts a line), so facts that do not fit together take a line
+  each, as before they were joined; the text it reads is the same. tests/session.js L-51 (fails on ecf53e1). Also
+  found: NEW-273, a load's number and its unit on two lines at 320 px only, and NEW-274, 12 names on three lines
+  at 393 px beside the three buttons, both left for V.
+- **NEW-275, a new install with reps in reserve off (V, 2026-12-02 17:57 and 2026-12-03 14:02: "I meant i have it off
+  by default ... Auto tick should remain ON by default. No wonder new users with less gym knowledge are overwhelmed"):**
+  new installs had started with RIR on since his 2026-10-03 message was read the other way. `freshState` starts with it
+  off and auto-mark on; a save without the setting reads it on, as the app behaved (`cleanSettings`), so no phone in use
+  changes. A sweep of a new install's screens found RIR named while off, each now in plain words or gone: the plan item
+  editor's "Target RIR" ("Reps to spare", effort read as whole reps to spare while off, `rirScale`), Today's first-session
+  tip, Stats' trend line, the chart's tip and its RIR line. A new lifter finds it in two places: the workout's ? ends
+  with "Turn on reps in reserve", opening Settings' Effort (RIR) (`goEffort`), and the recap of the first workout he
+  finishes with it off says once on the phone "Want to log how many reps you had left in each set? Turn on Reps in
+  reserve." with Turn on (`rirTurnOn`, with Undo; `RIRTIP_KEY`). tests/session.js L-53 (fails on ec1b608), personas 1,
+  migration (every build's save keeps its setting); the session suite's lifter states the RIR on it was written on.
+- **NEW-276, reps in reserve named while off (found building NEW-275):** that sweep read only what a new install shows;
+  tests/wording.js 6 reads everything drawn with it off, folded or not, on the days whose lines speak of effort (a
+  lighter day, a deload, an injury, a lift back after a break, a low check-in), and on ec1b608 listed 153 lines: the
+  engine's lines ("with 3 or more reps in reserve"), the lighter and deload notes ("3+ RIR"), Quick entry's examples,
+  the check-in's card, Your training's tips, the adjustments tip, and help that stated a rule false while off (the
+  week's and Stats' Volume help counting a set at RIR 4 as not hard, Lifts' help reading reps plus RIR). The engine had
+  read its scale from the stored setting and the screens theirs from `rirScale`: one source now, `effScaleOf`
+  (format.ts), with reps to spare while off, so the back-after-a-break line and the notes also speak RPE on that scale.
+  The help and tips are worded by `rirOff()`. The suites' harness keeps reps in reserve on for a page opened with no
+  log, as they were written (tests/h.js, beside the starter routine they keep); opts.realStarter runs a new install.
+- **NEW-277 and NEW-278, the switch named and offered both ways (V, 2026-12-03 19:15: "Your lack of capitalization for
+  instance "Turn on reps in reserve" can be confusing"; "existing phones can keep rir but maybe add a one time pop up
+  or toast on how to simply disable rir and or that its not mandatory, without causing confusion"):** the ?'s link
+  named the setting in lower case and only opened Settings. One action now, `rirSwitch`, turns it on or off where the
+  lifter is, with Undo, said by its name in bold: the ? ends with Turn on **Reps in reserve** while it is off and Turn
+  off **Reps in reserve** (rating sets is optional) while it is on; the recap after the next workout says once on the
+  phone either "Want to log how many reps you had left in each set? Turn on Reps in reserve." or, on a phone in use,
+  "Logging how many reps you had left in each set is optional. Turn off Reps in reserve if you'd rather not.", and a
+  switch in the ? counts as said (`RIRTIP_KEY`). Not a toast or a pop-up: advice lives where it applies (Messages,
+  V 2026-11-10). tests/session.js L-53, failing on 8791099.
+- **UAT-17, closed as not a problem:** a workout opened three days after it began reads "Started Nov 13 · ~8 min left"
+  and "Target:", and Finish saves it on its day with no minutes; the minutes are the sets left, true whenever it is
+  picked up.
+- **Kept:** baselines/r129.html (2.80, live 2026-12-01), in tests/migration.js and tests/wayback.js.
+
 ### r129 (2026-11-29, version 2.80; a machine loaded with a stack or plates, each machine its own; tracker rows NEW-255 to NEW-268 and REV42)
 
 V's friend, by screenshot (2026-11-29): a split squat on a plate-loaded machine (Atlantis PW335) read as a Stack

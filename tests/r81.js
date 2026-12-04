@@ -17,7 +17,7 @@
 //   6  R81-3 (the review of 2.35; older): an import keeps an exercise's note on any of its rows, not only its first
 //      (a Strong-style file with a warm-up row first), and the workout's note as before.
 // R81_ONLY=1,2 runs some sections.
-const { open, tab } = require('./h');
+const { open, tab, wkOp } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -76,8 +76,10 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     const D = await app();
     ok(await startToday(D), '2. (setting up) a session is open');
     const before = await draftOf(D);
-    const btn = await D.page.$('#view .ph [data-act="bwOpen"]');
-    ok(!!btn, "2. the session's header has a Bodyweight button");
+    // Since 2.81 the button is in the Workout sheet beside the workout's name (V, 2026-12-02; tests/session.js L-51).
+    await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
+    const btn = await D.page.$('#modal [data-op="bwOpen"]');
+    ok(!!btn, "2. the session's Workout sheet has a Bodyweight button");
     ok(!(await D.page.$('#bwAsk')), '2. (a guard) with a weigh-in logged, the session shows no bodyweight card of its own');
     if (btn) {
       await btn.click();
@@ -90,8 +92,7 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
       await wait(400);
       const st = await D.page.evaluate(d => { const L = window.__ironlog; return { today: L.state.bodyweights.filter(b => b.date === d).map(b => b.kg), modal: L.ui.modal && L.ui.modal.kind }; }, DAY);
       ok(st.today.length === 1 && Math.abs(st.today[0] - 81.5) < 1e-6 && !st.modal, "2. Save logs today's weigh-in once and closes the sheet", st);
-      await btn.click().catch(() => D.page.click('#view .ph [data-act="bwOpen"]'));
-      await wait(300);
+      await wkOp(D.page, 'bwOpen');
       await D.page.fill('#bwSheetVal', '82');
       await D.page.click('#modal [data-act="addBW"]');
       await wait(400);
@@ -105,8 +106,9 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     await wait(300);
     await D.page.click('#modal [data-act="pastGo"][data-day="0"]').catch(() => {});
     await wait(500);
-    const pb = await D.page.$('#view .ph [data-act="bwOpen"]');
-    if (ok(!!pb, "2. a past workout's header has the Bodyweight button too")) {
+    await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
+    const pb = await D.page.$('#modal [data-op="bwOpen"]');
+    if (ok(!!pb, "2. a past workout's Workout sheet has the Bodyweight button too")) {
       await pb.click();
       await wait(300);
       await D.page.fill('#bwSheetVal', '80');
@@ -125,8 +127,9 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]').catch(() => {});
     await wait(500);
     const before = await draftOf(D);
-    const leave = await D.page.$('#view [data-act="wkAway"]');
-    if (ok(!!leave, '3. the session has Save for later (Save and leave before 2.63)')) {
+    await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
+    const leave = await D.page.$('#modal [data-op="wkAway"]');
+    if (ok(!!leave, '3. the session has Save for later, in its Workout sheet (Save and leave before 2.63)')) {
       await leave.click();
       await wait(400);
       const t = await D.page.evaluate(() => ({ resume: !!document.querySelector('#view [data-act="wkResume"]'), start: !!document.querySelector('#view [data-act="startSession"], #view [data-act="startFree"]'), session: !!document.querySelector('#view section.block'), secs: [...document.querySelectorAll('#view [data-sk]')].map(e => e.dataset.sk), draft: !!window.__ironlog.state.draft }));
@@ -137,15 +140,13 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
       await wait(400);
       ok(await D.page.evaluate(() => !!document.querySelector('#view section.block')), '3. Resume opens the workout');
       ok((await draftOf(D)) === before, '3. resumed with every set as it was');
-      await D.page.click('#view [data-act="wkAway"]');
-      await wait(300);
+      await wkOp(D.page, 'wkAway');
       await D.page.click('#tabs button[data-tab="dash"]');
       await wait(300);
       await D.page.click('#tabs button[data-tab="today"]');
       await wait(400);
       ok(await D.page.evaluate(() => !!document.querySelector('#view section.block')), '3. back on the tab from another one, the workout opens');
-      await D.page.click('#view [data-act="wkAway"]');
-      await wait(300);
+      await wkOp(D.page, 'wkAway');
       await D.page.evaluate(() => window.__ironlog.saveNow());
       await D.page.reload();
       await D.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 });
@@ -160,14 +161,16 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     for (const dark of [false, true]) {
       const D = await app({ w: 320, dark });
       await startToday(D);
+      await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
       const m1 = await D.page.evaluate(() => {
         const sw = (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth;
-        const small = [...document.querySelectorAll('#view [data-act="bwOpen"], #view [data-act="wkAway"]')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length;
-        return { sw, small, n: document.querySelectorAll('#view [data-act="bwOpen"], #view [data-act="wkAway"]').length };
+        const els = [...document.querySelectorAll('#view [data-act="wkMenu"], #modal [data-op="bwOpen"], #modal [data-op="wkAway"]')];
+        const small = els.map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length;
+        return { sw, small, n: els.length };
       });
-      ok(m1.n === 2 && !m1.sw && !m1.small, `4. the session's new buttons fit 320 px with 44 px targets (${dark ? 'dark' : 'light'})`, m1);
-      await D.page.click('#view [data-act="wkAway"]').catch(() => {});
-      await wait(300);
+      await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
+      ok(m1.n === 3 && !m1.sw && !m1.small, `4. the Workout button and its sheet's Bodyweight and Save for later fit 320 px with 44 px targets (${dark ? 'dark' : 'light'})`, m1);
+      await wkOp(D.page, 'wkAway').catch(() => {});
       const m2 = await D.page.evaluate(() => { const r = document.querySelector('#view [data-act="wkResume"]'); const b = r && r.getBoundingClientRect(); return { sw: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth, h: b ? b.height : 0 }; });
       ok(!m2.sw && m2.h >= 44, `4. the resume card fits 320 px with a 44 px button (${dark ? 'dark' : 'light'})`, m2);
       await D.browser.close();
@@ -179,8 +182,7 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]').catch(() => {});
     await wait(400);
     const left = await D.page.evaluate(() => window.__ironlog.state.draft.id);
-    await D.page.click('#view [data-act="wkAway"]').catch(() => {});
-    await wait(300);
+    await wkOp(D.page, 'wkAway').catch(() => {});
     const T = await tab(D, FILE);
     await wait(800);
     await T.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.state.draft._leftAsked = true; L.ACT.finishNow(); });

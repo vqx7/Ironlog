@@ -136,8 +136,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
     await T.browser.close();
   }
 
-  // NEW-108 (V, 2026-11-10: "drop it from the timer's button label"): an exercise's rest is said once on its card, in
-  // the line under its name; the rest timer's button is its icon, its rest said to a screen reader.
+  // NEW-108 (V, 2026-11-10: "drop it from the timer's button label"): the rest timer's button is its icon, its rest said to
+  // a screen reader. Since 2.81 the line under the name does not say the rest either (V, 2026-12-02, UAT-15): the timer
+  // says it as it starts (session L-14, L-52).
   {
     const R = await open(process.env.IRONLOG_FILE || 'index.html', { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const r = await R.page.evaluate(async () => {
@@ -150,7 +151,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
       return { btn: b ? b.innerText.trim() : null, aria: b ? b.getAttribute('aria-label') : null, line: card ? (card.innerText.match(/180s/g) || []).length : -1 };
     });
     ok(r.btn === '⏱' && r.aria === 'Start a 180 second rest', 'NEW-108: the rest timer button is its icon, its rest said to a screen reader: ' + JSON.stringify(r));
-    ok(r.line === 1, 'NEW-108: the card says its rest once, in the line under its name: ' + JSON.stringify(r));
+    await R.page.click('[data-act="tStart"]'); await new Promise(q => setTimeout(q, 300));
+    const t = await R.page.evaluate(() => { const el = document.getElementById('timer'); return el.hidden ? '' : el.innerText.replace(/\s+/g, ' ').trim(); });
+    ok(r.line === 0 && /^3:00 Rest\b/.test(t), 'UAT-15: the card does not say its rest in its text; the timer says it as it starts (3:00): ' + JSON.stringify({ ...r, timer: t }));
     await R.browser.close();
   }
 

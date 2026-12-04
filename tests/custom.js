@@ -34,7 +34,9 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
        one these cases were written on, 5 lb or 2.5 kg, set on it as the Plan editor sets it (the default by
        equipment, 10 lb or 5 kg since r68, is section 4 here and tests/r68.js section 4). */
     window.__reset = (unit, sessions, exMod, extra, real) => {
-      const A = window.__ironlog; const s = A.normalize(null); s.settings.onboarded = true; s.settings.unit = unit || 'lb'; s.sessions = sessions || [];
+      const A = window.__ironlog; const s = A.normalize(null); s.settings.onboarded = true; s.settings.unit = unit || 'lb';
+      // Reps in reserve on, as these cases were written (a new install starts with it off).
+      s.settings.rirMode = 'on'; s.sessions = sessions || [];
       if (exMod) for (const e of s.exercises) if (exMod[e.id]) Object.assign(e, exMod[e.id]);
       if (extra) extra(s);
       if (!real) for (const e of s.exercises) if (e.inc == null && ['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = (unit || 'lb') === 'kg' ? 2.5 : 5 * 0.45359237;

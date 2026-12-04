@@ -18,12 +18,12 @@ import { parkedHeld } from './park';
 import { CARDIO, CWHEN, ML, injLabel, onMachines } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
-import { missedTag, repSpan, effLeastShort, LIGHT_RIR, fmtDate, estMin } from './format';
+import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
 import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { today, EPS, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
-import { rirScale, effShow, effName } from './effort';
+import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
 import { bodyU, draftMachine, effW, EX, exName, fmtWOf, greyW, liftU, saidLoad, tapStep } from './live';
 import { sessionShown, state } from './store';
@@ -39,7 +39,8 @@ import {
   hintOnce,
   sessProgress,
   markedNew,
-  begunIn
+  begunIn,
+  effLeastShort
 } from './session';
 import type { DraftBlock, DraftSet } from './types';
 import type { ExerciseLike } from './model';
@@ -59,6 +60,7 @@ import {
 import { section, tipButton, fieldValue, helpButton, howText, drawing, drawScreen } from './view';
 
 import type { Part } from './view';
+import { marked } from './marks';
 import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
@@ -88,7 +90,7 @@ const NEW_TIP =
 /** What the line under a free weight's name says of a new machine or gym (above). */
 function machineTag(d: NonNullable<typeof state.draft>, exId: string): Part {
   if (onMachines(EX(exId))) return '';
-  return markedNew(d, exId) ? html` · <span class="tag" data-tip=${NEW_TIP}>New machine</span>` : '';
+  return markedNew(d, exId) ? html` <span class="tag" data-tip=${NEW_TIP}>New machine</span>` : '';
 }
 /* A machine, cable or Smith lift's own line (V's friend, 2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart): the machine it is on and how the lifter
@@ -243,6 +245,32 @@ function chkSum(d: Draft): string {
     .join(', ');
 }
 
+/** The workout's date: today's for one in progress, changed to log it as a past one. */
+const dateField = (d: Draft): TemplateResult =>
+  html`<input type="date" data-bind="draftDate" .value=${fieldValue(d.date)} max=${today()} aria-label="Session date" data-tip="Change to log a past session">`;
+/** How long a past workout or an edited one took. */
+const minField = (d: Draft): TemplateResult =>
+  html`<input type="text" inputmode="numeric" class="minf" data-bind="draftMin" .value=${fieldValue(d.durMin ? String(d.durMin) : '')} placeholder="Minutes" aria-label="Minutes the workout took" data-tip="How long the workout took. Optional." enterkeyhint="done">`;
+
+/* The Workout sheet: what a workout needs now and then, kept off the screen used on every set (V, 2026-12-02). The
+   date of one in progress, the check-in, Short on time while minutes are left, the weigh-in, Save for later and
+   Discard, each doing what its button did; Discard is also beside Finish, and asks first once anything is entered. A
+   past workout or an edit shows its date and minutes on the screen itself, since they are what it records. */
+/** The Workout sheet of the workout open. */
+export function wkmenuSheet(): TemplateResult | null {
+  const d = state.draft;
+  if (!d) return null;
+  const op = (
+    o: string,
+    l: string,
+    more?: { cls?: string; label?: string; date?: string; tip?: string }
+  ): TemplateResult =>
+    html`<button class=${'btn fullw u-mt6 ' + (more?.cls || '')} data-act="bMenuDo" data-op=${o} data-date=${more?.date ?? nothing} aria-label=${more?.label ?? nothing} data-tip=${more?.tip ?? nothing}>${l}</button>`;
+  const live = !d.past && !d.editingId;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
+    ${live ? html`<label class="field">Date${dateField(d)}</label>` : nothing}${d.past ? '' : op('chkOpen', 'Check-in', { label: chkSum(d) ? `Check-in: ${chkSum(d)}` : 'Check-in, optional' })}${leftMin(d) > 0 ? op('shortOpen', 'Short on time') : ''}${op('bwOpen', 'Bodyweight', { date: d.date, tip: 'Log or update your weigh-in without leaving the workout' })}${op('wkAway', 'Save for later', { tip: 'Everything is saved as you go. Today shows the workout to resume.' })}${op('discard', d.editingId ? 'Cancel edit' : 'Discard', { cls: 'danger' })}</div>`;
+}
+
 /** The low answers of a session's check-in. */
 const chkLow = (d: Draft): number => CHK_Q.filter(([k]) => (d.chk || {})[k] === 1).length;
 
@@ -271,7 +299,7 @@ export function readyCard(d: Draft, low: number): Part {
   if (low >= 2 && !open && d.ex.some(b => b.light))
     return html`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads.</p>`;
   if (low < 2)
-    return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep in reserve if it feels heavy.</p>`;
+    return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? 'to spare' : 'in reserve'} if it feels heavy.</p>`;
   return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make it lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, nothing to beat.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make it lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on time</button>` : ''}</div></div>`;
 }
 
@@ -415,6 +443,17 @@ function progressLine(b: DraftBlock, bi: number): Part {
     : '';
 }
 
+/* Facts joined on one line (last time and the heaviest set, V 2026-12-02): each kept whole while it fits, a dot between
+   two on one line and none at the start of one, so facts that do not fit together take a line each, as they did before
+   they were joined, and the date of the heaviest set never splits from it. The dot is text, so the line reads as written. */
+/** Facts as one line that wraps only between them while each fits a line (.facts), or nothing for none. */
+function factsLine(cls: string, parts: readonly string[]): Part {
+  const fs = parts.filter(Boolean);
+  return fs.length
+    ? html`<span class=${cls + ' facts'}>${fs.map((f, i) => html`<span>${i ? html`<span class="fdot"> · </span>` : ''}${f}</span>`)}</span>`
+    : '';
+}
+
 /** Whether an exercise is drawn folded: folded by hand, or, in a session, done and not opened again with no fold waiting for its moment. */
 const isFolded = (d: Draft, b: DraftBlock, bi: number): boolean =>
   blkIsShut(bi, b) || (!d.editingId && blockDone(b) && !blkIsOpen(bi, b) && !W.foldWait.has(b));
@@ -466,11 +505,15 @@ function blockPart(
     !!b.lastR &&
     b.lastR.some(r => r != null) &&
     b.sets.some((s, i) => !s.done && !s.warm && !s.drop && s.r == null && lastRFor(b, i) != null);
-  return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`} · ${p.rest}s${b.inj ? html` · <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}${machineTag(d, b.exId)}</p></div>
-      <div class="bh-acts"><div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
+  /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
+     whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
+     nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
+  return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
+      <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
+      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}${machineTag(d, b.exId)}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}<span class="tp muted u-dblock">${lastHead(b, dupB)}</span>${bl ? html`<span class="tp muted u-dblock">${bl}</span>` : ''}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
+          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
       }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration set</button> <button class="linkbtn tall" data-act="calSnooze">Not now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
@@ -500,6 +543,26 @@ const LOG_HELP_ON =
 
 const LOG_HELP =
   'W marks a warm-up (kept, never analysed); tap it again for ↳, a drop set (counts as work and volume, never as a PR or target). + Drop adds one under the last set ticked, with no rest before it; a warm-up is added from the ⋯ menu. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the last exercise of the group. Timed holds log seconds in the Sec column. The date can be changed to log a past session.';
+
+/* The workout's ? text. With reps in reserve off (a new install's default) it says every working set counts as hard;
+   on, what RIR is. Either way it ends with the switch, by the setting's name, on a line of its own so its 44 px touch
+   area spaces no line of the text. */
+/** What the workout's ? says. */
+function logHelp(d: Draft): Part {
+  const rest = marked(
+    LOG_HELP +
+      (d.past
+        ? ' Quick entry: no rest timer, and a set counts as done once its reps are typed.'
+        : state.settings.autoDone
+          ? ' Auto-mark is on: sets tick themselves when you leave the reps field.'
+          : '')
+  );
+  const off = rirOff();
+  return html`${off ? 'Every working set counts as hard. ' : marked(LOG_HELP_ON)}${rest}<br />${off ? 'To rate how many reps each set had left:' : 'Rating sets is optional:'}
+    <button type="button" class="linkbtn tall" data-act="rirSwitch" data-v=${off ? 'on' : 'off'}>
+      ${marked(off ? 'Turn on **Reps in reserve**' : 'Turn off **Reps in reserve**')}
+    </button>`;
+}
 
 /* When a workout began, in the header: its time on the day it began, and
    "yesterday" or its date after that (left open overnight, "started 9:00
@@ -548,13 +611,13 @@ export function viewWorkout(d: Draft): TemplateResult {
     : notYet
       ? html`Not started<span id="sessLeft">${left > 0 ? ` · ${estMin(left)} left` : ''}</span>`
       : html`<span id="doneCount">${doneN}</span> <span id="doneWord">${doneN === 1 ? 'set' : 'sets'}</span> done${when ? `, ${when}` : ''}<span id="sessLeft">${left > 0 ? `, ${estMin(left)} left` : ''}</span>`;
-  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a saved session' : d.past ? 'Past workout' : 'Session in progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${d.dayName}</h2>${helpButton('log')}<button class="btn sm danger u-mlauto_fnone" data-act="discard">${d.editingId ? 'Cancel edit' : 'Discard'}</button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
+  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a saved session' : d.past ? 'Past workout' : 'Session in progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${d.dayName}</h2>${helpButton('log')}<button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
     sp.n
       ? html`<div class="sprog"><div class="band" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax=${sp.n} aria-valuenow=${sp.k} aria-valuetext=${`${sp.k} of ${sp.n} sets done`}><div class="fill prog" id="sessBar" style=${`width:${sp.pct}%;--pct:${sp.pct}`}></div></div><span id="sessOf" aria-hidden="true">${sp.k} of ${sp.n}</span></div>`
       : ''
   }
-  <div class="row lh-row"><input type="date" data-bind="draftDate" .value=${fieldValue(d.date)} max=${today()} aria-label="Session date" data-tip="Change to log a past session">${d.past || d.editingId ? html`<input type="text" inputmode="numeric" class="minf" data-bind="draftMin" .value=${fieldValue(d.durMin ? String(d.durMin) : '')} placeholder="Minutes" aria-label="Minutes the workout took" data-tip="How long the workout took. Optional." enterkeyhint="done">` : nothing}${d.past ? '' : html`<button class="btn sm" data-act="chkOpen" aria-label=${chkSum(d) ? `Check-in: ${chkSum(d)}` : 'Check-in, optional'}>Check-in</button>`}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on time</button>` : ''}<button class="btn sm" data-act="bwOpen" data-date=${d.date} data-tip="Log or update your weigh-in without leaving the workout">Bodyweight</button><button class="btn sm" data-act="wkAway" data-tip="Everything is saved as you go. Today shows the workout to resume.">Save for later</button></div></div></div>
-  ${howText('log', (state.settings.rirMode === 'off' ? 'RIR is switched off in Settings, so every working set counts as hard. ' : LOG_HELP_ON) + LOG_HELP + (d.past ? ' Quick entry: no rest timer, and a set counts as done once its reps are typed.' : state.settings.autoDone ? ' Auto-mark is on: sets tick themselves when you leave the reps field.' : ''))}
+  ${d.past || d.editingId ? html`<div class="row lh-row">${dateField(d)}${minField(d)}</div>` : nothing}</div></div>
+  ${howText('log', logHelp(d))}
   ${
     d.free
       ? html`<label class="field u-mt8">Name<input type="text" data-bind="draftName" maxlength=${LIMITS.name} .value=${fieldValue(d.dayName || '')}></label><p class="small muted u-m4-0-0">Not tied to a routine day, so your cycle stays put.</p>`

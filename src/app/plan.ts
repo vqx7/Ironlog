@@ -28,7 +28,7 @@ import {
 } from './library';
 import {
   MAX_DAYS,
-  RIR_TGT_TIP,
+  rirTgtTip,
   dayLabel,
   dayParts,
   dayWorkout,
@@ -54,7 +54,7 @@ import { TRASH_DAYS, LIMITS, EFFORT_TOP, arr, rec, within } from './records';
 import type { Rec } from './records';
 import { andList, numIn, r1, uid, PERCENT, WEEK_DAYS } from './util';
 import { plainTemplate } from './normalize';
-import { effIn, effName, effShow } from './effort';
+import { effIn, effName, effShow, rirOff } from './effort';
 import {
   dayMinutes,
   defBand,
@@ -217,7 +217,7 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
     <label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
     <label class="field">${ex.timed ? 'Min seconds' : 'Rep min'}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
     <label class="field">${ex.timed ? 'Max seconds' : 'Rep max'}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label>
-    <label class="field"><span class="hastip" data-tip=${RIR_TGT_TIP}>Target ${effName()}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
+    <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
     <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label>
     <label class="field">Load step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
     ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}</div>
@@ -280,7 +280,7 @@ export function viewProgram(): TemplateResult {
   const meta = tdays
     ? html`<b>${R.name}</b> · ${tdays} training days${weekly ? ' a week' : ` in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
     : html`<b>${R.name}</b> · ${weekly ? 'fixed weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
-  const head = html`${pageTitle(isActive ? 'Active routine' : 'Not active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', 'Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, RIR, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.')}`;
+  const head = html`${pageTitle(isActive ? 'Active routine' : 'Not active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full
      width button of its own instead of a small one beside the ?. */
   const libBtn = html`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;

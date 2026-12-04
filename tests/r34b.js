@@ -157,7 +157,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // 2a. RPE mode: the exercise header says the target as RPE.
     await start({ rpe: true, ex: [['bench', {}]] });
-    const hdr = await ev(() => document.querySelector('#blk-0 .bh-m p.small').innerText);
+    const hdr = await ev(() => document.querySelector('#blk-0 .bh-sub p.small').innerText);
     ok(/@RPE 9/.test(hdr) && !/RIR/.test(hdr), 'RPE mode: the header reads "@RPE 9", never "@1 RIR"' + T, hdr);
 
     // 2b. The whole-RIR strip at 320 px: six buttons 40 px or wider and 44 tall, inside the screen.

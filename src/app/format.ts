@@ -171,16 +171,25 @@ export const fmtDate = (s: string): string => fmtDateFrom(s, today());
 /* The effort scale a setting names: half points or RPE, else whole RIR. One
    rule for the screens (rirScale, src/app/effort.ts) and the engine's
    sentences (not, on the RPE scale, "RIR 4 at 40 kg against a target of 1"
-   under a header reading @RPE 9). */
+   under a header reading @RPE 9). While reps in reserve is off the scale is
+   reps to spare: whole reps, said in plain words, since a lifter who does not
+   rate effort is not taught its terms by the app's sentences. */
+/** The scale effort is said in: whole RIR, half points, RPE, or whole reps to spare while reps in reserve is off. */
+export type EffScale = 'whole' | 'half' | 'rpe' | 'spare';
+
 /** The effort scale a setting's value names. */
-export function effScale(v: unknown): 'whole' | 'half' | 'rpe' {
+function effScale(v: unknown): 'whole' | 'half' | 'rpe' {
   return v === 'half' || v === 'rpe' ? v : 'whole';
 }
+
+/** The scale effort is said in for these settings: reps to spare while reps in reserve is off, else the one picked. */
+export const effScaleOf = (s: { readonly rirMode?: unknown; readonly rirScale?: unknown }): EffScale =>
+  s.rirMode === 'off' ? 'spare' : effScale(s.rirScale);
 
 /* What is stored is always RIR; RPE is EFFORT_TOP less it. One decimal, so
    half points show as they were entered. */
 /** An effort, stored as RIR, as shown in a scale. */
-export function effAt(scale: 'whole' | 'half' | 'rpe', rir: number): string {
+export function effAt(scale: EffScale, rir: number): string {
   return scale === 'rpe' ? String(r1(EFFORT_TOP - rir)) : String(r1(rir));
 }
 
@@ -191,10 +200,8 @@ export function effAt(scale: 'whole' | 'half' | 'rpe', rir: number): string {
 /** The reps in reserve a lighter day, a deload or an injury hold asks for at least. */
 export const LIGHT_RIR = 3;
 
-/** That effort or easier in a sentence: "3 or more reps in reserve", or "RPE 7 or less". */
-export const effLeast = (scale: 'whole' | 'half' | 'rpe', rir: number): string =>
-  scale === 'rpe' ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)} or more reps in reserve`;
-
-/** The same for a session header: "3+ RIR", or "RPE 7 or less". */
-export const effLeastShort = (scale: 'whole' | 'half' | 'rpe', rir: number): string =>
-  scale === 'rpe' ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)}+ RIR`;
+/** That effort or easier in a sentence: "3 or more reps in reserve", "RPE 7 or less", or "3 or more reps to spare". */
+export const effLeast = (scale: EffScale, rir: number): string =>
+  scale === 'rpe'
+    ? `RPE ${effAt(scale, rir)} or less`
+    : `${effAt(scale, rir)} or more reps ${scale === 'spare' ? 'to spare' : 'in reserve'}`;

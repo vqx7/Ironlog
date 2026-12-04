@@ -48,6 +48,7 @@ import {
   blkRef,
   setRef,
   carried,
+  own,
   draftSet,
   editFp0,
   keepOpen,
@@ -476,6 +477,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (w != null) {
           setLoad(s, w, wu);
           carried.delete(s);
+          own.add(s);
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
         if (f === 'w' && fillLoads()) carryLoad(b, si, d.date);
@@ -851,7 +853,11 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
   },
   cDraftDel: cardioRemove,
-  // The check-in's sheet, from its button beside the date.
+  // The Workout sheet, from its button beside the workout's name.
+  wkMenu() {
+    if (state.draft) openModal({ kind: 'wkmenu' });
+  },
+  // The check-in's sheet, from the Workout sheet.
   chkOpen() {
     if (state.draft) openModal({ kind: 'checkin' });
   },

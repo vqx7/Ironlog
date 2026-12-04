@@ -355,7 +355,12 @@ const SCENARIOS = [
     for (const m in b) bands[m] = [0, b[m][1]];
     const one = (id, k, exId, w, rs) => ({ id, date: day(h.today, k), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', ex: [{ exId, rr: [6, 10], sets: rs.map(r => ({ w, r, rir: 2, done: true })) }] });
     return { ...h, ids: ['bench', 'dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], bands },
-      sessions: [-35, -28, -21, -14, -7, 0].flatMap((k, i) => [one('fb' + i, k, 'bench', 80 + i, [8, 8]), one('fd' + i, k, 'dbBench', db[i][0], db[i].slice(1))]).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)) } }; }
+      sessions: [-35, -28, -21, -14, -7, 0].flatMap((k, i) => [one('fb' + i, k, 'bench', 80 + i, [8, 8]), one('fd' + i, k, 'dbBench', db[i][0], db[i].slice(1))]).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)) } }; },
+  // Effort said in each scale (2.81, NEW-276): a bench back after eleven weeks, in a deload week, with reps in reserve
+  // off (reps to spare) and on the RPE scale; the wide histories say a deload's and a return's effort in whole RIR only.
+  ...[{ rirMode: 'off' }, { rirScale: 'rpe' }].map(eff => h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: monday(h.today), draft: null, settings: { ...h.raw.settings, restWeeks: [], ...eff },
+    sessions: [[-77, 60], [-73, 62.5], [-70, 65]].map(([n, w], i) => ({ id: 'eff' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }))
 ];
 
 // The child: the bundle on the page's histories, under V8's coverage.
@@ -510,7 +515,7 @@ const MACHINE_SCENARIOS = [
     histories.push({ seed: 52000 + i, today: h.today, state, calls });
     if (histories.length === BATCH || i === K + ALL.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
   }
-  ok(/Volume advice appears here after your second week back/.test(made[0] || '') && /Every muscle on plan, nothing stalled/.test(made[1] || '') && /Every muscle at target, nothing stalled/.test(made[3] || '') && /Chest strength is falling over \d+ weeks/.test(made[4] || '') && /is at the top of its range at [^:]+ and has stalled over the last \d+ weeks: it is due a step up/.test(made[5] || '') && /Every muscle at target, nothing stalled/.test(made[6] || '') && /Barbell Bench Press has stalled\. Try another rep range/.test(made[made.length - 3] || '') && /"DB Bench Press is falling over \d+ weeks\. Check sleep and recovery before adding sets\./.test(made[made.length - 1] || ''), 'the hand-made histories reach the coach lines they were made for', made);
+  ok(/Volume advice appears here after your second week back/.test(made[0] || '') && /Every muscle on plan, nothing stalled/.test(made[1] || '') && /Every muscle at target, nothing stalled/.test(made[3] || '') && /Chest strength is falling over \d+ weeks/.test(made[4] || '') && /is at the top of its range at [^:]+ and has stalled over the last \d+ weeks: it is due a step up/.test(made[5] || '') && /Every muscle at target, nothing stalled/.test(made[6] || '') && /Barbell Bench Press has stalled\. Try another rep range/.test(made[made.length - 5] || '') && /"DB Bench Press is falling over \d+ weeks\. Check sleep and recovery before adding sets\./.test(made[made.length - 3] || '') && /"text":"Deload week\. It ends Sunday\.","why":"[^"]*3 or more reps to spare\./.test(made[made.length - 2] || '') && /"text":"Deload week\. It ends Sunday\.","why":"[^"]*RPE 7 or less\./.test(made[made.length - 1] || ''), 'the hand-made histories reach the coach lines they were made for, the last two a deload week\'s effort in reps to spare and in RPE', made);
   ok(!B.errors.length, 'no page errors while the page answered', B.errors.slice(0, 3));
   await settle(browser.close(), 'closing the browser');
 

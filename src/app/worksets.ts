@@ -71,6 +71,7 @@ import {
   blkIsShut,
   blkRef,
   carried,
+  own,
   keepOpen,
   mixSeen,
   setIdx,
@@ -128,7 +129,12 @@ export function adjOn(): boolean {
 
 /** A row's load is the app's, not the lifter's: empty (grey), the suggestion, carried down from a typed load above, or put there by the adjustment. */
 function appLoad(b: DraftBlock | null | undefined, x: DraftSet): boolean {
-  return x.w == null || (!!b && x.w === b.sw) || carried.has(x) || !!(b && b.adj && Math.abs(x.w - b.adj.w) < EPS);
+  return x.w == null || appMade(b, x);
+}
+/** A row's load is one the app put there (the suggestion, carried down, or the adjustment's), never one the lifter set. */
+export function appMade(b: DraftBlock | null | undefined, x: DraftSet): boolean {
+  if (x.w == null || own.has(x)) return false;
+  return (!!b && x.w === b.sw) || carried.has(x) || !!(b && b.adj && Math.abs(x.w - b.adj.w) < EPS);
 }
 
 /* A row that holds nothing of the lifter's: not ticked, no reps, no RIR, and
@@ -692,7 +698,8 @@ export function refreshBlock(b: DraftBlock): void {
     sw: sg.w == null ? null : sg.w
   });
   for (const x of b.sets)
-    if (!x.done && !x.warm && !x.drop && x.r == null && x.w === oldW && !carried.has(x)) madeLoad(x, sg.w ?? null);
+    if (!x.done && !x.warm && !x.drop && x.r == null && x.w === oldW && !carried.has(x) && !own.has(x))
+      madeLoad(x, sg.w ?? null);
 }
 
 /* A workout set aside comes back to a log that may have changed while it waited: the session edited saved, a past
@@ -816,11 +823,11 @@ export function adjRows(b: DraftBlock, prev: NextSetsAdj | null, next: NextSetsA
     });
   if (prev && (!next || next.at !== prev.at || next.w !== prev.w))
     rows(prev.at, x => {
-      if (x.w != null && Math.abs(x.w - prev.w) < EPS) madeLoad(x, prev.from);
+      if (x.w != null && !own.has(x) && Math.abs(x.w - prev.w) < EPS) madeLoad(x, prev.from);
     });
   if (next)
     rows(next.at, x => {
-      if (x.w != null && Math.abs(x.w - next.from) < EPS && (x.w === b.sw || carried.has(x))) madeLoad(x, next.w);
+      if (x.w != null && Math.abs(x.w - next.from) < EPS && appMade(b, x)) madeLoad(x, next.w);
     });
 }
 

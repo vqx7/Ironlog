@@ -82,8 +82,8 @@ const server = http.createServer((req, res) => {
   const navText = await nav.evaluate(() => document.body.innerText.slice(0, 2000));
   ok(/Permission is hereby granted/.test(navText) && !/<div id="view"|Ironlog Preview|data-act=/.test(navText) && !(await nav.evaluate(() => !!document.getElementById('view'))), 'with the worker in control, opening LICENSES.txt in a tab shows the licenses, not the app');
   await nav.close();
-  // Offline.
-  await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
+  // Offline. A lifter who rates reps in reserve, whose rating is kept offline (a new install starts with it off).
+  await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.rirMode = 'on'; L.makeDemo(); L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
   await ctx.setOffline(true);
   await page.reload(); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
   ok(await page.evaluate(() => !!document.querySelector('.hero') && document.querySelectorAll('#view .sec').length > 2), 'offline: the app opens with its data');

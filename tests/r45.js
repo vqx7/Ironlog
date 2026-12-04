@@ -127,7 +127,7 @@ const PW = 'correct horse 45';
     const hint = i => (document.querySelector(`#blk-${i} .hint .tp`) || {}).textContent;
     const ph = i => [...document.querySelectorAll(`#blk-${i} .sg:not(.head) input[data-f="r"]`)].map(x => x.placeholder);
     return { i0, later, first: cells(i0), second: cells(later), h0: hint(i0), h1: hint(later), last: b0.last, prev: b0.prev, ph0: ph(i0), ph1: ph(later), lastR: b0.lastR, repMin: d.ex[later].plan.repMin, copy: !!document.querySelector(`#blk-${later} [data-act="fillLast"]`) }; });
-  ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && dup.h1 === dup.last && dup.h0 !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
+  ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && (dup.h1 || '').split(' · ')[0] === dup.last && (dup.h0 || '').split(' · ')[0] !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
   ok(dup.ph0[0] === String(dup.lastR[0]) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy last', dup);
   await G.ctx.close();
 

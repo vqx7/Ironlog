@@ -2,7 +2,7 @@
    that names its ranges. */
 
 import { state } from './store';
-import { effAt, effScale } from './format';
+import { effAt, effScaleOf } from './format';
 import { EFFORT_TOP } from './records';
 import { HARD_RIR, RIR_CALL_TOP } from './formulas';
 
@@ -13,8 +13,11 @@ const HALF_REP = 0.5;
    is entered and shown. What is stored is always RIR (RPE 8 is RIR 2, RPE
    8.5 is RIR 1.5), so every estimate, hard-set count and target reads it
    unchanged, and switching back and forth loses nothing. Unset is whole RIR. */
-/** The scale in use: whole RIR, half points, or RPE. */
-export const rirScale = () => effScale(state.settings.rirScale);
+/** The scale in use: whole RIR, half points, or RPE; reps to spare while reps in reserve is off, the scale kept for when it is on. */
+export const rirScale = () => effScaleOf(state.settings);
+
+/** Whether reps in reserve is off: nothing asks for it, every working set counts as hard, and effort is said as reps to spare. */
+export const rirOff = (): boolean => state.settings.rirMode === 'off';
 
 /* An effort as the lifter's scale shows it, blank when there is none, so the screens and the engine's sentences show it by one rule (effAt). */
 /** A stored RIR, or nothing, as the effort scale in use shows it. */
@@ -42,7 +45,7 @@ export const effName = (): string => (rirScale() === 'rpe' ? 'RPE' : 'RIR');
 /** The range the half-set setting names (above), in the scale in use. */
 export const halfLbl = () => {
   const k = rirScale();
-  const from = HARD_RIR + (k === 'whole' ? 1 : HALF_REP);
+  const from = HARD_RIR + (k === 'whole' || k === 'spare' ? 1 : HALF_REP);
   return k === 'rpe'
     ? `RPE ${effAt(k, RIR_CALL_TOP)} to ${effAt(k, from)}`
     : `RIR ${effAt(k, from)} to ${effAt(k, RIR_CALL_TOP)}`;

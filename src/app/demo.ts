@@ -17,7 +17,7 @@ import { IN, LB } from './units';
 import { isCompound, loadMode } from './library';
 import { platesMode } from './library';
 import { DEMO_WEEKS } from './importing';
-import { DELOAD_NOTE } from './session';
+import { deloadNote } from './session';
 import { cleanSess } from './normalize';
 import { demoFirstRun, demoKeep } from './storage';
 import { cloudStop } from './sync';
@@ -31,6 +31,7 @@ import { parkSettle } from './park';
 import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
+import { rirScale } from './effort';
 
 /* Working loads in lb near the end of the 8 weeks, for an intermediate
    lifter of 185 lb. Dumbbells are per dumbbell; bodyweight lifts are added load. */
@@ -271,7 +272,7 @@ export function makeDemo(): void {
               dayName: d.name + ' (deload)',
               routineId: R.id,
               ex,
-              notes: DELOAD_NOTE,
+              notes: deloadNote(rirScale()),
               deload: true,
               demo: true
             },

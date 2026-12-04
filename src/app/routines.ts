@@ -610,8 +610,9 @@ export function tplCountLine(): string {
   return `${upFirst(w)} plans, ${Math.floor(Math.min(...n))} to ${Math.round(Math.max(...n))} days a week`;
 }
 
-/** The Plan editor's tip on target RIR: why the default is 1, a convention. */
-export const RIR_TGT_TIP = `Target RIR is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2.`;
+/** The Plan editor's tip on target RIR: why the default is 1, a convention (in plain words while RIR is off). */
+export const rirTgtTip = (off: boolean): string =>
+  `${off ? 'Reps to spare at the end of each set:' : 'Target RIR is'} ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2.`;
 
 /* ---------- the plan a lift is trained at ---------- */
 

@@ -31,7 +31,7 @@ import {
 } from './formulas';
 import { MK, ML, isCompound, noE1 } from './library';
 import { andList, r1, weekStart, PERCENT, pctOf, shareWords, WEEK_DAYS } from './util';
-import { effScale, LIGHT_RIR } from './format';
+import { effLeast, effScaleOf, LIGHT_RIR } from './format';
 import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
@@ -215,7 +215,7 @@ function quietWeekIn(M: Model): CoachLine | null {
     return {
       tone: 'blue',
       text: `Deload week. It ends Sunday.`,
-      why: `Half the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR} or more reps in reserve. Your targets pick up where they were.`,
+      why: `Half the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
       act: null
     };
   return null;
@@ -250,8 +250,8 @@ function shortfallLineIn(
        adding sets is not the fix. Not in Freestyle mode, where the plan is
        not what the lifter follows. */
     const planned = plannedSetsIn(M, R)[u.m] || 0;
-    // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScale).
-    const rpe = effScale(M.s.settings.rirScale) === 'rpe';
+    // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScaleOf).
+    const rpe = effScaleOf(M.s.settings) === 'rpe';
     const hard = rpe ? 'RPE 7 or harder' : '3 or fewer reps in reserve',
       easy = rpe ? 'at RPE 6 or easier' : 'with 4 or more in reserve';
     if (!freeModeIn(M) && !belowMin(planned, u.lo))

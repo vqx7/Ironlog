@@ -230,14 +230,27 @@ export function quickSheet(m: {
   if (!b) return null;
   const ex = EX(b.exId);
   const kg = liftU(ex) === 'kg';
-  const rp = rirScale() === 'rpe';
-  const tail = rp ? 'rpe 9' : 'rir 1';
-  const eg1 = kg ? `100x5, 5, 4 ${tail}` : `235x5, 5, 4 ${tail}`;
-  const eg2 = rp ? (kg ? '80x8@8 90x6@9' : '185x8@8 205x6@9') : kg ? '80x8@2 90x6@1' : '185x8@2 205x6@1';
-  const ph = kg ? `100x5, 5, 4 ${tail}` : `225x5, 5, 4 ${tail}`;
+  const sc = rirScale();
+  const rp = sc === 'rpe';
+  // With reps in reserve off the examples carry no effort, since nothing asks for it.
+  const off = sc === 'spare';
+  const tail = off ? '' : rp ? ' rpe 9' : ' rir 1';
+  const eg1 = kg ? `100x5, 5, 4${tail}` : `235x5, 5, 4${tail}`;
+  const eg2 = off
+    ? kg
+      ? '80x8 90x6'
+      : '185x8 205x6'
+    : rp
+      ? kg
+        ? '80x8@8 90x6@9'
+        : '185x8@8 205x6@9'
+      : kg
+        ? '80x8@2 90x6@1'
+        : '185x8@2 205x6@1';
+  const ph = kg ? `100x5, 5, 4${tail}` : `225x5, 5, 4${tail}`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}: type sets</h3>${closeX()}</div>
     ${ex.timed ? html`<p class="small muted u-m0">Timed hold: the number after x is seconds, for example <b>25x45, 40</b> or <b>bw x 60, 50</b>.</p>` : ''}
-    <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight (bw or bw+25)' : ''}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${rp ? 'rpe' : 'rir'} at the end applies to every set; @ gives ${effName()} per set. A bare number repeats the last load. Sets fill from the first one not done and are marked done.`}>More</span></p>
+    <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight (bw or bw+25)' : ''}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${off ? '' : `${rp ? 'rpe' : 'rir'} at the end applies to every set; @ gives ${effName()} per set. `}A bare number repeats the last load. Sets fill from the first one not done and are marked done.`}>More</span></p>
     <input type="text" id="qTxt" autocomplete="off" autocapitalize="off" spellcheck="false" value=${m.text || ''} placeholder=${ex.bw ? 'bw x 10, 8, 7' : ph} enterkeyhint="done">
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : ''}
     <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill sets</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
