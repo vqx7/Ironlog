@@ -162,7 +162,9 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // 2b. The whole-RIR strip at 320 px: six buttons 40 px or wider and 44 tall, inside the screen.
     await start({ ex: [['bench', {}]] });
-    await ev(async () => { document.querySelector('.rirb[data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 80)); });
+    // Measured once the strip's opening animation has ended: while it runs, its transform puts a few hundred-thousandths
+    // of a pixel on either side of the 44 px it lays out (43.99997 in WebKit).
+    await ev(async () => { document.querySelector('.rirb[data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 80)); await Promise.all(document.querySelector('.rirstrip').getAnimations().map(a => a.finished.catch(() => null))); });
     const strip = await ev(() => { const s = document.querySelector('.rirstrip'); const bs = [...s.querySelectorAll('[data-act="rirPick"]:not(.rs-x)')].map(b => b.getBoundingClientRect()); const x = s.querySelector('.rs-x').getBoundingClientRect(); return { n: bs.length, minW: Math.min(...bs.map(b => b.width)), minH: Math.min(...bs.map(b => b.height)), inside: bs.every(b => b.left >= 0 && b.right <= innerWidth) && x.right <= innerWidth, xW: x.width, xH: x.height }; });
     ok(strip.n === 6 && strip.minW >= 40 && strip.minH >= 44 && strip.inside && strip.xW >= 44 && strip.xH >= 44, 'the whole-RIR strip at 320 px: 6 buttons at least 40 x 44, the clear button 44, all on screen' + T, strip);
 
