@@ -69,7 +69,7 @@ async function started() {
     await pg.click('#modal button:has-text("Mark them done and save")'); await wait(400);
     const q = await pg.evaluate(() => (document.querySelector('#modal') || {}).innerText || '');
     ok(/far past/.test(q), '2. 2.27-F13: the set far off is asked about first', q.slice(0, 200));
-    await pg.locator('#modal button', { hasText: /^Log it$/ }).click(); await wait(800);
+    await pg.locator('#modal button', { hasText: /^Log It$/ }).click(); await wait(800);
     const r = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; return { draft: !!L.state.draft, n: L.state.sessions.length, reps: s && s.ex[0] ? s.ex[0].sets.map(x => x.r) : null, modal: L.ui.modal && L.ui.modal.kind }; });
     ok(!r.draft && r.n === n0 + 1, '2. 2.27-F13: answered Log it, Finish carries on and saves the session, with no second tap (2.27: the workout stayed open)', r);
     ok(r.reps && r.reps.includes(60) && r.reps.includes(8), '2. 2.27-F13: with both sets as typed, the one asked about and the other', r);

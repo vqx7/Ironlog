@@ -20,7 +20,7 @@
 //      typed steps that set and leaves the next set alone; since 2.41 (REV8-O1, the review of 2.36 to 2.41) it ticks
 //      the set too, as leaving the field any other way does (the pills stay on it, NEW-100).
 // R83_ONLY=1,2,3,4,5,6,7 runs some sections.
-const { open } = require('./h');
+const { open, asDrawn } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -158,7 +158,7 @@ async function app(o = {}) {
       // moves beside it in one even line, "5 kg", "1 rep", at least 8 px clear of the minus and plus drawn (the 44 px targets
       // around them are not drawn, and the text may lie over their edges). Since 2.42 (NEW-104) the pill is drawn inside its 44 px targets by the group's ::before, so the accent is read there.
       const pills = await D.page.evaluate(() => [...document.querySelectorAll('#blk-0 .stepr-g')].map(g => { const r = g.getBoundingClientRect(), t = g.querySelector('.stepr-v b'), tr = t && t.getBoundingClientRect(), bs = [...g.querySelectorAll('button')].map(x => x.getBoundingClientRect()); return { top: Math.round(r.top), v: t ? t.textContent : null, inside: !!tr && (gl => tr.left >= gl[0].right + 8 && tr.right <= gl[1].left - 8)([...g.querySelectorAll('button')].map(x => { const q = document.createRange(); q.selectNodeContents(x); return q.getBoundingClientRect(); })), accent: (q => q.backgroundImage === 'none' && q.backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--volt').trim().replace(/^#(..)(..)(..)$/, (m, r, gg, b) => `rgb(${parseInt(r, 16)}, ${parseInt(gg, 16)}, ${parseInt(b, 16)})`))((c => (c.content && c.content !== 'none' ? c : getComputedStyle(g)))(getComputedStyle(g, '::before'))) }; }));
-      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === '5 kg' && pills[1].v === '1 rep' && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the step a tap moves between minus and plus with its unit (5 kg on a bar, 1 rep)`, pills);
+      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === asDrawn('5 kg') && pills[1].v === '1 rep' && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the step a tap moves between minus and plus with its unit (5 kg on a bar, 1 rep)`, pills);
       await D.page.click('#blk-0 .stepr button[data-sf="w"][data-d="1"]'); await wait(300);
       const b = await look();
       ok(+b.w === +a.w + 5 && b.sw === +b.w && !b.done, `5. (${w} px) plus on a barbell lift in kg: the lift's load step up, 5 kg with none of its own (EQUIP_STEP, V 2026-11-02; ${a.w} to ${+a.w + 5}), stored as that number typed, the set not ticked`, { a: a.w, b: b.w, sw: b.sw, done: b.done });
