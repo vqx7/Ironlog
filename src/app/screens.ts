@@ -108,7 +108,7 @@ export function renderInner(): void {
       tb.classList.toggle('live', !!d);
       const sp = tb.querySelector('span');
       if (sp) sp.textContent = d ? 'Session' : 'Today';
-      tb.setAttribute('aria-label', d ? (d.editingId ? 'Session being edited' : 'Session in progress') : 'Today');
+      tb.setAttribute('aria-label', d ? (d.editingId ? 'Session Being Edited' : 'Session in Progress') : 'Today');
     }
   }
   drawWeekBar();

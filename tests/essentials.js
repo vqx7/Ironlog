@@ -181,7 +181,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => document.querySelector('[data-act="cDraftDel"][data-c="1"]').click()); await A.page.waitForTimeout(120);
   ok(await ev(() => window.__ironlog.state.draft.cardio.length === 1 && !document.querySelector('#toast button')), 'an empty cardio entry is removed without a prompt');
   await ev(() => document.querySelector('[data-act="cDraftDel"][data-c="0"]').click()); await A.page.waitForTimeout(120);
-  ok(await ev(() => window.__ironlog.state.draft.cardio.length === 1 && window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm' && /12 min/.test(document.getElementById('modal').innerText)), 'a filled cardio entry asks first (r25)');
+  ok(await ev(() => window.__ironlog.state.draft.cardio.length === 1 && window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm' && /12\smin/.test(document.getElementById('modal').innerText)), 'a filled cardio entry asks first (r25)');
   await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await A.page.waitForTimeout(120);
   ok(await ev(() => window.__ironlog.state.draft.cardio.length === 0 && /removed/.test(document.getElementById('toast').innerText) && !!document.querySelector('#toast button')), 'confirmed, it is removed with an Undo');
   await ev(() => document.querySelector('#toast button').click()); await A.page.waitForTimeout(150);
@@ -200,7 +200,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   if (await ev(() => (document.getElementById('obPage') || {}).dataset.step === 'acct')) { await F.page.click('#obPage [data-act="obAcctLater"]'); await F.page.waitForTimeout(200); }
   await F.page.click('.welcome [data-act="obSample"]'); await F.page.waitForTimeout(200);
   const list = await ev(() => [...document.querySelectorAll('#modal .tpl')].map(b => b.innerText.replace(/\s+/g, ' ')));
-  ok(list.length === 9 && /Full body, 3 days/.test(list[0]) && list.some(t => /Full body, 3 days, trained/.test(t)) && list.some(t => /Full body, 2 days/.test(t)) && list.some(t => /Strength, 5 x 5/.test(t)) && list.every(t => /(~\d+ min|\d+ to \d+ min)/.test(t)), 'first run: nine ready-made routines (r30 adds 2 days and 5 x 5, r45 the trained 3 days), each with days and minutes (a range since r28)', list.map(t => t.slice(0, 60)));
+  ok(list.length === 9 && /Full body, 3 days/.test(list[0]) && list.some(t => /Full body, 3 days, trained/.test(t)) && list.some(t => /Full body, 2 days/.test(t)) && list.some(t => /Strength, 5 x 5/.test(t)) && list.every(t => /(~\d+\smin|\d+ to \d+\smin)/.test(t)), 'first run: nine ready-made routines (r30 adds 2 days and 5 x 5, r45 the trained 3 days), each with days and minutes (a range since r28)', list.map(t => t.slice(0, 60)));
   await F.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await F.page.waitForTimeout(250);
   const r = await ev(() => { const s = window.__ironlog.state; const R = s.routines.find(x => x.id === s.activeRoutineId); return { name: R.name, n: s.routines.length, days: R.days.map(d => d.name), onb: s.settings.onboarded, tab: window.__ironlog.ui.tab, hero: (document.querySelector('.hero h2') || {}).textContent }; });
   ok(r.name === 'Upper / lower, 4 days' && r.n === 1 && r.onb && r.tab === 'today' && /UPPER A/i.test(r.hero), 'picking one makes it the only, active routine and Today is ready', r);

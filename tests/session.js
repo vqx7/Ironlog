@@ -6,7 +6,7 @@
 // what the rule gives, with the rule's numbers and the app's own words. A failure names its rule. Each rule was changed
 // in a copy of the page to show its check fails there (PENDING, CA-1). The targets themselves are tests/progression.js's
 // (P-1 to P-37); saving and sync tests/storage-sync.js's. SESSION_ONLY=L-1,L-5 runs some rules.
-const { open, settled, placeOf } = require('./h');
+const { open, settled, placeOf, asDrawn } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1200) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -167,7 +167,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap('#view [data-act="wkMenu"]', 250);
     const away = await P.ev(() => { const b = document.querySelector('#modal [data-op="wkAway"]'); return b ? b.textContent.trim() : null; });
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
-    ok(away === 'Save for later', 'L-4: the button to step away from the workout reads "Save for later" (V, 2026-11-13: it read "Save and leave")', away);
+    ok(away === 'Save for Later', 'L-4: the button to step away from the workout reads "Save for Later" (V, 2026-11-13: it read "Save and leave")', away);
     await wkOp(P, 'wkAway', 300);
     ok((await P.toasts()).includes('Saved. Resume it from Today.') && (await P.ev(() => window.__ironlog.ui.tab)) === 'today', 'L-4: backing out says "Saved. Resume it from Today." and goes to Today', await P.toasts());
     await P.tap('#view .hero [data-act="startSession"], #view .hero [data-act="wkResume"]', 300);
@@ -231,12 +231,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     r = (await P.rows(0))[0];
     ok(r.r === '9' && !r.done, 'L-8: plus on the reps: one more than the grey 8, not ticked', r);
     /* Each pill says how much one tap adds or takes off, the buttons plain minus and plus (V, 2026-11-30: "− 10 +
-       meaning add or subtract 10 lbs"): on the load the lift's own step, the one its ⋯ menu's Load step shows and sets;
+       meaning add or subtract 10 lbs"): on the load the lift's own step, the one its ⋯ menu's Load Step shows and sets;
        on reps one. It never follows a number typed. */
     // Each pill as read: its minus, what one tap moves with its unit, its plus (a greyed one in brackets).
     const pills = () => P.ev(() => [...document.querySelectorAll('#blk-0 .stepr-c')].map(c => { const [mi, pl] = [...c.querySelectorAll('.stepr-b')].map(x => (x.disabled ? '(' : '') + x.textContent.trim() + (x.disabled ? ')' : '')); return `${mi} ${c.querySelector('.stepr-v').textContent.trim()} ${pl}`; }).join(' | '));
     const p0 = await pills();
-    ok(p0 === '− 10 lb + | − 1 rep +', 'L-8: each pill says what one tap adds or takes off: 10 lb on the bench\'s bar, 1 rep', p0);
+    ok(p0 === asDrawn('− 10 lb + | − 1 rep +'), 'L-8: each pill says what one tap adds or takes off: 10 lb on the bench\'s bar, 1 rep', p0);
     await P.page.fill(field('w', 0, 0), '182'); await P.ev(() => document.activeElement.blur()); await wait(150);
     const p1 = await pills();
     await P.page.fill(field('w', 0, 0), '175'); await P.ev(() => document.activeElement.blur()); await wait(150);
@@ -247,19 +247,19 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const p2 = await pills();
     await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`);
     r = (await P.rows(0))[0];
-    ok(p2 === '− 2.5 lb + | − 1 rep +' && r.w === '177.5', 'L-8: Load step set to 2.5 lb: the pill says 2.5 lb, and plus goes from 175 to 177.5', { p2, r });
+    ok(p2 === asDrawn('− 2.5 lb + | − 1 rep +') && r.w === '177.5', 'L-8: Load Step set to 2.5 lb: the pill says 2.5 lb, and plus goes from 175 to 177.5', { p2, r });
     // At the heaviest load the gym has, plus has nothing to add.
     await P.tap('#view [data-act="bMenu"][data-b="0"]'); await P.tap('#modal [data-act="bMenuDo"][data-op="bMax"]', 250);
     await P.page.fill('#maxVal', '180'); await P.tap('#modal [data-act="maxSave"]', 250);
     await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`);
     const p3 = await pills(); r = (await P.rows(0))[0];
-    ok(r.w === '180' && p3 === '− 2.5 lb (+) | − 1 rep +', 'L-8: at the heaviest available, 180, plus is greyed', { p3, r });
+    ok(r.w === '180' && p3 === asDrawn('− 2.5 lb (+) | − 1 rep +'), 'L-8: at the heaviest available, 180, plus is greyed', { p3, r });
     await P.close();
     // A lift with no load yet: minus is greyed, and plus gives its first load.
     const Q = await lifter({ fresh: true });
     await start(Q);
     const p4 = await Q.ev(() => { const c = document.querySelector('#blk-0 .stepr-c'); return `${c.querySelector('.stepr-v').textContent.trim()} ` + [...document.querySelectorAll('#blk-0 .stepr-b')].map(x => x.disabled).join(); });
-    ok(p4 === '10 lb true,false,false,false', 'L-8: with no load yet, the pill says the step and minus is greyed', p4);
+    ok(p4 === asDrawn('10 lb true,false,false,false'), 'L-8: with no load yet, the pill says the step and minus is greyed', p4);
     /* The lift's unit changed up top (its lb badge) changes the pill with it, and the load typed is kept as typed: 195 lb
        reads 88.5 kg, the pill 5 kg, plus goes to the next load a kg bar makes (90) and then 5 kg at a time, and back in
        lb it reads 195 again. */
@@ -271,10 +271,10 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u4 = await said();
     await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u5 = await said();
     await toU('lb'); const u6 = await said();
-    ok(u1 === '5 kg | 1 rep at -' && u2 === '10 lb | 1 rep at -' && u3 === '5 kg | 1 rep at 88.5' && u4 === '5 kg | 1 rep at 90' && u5 === '5 kg | 1 rep at 95' && /^10 lb \| 1 rep at 209\.4/.test(u6),
+    ok(u1 === asDrawn('5 kg | 1 rep at -') && u2 === asDrawn('10 lb | 1 rep at -') && u3 === asDrawn('5 kg | 1 rep at 88.5') && u4 === asDrawn('5 kg | 1 rep at 90') && u5 === asDrawn('5 kg | 1 rep at 95') && /^10\slb \| 1 rep at 209\.4/.test(u6),
       'L-8: the lift switched to kg up top, the pill says 5 kg; back in lb, 10 lb; 195 lb typed reads 88.5 kg, plus goes to 90 and 95, and 95 kg reads in lb', { u1, u2, u3, u4, u5, u6 });
     /* Every lift of the library, in lb and in kg, with and without Your gym's plates, on its own kind of loading, the
-       other (Stack or Plates) where it has one, and a Load step of its own: from a load on its list the pill's number is
+       other (Stack or Plates) where it has one, and a Load Step of its own: from a load on its list the pill's number is
        what plus and minus move, a load off the list says the same (on a rack read from the load itself, the load is the
        list), and with no load the pill says the step its ⋯ menu shows. */
     const sweep = await Q.ev(() => {
@@ -609,16 +609,16 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(tick(0, 0)); await P.tap(tick(0, 1));
     await P.tap('#view [data-act="finish"]', 250);
     let m = await P.modal();
-    ok(m && m.title === '3 of 5 sets not done' && m.buttons.includes('Finish now') && m.buttons.includes('Keep going'), 'L-18: with sets left it asks: "3 of 5 sets not done", Finish now or Keep going', m);
+    ok(m && m.title === '3 of 5 sets not done' && m.buttons.includes('Finish Now') && m.buttons.includes('Keep Going'), 'L-18: with sets left it asks: "3 of 5 sets not done", Finish now or Keep Going', m);
     await mAlt(P);
-    ok(!!(await P.draft()), 'L-18: Keep going keeps the workout open');
+    ok(!!(await P.draft()), 'L-18: Keep Going keeps the workout open');
     // A set with reps typed and no tick is asked about rather than lost.
     await P.page.fill(field('r', 0, 2), '7'); await wait(500);
     // Sets left and a set with reps and no tick are one question, not two in turn: the typed one named, Mark it done
     // and save, Save without them, or Cancel to keep going (UAT-18).
     await P.tap('#view [data-act="finish"]', 250); m = await P.modal();
-    ok(m && m.title === '3 of 5 sets not done' && m.text.includes('Barbell Bench Press (1 set) has reps and no checkmark.') && m.text.includes('The other 2 are empty and left out.') && JSON.stringify(m.buttons) === '["Mark it done and save","Save without them","Cancel"]',
-      'L-18: sets left and a set with reps and no tick are one question: "3 of 5 sets not done", the typed one named, Mark it done and save or Save without them', m);
+    ok(m && m.title === '3 of 5 sets not done' && m.text.includes('Barbell Bench Press (1 set) has reps and no checkmark.') && m.text.includes('The other 2 are empty and left out.') && JSON.stringify(m.buttons) === '["Mark It Done and Save","Save Without Them","Cancel"]',
+      'L-18: sets left and a set with reps and no tick are one question: "3 of 5 sets not done", the typed one named, Mark it done and save or Save Without Them', m);
     await mOk(P);
     m = await P.modal();
     ok(m && m.kind === 'recap', 'L-18: Mark it done and save saves at once, with no second question', m && { kind: m.kind, title: m.title, text: m.text.slice(0, 120) });
@@ -751,11 +751,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await wkOp(P, 'shortOpen', 250);
     await P.tap('#modal [data-act="shortPick"][data-v="15"]', 200);
     const canTrim = await P.ev(() => !!document.querySelector('#modal [data-act="shortApply"]'));
-    ok(canTrim, 'L-20: 15 minutes is less than the session needs, so it offers "Trim the session"');
+    ok(canTrim, 'L-20: 15 minutes is less than the session needs, so it offers "Trim the Session"');
     if (canTrim) await P.tap('#modal [data-act="shortApply"]', 300);
     const d = await P.draft(), t = await P.toasts();
     const b0 = d.ex.find(b => b.exId === 'bench');
-    ok(t.some(x => /^Trimmed to ~\d+ min$/.test(x)), 'L-20: it says what the session now takes: "Trimmed to ~N min"', t);
+    ok(t.some(x => /^Trimmed to ~\d+\smin$/.test(x)), 'L-20: it says what the session now takes: "Trimmed to ~N min"', t);
     ok(b0 && b0.sets[0].done && b0.sets[b0.sets.length - 1].r === 8, 'L-20: the ticked set and the typed one stay, though the typed one is last', b0 && b0.sets.map(x => [x.done, x.r]));
     ok(d.ex.reduce((n, b) => n + b.sets.length, 0) < before.reduce((a, c) => a + c, 0), 'L-20: blank rows go', { before, after: d.ex.map(b => b.sets.length) });
     await P.tap('#toast button', 250);
@@ -872,7 +872,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     for (const s of [0, 1, 2]) await P.tap(tick(0, s));
     await swapTo(P, 0, 'dbBench', 'DB Bench');
     const m = await P.modal();
-    ok(m && /Every set of Barbell Bench Press is logged/.test(m.text) && /Logged on the wrong exercise\? Move the sets to DB Bench Press\. Or add DB Bench Press after it\./.test(m.text) && m.buttons.includes('Move the sets') && m.buttons.includes('Add DB Bench Press'), 'L-25: with every set logged it asks: "Every set of Barbell Bench Press is logged", "Move the sets" or "Add DB Bench Press"', m);
+    ok(m && /Every set of Barbell Bench Press is logged/.test(m.text) && /Logged on the wrong exercise\? Move the sets to DB Bench Press\. Or add DB Bench Press after it\./.test(m.text) && m.buttons.includes('Move the Sets') && m.buttons.includes('Add DB Bench Press'), 'L-25: with every set logged it asks: "Every set of Barbell Bench Press is logged", "Move the sets" or "Add DB Bench Press"', m);
     await mOk(P);
     let d = await P.draft();
     ok(d.ex.map(b => b.exId).join() === 'dbBench,dbLateral' && d.ex[0].sets.filter(x => x.done).map(x => x.r).join() === '8,8,7', 'L-25: "Move the sets" puts every set on the dumbbell bench, as logged', d.ex.map(b => [b.exId, b.sets.map(x => x.r)]));
@@ -973,7 +973,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
   /* ---------- L-23, L-24, L-28 and L-29: a swap keeps the rows an exercise has now (moved from tests/r24.js in 2.52, every check kept) ----------
      One change in a session never undoes another: a swap keeps the number of sets the exercise has right now (after
-     Short on time, a lighter day, a deload, + Set or − Set), through a second swap, Undo, a reload and Finish; a date
+     Short on Time, a lighter day, a deload, + Set or − Set), through a second swap, Undo, a reload and Finish; a date
      change keeps set counts and typed loads; a session left open by r23 carries on. Kept as r24 wrote them, on the
      demo's routine, each check named by its rule. */
   if (run('L-23') || run('L-24') || run('L-28') || run('L-29')) {
@@ -1000,7 +1000,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const after = L.state.draft.ex.map((b, bi) => ({ bi, id: b.exId, n: b.sets.length, cut: !!b.cut }));
       const t = after.find(a => a.n < (before.find(x => x.id === a.id) || {}).n);
       return { t, after }; });
-    ok(!!trim.t, 'Short on time trims at least one exercise to fewer sets (' + JSON.stringify(trim.after) + ')');
+    ok(!!trim.t, 'Short on Time trims at least one exercise to fewer sets (' + JSON.stringify(trim.after) + ')');
     ok(trim.after.every(a => !a.cut), 'and marks none of them: since r54 a lift with fewer sets than usual is read so from the log (' + JSON.stringify(trim.after) + ')');
     const bi = trim.t.bi, nTrim = trim.t.n;
     const planSets = await ev(b => window.__ironlog.state.draft.ex[b].plan.sets, bi);
@@ -1084,7 +1084,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await ev(b => { const L = window.__ironlog; const x = L.state.draft.ex[b]; x.sets.forEach(s => { s.w = s.w == null ? 30 : s.w; s.r = 10; s.done = true; }); L.saveNow(); }, f);
     const saved = await ev(async ([id, kept]) => { const L = window.__ironlog; const n0 = L.state.sessions.length; L.state.draft.ex = L.state.draft.ex.filter(b => b.sets.some(s => s.done)); L.ACT.finish(); await new Promise(r => setTimeout(r, 200)); const btn = document.querySelector('#modal [data-act="finishGo"],#modal [data-act="finishConfirm"]'); if (btn) { btn.click(); await new Promise(r => setTimeout(r, 200)); } const s = L.state.sessions[L.state.sessions.length - 1]; const b = s && s.ex.find(x => x.exId === id); const I = L.IDX(); const read = kept.map(k => { const x = (I.byEx[k] || []).find(q => q.sid === s.id); return { id: k, short: x ? x.short || null : 'none' }; }); return { grew: L.state.sessions.length > n0, saved: !!b, marks: s ? s.ex.filter(x => x.cut).length : -1, read }; }, [fid, kept]);
     ok(saved.grew && saved.saved && saved.marks === 0, 'the session is saved, the swapped-in exercise with it, and no exercise carries a trimmed mark (' + JSON.stringify(saved) + ')');
-    ok(saved.read.length > 0 && saved.read.every(r => r.short === 'sets'), 'each lift Short on time left with fewer sets than its usual reads as short of its usual by its sets, so it sets no target (' + JSON.stringify(saved.read) + ')');
+    ok(saved.read.length > 0 && saved.read.every(r => r.short === 'sets'), 'each lift Short on Time left with fewer sets than its usual reads as short of its usual by its sets, so it sets no target (' + JSON.stringify(saved.read) + ')');
 
     ok = okAs('L-23');
     // 11. A session left open by the live build (r23, no stored suggestion) carries on here.
@@ -1113,7 +1113,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     await wkOp(P, 'chkOpen', 250);
     const qs = await P.ev(() => [...document.querySelectorAll('#modal .ci-row')].map(r => [r.querySelector('span').innerText, ...[...r.querySelectorAll('[data-act="chk"]')].map(b => b.innerText)].join(' ')));
-    ok(JSON.stringify(qs) === JSON.stringify(['Sleep Poor OK Good', 'Energy Low OK High', 'Aches Sore A little None']), 'L-30: "Check-in" asks three questions, worst answer first: sleep, energy and aches', qs);
+    ok(JSON.stringify(qs) === JSON.stringify(['Sleep Poor OK Good', 'Energy Low OK High', 'Aches Sore A Little None']), 'L-30: "Check-in" asks three questions, worst answer first: sleep, energy and aches', qs);
     const pressed = () => P.ev(() => [...document.querySelectorAll('#modal [data-act="chk"][aria-pressed="true"]')].map(b => b.dataset.k + b.dataset.v).join());
     await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150);
     ok((await pressed()) === 'sleep1', 'L-30: a tap answers', await pressed());
@@ -1143,7 +1143,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(c && c.text === 'Keep the loads. Leave an extra rep in reserve if it feels heavy.', 'L-31: one low answer (sleep poor): "Keep the loads. Leave an extra rep in reserve if it feels heavy."', c);
     await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="1"]', 150);
     c = await card();
-    ok(c && /^Low readiness today\./.test(c.text) && c.acts.includes('makeLight:Make it lighter') && c.acts.includes('shortOpen:Short on time'), 'L-31: two low answers: "Low readiness today.", with "Make it lighter" and "Short on time"', c);
+    ok(c && /^Low readiness today\./.test(c.text) && c.acts.includes('makeLight:Make It Lighter') && c.acts.includes('shortOpen:Short on Time'), 'L-31: two low answers: "Low readiness today.", with "Make It Lighter" and "Short on Time"', c);
     await P.close();
   }
 
@@ -1228,7 +1228,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const P = await lifter({ settings: { autoDone: false }, movable: true });
     await start(P);
     const m0 = await meta(P);
-    ok(/^Not started · ~\d+ min left$/.test(m0) && !(await P.draft()).begunAt, 'L-35: opened, the workout reads "Not started", its clock not running', { meta: m0, begunAt: (await P.draft()).begunAt });
+    ok(/^Not started · ~\d+\smin left$/.test(m0) && !(await P.draft()).begunAt, 'L-35: opened, the workout reads "Not started", its clock not running', { meta: m0, begunAt: (await P.draft()).begunAt });
     await wkOp(P, 'wkAway', 300);
     await at(P, '10:30');
     await P.tap('#view [data-act="wkResume"]', 300);
@@ -1237,7 +1237,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await at(P, '10:31');
     await P.tap(tick(0, 0));
     const m2 = await meta(P);
-    ok(/^Started 10:31 AM · ~\d+ min left$/.test(m2), 'L-35: the first set ticked starts it: "Started 10:31 AM"', m2);
+    ok(/^Started 10:31 AM · ~\d+\smin left$/.test(m2), 'L-35: the first set ticked starts it: "Started 10:31 AM"', m2);
     await at(P, '11:16');
     for (const [b, s] of [[0, 1], [0, 2], [1, 0], [1, 1]]) await P.tap(tick(b, s));
     await P.tap('#view [data-act="finish"]', 400);
@@ -1284,7 +1284,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await wait(500);
     await E.tap('#view [data-act="finish"]', 300);
     let em = await E.modal();
-    ok(em && em.title === 'Some sets are not marked done', 'L-35: (setup) Finish asks about the rows with reps and no tick', em && em.title);
+    ok(em && em.title === 'Some sets are not marked done.', 'L-35: (setup) Finish asks about the rows with reps and no tick', em && em.title);
     await mOk(E);
     while (await E.modal()) { const mm = await E.modal(); if (mm.kind === 'confirm') await mOk(E); else { await E.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } }
     const es = await E.ev(() => window.__ironlog.state.sessions.find(x => x.id !== 'last') || null);
@@ -1439,7 +1439,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.tap(tick(0, 0), 200);
       if (await P.modal()) await mOk(P);
       const line = await P.ev(() => { const e = document.getElementById('tp-0'); return e ? e.innerText.trim() : ''; });
-      ok(half(e1(100, 10)) === half(e1(97.5, 11)) && line.endsWith(says), `L-37: in kg after 97.5 x 9 x 3, ${w} x ${r} at 2 in reserve reads "${says}"`, line);
+      ok(half(e1(100, 10)) === half(e1(97.5, 11)) && line.endsWith(asDrawn(says)), `L-37: in kg after 97.5 x 9 x 3, ${w} x ${r} at 2 in reserve reads "${says}"`, line);
       await P.close();
     }
   }
@@ -1467,7 +1467,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     /* A set's load in hand is counted from the nearest load; a Lighter day's target is the rule's load put on kg's loads once
        (P-45, NEW-163): 90% of 83.9 kg is 75.5, so 75 kg. */
     const lt = await P.ev(() => { const g = window.__ironlog.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120 }, { light: true }); return g.w == null ? null : Math.round(g.w * 1000) / 1000; });
-    ok(lt === 75, 'L-39: a Lighter day\'s target from 185 lb, the bench in kg, is 75 kg, the heaviest kg load at or under 90% (P-45; 72.5 on 2.68)', lt);
+    ok(lt === 75, 'L-39: a Lighter Day\'s target from 185 lb, the bench in kg, is 75 kg, the heaviest kg load at or under 90% (P-45; 72.5 on 2.68)', lt);
     await P.close();
   }
   if (run('L-39')) {
@@ -1512,7 +1512,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await finishAll(W);
     await W.tap('#tabs [data-tab="today"]', 300);
     const back = await W.ev(() => { const e = document.getElementById('blk-0'); return { badge: e.querySelector('[data-act="unitOpen"]').textContent.trim(), grey: [...e.querySelectorAll('input[data-f="w"]')].map(i => i.value || i.placeholder), text: e.innerText.replace(/\s+/g, ' ') }; });
-    ok(back.badge === 'kg' && back.grey.length === 3 && back.grey.every(v => v === '85') && /at 85 kg/.test(back.text) && !/at 185 lb/.test(back.text), 'L-39: kg picked in an edit while a workout waits set aside: the workout comes back with the bench in kg at 85 kg (NEW-152)', back);
+    ok(back.badge === 'kg' && back.grey.length === 3 && back.grey.every(v => v === '85') && /at 85\skg/.test(back.text) && !/at 185\slb/.test(back.text), 'L-39: kg picked in an edit while a workout waits set aside: the workout comes back with the bench in kg at 85 kg (NEW-152)', back);
     await W.close();
   }
 
@@ -1531,7 +1531,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await wait(80);
     await P.tap('#view [data-act="unitOpen"][data-b="0"]', 250);
     const sheet = await P.ev(() => { const m = document.getElementById('modal'); const on = [...m.querySelectorAll('[data-act="liftUnit"]')].map(x => ({ v: x.dataset.v, on: x.getAttribute('aria-pressed') })); return { text: m.innerText, on, tip: !!document.querySelector('#tip:not([hidden])') }; });
-    ok(sheet.text.replace(/\s+/g, ' ').trim() === 'Barbell Bench Press ✕ Total weight, bar included. Weights in lb kg' && JSON.stringify(sheet.on) === JSON.stringify([{ v: 'lb', on: 'true' }, { v: 'kg', on: 'false' }]) && !sheet.tip,
+    ok(sheet.text.replace(/\s+/g, ' ').trim() === 'Barbell Bench Press ✕ Total weight, bar included. Weights In lb kg' && JSON.stringify(sheet.on) === JSON.stringify([{ v: 'lb', on: 'true' }, { v: 'kg', on: 'false' }]) && !sheet.tip,
       'L-38: the bench\'s badge opens its sheet: what to enter in a few words ("Total weight, bar included."), and Weights in, lb picked, kg to pick; nothing more (V, 2026-11-14 15:33); no tip', sheet);
     await P.tap('#modal [data-act="liftUnit"][data-v="lb"]', 250);
     const same = await P.ev(() => ({ modal: !!window.__ironlog.ui.modal, unit: window.__ironlog.state.exercises.find(x => x.id === 'bench').unit || null }));
@@ -1541,7 +1541,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       return { unit: e.unit, modal: !!L.ui.modal, w0: d.ex[0].sets[0].w, shown: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').value, grey: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="1"]').placeholder, hint: d.ex[0].hint || '' }; });
     const t1 = await P.toast();
     ok(JSON.stringify(h0) === JSON.stringify(['lb', 'lb']) && JSON.stringify(await badges()) === JSON.stringify(['kg', 'lb']), 'L-38: the bench\'s badge reads lb, then kg; the raises stay lb', { h0, h1: await badges() });
-    ok(after.unit === 'kg' && !after.modal && Math.abs(after.w0 - 225 * LB) < 1e-9 && after.shown === '102.1' && after.grey === '102.1' && /85 kg is the nearest load in kg to what you did: aim for 24\+ reps over 3 sets at 85 kg/.test(after.hint) && t1 === 'Barbell Bench Press in kg',
+    ok(after.unit === 'kg' && !after.modal && Math.abs(after.w0 - 225 * LB) < 1e-9 && after.shown === '102.1' && after.grey === '102.1' && /85\skg is the nearest load in kg to what you did: aim for 24\+ reps over 3 sets at 85\skg/.test(after.hint) && t1 === 'Barbell Bench Press in kg',
       'L-38: kg picked: the sheet closes, kept on the lift; 225 typed shows as 102.1 kg, stored as typed, the rows under it following it; the target read again in kg (185 lb x 8, 8, 7 is 85 kg, aim for 24+, P-40); "Barbell Bench Press in kg", with Undo', { after, t1 });
     await P.tap('#toast [data-act="undo"]', 300);
     const back = await P.ev(() => { const L = window.__ironlog; return { unit: L.state.exercises.find(x => x.id === 'bench').unit || null, shown: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').value }; });
@@ -1597,9 +1597,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         said.push(await X.ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' ').trim()));
         await X.ev(() => window.__ironlog.ACT.mClose()); await wait(120);
       }
-      const words = ['Barbell Bench Press ✕ Total weight, bar included.', 'DB Curl ✕ Weight of one dumbbell.', 'Lat Pulldown ✕ Weight on the stack.', 'Pull-up ✕ Weight you add. 0 for bodyweight.', 'Assisted Pull-up (machine) ✕ Assistance on the machine.'];
+      const words = ['Barbell Bench Press ✕ Total weight, bar included.', 'DB Curl ✕ Weight of one dumbbell.', 'Lat Pulldown ✕ Weight on the stack.', 'Pull-Up ✕ Weight you add. 0 for bodyweight.', 'Assisted Pull-Up (Machine) ✕ Assistance on the machine.'];
       // A machine lift's sheet also says whether its machine is a stack or plates, which V's friend asked for (L-48, 2.80).
-      ok(said.every((t, i) => t === `${words[i]} Weights in lb kg${i === 2 ? ' Loaded with Stack Plates' : ''}`) && !/\bhelp\b|comparable/i.test(said.join(' ')),
+      ok(said.every((t, i) => t === `${words[i]} Weights In lb kg${i === 2 ? ' Loaded With Stack Plates' : ''}`) && !/\bhelp\b|comparable/i.test(said.join(' ')),
         'L-38: each kind of lift\'s sheet says what to enter in a few words and its unit, and on a machine lift whether the machine is a stack or plates, nothing more (V, 2026-11-14 15:33; 2026-11-29): total with the bar, one dumbbell, the stack, the weight you add, the assistance; never "help" or machines compared', said);
       for (const w of [390, 320]) {
         await X.page.setViewportSize({ width: w, height: 844 }); await wait(150);
@@ -1644,7 +1644,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
           await X.page.fill('#mcName', 'Hammer Strength'); await X.page.fill('#mcSet', 'Seat 4, wide handle');
           await X.tap('#modal [data-act="noteSave"]', 300);
         }, 0],
-        ['Add bodyweight on a bodyweight lift', { items: [['bench', 3, 6, 10, REST_BENCH], ['pullup', 3, 6, 10, REST_BENCH]] }, null, 1],
+        ['Add Bodyweight on a bodyweight lift', { items: [['bench', 3, 6, 10, REST_BENCH], ['pullup', 3, 6, 10, REST_BENCH]] }, null, 1],
         ['a note\'s pictures', {}, async X => {
           await X.tap('#view [data-act="bNote"][data-b="0"]', 250);
           for (let n = 1; n <= 3; n++) {
@@ -1714,7 +1714,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   if (run('L-41')) {
     /* A machine, cable or Smith lift's ⋯ menu has Machine where a free weight's has New machine or gym. Its sheet lists
        the machines the lift was done on, the one used most lately first, each by its last session's heaviest set
-       ("Nov 7 · 200 lb × 11") until it is named, and Add a machine; the one it is on marked. A machine added (here with
+       ("Nov 7 · 200 lb × 11") until it is named, and Add a Machine; the one it is on marked. A machine added (here with
        no name) starts it as a first session ("New machine: pick a load ..."), with Undo. Saved, the lift is on that machine next time (the one last done on),
        read from it alone; the first one picked again reads its own sessions and brings its kg or lb with it. A session
        logged on the wrong machine is moved in its edit from History, from the same sheet. */
@@ -1732,13 +1732,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
     await start(P);
     const menus = [await menu(0), await menu(1)];
-    ok(menus[0].includes('Machine') && !menus[0].includes('New machine or gym') && menus[1].includes('New machine or gym') && !menus[1].includes('Machine'), 'L-41: the chest press\'s ⋯ menu has Machine; the bench\'s keeps New machine or gym', menus);
+    ok(menus[0].includes('Machine') && !/New Machine or Gym/i.test(menus[0]) && menus[1].includes('New Machine or Gym') && !menus[1].includes('Machine'), 'L-41: the chest press\'s ⋯ menu has Machine; the bench\'s keeps New Machine or Gym', menus);
     let m = await sheet();
-    ok(m && m.kind === 'machine' && /Machine Nov 7 · 200 lb × 11\s*✎\s*Add a machine/.test(m.text), 'L-41: the sheet lists the one machine by its last session, "Nov 7 · 200 lb × 11", and Add a machine', m);
+    ok(m && m.kind === 'machine' && /Machine Nov 7 · 200\slb × 11\s*✎\s*Add a Machine/.test(m.text), 'L-41: the sheet lists the one machine by its last session, "Nov 7 · 200 lb × 11", and Add a Machine', m);
     const before = await block();
     await addMachine(P);
     let b = await block();
-    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && /^New machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(b.hint) && b.grey.every(x => x === ''), 'L-41: New machine says "Machine Chest Press: new machine" and starts the lift as a first session there, no load asked', { t: await P.toast(), b });
+    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && /^New Machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(b.hint) && b.grey.every(x => x === ''), 'L-41: New machine says "Machine Chest Press: new machine" and starts the lift as a first session there, no load asked', { t: await P.toast(), b });
     await P.tap('#toast [data-act="undo"]', 250);
     ok(JSON.stringify(await block()) === JSON.stringify(before), 'L-41: Undo puts the lift back on its machine, its target as it was', { before, after: await block() });
     m = await sheet(); await addMachine(P);
@@ -1752,13 +1752,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await nextWeek('2026-11-18T10:00:00');
     b = await block();
     m = await sheet();
-    ok(b.badge === 'kg' && /Today: 30\+ reps over 3 sets at 60 kg/.test(b.hint) && !/200|lb/.test(b.hint) && b.grey.every(x => x === '60') && /Machine Nov 11 · 60 kg × 10\s*✎\s*Nov 7 · 200 lb × 11\s*✎\s*Add a machine/.test(m.text),
+    ok(b.badge === 'kg' && /Today: 30\+ reps over 3 sets at 60\skg/.test(b.hint) && !/200|lb/.test(b.hint) && b.grey.every(x => x === '60') && /Machine Nov 11 · 60\skg × 10\s*✎\s*Nov 7 · 200\slb × 11\s*✎\s*Add a Machine/.test(m.text),
       'L-41: a week later the lift is on the machine it was last done on, in its kg, read from it alone (30+ at 60 kg); the sheet lists it first, then the first machine', { b, m: m && m.text });
     await pick('0');
     b = await block();
     const raw = await P.ev(() => document.getElementById('toast').textContent);
     ok(raw.includes('Nov\u00a07\u00a0·\u00a0200\u00a0lb\u00a0×\u00a011'), 'L-41: the message after a machine is picked keeps the machine\'s label on one line (V, 2026-11-14)', raw);
-    ok(/^Machine Chest Press: Nov 7 · 200 lb × 11$/.test(await P.toast()) && b.badge === 'lb' && /Today: 33\+ reps over 3 sets at 200 lb/.test(b.hint) && /Heaviest 200×11/.test(b.hint) && !/kg/.test(b.hint) && b.grey.every(x => x === '200'),
+    ok(/^Machine Chest Press: Nov 7 · 200\slb × 11$/.test(await P.toast()) && b.badge === 'lb' && /Today: 33\+ reps over 3 sets at 200\slb/.test(b.hint) && /Heaviest 200×11/.test(b.hint) && !/kg/.test(b.hint) && b.grey.every(x => x === '200'),
       'L-41: the first machine picked again: said by its last session, back in lb, and read from its own sessions (33+ at 200 lb, its heaviest 200 × 11)', { t: await P.toast(), b });
     await doSets(200, [11, 11, 11]);
     await finish();
@@ -1772,7 +1772,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const bi = await P.ev(() => window.__ironlog.state.draft.ex.findIndex(x => x.exId === 'machPress'));
     await P.tap(`#view [data-act="bMenu"][data-b="${bi}"]`, 200); await P.tap('#modal [data-act="bMenuDo"][data-op="machineOpen"]', 250);
     m = await P.modal();
-    ok(m && /Machine Nov 18 · 200 lb × 11\s*✎\s*Nov 11 · 60 kg × 10\s*✎\s*Add a machine/.test(m.text), 'L-41: in the edit, the sheet marks the machine the session was saved on', m && m.text);
+    ok(m && /Machine Nov 18 · 200\slb × 11\s*✎\s*Nov 11 · 60\skg × 10\s*✎\s*Add a Machine/.test(m.text), 'L-41: in the edit, the sheet marks the machine the session was saved on', m && m.text);
     await pick(day1.sid);
     await finish();
     const moved = await saved('2026-11-18');
@@ -1799,7 +1799,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     const blk = await P.ev(() => ({ hint: ((document.querySelector('#blk-0 .hint') || {}).innerText || '').replace(/\s+/g, ' '), grey: [...document.querySelectorAll('#blk-0 input[data-f="w"]')].map(i => i.value || i.placeholder) }));
     m = await sheetAt(0);
-    ok(JSON.stringify(marks) === JSON.stringify([['e1', null, '0'], ['e2', null, 'e2'], ['e3', null, '0']]) && /Today: 33\+ reps over 3 sets at 210 lb/.test(blk.hint) && blk.grey.every(x => x === '210') && /Machine Nov 7 · 210 lb × 11\s*✎\s*Oct 31 · 205 lb × 11\s*✎\s*Add a machine/.test(m.text),
+    ok(JSON.stringify(marks) === JSON.stringify([['e1', null, '0'], ['e2', null, 'e2'], ['e3', null, '0']]) && /Today: 33\+ reps over 3 sets at 210\slb/.test(blk.hint) && blk.grey.every(x => x === '210') && /Machine Nov 7 · 210\slb × 11\s*✎\s*Oct 31 · 205\slb × 11\s*✎\s*Add a Machine/.test(m.text),
       'L-41: Oct 31 moved to a new machine in its edit moves alone: Nov 7 stays on the first machine and the next workout reads it (33+ at 210 lb)', { marks, blk, m: m && m.text });
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(120);
     await P.close();
@@ -1838,7 +1838,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const g2 = await P.ev(() => window.__ironlog.state.sessions.find(s => s.id === 'g2').ex[0].mc || null);
     await start(P);
     const blk = await P.ev(() => ((document.querySelector('#blk-0 .hint') || {}).innerText || '').replace(/\s+/g, ' '));
-    ok(g2 === '0' && /Today: 33\+ reps over 3 sets at 130 lb/.test(blk) && !/205/.test(blk), 'L-41: a session\'s date moved past a new machine\'s first session in its edit keeps its machine; the new machine reads its own 130 lb', { g2, blk });
+    ok(g2 === '0' && /Today: 33\+ reps over 3 sets at 130\slb/.test(blk) && !/205/.test(blk), 'L-41: a session\'s date moved past a new machine\'s first session in its edit keeps its machine; the new machine reads its own 130 lb', { g2, blk });
     await P.tap('#view [data-act="discard"]', 250); if (await P.modal()) await mOk(P);
     await edit('g5');
     const open = async () => { await P.tap('#view [data-act="bMenu"][data-b="0"]', 200); await P.tap('#modal [data-act="bMenuDo"][data-op="machineOpen"]', 250); };
@@ -1850,7 +1850,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap('#view [data-act="discard"]', 250); if (await P.modal()) await mOk(P);
     await edit('g3'); await open();
     const own = await P.ev(() => ({ text: document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' '), on: [...document.querySelectorAll('#modal [aria-pressed="true"]')].map(b => b.dataset.k), add: !!document.querySelector('#modal [data-k="new"]') }));
-    ok(!own.add && JSON.stringify(own.on) === '["g3"]' && /Machine Oct 29 · 130 lb × 11\s*✎?\s*Oct 26 · 205 lb × 11\s*✎?$/.test(own.text), 'L-41: in the edit of the session that began a machine, the sheet marks that machine and offers none to add (it would be the same machine)', own);
+    ok(!own.add && JSON.stringify(own.on) === '["g3"]' && /Machine Oct 29 · 130\slb × 11\s*✎?\s*Oct 26 · 205\slb × 11\s*✎?$/.test(own.text), 'L-41: in the edit of the session that began a machine, the sheet marks that machine and offers none to add (it would be the same machine)', own);
     await P.close();
   }
 
@@ -1860,7 +1860,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
        machine named Hammer Strength, the leg extension's Hammer Strength, the lat pulldown's Life Fitness, and a name
        kept on the leg extension for a machine it does not have. A machine's pencil names it, the names given on other
        lifts offered as one tap each, the most used first, those the lift has and those of no machine left out; the card
-       then says the name, and the sheet lists it by name with its last session small beside it. Add a machine takes a
+       then says the name, and the sheet lists it by name with its last session small beside it. Add a Machine takes a
        name: the lift starts there, the card naming it, one Undo step taking the machine and its name away together.
        Saved, the next workout is on it by name; the other picked by name reads its own sessions. A name cleared is taken
        off, and the machine is said by its last session again. */
@@ -1881,14 +1881,14 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P);
     ok(await tag(0) === null && await tag(1) === 'Hammer Strength', 'L-41: a machine with no name puts nothing on the card; the pec deck\'s card names its machine, Hammer Strength', [await tag(0), await tag(1)]);
     let m = await sheet();
-    ok(/^Machine Chest Press ✕ Machine Nov 7 · 200 lb × 11 ✎ Add a machine$/.test(m.text), 'L-41: unnamed, the machine is listed by its last session', m);
+    ok(/^Machine Chest Press ✕ Machine Nov 7 · 200\slb × 11 ✎ Add a Machine$/.test(m.text), 'L-41: unnamed, the machine is listed by its last session', m);
     let n = await naming('0');
-    ok(n.title === 'This machine' && n.field === '' && JSON.stringify(n.chips) === '["Hammer Strength","Life Fitness"]' && n.save === 'Save', 'L-41: its pencil asks its name, offering the names given on other lifts, the most used first (Hammer Strength on two), and no name of a machine a lift does not have (Ghost)', n);
+    ok(n.title === 'This Machine' && n.field === '' && JSON.stringify(n.chips) === '["Hammer Strength","Life Fitness"]' && n.save === 'Save', 'L-41: its pencil asks its name, offering the names given on other lifts, the most used first (Hammer Strength on two), and no name of a machine a lift does not have (Ghost)', n);
     await P.tap('#modal [data-act="machineChip"][data-v="Hammer Strength"]', 120);
     ok(await P.ev(() => document.getElementById('mcName').value) === 'Hammer Strength', 'L-41: a name offered, tapped, is typed into the field');
     await save();
     m = await P.ev(() => ({ text: document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' ').trim() }));
-    ok(/^Named Hammer Strength$/.test(await P.toast()) && /Machine Hammer Strength\s*Nov 7 · 200 lb × 11\s*✎\s*Add a machine$/.test(m.text) && await tag(0) === 'Hammer Strength', 'L-41: saved, "Named Hammer Strength", the sheet lists it by name with its last session beside it, and the card names it', { t: await P.toast(), m, tag: await tag(0) });
+    ok(/^Named Hammer Strength$/.test(await P.toast()) && /Machine Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Add a Machine$/.test(m.text) && await tag(0) === 'Hammer Strength', 'L-41: saved, "Named Hammer Strength", the sheet lists it by name with its last session beside it, and the card names it', { t: await P.toast(), m, tag: await tag(0) });
     let nm = await names();
     ok(JSON.stringify(nm.live) === '{"0":"Hammer Strength"}' && JSON.stringify(nm.stored) === '{"0":"Hammer Strength"}', 'L-41: the name is kept on the lift, and saved on the phone', nm);
     await undo();
@@ -1898,14 +1898,14 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // Named by typing, then a second machine added by name.
     await sheet(); await naming('0'); await P.page.fill('#mcName', '  Hammer   Strength '); await save();
     n = await naming('new');
-    ok(n.title === 'Add a machine' && n.field === '' && JSON.stringify(n.chips) === '["Life Fitness"]' && n.save === 'Add', 'L-41: Add a machine asks its name, offering the names this lift does not have yet', n);
+    ok(n.title === 'Add a Machine' && n.field === '' && JSON.stringify(n.chips) === '["Life Fitness"]' && n.save === 'Add', 'L-41: Add a Machine asks its name, offering the names this lift does not have yet', n);
     await P.page.fill('#mcName', 'Newtech'); await save();
-    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && /^New machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(await hint()) && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first session, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
+    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && /^New Machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(await hint()) && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first session, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
     m = await sheet();
-    ok(/Machine Hammer Strength\s*Nov 7 · 200 lb × 11\s*✎\s*Newtech\s*✎$/.test(m.text) && JSON.stringify(m.on) === '["new"]', 'L-41: the sheet lists both by name (the name typed with its spaces tidied), Newtech marked, and offers no other to add while it is new', m);
+    ok(/Machine Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Newtech\s*✎$/.test(m.text) && JSON.stringify(m.on) === '["new"]', 'L-41: the sheet lists both by name (the name typed with its spaces tidied), Newtech marked, and offers no other to add while it is new', m);
     await undo();
     nm = await names();
-    ok(await tag(0) === 'Hammer Strength' && /Today: 33\+ reps over 3 sets at 200 lb/.test(await hint()) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: one Undo takes the machine added and its name away together: back on Hammer Strength, its target as it was', { nm, h: await hint(), tag: await tag(0) });
+    ok(await tag(0) === 'Hammer Strength' && /Today: 33\+ reps over 3 sets at 200\slb/.test(await hint()) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: one Undo takes the machine added and its name away together: back on Hammer Strength, its target as it was', { nm, h: await hint(), tag: await tag(0) });
     await sheet(); await naming('new'); await P.page.fill('#mcName', 'Newtech'); await save();
     await doSets(120, [10, 10, 9]);
     await finish();
@@ -1916,15 +1916,15 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // A week later: on Newtech by name; Hammer Strength picked by name reads its own sessions.
     await P.ev(t => window.__setClock(t), '2026-11-18T10:00:00'); await P.ev(() => { const L = window.__ironlog; L.invalidate(); L.ui.tab = 'today'; L.render(); }); await wait(150); await start(P);
     m = await sheet();
-    ok(await tag(0) === 'Newtech' && /Today: 30\+ reps over 3 sets at 120 lb/.test(await hint()) && new RegExp(`Machine Newtech\\s*Nov 11 · 120 lb × 10\\s*✎\\s*Hammer Strength\\s*Nov 7 · 200 lb × 11\\s*✎\\s*Add a machine$`).test(m.text) && JSON.stringify(m.on) === JSON.stringify([sid]), 'L-41: a week later the lift is on Newtech, its card naming it, read from it alone (30+ at 120 lb); the sheet lists it first, marked, then Hammer Strength', { tag: await tag(0), h: await hint(), m });
+    ok(await tag(0) === 'Newtech' && /Today: 30\+ reps over 3 sets at 120\slb/.test(await hint()) && new RegExp(`Machine Newtech\\s*Nov 11 · 120\\slb × 10\\s*✎\\s*Hammer Strength\\s*Nov 7 · 200\\slb × 11\\s*✎\\s*Add a Machine$`).test(m.text) && JSON.stringify(m.on) === JSON.stringify([sid]), 'L-41: a week later the lift is on Newtech, its card naming it, read from it alone (30+ at 120 lb); the sheet lists it first, marked, then Hammer Strength', { tag: await tag(0), h: await hint(), m });
     await P.tap('#modal [data-act="machinePick"][data-k="0"]', 300);
-    ok(/^Machine Chest Press: Hammer Strength$/.test(await P.toast()) && await tag(0) === 'Hammer Strength' && /Today: 33\+ reps over 3 sets at 200 lb/.test(await hint()), 'L-41: Hammer Strength picked: "Machine Chest Press: Hammer Strength", the card names it, read from its own sessions (33+ at 200 lb)', { t: await P.toast(), tag: await tag(0), h: await hint() });
+    ok(/^Machine Chest Press: Hammer Strength$/.test(await P.toast()) && await tag(0) === 'Hammer Strength' && /Today: 33\+ reps over 3 sets at 200\slb/.test(await hint()), 'L-41: Hammer Strength picked: "Machine Chest Press: Hammer Strength", the card names it, read from its own sessions (33+ at 200 lb)', { t: await P.toast(), tag: await tag(0), h: await hint() });
     await sheet(); n = await naming(sid);
-    ok(n.title === 'This machine' && n.field === 'Newtech', 'L-41: a named machine\'s pencil opens its name to change', n);
+    ok(n.title === 'This Machine' && n.field === 'Newtech', 'L-41: a named machine\'s pencil opens its name to change', n);
     await P.page.fill('#mcName', ''); await save();
     m = await P.ev(() => ({ text: document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' ').trim() }));
     nm = await names();
-    ok(/^Machine name taken off$/.test(await P.toast()) && /Machine Nov 11 · 120 lb × 10\s*✎\s*Hammer Strength\s*Nov 7 · 200 lb × 11\s*✎\s*Add a machine$/.test(m.text) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: a name cleared is taken off: "Machine name taken off", the machine said by its last session again', { t: await P.toast(), m, nm });
+    ok(/^Machine name taken off$/.test(await P.toast()) && /Machine Nov 11 · 120\slb × 10\s*✎\s*Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Add a Machine$/.test(m.text) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: a name cleared is taken off: "Machine name taken off", the machine said by its last session again', { t: await P.toast(), m, nm });
     ok(!P.errors || !P.errors.length, 'L-41: no page errors', P.errors);
     await P.close();
   }
@@ -1932,7 +1932,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   if (run('L-41')) {
     /* A machine's name stays its machine's, and is said only of it (the review of 2.70's names, REV21-1 to REV21-7):
        a name is never dropped because its machine is out of the log for a while (a workout set aside, a session in
-       Recently deleted); a machine added in an edit is named by its pencil as in a workout; a machine is added only
+       Recently Deleted); a machine added in an edit is named by its pencil as in a workout; a machine is added only
        beside another the lift was done on, so a lift never done, or the edit of its only session, names the one machine
        it has; the edit of the session that began a machine adds none (it would be that machine again); a machine added
        with its name cleared has none; and the lift added again in the workout stays on the machine added. */
@@ -1978,7 +1978,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       if (!(await P.ev(() => document.querySelector('#view details[data-sk="history:trash"]').open))) await P.tap('#view details[data-sk="history:trash"] > summary .sec-t', 200);
       await P.tap('#view [data-act="restore"][data-id="m2"]', 300);
       await start(P); const m = await X.sheet();
-      ok(/Hammer\s*Nov 7 · 120 lb × 11/.test(m.text) && (await X.names()).m2 === 'Hammer' && (await X.names())['0'] === 'Cybex', 'L-41: a session restored from Recently deleted brings back its machine\'s name, though another machine was named meanwhile (REV21-1)', { m, nm: await X.names() });
+      ok(/Hammer\s*Nov 7 · 120\slb × 11/.test(m.text) && (await X.names()).m2 === 'Hammer' && (await X.names())['0'] === 'Cybex', 'L-41: a session restored from Recently Deleted brings back its machine\'s name, though another machine was named meanwhile (REV21-1)', { m, nm: await X.names() });
       await P.close();
     }
     // In an edit: a machine added, then named by its pencil, then its name corrected.
@@ -1988,13 +1988,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await X.edit('e2'); await X.sheet(); await addMachine(P);
       await X.sheet();
       let n = await X.pencil('new');
-      ok(n.title === 'This machine' && n.save === 'Save', 'L-41: in an edit, the pencil of a machine just added names it (This machine since 2.78.2, Name this machine before; Save), as in a workout (REV21-2)', n);
+      ok(n.title === 'This Machine' && n.save === 'Save', 'L-41: in an edit, the pencil of a machine just added names it (This machine since 2.78.2, Name this machine before; Save), as in a workout (REV21-2)', n);
       await X.save('Hamer');
       ok(/^Named Hamer$/.test(await P.toast()), 'L-41: and saved, it says "Named Hamer"', await P.toast());
       n = await X.pencil('new'); await X.save('Hammer');
       await X.close(); await X.finish();
       await start(P); const m = await X.sheet();
-      ok(n.field === 'Hamer' && JSON.stringify(await X.names()) === '{"e2":"Hammer"}' && /Machine Nov 7 · 210 lb × 11\s*✎\s*Hammer\s*Oct 31 · 205 lb × 11\s*✎\s*Add a machine$/.test(m.text), 'L-41: its name corrected by the pencil, the edit saved, Oct 31 is on Hammer (REV21-2)', { n, nm: await X.names(), m });
+      ok(n.field === 'Hamer' && JSON.stringify(await X.names()) === '{"e2":"Hammer"}' && /Machine Nov 7 · 210\slb × 11\s*✎\s*Hammer\s*Oct 31 · 205\slb × 11\s*✎\s*Add a Machine$/.test(m.text), 'L-41: its name corrected by the pencil, the edit saved, Oct 31 is on Hammer (REV21-2)', { n, nm: await X.names(), m });
       await P.close();
     }
     // The edit of a lift's only session: its one machine, named by its pencil; no machine to add.
@@ -2002,7 +2002,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const seed = `(S, L) => { ${mkS} S.sessions = [mk('only', '2026-11-07', 200, [11, 11, 10])]; }`;
       const P = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, settings: { autoDone: false } }); const X = H(P);
       await X.edit('only'); let m = await X.sheet();
-      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Machine Nov 7 · 200 lb × 11\s*✎$/.test(m.text), 'L-41: the edit of a lift\'s only session lists its one machine and offers none to add (it could be on no other; REV21-3)', m);
+      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Machine Nov 7 · 200\slb × 11\s*✎$/.test(m.text), 'L-41: the edit of a lift\'s only session lists its one machine and offers none to add (it could be on no other; REV21-3)', m);
       await X.pencil('0'); await X.save('Hammer'); await X.close(); await X.finish();
       await start(P);
       ok(await X.tag() === 'Hammer' && JSON.stringify(await X.names()) === '{"0":"Hammer"}', 'L-41: named there, the next workout\'s card says Hammer (REV21-3)', { tag: await X.tag(), nm: await X.names() });
@@ -2012,9 +2012,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     {
       const P = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, movable: true, settings: { autoDone: false } }); const X = H(P);
       await start(P); let m = await X.sheet();
-      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Machine New machine\s*✎$/.test(m.text), 'L-41: a lift never done lists the machine it is on, New machine, with its pencil, and offers none to add (REV21-4)', m);
+      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Machine New Machine\s*✎$/.test(m.text), 'L-41: a lift never done lists the machine it is on, New machine, with its pencil, and offers none to add (REV21-4)', m);
       const n = await X.pencil('0');
-      ok(n.title === 'This machine', 'L-41: its pencil names it', n);
+      ok(n.title === 'This Machine', 'L-41: its pencil names it', n);
       await X.save('Hammer'); await X.close();
       ok(await X.tag() === 'Hammer', 'L-41: and the card says Hammer', await X.tag());
       await X.sets(0, 100, [10, 10, 9]); await X.finish();
@@ -2031,7 +2031,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const seed = `(S, L) => { ${mkS} S.sessions = [mk('m1', '2026-10-31', 200, [10, 10, 9]), mk('m2', '2026-11-07', 120, [11, 11, 10], { nw: true, mc: '0' }), mk('m3', '2026-11-14', 125, [11, 11, 10], { mc: 'm2' })]; S.exercises.find(e => e.id === 'machPress').machines = { m2: 'Hammer' }; }`;
       const P = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, day: '2026-11-15', settings: { autoDone: false } }); const X = H(P);
       await X.edit('m2'); const m = await X.sheet();
-      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Hammer\s*Nov 14 · 125 lb × 11\s*✎\s*Nov 7 · 120 lb × 11\s*✎$/.test(m.text), 'L-41: the edit of a session whose own key is a machine already offers none to add, so Hammer is never renamed by an add (REV21-5)', m);
+      ok(!m.add && JSON.stringify(m.on) === '["0"]' && /Hammer\s*Nov 14 · 125\slb × 11\s*✎\s*Nov 7 · 120\slb × 11\s*✎$/.test(m.text), 'L-41: the edit of a session whose own key is a machine already offers none to add, so Hammer is never renamed by an add (REV21-5)', m);
       await P.close();
     }
     // A machine added by name, the first picked back, then one added with the name cleared: it has no name.
@@ -2042,7 +2042,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await X.sheet(); await P.tap('#modal [data-act="machineNaming"][data-k="new"]', 250);
       const f = await P.ev(() => document.getElementById('mcName').value);
       await X.save('');
-      ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && await X.tag() === 'New machine', 'L-41: a machine added with its name cleared has none: "new machine", and the card says New machine, not the name cleared (REV21-6)', { f, t: await P.toast(), tag: await X.tag() });
+      ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && await X.tag() === 'New Machine', 'L-41: a machine added with its name cleared has none: "new machine", and the card says New machine, not the name cleared (REV21-6)', { f, t: await P.toast(), tag: await X.tag() });
       await P.close();
     }
     /* The session that began a second machine, deleted from History, or moved past the next in its edit: the sessions
@@ -2057,7 +2057,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.tap('#view [data-act="histToggle"][data-id="m2"]', 150); await P.tap('#view [data-act="histDel"][data-id="m2"]', 250); if (await P.modal()) await mOk(P);
       const after = await each(P);
       await start(P);
-      ok(JSON.stringify(after) === '[["m1","0"],["m0","0"],["m3","m2"]]' && /Today: 33\+ reps over 3 sets at 125 lb/.test(await hint(P)), 'L-41: the session that began a machine deleted, the session after it stays on that machine and the next workout reads it (33+ at 125 lb), never the first machine\'s 200 lb (NEW-171)', { after, hint: await hint(P) });
+      ok(JSON.stringify(after) === '[["m1","0"],["m0","0"],["m3","m2"]]' && /Today: 33\+ reps over 3 sets at 125\slb/.test(await hint(P)), 'L-41: the session that began a machine deleted, the session after it stays on that machine and the next workout reads it (33+ at 125 lb), never the first machine\'s 200 lb (NEW-171)', { after, hint: await hint(P) });
       await P.close();
       const Q = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, day: '2026-11-18', settings: { autoDone: false } }); const Y = H(Q);
       await Y.edit('m2');
@@ -2083,7 +2083,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         const opened = await marksOf(P);
         await del(P, 'm1'); await start(P); await X.sets(0, 125, [8, 8, 7]); await X.finish();
         await X.week('2026-11-18T10:00:00'); await start(P); const m = await X.sheet();
-        ok(JSON.stringify(opened) === '[["m1","","m1"],["m2","","m1"],["m3","","m1"]]' && /Today: 33\+ reps over 3 sets at 125 lb/.test(await hint(P)) && /Last \(Nov 11, below usual\)/.test(await hint(P)) && /Machine Nov 11 · 125 lb × 8\s*✎\s*Add a machine$/.test(m.text), 'L-41: a 2.69 log is opened as it is, each session read on the machine its marks give; its first session deleted, the lift stays on one machine and a poor day repeats the target (33+ at 125 lb, below usual; REV22-1)', { opened, hint: await hint(P), m: m.text });
+        ok(JSON.stringify(opened) === '[["m1","","m1"],["m2","","m1"],["m3","","m1"]]' && /Today: 33\+ reps over 3 sets at 125\slb/.test(await hint(P)) && /Last \(Nov 11, below usual\)/.test(await hint(P)) && /Machine Nov 11 · 125\slb × 8\s*✎\s*Add a Machine$/.test(m.text), 'L-41: a 2.69 log is opened as it is, each session read on the machine its marks give; its first session deleted, the lift stays on one machine and a poor day repeats the target (33+ at 125 lb, below usual; REV22-1)', { opened, hint: await hint(P), m: m.text });
         await P.close();
       }
       // A past workout logged while a workout on a machine just added is set aside: on the machine of its own day.
@@ -2098,7 +2098,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         const past = { tag: await X.tag(), marks: await P.ev(() => window.__ironlog.state.draft.ex.map(b => [b.nw || null, b.mc || null])), hint: await hint(P) };
         await X.sets(0, 205, [11, 11, 10]); await X.finish();
         const saved = (await marksOf(P)).find(x => x[0] !== 'm1' && x[0] !== 'm2');
-        ok(past.tag === null && JSON.stringify(past.marks) === '[[null,null]]' && /Target: 3\d\+ reps over 3 sets at 200 lb/.test(past.hint) && saved && saved[1] === '0' && saved[2] === '0', 'L-41: a past workout logged while a workout on a machine just added is set aside is on the machine of its own day, and saved on it by name (REV22-2)', { past, saved });
+        ok(past.tag === null && JSON.stringify(past.marks) === '[[null,null]]' && /Target: 3\d\+ reps over 3 sets at 200\slb/.test(past.hint) && saved && saved[1] === '0' && saved[2] === '0', 'L-41: a past workout logged while a workout on a machine just added is set aside is on the machine of its own day, and saved on it by name (REV22-2)', { past, saved });
         await P.close();
       }
       // A machine added, the lift added again, then Settings' Undo of the machine: no card is left on it.
@@ -2182,7 +2182,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         await del(P, 's1'); await P.tap('#toast [data-act="undo"]', 300);
         const named = await P.ev(() => JSON.parse(localStorage.getItem('ironlog.v1')).sessions.flatMap(q => q.ex.filter(b => b.exId === 'smithInc').map(b => b.mc || null)));
         await start(P);
-        ok(named.length === 5 && named.every(x => x === null) && /Today: 33\+ reps over 3 sets at 70 lb/.test(await hint(P)), 'L-41: a library machine lift set to Barbell, a session deleted and brought back by Undo: none names a machine, and the next target is its last load (33+ at 70 lb; REV23-1)', { named, hint: await hint(P) });
+        ok(named.length === 5 && named.every(x => x === null) && /Today: 33\+ reps over 3 sets at 70\slb/.test(await hint(P)), 'L-41: a library machine lift set to Barbell, a session deleted and brought back by Undo: none names a machine, and the next target is its last load (33+ at 70 lb; REV23-1)', { named, hint: await hint(P) });
         await P.close();
       }
       // A session deleted before the update, kept in Recently deleted naming no machine, restored: read by its date.
@@ -2191,7 +2191,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         const P = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, settings: { autoDone: false } });
         await restore(P, 'a2');
         const back = await P.ev(() => { const L = window.__ironlog; const q = L.state.sessions.find(x => x.id === 'a2'); return [q ? q.ex[0].mc || null : 'gone', ((L.IDX().byEx.machPress || []).find(x => x.sid === 'a2') || {}).mk]; });
-        ok(back[1] === '0', 'L-41: a session deleted on 2.69, kept in Recently deleted naming no machine, restored: it reads on the machine its date gives', back);
+        ok(back[1] === '0', 'L-41: a session deleted on 2.69, kept in Recently Deleted naming no machine, restored: it reads on the machine its date gives', back);
         await P.close();
       }
       // A load far off is told against the machine in use, as the target reads it: the first machine picked, its 200 lb
@@ -2213,7 +2213,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         const R = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed, settings: { autoDone: false } }); const Z = H(R);
         await start(R); await Z.sets(0, 60, [11]);
         const kept = await far(R);
-        ok(!picked.length && !added.length && kept.length === 1 && /60 lb is well below last time's 125/.test(kept[0]), 'L-41: a load far off is told against the machine in use: none for 200 lb on the first machine picked (its last 200) or 60 lb on one just added (no last time), and 60 lb on the machine last at 125 is', { picked, added, kept });
+        ok(!picked.length && !added.length && kept.length === 1 && /60\slb is well below last time's 125/.test(kept[0]), 'L-41: a load far off is told against the machine in use: none for 200 lb on the first machine picked (its last 200) or 60 lb on one just added (no last time), and 60 lb on the machine last at 125 is', { picked, added, kept });
         await R.close();
       }
       // A dumbbell lift set to Machine, then the session that began its second gym deleted: the session after stays on it.
@@ -2227,7 +2227,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         await del(P, 'b1');
         const on = await P.ev(() => (window.__ironlog.IDX().byEx.dbRow || []).map(x => [x.sid, x.mk]));
         await start(P);
-        ok(JSON.stringify(on) === '[["a1","0"],["a2","0"],["c1","b1"]]' && /Today: 33\+ reps over 3 sets at 45 lb/.test(await hint(P)), 'L-41: a lift set to Machine in the exercise editor, then the session that began its second machine deleted: the session after it stays on that machine (33+ at 45 lb; REV23-4)', { on, hint: await hint(P) });
+        ok(JSON.stringify(on) === '[["a1","0"],["a2","0"],["c1","b1"]]' && /Today: 33\+ reps over 3 sets at 45\slb/.test(await hint(P)), 'L-41: a lift set to Machine in the exercise editor, then the session that began its second machine deleted: the session after it stays on that machine (33+ at 45 lb; REV23-4)', { on, hint: await hint(P) });
         await P.close();
       }
     }
@@ -2282,7 +2282,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const marks = await P.ev(() => window.__ironlog.state.draft.ex.filter(b => b.exId === 'machPress').map(b => [b.nw || null, b.mc || null]));
       await X.finish();
       await X.week('2026-11-18T10:00:00'); await start(P);
-      ok(JSON.stringify(marks) === '[[true,null]]' && await X.tag() === 'Hammer' && /Today: 30\+ reps over 3 sets at 100 lb/.test(await P.ev(() => ((document.querySelector('#blk-0 .hint') || {}).innerText || '').replace(/\s+/g, ' '))), 'L-41: the lift added again stays on the machine added when the first card is taken out, and next week is on Hammer, read from its 100 lb (REV21-7)', { marks, next: await X.tag() });
+      ok(JSON.stringify(marks) === '[[true,null]]' && await X.tag() === 'Hammer' && /Today: 30\+ reps over 3 sets at 100\slb/.test(await P.ev(() => ((document.querySelector('#blk-0 .hint') || {}).innerText || '').replace(/\s+/g, ' '))), 'L-41: the lift added again stays on the machine added when the first card is taken out, and next week is on Hammer, read from its 100 lb (REV21-7)', { marks, next: await X.tag() });
       await P.close();
     }
   }
@@ -2296,11 +2296,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap('#view [data-act="pastOpen"]', 250);
     await P.tap('#modal [data-act="pastGo"][data-day="0"]', 300);
     const past = await hint(P), pastDate = (await P.draft()).date;
-    ok(pastDate === '2026-11-10' && /^Target: \d+\+ reps over 3 sets at \d+ lb$/.test(past), 'L-42: a past workout\'s target line begins "Target:", never "Today:"', { pastDate, past });
+    ok(pastDate === '2026-11-10' && /^Target: \d+\+ reps over 3 sets at \d+\slb$/.test(past), 'L-42: a past workout\'s target line begins "Target:", never "Today:"', { pastDate, past });
     await P.tap('#view [data-act="discard"]', 250); if (await P.modal()) await mOk(P);
     await start(P);
     const now = await hint(P);
-    ok(/^Today: \d+\+ reps over 3 sets at \d+ lb$/.test(now), 'L-42: today\'s workout\'s target line begins "Today:"', now);
+    ok(/^Today: \d+\+ reps over 3 sets at \d+\slb$/.test(now), 'L-42: today\'s workout\'s target line begins "Today:"', now);
     await P.tap(tick(0, 0), 250);
     await P.ev(() => window.__setClock('2026-11-14T10:00:00')); await P.ev(() => window.__ironlog.render()); await wait(150);
     const later = await hint(P), d = await P.draft();
@@ -2312,14 +2312,14 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
      the lifter does not follow (freestyle mode) gives it nothing ---------- */
   if (run('L-43')) {
     /* The UAT's freestyler (UAT-3, UAT-9): Today in freestyle mode, the routine in use holding the bench at 4 sets, his
-       own last bench 185 x 10, 10, 10 in a freestyle session. + Add exercise brings the bench with his 3 sets, the
+       own last bench 185 x 10, 10, 10 in a freestyle session. + Add Exercise brings the bench with his 3 sets, the
        target over them, and Finish with all 3 ticked asks nothing about sets not done. */
     const LBk = 0.45359237;
     const seed = `(S, L) => { const LB = ${LBk}; S.settings.todayStart = 'free'; S.sessions = [{ id: 'f1', date: '2026-11-07', dayIdx: 0, dayId: null, dayName: 'Freestyle', routineId: '', free: true, notes: '', deload: false, light: false, ex: [{ exId: 'bench', rr: [6, 10], sets: [10, 10, 10].map(r => ({ w: 185 * LB, r, rir: 2, done: true })) }] }]; }`;
     const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], fresh: true, seed, movable: true, settings: { autoDone: false } });
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
     await P.tap('#view .hero[data-day="free"] [data-act="startFree"]', 300);
-    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }); }); await wait(200);
+    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }); }); await wait(200);
     await P.tap('#modal [data-act="pickDo"][data-ex="bench"]', 300);
     const rows = await P.rows(0), hint = await P.ev(() => ((document.querySelector('#blk-0 .hint b') || {}).innerText || '').replace(/\s+/g, ' ').trim());
     ok(rows.length === 3 && hint === 'Today: 195 lb for 6+ reps in every set', 'L-43: the bench added to a freestyle workout opens with its own last session\'s 3 sets (10, 10, 10 at 185 lb, so a step up), not the 4 of a routine not followed', { rows: rows.length, hint });
@@ -2331,7 +2331,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const done = await P.ev(() => { const x = window.__ironlog.state.sessions.find(q => q.id !== 'f1'); return x ? x.ex[0].sets.map(q => q.r) : null; });
     await P.ev(() => window.__setClock('2026-11-14T10:00:00')); await P.ev(() => window.__ironlog.render()); await wait(150);
     await P.tap('#view .hero[data-day="free"] [data-act="startFree"]', 300);
-    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }); }); await wait(200);
+    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }); }); await wait(200);
     await P.tap('#modal [data-act="pickDo"][data-ex="bench"]', 300);
     const next = await P.ev(() => ((document.querySelector('#blk-0 .hint b') || {}).innerText || '').replace(/\s+/g, ' ').trim());
     const sum = (done || []).reduce((a, r) => a + r, 0);
@@ -2341,7 +2341,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const seedPlan = seed.replace("S.settings.todayStart = 'free'; ", '');
     const Q = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], fresh: true, seed: seedPlan, settings: { autoDone: false } });
     await Q.ev(() => window.__ironlog.ACT.startFree({ dataset: {} })); await wait(300);
-    await Q.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }); }); await wait(200);
+    await Q.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }); }); await wait(200);
     await Q.tap('#modal [data-act="pickDo"][data-ex="bench"]', 300);
     ok((await Q.rows(0)).length === 4, 'L-43: (guard) a lifter following the routine gets the bench\'s 4 sets from it in a blank workout', (await Q.rows(0)).length);
     await Q.close();
@@ -2417,11 +2417,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
           await wait(100);
         }
       const bad = got.filter(x => x.none || x.su !== x.u || !near(x.w, x.u === 'lb' ? x.v * LB : x.v));
-      ok(!bad.length, 'L-45: the same loads, 0.05 to 1,000, typed with their unit in Type or dictate sets on the bench in lb: stored as typed, with the unit typed', bad);
+      ok(!bad.length, 'L-45: the same loads, 0.05 to 1,000, typed with their unit in Type or Dictate Sets on the bench in lb: stored as typed, with the unit typed', bad);
       await P.close();
     }
     /* Every other way a load gets into a row, on the bench marked kg in the lb app and on the raises in lb: a grey load
-       ticked, Type or dictate sets, the RIR check, a warm-up and a drop set added, minus and plus, Log them as shown,
+       ticked, Type or Dictate Sets, the RIR check, a warm-up and a drop set added, minus and plus, Log them as shown,
        and an edit from History; then History, the next workout's Last column, a switch of the bench's unit and its Undo
        quote every set as entered. */
     {
@@ -2461,12 +2461,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const has = (xs, o) => xs.some(x => Object.entries(o).every(([k, v]) => x[k] === v));
       ok(saved && has(bench, { v: 83.75, u: 'kg', r: 8, warm: false }) && bench.filter(x => x.v === 83.75 && x.u === 'kg').length === 2 && has(bench, { v: 185, u: 'lb', r: 6 }) && has(bench, { v: 81.25, u: 'kg', cal: true, r: 10 }) &&
         bench.filter(x => x.warm).length === 1 && bench.filter(x => x.warm).every(x => x.u === 'kg' && x.v > 0) && bench.filter(x => x.drop).length === 1 && bench.filter(x => x.drop).every(x => x.u === 'kg' && x.v > 0),
-        'L-45: on the bench in kg, 83.75 typed, the next set ticked at its grey 83.75, "185 lb x 6" typed in Type or dictate sets, the RIR check at 81.25, a warm-up and a drop set added: each saved with its load as entered and its unit (kg, kg, lb, kg, kg, kg)', { bench, draft: draft[0] });
+        'L-45: on the bench in kg, 83.75 typed, the next set ticked at its grey 83.75, "185 lb x 6" typed in Type or Dictate Sets, the RIR check at 81.25, a warm-up and a drop set added: each saved with its load as entered and its unit (kg, kg, lb, kg, kg, kg)', { bench, draft: draft[0] });
       ok(near(plus.w, 25 * LB) && plus.u === 'lb' && raise.length === 2 && raise.every(x => x.u === 'lb') && has(raise, { v: 25, u: 'lb', r: 12 }),
         'L-45: on the raises in lb, plus from the grey 20 is the 25 lb dumbbell, kept as 25 lb, and the set Log them as shown takes is kept in lb too', { plus, raise });
       const histText = X => X.ev(sid => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = sid; L.render(); const el = [...document.querySelectorAll('#view .hitem')].find(x => x.classList.contains('open')); return el ? el.innerText.replace(/\s+/g, ' ') : ''; }, saved && saved.id);
       const h1 = await histText(P);
-      ok(/83\.75 kg×8/.test(h1) && /185 lb×6/.test(h1) && /81\.25 kg×10/.test(h1) && !/83\.8|81\.3/.test(h1), 'L-45: History quotes each as entered, in its unit: 83.75 kg×8, 185 lb×6, 81.25 kg×10 (the RIR check)', h1);
+      ok(/83\.75\skg×8/.test(h1) && /185\slb×6/.test(h1) && /81\.25\skg×10/.test(h1) && !/83\.8|81\.3/.test(h1), 'L-45: History quotes each as entered, in its unit: 83.75 kg×8, 185 lb×6, 81.25 kg×10 (the RIR check)', h1);
       // An edit from History: the first set's load changed to 82.5 in the bench's unit, kg; every other set keeps its unit.
       await P.tap(`#view [data-act="histEdit"][data-id="${saved.id}"]`, 300);
       const ei = await P.ev(() => window.__ironlog.state.draft.ex[0].sets.findIndex(x => !x.warm && Math.abs(x.w - 83.75) < 1e-9));
@@ -2488,8 +2488,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.tap('#toast [data-act="undo"]', 300);
       const backCells = await cells(P);
       const unit = await P.ev(() => window.__ironlog.state.exercises.find(x => x.id === 'bench').unit || null);
-      ok(/ 82\.5×8/.test(kgCells) && / 83\.75×8/.test(kgCells) && / 185 lb×6/.test(kgCells) && !/83\.8/.test(kgCells), 'L-45: the next day, on the bench in kg, Last quotes 82.5×8, 83.75×8 and 185 lb×6', kgCells);
-      ok(/ 82\.5 kg×8/.test(lbCells) && / 83\.75 kg×8/.test(lbCells) && / 185×6/.test(lbCells) && JSON.stringify(stored) === JSON.stringify(ed.ex[0].sets.map(q => [q.w, q.u])),
+      ok(/ 82\.5×8/.test(kgCells) && / 83\.75×8/.test(kgCells) && / 185\slb×6/.test(kgCells) && !/83\.8/.test(kgCells), 'L-45: the next day, on the bench in kg, Last quotes 82.5×8, 83.75×8 and 185 lb×6', kgCells);
+      ok(/ 82\.5\skg×8/.test(lbCells) && / 83\.75\skg×8/.test(lbCells) && / 185×6/.test(lbCells) && JSON.stringify(stored) === JSON.stringify(ed.ex[0].sets.map(q => [q.w, q.u])),
         'L-45: the bench switched to lb, Last quotes 82.5 kg×8, 83.75 kg×8 and 185×6, each set stored as it was', { lbCells, stored });
       ok(unit === 'kg' && JSON.stringify(backCells) === JSON.stringify(kgCells), 'L-45: Undo puts the bench back in kg, and Last as it was', { unit, backCells });
       await P.close();
@@ -2501,7 +2501,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P);
       await P.page.fill(field('w', 0, 0), '45'); await P.page.fill(field('r', 0, 0), '8'); await P.tap(tick(0, 0), 300);
       const said = (await P.toasts()).find(t => /last time/.test(t)) || '';
-      ok(/^45 lb is well below last time's 100 kg\./.test(said), 'L-45: a load far from last time\'s quotes last time\'s as entered, in its unit: "45 lb is well below last time\'s 100 kg"', await P.toasts());
+      ok(/^45\slb is well below last time's 100\skg\./.test(said), 'L-45: a load far from last time\'s quotes last time\'s as entered, in its unit: "45 lb is well below last time\'s 100 kg"', await P.toasts());
       await P.close();
     }
     /* Minus and plus on the dumbbells of Your gym in the other unit from the lift's (the full review's L4-4): each step is
@@ -2517,7 +2517,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const k = gym.u === 'lb' ? LB : 1;
       const rungs = seen.map(x => x.w / k);
       ok(seen.every(x => x.u === gym.u && near(x.w / k, Math.round(x.w / k)) && Math.round(x.w / k) % step === 0) && rungs[0] < rungs[1] && rungs[2] < rungs[1] && rungs[4] < rungs[3],
-        `L-45: the app in ${app}, Your gym's dumbbells in ${gym.u}: plus twice and minus three times on the raises, each load one of the gym's dumbbells, kept exactly in ${gym.u}`, seen);
+        `L-45: the app in ${app}, Your Gym's dumbbells in ${gym.u}: plus twice and minus three times on the raises, each load one of the gym's dumbbells, kept exactly in ${gym.u}`, seen);
       await P.close();
     }
   }
@@ -2655,7 +2655,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await path('a session of the first machine moved past the second\'s mark', async (P, X) => { await X.edit('a2'); await X.date('2026-10-25'); await X.finish(); }, BASE);
     await path('the session that began the second machine deleted', async (P, X) => { await X.del('b1'); }, without('b1'));
     await path('that delete, and the toast\'s Undo', async (P, X) => { await X.del('b1'); await P.tap('#toast [data-act="undo"]', 300); }, BASE);
-    await path('that delete, and Restore from Recently deleted', async (P, X) => { await X.del('b1'); await X.restore('b1'); }, BASE);
+    await path('that delete, and Restore from Recently Deleted', async (P, X) => { await X.del('b1'); await X.restore('b1'); }, BASE);
     await path('that delete, and Settings\' Undo', async (P, X) => { await X.del('b1'); await X.undo(); }, BASE);
     await path('the first machine\'s first session deleted', async (P, X) => { await X.del('a1'); }, without('a1'));
     await path('the session that added the third machine deleted', async (P, X) => { await X.del('c1'); }, without('c1'));
@@ -2751,8 +2751,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const card = () => P.ev(() => { const b = document.querySelector('#blk-0 .ubadge'); return { u: b ? b.innerText.trim() : null, grey: [...document.querySelectorAll('#blk-0 input[data-f="w"]')].map(i => i.value || i.placeholder), on: window.__ironlog.draftMachine('machPress') }; });
       const preview = async () => {
         await P.page.click('#tabs [data-tab="today"]'); await wait(200);
-        if ((await P.ev(() => { const d = [...document.querySelectorAll('#view details')].find(x => /Workout preview/.test(x.querySelector('summary').innerText)); return d ? d.open : null; })) === false) await P.tap('#view details:has(summary:has-text("Workout preview")) summary', 250);
-        return P.ev(() => { const el = [...document.querySelectorAll('#view .pvi')].find(x => /Machine Chest Press/.test(x.innerText)); const m = el && el.innerText.match(/Today:[^\n]*?([\d.]+ (?:lb|kg))/); return m ? m[1] : null; });
+        if ((await P.ev(() => { const d = [...document.querySelectorAll('#view details')].find(x => /Workout Preview/.test(x.querySelector('summary').innerText)); return d ? d.open : null; })) === false) await P.tap('#view details:has(summary:has-text("Workout Preview")) summary', 250);
+        return P.ev(() => { const el = [...document.querySelectorAll('#view .pvi')].find(x => /Machine Chest Press/.test(x.innerText)); const m = el && el.innerText.match(/Today:[^\n]*?([\d.]+\s(?:lb|kg))/); return m ? m[1] : null; });
       };
       const p0 = await preview();
       await start(P); const a = await card();
@@ -2760,13 +2760,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.tap('#view [data-act="discard"]', 250); if (await P.modal()) await mOk(P);
       const p1 = await preview();
       await start(P); const c = await card();
-      ok(/ lb$/.test(p0 || '') && p1 === p0 && a.u === 'lb' && a.on === '0' && b.u === 'kg' && b.on === 'c1' && JSON.stringify(c) === JSON.stringify(a),
+      ok(/\slb$/.test(p0 || '') && p1 === p0 && a.u === 'lb' && a.on === '0' && b.u === 'kg' && b.on === 'c1' && JSON.stringify(c) === JSON.stringify(a),
         'L-46: kg picked on Hammer and the workout discarded: Today\'s card and the next workout are on Cybex, the machine last done on, in lb, asking what they asked before (NEW-257)', { p0, p1, a, b, c });
       await P.close();
     }
 
     /* The lift as its sheets show it is the lift their Save keeps (REV42-9): on Cybex, in lb, with Hammer marked kg,
-       Heaviest available, Load step and Goal ask in lb and keep what is typed in lb; Load step saved with nothing typed
+       Heaviest Available, Load Step and Goal ask in lb and keep what is typed in lb; Load Step saved with nothing typed
        changes nothing. */
     {
       const P = await open(); const X = sw(P);
@@ -2783,7 +2783,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.page.fill('#goalW', '250'); await P.page.fill('#goalR', '8'); await P.tap('#modal [data-act="goalSave"]', 350);
       const c = await rec();
       ok(on === 'lb' && /lb/.test(lMax || '') && a.max === 300 && a.maxU === 'lb' && b.inc === a.inc && b.incU === a.incU && JSON.stringify(c.goal) === '[250,8]' && c.goalU === 'lb',
-        'L-46: on Cybex in lb with Hammer marked kg, Heaviest available, Load step and Goal keep what is typed in lb, as their sheets ask, and Load step saved untouched changes nothing (REV42-9)', { on, lMax, a, b, c });
+        'L-46: on Cybex in lb with Hammer marked kg, Heaviest Available, Load Step and Goal keep what is typed in lb, as their sheets ask, and Load Step saved untouched changes nothing (REV42-9)', { on, lMax, a, b, c });
       await P.close();
     }
 
@@ -2830,9 +2830,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   /* ---------- L-48: a machine is loaded with a stack or plates, each machine its own, one tap from the workout (2.80;
      V's friend, 2026-11-29: a plate-loaded machine read as a Stack column) ---------- */
   /* One lift on two machines: Cybex (last done Nov 8 at 200 x 12, 12, 12) and Hammer (60 lb), at a gym whose plates are
-     listed with 2.5 lb ones (Your gym). The lift's sheet says Loaded with, Stack or Plates, for the machine it is on: kept
+     listed with 2.5 lb ones (Your Gym). The lift's sheet says Loaded with, Stack or Plates, for the machine it is on: kept
      for that machine, as its kg or lb is (L-46), and read wherever that machine is in use (model.ts EXIn), never copied
-     onto the lift; a machine with none picked reads the lift's own setting, Edit exercise's. The number typed is what is
+     onto the lift; a machine with none picked reads the lift's own setting, Edit Exercise's. The number typed is what is
      on the machine either way, so nothing logged changes; what follows is the step, a stack's 10 lb or two 2.5 lb plates,
      as the library's pin machines and its Leg Press read. */
   if (run('L-48')) {
@@ -2876,8 +2876,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         // Today's Workout preview, opened as a lifter opens it, and the load the lift's line asks.
         preview: async () => {
           await P.page.click('#tabs [data-tab="today"]'); await wait(200);
-          if ((await P.ev(() => { const d = [...document.querySelectorAll('#view details')].find(x => /Workout preview/.test(x.querySelector('summary').innerText)); return d ? d.open : null; })) === false) await P.tap('#view details:has(summary:has-text("Workout preview")) summary', 250);
-          return P.ev(() => { const el = [...document.querySelectorAll('#view .pvi')].find(x => /Machine Chest Press/.test(x.innerText)); const m = el && el.innerText.match(/Today: (\d+) lb/); return m ? m[1] : null; });
+          if ((await P.ev(() => { const d = [...document.querySelectorAll('#view details')].find(x => /Workout Preview/.test(x.querySelector('summary').innerText)); return d ? d.open : null; })) === false) await P.tap('#view details:has(summary:has-text("Workout Preview")) summary', 250);
+          return P.ev(() => { const el = [...document.querySelectorAll('#view .pvi')].find(x => /Machine Chest Press/.test(x.innerText)); const m = el && el.innerText.match(/Today: (\d+)\slb/); return m ? m[1] : null; });
         }
       };
       return X;
@@ -2892,15 +2892,15 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P);
       const s0 = await X.look(), t0 = await X.sheet();
       const log0 = await logged(), rec0 = await rec();
-      ok48(s0.head === 'STACK' && all(s0, '210') && /on a stack/.test(s0.aria) && t0 === 'Machine Chest Press ✕ Weight on the stack. Weights in lb kg Loaded with Stack Plates',
+      ok48(s0.head === 'STACK' && all(s0, '210') && /on a stack/.test(s0.aria) && t0 === 'Machine Chest Press ✕ Weight on the stack. Weights In lb kg Loaded With Stack Plates',
         'a machine lift reads as a stack, as the library\'s pin machines do: its column says Stack, the target steps 10 lb (210 after 200 x 12 at the top of the range), and its sheet offers Loaded with, Stack on', { s0, t0 });
       await X.kindTo('plates');
       const s1 = await X.look(), t1 = await X.sheet();
       const toast1 = await P.toast();
-      ok48(s1.head === 'TOTAL' && all(s1, '205') && /on plates/.test(s1.aria) && t1 === 'Machine Chest Press ✕ Total of the plates on it. Weights in lb kg Loaded with Stack Plates' && toast1 === 'Machine Chest Press on plates',
+      ok48(s1.head === 'TOTAL' && all(s1, '205') && /on plates/.test(s1.aria) && t1 === 'Machine Chest Press ✕ Total of the plates on it. Weights In lb kg Loaded With Stack Plates' && toast1 === 'Machine Chest Press on plates',
         'Plates picked: the column says Total, the target steps two 2.5 lb plates (205), the sheet says to type the plates\' total, and the message says what the tap did', { s1, t1, toast1 });
       ok48(JSON.stringify(s1.kinds) === '{"0":"plates"}' && s1.load === null && s1.plates === null && (await rec()) === rec0,
-        'kept for Cybex, the machine it is on, and nothing else of the lift: Edit exercise\'s settings stay as they were', { s1, same: (await rec()) === rec0 });
+        'kept for Cybex, the machine it is on, and nothing else of the lift: Edit Exercise\'s settings stay as they were', { s1, same: (await rec()) === rec0 });
       ok48(JSON.stringify(await logged()) === JSON.stringify(log0), 'nothing logged changes: every set as typed, every session\'s weight lifted the same', { before: log0, after: await logged() });
       await P.tap('#toast [data-act="undo"]', 300);
       const s2 = await X.look();
@@ -2919,7 +2919,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       // The free weight in the same workout has no kind to pick.
       const bi = await P.ev(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'bench'));
       const tb = await X.sheet(bi);
-      ok48(tb === 'Barbell Bench Press ✕ Total weight, bar included. Weights in lb kg', 'a free weight\'s sheet is its unit alone', tb);
+      ok48(tb === 'Barbell Bench Press ✕ Total weight, bar included. Weights In lb kg', 'a free weight\'s sheet is its unit alone', tb);
       await P.close();
     }
 
@@ -2938,7 +2938,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const P = await open48([['bench', 3, 6, 10, REST_BENCH]]); const X = H48(P);
       await start(P); await X.add(); await X.kindTo('plates', 1); await X.pickM('c1', 1); await X.discard();
       await start(P); await X.add(); const b = await X.look(1);
-      ok48(b.machine === '0' && b.head === 'TOTAL' && all(b, '205'), 'a day that plans the bench alone: the lift added by + Add exercise, Cybex set to plates, Hammer picked, discarded; added to the next workout it is on Cybex, on plates, asking 205', b);
+      ok48(b.machine === '0' && b.head === 'TOTAL' && all(b, '205'), 'a day that plans the bench alone: the lift added by + Add Exercise, Cybex set to plates, Hammer picked, discarded; added to the next workout it is on Cybex, on plates, asking 205', b);
       await P.close();
     }
 
@@ -3021,13 +3021,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P); await X.kindTo('plates');
       const shown = await X.editor(); await X.save();
       const a = await X.look();
-      ok48(shown.load === 'Total on the implement' && shown.plates === 'Plates per side, no bar' && a.head === 'TOTAL' && all(a, '205') && a.load === null && a.plates === null && JSON.stringify(a.kinds) === '{"0":"plates"}',
-        'Edit exercise on Cybex, kept as plates, shows the total on plates a side; saved as shown, the lift keeps its own setting and Cybex its plates (205)', { shown, a });
+      ok48(shown.load === 'Total on the Implement' && shown.plates === 'Plates per Side, No Bar' && a.head === 'TOTAL' && all(a, '205') && a.load === null && a.plates === null && JSON.stringify(a.kinds) === '{"0":"plates"}',
+        'Edit Exercise on Cybex, kept as plates, shows the total on plates a side; saved as shown, the lift keeps its own setting and Cybex its plates (205)', { shown, a });
       await X.editor(); await X.loadTo('stack'); await X.save();
       const b = await X.look(); const step = await P.ev(() => { const L = window.__ironlog; return Math.round((L.incOf(L.EX('machPress'), L.state.draft.ex[0].plan) / 0.45359237) * 100) / 100; });
       await X.pickM('c1'); const c = await X.look();
       ok48(b.head === 'STACK' && all(b, '210') && step === 10 && b.load === 'stack' && b.kinds === null && c.head === 'STACK',
-        '"Weight is entered as" set to the stack there: a stack on every machine, Cybex stepping 10 lb again (210) though Plate helper still says plates a side, and Hammer a stack', { b, step, c });
+        '"Weight is entered as" set to the stack there: a stack on every machine, Cybex stepping 10 lb again (210) though Plate Helper still says plates a side, and Hammer a stack', { b, step, c });
       await P.close();
     }
     // A lift set in Edit exercise to the total on the implement, Plate helper left on Automatic, as a plate machine was set
@@ -3057,7 +3057,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const la = await strip();
       await X.kindTo('stack');
       const b = await X.look(), lb = await strip();
-      ok48(la === '5 lb' && lb === '10 lb', 'the pill says the machine\'s step: 5 lb on plates, 10 lb on a stack', { la, lb });
+      ok48(la === asDrawn('5 lb') && lb === asDrawn('10 lb'), 'the pill says the machine\'s step: 5 lb on plates, 10 lb on a stack', { la, lb });
       await X.kindTo('plates');
       await P.tap('#view [data-act="sStep"][data-sf="w"][data-d="1"]', 200);
       const up = await P.ev(() => window.__ironlog.state.draft.ex[0].sets[0].w);
@@ -3077,7 +3077,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.ev(id => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); }, qid); await wait(200);
       await P.tap(`#view [data-act="histEdit"][data-id="${qid}"]`, 300);
       const te = await X.sheet(0); await X.kindTo('stack'); const se = await X.look();
-      ok48(te === 'Machine Chest Press ✕ Total of the plates on it. Weights in lb kg Loaded with Stack Plates' && se.head === 'STACK' && se.kinds === null, 'in an edit the sheet offers the switch too; Stack there puts Cybex back on the stack', { te, se });
+      ok48(te === 'Machine Chest Press ✕ Total of the plates on it. Weights In lb kg Loaded With Stack Plates' && se.head === 'STACK' && se.kinds === null, 'in an edit the sheet offers the switch too; Stack there puts Cybex back on the stack', { te, se });
       await X.discard();
       await P.close();
       const Q = await lifter({ items: MP });
@@ -3106,7 +3106,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok49(a[1].w === '1855' && a[2].w === '~185' && a[3].w === '~185', 'a slipped digit (1855 after 185) stays in its own row: the rows under it still show 185 in grey', a);
       await P.page.fill(field('r', 0, 3), '8'); await wait(150);
       const st = await strip(P);
-      ok49(/^SET 4 − 10 lb \+/.test(st), 'the step strip on a row under it says the bar\'s step, 10, nothing of 1855', st);
+      ok49(/^SET 4 − 10\slb \+/.test(st), 'the step strip on a row under it says the bar\'s step, 10, nothing of 1855', st);
       await P.tap(tick(0, 3));
       const m0 = await P.modal(), s3 = (await P.draft()).ex[0].sets[3];
       ok49(!m0 && s3.done && lbOf(s3.w) === 185, 'a tick on that row takes 185 with no question', { m0, w: lbOf(s3.w), done: s3.done });
@@ -3117,7 +3117,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok49(b[2].w === '~190', 'fixed to 190, the row under it follows the fix', b);
       await P.page.fill(field('w', 0, 1), '1855'); await P.page.fill(field('r', 0, 1), '8'); await blur(P); await P.tap(tick(0, 1));
       const m1 = await P.modal();
-      ok49(m1 && m1.kind === 'confirm' && /1855 lb is more than three times your heaviest set today, 185 lb/.test(m1.text), 'ticked, it is asked about first', m1);
+      ok49(m1 && m1.kind === 'confirm' && /1855\slb is more than three times your heaviest set today, 185\slb/.test(m1.text), 'ticked, it is asked about first', m1);
       await mOk(P);
       const c = await P.rows(0), s1 = (await P.draft()).ex[0].sets[1];
       ok49(s1.done && lbOf(s1.w) === 1855 && c[2].w === '~1855', 'logged as typed, it is the session\'s own load: the row under it shows 1855', { c, w: lbOf(s1.w) });
@@ -3140,13 +3140,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     {
       /* A lift never done (NEW-269, V's preview, 2026-12-01: 20000 lb on Overhead Cable Triceps Extension ticked with no
          question). With nothing today and nothing on the lift, its load is read against what the log knows: its
-         Heaviest available, else the heaviest set logged on any exercise (the bench's 185 lb here), as a slipped
+         Heaviest Available, else the heaviest set logged on any exercise (the bench's 185 lb here), as a slipped
          digit, an extra one typed (ten times). */
       const P = await lifter({ items: [['ohCableExt', 3, 8, 12, 75], ['bench', 3, 6, 10, REST_BENCH]], settings: { autoDone: false } });
       await start(P);
       await P.page.fill(field('w', 0, 0), '20000'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       const m0 = await P.modal(), d0 = (await P.draft()).ex[0].sets[0].done;
-      ok49(m0 && m0.kind === 'confirm' && /20000 lb is more than ten times the heaviest logged on any exercise, 185 lb/.test(m0.text) && !d0, 'a lift never done: 20000 lb ticked is asked about first, against the heaviest set logged on any exercise', { m0, d0 });
+      ok49(m0 && m0.kind === 'confirm' && /20000\slb is more than ten times the heaviest logged on any exercise, 185\slb/.test(m0.text) && !d0, 'a lift never done: 20000 lb ticked is asked about first, against the heaviest set logged on any exercise', { m0, d0 });
       if (m0) await mAlt(P);
       await P.page.fill(field('w', 0, 0), '60'); await blur(P); await P.tap(tick(0, 0));
       const m1 = await P.modal(), s0 = (await P.draft()).ex[0].sets[0];
@@ -3160,7 +3160,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P);
       await P.page.fill(field('w', 0, 0), '200'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       const m0 = await P.modal();
-      ok49(m0 && m0.kind === 'confirm' && /200 lb is more than this exercise's heaviest available, 150 lb/.test(m0.text), 'a lift never done, with Heaviest available 150 lb: 200 lb is asked about first, against it', m0);
+      ok49(m0 && m0.kind === 'confirm' && /200\slb is more than this exercise's heaviest available, 150\slb/.test(m0.text), 'a lift never done, with Heaviest Available 150 lb: 200 lb is asked about first, against it', m0);
       if (m0) await mAlt(P);
       await P.page.fill(field('w', 0, 0), '150'); await blur(P); await P.tap(tick(0, 0));
       const m1 = await P.modal();
@@ -3272,9 +3272,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok51(top.first < top.h * 0.56, `the first set's row starts in the top 56% of a 390 x 844 screen (at ${top.first})`, top);
     await P.tap('#view [data-act="wkMenu"]', 300);
     const sheet = await P.ev(() => { const m = document.querySelector('#modal .sheet'); return { kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, items: [...m.querySelectorAll('input, button.fullw')].map(x => (x.dataset.bind || x.textContent.trim())), focus: document.activeElement && document.activeElement.tagName.toLowerCase() }; });
-    ok51(sheet.kind === 'wkmenu' && sheet.items.join() === 'draftDate,Check-in,Short on time,Bodyweight,Save for later,Discard' && sheet.focus !== 'input', 'Workout opens a sheet: the date, Check-in, Short on time, Bodyweight, Save for later and Discard, with no field taking the keyboard', sheet);
+    ok51(sheet.kind === 'wkmenu' && sheet.items.join() === 'draftDate,Check-In,Short on Time,Bodyweight,Save for Later,Discard' && sheet.focus !== 'input', 'Workout opens a sheet: the date, Check-in, Short on Time, Bodyweight, Save for Later and Discard, with no field taking the keyboard', sheet);
     const tips = await P.ev(() => ['bwOpen', 'wkAway'].map(o => (document.querySelector(`#modal [data-op="${o}"]`) || {}).dataset?.tip || ''));
-    ok51(/without leaving the workout/.test(tips[0]) && /saved as you go/.test(tips[1]), 'Bodyweight and Save for later keep their tips in the sheet', tips);
+    ok51(/without leaving the workout/.test(tips[0]) && /saved as you go/.test(tips[1]), 'Bodyweight and Save for Later keep their tips in the sheet', tips);
     await P.tap('#modal [data-op="chkOpen"]', 300);
     ok51(((await P.modal()) || {}).kind === 'checkin', 'Check-in there opens the check-in', await P.modal());
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
@@ -3288,7 +3288,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok51((await P.draft()).date === '2026-11-10', 'the date changed there is the workout\'s', (await P.draft()).date);
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
     await P.tap('#view [data-act="wkMenu"]', 300); await P.tap('#modal [data-op="wkAway"]', 300);
-    ok51(!(await P.draft()) || (await P.toast()) === 'Saved. Resume it from Today.', 'Save for later there sets the workout aside', await P.toast());
+    ok51(!(await P.draft()) || (await P.toast()) === 'Saved. Resume it from Today.', 'Save for Later there sets the workout aside', await P.toast());
     await P.close();
     // A past workout keeps its date and minutes on the screen, which is what it records, and its sheet has no date.
     const Q = await lifter({ settings: { autoDone: false } });
@@ -3372,16 +3372,83 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const pill = p.querySelector('.tag, .sslbl');
       return { text: p.textContent.replace(/\s+/g, ' ').trim(), pill: !!pill && pill.getClientRects().length === 1, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)) };
     }));
-    ok52(tags.length === 3 && /^Chest · 3×6-10 @3\+ RIR Injury: Chest$/.test(tags[0].text) && tags[0].lines <= 2 && /^A1 Side delts · 2×10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear delts · 3×12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => t.pill && !/·\s*(Injury|New machine)/.test(t.text)) && tags.slice(1).every(t => t.lines === 1),
+    ok52(tags.length === 3 && /^Chest · 3×6-10 @3\+ RIR Injury: Chest$/.test(tags[0].text) && tags[0].lines <= 2 && /^A1 Side Delts · 2×10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear Delts · 3×12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => t.pill && !/·\s*(Injury|New machine)/i.test(t.text)) && tags.slice(1).every(t => t.lines === 1),
       'a bench with a flagged chest ends its line with the pill "Injury: Chest", whole, no dot before it; a superset\'s lines start with A1 and A2 and fit on one line at 393 px', tags);
     await Q.close();
+  }
+
+  /* ---------- L-54: an exercise's name keeps to two lines beside the card's three round buttons (NEW-274, V 2026-12-03,
+     "All of mine": a smaller title for a name past two lines). A name that runs past two lines at the title's size is
+     drawn a size smaller, then the smallest; one that fits keeps the title's size. Every library lift at 375, 390, 393,
+     414 and 430 px fits two lines; at 320 px, where the buttons take half the row, the longest keep three ---------- */
+  if (run('L-54')) {
+    const ok54 = okAs('L-54');
+    const P = await lifter({ fresh: true, settings: { autoDone: false } });
+    await start(P);
+    // Every library lift a card of its own in the workout, as Add exercise puts it there.
+    const total = await P.ev(() => { const L = window.__ironlog, d = L.state.draft; const lib = L.libExercises(); d.ex = lib.map(e => ({ exId: e.id, plan: { ...d.ex[0].plan }, sets: [{ w: '', r: '', done: false }] })); L.saveNow(); L.render(); return lib.length; });
+    // The lines the name's own words take (its note's i beside it is a button, not the name).
+    const read = () => P.ev(() => [...document.querySelectorAll('#view .bh h3')].map(h => {
+      const nm = h.querySelector('span[id^="bhn-"]') || h, tops = [];
+      for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1 && !tops.some(t => Math.abs(t - x.top) < 6)) tops.push(x.top); }
+      return { name: nm.textContent.trim(), lines: tops.length, size: parseFloat(getComputedStyle(h).fontSize) };
+    }));
+    const base = await P.ev(() => { const h = document.createElement('h3'); const b = document.querySelector('#view .bh'); b.appendChild(h); const v = parseFloat(getComputedStyle(h).fontSize); h.remove(); return v; });
+    for (const w of [375, 390, 393, 414, 430, 320]) {
+      await P.page.setViewportSize({ width: w, height: 844 }); await wait(250);
+      const t = await read();
+      const over = t.filter(x => x.lines > 2), small = t.filter(x => x.size < base);
+      if (w !== 320) ok54(t.length === total && !over.length, `at ${w} px every library lift's name takes at most two lines (${small.length} drawn smaller)`, over.slice(0, 6));
+      // At 320 px the buttons take half the row: the longest names keep three lines at the smallest size, never more
+      // (on 2.81, 91 took three to five at the title's size).
+      else ok54(t.length === total && over.every(x => x.lines <= 3 && x.size < base), `at 320 px a name past two lines is drawn smallest and takes three lines at most (${over.length})`, over.filter(x => x.lines > 3 || x.size === base).slice(0, 12));
+      // A name is drawn smaller only where it would run past two lines at the title's size.
+      const needless = await P.ev(() => [...document.querySelectorAll('#view .bh h3.fit1, #view .bh h3.fit2, #view .bh h3.fit3')].filter(h => {
+        const was = h.className; h.classList.remove('fit1', 'fit2', 'fit3');
+        const nm = h.querySelector('span[id^="bhn-"]') || h, tops = [];
+        for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1 && !tops.some(q => Math.abs(q - x.top) < 6)) tops.push(x.top); }
+        h.className = was; return tops.length <= 2;
+      }).map(h => h.textContent.trim()));
+      ok54(!needless.length && t.some(x => x.size === base), `at ${w} px a name is drawn smaller only where it would take three lines at the title's size (${base} px)`, needless.slice(0, 6));
+    }
+    await P.close();
+  }
+
+  /* ---------- L-55: a number and its unit stay on one line (NEW-273: at 320 px "Today: 31+ reps over 3 sets at 185" then
+     "lb" on the next, 142 times across the library's lifts). Every lift's card with a last session, at 320 to 430 px:
+     no load, distance or time is split from its unit at the end of a line ---------- */
+  if (run('L-55')) {
+    const ok55 = okAs('L-55');
+    const P = await lifter({ settings: { autoDone: false } });
+    // Every library lift on the day's plan and done once last week, so each card opens with its target line: a load and
+    // its unit ("Today: 31+ reps over 3 sets at 185 lb").
+    await P.ev(() => { const L = window.__ironlog; const lib = L.libExercises().filter(e => !e.timed);
+      const day = L.state.routines[0].days[0]; day.items = lib.map((e, k) => ({ uid: 'u' + k, exId: e.id, sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 90, ss: null }));
+      L.state.sessions = [{ id: 'all', date: '2026-11-04', dayIdx: 0, dayId: day.id, dayName: day.name, routineId: L.state.routines[0].id, notes: '', ex: lib.map(e => ({ exId: e.id, rr: [8, 12], ps: 3, sets: [10, 10, 9].map(r => ({ w: e.bw ? 11.34 : 83.91, r, rir: 2, done: true })) })) }];
+      L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); });
+    await start(P);
+    const split = () => P.ev(() => {
+      const out = []; const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of n.textContent.matchAll(/\d[\s ](lb|kg|km|mi|cm|min|sec)\b/g)) {
+        const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        const tops = new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
+        if (tops.size > 1) out.push(n.textContent.replace(/\s+/g, ' ').trim().slice(0, 90));
+      }
+      return out;
+    });
+    for (const w of [320, 375, 393, 430]) {
+      await P.page.setViewportSize({ width: w, height: 844 }); await wait(250);
+      const bad = await split();
+      ok55(!bad.length, `at ${w} px no number is split from its unit at the end of a line`, [bad.length, ...bad.slice(0, 4)]);
+    }
+    await P.close();
   }
 
   /* ---------- L-53: a new install starts with reps in reserve off and auto-mark on (V, 2026-12-03: "No wonder new users
      with less gym knowledge are overwhelmed if rir is being forced onto them"); a phone in use keeps its own. Where a
      lifter meets it, it can be switched either way, by its name as Settings says it (V, 19:15: "Your lack of
-     capitalization ... can be confusing", NEW-277), with Undo: the workout's ? ends with Turn on **Reps in reserve**
-     while it is off and Turn off **Reps in reserve** while it is on, and the recap after the next workout says once on
+     capitalization ... can be confusing", NEW-277), with Undo: the workout's ? ends with **Turn On** **Reps in Reserve**
+     while it is off and **Turn Off** **Reps in Reserve** while it is on, and the recap after the next workout says once on
      the phone that it can be turned on, or that it is optional and can be turned off (V: "existing phones can keep rir
      but maybe add a one time ... on how to simply disable rir and or that its not mandatory", NEW-278). A switch in
      the ? counts as said ---------- */
@@ -3411,11 +3478,11 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok53(shown.heads.length === 2 && shown.heads.every(Boolean) && shown.fields === 0 && shown.lines.every(l => !/RIR|RPE/.test(l)), 'the workout has no RIR column, no RIR box and no "@2 RIR" under a name', shown);
     await P.tap('#view .ph [data-act="help"]', 200);
     const help = await helpOf(P);
-    ok53(help && /^Every working set counts as hard\./.test(help.text) && /To rate how many reps each set had left: Turn on Reps in reserve$/.test(help.text) && help.link === 'Turn on Reps in reserve' && help.v === 'on' && help.bold.join() === 'Reps in reserve', 'its ? says every working set counts as hard, and ends with Turn on Reps in reserve, the setting\'s name as Settings says it, bold', help);
+    ok53(help && /^Every working set counts as hard\./.test(help.text) && /To rate how many reps each set had left: Turn On Reps in Reserve$/.test(help.text) && help.link === 'Turn On Reps in Reserve' && help.v === 'on' && help.bold.join() === 'Reps in Reserve', 'its ? says every working set counts as hard, and ends with Turn on Reps in reserve, the setting\'s name as Settings says it, bold', help);
     await P.tap('#view #help-log [data-act="rirSwitch"]', 300);
     const turned = { mode: await P.ev(() => window.__ironlog.state.settings.rirMode), toast: await toastOf(P), boxes: await rirShown(P), help: await helpOf(P) };
-    ok53(turned.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(turned.toast.text) && turned.toast.undo && turned.toast.bold.includes('Reps in reserve') && turned.boxes === 5, 'the link turns it on there and then: the workout shows an RIR box on each set, said with Undo', turned);
-    ok53(turned.help && turned.help.link === 'Turn off Reps in reserve' && turned.help.v === 'off' && /Rating sets is optional: Turn off Reps in reserve$/.test(turned.help.text), 'the ? then ends with Turn off Reps in reserve: rating sets is optional', turned.help);
+    ok53(turned.mode === 'on' && /^Reps in Reserve on: rate a set in its RIR box/.test(turned.toast.text) && turned.toast.undo && turned.toast.bold.includes('Reps in Reserve') && turned.boxes === 5, 'the link turns it on there and then: the workout shows an RIR box on each set, said with Undo', turned);
+    ok53(turned.help && turned.help.link === 'Turn Off Reps in Reserve' && turned.help.v === 'off' && /Rating sets is optional: Turn Off Reps in Reserve$/.test(turned.help.text), 'the ? then ends with Turn off Reps in reserve: rating sets is optional', turned.help);
     await P.tap('#toast [data-act="undo"]', 300);
     const back = { mode: await P.ev(() => window.__ironlog.state.settings.rirMode), boxes: await rirShown(P) };
     ok53(back.mode === 'off' && back.boxes === 0, 'Undo puts it off again, the boxes gone', back);
@@ -3429,10 +3496,10 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(P2);
     await finishAll(P2);
     const rec = await recapOf(P2);
-    ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in reserve.' && rec.bold.join() === 'Reps in reserve' && rec.btn === 'Turn on' && rec.v === 'on', 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
+    ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in Reserve.' && rec.bold.join() === 'Reps in Reserve' && rec.btn === 'Turn On' && rec.v === 'on', 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
     await P2.tap('#modal [data-act="rirSwitch"]', 300);
     const on = { ...(await recapOf(P2)), toast: await toastOf(P2) };
-    ok53(on.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(on.toast.text) && on.toast.undo && on.tip === null && on.kind === 'recap', 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
+    ok53(on.mode === 'on' && /^Reps in Reserve on: rate a set in its RIR box/.test(on.toast.text) && on.toast.undo && on.tip === null && on.kind === 'recap', 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
     await P2.tap('#toast [data-act="undo"]', 300);
     ok53((await P2.ev(() => window.__ironlog.state.settings.rirMode)) === 'off', 'Undo puts it off again', await P2.ev(() => window.__ironlog.state.settings.rirMode));
     await P2.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
@@ -3448,14 +3515,14 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await start(Q);
     await Q.tap('#view .ph [data-act="help"]', 200);
     const qHelp = await helpOf(Q);
-    ok53(qHelp && /^RIR is reps left in the tank/.test(qHelp.text) && /Rating sets is optional: Turn off Reps in reserve$/.test(qHelp.text) && qHelp.v === 'off' && qHelp.bold.join() === 'Reps in reserve', 'with it on, the ? ends with Turn off Reps in reserve: rating sets is optional', qHelp);
+    ok53(qHelp && /^RIR is reps left in the tank/.test(qHelp.text) && /Rating sets is optional: Turn Off Reps in Reserve$/.test(qHelp.text) && qHelp.v === 'off' && qHelp.bold.join() === 'Reps in Reserve', 'with it on, the ? ends with Turn off Reps in reserve: rating sets is optional', qHelp);
     await Q.tap('#view .ph [data-act="help"]', 150);
     await finishAll(Q);
     const rated = await recapOf(Q);
-    ok53(rated.kind === 'recap' && rated.tip === 'Logging how many reps you had left in each set is optional. Turn off Reps in reserve if you\'d rather not.' && rated.bold.join() === 'Reps in reserve' && rated.btn === 'Turn off' && rated.v === 'off', 'a phone in use with it on: its next recap says once that it is optional, with Turn off', rated);
+    ok53(rated.kind === 'recap' && rated.tip === 'Logging how many reps you had left in each set is optional. Turn off Reps in Reserve if you\'d rather not.' && rated.bold.join() === 'Reps in Reserve' && rated.btn === 'Turn Off' && rated.v === 'off', 'a phone in use with it on: its next recap says once that it is optional, with Turn off', rated);
     await Q.tap('#modal [data-act="rirSwitch"]', 300);
     const off = { ...(await recapOf(Q)), toast: await toastOf(Q) };
-    ok53(off.mode === 'off' && /^Reps in reserve off: every working set counts as hard/.test(off.toast.text) && off.toast.undo && off.tip === null && off.kind === 'recap', 'Turn off: reps in reserve off, said with Undo; the recap stays open without the line', off);
+    ok53(off.mode === 'off' && /^Reps in Reserve off: every working set counts as hard/.test(off.toast.text) && off.toast.undo && off.tip === null && off.kind === 'recap', 'Turn off: reps in reserve off, said with Undo; the recap stays open without the line', off);
     await Q.tap('#toast [data-act="undo"]', 300);
     ok53((await Q.ev(() => window.__ironlog.state.settings.rirMode)) === 'on', 'Undo puts it on again', await Q.ev(() => window.__ironlog.state.settings.rirMode));
     await Q.ev(() => window.__ironlog.ACT.mClose()); await wait(150);

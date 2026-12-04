@@ -190,7 +190,7 @@ await P3.ctx.close();
 await ev(()=>{const L=window.__ironlog;L.ui.tab='history';L.ui.histOpen=L.state.sessions[0].id;L.render();});
 await page.click('[data-act="histDel"]');await page.click('[data-act="mOk"]');await page.waitForTimeout(100);
 let st=await ev(()=>({n:window.__ironlog.state.sessions.length,trash:window.__ironlog.state.trash.length}));
-ok(st.n===0&&st.trash===1,'delete moves the session to Recently deleted',st);
+ok(st.n===0&&st.trash===1,'delete moves the session to Recently Deleted',st);
 await ev(()=>{document.querySelector('[data-sk="history:trash"]').open=true;});await page.click('[data-act="restore"]');await page.waitForTimeout(100);
 st=await ev(()=>({n:window.__ironlog.state.sessions.length,trash:window.__ironlog.state.trash.length}));
 ok(st.n===1&&st.trash===0,'restore brings it back',st);

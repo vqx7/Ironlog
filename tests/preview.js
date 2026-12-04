@@ -114,7 +114,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await ev(() => window.__ironlog.ACT.undo()); await wait(400);
   ok(await ev(() => window.__ironlog.state.sessions.some(s => s.id === 'pv-1')), 'Undo puts the preview\'s own log back');
   await openData();
-  ok(await ev(() => !!document.querySelector('#acctPanel [data-act="acctSignOut"]') && !document.querySelector('[data-act="acctDelete"]')), 'the preview has Sign out but no Delete my account');
+  ok(await ev(() => !!document.querySelector('#acctPanel [data-act="acctSignOut"]') && !document.querySelector('[data-act="acctDelete"]')), 'the preview has Sign Out but no Delete My Account');
   await page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
   await page.click('#modal [data-act="mOk"]'); await wait(800);
   ok(await ev(() => !window.__ironlog.cloudState().on) && await ev(() => localStorage.getItem('ironlog.auth')) === liveAuth, 'signing out of the preview leaves the live app signed in');
@@ -191,7 +191,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await signIn4();
   await p4.evaluate(() => window.__ironlog.flush()); await wait(1200);
   const pvAfter = sessIn(rowsOf(fake.rowsPreview, 'w@example.com')).sort().join();
-  ok(pvBefore === 'pv1,pv2' && copied === 'lv1' && pvAfter === 'lv1,pv1,pv2', 'the preview signed out keeping a copy, Copy my log in, then signed back in: the preview\'s table keeps its sessions beside the copied log (r55 before the second review deleted them)', { pvBefore, copied, pvAfter });
+  ok(pvBefore === 'pv1,pv2' && copied === 'lv1' && pvAfter === 'lv1,pv1,pv2', 'the preview signed out keeping a copy, Copy My Log In, then signed back in: the preview\'s table keeps its sessions beside the copied log (r55 before the second review deleted them)', { pvBefore, copied, pvAfter });
   await ctx4.close();
 
   ok(!errors.length, 'no page errors (' + errors.join(' | ') + ')');

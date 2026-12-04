@@ -404,38 +404,38 @@ function obView(): TemplateResult {
     return html`<div class="ob" id="obPage" data-step="acct">
 <div class="ob-top"><h1 class="ob-logo">${markup(LOCKUP)}</h1></div>
 ${obTourPart()}
-<div class="ob-card"><h2>Save your log</h2>
+<div class="ob-card"><h2>Save Your Log</h2>
 <p class="ob-why">Backed up, on every device</p>
-<button class="btn primary fullw" data-act="acctOpen" data-mode="signup">Create account</button>
-<button class="btn fullw" data-act="acctOpen" data-mode="signin">I have an account</button></div>
-${ENV === 'preview' ? html`<button class="btn fullw" data-act="previewCopy">Copy my log in</button>` : nothing}
-<button class="linkbtn ob-later" data-act="obAcctLater">Continue without an account</button>${undo}</div>`;
+<button class="btn primary fullw" data-act="acctOpen" data-mode="signup">Create Account</button>
+<button class="btn fullw" data-act="acctOpen" data-mode="signin">I Have an Account</button></div>
+${ENV === 'preview' ? html`<button class="btn fullw" data-act="previewCopy">Copy My Log In</button>` : nothing}
+<button class="linkbtn ob-later" data-act="obAcctLater">Continue Without an Account</button>${undo}</div>`;
   const todayBw = state.bodyweights.find(x => x.date === today());
   return html`<div class="ob welcome" id="obPage" data-step="start">
 ${acctStep && !acct.user ? html`<button class="linkbtn ob-back" data-act="obAcctBack">‹ Account</button>` : nothing}
 <p class="ob-logo sm">${markup(LOCKUP)}</p>
-<h2 class="ob-h">Set up</h2>
+<h2 class="ob-h">Set Up</h2>
 <div><p class="small muted u-m0-0-6_fw600">Units</p><div class="ob-units" role="group" aria-label="Units">${(
     [
-      ['lb', 'lb and inches'],
+      ['lb', 'lb and Inches'],
       ['kg', 'kg and cm']
     ] as const
   ).map(
     ([k, l]) =>
       html`<button class=${`chip ${appU() === k ? 'on' : ''}`} data-act="obUnit" data-v=${k} aria-pressed=${String(appU() === k)}>${l}</button>`
   )}</div></div>
-<label class="field">Bodyweight <span class="muted">(optional)</span><input type="text" inputmode="decimal" id="obBw" .value=${fieldValue(todayBw ? fmtBody(todayBw.kg) : '')} enterkeyhint="done"></label>
+<label class="field">Bodyweight <span class="muted">(Optional)</span><input type="text" inputmode="decimal" id="obBw" .value=${fieldValue(todayBw ? fmtBody(todayBw.kg) : '')} enterkeyhint="done"></label>
 <h3 class="u-font700n20-display_m6-0-0">How do you want to start?</h3>
 <div class="ob-opts">
-<button class="ob-opt primary" data-act="obSample"><b>Pick a ready-made routine</b><span>${tplCountLine()}</span></button>
-<button class="ob-opt" data-act="obFree"><b>Log a workout now</b></button>
-<button class="ob-opt" data-act="obOwn"><b>Build my own routine</b></button>
-<button class="ob-opt" data-act="impOpen"><b>Import my workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${
+<button class="ob-opt primary" data-act="obSample"><b>Pick a Ready-Made Routine</b><span>${tplCountLine()}</span></button>
+<button class="ob-opt" data-act="obFree"><b>Log a Workout Now</b></button>
+<button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
+<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${
     ENV === 'preview'
-      ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy my log in</b><span>Try this test version on your own log</span></button>`
+      ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log In</b><span>Try this test version on your own log</span></button>`
       : nothing
   }</div>
-<button class="linkbtn ob-skip" data-act="demoLoad">Look around with sample data first</button>${undo}
+<button class="linkbtn ob-skip" data-act="demoLoad">Look Around with Sample Data First</button>${undo}
 <p class="small muted u-m10-0-0_tacenter" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p>
 <button class="linkbtn ob-skip" data-act="menuOpen">Help</button></div>`;
 }
@@ -449,12 +449,12 @@ ${acctStep && !acct.user ? html`<button class="linkbtn ob-back" data-act="obAcct
 function welcomeCard(): Part {
   if (state.settings.onboarded || !cloudChecked || state.draft || state.sessions.some(s => !s.demo)) return nothing;
   if (state.sessions.some(s => s.demo))
-    return html`<div class="card welcome" id="demoNote"><p class="small u-m0-0-8"><b>This is demo data.</b> ${DEMO_WEEKS} weeks of generated sessions to look around; none of it is yours.</p><button class="btn sm primary" data-act="demoStart">Clear demo and set up</button></div>`;
+    return html`<div class="card welcome" id="demoNote"><p class="small u-m0-0-8"><b>This is demo data.</b> ${DEMO_WEEKS} weeks of generated sessions to look around; none of it is yours.</p><button class="btn sm primary" data-act="demoStart">Clear Demo and Set Up</button></div>`;
   return nothing;
 }
 /* Signed out: one slim line on Today, because a log that lives only on the
    phone is the biggest risk to it. In a browser it waits behind Get the app
-   (topLine). "Not now" hides it on this device until an account is
+   (topLine). "Not Now" hides it on this device until an account is
    used. Never shown inside Claude, during a first run (the welcome card
    offers it there), or before the sign-in check. Someone who just chose
    Continue without an account is not asked again on the next screen (not two bars and a toast on the first Today); the line
@@ -463,7 +463,7 @@ function acctBar(): Part {
   if (!AUTH() || window.claude || !acct.checked || acct.user || cloud.on || !state.settings.onboarded) return nothing;
   if (prefGet(ACCT_LATER)) return nothing;
   if (prefGet(OB_ACCT) === 'later' && !state.sessions.some(x => !x.demo)) return nothing;
-  return html`<div class="acctbar" id="acctBar"><span class="small"><b>Only on this phone.</b><span class="ab-more"> An account keeps it safe.</span></span><button class="btn sm primary" data-act="acctOpen" data-mode="signup">Create account</button><button class="ib" aria-label="Not now" data-act="acctLater">✕</button></div>`;
+  return html`<div class="acctbar" id="acctBar"><span class="small"><b>Only on this phone.</b><span class="ab-more"> An account keeps it safe.</span></span><button class="btn sm primary" data-act="acctOpen" data-mode="signup">Create Account</button><button class="ib" aria-label="Not Now" data-act="acctLater">✕</button></div>`;
 }
 /* The new icon. iPhone keeps a home-screen icon exactly as it was when
    added and never refreshes it, so an app installed before r25 shows the old
@@ -483,7 +483,7 @@ function iconNoteDue(): boolean {
 }
 function iconBar(): Part {
   if (!window.IRONLOG_APP || !iconNoteDue()) return nothing;
-  return html`<div class="acctbar" id="iconBar"><span class="small"><b>New app icon.</b><span class="ab-more"> Your home screen keeps the old one until ${APP_NAME} is added again.</span></span><button class="btn sm" data-act="iconHow">How</button><button class="ib" aria-label="Not now" data-act="iconLater">✕</button></div>`;
+  return html`<div class="acctbar" id="iconBar"><span class="small"><b>New app icon.</b><span class="ab-more"> Your home screen keeps the old one until ${APP_NAME} is added again.</span></span><button class="btn sm" data-act="iconHow">How</button><button class="ib" aria-label="Not Now" data-act="iconLater">✕</button></div>`;
 }
 /* The installable build opened in a browser. Android and desktop Chrome
    offer a real install: the build catches that offer and Install uses it. An
@@ -498,7 +498,7 @@ function installBar(): Part {
   const ios = /^ios/.test(installKind());
   return html`<div class="acctbar" id="installBar"><span class="small"><b>Get the app.</b>${
     ios ? nothing : html`<span class="ab-more"> Install ${APP_NAME} on your home screen.</span>`
-  }</span><button class="btn sm primary" data-act="install">${ios ? 'Add to Home Screen' : 'Install'}</button><button class="ib" aria-label="Not now" data-act="installLater">✕</button></div>`;
+  }</span><button class="btn sm primary" data-act="install">${ios ? 'Add to Home Screen' : 'Install'}</button><button class="ib" aria-label="Not Now" data-act="installLater">✕</button></div>`;
 }
 /* The profile photo (V 2026-11-07): once a lifter has an account,
    whether new or signed in for months, one slim line asks for a photo for
@@ -509,7 +509,7 @@ function installBar(): Part {
 function photoBar(): Part {
   if (!AUTH() || window.claude || !acct.checked || !acct.user || !state.settings.onboarded) return nothing;
   if (prefGet(PHOTO_ASKED) || photoUrl() || state.sessions.some(x => x.demo)) return nothing;
-  return html`<div class="acctbar" id="photoBar"><span class="small"><b>Add a profile photo.</b><span class="ab-more"> It shows at the top right on any phone you sign in on.</span></span><label class="btn sm primary">Add photo<input type="file" accept="image/*" data-photo hidden></label><button class="ib" aria-label="Not now" data-act="photoLater">✕</button></div>`;
+  return html`<div class="acctbar" id="photoBar"><span class="small"><b>Add a profile photo.</b><span class="ab-more"> It shows at the top right on any phone you sign in on.</span></span><label class="btn sm primary">Add Photo<input type="file" accept="image/*" data-photo hidden></label><button class="ib" aria-label="Not Now" data-act="photoLater">✕</button></div>`;
 }
 /* Today carries one line above its start card, never two, and none while the
    update bar or the demo's note shows: two bars read as two things to do at
@@ -593,8 +593,8 @@ function changeBtn(di: number, free: boolean, part?: 1 | 2): TemplateResult {
 /* More options on either card, so a freestyler on the blank-session card
    can mark a rest week, a deload, an injury, or cardio from Today. */
 function moreBtn(deload: boolean): Part {
-  return html`<button class="btn sm" data-act="heroMore" aria-expanded=${String(!!ui.heroMore)}>${ui.heroMore ? 'Fewer options' : 'More options'}</button>${
-    deload && !ui.heroMore ? html`<span class="tag blue">Deload week on</span>` : nothing
+  return html`<button class="btn sm" data-act="heroMore" aria-expanded=${String(!!ui.heroMore)}>${ui.heroMore ? 'Fewer Options' : 'More Options'}</button>${
+    deload && !ui.heroMore ? html`<span class="tag blue">Deload Week On</span>` : nothing
   }`;
 }
 /** When a workout was done this week, in a word: today, yesterday, or its weekday. */
@@ -611,7 +611,7 @@ function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: '
   if (o.kind === 'behind')
     return html`${name}, planned ${DAYS[o.di]}, is still to do this week.${
       ownTodo
-        ? html` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? '2' : nothing}>Do today's ${ownTodo.day.name} instead</button>`
+        ? html` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? '2' : nothing}>Do Today's ${ownTodo.day.name} Instead</button>`
         : nothing
     }`;
   const last =
@@ -636,12 +636,12 @@ function moreRow(deload: boolean, playable: boolean, di: number, part?: 1 | 2): 
   const t = today();
   const rw = isRestWeek(weekStart(t)) || isRestWeek(addDays(weekStart(t), -WEEK_DAYS));
   return html`<div class="row u-mt8"><button class=${`btn sm ${deload ? 'noted' : ''}`} data-act="deloadToggle" aria-pressed=${String(deload)}>${
-    deload ? 'Deload week: on' : 'Deload week'
-  }</button>${playable ? html`<button class="btn sm" data-act="eqOpen" data-day=${di} data-part=${part === 2 ? '2' : nothing}>Limited equipment</button>` : nothing}<button class=${`btn sm ${rw ? 'noted' : ''}`} data-act="restWkOpen">Rest week</button><button class="btn sm" data-act="injAdd">Flag an injury</button><button class="btn sm" data-act="cardioNew">Log cardio</button></div>`;
+    deload ? 'Deload Week: On' : 'Deload Week'
+  }</button>${playable ? html`<button class="btn sm" data-act="eqOpen" data-day=${di} data-part=${part === 2 ? '2' : nothing}>Limited Equipment</button>` : nothing}<button class=${`btn sm ${rw ? 'noted' : ''}`} data-act="restWkOpen">Rest Week</button><button class="btn sm" data-act="injAdd">Flag an Injury</button><button class="btn sm" data-act="cardioNew">Log Cardio</button></div>`;
 }
 /** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
 const startsHelp = (): TemplateResult =>
-  html`In <b>Change</b>: <b>Lighter day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${effLeast(rirScale(), LIGHT_RIR)}, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank session</b>: log anything; your cycle stays put. <b>Deload week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
+  html`In <b>Change</b>: <b>Lighter Day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${effLeast(rirScale(), LIGHT_RIR)}, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on Time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for Me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank Session</b>: log anything; your cycle stays put. <b>Deload Week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited Equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -709,7 +709,7 @@ export function viewToday(): TemplateResult {
   else if (cs && chosen == null) {
     if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} done today.`;
     else if (cs.restToday)
-      note = html`<b>Scheduled rest today</b> (${dayLabel(R, cs.restIdx)} of your cycle). ${(R.days[cs.next] || { name: '' }).name} is ready any time.`;
+      note = html`<strong>Scheduled rest today</strong> (${dayLabel(R, cs.restIdx)} of your cycle). ${(R.days[cs.next] || { name: '' }).name} is ready any time.`;
   } else if (
     weekly &&
     chosen == null &&
@@ -734,9 +734,9 @@ export function viewToday(): TemplateResult {
      closed halfway, or the account was away when the edit ended) is offered in
      the start card's place until it does. */
   if (!state.draft && parkedHere())
-    return html`${above}<section class="hero" id="parkedCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">Workout set aside</p><h2>Your workout in progress</h2>
+    return html`${above}<section class="hero" id="parkedCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">Workout Set Aside</p><h2>Your Workout in Progress</h2>
 <p class="muted small u-m0">${parkLine()}</p></div></div>
-<button class="btn primary fullw big" data-act="parkBack">Bring it back</button></section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
+<button class="btn primary fullw big" data-act="parkBack">Bring It Back</button></section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
   if (free) {
     const w = noLog()
       ? 'Add exercises as you go.'
@@ -746,9 +746,9 @@ export function viewToday(): TemplateResult {
             ? `${s.doneDays} session${s.doneDays === 1 ? '' : 's'}, ${r1(s.got)} hard sets this week`
             : 'Nothing yet this week.';
         })();
-    return html`${above}<section class="hero" data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · Freestyle${deload ? ' · deload week' : ''}</p><h2>Blank session</h2>
+    return html`${above}<section class="hero" data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · Freestyle${deload ? ' · Deload Week' : ''}</p><h2>Blank Session</h2>
 <p class="muted small u-m0">${w}</p></div></div>
-<button class="btn primary fullw big" data-act="startFree">Start session</button>
+<button class="btn primary fullw big" data-act="startFree">Start Session</button>
 <div class="row u-mt8">${changeBtn(di, true)}${moreBtn(deload)}</div>${moreRow(deload, false, di)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
   }
   const sets = deload
@@ -764,18 +764,18 @@ export function viewToday(): TemplateResult {
      cardio are occasional, so they sit behind More. An active deload still
      shows in the eyebrow and on its button. */
   return html`${above}<section class="hero" data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · ${eyebrow}${
-    deload ? ' · deload week' : isRestWeek(weekStart(t)) ? ' · rest week' : ''
+    deload ? ' · Deload Week' : isRestWeek(weekStart(t)) ? ' · Rest Week' : ''
   }</p><h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${'Routine: ' + R.name}>${
     playable
       ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(day, deload))}`
       : day.rest
-        ? 'Rest day'
+        ? 'Rest Day'
         : 'No exercises planned'
   }</p></div>${heroRing(weekStats())}</div>
 ${note !== nothing ? html`<p class="hero-note small">${note}</p>` : nothing}${
     playable
-      ? html`<button class="btn primary fullw big" data-act="startSession" data-day=${di} data-part=${part === 2 ? '2' : nothing}>${deload ? 'Start deload session' : 'Start session'}</button>`
+      ? html`<button class="btn primary fullw big" data-act="startSession" data-day=${di} data-part=${part === 2 ? '2' : nothing}>${deload ? 'Start Deload Session' : 'Start Session'}</button>`
       : html`<p class="small u-m10-0-0">${day.rest ? 'Rest day.' : 'Nothing planned for this day.'}</p>`
   }<div class="row u-mt8">${changeBtn(di, false, part)}${moreBtn(deload)}<span class="u-mlauto"></span>${helpButton('starts')}</div>
 ${howText('starts', startsHelp())}${moreRow(deload, playable, di, part)}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
@@ -787,7 +787,7 @@ const sunArt = (): Part => (state.settings.style === 'sunset' ? markup(SUN_ART) 
 /** The card for a workout in progress the lifter stepped away from: what it is, the sets done, and Resume. */
 function resumeCard(d: NonNullable<typeof state.draft>): TemplateResult {
   const done = d.ex.reduce((a, b) => a + b.sets.filter(s => s.done && !s.warm).length, 0);
-  const kind = d.editingId ? 'Editing a saved session' : d.past ? 'Past workout' : 'Workout in progress';
+  const kind = d.editingId ? 'Editing a Saved Session' : d.past ? 'Past Workout' : 'Workout in Progress';
   return html`<section class="hero" id="resumeCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${kind}</p><h2>${d.dayName}</h2>
 <p class="muted small u-m0">${done} ${done === 1 ? 'set' : 'sets'} done · saved as you go</p></div></div>
 <button class="btn primary fullw big" data-act="wkResume">Resume</button></section>`;
@@ -839,7 +839,7 @@ function injuryCard(): TemplateResult | null {
         // An injury with no date (a damaged save's: normalize.ts cleanInjuries) says no "since".
         html`<li><span><b>${injLabel(x.m)}</b> <span class="muted small">${[x.date ? 'since ' + fmtDate(x.date) : '', x.note].filter(Boolean).join(' · ')}</span></span><button class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
     )}</ul>
-<p class="small muted hastip u-m8-0-0" data-tip="Exercises that load these are marked in each session, their targets are paused, and the muscle is left out of below-target advice. Tap Cleared when it has settled.">What a flag does</p>`
+<p class="small muted hastip u-m8-0-0" data-tip="Exercises that load these are marked in each session, their targets are paused, and the muscle is left out of below-target advice. Tap Cleared when it has settled.">What a Flag Does</p>`
   });
 }
 /* Quick answers before a session starts: is this lift moving, and what to
@@ -850,10 +850,10 @@ function liftTags(exId: string): Part {
   if (!st) return nothing;
   const t: TemplateResult[] = [];
   if (st.last && st.fresh && I.prs.some(p => p.big && p.sid === st.last.sid && p.exId === exId))
-    t.push(html`<span class="tag gold">PR last time</span>`);
-  if (st.easier) t.push(html`<span class="tag blue">Load due</span>`);
+    t.push(html`<span class="tag gold">PR Last Time</span>`);
+  if (st.easier) t.push(html`<span class="tag blue">Load Due</span>`);
   if (st.stalled) t.push(html`<span class="tag yellow">Stalled</span>`);
-  if (st.capped) t.push(html`<span class="tag blue">At max load</span>`);
+  if (st.capped) t.push(html`<span class="tag blue">At Max Load</span>`);
   return t.length ? html`<span class="chips">${t}</span>` : nothing;
 }
 /* The day's workout before it starts. The target alone; the full reasoning
@@ -903,7 +903,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   return section({
     sk: 'today:session',
     key: 'session',
-    title: 'Workout preview',
+    title: 'Workout Preview',
     sub: flagged ? html`<span class="pill yellow">${flagged} stalled</span>` : `${day.items.length} exercises`,
     body: html`${first}${rows}`
   });
@@ -988,7 +988,7 @@ ${subsection(
   html`<div class="grid2 u-aiend">${heightField()}<span></span></div>
 <div class="grid3 u-mt10">${MEAS.map(([k, l]) => html`<label class="field">${l}${inUnit(LU(), html`<input type="text" inputmode="decimal" id=${'ms_' + k}>`)}</label>`)}</div>
 ${whtrLine(true)}
-<button class="btn u-mt8" data-act="addMeas">Save measurements for ${fmtDate(t)}</button>
+<button class="btn u-mt8" data-act="addMeas">Save Measurements for ${fmtDate(t)}</button>
 ${
   ms.length
     ? html`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>${MEAS.map(m => html`<th class="r">${m[1]}</th>`)}<th class="stick-r"><span class="vh">Delete</span></th></tr>${ms.map(
@@ -1057,7 +1057,7 @@ function movingCard(): TemplateResult | null {
   return section({
     sk: 'today:moving',
     key: 'moving',
-    title: 'Lifts moving',
+    title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
     helpBody: `The lifts **Stats** and the coach call clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, without lighter or deload sessions; the set beside it is the heaviest of its latest session. Tap a lift to open it on **Stats**.`,
@@ -1081,13 +1081,13 @@ function todayRest(o: {
      2026-11-08: "Lifted before this app?" read badly). */
   const pre =
     noLog() && !state.draft
-      ? html`<p class="small muted u-m0-0n10" id="preApp"><button class="linkbtn" data-act="pastOpen">Log a past workout</button> so your targets start from your bests.</p>`
+      ? html`<p class="small muted u-m0-0n10" id="preApp"><button class="linkbtn" data-act="pastOpen">Log a Past Workout</button> so your targets start from your bests.</p>`
       : nothing;
   // A section's subtitle states a number, not what the section is about.
   const tiles = section({
     sk: 'today:tiles',
     key: 'tiles',
-    title: 'At a glance',
+    title: 'At a Glance',
     sub: noLog() ? 'Nothing logged yet' : `${weekStreak().weeks}-week streak`,
     body: homeTiles()
   });
@@ -1340,13 +1340,13 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   acctLater() {
     prefSet(ACCT_LATER, '1');
     rerenderKeepScroll();
-    toast('Hidden. **Sign in** and **Create account** stay in the menu at the top right.');
+    toast('Hidden. **Sign In** and **Create Account** stay in the menu at the top right.');
   },
   installLater() {
     prefSet(INSTALL_LATER, '1');
     rerenderKeepScroll();
     toast(
-      `Hidden. **${/^ios/.test(installKind()) ? 'Add to Home Screen' : 'Install'}** stays in the menu, under **Your data and backups**.`
+      `Hidden. **${/^ios/.test(installKind()) ? 'Add to Home Screen' : 'Install'}** stays in the menu, under **Your Data and Backups**.`
     );
   },
   iconLater() {
@@ -1387,7 +1387,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       id: uid(),
       name: 'My routine',
       schedule: 'cycle' as const,
-      days: [0, 1, 0, 1, 0, 1, 1].map(x => ({ id: uid(), name: x ? 'Rest' : 'Training day', rest: !!x, items: [] }))
+      days: [0, 1, 0, 1, 0, 1, 1].map(x => ({ id: uid(), name: x ? 'Rest' : 'Training Day', rest: !!x, items: [] }))
     };
     act(() => {
       state.settings.onboarded = true;

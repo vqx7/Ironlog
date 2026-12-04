@@ -12,9 +12,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
 
   // Time estimate: the session starts at the plan's estimate.
   await fresh();
-  const plan = await ev(() => { const m = document.querySelector('.hero .muted').textContent.match(/~(\d+) min/); return m && +m[1]; });
+  const plan = await ev(() => { const m = document.querySelector('.hero .muted').textContent.match(/~(\d+)\smin/); return m && +m[1]; });
   await start();
-  const left = await ev(() => { const m = document.querySelector('.ph .meta').textContent.match(/~(\d+) min left/); return m && +m[1]; });
+  const left = await ev(() => { const m = document.querySelector('.ph .meta').textContent.match(/~(\d+)\smin left/); return m && +m[1]; });
   ok(plan && plan === left, `plan and session agree on time (${plan} vs ${left})`);
 
   // Remove an exercise, log a set elsewhere, Undo: the exercise comes back.
@@ -96,9 +96,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // r35: Short on time is in the card's Change sheet.
   await page.click('.hero [data-act="startAltOpen"]'); await page.waitForTimeout(80);
   await page.click('#modal [data-go="startShort"]'); await page.waitForTimeout(100);
-  ok(await ev(() => !!window.__ironlog.state.draft && window.__ironlog.ui.modal.kind === 'short'), 'Short on time opens its sheet');
+  ok(await ev(() => !!window.__ironlog.state.draft && window.__ironlog.ui.modal.kind === 'short'), 'Short on Time opens its sheet');
   await ev(() => document.querySelector('#modal [data-act="mClose"]').click()); await page.waitForTimeout(80);
-  ok(await ev(() => !window.__ironlog.state.draft), 'closing the Short on time sheet leaves no session');
+  ok(await ev(() => !window.__ironlog.state.draft), 'closing the Short on Time sheet leaves no session');
 
   // Short on time mid-session keeps the main lifts.
   await start();
@@ -106,7 +106,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
     d.ex[fl].sets[0].w = 20; d.ex[fl].sets[0].r = 12; d.ex[fl].sets[0].done = true;
     const pl = L.shortPlan(d, 20); return { skipped: pl.changes.filter(c => c.startsWith('Skip')), compounds: d.ex.filter(b => L.isCompound(L.EX(b.exId))).map(b => L.EX(b.exId).name) }; });
   const keptC = sp.compounds.filter(n => !sp.skipped.includes('Skip ' + n));
-  ok(keptC.length >= 1 && sp.skipped.some(x => /Pec Deck|Push-up/.test(x)), 'Short on time keeps a main lift and drops isolation work first (kept ' + keptC.join(', ') + '; ' + sp.skipped.join('; ') + ')');
+  ok(keptC.length >= 1 && sp.skipped.some(x => /Pec Deck|Push-up/.test(x)), 'Short on Time keeps a main lift and drops isolation work first (kept ' + keptC.join(', ') + '; ' + sp.skipped.join('; ') + ')');
 
   // Deload count on Today matches the session.
   await fresh();

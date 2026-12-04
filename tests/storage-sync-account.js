@@ -250,7 +250,7 @@ async function from_r55b() {
       await A.ev(() => { const L = window.__ironlog; L.ACT.resetAll(); }); await wait(200); await A.page.click('#modal [data-act="mOk"]'); await wait(300);
       await A.signIn('ten@example.com');
       const a = await A.ev(() => window.__ironlog.state.sessions.map(x => x.id).join());
-      ok(a === 'e1' && sessIn('ten@example.com').join() === 'e1', 'signed out keeping a copy, Erase everything on this phone, then signed back in: the account keeps its log and the phone gets it back (a guard: the copy erased is this phone\'s only)', { a, acc: sessIn('ten@example.com') });
+      ok(a === 'e1' && sessIn('ten@example.com').join() === 'e1', 'signed out keeping a copy, Erase Everything on this phone, then signed back in: the account keeps its log and the phone gets it back (a guard: the copy erased is this phone\'s only)', { a, acc: sessIn('ten@example.com') });
       await A.ctx.close();
     }
 
@@ -331,7 +331,7 @@ async function from_r55b() {
       await A.page.click('#modal [data-act="acctSubmit"]');
       await A.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 }); await A.synced(); await wait(800);
       const m = await A.ev(() => { const m = window.__ironlog.ui.modal; return m ? { kind: m.kind, send: !!document.querySelector('#modal [data-act="fbSend"]') } : null; });
-      ok(before === 'feedback' && m && m.kind === 'feedback' && m.send, 'Report a problem opened signed out, then Sign in from it: signed in, and the report is back, ready to write and send (r54 closed it)', { before, m });
+      ok(before === 'feedback' && m && m.kind === 'feedback' && m.send, 'Report a Problem opened signed out, then Sign in from it: signed in, and the report is back, ready to write and send (r54 closed it)', { before, m });
       await A.ctx.close();
     }
 
@@ -348,7 +348,7 @@ async function from_r55b() {
        account no longer exists, signs out with its sync notes forgotten, and
        keeps its log, where r55 kept saying the log would sync (V 2026-10-19);
        an expired sign-in is not read as a deleted account (a guard);
-     - Load demo data while signed in is not done, and says why, so no demo
+     - Load Demo Data while signed in is not done, and says why, so no demo
        data reaches the account (PENDING 328 d).
 */
 async function from_r55_1b() {
@@ -421,7 +421,7 @@ async function from_r55_1b() {
       await D.ev(() => window.__ironlog.flush()); await wait(1200);
       const demoHere = await D.ev(() => window.__ironlog.state.sessions.filter(x => x.demo).length);
       const acc = sessIn('demo@example.com');
-      ok(!q.modal && /stays off your account/.test(q.toast || '') && demoHere === 0 && !acc.includes('demo') && acc.includes('own1'), 'Load demo data while signed in: it says demo data is for before signing in and stays off the account, and no demo session is loaded or reaches the account (r55 loaded 8 weeks of demo data and uploaded it)', { q, demoHere, acc: acc.length });
+      ok(!q.modal && /stays off your account/.test(q.toast || '') && demoHere === 0 && !acc.includes('demo') && acc.includes('own1'), 'Load Demo Data while signed in: it says demo data is for before signing in and stays off the account, and no demo session is loaded or reaches the account (r55 loaded 8 weeks of demo data and uploaded it)', { q, demoHere, acc: acc.length });
       await D.ctx.close();
     }
 
@@ -519,7 +519,7 @@ async function from_r56_1b() {
       ok(/copy stays on this phone/.test((await P.toast()) || '') && (await P.cloud()).sessions.includes('own1'), 'signed out of A, keeping the log on the phone', { toast: await P.toast() });
       await P.signIn('b@example.com', true);
       let m = await P.modal();
-      ok(m && m.kind === 'confirm' && /another account/.test(m.title) && m.buttons.includes('Add it to this account') && m.buttons.includes("Use this account's log") && m.buttons.includes('Cancel'), 'signing in to account B asks: add the log to this account, use this account\'s log, or cancel (r56 merged it into B unasked)', m);
+      ok(m && m.kind === 'confirm' && /another account/.test(m.title) && m.buttons.includes('Add It to This Account') && m.buttons.includes("Use This Account's Log") && m.buttons.includes('Cancel'), 'signing in to account B asks: add the log to this account, use this account\'s log, or cancel (r56 merged it into B unasked)', m);
       await P.page.click('#modal [data-act="mClose"]');
       await P.page.waitForFunction(() => !window.__ironlog.acctUser(), null, { timeout: 15000 }).catch(() => {}); await wait(800);
       let c = await P.cloud();
@@ -595,7 +595,7 @@ async function from_r56_1b() {
       await P.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).catch(() => {}); await wait(1200);
       await P.ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); });
       await P.signOutKeep('mOk');
-      ok(!(await P.cloud()).acct && (await P.cloud()).aside.join() === '2', 'set up: signed out of H with the menu\'s Sign out, the notes forgotten, G\'s log (2 sessions) kept aside', await P.cloud());
+      ok(!(await P.cloud()).acct && (await P.cloud()).aside.join() === '2', 'set up: signed out of H with the menu\'s Sign Out, the notes forgotten, G\'s log (2 sessions) kept aside', await P.cloud());
       await P.signIn('g@example.com');
       const c = await P.cloud();
       ok(c.sessions.slice().sort().join() === 'own5,own6' && sessIn('g@example.com').includes('own6') && !c.aside.length, 'signing in to G again: its log comes back from aside, the session logged on this phone only with it, on the phone and in the account, and nothing is kept aside', { cloud: c, g: sessIn('g@example.com') });
@@ -643,7 +643,7 @@ async function from_r56_1b() {
       ok(sessIn('i@example.com').length === 3 && (await T.cloud()).on, 'set up: two tabs signed in to I, its three sessions in the account', { i: sessIn('i@example.com'), t: await T.cloud() });
       await P.signOutKeep('mOk'); await wait(3000);
       const stored = await P.ev(() => { const n = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return { acct: n ? n.acct || null : null, docs: n ? Object.keys(n.meta || {}).length : 0 }; });
-      ok(!stored.acct && !stored.docs, 'the menu\'s Sign out in one tab: the notes stay forgotten; the slow tab\'s old notes, written before it heard, do not stand (d04ec3b: the notes named I again, with 3 documents)', stored);
+      ok(!stored.acct && !stored.docs, 'the menu\'s Sign Out in one tab: the notes stay forgotten; the slow tab\'s old notes, written before it heard, do not stand (d04ec3b: the notes named I again, with 3 documents)', stored);
       await T.page.close();
       await P.signIn('i@example.com');
       const c = await P.cloud();
@@ -665,8 +665,8 @@ async function from_r56_1b() {
    others are guards, that only a sign-out the phone did not make says so:
      N1  opened with an expired sign-in the server refuses: "Sign in again to
          sync" once, signed out, the log kept;
-     N2  Sign out on this phone: no "Sign in again" (a guard);
-     N3  Sign out in another tab: this tab says nothing either (a guard), also
+     N2  Sign Out on this phone: no "Sign in again" (a guard);
+     N3  Sign Out in another tab: this tab says nothing either (a guard), also
          when it hears of it over a minute later (N3b, a phone's background tab);
      N4  a sign-in refused during a sync says it once, not twice (a guard on
          r64's F10, which also signs the phone out);
@@ -783,7 +783,7 @@ async function from_r65b() {
 
     // ---- N2: Sign out on this phone says what it always said, nothing more.
     const n2 = (async () => {
-      const ok = report('N2: Sign out on this phone (a guard)');
+      const ok = report('N2: Sign Out on this phone (a guard)');
       const D = await signedIn(ok, 'out@example.com');
       const t = Date.now();
       await D.ev(() => window.__ironlog.ACT.acctSignOut({ dataset: {} }));
@@ -801,7 +801,7 @@ async function from_r65b() {
 
     // ---- N3: Sign out in another tab of the same app.
     const n3 = (async () => {
-      const ok = report('N3: Sign out in another tab (a guard)');
+      const ok = report('N3: Sign Out in another tab (a guard)');
       const D = await signedIn(ok, 'twotabs@example.com');
       const B = await tabOf(D.ctx);
       await until(async () => (await B.user()) === 'twotabs@example.com', 10000);
@@ -818,7 +818,7 @@ async function from_r65b() {
 
     // ---- N3b: Sign out in another tab, heard over a minute later (a phone's background tab, resumed).
     const n3b = (async () => {
-      const ok = report('N3b: Sign out in another tab, heard late (a guard)');
+      const ok = report('N3b: Sign Out in another tab, heard late (a guard)');
       const D = await signedIn(ok, 'late@example.com');
       // The second tab's messages from the other tabs wait while it is away, and arrive when it is back, as a suspended tab's do.
       await D.ctx.addInitScript(() => {
@@ -931,7 +931,7 @@ async function from_r65b() {
      1  A photo added while signed in is written to the account as its own document, a JPEG data address and nothing
         else, beside the log's documents and never one of them; a second phone signed in to the account shows it.
      2  Removed on one phone, it goes from the account and from the other phone at its next sync.
-     3  Sign out, either way (the log taken off the phone, or a copy kept), takes the photo off the phone with its
+     3  Sign Out, either way (the log taken off the phone, or a copy kept), takes the photo off the phone with its
         note and Today's line answered; the account keeps it. Another account signed in on that phone shows its own
         photo, or none, and Today's line is offered again. Signed out, the menu offers no photo.
      4  A photo 2.33 kept on the phone, with no note of an account, goes up to the account the phone syncs with when
@@ -939,9 +939,9 @@ async function from_r65b() {
         account's is the later change, which a 2.33 copy (no time of its own) never is (it goes up first).
      5  Of two phones' changes, the later is kept: a photo added on a phone while another phone's older one is in the
         account replaces it, and an older change waiting to be sent never replaces a newer one in the account.
-     6  Delete my account takes the photo off the phone; Erase everything while syncing removes it from the account.
-     8  (The review of 2.34, F2) A photo change not yet in the account is never lost at sign-out: Sign out sends it
-        first; one the account refuses stops Sign out with "Not in your account yet"; "Keep on this phone and sign
+     6  Delete My Account takes the photo off the phone; Erase Everything while syncing removes it from the account.
+     8  (The review of 2.34, F2) A photo change not yet in the account is never lost at sign-out: Sign Out sends it
+        first; one the account refuses stops Sign Out with "Not in your account yet"; "Keep on this phone and sign
         out" keeps it, and signing back in sends it. Fails on ba0eb22 (the new photo lost) as on 2.33 (phone-only).
      9  (The review of 2.34, F1) A confirmation or reset link opened from Gmail on Android, in a browser tab (referrer
         android-app://com.google.android.gm/), is a tab: it asks "Where do you use Ironlog?", and after a new
@@ -1102,7 +1102,7 @@ async function from_r80b() {
     await wait(300);
     await B.page.click('#modal [data-act="mOk"]').catch(() => {});
     await wait(2500);
-    ok(photoIn('a@example.com') === null, '6. Erase everything while syncing removes the photo from the account', photoIn('a@example.com'));
+    ok(photoIn('a@example.com') === null, '6. Erase Everything while syncing removes the photo from the account', photoIn('a@example.com'));
     await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await wait(300);
     fake.deployDelete(true);
@@ -1113,8 +1113,8 @@ async function from_r80b() {
       await wait(2500);
       const pd = await C.photo();
       ok(!fake.users.has('c@example.com'), '6. (the account is deleted)');
-      ok(!pd.held && !pd.note && !pd.shown, '6. Delete my account takes the photo off the phone', pd);
-    } else ok(false, '6. Delete my account is reachable in Your data');
+      ok(!pd.held && !pd.note && !pd.shown, '6. Delete My Account takes the photo off the phone', pd);
+    } else ok(false, '6. Delete My Account is reachable in Your data');
 
     // 8. A photo change not yet in the account, at sign-out (the review's F2).
     ok = okAs('S-22');
@@ -1143,13 +1143,13 @@ async function from_r80b() {
     await F.page.click('#modal [data-act="mOk"]').catch(() => {}); await wait(2500);
     const box = await F.ev(() => { const m = document.getElementById('modal'); return m && !m.hidden ? m.innerText.replace(/\s+/g, ' ') : ''; });
     const still = await F.ev(() => !!window.__ironlog.acctUser());
-    ok(/Not in your account yet/.test(box) && still && (await F.photo()).held === blue, '8. a photo the account still refuses stops Sign out with "Not in your account yet", signed in, the photo kept', { box: box.slice(0, 120), signedIn: still });
+    ok(/Not in Your Account Yet/.test(box) && still && (await F.photo()).held === blue, '8. a photo the account still refuses stops Sign Out with "Not in your account yet", signed in, the photo kept', { box: box.slice(0, 120), signedIn: still });
     await F.ev(() => { const b = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"], #modal [data-act="mCancel"]'); if (b) b.click(); });
     await wait(300);
     // Accepted again: Sign out sends it first, so the account holds the new photo.
     await refuse(false);
     await F.signOut(false);
-    ok(photoIn('f2@example.com') === blue, '8. once the account takes it, Sign out sends the new photo before taking it off the phone', { acctIsNew: photoIn('f2@example.com') === blue, acctIsOld: photoIn('f2@example.com') === red });
+    ok(photoIn('f2@example.com') === blue, '8. once the account takes it, Sign Out sends the new photo before taking it off the phone', { acctIsNew: photoIn('f2@example.com') === blue, acctIsOld: photoIn('f2@example.com') === red });
     await F.signIn('f2@example.com');
     ok((await F.photo()).held === blue, '8. signed back in, the phone shows the new photo');
     // Changed offline, then "Keep on this phone and sign out": kept, and sent when signed back in.
@@ -1160,7 +1160,7 @@ async function from_r80b() {
     await F.page.click('#modal [data-act="acctSignOut"]'); await wait(300);
     const offBox = await F.ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' '));
     await F.page.click('#modal [data-act="mOk"]'); await wait(1500);
-    ok(/Not in your account yet/.test(offBox) && (await F.photo()).held === green, '8. offline, "Keep on this phone and sign out" keeps the photo changed offline', { box: offBox.slice(0, 80), kept: (await F.photo()).held === green });
+    ok(/Not in Your Account Yet/.test(offBox) && (await F.photo()).held === green, '8. offline, "Keep on this phone and sign out" keeps the photo changed offline', { box: offBox.slice(0, 80), kept: (await F.photo()).held === green });
     await F.ctx.setOffline(false); await wait(500);
     await F.signIn('f2@example.com');
     ok(photoIn('f2@example.com') === green && (await F.photo()).held === green, '8. signed back in online, the photo changed offline reaches the account and stays on the phone', { acct: photoIn('f2@example.com') === green, phone: (await F.photo()).held === green });
@@ -1264,7 +1264,7 @@ async function rows_first_phase() {
   const sess = () => rows.filter(r => r.kind === 'session').map(r => r.id + ':' + JSON.parse(r.body).notes + ':' + (live(r) ? 'log' : 'deleted')).sort();
   more = await A.more();
   ok(JSON.stringify(sess()) === JSON.stringify(['r1:edited before the tables:log', 'r2:two:log']) && rows.some(r => r.kind === 'meta' && r.id === 'layout') && rows.filter(r => r.kind === 'device').length === 1, 'with the tables: each session of the log is a row, with the layout and this phone\'s own row', { sess: sess(), kinds: [...new Set(rows.map(r => r.kind))] });
-  ok(more.line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete' && more.copy, 'Settings > "More" shows "Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete" and "Copy diagnostics" under it', more);
+  ok(more.line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete' && more.copy, 'Settings > "More" shows "Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete" and "Copy Diagnostics" under it', more);
   await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]', { force: true }).catch(async () => { await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]'); });
   await wait(300);
   const sheet = await A.ev(() => { const t = document.querySelector('#modal textarea'); return t ? t.value : ''; });

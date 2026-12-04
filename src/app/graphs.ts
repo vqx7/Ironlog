@@ -610,12 +610,12 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
         labels,
         datasets: [
           {
-            label: state.settings.rirMode === 'off' ? 'Hard sets' : 'RIR logged',
+            label: state.settings.rirMode === 'off' ? 'Hard Sets' : 'RIR Logged',
             data: confV,
             backgroundColor: blue,
             yAxisID: 'y'
           },
-          { label: 'Assumed hard', data: assumV, backgroundColor: blue + '55', yAxisID: 'y' },
+          { label: 'Assumed Hard', data: assumV, backgroundColor: blue + '55', yAxisID: 'y' },
           // No target lines for a muscle with no target (hasTargetIn).
           ...(!hasTarget(m)
             ? []
@@ -666,7 +666,7 @@ function radarChart({ blue, green }: Pal): void {
       labels: regs.map(x => x.label),
       datasets: [
         {
-          label: 'Your volume',
+          label: 'Your Volume',
           real: realPct,
           data: realPct.map(v => Math.min(v, CS.radarMax)),
           borderColor: blue,
@@ -756,7 +756,7 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
       };
       if (state.settings.rirMode !== 'off' && exps.some(x => x.topRir != null)) {
         ds.push({
-          label: 'RIR at top load',
+          label: 'RIR at Top Load',
           data: exps.map((x, i) => ({ x: xs[i], y: x.topRir == null ? null : r1(x.topRir) })),
           borderColor: yellow,
           backgroundColor: yellow,

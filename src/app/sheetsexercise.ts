@@ -17,7 +17,7 @@ import { LOAD_MODES, loadNote, loadWords } from './loads';
 import { lighter, sameRR } from './formulas';
 import { fmtDate, repSpan } from './format';
 import { bestSet, fmtE, setShort, setStr, topSetPt } from './display';
-import { sessionWord } from './analytics';
+import { sessionTag, sessionWord } from './analytics';
 import { PLATE_MODES } from './gym';
 import { platesMode } from './library';
 import { B3, exBodyFlat, exMusLegend, exMusParts, exMusWords, mapView } from './map';
@@ -30,7 +30,7 @@ import { rirOff } from './effort';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
-  addBlock: 'Create and add to session',
+  addBlock: 'Create and Add to Session',
   addDay: 'Create and add to day',
   swapBlock: 'Create and swap in',
   swapItem: 'Create and swap in'
@@ -55,31 +55,31 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
       archived: e.archived,
       assist: e.assist || undefined
     });
-    return html`<label class="field">${labelTip('lt-ex-load', 'Weight is entered as', 'What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides.' + (has ? ' Changing it does not convert sets already logged.' : '') + (e.machineKind ? ' Set here, it holds on every machine of this lift.' : ''))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k, l]) => html`<option value=${k} ?selected=${e.load === k}>${l}</option>`)}</select></label>`;
+    return html`<label class="field">${labelTip('lt-ex-load', 'Weight Is Entered As', 'What the number you type means. Estimates and targets stay in this frame; weight lifted counts both dumbbells or both sides.' + (has ? ' Changing it does not convert sets already logged.' : '') + (e.machineKind ? ' Set here, it holds on every machine of this lift.' : ''))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k, l]) => html`<option value=${k} ?selected=${e.load === k}>${l}</option>`)}</select></label>`;
   };
   const save =
-    m.isNew && m.back && m.back.kind === 'picker' ? SAVE_INTO[m.back.mode || ''] || 'Save exercise' : 'Save exercise';
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.isNew ? 'New exercise' : 'Edit exercise'}</h3>${closeX()}</div><div class="stack">
+    m.isNew && m.back && m.back.kind === 'picker' ? SAVE_INTO[m.back.mode || ''] || 'Save Exercise' : 'Save Exercise';
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.isNew ? 'New Exercise' : 'Edit Exercise'}</h3>${closeX()}</div><div class="stack">
     <label class="field">Name<input type="text" data-ebind="name" maxlength=${LIMITS.exName} value=${e.name}></label>
-    <div class="grid2"><label class="field">Primary muscle<select data-ebind="primary">${e.primary ? '' : html`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${e.primary === k}>${l}</option>`)}</select></label>
+    <div class="grid2"><label class="field">Primary Muscle<select data-ebind="primary">${e.primary ? '' : html`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${e.primary === k}>${l}</option>`)}</select></label>
     <label class="field">Equipment<select data-ebind="equip">${EQUIP.map(([k, l]) => html`<option value=${k} ?selected=${e.equip === k}>${l}</option>`)}</select></label></div>
-    <label class="field"><span>Movement</span> ${tipButton('Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or a raise. It sets the size of load increases (about 2.5% of the load on compound lifts, 5% on isolation), the setup time in estimates, which RIR calibration group the lift joins, and what **Short on time** keeps.', 'About movement')}<select data-ebind="kind"><option value="" ?selected=${!e.kind}>Automatic (${autoCompound({ name: e.name, primary: e.primary, timed: e.timed || undefined }) ? 'compound' : 'isolation'})</option><option value="compound" ?selected=${e.kind === 'compound'}>Compound</option><option value="iso" ?selected=${e.kind === 'iso'}>Isolation</option></select></label>
+    <label class="field"><span>Movement</span> ${tipButton('Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or a raise. It sets the size of load increases (about 2.5% of the load on compound lifts, 5% on isolation), the setup time in estimates, which RIR calibration group the lift joins, and what **Short on Time** keeps.', 'About movement')}<select data-ebind="kind"><option value="" ?selected=${!e.kind}>Automatic (${autoCompound({ name: e.name, primary: e.primary, timed: e.timed || undefined }) ? 'compound' : 'isolation'})</option><option value="compound" ?selected=${e.kind === 'compound'}>Compound</option><option value="iso" ?selected=${e.kind === 'iso'}>Isolation</option></select></label>
     ${loadField()}
-    <div><p class="small muted">Helper muscles (count as half a set)</p><div class="chips">${MUSCLES.filter(([k]) => k !== e.primary).map(([k, l]) => html`<button class=${'chip ' + (e.secondary.includes(k) ? 'on' : '')} data-act="secToggle" data-m=${k}>${l}</button>`)}</div></div>
-    ${MUSCLES.some(([k]) => k === e.primary) ? html`<div class="exbody"><button type="button" class="linkbtn tall" data-act="exBodyTog" aria-expanded=${String(!!ui.exBody)}>${ui.exBody ? 'Hide body' : 'Show on body'}</button>${ui.exBody ? html`${exBodyFlat(e, true)}${exMusLegend(e)}` : ''}</div>` : ''}
-    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e.bw}>${labelTip('lt-ex-bw', 'Bodyweight exercise', 'Log only what you add (0 for bodyweight). Your logged bodyweight is added for estimates and weight lifted.')}</label>
-    ${e.bw ? html`<label class="check-inline"><input type="checkbox" data-ebind="assist" aria-labelledby="lt-ex-assist" ?checked=${!!e.assist}>${labelTip('lt-ex-assist', 'Assisted (a machine takes weight off)', 'For an assisted machine: type the help it gives; less help is progress.')}</label>` : ''}
-    ${e.bw ? html`<label class="field">${labelTip('lt-ex-bwfRaw', 'Share of bodyweight moved (%)', 'Measured only for push-ups (64%, force plates). Pull-ups and dips count all of it; the rest are segment-mass estimates.')}<input type="text" inputmode="numeric" data-ebind="bwfRaw" aria-labelledby="lt-ex-bwfRaw" value=${e.bwfRaw || ''}></label>` : ''}
-    <label class="check-inline"><input type="checkbox" data-ebind="perSide" aria-labelledby="lt-ex-perSide" ?checked=${!!e.perSide}>${labelTip('lt-ex-perSide', 'One side at a time (reps per side)', 'Reps are logged for one side. One set still counts as one set; weight lifted counts both sides.')}</label>
-    <label class="check-inline"><input type="checkbox" data-ebind="timed" aria-labelledby="lt-ex-timed" ?checked=${!!e.timed}>${labelTip('lt-ex-timed', 'Timed hold (log seconds)', has ? 'This exercise has logged sets: switching changes how those numbers read.' : 'The reps column holds seconds.')}</label>
-    <details class="more" ?open=${!m.back || !!m.moreOpen}><summary>More options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
-    <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e.rare}>Mark as less common</label>
-    <div class="grid2"><label class="field">${labelTip('lt-ex-incRaw', `Load step (${liftU(e)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e.incRaw} placeholder="Usual step"></label>
-    <label class="field">${labelTip('lt-ex-plates', 'Plate helper', "How plates go on. With your plates in **Your gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k, l]) => html`<option value=${k} ?selected=${(e.plates || 'auto') === k}>${l}</option>`)}</select></label></div>
-    ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for this lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
-    <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest available (${liftU(e)}${e.bw ? ', added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
-    <label class="field">Notes and cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>
-    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m.back ? 'exBack' : 'mClose'}>${m.back ? 'Back' : 'Cancel'}</button></div>${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the library</button>` : ''}</div></div>`;
+    <div><p class="small muted">Helper Muscles (Count as Half a Set)</p><div class="chips">${MUSCLES.filter(([k]) => k !== e.primary).map(([k, l]) => html`<button class=${'chip ' + (e.secondary.includes(k) ? 'on' : '')} data-act="secToggle" data-m=${k}>${l}</button>`)}</div></div>
+    ${MUSCLES.some(([k]) => k === e.primary) ? html`<div class="exbody"><button type="button" class="linkbtn tall" data-act="exBodyTog" aria-expanded=${String(!!ui.exBody)}>${ui.exBody ? 'Hide Body' : 'Show on Body'}</button>${ui.exBody ? html`${exBodyFlat(e, true)}${exMusLegend(e)}` : ''}</div>` : ''}
+    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e.bw}>${labelTip('lt-ex-bw', 'Bodyweight Exercise', 'Log only what you add (0 for bodyweight). Your logged bodyweight is added for estimates and weight lifted.')}</label>
+    ${e.bw ? html`<label class="check-inline"><input type="checkbox" data-ebind="assist" aria-labelledby="lt-ex-assist" ?checked=${!!e.assist}>${labelTip('lt-ex-assist', 'Assisted (A Machine Takes Weight Off)', 'For an assisted machine: type the help it gives; less help is progress.')}</label>` : ''}
+    ${e.bw ? html`<label class="field">${labelTip('lt-ex-bwfRaw', 'Share of Bodyweight Moved (%)', 'Measured only for push-ups (64%, force plates). Pull-ups and dips count all of it; the rest are segment-mass estimates.')}<input type="text" inputmode="numeric" data-ebind="bwfRaw" aria-labelledby="lt-ex-bwfRaw" value=${e.bwfRaw || ''}></label>` : ''}
+    <label class="check-inline"><input type="checkbox" data-ebind="perSide" aria-labelledby="lt-ex-perSide" ?checked=${!!e.perSide}>${labelTip('lt-ex-perSide', 'One Side at a Time (Reps per Side)', 'Reps are logged for one side. One set still counts as one set; weight lifted counts both sides.')}</label>
+    <label class="check-inline"><input type="checkbox" data-ebind="timed" aria-labelledby="lt-ex-timed" ?checked=${!!e.timed}>${labelTip('lt-ex-timed', 'Timed Hold (Log Seconds)', has ? 'This exercise has logged sets: switching changes how those numbers read.' : 'The reps column holds seconds.')}</label>
+    <details class="more" ?open=${!m.back || !!m.moreOpen}><summary>More Options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
+    <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e.rare}>Mark as Less Common</label>
+    <div class="grid2"><label class="field">${labelTip('lt-ex-incRaw', `Load Step (${liftU(e)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your Gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e.incRaw} placeholder="Usual step"></label>
+    <label class="field">${labelTip('lt-ex-plates', 'Plate Helper', "How plates go on. With your plates in **Your Gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k, l]) => html`<option value=${k} ?selected=${(e.plates || 'auto') === k}>${l}</option>`)}</select></label></div>
+    ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for This Lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
+    <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest Available (${liftU(e)}${e.bw ? ', Added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
+    <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>
+    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m.back ? 'exBack' : 'mClose'}>${m.back ? 'Back' : 'Cancel'}</button></div>${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
 }
 
 /* The 3D body is mounted by the sheet host once the sheet is drawn (its
@@ -186,7 +186,7 @@ export function exHistSheet(m: { exId: string }): TemplateResult {
     ]);
     const f = (n: number | undefined): string => (n || 0).toFixed(1);
     chart = html`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W} ${H}`} width="100%" height=${String(H)} role="img" aria-label=${`Strength reading over the last ${pts.length} full sessions`}>${holoLine('exhg', W)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map(p => p.map(f).join(',')).join(' ')}></polyline>${xy.map(p => svg`<circle cx=${f(p[0])} cy=${f(p[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets read as one number from loads${rirOff() ? ' and reps' : ', reps, and RIR when it is rated on most sets'}. It shows direction only and is not a 1RM. Sessions where the lift was done lighter are left out.`}>Strength reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
+      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets read as one number from loads${rirOff() ? ' and reps' : ', reps, and RIR when it is rated on most sets'}. It shows direction only and is not a 1RM. Sessions where the lift was done lighter are left out.`}>Strength Reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
   }
   const bs = bestSet(exId);
   const best =
@@ -205,7 +205,7 @@ export function exHistSheet(m: { exId: string }): TemplateResult {
     .reverse()
     .map(x => {
       const kind = sessionWord(x);
-      return html`<li class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${fmtDate(x.date)}</b>${kind ? html`<span class="tag">${kind}</span>` : ''}</div><span class="small">${setsOf(x)}</span></li>`;
+      return html`<li class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${fmtDate(x.date)}</b>${kind ? html`<span class="tag">${sessionTag(kind)}</span>` : ''}</div><span class="small">${setsOf(x)}</span></li>`;
     });
   return head(html`${best ? html`<p class="u-m0"><b>${best}</b></p>` : ''}${liftTrend(exId)}${chart}
     <ul class="u-lsnone_m8-0-0_p0">${rows}</ul>

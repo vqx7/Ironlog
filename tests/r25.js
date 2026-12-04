@@ -165,7 +165,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await cev(() => window.__ironlog.ACT.calOpen()); await C.page.waitForTimeout(80);
   const empty = await cev(() => { const b = [...document.querySelectorAll('#modal button.cd:not(.on)')].find(x => x.dataset.date < '2026-09-30'); return b && b.dataset.date; });
   await C.page.click(`#modal [data-act="calDay"][data-date="${empty}"]`); await C.page.waitForTimeout(100);
-  ok(await cev((d) => { const m = window.__ironlog.ui.modal; return m && m.kind === 'past' && m.date === d; }, empty), 'an empty past day opens Log a past workout for that date');
+  ok(await cev((d) => { const m = window.__ironlog.ui.modal; return m && m.kind === 'past' && m.date === d; }, empty), 'an empty past day opens Log a Past Workout for that date');
   await cev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ACT.calOpen(); }); await C.page.waitForTimeout(80);
   const todayLifted = await cev(() => window.__ironlog.state.sessions.some(s => s.date === '2026-09-30'));
   await C.page.click('#modal [data-act="calDay"][data-date="2026-09-30"]'); await C.page.waitForTimeout(100);
@@ -251,9 +251,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // Short on time never drops typed sets, and Undo puts back exactly what it took.
   await gstart();
   const t1 = await gev(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[2].sets[0].r = 7; d.ex[2].sets[0].w = 40; const before = d.ex.map(b => b.sets.length).join(); L.ACT.shortOpen(); L.ui.modal.mins = 15; L.ACT.shortApply(); const dd = L.state.draft; const b2 = dd.ex.find(b => b.sets.some(x => x.r === 7)); return { before, mid: dd.ex.map(b => b.sets.length).join(), kept: !!b2 }; });
-  ok(t1.kept, 'Short on time keeps an exercise with a set typed but not ticked, and keeps that set', t1);
+  ok(t1.kept, 'Short on Time keeps an exercise with a set typed but not ticked, and keeps that set', t1);
   const t1b = await gev(() => { const L = window.__ironlog; const d = L.state.draft; const id = d.ex[0].exId; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].w = 60; d.ex[0].sets[0].done = true; L.saveNow(); L.ACT.undo(); const b = L.state.draft.ex.find(x => x.exId === id); return { after: L.state.draft.ex.map(b => b.sets.length).join(), logged: !!b && b.sets[0].done }; });
-  ok(t1b.after === t1.before && t1b.logged, 'Undo after Short on time restores every row and exercise it took, and keeps a set logged since', [t1.before, t1b.after]);
+  ok(t1b.after === t1.before && t1b.logged, 'Undo after Short on Time restores every row and exercise it took, and keeps a set logged since', [t1.before, t1b.after]);
   // A swap keeps typed, unticked sets on the exercise they were typed on.
   await gstart();
   await gev(() => { const L = window.__ironlog; L.state.draft.ex[0].sets[0].r = 9; L.state.draft.ex[0].sets[0].w = 33; L.render(); L.ACT.bSwap({ dataset: { b: '0' } }); }); await G.page.waitForTimeout(80);
@@ -280,9 +280,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await gev(() => { const L = window.__ironlog; L.state.draft = null; L.state.cardio.push({ id: 'cx1', date: '2026-09-19', kind: 'walk', when: 'solo', min: 25, hr: null, note: '' }); L.invalidate(); L.saveNow(); L.ui.tab = 'history'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
   await gev(() => document.querySelector('[data-act="cardioDel"][data-id="cx1"]').click());
   m14 = await modal();
-  ok(m14 && m14.kind === 'confirm' && /25 min/.test(m14.t) && await gev(() => window.__ironlog.state.cardio.some(c => c.id === 'cx1')), 'deleting a cardio entry in History asks first', m14);
+  ok(m14 && m14.kind === 'confirm' && /25\smin/.test(m14.t) && await gev(() => window.__ironlog.state.cardio.some(c => c.id === 'cx1')), 'deleting a cardio entry in History asks first', m14);
   await gev(() => document.querySelector('#modal [data-act="mOk"]').click());
-  ok(await gev(() => !window.__ironlog.state.cardio.some(c => c.id === 'cx1') && window.__ironlog.state.trash.some(t => t.kind === 'cardio')), 'confirmed, it goes to Recently deleted');
+  ok(await gev(() => !window.__ironlog.state.cardio.some(c => c.id === 'cx1') && window.__ironlog.state.trash.some(t => t.kind === 'cardio')), 'confirmed, it goes to Recently Deleted');
   const bwId = await gev(() => { const L = window.__ironlog; const b = L.state.bodyweights[L.state.bodyweights.length - 1]; L.ACT.delBW({ dataset: { id: b.id } }); return b.id; });
   m14 = await modal();
   ok(m14 && m14.kind === 'confirm' && /weigh-in/i.test(m14.t) && await gev((id) => window.__ironlog.state.bodyweights.some(b => b.id === id), bwId), 'deleting a weigh-in asks first', m14);

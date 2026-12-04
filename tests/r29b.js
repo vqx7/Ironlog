@@ -30,7 +30,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     await ev(() => window.__ironlog.ACT.obFree());
     await wait(200);
     const lf = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return { name: R.name, draft: !!L.state.draft, free: L.state.settings.todayStart, bands: JSON.stringify(L.state.settings.bands) }; });
-    ok(lf.name === 'Upper / lower, 4 days' && lf.draft && lf.free === 'free' && lf.bands === b0, 'Log a workout now keeps the starter as the plan, makes Today a blank session, and leaves the default targets', lf);
+    ok(lf.name === 'Upper / lower, 4 days' && lf.draft && lf.free === 'free' && lf.bands === b0, 'Log a Workout Now keeps the starter as the plan, makes Today a blank session, and leaves the default targets', lf);
     ok(!P.errors.length, 'no page errors (starter)', P.errors);
     await P.browser.close();
   }
@@ -65,7 +65,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
         const zeroMin = Object.entries(L.state.settings.bands).filter(([m, b]) => b[0] === 0 && !L.TRACK_ONLY.has(m)).map(([m]) => m);
         return { green: cls.filter(c => c === 'st-in' || c === 'st-over').length, amber: cls.filter(c => c === 'st-under').length, legend: card.querySelector('.bm-legend').innerText.replace(/\s+/g, ' '), sub: card.querySelector('.sec-s') ? card.querySelector('.sec-s').innerText : '', zeroMin };
       }, k);
-      ok(r.green === 0 && r.amber === 0 && /Not yet –/.test(r.legend) && /On target –/.test(r.legend) && !/\d/.test(r.legend), `${k}: before any set the map has no green and no amber, everything Not yet, counts shown as a dash before anything is logged (r34)${r.zeroMin.length ? ' (with ' + r.zeroMin.length + ' minimums at 0)' : ''}`, r);
+      ok(r.green === 0 && r.amber === 0 && /Not Yet –/.test(r.legend) && /On Target –/.test(r.legend) && !/\d/.test(r.legend), `${k}: before any set the map has no green and no amber, everything Not yet, counts shown as a dash before anything is logged (r34)${r.zeroMin.length ? ' (with ' + r.zeroMin.length + ' minimums at 0)' : ''}`, r);
     }
     // muscleStatus: a minimum of 0 with no sets is none, not on target, and never low.
     const ms = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const k = Object.keys(b).find(m => !L.TRACK_ONLY.has(m)); const keep = b[k]; b[k] = [0, 10]; const a = L.muscleStatus({})[k]; const c = L.muscleStatus({ [k]: 1 })[k]; b[k] = keep; return { a: a.st, c: c.st }; });
@@ -101,8 +101,8 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       return { head: vol.querySelector('.headline').innerText, chips: [...vol.querySelectorAll('[data-act="volMode"]')].map(b => b.dataset.v), ring: ch.data.datasets[1].label, chestRow: chest ? chest.innerText.replace(/\s+/g, ' ') : null, tags: [...w.querySelectorAll('.tag')].map(t => t.innerText) }; });
     ok(/\d of 8 regions on target\. Furthest short: /.test(v.head), 'the radar headline counts regions on target and names the furthest short in sets', v.head);
     ok(v.ring === 'Minimum (100%)' && !v.chips.includes('planned'), 'the ring is the minimum, and Stats has no Planned chip (the plan is on Plan)', v);
-    ok(v.chestRow && /Below target/.test(v.chestRow) && /Chest (Lagging strength |A lift stalled )?Below target 8 hard sets a week on average, target 10-20 · this week 0/.test(v.chestRow), 'Muscles leads with the average the flag is judged on, then this week', v.chestRow);
-    ok(!v.tags.some(t => /logged and planned|Below target, logged/.test(t)), 'one Below target tag, without logged or planned', v.tags);
+    ok(v.chestRow && /Below Target/.test(v.chestRow) && /Chest (Lagging Strength |A Lift Stalled )?Below Target 8 hard sets a week on average, target 10-20 · this week 0/.test(v.chestRow), 'Muscles leads with the average the flag is judged on, then this week', v.chestRow);
+    ok(!v.tags.some(t => /logged and planned|Below target, logged/i.test(t)), 'one Below target tag, without logged or planned', v.tags);
     // An old ui.volMode of planned cannot come back through the chip action.
     const vm = await ev(() => { const L = window.__ironlog; L.ACT.volMode({ dataset: { v: 'planned' } }); return L.ui.volMode; });
     ok(vm === 'region', 'Planned is not a Volume mode any more', vm);
@@ -241,7 +241,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     await wait(100);
     await ev(() => window.__ironlog.ACT.finishNow()); await wait(100);
     const m = await ev(() => { const x = window.__ironlog.ui.modal; return x && { title: x.title, ok: x.okLabel, alt: x.alt && x.alt.label, body: x.body }; });
-    ok(m && m.title === 'Add the missing loads?' && m.ok === 'Add loads' && m.alt === 'Save anyway' && /reps but no weight/.test(m.body), 'Finish with a set ticked and no weight asks to add it first', m);
+    ok(m && m.title === 'Add the missing loads?' && m.ok === 'Add Loads' && m.alt === 'Save Anyway' && /reps but no weight/.test(m.body), 'Finish with a set ticked and no weight asks to add it first', m);
     await page.click('[data-act="mOk"]'); await wait(200);
     const f = await ev(() => { const a = document.activeElement; return { saved: window.__ironlog.state.sessions.length, focus: a && a.dataset ? a.dataset.f + a.dataset.b + a.dataset.s : null, need: a && a.classList.contains('need') }; });
     ok(f.saved === 0 && f.focus === 'w00' && f.need, 'Add loads saves nothing and puts the cursor in that load, outlined', f);
@@ -279,7 +279,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
     await ev(() => { const L = window.__ironlog; L.ACT.exEdit({ dataset: { ex: 'bench' } }); document.querySelectorAll('#modal details').forEach(d => d.open = true); });
     const ed = await ev(() => !!document.querySelector('[data-ebind="barRaw"]'));
-    ok(ed, 'the exercise editor has Bar for this lift on a barbell lift');
+    ok(ed, 'the exercise editor has Bar for This Lift on a barbell lift');
     ok(!P.errors.length, 'no page errors (plates)', P.errors);
     await P.browser.close();
   }
@@ -289,7 +289,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00', realStarter: true });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     const n = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.ui.folds['program:days'] = true; L.render(); return [...document.querySelectorAll('.dmeta')].map(d => d.innerText.replace(/\s+/g, ' ').trim()); });
-    ok(n.some(x => x === 'Rest day') && !n.some(x => /Rest day Rest day/.test(x)), 'a rest day says Rest day once, on its checkbox', n);
+    ok(n.some(x => x === 'Rest Day') && !n.some(x => /Rest day Rest day/i.test(x)), 'a rest day says Rest day once, on its checkbox', n);
     await P.browser.close();
   }
 
@@ -323,7 +323,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       L.state.settings.onboarded = true; L.ACT.startFree(); L.ACT.mClose(); const d = L.state.draft; d.ex = [L.newBlock('pullup', { sets: 1, repMin: 6, repMax: 10, rir: 2, rest: 0 })]; d.ex[0].sets[0].w = 5 * 0.45359237; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].rir = 2; L.render(); return true; });
     await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     const bt = await ev(() => document.getElementById('toast').innerText);
-    ok(/^Weight PR: Pull-up/.test(bt) && /heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
+    ok(/^Weight PR: Pull-Up/.test(bt) && /heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
     // 5. A heavier set that did not raise the estimate is no PR (one PR on every screen, r58): no PR mark on the chart, a plain point.
     const tt = await ev(() => { const L = window.__ironlog; L.state.draft = null;
       const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w, r, rir: 0, warm: false }] }] });
@@ -351,7 +351,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       L.state.sessions = out; L.invalidate(); L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.ui.folds['today:map'] = true; L.render();
       const card = document.querySelector('#view > [data-mkey="map"]'); const leg = card.querySelector('.bm-legend').innerText.replace(/\s+/g, ' ');
       const lats = [...card.querySelector('.mm[data-m="lats"]').classList].find(c => c.startsWith('st-')); const sub = card.querySelector('.sec-s').innerText;
-      const g = k => +(leg.match(new RegExp(k + ' (\\d+)')) || [])[1]; const n = g('Below target') + g('None'); const on = g('On target') + g('Above');
+      const g = k => +(leg.match(new RegExp(k + ' (\\d+)')) || [])[1]; const n = g('Below Target') + g('None'); const on = g('On Target') + g('Above');
       // r42: the summary is "X of Y on target", so the legend must give the same X and the rest as Y - X.
       const sm = sub.match(/^(\d+) of (\d+) on target/) || []; const m = +sm[2] - +sm[1];
       return { leg, lats, sub, n, m, on, x: +sm[1] }; });
@@ -371,7 +371,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await new Promise(r => setTimeout(r, 50)); document.querySelectorAll('#modal details').forEach(d => d.open = true); const after = !!document.querySelector('[data-ebind="barRaw"]');
       sel.value; const s2 = document.querySelector('[data-ebind="plates"]'); s2.value = 'auto'; s2.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 50));
       return { before, after, gone: !document.querySelector('[data-ebind="barRaw"]'), plates: L.ui.modal.e.plates }; });
-    ok(!ed.before && ed.after && ed.gone && ed.plates === undefined, '11. the editor shows Bar for this lift as soon as Barbell is chosen, and hides it again on Automatic', ed);
+    ok(!ed.before && ed.after && ed.gone && ed.plates === undefined, '11. the editor shows Bar for This Lift as soon as Barbell is chosen, and hides it again on Automatic', ed);
     await ev(() => window.__ironlog.ACT.mClose());
     // 7. A stall on a lift with no estimate (high reps) can make its muscle lagging.
     const lg = await ev(() => { const L = window.__ironlog;
@@ -390,7 +390,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     await ev(() => window.__ironlog.ACT.obFree()); await wait(150);
     const t = await ev(() => { const el = document.getElementById('toast'); return el.hidden ? '' : el.innerText; });
-    ok(!/Your routine is/.test(t), '14, since r34.2: Log a workout now puts no routine note over the exercise picker (the lifter chose no plan)', t);
+    ok(!/Your routine is/.test(t), '14, since r34.2: Log a Workout Now puts no routine note over the exercise picker (the lifter chose no plan)', t);
     await P.browser.close();
   }
   // 2 and 3. The demo across 21 dates on the six-day routine (where the reviewer found a stall), lb and kg: no stall, nothing under its bar.

@@ -344,9 +344,9 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   if (done.length && !left && !m.all) {
     const nn = EX(id).name;
     confirmBox(
-      `Every set of ${EX(b.exId).name} is logged`,
+      `Every set of ${EX(b.exId).name} is logged.`,
       `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
-      'Move the sets',
+      'Move the Sets',
       () => applyPick({ ...m, all: 'move' }, id),
       false,
       { label: `Add ${nn}`, fn: () => applyPick({ ...m, all: 'add' }, id) }
@@ -454,10 +454,10 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const bi = Number(t.dataset.b);
     const b = state.draft && state.draft.ex[bi];
     if (!b) return;
-    openModal({ kind: 'picker', mode: 'swapBlock', b: bi, title: 'Swap exercise', q: '', m: EX(b.exId).primary });
+    openModal({ kind: 'picker', mode: 'swapBlock', b: bi, title: 'Swap Exercise', q: '', m: EX(b.exId).primary });
   },
   pickSession() {
-    openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' });
+    openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' });
   },
   pickDay(t) {
     const di = Number(t.dataset.day);
@@ -478,7 +478,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       kind: 'picker',
       mode: 'swapItem',
       uid: t.dataset.uid,
-      title: 'Swap exercise',
+      title: 'Swap Exercise',
       q: '',
       m: f ? EX(f.it.exId).primary : ''
     });
@@ -642,7 +642,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const old = state.exercises.find(x => x.id === e.id);
     const wasA = !m.isNew && !!(old && old.assist);
     if (!m.isNew && e.bw && e.assist && !wasA && hasSets(e.id, w => w > 0)) {
-      toast('Not changed: logged with added weight. For machine help, pick **Assisted Pull-up** or **Assisted Dip**.');
+      toast('Not changed: logged with added weight. For machine help, pick **Assisted Pull-Up** or **Assisted Dip**.');
       return;
     }
     /* The editor showed the lift as on the machine it is on (exEdit); what is saved is the lift's own. Its unit, not set

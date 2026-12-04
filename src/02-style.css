@@ -354,7 +354,7 @@ p{margin:.35em 0}
 .muted{color:var(--muted)}
 .small{font-size:14px}
 .num{font-variant-numeric:tabular-nums;font-weight:600}
-b{font-weight:650}
+b,strong{font-weight:650}
 
 /* ---------- header ---------- */
 /* One bar at the top of every tab: this calendar week and the menu button. It
@@ -708,6 +708,10 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
 .bh h3{overflow-wrap:anywhere;font-size:24px;text-transform:uppercase;letter-spacing:.02em}
+/* A long name a size smaller, step by step to the smallest, to keep to two lines beside the three round buttons (fitLines). */
+.bh h3.fit1{font-size:20px}
+.bh h3.fit2{font-size:17px;letter-spacing:0}
+.bh h3.fit3{font-size:15px;letter-spacing:0}
 .bh-sub{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .bh-sub p{margin:0;min-width:0}
 .hint{font-size:14px;background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);margin:12px 0 6px;line-height:1.45}

@@ -249,6 +249,8 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       const fs = require('fs');
       const before = fs.readdirSync('baselines').filter(f => /^r\d+(-\d+)?\.html$/.test(f)).sort((a, b) => { const n = f => f.slice(1, -5).split('-').map(Number); const [x, y] = [n(a), n(b)]; return x[0] - y[0] || (x[1] || 0) - (y[1] || 0); }).pop();
       const P = await open('baselines/' + before, { browser, clock: '2026-10-20T10:00:00', realStarter: true });
+      const libNames = page => page.evaluate(() => Object.fromEntries(window.__ironlog.libExercises().map(e => [e.id, e.name])));
+      const libWas = await libNames(P.page), libNow = await libNames(B.page);
       const N5 = +process.env.R61_N5 || 120;
       const changed = [];
       let leaves = 0;
@@ -269,6 +271,8 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
         const was = JSON.parse(saved);
         // 2.75 reads the library's old equipment on the Preacher Curl (a machine) as the barbell it is filed with now (V's decision 4).
         if (before === 'r120.html') for (const e of was.exercises || []) if (e && e.id === 'preacher' && e.equip === 'machine') e.equip = 'barbell';
+        // 2.82 reads each library lift whose name took the title style by that name (Pull-up as Pull-Up), saved as before (NEW-279).
+        if (before === 'r130.html') for (const e of was.exercises || []) if (e && !e.custom && libWas[e.id] === e.name && libNow[e.id] !== e.name) e.name = libNow[e.id];
         walk(was, JSON.parse(read), 'log');
       }
       ok(leaves > N5 * 1000 && !changed.length, `4. a log the build before (${before}) saved keeps every value it wrote, read by this build (${N5} wide histories, ${leaves} values): a migration only adds`, changed);
@@ -330,11 +334,11 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // The New machine tag: on the machine line under the head since 2.78.2, in the head before.
     const block = () => ev(() => {
       const L = window.__ironlog; const b = L.state.draft.ex[0]; const el = document.getElementById('blk-0');
-      return { target: b.target, hint: b.hint, sw: b.sw, w: b.sets.map(x => x.w), nw: b.nw === true, tag: !!el && /New machine/.test(((el.querySelector('.mcline') || el.querySelector('.bh') || {}).innerText) || ''), prs: el ? el.querySelectorAll('[data-pr], .bf-pr').length : -1 };
+      return { target: b.target, hint: b.hint, sw: b.sw, w: b.sets.map(x => x.w), nw: b.nw === true, tag: !!el && /New Machine/.test(((el.querySelector('.mcline') || el.querySelector('.bh') || {}).innerText) || ''), prs: el ? el.querySelectorAll('[data-pr], .bf-pr').length : -1 };
     });
     /* The menu as a lifter opens it: the ⋯ on the exercise, then the option by its words. The leg press is a machine, so
        since 2.67 (390 C) its menu has Machine, whose sheet has the machines it was done on (the first, "0") and Add a
-       machine: tapped, it puts the lift on the other one, as New machine or gym marked and took off the mark before. It
+       machine: tapped, it puts the lift on the other one, as New Machine or Gym marked and took off the mark before. It
        answers the option's words and the machine the sheet marked. */
     const menu = async (words, to) => {
       await P.page.click('#blk-0 [data-act="bMenu"]'); await wait(100);
@@ -354,7 +358,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const marked = await block();
     const label1 = await menu(false);
     ok(label0.label === 'Machine' && label0.on === '0' && label1.label === 'Machine' && label1.on === 'new', '5. the leg press\'s menu offers Machine, its sheet on the first machine, and once New machine is picked, on the new one', [label0, label1]);
-    ok(before.target && /225/.test(before.target) && marked.nw && marked.target === '' && /^New machine/.test(marked.hint) && marked.sw == null && marked.w.every(w => w == null) && marked.tag,
+    ok(before.target && /225/.test(before.target) && marked.nw && marked.target === '' && /^New Machine/.test(marked.hint) && marked.sw == null && marked.w.every(w => w == null) && marked.tag,
       '5. on a new machine, leg press reads as a first session there: no target from 225 kg, no grey load, the new machine\'s first-session hint, and a New machine tag on the exercise', { before, marked });
     await menu(true);
     const unmarked = await block();

@@ -58,7 +58,7 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
        range in two, and the session is not one of fewer sets; until r64 it read as one ("Last (Sep 5, fewer sets)") and the
        target came from the session before, which stepped a load up after sets missed at that load (tests/r64a.js). The load
        held is asserted as before, and the words now say exactly what was done and what to beat. */
-    const said = d => new RegExp(`^Last \\(${d}\\): 102\\.5×5, 102\\.5×5, 102\\.5×5, 102\\.5×0 missed, 102\\.5×0 missed\\. Beat 15 reps over 5 sets at 102\\.5 kg\\.`);
+    const said = d => new RegExp(`^Last \\(${d}\\): 102\\.5×5, 102\\.5×5, 102\\.5×5, 102\\.5×0 missed, 102\\.5×0 missed\\. Beat 15 reps over 5 sets at 102\\.5\\skg\\.`);
     ok(Math.abs(once.w - 102.5) < 1e-9 && Math.abs(twice.w - 102.5) < 1e-9 && said('Sep 3').test(once.text) && said('Sep 5').test(twice.text), 'a 5 x 5 at 102.5 with sets 4 and 5 missed, once and twice running: the next target stays 102.5 until every set is made, the missed sets read as sets short of the range (r56.1 and r55: 105 after the second; since r58 two in a row are no new usual on a day of the routine)', { once, twice });
     // A plan of 4 x 6 to 10: 50 x 8 x 4, then 50 x 8, 8 and two missed, twice.
     const p4 = { sets: 4, repMin: 6, repMax: 10, rir: 2, rest: 150, inc: 2.5 };
@@ -75,8 +75,8 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
     const plain = await suggest('bench', plan);
     await log(run(true));
     const lighter = await suggest('bench', plan);
-    ok(/Beat 27 reps over 3 sets at 100 kg/.test(plain.text), 'untagged, 100 x 9 x 3 after two sessions of 8 sets the target from it (a guard)', plain);
-    ok(/Beat 27 reps over 3 sets at 100 kg/.test(lighter.text), 'the same 100 x 9 x 3 on a Lighter day, its usual load and reps for its usual sets, sets the target from it as on any day (r56.1 and r55: "Beat 24 reps", the session before)', lighter);
+    ok(/Beat 27 reps over 3 sets at 100\skg/.test(plain.text), 'untagged, 100 x 9 x 3 after two sessions of 8 sets the target from it (a guard)', plain);
+    ok(/Beat 27 reps over 3 sets at 100\skg/.test(lighter.text), 'the same 100 x 9 x 3 on a Lighter Day, its usual load and reps for its usual sets, sets the target from it as on any day (r56.1 and r55: "Beat 24 reps", the session before)', lighter);
   }
 
   // ---- 1: one best estimate. Bench at 3 to 5 (120 x 5), then moved to 8 to 12 (90 x 10 and 11).
@@ -96,7 +96,7 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
       return { sheet: (sheet.match(/Best estimate ([\d.]+)/) || [])[1] || null, tile: tile ? tile.querySelector('.v').textContent.replace(/[^\d.]/g, '') : null, board: (view.textContent.match(/best est ([\d.]+)/) || [])[1] || null, rows, listed };
     });
     const r = await read();
-    ok(r.board === '135' && r.tile === r.board && r.sheet === r.board, 'one best estimate: Stats\' Best estimate, the exercise sheet and All-time bests all say 135 kg (r56.1 and r55: 126 on the tile and the sheet)', r);
+    ok(r.board === '135' && r.tile === r.board && r.sheet === r.board, 'one best estimate: Stats\' Best estimate, the exercise sheet and All-Time Bests all say 135 kg (r56.1 and r55: 126 on the tile and the sheet)', r);
     ok(r.rows.join() === r.listed.join(), 'a history row says PR only for a PR Recent PRs lists (r56.1 and r55: "Sep 8 PR" and "Sep 1 PR" beside "No PRs yet")', r);
     // 70 kg x 8 x 3 twice, then the units set to lb and 155 lb x 8 x 3 twice.
     await log([0, 1, 2, 3].map(i => ses('u' + i, add('2026-08-20', 7 * i), 'bench', [6, 10], [0, 1, 2].map(() => [i < 2 ? 70 : 155 * LB, 8]))));

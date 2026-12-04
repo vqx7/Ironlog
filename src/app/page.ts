@@ -19,7 +19,7 @@ import { acct, state, ui } from './store';
 import type { Modal, ModalKind, ModalOf } from './modals';
 import { coarse } from './env';
 import { sheetClear, sheetDraw } from './sheets';
-import { drawScreen, drawnBeforeToday, markup } from './view';
+import { drawScreen, drawnBeforeToday, keepUnits, markup } from './view';
 import { stopTimer, wakeOff } from './timer';
 import { noteOnce, toast } from './toast';
 import { tipLabels } from './tips';
@@ -50,10 +50,10 @@ function renderCrash(e: unknown): void {
   const said = (e && typeof e === 'object' && 'message' in e && e.message) || String(e);
   drawScreen(
     v,
-    html`<div class="card"><h2>Something broke on this screen</h2><p class="small">Your data is safe. If this keeps happening, copy the backup below and keep it.</p>
+    html`<div class="card"><h2>Something broke on this screen.</h2><p class="small">Your data is safe. If this keeps happening, copy the backup below and keep it.</p>
   <p class="small muted">Error: ${String(said)} · version ${VERSION_LINE}</p>
-  <div class="row"><button class="btn primary" data-act="crashRetry">Try again</button><button class="btn" data-act="fbOpen" data-cat="bug" data-crash="1">Report this</button></div>
-  <label class="field u-mt10">Backup text<textarea readonly class="u-minh160_fs12">${txt}</textarea></label></div>`
+  <div class="row"><button class="btn primary" data-act="crashRetry">Try Again</button><button class="btn" data-act="fbOpen" data-cat="bug" data-crash="1">Report This</button></div>
+  <label class="field u-mt10">Backup Text<textarea readonly class="u-minh160_fs12">${txt}</textarea></label></div>`
   );
 }
 
@@ -265,6 +265,7 @@ function renderModalBody(keep: boolean): void {
   }
   // Every sheet is its template, kept in place when the open sheet is drawn again, so the field in use stays under the keyboard (sheets.ts).
   sheetDraw(el, h, keep);
+  keepUnits(el);
   const sh = el.querySelector('.sheet');
   if (sh) {
     if (!sh.hasAttribute('tabindex')) sh.setAttribute('tabindex', '-1');
@@ -459,7 +460,7 @@ function photoTip(ph: string): void {
     setTimeout(
       () =>
         noteOnce(
-          'Your profile photo looks soft. Tap it in the menu and choose **Change photo**.',
+          'Your profile photo looks soft. Tap it in the menu and choose **Change Photo**.',
           PHOTO_TIP_MS.show,
           seen => {
             if (seen) prefSet(PHOTO_TIP, '1');

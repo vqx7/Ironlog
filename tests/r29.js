@@ -23,7 +23,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // One session this week: the chart reads it, labelled as the week so far.
     await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const d = R.days.find(x => !x.rest); L.state.sessions.push({ id: 's1', date: '2026-10-01', dayIdx: 0, dayId: d.id, dayName: d.name, routineId: R.id, notes: '', ex: d.items.slice(0, 3).map(it => ({ exId: it.exId, sets: [{ w: 100, r: 8, rir: 2 }, { w: 100, r: 8, rir: 2 }] })) }); L.state = L.normalize(L.state); L.invalidate(); });
     const b = await vol();
-    ok(b.canvas && /this week so far/.test(b.text) && b.label === 'Your volume' && b.data.some(x => x > 0) && /This week so far: (\d of 8 regions at their minimum|[\d.]+ hard sets\. Each region fills in as you train)/.test(b.text) && !/Below target/.test(b.text), 'one session this week: the radar reads it, labelled as this week so far', b.text.slice(0, 220));
+    ok(b.canvas && /this week so far/.test(b.text) && b.label === 'Your Volume' && b.data.some(x => x > 0) && /This week so far: (\d of 8 regions at their minimum|[\d.]+ hard sets\. Each region fills in as you train)/.test(b.text) && !/Below target/.test(b.text), 'one session this week: the radar reads it, labelled as this week so far', b.text.slice(0, 220));
     ok(!/Planned (below|above)|routine's plan/.test(b.text), 'and the plan is not on it', b.text.slice(0, 220));
     // Only older training (nothing in the last 4 weeks or this week): the last trained weeks, dated, the log's first week left out as the averages leave it (r54).
     const old = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const d = R.days.find(x => !x.rest); L.state.sessions = ['2026-07-06', '2026-07-08', '2026-07-14', '2026-07-21'].map((date, i) => ({ id: 'o' + i, date, dayIdx: 0, dayId: d.id, dayName: d.name, routineId: R.id, notes: '', ex: d.items.slice(0, 3).map(it => ({ exId: it.exId, sets: [{ w: 100, r: 8, rir: 2 }, { w: 100, r: 8, rir: 2 }] })) })); L.state = L.normalize(L.state); L.invalidate(); const rs = L.regionSrc(); return { label: rs.label, old: rs.old }; });
@@ -60,7 +60,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       for (const tab of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = tab; L.render(); grab(); }
       L.ACT.guideOpen(); texts.push(document.getElementById('modal').textContent); L.ACT.mClose();
       // Pairs inside an item and phrases that only look like a list.
-      const fine = ['Epley at 11 and 12', 'counts as hard and as 0', 'errs low and never', 'Schedule and Weekly volume', 'Rest timer and logging', 'W and D', 'rep range and rest', 'theme and accent', 'loads and targets'];
+      const fine = ['Epley at 11 and 12', 'counts as hard and as 0', 'errs low and never', 'Schedule and Weekly Volume', 'Rest Timer and Logging', 'W and D', 'rep range and rest', 'theme and accent', 'loads and targets'];
       const re = /(?:^|[^,\w])([A-Za-z][\w'-]*(?: [\w'()-]+){0,3}), ([\w'()-]+(?: [\w'()-]+){0,4}) and ([\w'-]+)/g; const out = new Set();
       for (const t of texts) for (const m of t.matchAll(re)) { const seg = t.slice(Math.max(0, m.index - 30), m.index + m[0].length + 10).replace(/\s+/g, ' '); if (!fine.some(f => seg.includes(f))) out.add(seg); }
       return [...out];
@@ -264,8 +264,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const px = await ev(() => { const L = window.__ironlog; const s = L.state.settings; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const d = R.days.find(x => !x.rest); const pick = () => L.rankExercises({ ex: [], date: L.today(), dayId: d.id }).map(x => x.m);
       const none = pick(); const keep = s.bands.neck; s.bands.neck = [30, 40]; L.invalidate(); const typed = pick(); s.ownTargets = ['neck']; L.invalidate(); const given = pick();
       s.bands.neck = keep; delete s.ownTargets; L.invalidate(); return { none, typed, given }; });
-    ok(Array.isArray(px.none) && !px.none.includes('neck') && Array.isArray(px.typed) && !px.typed.includes('neck'), 'Pick for me does not chase a muscle with no target (neck), nor one whose boxes were typed before r58, which never counted for the four tracked since r29', px);
-    ok(Array.isArray(px.given) && px.given.includes('neck'), 'Pick for me chases it once the lifter gives it a target (Set a target) of 30 to 40, which counts since r58', px.given);
+    ok(Array.isArray(px.none) && !px.none.includes('neck') && Array.isArray(px.typed) && !px.typed.includes('neck'), 'Pick for Me does not chase a muscle with no target (neck), nor one whose boxes were typed before r58, which never counted for the four tracked since r29', px);
+    ok(Array.isArray(px.given) && px.given.includes('neck'), 'Pick for Me chases it once the lifter gives it a target (Set a Target) of 30 to 40, which counts since r58', px.given);
     ok(!P.errors.length, 'no page errors (review fixes, numbers)', P.errors);
     await P.browser.close();
   }

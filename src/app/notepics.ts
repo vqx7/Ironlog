@@ -128,7 +128,7 @@ export function picSheet(m: { id: string; at: At; ro?: boolean | undefined }): T
   const title = m.ro ? 'Picture' : b ? exName(b.exId) : 'Workout notes';
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>
     ${u ? html`\x3cimg class="pbig" src=${u} alt=${`Picture on ${title}`}>` : html`<p class="small muted">This picture is not on this phone.</p>`}
-    <div class="row u-mt10">${state.draft && !m.ro ? html`<button class="btn danger" data-act="picRemove" data-id=${m.id} data-at=${atKey(m.at)}>Remove picture</button>` : nothing}<button class="btn" data-act="mClose">Close</button></div></div>`;
+    <div class="row u-mt10">${state.draft && !m.ro ? html`<button class="btn danger" data-act="picRemove" data-id=${m.id} data-at=${atKey(m.at)}>Remove Picture</button>` : nothing}<button class="btn" data-act="mClose">Close</button></div></div>`;
 }
 
 /** The taps on pictures: open one large, take one off. */

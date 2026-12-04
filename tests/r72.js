@@ -142,8 +142,8 @@ async function page() {
     await seed({ unit: 'kg', exId: 'dbBench', plan: pA, sessions: [ses('a', add(T, -7), 'dbBench', [12, 20], [[37.5, 12, 1], [37.5, 12, 1], [37.5, 12, 1]].map(K))] });
     await unit('lb');
     const a = await sug('dbBench', pA), al = await sug('dbBench', pA, { light: true });
-    ok(Math.abs(lb(a.w) - 80) < 1e-6 && /80 lb per dumbbell is the nearest load in lb to what you did: aim for 41\+ reps over 3 sets at 80 lb/.test(a.text), '2. 387-B1: 37.5 kg dumbbells on the plan\'s 5 kg step, shown in lb: 80 lb on its 10 lb step, 41+ reps (r71: 88.2 lb; r72 to 2.64: 82.7 lb, the load done)', { lb: lb(a.w), text: a.text });
-    ok(lb(al.w) < 80 && Math.abs(lb(al.w) / 10 - Math.round(lb(al.w) / 10)) < 1e-6, '2. 387-B1: its Lighter day is on its 10 lb step in lb, under 80 lb (r71: 66.1 lb, on no step)', { kg: al.w, lb: lb(al.w) });
+    ok(Math.abs(lb(a.w) - 80) < 1e-6 && /80\slb per dumbbell is the nearest load in lb to what you did: aim for 41\+ reps over 3 sets at 80\slb/.test(a.text), '2. 387-B1: 37.5 kg dumbbells on the plan\'s 5 kg step, shown in lb: 80 lb on its 10 lb step, 41+ reps (r71: 88.2 lb; r72 to 2.64: 82.7 lb, the load done)', { lb: lb(a.w), text: a.text });
+    ok(lb(al.w) < 80 && Math.abs(lb(al.w) / 10 - Math.round(lb(al.w) / 10)) < 1e-6, '2. 387-B1: its Lighter Day is on its 10 lb step in lb, under 80 lb (r71: 66.1 lb, on no step)', { kg: al.w, lb: lb(al.w) });
     /* A 65 lb curl on the plan's own 10 lb step, shown in kg: the step is 5 kg and the load 30 kg, the nearest it makes
        to 29.5 kg; no set changes by a whole rep there (10 to failure at 1 in reserve reads 9.3), so it is the same load
        and last time's 30 reps stand, 31+. */
@@ -151,12 +151,12 @@ async function page() {
     await seed({ unit: 'lb', exId: 'ezCurl', plan: pD, sessions: [ses('a', add(T, -7), 'ezCurl', [8, 12], [[65, 10, 1], [65, 10, 1], [65, 10, 1]].map(L))] });
     await unit('kg');
     const d = await sug('ezCurl', pD);
-    ok(Math.abs(d.w - 30) < 1e-6 && /30 kg is the nearest load in kg to what you did: aim for 31\+ reps over 3 sets at 30 kg/.test(d.text), '2. 387-B1: a 65 lb curl on its 10 lb step, shown in kg: 30 kg on its 5 kg step, 31+ (r71: 27.2 kg, which is 60 lb, with no word of the move; r72 to 2.64: 29.5 kg)', { kg: d.w, text: d.text });
+    ok(Math.abs(d.w - 30) < 1e-6 && /30\skg is the nearest load in kg to what you did: aim for 31\+ reps over 3 sets at 30\skg/.test(d.text), '2. 387-B1: a 65 lb curl on its 10 lb step, shown in kg: 30 kg on its 5 kg step, 31+ (r71: 27.2 kg, which is 60 lb, with no word of the move; r72 to 2.64: 29.5 kg)', { kg: d.w, text: d.text });
     // The guard: the unit's own step still takes the nearest load in the unit on screen (NEW-46, V 2026-11-03).
     await seed({ unit: 'kg', exId: 'dbBench', plan: { ...pA, inc: 5 * LB }, sessions: [ses('a', add(T, -7), 'dbBench', [12, 20], [[37.5, 12, 1], [37.5, 12, 1], [37.5, 12, 1]].map(K))] });
     await unit('lb');
     const e = await sug('dbBench', { ...pA, inc: 5 * LB });
-    ok(Math.abs(lb(e.w) - 85) < 0.05 && /85 lb per dumbbell is the nearest load in lb/.test(e.text), '2. 387-B1: on the unit\'s own step the nearest load in lb stands, 85 lb (NEW-46, a guard)', { lb: lb(e.w), text: e.text });
+    ok(Math.abs(lb(e.w) - 85) < 0.05 && /85\slb per dumbbell is the nearest load in lb/.test(e.text), '2. 387-B1: on the unit\'s own step the nearest load in lb stands, 85 lb (NEW-46, a guard)', { lb: lb(e.w), text: e.text });
   }
 
   if (run(3)) {
@@ -202,7 +202,7 @@ async function page() {
     const a = await sug('bench', p812);
     await seed({ unit: 'lb', exId: 'bench', plan: p812, sessions: [ses('a', add(T, -7), 'bench', [8, 12], [[185, 10, 1], [185, 9, 1], [185, 8, 1]].map(L))] });
     const b = await sug('bench', p812);
-    ok(/Beat 25 reps over 3 sets at 185 lb\./.test(a.text) && a.target === '26+ reps over 3 sets at 185 lb' && !/counts as/.test(a.text), '6. 387-B5: after 185 x 10, 10, 5 the total to beat is the 25 done, "26+" (r71: 29+, "a set under 8 counts as 8")', a);
+    ok(/Beat 25 reps over 3 sets at 185\slb\./.test(a.text) && a.target === '26+ reps over 3 sets at 185 lb' && !/counts as/.test(a.text), '6. 387-B5: after 185 x 10, 10, 5 the total to beat is the 25 done, "26+" (r71: 29+, "a set under 8 counts as 8")', a);
     ok(b.target === '28+ reps over 3 sets at 185 lb', '6. 387-B5: after 185 x 10, 9, 8 (27 done) it asks more than after 25, 28+', b);
     // The grey reps are shaped apart from the total (analytics.ts): the short set still shows the bottom of the range.
     ok(Array.isArray(a.lastR) && a.lastR.join() === '10,10,8', '6. the grey reps still read 10, 10 and 8, the short set at the bottom of the range (a guard)', { lastR: a.lastR });
@@ -214,7 +214,7 @@ async function page() {
     const hold = (id, k, s) => ses(id, add(T, -7 * k), 'plank', [30, 60], [[0, s, null], [0, s, null], [0, s, null]].map(L));
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 60), hold('b', 1, 60)] });
     const g = await sug('plank', plan);
-    ok(g.w === 0 && !/add 5 lb|a plate or a vest\) and aim/.test(g.text) && /181s\+/.test(g.target) && /keep adding time past 60s/.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, "181s+" at BW (r71: "add 5 lb (a plate or a vest)")', g);
+    ok(g.w === 0 && !/add 5\slb|a plate or a vest\) and aim/.test(g.text) && /181s\+/.test(g.target) && /keep adding time past 60s/.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, "181s+" at BW (r71: "add 5 lb (a plate or a vest)")', g);
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 85), hold('b', 1, 85)] });
     const h = await sug('plank', plan);
     ok(h.w === 0 && /harder/.test(h.text), '7. 387-B6: every hold 40% past the top on bodyweight alone asks for a harder hold, as push-ups ask for harder reps', h);
@@ -258,7 +258,7 @@ async function page() {
     const g = await sug('dbLateral', plan);
     const inj = await ev(plan => { const L = window.__ironlog; L.state.injuries = [{ id: 'j1', m: 'sideDelts', note: '', date: '2026-11-04' }]; L.invalidate(); const g = L.suggest('dbLateral', plan, {}); L.state.injuries = []; L.invalidate(); return g.text; }, plan);
     ok(Math.abs(lb(g.w) - 20) < 0.05 && !/lighter\)/.test(g.text), '10. R72-1: after a month at 20 lb in two ranges, under an import at 30, the target is at 20 lb, the lifter\'s level (d230f03: 30 lb, every session read lighter)', g);
-    ok(/at or below 20 lb/.test(inj), '10. R72-1: and an injury caps it at 20 lb, never the import\'s 30', inj);
+    ok(/at or below 20\slb/.test(inj), '10. R72-1: and an injury caps it at 20 lb, never the import\'s 30', inj);
     // 387-C1's own case, lighter sessions against different earlier sessions (each range its own), is section 9.
   }
 
@@ -305,7 +305,7 @@ async function page() {
     const hold = (id, k, day, rr, w, s2) => ses(id, add(T, -k), 'plank', rr, [[w, s2], [w, s2], [w, s2]].map(L), { dayId: day, dayName: day });
     await seed({ unit: 'lb', exId: 'plank', plan: long, bw: 80, days: [{ id: 'D2', name: 'Heavy', rest: false, items: [{ uid: 'u2', exId: 'plank', ...heavy, ss: null }] }], sessions: [hold('a', 15, 'D2', [20, 40], 10, 40), hold('b', 13, 'D1', [30, 60], 0, 60), hold('c', 8, 'D2', [20, 40], 10, 40), hold('d', 6, 'D1', [30, 60], 0, 60)] });
     const g = await sug('plank', long);
-    ok(g.w > 0 && /add 5 lb/.test(g.text) && !/keep adding time/.test(g.text), '14. R72-6: a plank held with 10 lb on its heavy day, at bodyweight for 60 s x 3 on the long day, adds load there (it has been loaded; d230f03: "keep adding time")', g);
+    ok(g.w > 0 && /add 5\slb/.test(g.text) && !/keep adding time/.test(g.text), '14. R72-6: a plank held with 10 lb on its heavy day, at bodyweight for 60 s x 3 on the long day, adds load there (it has been loaded; d230f03: "keep adding time")', g);
   }
 
   if (run(15)) {

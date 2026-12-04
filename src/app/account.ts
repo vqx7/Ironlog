@@ -77,9 +77,9 @@ function acctRerender(): void {
 /* ---------- waiting for the confirmation email ----------
    On an iPhone the link in the email opens the browser, never the
    home-screen app, so the app cannot be told the account was confirmed.
-   Instead, while its "Check your email" sheet is open, it tries to sign in
+   Instead, while its "Check Your Email" sheet is open, it tries to sign in
    with the email and password just typed: when the app comes back to the
-   front, when "I have confirmed" is tapped, and every 20 seconds while it is
+   front, when "I Have Confirmed" is tapped, and every 20 seconds while it is
    on screen (every minute after 5 minutes; Supabase allows about 30 sign-in
    attempts per 5 minutes). The password is held in memory only, and is
    forgotten once signed in, when the sheet closes, or after 30 minutes.
@@ -264,7 +264,7 @@ export async function acctInit(): Promise<void> {
     openModal({
       kind: 'account',
       mode: 'sent',
-      title: 'Link did not work',
+      title: 'Link Did Not Work',
       msg: /expired|invalid/i.test(L.error) ? 'That link has expired or was already used. Ask for a new one.' : L.error
     });
   } else if (L && L.type === 'recovery') {
@@ -290,11 +290,11 @@ export async function acctInit(): Promise<void> {
       openModal({
         kind: 'account',
         mode: 'sent',
-        title: 'Email confirmed',
+        title: 'Email Confirmed',
         msg: 'Signed in. Your log is saved to your account.'
       });
       cloudInit();
-    } else openModal({ kind: 'account', mode: 'where', title: 'Email confirmed' });
+    } else openModal({ kind: 'account', mode: 'where', title: 'Email Confirmed' });
   }
   acctRerender();
 }
@@ -520,7 +520,7 @@ async function acctSubmit(): Promise<void> {
       await limited(A.resetPassword(email, tk));
       done({
         mode: 'sent',
-        title: 'Check your email',
+        title: 'Check Your Email',
         msg: `If there is an account for ${email}, a reset link is on its way. It opens in your browser: set the new password there, then sign in here.`
       });
     } else if (m.mode === 'newpw') {
@@ -536,12 +536,12 @@ async function acctSubmit(): Promise<void> {
         acct.user = null;
         done({
           mode: 'sent',
-          title: 'Password changed',
+          title: 'Password Changed',
           msg: `Open ${APP_NAME} from your home screen and sign in with the new password. If you use ${APP_NAME} in this browser instead, sign in here.`
         });
       } else {
         done(null);
-        toast('Password changed');
+        toast('Password Changed');
       }
     }
   } catch (e) {
@@ -655,8 +655,8 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.modal = {
       kind: 'account',
       mode: 'sent',
-      title: 'Switch back to the app',
-      msg: `Open ${APP_NAME} from your home screen. If it still shows Check your email, it signs in by itself; otherwise sign in there.`
+      title: 'Switch Back to the App',
+      msg: `Open ${APP_NAME} from your home screen. If it still shows **Check Your Email**, it signs in by itself; otherwise sign in there.`
     };
     renderModal();
     acctRerender();
@@ -673,7 +673,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     confirmBox(
       'Delete your account?',
       'Your account and the copy of your log saved in it are deleted for good.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.',
-      'Delete account',
+      'Delete Account',
       async () => {
         toast('Deleting your account');
         try {
@@ -723,7 +723,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       /* Nothing is removed until everything has reached the account, by the one test of that (hasUnsent): the log's
          state, its documents and the photo. The log's state alone would let a photo the account had refused go with it. */
       if (remove && (!cloud.on || hasUnsent())) {
-        confirmBox('Not in your account yet', NOT_IN, 'Keep on this phone and sign out', () => out(false));
+        confirmBox('Not in Your Account Yet', NOT_IN, 'Keep on This Phone and Sign Out', () => out(false));
         return;
       }
       // Read while the account is still this phone's (signing out ends it): a photo change it has not taken, kept with "Keep on this phone".
@@ -767,16 +767,16 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     };
     // With changes not yet in the account, say so first rather than "saved in your account".
     if (navigator.onLine === false && hasUnsent()) {
-      confirmBox('Not in your account yet', NOT_IN, 'Keep on this phone and sign out', () => out(false));
+      confirmBox('Not in Your Account Yet', NOT_IN, 'Keep on This Phone and Sign Out', () => out(false));
       return;
     }
     confirmBox(
       'Sign out?',
       'Your log is saved in your account. Sign in on any phone to pick it up again.',
-      'Sign out',
+      'Sign Out',
       () => out(true),
       false,
-      { label: 'Sign out, keep a copy on this phone', fn: () => out(false), quiet: true }
+      { label: 'Sign Out, Keep a Copy on This Phone', fn: () => out(false), quiet: true }
     );
   }
 };

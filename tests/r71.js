@@ -105,7 +105,7 @@ async function session(o = {}) {
         const ln = rows.length ? rows[0].querySelector('.mvline') : null, lr = ln ? ln.getBoundingClientRect() : null;
         return { n: rows.length, allIn: rows.every(x => x.parentElement === card), cardBg: cs ? cs.backgroundColor : null, page, radius: cs ? parseFloat(cs.borderTopLeftRadius) : 0, h: rows.map(x => Math.round(x.getBoundingClientRect().height)), line: lr ? [Math.round(lr.width), Math.round(lr.height)] : null, stroke: ln ? parseFloat(getComputedStyle(ln.querySelector('polyline')).strokeWidth) : 0, setW: rows.length ? +getComputedStyle(rows[0].querySelector('.mvset')).fontWeight : 0 };
       }, theme);
-      ok(r.n > 0 && r.allIn && r.cardBg && r.cardBg !== 'rgba(0, 0, 0, 0)' && r.cardBg !== r.page && r.radius >= 16, `3. 364 b-5 (${theme}): Lifts moving's rows sit in a card of their own`, r);
+      ok(r.n > 0 && r.allIn && r.cardBg && r.cardBg !== 'rgba(0, 0, 0, 0)' && r.cardBg !== r.page && r.radius >= 16, `3. 364 b-5 (${theme}): Lifts Moving's rows sit in a card of their own`, r);
       ok(r.h.every(x => x >= 54) && JSON.stringify(r.line) === '[80,24]' && r.stroke === 2.5 && r.setW >= 700, `3. (${theme}) each row 54 px, its line 80 by 24 drawn at 2.5 px, its set in bold`, r);
       await T.browser.close();
     }
