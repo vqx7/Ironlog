@@ -64,11 +64,14 @@ async function lifter(o = {}) {
   // (WebKit gave the reloaded page none, so it opened on the first day: GitHub's WebKit run of 2.59, NEW-143).
   const T0 = JSON.stringify((o.day || DAY) + 'T10:00:00');
   const MOVABLE = `(()=>{const R=Date;let off=new R(${T0}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`;
-  const P = await open(FILE, { browser: o.browser, w: o.w || 390, h: 844, clock: o.movable ? undefined : (o.day || DAY) + 'T10:00:00', setup: async ctx => { if (o.movable) await ctx.addInitScript(MOVABLE); await ctx.addInitScript(TOAST_LOG); } });
+  const P = await open(FILE, { browser: o.browser, w: o.w || 390, h: 844, rir: o.newInstall ? 'shipped' : 'on', clock: o.movable ? undefined : (o.day || DAY) + 'T10:00:00', setup: async ctx => { if (o.movable) await ctx.addInitScript(MOVABLE); await ctx.addInitScript(TOAST_LOG); } });
   P.ev = (f, a) => P.page.evaluate(f, a);
   await P.ev(([items, o, LB]) => {
     const L = window.__ironlog; const S = L.state;
     S.settings.onboarded = true; S.settings.unit = 'lb'; S.settings.lastExport = '2026-11-11';
+    // The lifter of these checks rates his sets (RIR on), as every phone did before a new install began with it off (L-53,
+    // V 2026-12-03); o.newInstall keeps a new install's settings as shipped.
+    if (!o.newInstall) S.settings.rirMode = 'on';
     Object.assign(S.settings, o.settings || {});
     const its = (list, p) => list.map(([exId, sets, repMin, repMax, rest], k) => ({ uid: p + k, exId, sets, repMin, repMax, rir: 2, rest, ss: null }));
     // o.more: further days of the routine, as [name, items].
@@ -84,7 +87,7 @@ async function lifter(o = {}) {
     L.state = L.normalize(S);
     localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
     L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
-  }, [items, { settings: o.settings, fresh: !!o.fresh, seed: o.seed ? String(o.seed) : '', more: o.more || [] }, LB]);
+  }, [items, { settings: o.settings, fresh: !!o.fresh, newInstall: !!o.newInstall, seed: o.seed ? String(o.seed) : '', more: o.more || [] }, LB]);
   await wait(100);
   P.rows = b => P.ev(ROWS, b);
   P.toast = () => P.ev(TOAST);
@@ -3371,6 +3374,58 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }));
     ok52(tags.length === 3 && /^Chest · 3×6-10 @3\+ RIR Injury: Chest$/.test(tags[0].text) && tags[0].lines <= 2 && /^A1 Side delts · 2×10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear delts · 3×12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => t.pill && !/·\s*(Injury|New machine)/.test(t.text)) && tags.slice(1).every(t => t.lines === 1),
       'a bench with a flagged chest ends its line with the pill "Injury: Chest", whole, no dot before it; a superset\'s lines start with A1 and A2 and fit on one line at 393 px', tags);
+    await Q.close();
+  }
+
+  /* ---------- L-53: a new install starts with reps in reserve off and auto-mark on (V, 2026-12-03: "No wonder new users
+     with less gym knowledge are overwhelmed if rir is being forced onto them"). With it off the workout asks for and shows
+     no RIR; its ? says every working set counts as hard and links to the setting; the first workout's recap says once,
+     on this phone, that it can be turned on, with Turn on and Undo; a lifter with it on is never told ---------- */
+  if (run('L-53')) {
+    const ok53 = okAs('L-53');
+    const N = await open(FILE, { w: 390, h: 844, realStarter: true, clock: DAY + 'T10:00:00' });
+    const shipped = await N.page.evaluate(() => { const s = window.__ironlog.state.settings; return { rirMode: s.rirMode, autoDone: s.autoDone }; });
+    ok53(shipped.rirMode === 'off' && shipped.autoDone === true, 'a new install starts with reps in reserve off and auto-mark on', shipped);
+    await N.browser.close();
+    const P = await lifter({ newInstall: true, settings: { autoDone: false } });
+    await start(P);
+    const shown = await P.ev(() => ({
+      heads: [...document.querySelectorAll('#view .sg.head')].map(h => h.classList.contains('norir')),
+      fields: document.querySelectorAll('#view [data-f="rir"], #view .rirstrip').length,
+      lines: [...document.querySelectorAll('#view section.block .bh-sub p.small')].map(p => p.textContent.replace(/\s+/g, ' ').trim())
+    }));
+    ok53(shown.heads.length === 2 && shown.heads.every(Boolean) && shown.fields === 0 && shown.lines.every(l => !/RIR|RPE/.test(l)), 'the workout has no RIR column, no RIR box and no "@2 RIR" under a name', shown);
+    await P.tap('#view .ph [data-act="help"]', 200);
+    const help = await P.ev(() => { const h = document.getElementById('help-log'); return h && !h.hidden ? { text: h.textContent.replace(/\s+/g, ' ').trim(), link: !!h.querySelector('[data-act="goEffort"]') } : null; });
+    ok53(help && /^Every working set counts as hard\./.test(help.text) && /To rate how many reps each set had left: Turn on reps in reserve$/.test(help.text) && help.link, 'its ? says every working set counts as hard, and ends with a link to turn reps in reserve on', help);
+    await P.tap('#view [data-act="goEffort"]', 300);
+    const set = await P.ev(() => { const L = window.__ironlog, d = document.querySelector('#view > [data-mkey="rir"]'); const r = d && d.getBoundingClientRect(); return { tab: L.ui.tab, open: !!(d && d.open), top: r ? Math.round(r.top) : null, h: innerHeight, select: !!(d && d.querySelector('select[data-bind="rirMode"]')) }; });
+    ok53(set.tab === 'settings' && set.open && set.select && set.top >= 0 && set.top < set.h / 2, 'the link opens Settings at Effort (RIR), open and in view, its Reps in reserve choice there', set);
+    await P.tap('#tabs [data-tab="today"]', 250);
+    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await P.tap(tick(b, k), 150);
+    await P.tap('#view [data-act="finish"]', 400);
+    const rec = await P.ev(() => { const m = window.__ironlog.ui.modal, t = document.getElementById('rirTip'); return { kind: m && m.kind, tip: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, btn: !!document.querySelector('#modal [data-act="rirTurnOn"]') }; });
+    ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in reserve.' && rec.btn, 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
+    await P.tap('#modal [data-act="rirTurnOn"]', 300);
+    const on = await P.ev(() => { const t = document.getElementById('toast'); return { mode: window.__ironlog.state.settings.rirMode, toast: t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : '', undo: !!(t && t.querySelector('[data-act="undo"]')), tip: !!document.getElementById('rirTip'), open: !!window.__ironlog.ui.modal }; });
+    ok53(on.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(on.toast) && on.undo && !on.tip && on.open, 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
+    await P.tap('#toast [data-act="undo"]', 300);
+    ok53((await P.ev(() => window.__ironlog.state.settings.rirMode)) === 'off', 'Undo puts it off again', await P.ev(() => window.__ironlog.state.settings.rirMode));
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    // The next workout's recap, RIR still off: said once on this phone, so not again.
+    await start(P);
+    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await P.tap(tick(b, k), 150);
+    await P.tap('#view [data-act="finish"]', 400);
+    const again = await P.ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, tip: !!document.getElementById('rirTip'), mode: window.__ironlog.state.settings.rirMode }));
+    ok53(again.kind === 'recap' && !again.tip && again.mode === 'off', 'the next recap says nothing of it: once on this phone', again);
+    await P.close();
+    // A lifter who rates his sets is never told.
+    const Q = await lifter({ settings: { autoDone: false } });
+    await start(Q);
+    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await Q.tap(tick(b, k), 150);
+    await Q.tap('#view [data-act="finish"]', 400);
+    const rated = await Q.ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, tip: !!document.getElementById('rirTip'), seen: localStorage.getItem(window.__ironlog.KEY + '.rirTip') }));
+    ok53(rated.kind === 'recap' && !rated.tip && rated.seen === null, 'with reps in reserve on the recap has no such line, and nothing is marked as said', rated);
     await Q.close();
   }
 

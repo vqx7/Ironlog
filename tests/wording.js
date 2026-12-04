@@ -18,6 +18,12 @@
 //   5  The names of buttons and screens inside the app's words are bold (W-2, V 2026-11-25: bold): a message, a tip, a
 //      question or a help line that names one carries it marked; a message, a question in paragraphs and a tip draw the
 //      marks as bold; no screen or attribute shows them as stars.
+//   6  With reps in reserve off, as a new install starts (V, 2026-12-03, NEW-275), nothing a lifter reads names it: no
+//      "RIR", "reps in reserve" or "RPE" on a screen, a sheet, a tip, a help line, a label or a note the app writes,
+//      and effort is said as reps to spare. Only what turns it on names it (Settings' Effort (RIR), the workout's ?
+//      link, the first recap's line), and the Guide, read on purpose. Everything drawn is read here, shown or folded,
+//      on a new install, a lifter with a log, and the days whose lines speak of effort: a lighter day, a deload week, an
+//      injury, a lift back after a break and a low check-in (NEW-276).
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -208,6 +214,90 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       }
       ok(!plain.length, '5. every screen or button name in a message, question, tip or help line is marked bold', [...new Set(plain)]);
     }
+  }
+  if (run(6)) {
+    const RX = /\bRIR\b|in reserve|\bRPE\b/i;
+    const hits = [];
+    // Everything drawn in the open sheet, else the page: text shown or folded (a help line behind ?, a closed fold),
+    // and each element's tip, label, placeholder and title. What turns reps in reserve on is left out.
+    const said = async (P, where) => {
+      const found = await P.page.evaluate(rx => {
+        const re = new RegExp(rx, 'i'), out = [];
+        // The setting itself, under its name wherever sections are listed (Layout's chips).
+        const turnsOn = el => !!el.closest('[data-mkey="rir"], #rirTip, [data-act="goEffort"], [data-act="rirTurnOn"]') || el.textContent.trim() === 'Effort (RIR)';
+        const m = document.getElementById('modal');
+        const root = m && !m.hidden && m.childElementCount ? m : document.getElementById('view');
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(n.textContent) && !turnsOn(n.parentElement)) out.push(n.parentElement.closest('p,li,label,h3,h4,div,span,button,td,option') .textContent.replace(/\s+/g, ' ').trim().slice(0, 170));
+        for (const el of root.querySelectorAll('[data-tip],[aria-label],[placeholder],[title]'))
+          for (const a of ['data-tip', 'aria-label', 'placeholder', 'title']) { const v = el.getAttribute(a); if (v && re.test(v) && !turnsOn(el)) out.push(`[${a}] ${v.slice(0, 170)}`); }
+        // A note the app wrote into the workout (a lighter day's or a deload's).
+        const d = window.__ironlog.state.draft;
+        if (d && d.notes && re.test(d.notes)) out.push(`[the workout's note] ${d.notes}`);
+        return [...new Set(out)];
+      }, RX.source);
+      for (const f of found) hits.push(`${where}: ${f}`);
+    };
+    const ev = (P, f, a) => P.page.evaluate(f, a);
+    const tabs = async (P, tag) => {
+      for (const tab of ['today', 'program', 'dash', 'history', 'settings']) {
+        await ev(P, t => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = t; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }, tab);
+        await wait(250);
+        await said(P, `${tag} ${tab}`);
+      }
+    };
+    const sheet = async (P, where, open, arg) => { await ev(P, open, arg); await wait(250); await said(P, where); await ev(P, () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100); };
+    const workout = async (P, tag, ds) => {
+      await ev(P, ds => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: '0', ...ds } }); }, ds);
+      await wait(400);
+      await said(P, `${tag} workout`);
+      await sheet(P, `${tag} exercise menu`, () => window.__ironlog.ACT.bMenu({ dataset: { b: '0' } }));
+      await sheet(P, `${tag} type sets`, () => window.__ironlog.ACT.bQuick({ dataset: { b: '0' } }));
+      await sheet(P, `${tag} Workout sheet`, () => window.__ironlog.openModal({ kind: 'wkmenu' }));
+    };
+    // A new install, as shipped: the first pages, the routine picker and the first Today.
+    const N = await phone(() => {});
+    await wait(800);
+    ok(await ev(N, () => window.__ironlog.state.settings.rirMode) === 'off', '6. a new install starts with reps in reserve off');
+    await said(N, 'first page');
+    await N.page.click('[data-act="obAcctLater"]').catch(() => {}); await wait(300);
+    await said(N, 'Set up');
+    await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(400);
+    await said(N, 'Pick a routine');
+    await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
+    await tabs(N, 'new install');
+    await N.browser.close();
+    // A lifter with a log who keeps it off: every tab, the sheets, a workout, a low check-in and its recap.
+    const P = await phone(demo);
+    await ev(P, () => { const L = window.__ironlog; L.state.settings.rirMode = 'off'; L.saveNow(); L.invalidate(); L.render(); });
+    await tabs(P, 'with a log');
+    for (const [name, m] of [['an exercise\'s history', { kind: 'exhist', exId: 'bench' }], ['a lift goal', { kind: 'goal', exId: 'bench' }], ['flag an injury', { kind: 'injury' }], ['pick for me', { kind: 'pickToday' }], ['the templates', { kind: 'templates', from: 'plan' }]])
+      await sheet(P, name, m => window.__ironlog.openModal(m), m);
+    await ev(P, () => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); const b = document.querySelector('#view [data-act="toggleItem"]'); if (b) b.click(); });
+    await wait(250);
+    await said(P, 'a plan item opened');
+    await workout(P, 'a', {});
+    await ev(P, () => { const L = window.__ironlog; L.state.draft.chk = { sleep: 1 }; L.render(); }); await wait(200);
+    await said(P, 'a low check-in');
+    await sheet(P, 'the check-in', () => window.__ironlog.openModal({ kind: 'checkin' }));
+    await ev(P, () => { const L = window.__ironlog; L.state.draft.ex.forEach(b => b.sets.forEach(s => { if (s.w === '' || s.w == null) s.w = 50; s.r = 8; s.done = true; })); L.saveNow(); L.render(); }); await wait(200);
+    await P.page.click('#view .fin-row [data-act="finish"]').catch(() => {}); await wait(500);
+    await said(P, 'Finish');
+    // The days whose lines speak of effort.
+    await workout(P, 'a lighter day', { light: '1' });
+    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); L.invalidate(); L.render(); });
+    await tabs(P, 'a deload week');
+    await workout(P, 'a deload', {});
+    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = null; L.state.injuries = [{ id: 'inj1', m: 'chest', note: '', date: L.today() }]; L.saveNow(); L.invalidate(); L.render(); });
+    await tabs(P, 'an injury');
+    await workout(P, 'an injury', {});
+    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.injuries = []; const back = 50 * 86400000; for (const s of L.state.sessions) s.date = new Date(Date.parse(s.date + 'T12:00:00') - back).toISOString().slice(0, 10); L.state = L.normalize(L.state); L.saveNow(); L.invalidate(); L.render(); });
+    await tabs(P, 'back after a break');
+    await workout(P, 'back after a break', {});
+    await P.browser.close();
+    // Each on its own line, since the failure's own line is cut short.
+    for (const h of hits) console.log('     ', h);
+    ok(!hits.length, '6. with reps in reserve off, nothing a lifter reads names it, outside what turns it on and the Guide', hits);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

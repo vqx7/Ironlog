@@ -35,6 +35,13 @@ for(const [file,label] of [['baselines/r129.html','r129'],['baselines/r128.html'
   const oldSets=old.sessions.reduce((a,x)=>a+x.ex.reduce((b,e)=>b+e.sets.length,0),0);
   ok(r.v===5&&r.n===old.sessions.length&&r.sets===oldSets,`${label}: every session and set kept`,[r.n,r.sets,oldSets]);
   ok(r.cx&&r.pri.join()==='chest,biceps'&&r.h===178&&r.band.join()==='12,22'&&r.inj===1,`${label}: custom exercise, settings, bands, injuries kept`,r);
+  // A phone already in use keeps its RIR setting as saved (on for every build's new install before 2.81), a new install
+  // alone starting with it off (V, 2026-12-03; session L-53); a save with none reads on, as the app behaved then.
+  const rir=await N.page.evaluate(()=>window.__ironlog.state.settings.rirMode);
+  ok(rir===(old.settings.rirMode||'on'),`${label}: the RIR setting kept as saved (${old.settings.rirMode||'none, read as on'})`,[rir,old.settings.rirMode]);
+  if(label==='r129'){const bare=JSON.parse(raw);delete bare.settings.rirMode;const B=await open('index.html',{browser,state:bare,clock:'2026-09-26T10:00:00'});
+    const b=await B.page.evaluate(()=>window.__ironlog.state.settings.rirMode);await B.ctx.close();
+    ok(b==='on',`${label}'s save with no RIR setting reads it on`,b);}
   ok(old.priors.length>0&&r.priors===0,`${label}: saved former bests (retired Comeback) are dropped on load`,[old.priors.length,r.priors]);
   ok(!r.crash,`${label}: renders`);
   for(const t of ['today','program','dash','history','settings']){const c=await N.page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();document.querySelectorAll('details').forEach(d=>d.open=true);return document.body.innerText.includes('Something broke');},t);if(c)ok(false,`${label}: ${t} crashed`);}

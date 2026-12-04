@@ -15,7 +15,7 @@ import type { Rec } from './records';
 import { loadNote } from './loads';
 import { prName, prOverall } from './prs';
 import { stripDemo } from './chunks';
-import { demoRestore, device } from './storage';
+import { demoRestore, device, prefGet, prefSet, RIRTIP_KEY } from './storage';
 import {
   activeRoutine,
   bwLoad,
@@ -661,6 +661,10 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
   if (!device.ok) lines.unshift('Export a backup from the menu.');
+  /* A lifter who starts with RIR off (a new install's default, V 2026-12-03) is told once, on the first workout he
+     finishes, that he can rate his sets: after a workout, not during one, and in the recap, where it applies. */
+  const rirTip = state.settings.rirMode === 'off' && !prefGet(RIRTIP_KEY);
+  if (rirTip) prefSet(RIRTIP_KEY, '1');
   openModal({
     kind: 'recap',
     title: device.ok ? 'Session saved' : 'Not saved on this phone',
@@ -672,6 +676,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
         ? 'Your first session: these are your starting numbers.'
         : 'No PRs this time.',
     upd,
+    rirTip,
     sid: sess.id
   });
 }

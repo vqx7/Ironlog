@@ -13,7 +13,7 @@ import {} from './display';
 import { estMin, min5 } from './format';
 import { WEEK_DAYS, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
-import { ui } from './store';
+import { state, ui } from './store';
 import { profFields } from './settings';
 import { closeX } from './sheetsmisc';
 import type { RecapSheet } from './modals';
@@ -58,6 +58,7 @@ export function recapSheet(m: RecapSheet): TemplateResult {
   const u = m.upd;
   const prs = m.prs || [];
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>${prs.length ? html`<div class="prblk" id="recapPR"><h4>${prs.length === 1 ? 'New PR' : `${prs.length} new PRs`}</h4><ul>${prs.map(p => html`<li><b>${p.name}</b>: ${p.what}${p.was ? html` <span class="was">(${p.was})</span>` : ''}</li>`)}</ul></div>` : ''}<ul class="recap">${m.lines.map(l => html`<li>${l}</li>`)}</ul>${m.note ? html`<p class="small muted">${m.note}</p>` : ''}
+    ${m.rirTip && state.settings.rirMode === 'off' ? html`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in reserve</b>.</div><button class="btn fullw" data-act="rirTurnOn">Turn on</button>` : ''}
     ${u ? html`<div class="hint"><b>Update ${u.dayName} in your routine?</b><br>${u.text}. Next time this day starts with the change.</div><button class="btn fullw" data-act="applyUpd">Update ${u.dayName}</button>` : ''}
     <button class="btn primary fullw u-mt10" data-act="mClose">${u ? 'Not now' : 'Done'}</button></div>`;
 }

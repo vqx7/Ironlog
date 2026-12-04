@@ -256,7 +256,7 @@ function strongCsv() {
 
   // ---- Small things, routines, the targets note, videos, cardio distance.
   {
-    const P = await open('index.html', { touch: true, clock: '2026-10-04T10:00:00', realStarter: true });
+    const P = await open('index.html', { touch: true, clock: '2026-10-04T10:00:00', realStarter: true, rir: 'on' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     const rt = await ev(() => { const L = window.__ironlog; const T = L.TEMPLATES.filter(t => !t.hidden); const f3 = L.routineFromTemplate('full3');
       const lib = ['sumoDl', 'pauseSquat', 'pauseBench', 'floorPress', 'powerClean', 'kbSwing'].filter(id => L.state.exercises.some(e => e.id === id));

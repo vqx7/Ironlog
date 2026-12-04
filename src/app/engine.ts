@@ -37,7 +37,7 @@ import {
   FATIGUE_RIR
 } from './formulas';
 import { KIN_UNI, injLabel, isCompound, loadMode, noE1, onMachines, patternOf, rackKind } from './library';
-import { LIGHT_RIR, awayWords, effAt, effLeast, effScale, fmtDateFrom, rangeWords, repSpan } from './format';
+import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
 import { overSets } from './session';
 import {
   BIG_STEP_REPS,
@@ -233,7 +233,7 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       ...base,
       w: lw,
       lastR: Array<number>(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${opts.deload ? 'deload' : 'Lighter day'}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScale(M.s.settings.rirScale), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
+      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${opts.deload ? 'deload' : 'Lighter day'}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
     };
   }
   if (!base.last || base.w == null) return base;
@@ -276,7 +276,7 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       {
         ...base,
         w: lw,
-        text: `${base.last} Injury flagged (${injLabel(base.inj)}): stay at or below ${lbl(lw)}, keep ${effLeast(effScale(M.s.settings.rirScale), LIGHT_RIR)}, stop on pain.`,
+        text: `${base.last} Injury flagged (${injLabel(base.inj)}): stay at or below ${lbl(lw)}, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, stop on pain.`,
         lastR: lw < base.w - EPS ? Array<number>(n).fill(+plan.repMin) : base.lastR,
         ...(back ? { back: Math.round(off / WEEK_DAYS) } : {})
       },
@@ -293,7 +293,7 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
         prev: base.prev,
         prevOff: base.prevOff,
         w,
-        text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${BACK_RIR} or more reps in reserve. Next time picks up from here.`,
+        text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), BACK_RIR)}. Next time picks up from here.`,
         lastR: Array<number>(n).fill(+plan.repMin),
         basis: base.basis,
         last: base.last,
@@ -313,7 +313,7 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       prev: base.prev,
       prevOff: base.prevOff,
       w,
-      text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScale(M.s.settings.rirScale), LIGHT_RIR)}. Half the usual sets, nothing to beat.`,
+      text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`,
       lastR: Array<number>(n).fill(+plan.repMin),
       basis: base.basis,
       last: base.last,
@@ -506,7 +506,7 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
       prev: L0.prev,
       prevOff: L0.prevOff,
       w: top,
-      text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(top)}, keep ${effLeast(effScale(M.s.settings.rirScale), LIGHT_RIR)}, stop on pain.`,
+      text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(top)}, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, stop on pain.`,
       lastR,
       basis,
       last: lastS,
@@ -702,7 +702,7 @@ function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: stri
   if (injM)
     return {
       w: w0,
-      text: `Injury flagged (${injLabel(injM)}). Start light, keep ${effLeast(effScale(M.s.settings.rirScale), LIGHT_RIR)}, and stop on pain.`,
+      text: `Injury flagged (${injLabel(injM)}). Start light, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, and stop on pain.`,
       lastR: [],
       last: '',
       target: '',
@@ -814,7 +814,7 @@ function sgEasyIn(M: Model, C: SuggestCtx): Suggestion | null {
            Each has an RIR: the test above holds every one to a number. */
         const rr = r1(planPts.reduce((a, p) => a + p.rir!, 0) / planPts.length);
         // In the lifter's effort scale (RPE lifters are not told RIR).
-        const sc = effScale(M.s.settings.rirScale);
+        const sc = effScaleOf(M.s.settings);
         return {
           top,
           w: nw,
@@ -1425,6 +1425,6 @@ function suggestTimedIn(
 export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift): string {
   M = liftModelIn(M, ex);
   // In the lifter's effort scale.
-  const sc = effScale(M.s.settings.rirScale);
+  const sc = effScaleOf(M.s.settings);
   return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps. Adding load today is reasonable.`;
 }

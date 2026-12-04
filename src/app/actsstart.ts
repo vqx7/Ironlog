@@ -11,7 +11,7 @@ import { dayWorkout, fixSupersets, sessDayIdx } from './routines';
 import { lighterSets } from './formulas';
 import { sessCmp, isWork } from './records';
 import type { DraftBlock, Plan } from './types';
-import { DELOAD_NOTE, LIGHTER_NOTE, editFp, freeDraft, newRow } from './session';
+import { deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import type { DraftLike } from './session';
 import { estMin, min5 } from './format';
 import { activeRoutine, eqPlan, exName, isDeloadWeek, planFor } from './live';
@@ -29,6 +29,7 @@ import { draftEntered, keepLiftMachine, newBlock, rowBlank, shortPlan, takeBackM
 import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
+import { rirScale } from './effort';
 
 /** The most sets a lift done again in a deload records as its full count. */
 const MAX_FULL = 30;
@@ -128,7 +129,10 @@ function startFree(): void {
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
   const dl = isDeloadWeek();
   ui.tab = 'today';
-  begin({ ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? DELOAD_NOTE : '' }, true);
+  begin(
+    { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
+    true
+  );
   openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' });
 }
 
@@ -160,7 +164,7 @@ function startSession(t: Tap): void {
       deload,
       light,
       cardio: [],
-      notes: light ? LIGHTER_NOTE : deload ? DELOAD_NOTE : '',
+      notes: light ? lighterNote(rirScale()) : deload ? deloadNote(rirScale()) : '',
       editingId: null,
       ex: []
     },
@@ -418,7 +422,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               deload,
               light: false,
               cardio: [],
-              notes: deload ? DELOAD_NOTE : '',
+              notes: deload ? deloadNote(rirScale()) : '',
               editingId: null,
               ex: []
             }
@@ -550,7 +554,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         // What this gym has, for Pick for me and Swap in this session; all of it on limits nothing.
         ...(eq.size < EQUIP.length ? { equip: EQUIP.map(([k]) => k).filter(k => eq.has(k)) } : {}),
         cardio: [],
-        notes: [deload ? DELOAD_NOTE : '', note].filter(Boolean).join(' '),
+        notes: [deload ? deloadNote(rirScale()) : '', note].filter(Boolean).join(' '),
         editingId: null,
         ex: []
       },

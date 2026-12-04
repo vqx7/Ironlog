@@ -31,7 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const FILE = process.argv[2] || 'index.html';
 
 (async () => {
-  const P = await open(FILE, { clock: '2026-10-15T10:00:00', realStarter: true });
+  const P = await open(FILE, { clock: '2026-10-15T10:00:00', realStarter: true, rir: 'on' });
   const { page } = P; const ev = (f, a) => page.evaluate(f, a);
   await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); });
   const LB = 0.45359237;

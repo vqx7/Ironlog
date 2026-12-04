@@ -659,7 +659,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
       return;
     }
-    m.err = `Could not read that. Try the pattern 225x5, 5, 4 ${rirScale() === 'rpe' ? 'rpe 9' : 'rir 1'}.`;
+    m.err = `Could not read that. Try the pattern 225x5, 5, 4${rirScale() === 'spare' ? '' : rirScale() === 'rpe' ? ' rpe 9' : ' rir 1'}.`;
     renderModal();
   },
   bNote(t) {

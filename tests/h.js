@@ -66,6 +66,13 @@ async function open(file, opts = {}) {
   await page.goto('file://' + path.resolve(file));
   await page.waitForFunction(() => window.__libs && window.__libs.chart && window.__libs.sortable);
   await page.evaluate(() => document.fonts.ready);
+  /* Most suites were written with reps in reserve on, as every install began before 2.81 (NEW-275) and every phone
+     already in use keeps it; they keep it, on the page as it opens with no log seeded (a log seeded says its own, and
+     one with no setting reads it on). opts.realStarter runs a new install as shipped, with it off. opts.rir says it
+     outright: 'on' for a suite on the shipped starter routine that rates effort, 'shipped' for a new install's own
+     settings on the routine the suites keep. Set, not saved: the first change saves it with the rest. */
+  const rirOn = opts.rir ? opts.rir === 'on' : !opts.realStarter;
+  if (!opts.state && rirOn) await page.evaluate(() => { const L = window.__ironlog; if (L && L.state.settings.rirMode === 'off') { L.state.settings.rirMode = 'on'; L.render(); } });
   return { browser, ctx, page, errors };
 }
 /* A second tab of the same page in the same browser profile as P (open's

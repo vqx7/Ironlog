@@ -435,6 +435,29 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const el = document.querySelector('#view > [data-mkey="layout"]');
     if (el) el.scrollIntoView({ block: 'start' });
   },
+  /* Settings' Effort (RIR) opened, from the workout's ? while reps in reserve is off. */
+  goEffort() {
+    if (ui.modal) closeModal();
+    ui.tab = 'settings';
+    ui.folds['settings:rir'] = true;
+    pageTo(0);
+    render();
+    const el = document.querySelector('#view > [data-mkey="rir"]');
+    if (el) el.scrollIntoView({ block: 'start' });
+  },
+  /* The recap's one-time line: reps in reserve on, as logged, in one tap, with Undo (Settings' Effort (RIR) has the
+     other ways to use it). */
+  rirTurnOn() {
+    if (state.settings.rirMode !== 'off') return;
+    act(
+      () => {
+        state.settings.rirMode = 'on';
+      },
+      { undo: true }
+    );
+    renderModal();
+    toast('Reps in reserve on: rate a set in its **RIR** box', true);
+  },
   goBackup() {
     if (ui.modal) closeModal();
     ui.tab = 'settings';

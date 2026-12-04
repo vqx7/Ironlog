@@ -158,6 +158,7 @@ import type { Block } from './weeks';
 import { rangeKey, weekWindow } from './graphs';
 import { rerenderKeepScroll } from './page';
 import { RIR_USUAL_MIN, CAL_WEEKS } from './setread';
+import { rirOff } from './effort';
 
 /** The smallest change the percentages show (one decimal): a likely range narrower than it is not said. */
 const PCT_SHOWN = 0.1;
@@ -309,7 +310,12 @@ export function exHeadline(exId: string): Part {
         ? `About ${sg(st.slope)} a week (likely ${sg(st.pLo)} to ${sg(st.pHi)}), from ${ns}.`
         : `About ${sg(st.slope)} a week, from ${ns}.`
     );
-  if (!st.useAdj) more.push('Read from loads and reps; RIR is left out of the trend until it is rated on most sets.');
+  if (!st.useAdj)
+    more.push(
+      rirOff()
+        ? 'Read from loads and reps.'
+        : 'Read from loads and reps; RIR is left out of the trend until it is rated on most sets.'
+    );
   /* The change compares the ends; the rate fits every session. When they point
      different ways the reason sits behind the i, not as a line on screen (V: the old note "Change and trend disagree" was confusing on its own). */
   if (
@@ -573,7 +579,7 @@ function regionBody(): TemplateResult {
 /* Volume section, "Weekly trend" mode: one muscle over time against its band. */
 function trendBody(): TemplateResult {
   const f = firstDate(state.sessions);
-  return html`<div class="card"><p class="small muted u-m0-0-4">Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard.</p><select data-bind="dashMuscle">${MUSCLES.map(
+  return html`<div class="card"><p class="small muted u-m0-0-4">${rirOff() ? 'Hard sets a week: every working set.' : 'Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard.'}</p><select data-bind="dashMuscle">${MUSCLES.map(
     ([k, l]) => html`<option value=${k} .selected=${live(ui.dashMuscle === k)}>${l}</option>`
   )}</select>${muscleHeadline(ui.dashMuscle)}${f ? html`${rangeChips('muscle', weeksSpan(f), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : html`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
 }
@@ -824,15 +830,18 @@ const k0 = (ws: string): string => (ws === weekStart(today()) ? 'This wk' : fmtD
 
 /* ---------- Stats ---------- */
 
-const VOL_HELP =
-  `Hard sets per muscle. Direct work counts 1, secondary counts ${HELPER_CREDIT}. A set counts as hard when you logged RIR ${HARD_RIR} or less. A blank RIR is read as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in the last ${CAL_WEEKS} weeks, and until then counts as hard, because most working sets are. Blank sets are shaded lighter so you can see how much of the bar is measured and how much is assumed. Amber is under your weekly target, green is inside it, blue is over. In This week, pale green is short of the minimum while the week is still going. Below and above are judged at the one decimal shown. By region measures each region against its minimum, so ${PERCENT}% is on target; it averages your last ${REGION_WK_DEFAULT} full weeks unless you pick ${REGION_WKS.map(
+/** Stats' volume help, its hard sets as reps in reserve is set. */
+const volHelp = (): string =>
+  `Hard sets per muscle. Direct work counts 1, secondary counts ${HELPER_CREDIT}. ${rirOff() ? 'Every working set counts as hard. ' : `A set counts as hard when you logged RIR ${HARD_RIR} or less. A blank RIR is read as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in the last ${CAL_WEEKS} weeks, and until then counts as hard, because most working sets are. Blank sets are shaded lighter so you can see how much of the bar is measured and how much is assumed. `}Amber is under your weekly target, green is inside it, blue is over. In This week, pale green is short of the minimum while the week is still going. Below and above are judged at the one decimal shown. By region measures each region against its minimum, so ${PERCENT}% is on target; it averages your last ${REGION_WK_DEFAULT} full weeks unless you pick ${REGION_WKS.map(
     ([n]) => n
   )
     .filter(n => n !== REGION_WK_DEFAULT)
     .join(' or ')} above the chart (the radar only: flags and the coach always use ${AVG_WEEKS}). ` +
   FIRST_WEEK_WHY +
   ' Load is total weight × reps per week, comparable week to week but not session to session.';
-const LIFTS_HELP = `Estimated 1RM uses reps to failure, which is reps plus RIR: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, none above ${E1_MAX_REPS} or for a set called above RIR ${E1_MAX_RIR}. A blank RIR reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks; until then it counts as 0, so the estimate errs low. Numbers stay in the frame you log in, per dumbbell or per side where that applies. Bodyweight lifts add the share of your bodyweight they move: all of it for pull-ups and dips, ${pctOf(BWF.pushup)}% for push-ups. Lifts that turn about one joint (leg raises, crunches, Nordics) get no estimate; their progress is reps and load. Trends read the average of each session's working sets and need ${TREND_MIN.sessions} sessions over ${TREND_MIN.days / WEEK_DAYS} weeks or more within ${TREND_WEEKS} weeks. A heavy single before back-off sets counts toward bests only. Moving or falling means past ${GROW_PCT}% with a clear trend, since estimates swing ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day. A PR is a weight PR (more weight than any earlier set), a new best estimate within its range of reps to failure (${BAND_RANGES.join(', ')}), or a rep PR (more reps at a load than any earlier set); a set that is more than one shows the first. Stalled: flat or falling over your last ${STALL.sessions} sessions, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions), with no PR in the last ${STALL.noProgress}, no heavier load, and no more reps at the same load, not counting sessions done lighter; a lift on two rep ranges is stalled only when it is in both.`;
+/** Stats' lifts help, its estimate as reps in reserve is set. */
+const liftsHelp = (): string =>
+  `${rirOff() ? `Estimated 1RM reads each set's reps: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, none above ${E1_MAX_REPS}. A set stopped with reps left reads low. ` : `Estimated 1RM uses reps to failure, which is reps plus RIR: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, none above ${E1_MAX_REPS} or for a set called above RIR ${E1_MAX_RIR}. A blank RIR reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks; until then it counts as 0, so the estimate errs low. `}Numbers stay in the frame you log in, per dumbbell or per side where that applies. Bodyweight lifts add the share of your bodyweight they move: all of it for pull-ups and dips, ${pctOf(BWF.pushup)}% for push-ups. Lifts that turn about one joint (leg raises, crunches, Nordics) get no estimate; their progress is reps and load. Trends read the average of each session's working sets and need ${TREND_MIN.sessions} sessions over ${TREND_MIN.days / WEEK_DAYS} weeks or more within ${TREND_WEEKS} weeks. A heavy single before back-off sets counts toward bests only. Moving or falling means past ${GROW_PCT}% with a clear trend, since estimates swing ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day. A PR is a weight PR (more weight than any earlier set), a new best estimate within its range of reps to failure (${BAND_RANGES.join(', ')}), or a rep PR (more reps at a load than any earlier set); a set that is more than one shows the first. Stalled: flat or falling over your last ${STALL.sessions} sessions, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions), with no PR in the last ${STALL.noProgress}, no heavier load, and no more reps at the same load, not counting sessions done lighter; a lift on two rep ranges is stalled only when it is in both.`;
 const MUSCLES_HELP = `Muscles are flagged because the trend is falling, or flat with one of its lifts stalled, or the hard sets you logged average below your target, or you named it a priority, or you flagged an injury. A muscle is never flagged for what the routine plans, only for what you log. A muscle whose strength is rising is never flagged. Strength return on volume: the median change in estimated 1RM across a muscle's main exercises over up to ${TREND_WEEKS} weeks (each lift with ${MUSCLE_TREND_MIN.sessions} sessions over ${MUSCLE_TREND_MIN.days / WEEK_DAYS} weeks or more), in the current rep range, next to the hard sets a week that produced it. This measures strength, not size: early gains are largely neural, and high-rep estimates are noisy. Size check reads your tape measurements, which are the closer signal for size.`;
 const CONSISTENCY_HELP = `${HEAT_WEEKS} weeks from your first logged session; once you have more, the latest ${HEAT_WEEKS}, with All for the rest. Faded squares are days still ahead. Filled squares are days with a logged lifting session. The streak counts weeks that hit the sessions your routine plans. Cardio minutes are shown under the grid and never count as lifting sessions. Adherence is the planned sessions done over the previous ${AVG_WEEKS} full weeks, each week counted up to its plan.`;
 
@@ -960,7 +969,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
 /** How much of the last 4 weeks of volume is measured rather than assumed, said only when under RIR_COVER_PCT of recent sets carry an RIR. */
 function rirCoverLine(I: Idx): Part {
   const rc = I.rirCov;
-  const covPct = rc.total && state.settings.rirMode !== 'off' ? Math.round((rc.logged / rc.total) * PERCENT) : null;
+  const covPct = rc.total && !rirOff() ? Math.round((rc.logged / rc.total) * PERCENT) : null;
   // Only said when it matters: under RIR_COVER_PCT of recent sets carry an RIR.
   return covPct == null || covPct >= RIR_COVER_PCT
     ? ''
@@ -1021,7 +1030,7 @@ function volumeSec(
   return dashSection(
     'volume',
     'Volume',
-    VOL_HELP,
+    volHelp(),
     html`${cov}
   <div class="chips">${VOL_MODES.map(([k, l]) => html`<button class=${ui.volMode === k ? 'chip on' : 'chip '} data-act="volMode" data-v=${k}>${l}</button>`)}</div>
   ${volCard()}`,
@@ -1153,7 +1162,7 @@ function liftsSec(I: Idx, stalled: readonly (readonly [string, ExStat])[], prs4:
   return dashSection(
     'exercise',
     'Lifts',
-    LIFTS_HELP,
+    liftsHelp(),
     html`${exh}${dashSub('prs', 'Recent PRs', prBody, noLog() ? 'none yet' : prs4 || !firstPR ? `${prs4} in ${RECENT_WEEKS} weeks` : `latest ${fmtDate(firstPR.date)}`)}${dashSub(
       'bests',
       'All-time bests',
@@ -1229,7 +1238,7 @@ export function viewDash(): TemplateResult {
   const avg = actualAvg4();
   const plan = plannedSets(R);
   const avgSt = avg ? muscleStatus(avg) : null;
-  const confOff = state.settings.rirMode === 'off';
+  const confOff = rirOff();
   const volSec = volumeSec(cov, thisWeek, thisWeekConf, wkHard, avg, nS, confOff);
   const weak = weakPoints(I, avg, avgSt, thisWeek, plan, nS);
   const lifts = liftsSec(I, stalled, prs4);
@@ -1250,8 +1259,9 @@ export function viewDash(): TemplateResult {
 
 /* "e1RM" is a lifter's word few new lifters know, so Stats says "Best
    estimate" and the tip names it. */
-const BEST_EST_TIP =
-  'Best estimated one-rep max (e1RM): the most your strongest set says you could lift once, from its weight, reps, and RIR. An estimate, not a tested max.';
+/** The best estimate's tip, its inputs as reps in reserve is set. */
+const bestEstTip = (): string =>
+  `Best estimated one-rep max (e1RM): the most your strongest set says you could lift once, from its weight${rirOff() ? ' and reps' : ', reps, and RIR'}. An estimate, not a tested max.`;
 
 /* The lift picked in Lifts: its headline, next target, goal, tiles, chart,
    notes and its last sessions. 1RM figures only where a 1RM is stated:
@@ -1278,14 +1288,14 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
         : nothing
     }<div class="kpis" style=${`margin-top:8px${n0 ? ';display:none' : ''}`}>${
       e1Mode
-        ? html`<div class="kpi"><div class="v">${be ? (ex.bw ? '≈' : '') + fmtE(ex, be.v) : 'n/a'}</div><div class="l">Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(BEST_EST_TIP, 'About the best estimate')}</div></div>`
+        ? html`<div class="kpi"><div class="v">${be ? (ex.bw ? '≈' : '') + fmtE(ex, be.v) : 'n/a'}</div><div class="l">Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(bestEstTip(), 'About the best estimate')}</div></div>`
         : html`<div class="kpi"><div class="v">${bs ? setShort(ex, bs) : 'n/a'}</div><div class="l">Best set${loadNote(ex)}</div></div>`
     }<div class="kpi"><div class="v">${nSess}</div><div class="l">Sessions logged</div></div></div>
     ${
       n0 || !f0
         ? ''
         : html`${rangeChips('ex', weeksSpan(f0.date), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
-    <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best. The thin dotted line is your RIR at the working weight.">Reading the chart</p>`
+    <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the chart</p>`
     }
     ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ''}
     ${

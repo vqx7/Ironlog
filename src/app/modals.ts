@@ -96,6 +96,8 @@ export interface RecapSheet {
   prs?: readonly { name: string; what: string; was?: string | undefined }[] | undefined;
   note?: string | undefined;
   upd?: RoutineUpdate | null | undefined;
+  /** Say, once on this phone, that reps in reserve can be turned on (it is off). */
+  rirTip?: boolean | undefined;
 }
 
 /** The account sheet's pages: sign in, create an account, a reset link, a new password, a message, waiting for the confirmation, and where the app is used. */

@@ -18,12 +18,12 @@ import { parkedHeld } from './park';
 import { CARDIO, CWHEN, ML, injLabel, onMachines } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
-import { missedTag, repSpan, effLeastShort, LIGHT_RIR, fmtDate, estMin } from './format';
+import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
 import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { today, EPS, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
-import { rirScale, effShow, effName } from './effort';
+import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
 import { bodyU, draftMachine, effW, EX, exName, fmtWOf, greyW, liftU, saidLoad, tapStep } from './live';
 import { sessionShown, state } from './store';
@@ -39,7 +39,8 @@ import {
   hintOnce,
   sessProgress,
   markedNew,
-  begunIn
+  begunIn,
+  effLeastShort
 } from './session';
 import type { DraftBlock, DraftSet } from './types';
 import type { ExerciseLike } from './model';
@@ -59,6 +60,7 @@ import {
 import { section, tipButton, fieldValue, helpButton, howText, drawing, drawScreen } from './view';
 
 import type { Part } from './view';
+import { marked } from './marks';
 import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
@@ -297,7 +299,7 @@ export function readyCard(d: Draft, low: number): Part {
   if (low >= 2 && !open && d.ex.some(b => b.light))
     return html`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads.</p>`;
   if (low < 2)
-    return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep in reserve if it feels heavy.</p>`;
+    return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? 'to spare' : 'in reserve'} if it feels heavy.</p>`;
   return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make it lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, nothing to beat.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make it lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on time</button>` : ''}</div></div>`;
 }
 
@@ -542,6 +544,25 @@ const LOG_HELP_ON =
 const LOG_HELP =
   'W marks a warm-up (kept, never analysed); tap it again for ↳, a drop set (counts as work and volume, never as a PR or target). + Drop adds one under the last set ticked, with no rest before it; a warm-up is added from the ⋯ menu. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the last exercise of the group. Timed holds log seconds in the Sec column. The date can be changed to log a past session.';
 
+/* The workout's ? text. With reps in reserve off (a new install's default) it says every working set counts as hard,
+   and its link opens the setting, where a lifter who wants to rate his sets turns it on. */
+/** What the workout's ? says. */
+function logHelp(d: Draft): Part {
+  const rest = marked(
+    LOG_HELP +
+      (d.past
+        ? ' Quick entry: no rest timer, and a set counts as done once its reps are typed.'
+        : state.settings.autoDone
+          ? ' Auto-mark is on: sets tick themselves when you leave the reps field.'
+          : '')
+  );
+  // The link closes the text on a line of its own, so its 44 px touch area spaces no line of the text.
+  return rirOff()
+    ? html`Every working set counts as hard. ${rest}<br />To rate how many reps each set had left:
+        <button type="button" class="linkbtn tall" data-act="goEffort">Turn on reps in reserve</button>`
+    : html`${marked(LOG_HELP_ON)}${rest}`;
+}
+
 /* When a workout began, in the header: its time on the day it began, and
    "yesterday" or its date after that (left open overnight, "started 9:00
    AM" would read as this morning). It is saved on the day
@@ -595,7 +616,7 @@ export function viewWorkout(d: Draft): TemplateResult {
       : ''
   }
   ${d.past || d.editingId ? html`<div class="row lh-row">${dateField(d)}${minField(d)}</div>` : nothing}</div></div>
-  ${howText('log', (state.settings.rirMode === 'off' ? 'RIR is switched off in Settings, so every working set counts as hard. ' : LOG_HELP_ON) + LOG_HELP + (d.past ? ' Quick entry: no rest timer, and a set counts as done once its reps are typed.' : state.settings.autoDone ? ' Auto-mark is on: sets tick themselves when you leave the reps field.' : ''))}
+  ${howText('log', logHelp(d))}
   ${
     d.free
       ? html`<label class="field u-mt8">Name<input type="text" data-bind="draftName" maxlength=${LIMITS.name} .value=${fieldValue(d.dayName || '')}></label><p class="small muted u-m4-0-0">Not tied to a routine day, so your cycle stays put.</p>`

@@ -219,6 +219,9 @@ async function finish() {
     await H.start();
     let d = await H.draft();
     ok(d && d.ex.map(b => b.exId).join() === R.day.items.map(i => i.exId).join(), '1. the session holds the day\'s exercises, in order', d && d.ex.map(b => b.exId));
+    // A new lifter is not asked to rate his sets (V, 2026-12-03): reps in reserve off, auto-mark on, no RIR on the workout.
+    const noRir = await ev(() => ({ s: (({ rirMode, autoDone }) => ({ rirMode, autoDone }))(window.__ironlog.state.settings), boxes: document.querySelectorAll('#view [data-f="rir"]').length, text: /\bRIR\b|\bRPE\b/.test(document.getElementById('view').innerText) }));
+    ok(noRir.s.rirMode === 'off' && noRir.s.autoDone === true && !noRir.boxes && !noRir.text, '1. a new lifter starts with reps in reserve off and auto-mark on: no RIR box or word on the workout', noRir);
     // Nothing is suggested before anything is logged: no load in grey on any lift that takes one.
     const lifts = await ev(() => { const L = window.__ironlog; return L.state.draft.ex.map((b, i) => { const e = L.EX(b.exId); return { i, id: b.exId, bw: !!e.bw, timed: !!e.timed, equip: e.equip, sets: b.sets.length, plan: b.plan }; }); });
     const loaded = lifts.filter(x => !x.bw && !x.timed);
@@ -231,7 +234,8 @@ async function finish() {
     await H.quiet(); await H.tick(L0.i, 0);
     d = await H.draft();
     ok(!d.ex[L0.i].sets[0].done && (await H.toast()) === 'Add the weight first', '1. a tick with no weight is refused: "Add the weight first"', d.ex[L0.i].sets[0]);
-    // Every set of every lift typed and ticked, as the lifter does: a load by equipment, reps one over the bottom of the range, 2 in reserve.
+    // Every set of every lift typed and ticked, as the lifter does: a load by equipment, reps one over the bottom of the range
+    // (2 in reserve where the workout asks, which it does not with reps in reserve off).
     const LOAD = { barbell: 65, dumbbell: 30, machine: 80, cable: 40, smith: 65, other: 25 };
     const typed = [];
     for (const x of lifts) {
@@ -250,11 +254,12 @@ async function finish() {
     ok(!notDone.length, '1. every set typed is ticked', notDone.slice(0, 3));
     const fin = await H.finish();
     ok(fin.recap.kind === 'recap', '1. Finish saves and shows the recap', fin);
+    ok(/Want to log how many reps you had left in each set\? Turn on Reps in reserve\./.test(fin.recap.text), '1. the recap of the first workout says reps in reserve can be turned on', fin.recap.text);
     const saved = await ev(() => { const L = window.__ironlog; return { draft: !!L.state.draft, ss: L.state.sessions.map(s => ({ date: s.date, ex: s.ex.map(b => ({ exId: b.exId, sets: b.sets.map(x => [x.w, x.r, x.rir, !!x.warm]) })) })) }; });
     ok(!saved.draft && saved.ss.length === 1 && saved.ss[0].date === T0, '1. one session saved, today', saved.ss.map(s => s.date));
     const lostSets = typed.filter(t => { const b = saved.ss[0] && saved.ss[0].ex.find(e => e.exId === t.id); const x = b && b.sets[t.s]; return !x || x[1] !== t.r || x[2] !== t.rir || (t.w == null ? !(x[0] == null || x[0] === 0) : Math.abs(x[0] / LB - t.w) > 1e-6); });
     ok(!lostSets.length, '1. every set saved as typed: load, reps and RIR', lostSets.slice(0, 3));
-    // What the week says: every working set ended at 2 in reserve, so every one is a hard set (RIR 3 or less, Robinson 2024).
+    // What the week says: with reps in reserve off every working set is a hard set (with it on, RIR 3 or less, Robinson 2024).
     // Sections start folded; opened as a tap on each title opens it.
     const opened = () => ev(() => { document.querySelectorAll('#view details:not([open]) > summary').forEach(x => x.click()); return document.getElementById('view').innerText; });
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });

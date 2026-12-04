@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17 and NEW-272)
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275 and NEW-276)
 
 - **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
   Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
@@ -423,6 +423,27 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   each, as before they were joined; the text it reads is the same. tests/session.js L-51 (fails on ecf53e1). Also
   found: NEW-273, a load's number and its unit on two lines at 320 px only, and NEW-274, 12 names on three lines
   at 393 px beside the three buttons, both left for V.
+- **NEW-275, a new install with reps in reserve off (V, 2026-12-02 17:57 and 2026-12-03 14:02: "I meant i have it off
+  by default ... Auto tick should remain ON by default. No wonder new users with less gym knowledge are overwhelmed"):**
+  new installs had started with RIR on since his 2026-10-03 message was read the other way. `freshState` starts with it
+  off and auto-mark on; a save without the setting reads it on, as the app behaved (`cleanSettings`), so no phone in use
+  changes. A sweep of a new install's screens found RIR named while off, each now in plain words or gone: the plan item
+  editor's "Target RIR" ("Reps to spare", effort read as whole reps to spare while off, `rirScale`), Today's first-session
+  tip, Stats' trend line, the chart's tip and its RIR line. A new lifter finds it in two places: the workout's ? ends
+  with "Turn on reps in reserve", opening Settings' Effort (RIR) (`goEffort`), and the recap of the first workout he
+  finishes with it off says once on the phone "Want to log how many reps you had left in each set? Turn on Reps in
+  reserve." with Turn on (`rirTurnOn`, with Undo; `RIRTIP_KEY`). tests/session.js L-53 (fails on ec1b608), personas 1,
+  migration (every build's save keeps its setting); the session suite's lifter states the RIR on it was written on.
+- **NEW-276, reps in reserve named while off (found building NEW-275):** that sweep read only what a new install shows;
+  tests/wording.js 6 reads everything drawn with it off, folded or not, on the days whose lines speak of effort (a
+  lighter day, a deload, an injury, a lift back after a break, a low check-in), and on ec1b608 listed 153 lines: the
+  engine's lines ("with 3 or more reps in reserve"), the lighter and deload notes ("3+ RIR"), Quick entry's examples,
+  the check-in's card, Your training's tips, the adjustments tip, and help that stated a rule false while off (the
+  week's and Stats' Volume help counting a set at RIR 4 as not hard, Lifts' help reading reps plus RIR). The engine had
+  read its scale from the stored setting and the screens theirs from `rirScale`: one source now, `effScaleOf`
+  (format.ts), with reps to spare while off, so the back-after-a-break line and the notes also speak RPE on that scale.
+  The help and tips are worded by `rirOff()`. The suites' harness keeps reps in reserve on for a page opened with no
+  log, as they were written (tests/h.js, beside the starter routine they keep); opts.realStarter runs a new install.
 - **UAT-17, closed as not a problem:** a workout opened three days after it began reads "Started Nov 13 · ~8 min left"
   and "Target:", and Finish saves it on its day with no minutes; the minutes are the sets left, true whenever it is
   picked up.

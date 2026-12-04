@@ -271,7 +271,7 @@ function strongCsv(weeks, name) {
 
   // ---- 4, 6, 10, 11, 12: the numbers.
   {
-    const P = await open('index.html', { clock: '2026-10-05T07:00:00', realStarter: true });
+    const P = await open('index.html', { clock: '2026-10-05T07:00:00', realStarter: true, rir: 'on' });
     const r = await P.page.evaluate(LB => {
       const L = window.__ironlog; const st = L.state; st.settings.onboarded = true;
       const R = L.routineFromTemplate('full3'); st.routines = [R]; st.activeRoutineId = R.id;
