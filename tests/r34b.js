@@ -37,7 +37,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     await seed({ ss: old });
     let r = await sug('bench', bench);
     // 185 x 0.9 = 166.5; the whole 5 lb step under it from 185 is 165.
-    ok(r.w === 165 && /Back after 5 weeks: about 165 lb/.test(r.text) && /2 or more reps in reserve/.test(r.text) && r.lastR.length === 3 && r.lastR.every(x => x === 6), '38 days off bench: "Back after 5 weeks", 165 lb (90% of 185 is 166.5, down to the step), the usual 3 sets at the bottom of the range', r);
+    ok(r.w === 165 && /Back after 5 weeks: about 165\slb/.test(r.text) && /2 or more reps in reserve/.test(r.text) && r.lastR.length === 3 && r.lastR.every(x => x === 6), '38 days off bench: "Back after 5 weeks", 165 lb (90% of 185 is 166.5, down to the step), the usual 3 sets at the bottom of the range', r);
     ok(!/Half the usual sets|nothing to beat/.test(r.text), 'the first session back keeps its sets, unlike a lighter day', r.text);
     await seed({ ss: old.map(([d, ...x], i) => [['2026-09-20', '2026-09-27', '2026-10-04'][i], ...x]) });
     r = await sug('bench', bench);
@@ -47,7 +47,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // 1b. Push-ups never done with added load progress by reps, never to BW+10.
     await seed({ ss: [['2026-09-27', 'pushup', [[0, 20, 1], [0, 20, 1], [0, 20, 1]], [10, 20]], ['2026-10-04', 'pushup', [[0, 20, 1], [0, 20, 1], [0, 20, 1]], [10, 20]]], bw: [['2026-09-20', 180]] });
     r = await sug('pushup', { sets: 3, repMin: 10, repMax: 20, rir: 1, rest: 90 });
-    ok(r.w === 0 && !/BW\s*\+|\+\s*\d+ lb/.test(r.text + r.target), 'push-ups at bodyweight for every set at the top: still bodyweight, no added load asked for', r);
+    ok(r.w === 0 && !/BW\s*\+|\+\s*\d+\slb/.test(r.text + r.target), 'push-ups at bodyweight for every set at the top: still bodyweight, no added load asked for', r);
     ok(await ev(() => { const L = window.__ironlog; return L.bwNoLoad(L.EX('pushup'), null) === true && L.bwNoLoad(L.EX('bench'), null) === false; }), 'bwNoLoad: true for a bodyweight lift never loaded, false for a loaded lift');
 
     // 1c. Every set at 5 or more in reserve: at least one real step, even where the cap would hold it.
@@ -74,7 +74,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
        reads no stronger than at 12, where the estimates are trusted: 75 x 15 reads 105, so 80 x 10, heavier, is a
        Weight PR. */
     ok(JSON.stringify(pr.big) === '["Weight PR"]', '80 x 10 after 75 x 15 to failure is a Weight PR in Recent PRs, 75 x 15 read at 12 to failure (r72, R72-4; r34.2 to r71: no PR)', pr.big);
-    ok(pr.names[0] === 'Best for 6 to 10 reps to failure' && pr.names[1] === 'Best estimate' && pr.names[2] === 'Best estimate', 'a best only for its reps is "Best for 6 to 10 reps"; "Best estimate" only when it beats every earlier estimate', pr.names);
+    ok(pr.names[0] === 'Best for 6 to 10 Reps to Failure' && pr.names[1] === 'Best Estimate' && pr.names[2] === 'Best Estimate', 'a best only for its reps is "Best for 6 to 10 reps"; "Best estimate" only when it beats every earlier estimate', pr.names);
 
     // 1h. A heavier load with the reps in range is never read as down.
     await seed({ ss: [['2026-09-13', 'latPulldown', [[90, 14, 1], [90, 14, 1], [90, 13, 1]], [8, 15]], ['2026-09-20', 'latPulldown', [[90, 15, 1], [90, 14, 1], [90, 14, 1]], [8, 15]], ['2026-09-27', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-04', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-10', 'latPulldown', [[95, 12, 1], [95, 11, 1], [95, 10, 1]], [8, 15]]] });
@@ -190,7 +190,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // A first session of curls: nothing to take, so the first set's load is typed; the second takes it in grey.
     await tick(0, 0, 10, 1, 25); await tick(0, 1, 10, 1);
     const l1 = await ev(() => (document.getElementById('sessLeft') || {}).textContent);
-    ok(/~\d+ min left/.test(l0 || '') && l1 === '', 'the header\'s minutes left: shown with sets to do, gone once every set is ticked' + T, { l0, l1 });
+    ok(/~\d+\smin left/.test(l0 || '') && l1 === '', 'the header\'s minutes left: shown with sets to do, gone once every set is ticked' + T, { l0, l1 });
 
     // 2g. A superset rests only while a later partner has a set to do.
     await start({ ss1: true, ex: [['bench', { sets: 3 }], ['latPulldown', { sets: 1 }]] });
@@ -231,7 +231,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     ok(tt.wv.length === 0 || tt.wv.every(h => h >= 44), 'Week and Month are 44 px tall' + T, tt.wv);
     ok(tt.del && tt.del.r <= tt.del.vw, 'the tape row\'s delete button stays on screen at 320 px' + T, tt.del);
     ok(tt.date >= 150, 'the body date field is wide enough for the year at 320 px (its own row)' + T, tt.date);
-    ok(tt.lh >= 44, 'standalone link buttons (Calibration set, Not now, I have an account) are 44 px tall' + T, tt.lh);
+    ok(tt.lh >= 44, 'standalone link buttons (Calibration Set, Not now, I Have an Account) are 44 px tall' + T, tt.lh);
 
     // 2j. Settings at 320 px: the weigh-in reminder has the full width; the rest timer choices are short.
     const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const s = document.querySelector('[data-bind="bwEvery"]'); const t = document.querySelector('[data-bind="timerMode"]'); return { w: s.getBoundingClientRect().width, opts: [...t.options].map(o => o.text) }; });
@@ -348,13 +348,13 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const lbTxt = await ev(() => document.querySelector('#blk-0 .hint').innerText);
     // A set lifted before the switch is quoted as typed (60 kg×9, since 2.65 and 2.66: tests/progression.js P-38, coherence's
     // lift in kg); everything else follows the switch.
-    ok(/kg/.test(kgTxt) && /at [\d.]+ lb/.test(lbTxt) && !/\bkg\b/.test(lbTxt.replace(/[\d.]+ kg×\d+/g, '')), 'C-F11: the target and Last line follow a switch from kg to lb mid-session, a set from before it quoted as typed', { kgTxt, lbTxt });
+    ok(/kg/.test(kgTxt) && /at [\d.]+\slb/.test(lbTxt) && !/\bkg\b/.test(lbTxt.replace(/[\d.]+\skg×\d+/g, '')), 'C-F11: the target and Last line follow a switch from kg to lb mid-session, a set from before it quoted as typed', { kgTxt, lbTxt });
 
     // C-F2: Today in freestyle mode has More options, with Rest week.
     await ev(() => { const L = window.__ironlog; const s = L.state; s.draft = null; s.settings.unit = 'lb'; s.settings.todayStart = 'free'; L.state = L.normalize(s); L.invalidate(); L.ui.heroMore = false; L.ui.tab = 'today'; L.render(); });
     const more1 = await click('[data-act="heroMore"]');
     const more = await ev(() => ({ rest: !!document.querySelector('[data-act="restWkOpen"]'), cardio: /cardio/i.test(document.querySelector('#view').innerText) }));
-    ok(more1 && more.rest, 'C-F2: a blank-session Today has More options, with Rest week', more);
+    ok(more1 && more.rest, 'C-F2: a blank-session Today has More options, with Rest Week', more);
 
     // A2 and B-F14: after 6 weeks off, the coach is not "On track", and no muscle reads "rising" on 0 sets.
     const st = await ev(() => {
@@ -443,7 +443,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const a3 = await ev(() => {
       const L = window.__ironlog; const s = L.state; s.bodyweights = []; for (let i = 0; i < 40; i += 2) s.bodyweights.push({ id: 'bw' + i, date: L.addDays('2026-07-04', i), kg: (180 + i * 0.05) * 0.45359237 });
       L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      const m = document.getElementById('view').innerText.match(/(?:[+−-][\d.]+ (?:lb|kg) a week|Flat)[^\n]*/); return m ? m[0] : '';
+      const m = document.getElementById('view').innerText.match(/(?:[+−-][\d.]+\s(?:lb|kg) a week|Flat)[^\n]*/); return m ? m[0] : '';
     });
     ok(/(?:a week|Flat), \w{3} \d+ to \w{3} \d+/.test(a3) && !/last \d+ days/.test(a3), 'A3: the bodyweight rate names its dates ("+0.1% per week, Jul 4 to ...")', a3);
 
@@ -462,8 +462,8 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });
-    const need = ['Rest week', '+ Drop', 'Your gym', 'Today starts with', 'Two sessions in a day', 'Back after more than 4 weeks', 'best for its reps', '15%'];
-    ok(need.every(w => guide.includes(w)), 'the Guide covers rest weeks, + Drop, Your gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 15% cap on light isolation lifts', need.filter(w => !guide.includes(w)));
+    const need = ['Rest Week', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '15%'];
+    ok(need.every(w => guide.includes(w)), 'the Guide covers rest weeks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 15% cap on light isolation lifts', need.filter(w => !guide.includes(w)));
 
     // A16: wording found repeated or odd.
     const a16 = await ev(() => {
@@ -473,7 +473,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       return { opts, title, body };
     });
     ok(a16.opts.length > 0 && !a16.opts.some(o => /Rest \(rest\)/i.test(o)), 'A16: the days in Change never say "Rest (rest)"', a16.opts);
-    ok(a16.title && !/for good/.test(a16.title) && /7 days/.test(a16.body), 'A16: emptying Recently deleted does not say "for good" beside Undo for 7 days', a16);
+    ok(a16.title && !/for good/.test(a16.title) && /7 days/.test(a16.body), 'A16: emptying Recently Deleted does not say "for good" beside Undo for 7 days', a16);
     ok(!P.errors.length, 'the review\'s session steps: no page errors', P.errors);
     await P.ctx.close().catch(() => {});
   }
@@ -531,7 +531,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
         await page.goto(fake.base + '/ironlog/'); await page.waitForFunction(() => window.__ironlog && document.getElementById('obTrack'), null, { timeout: 15000 });
         await page.evaluate(() => document.fonts.ready); await wait(300);
         const m = await page.evaluate(() => { const b = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }; const c = b('[data-act="acctOpen"][data-mode="signup"]'), i = b('[data-act="acctOpen"][data-mode="signin"]'), l = b('.ob-later'); return { sh: (document.getElementById('page')||document.documentElement).scrollHeight, ih: innerHeight, sw: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, c: c && c.height, i: i && i.height, later: l && l.bottom, laterH: l && l.height }; });
-        ok(m.sh <= m.ih + 2 && m.later <= m.ih && m.c >= 44 && m.i >= 44 && m.laterH >= 44 && m.sw, `the first page at ${w} x ${h} (${scheme}): Create account, I have an account, and Continue without an account all on screen, no scroll, 44 px targets`, m);
+        ok(m.sh <= m.ih + 2 && m.later <= m.ih && m.c >= 44 && m.i >= 44 && m.laterH >= 44 && m.sw, `the first page at ${w} x ${h} (${scheme}): Create Account, I Have an Account, and Continue Without an Account all on screen, no scroll, 44 px targets`, m);
         ok(!errors.length, `first page at ${w} x ${h} (${scheme}): no page errors`, errors);
         await ctx.close();
       }

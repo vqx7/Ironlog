@@ -77,7 +77,7 @@ const CLOCK = '2026-10-15T10:00:00';
       const n = document.getElementById('nextLine'); const tip = n && n.querySelector('.tipi');
       return { line: n && n.textContent.replace(/\s+/g, ' ').trim(), why: tip && tip.getAttribute('data-tip') };
     });
-    ok(r.line && /^Next session: /.test(r.line) && r.why && r.why.length > 10, 'Stats, Next session explains itself too', r);
+    ok(r.line && /^Next Session: /.test(r.line) && r.why && r.why.length > 10, 'Stats, Next Session explains itself too', r);
     ok(!P.errors.length, 'no page errors (stats)', P.errors);
     await P.ctx.close();
   }
@@ -123,11 +123,11 @@ const CLOCK = '2026-10-15T10:00:00';
       out.box = (document.querySelector('#modal [data-fbind="msg"]') || {}).value || null;
       const ctx = L.fbContext(m); out.ctx = { crash: ctx.crash, last: ctx.errors[ctx.errors.length - 1] };
       return out; });
-    ok(r.crash && r.btn === 'Report this', 'the recovery screen offers Report this', r);
+    ok(r.crash && r.btn === 'Report This', 'the recovery screen offers Report this', r);
     // Where reports cannot be sent from here (signed out, or no service), Copy the details carries the written report too.
     const copied = await P.page.evaluate(async () => { const L = window.__ironlog; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => undefined }); } catch (e) { /* the sheet's fallback is the same text */ }
       await L.ACT.fbCopy(); const m = L.ui.modal || {}; return m.kind === 'text' ? m.text : null; });
-    ok(copied && /^Ironlog: Report a problem\n\nThe app broke on the Stats screen\. Error: boom at render/.test(copied) && !/Write it here/.test(copied) && /"crash": true/.test(copied), 'Copy the details carries the written crash report and the context', copied && copied.slice(0, 160));
+    ok(copied && /^Ironlog: Report a Problem\n\nThe app broke on the Stats screen\. Error: boom at render/.test(copied) && !/Write it here/.test(copied) && /"crash": true/.test(copied), 'Copy the Details carries the written crash report and the context', copied && copied.slice(0, 160));
     ok(r.m.kind === 'feedback' && r.m.cat === 'bug' && r.m.from === 'crash' && r.m.crash === true, 'it opens a problem report marked as a crash', r.m);
     ok(/^The app broke on the Stats screen\. Error: boom at render/.test(r.m.msg) && r.box === r.m.msg, 'written already: the screen and the error, in the box', { msg: r.m.msg, box: r.box });
     const leak = await P.page.evaluate(() => { const L = window.__ironlog; const e = new Error('x'); e.stack = 'Error: x\n    at f (https://ironapp.org/index.html?v=1#access_token=SECRET&type=recovery:12:3)\n    at g (https://ironapp.org/index.html:14:5)'; L.log('test', e); return L.logBuf[L.logBuf.length - 1].s; });

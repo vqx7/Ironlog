@@ -24,6 +24,13 @@
 //      link, the first recap's line), and the Guide, read on purpose. Everything drawn is read here, shown or folded,
 //      on a new install, a lifter with a log, and the days whose lines speak of effort: a lighter day, a deload week, an
 //      injury, a lift back after a break and a low check-in (NEW-276).
+//   7  Every name is in Apple's title style (V, 2026-12-03: "not have the horrible AI tendency of only capitalizing the
+//      first letter of any title header or name that has more than one word"; Apple's title style, his pick): a tab, a
+//      section's or a sheet's title, a button, a chip, a tag, a setting's label, and a name in bold in the app's
+//      sentences, wherever it is drawn or written. Every word is capitalized but articles, coordinating conjunctions
+//      and prepositions of four letters or fewer, which are capitalized only first, last, after a colon or a bracket,
+//      or as a verb's particle (Turn On, Fill In). A heading that is a sentence (a question) keeps sentence style, as
+//      Apple writes an alert that is one. The lifter's own words and the library's lift names are data, not names.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -37,6 +44,30 @@ const run = n => !ONLY || ONLY.includes(String(n));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** The most words: a paragraph a screen shows on its own, a routine's line in the picker, a message. */
 const WORDS = { block: 22, who: 5, toast: 15 };
+/* Apple's title style (section 7): every word capitalized but articles, coordinating conjunctions and prepositions of
+   four letters or fewer, which are capitalized first, last, after a colon or an opening bracket, or as the particle
+   of a verb (Turn On, Fill In, Sign Up). A word with a digit, an acronym (RIR, PRs), a word already in mixed case
+   (iPhone, e1RM), a unit (lb, kg) and the masked data ⟨x⟩ are kept as written; each part of a hyphenated word is
+   capitalized (Warm-Up, Check-In). */
+const MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'as', 'at', 'by', 'in', 'of', 'off', 'on', 'per', 'to', 'up', 'via', 'vs', 'with', 'from', 'into', 'onto', 'over', 'than']);
+/** Inside a hyphenated word, the words kept lower case: articles, conjunctions and true prepositions, not a particle. */
+const HYPHEN_MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'to', 'of', 'as', 'at', 'by', 'vs', 'per', 'via']);
+const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'start over', 'check in', 'switch off', 'switch on']);
+function titleStyle(s) {
+  const words = s.split(' ');
+  return words.map((w, i) => {
+    const core = w.replace(/^[("'“[]+|[)"'”\].,:;!?…]+$/g, '');
+    if (!core || core.includes('⟨x⟩') || /[0-9]/.test(core) || /^[A-Z]{2,}s?$/.test(core) || /[a-z][A-Z]/.test(core) || /^(lb|kg|km|mi|cm|min|sec|s)$/.test(core) || !/^[A-Za-z]/.test(core)) return w;
+    const lc = core.toLowerCase();
+    const prev = i > 0 ? words[i - 1].toLowerCase().replace(/[^a-z-]/g, '') : '';
+    const first = i === 0 || /[:(\[]$/.test(words[i - 1]) || /^[(\[]/.test(w);
+    const last = i === words.length - 1 || /[):\]]$/.test(w) || /^\(/.test(words[i + 1] || '');
+    const minor = MINOR.has(lc) && !first && !last && !PARTICLE.has(`${prev} ${lc}`);
+    // Each part of a hyphenated word as a word of its own: Warm-Up and Check-In (a particle), Low-to-High (a preposition).
+    const want = minor ? lc : core.split('-').map((p, k) => (!p ? p : k > 0 && HYPHEN_MINOR.has(p.toLowerCase()) ? p.toLowerCase() : p[0].toUpperCase() + p.slice(1))).join('-');
+    return w.replace(core, want);
+  }).join(' ');
+}
 
 // The paragraphs shown: each block of text a lifter sees without opening anything, by its words.
 const blocks = P => P.page.evaluate(() => {
@@ -75,7 +106,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     await N.page.click('[data-act="obAcctLater"]').catch(() => {}); await wait(300);
     await look(N, 'Set up');
     await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(400);
-    await look(N, 'Pick a routine');
+    await look(N, 'Pick a Routine');
     const who = await N.page.evaluate(() => [...document.querySelectorAll('#modal .tpl-w')].map(e => e.innerText.trim()));
     const intro = await N.page.evaluate(() => { const p = document.querySelector('#modal .sheet > p'); return p ? p.innerText.trim() : ''; });
     if (run(2)) {
@@ -183,9 +214,9 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
         stars.push(...(await scan(tab)));
       }
       await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.resetAll(); }); await wait(250);
-      stars.push(...(await scan('Erase everything?')));
+      stars.push(...(await scan('Erase Everything?')));
       const q = await P.page.evaluate(() => { const m = document.querySelector('#modal .sheet'); return m ? m.querySelectorAll('p').length : 0; });
-      ok(q >= 2, '5. a question with a blank line in it is drawn in paragraphs (Erase everything?)', q);
+      ok(q >= 2, '5. a question with a blank line in it is drawn in paragraphs (Erase Everything?)', q);
       await P.page.evaluate(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(200);
       // Tapped as a lifter taps it.
       const has = await P.page.evaluate(() => { const b = [...document.querySelectorAll('.tipi[data-tip*="**"]')].find(e => e.getClientRects().length); if (!b) return false; b.setAttribute('data-wtip', '1'); b.scrollIntoView({ block: 'center' }); return true; });
@@ -199,7 +230,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       // The names of the app's screens and buttons, marked wherever the app's words name them in a message, a question,
       // a tip or a help line (W-2). Read from the source; a name that opens its text is a label or a title, not a mention,
       // and so is a text of three words or fewer, or a short title ending in a question mark.
-      const NAMES = ['Plan', 'Stats', 'History', 'Settings', 'Undo', 'Discard', 'Resume', 'Finish', 'Recently deleted', 'Weekly set targets', 'Default targets', 'Set a target', 'Your training', 'Save now', 'Export backup', 'Change photo', 'Create account', 'Save for later', 'Short on time', 'Make it lighter', 'New from a template', 'Your data and backups', 'Add to Home Screen', 'Guide', 'Muscle map', 'More options', 'Measurements', 'Apply', 'Copy diagnostics', 'Report a problem', 'Log a past workout', 'Type or dictate sets'];
+      const NAMES = ['Plan', 'Stats', 'History', 'Settings', 'Undo', 'Discard', 'Resume', 'Finish', 'Recently Deleted', 'Weekly Set Targets', 'Default Targets', 'Set a Target', 'Your Training', 'Save Now', 'Export Backup', 'Change Photo', 'Create Account', 'Save for Later', 'Short on Time', 'Make It Lighter', 'New from a Template', 'Your Data and Backups', 'Add to Home Screen', 'Guide', 'Muscle Map', 'More Options', 'Measurements', 'Apply', 'Copy Diagnostics', 'Report a Problem', 'Log a Past Workout', 'Type or Dictate Sets'];
       const KINDS = /toast|confirmBox|\bask\b|tip|help|howText|noteOnce|syncAndSay|setCloud|text \((msg|why)\)/;
       const bare = t => t.replace(/\*\*[^*]+\*\*/g, m => ' '.repeat(m.length)).replace(/<b>.*?<\/b>/g, m => ' '.repeat(m.length));
       const plain = [];
@@ -263,7 +294,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     await N.page.click('[data-act="obAcctLater"]').catch(() => {}); await wait(300);
     await said(N, 'Set up');
     await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(400);
-    await said(N, 'Pick a routine');
+    await said(N, 'Pick a Routine');
     await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
     await tabs(N, 'new install');
     await N.browser.close();
@@ -298,6 +329,157 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // Each on its own line, since the failure's own line is cut short.
     for (const h of hits) console.log('     ', h);
     ok(!hits.length, '6. with reps in reserve off, nothing a lifter reads names it, outside what turns it on and the Guide', hits);
+  }
+  if (run(7)) {
+    const { SHEETS, DEMO, START } = require('./sheetstates');
+    // Each name as the test reads it: drawn names in the page or the open sheet, data masked as ⟨x⟩.
+    const NAMES_DRAWN = () => {
+      const L = window.__ironlog, st = L.state;
+      const lift = [...new Set([...L.libExercises().map(e => e.name), ...st.exercises.map(e => e.name), ...st.exercises.flatMap(e => Object.values(e.machines || {})), ...st.routines.map(r => r.name)].filter(x => typeof x === 'string' && x.length > 1))].sort((a, b) => b.length - a.length);
+      const days = new Set(st.routines.flatMap(r => r.days.map(d => d.name)));
+      const mask = t => { let o = t; for (const d of lift) o = o.split(d).join('⟨x⟩'); return o; };
+      const m = document.getElementById('modal');
+      const root = m && !m.hidden && m.childElementCount ? m : document.getElementById('view');
+      const out = [];
+      const clean = t => t.replace(/\s+/g, ' ').replace(/[›⌄▾▴]/g, '').replace(/^[+⠿]\s*/, '').trim();
+      const push = (kind, el, text) => {
+        const t = clean(text == null ? el.textContent : text);
+        // Not a name: a sentence, a figure (a count or a load leading the words), the lifter's day.
+        if (!t || !/[A-Za-z]/.test(t) || days.has(t) || /[?.]$/.test(t) || /^[0-9]/.test(t)) return;
+        // In bold, a number, an address or an email is data the line points to, not a name.
+        if (kind.startsWith('bold') && /[0-9@/]/.test(t)) return;
+        out.push([kind, mask(t)]);
+      };
+      // A label's own words: its text and inline marks, never a field, a tip's i or a control inside it.
+      const own = el => [...el.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && /^(B|STRONG|SPAN|EM)$/.test(n.tagName) && !n.matches('.tipi,.muted,.small,.sec-s'))).map(n => n.textContent).join('');
+      for (const el of root.querySelectorAll('.sec-t,.subsec-t,h1,h2,.ph .kick,.eyebrow,.sheet-h h3,h3,h4')) push('heading', el, own(el));
+      for (const el of root.querySelectorAll('button')) {
+        if (el.closest('.sg,.rirstrip,.wkbar,.cal,.wk7,.days7') || el.classList.contains('tipi')) continue;
+        // A button whose words are its label: plain text and marks, not a card holding data in parts.
+        if ([...el.children].some(c => !/^(B|STRONG|SVG|I)$/.test(c.tagName) && !c.matches('.chev,[aria-hidden="true"]'))) continue;
+        push(el.classList.contains('chip') ? 'chip' : 'button', el);
+      }
+      for (const el of root.querySelectorAll('.tag')) push('tag', el);
+      // A setting's label above its chips: the words with a tip under them, or the line just above the chips.
+      for (const el of root.querySelectorAll('.hastip')) if (!/\d/.test(el.textContent)) push('label', el);
+      for (const el of root.querySelectorAll('.chips, .ob-units, .seg')) { const p = el.previousElementSibling; if (p && ((p.tagName === 'P' && p.classList.contains('muted')) || p.tagName === 'SPAN') && !/\d/.test(p.textContent)) push('label', p, own(p)); }
+      for (const el of root.querySelectorAll('label.field > span:first-child, span[id^="lt-"]')) push('label', el, own(el));
+      // A field's label written straight into it, and a label that is a button (a file to choose).
+      for (const el of root.querySelectorAll('label.field, label.btn')) if (!el.querySelector(':scope > span:first-child, span[id^="lt-"]')) push('label', el, own(el));
+      for (const el of root.querySelectorAll('label.check-inline')) if (!el.querySelector('span[id^="lt-"]')) push('label', el, own(el));
+      // Bold is a name or a heading run into its paragraph; emphasis is strong, and what a lifter would type is kbd.
+      for (const el of root.querySelectorAll('b')) if (!el.closest('button,h3,h4,.sec-t,label')) push('bold', el);
+      for (const el of root.querySelectorAll('[data-tip]')) for (const mm of el.getAttribute('data-tip').matchAll(/\*\*([^*]+)\*\*/g)) push('bold in a tip', null, mm[1]);
+      if (root.id === 'view') for (const el of document.querySelectorAll('#tabs button')) push('tab', el);
+      // A number and its unit drawn with a plain space between them, which a line can break at (keepUnits, view.ts).
+      for (const g of root.innerText.match(/\S*\d (lb|kg|km|mi|cm|min|sec)\b/g) || []) out.push(['unit gap', g]);
+      return out;
+    };
+    const got = new Map();
+    const take = (where, list) => { for (const [k, t] of list) { const key = `${k}: ${t}`; if (!got.has(key)) got.set(key, where); } };
+    const helpOpen = () => document.querySelectorAll('#view [id^="help-"][hidden]').forEach(h => { h.hidden = false; });
+    // Every sheet, in the states a lifter meets it in.
+    const B = await (require('./h').engine).launch();
+    for (const [name, seed, prep] of SHEETS) {
+      const P = await open(FILE, { browser: B, clock: '2026-10-11T12:00:00' });
+      try {
+        await P.page.evaluate(async ([seed, prep]) => { const L = window.__ironlog; const Run = Object.getPrototypeOf(async () => {}).constructor; await new Run('L', seed)(L); L.render(); await new Run('L', prep)(L); }, [seed, prep]);
+        await wait(250);
+        take(name, await P.page.evaluate(NAMES_DRAWN));
+      } catch (e) { console.log('note 7. a sheet not reached:', name, String(e).slice(0, 120)); }
+      await P.ctx.close();
+    }
+    // Every tab, its folds and help open; a workout, its sheets, a lighter day, Finish; a first run.
+    const P = await open(FILE, { browser: B, clock: '2026-10-11T12:00:00' });
+    await P.page.evaluate(DEMO => { const L = window.__ironlog; new Function('L', DEMO)(L); L.render(); }, DEMO);
+    for (const tab of ['today', 'program', 'dash', 'history', 'settings']) {
+      await P.page.evaluate(t => { const L = window.__ironlog; L.ui.tab = t; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }, tab);
+      await wait(250);
+      await P.page.evaluate(helpOpen);
+      take(tab, await P.page.evaluate(NAMES_DRAWN));
+    }
+    await P.page.evaluate(START => { const L = window.__ironlog; new Function('L', START)(L); L.render(); }, START);
+    await wait(350);
+    await P.page.evaluate(helpOpen);
+    take('a workout', await P.page.evaluate(NAMES_DRAWN));
+    for (const kind of ['wkmenu', 'checkin']) { await P.page.evaluate(k => window.__ironlog.openModal({ kind: k }), kind); await wait(200); take(`the ${kind} sheet`, await P.page.evaluate(NAMES_DRAWN)); await P.page.evaluate(() => window.__ironlog.ACT.mClose()); }
+    await P.page.evaluate(() => { const L = window.__ironlog; L.state.draft.ex.forEach(b => b.sets.forEach(x => { if (x.w === '' || x.w == null) x.w = 50; x.r = 8; x.done = true; })); L.saveNow(); L.render(); });
+    await P.page.click('#view .fin-row [data-act="finish"]').catch(() => {}); await wait(450);
+    take('Finish', await P.page.evaluate(NAMES_DRAWN));
+    // The Guide, every topic open.
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.openModal({ kind: 'guide', open: '' }); });
+    await wait(250);
+    await P.page.evaluate(() => document.querySelectorAll('#modal details').forEach(x => { x.open = true; }));
+    await wait(150);
+    take('the Guide', await P.page.evaluate(NAMES_DRAWN));
+    await P.ctx.close();
+    const N = await open(FILE, { browser: B, realStarter: true, clock: '2026-10-11T12:00:00' });
+    await wait(500); take('the first page', await N.page.evaluate(NAMES_DRAWN));
+    await N.page.click('[data-act="obAcctLater"]').catch(() => {}); await wait(250); take('Set up', await N.page.evaluate(NAMES_DRAWN));
+    await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(350); take('Pick a Routine', await N.page.evaluate(NAMES_DRAWN));
+    // The library's lifts are names too: read here, since the walk keeps them apart as the lifter's data.
+    for (const nm of await N.page.evaluate(() => window.__ironlog.libExercises().map(e => e.name))) { const key = `a library lift: ${nm}`; if (!got.has(key)) got.set(key, 'the library'); }
+    await N.ctx.close();
+    await B.close();
+    // The names in bold in the app's messages, questions and tips, read from its source: a placeholder is data.
+    const list = JSON.parse(require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, '..', 'scripts', 'copy.js')], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    for (const e of list) for (const mm of e.text.matchAll(/\*\*([^*]+)\*\*/g)) if (!/\$\{/.test(mm[1]) && !/[0-9@/]/.test(mm[1])) { const key = `bold in a message: ${mm[1]}`; if (!got.has(key)) got.set(key, `${e.file}:${e.line}`); }
+    /* Names in states the walk does not reach, read from the source: the words written inside a heading, a button, a
+       summary, a field's or a button's label, a tag and an eyebrow, and a sheet's title, a choice between written words
+       read as each of them and anything else as data. Text that is a sentence, or led by data, is not a name. */
+    const fs = require('fs'), dirApp = require('path').join(__dirname, '..', 'src', 'app');
+    const OPEN = /<(h[1-4]|button|summary|label)\b([^>]*)>|<(span|p|div|small)\b([^>]*class="[^"]*\b(tag|eyebrow|kick|hastip)\b[^"]*"[^>]*)>/g;
+    for (const f of fs.readdirSync(dirApp).filter(f => f.endsWith('.ts'))) {
+      const t = fs.readFileSync(require('path').join(dirApp, f), 'utf8');
+      const at = i => `${f}:${t.slice(0, i).split('\n').length}`;
+      const name = (s, where) => { s = s.replace(/\s+/g, ' ').replace(/[›⌄▾▴✕×+…↑↓]/g, '').trim();
+        if (s && /[A-Za-z]/.test(s) && s.split(' ').length > 1 && !/[?.]$/.test(s) && !/\. /.test(s) && /^[A-Z]/.test(s)) { const key = `written: ${s}`; if (!got.has(key)) got.set(key, where); } };
+      for (const m of t.matchAll(OPEN)) {
+        const tag = m[1] || m[3]; const attrs = m[2] || m[4] || '';
+        if (tag === 'label' && !/class="[^"]*\b(field|btn|check-inline)\b/.test(attrs)) continue;
+        let i = m.index + m[0].length, body = '', depth = 0;
+        for (; i < t.length && i < m.index + m[0].length + 600; i++) {
+          if (t.startsWith('${', i)) { depth++; body += t[i]; continue; }
+          if (depth && t[i] === '}') { depth--; body += t[i]; continue; }
+          if (!depth && (t[i] === '<' || t[i] === '`')) break;
+          body += t[i];
+        }
+        let texts = [''];
+        for (const p of body.split(/(\$\{(?:[^{}]|\{[^{}]*\})*\})/)) {
+          if (!p.startsWith('${')) { texts = texts.map(x => x + p); continue; }
+          const strs = [...p.matchAll(/'([^'$]*)'/g)].map(q => q[1]);
+          const choice = strs.length && /^\$\{[^'`]*\?\s*'[^']*'\s*:\s*('[^']*'|[^'`]*\?\s*'[^']*'\s*:\s*'[^']*')\s*\}$/.test(p);
+          texts = choice ? texts.flatMap(x => strs.map(s => x + s)) : texts.map(x => x + ' ⟨x⟩ ');
+        }
+        for (const s of texts) name(s, at(m.index));
+      }
+      // A group's label written as the line just above its chips.
+      for (const m of t.matchAll(/<p class="[^"]*\bmuted\b[^"]*">([^<$]+)<\/p>\s*<div class="(?:chips|ob-units|seg)\b/g)) name(m[1], at(m.index));
+      for (const m of t.matchAll(/\btitle: ([^,\n]*)/g)) for (const q of m[1].matchAll(/'([^'$]+)'/g)) name(q[1], at(m.index));
+      // Every sheet that asks before an action (confirmBox, ask): its title and its buttons, read by the TypeScript parser.
+      const ts = require('typescript');
+      const sf = ts.createSourceFile(f, t, ts.ScriptTarget.Latest, true);
+      const said = n => !n ? [] : ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? [n.text]
+        : ts.isTemplateExpression(n) ? [n.head.text + n.templateSpans.map(x => ' ⟨x⟩ ' + x.literal.text).join('')]
+        : ts.isConditionalExpression(n) ? [...said(n.whenTrue), ...said(n.whenFalse)] : ts.isParenthesizedExpression(n) ? said(n.expression)
+        : ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.BarBarToken ? [...said(n.left), ...said(n.right)] : [];
+      const visit = node => {
+        if (ts.isCallExpression(node) && /(^|\.)(confirmBox|ask)$/.test(node.expression.getText(sf))) {
+          const isAsk = /ask$/.test(node.expression.getText(sf)); const where = at(node.getStart(sf));
+          const alt = isAsk ? node.arguments[3] : node.arguments[5];
+          const alts = alt && ts.isObjectLiteralExpression(alt) ? alt.properties.filter(p => p.name && p.name.getText(sf) === 'label').flatMap(p => said(p.initializer)) : said(alt);
+          for (const x of [...said(node.arguments[0]), ...said(node.arguments[2]), ...alts]) name(x.replace(/\*\*/g, ''), where);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+    const gaps = [...got].filter(([key]) => key.startsWith('unit gap: ')).map(([key, where]) => `${key.slice(10)} (${where})`);
+    ok(!gaps.length, '7. no number is drawn apart from its unit by a space a line can break at, on any screen or sheet read here', gaps.slice(0, 20));
+    for (const [key] of [...got]) if (key.startsWith('unit gap: ')) got.delete(key);
+    const bad = [...got].filter(([key]) => { const t = key.slice(key.indexOf(': ') + 2); return titleStyle(t) !== t; }).map(([key, where]) => { const t = key.slice(key.indexOf(': ') + 2); return `${key} (${where}): ${titleStyle(t)}`; });
+    for (const b of bad) console.log('     ', b);
+    ok(!bad.length, `7. every name is in Apple's title style: tabs, titles, buttons, chips, tags, setting labels and bold names (${got.size} read)`, bad.length);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

@@ -55,9 +55,9 @@ function rNewDo(nm: string): void {
   }
   const r: Routine = {
     id: uid(),
-    name: nm || 'New routine',
+    name: nm || 'New Routine',
     schedule: 'cycle',
-    days: NEW_DAYS.map(x => ({ id: uid(), name: x ? 'Rest' : 'Training day', rest: !!x, items: [] }))
+    days: NEW_DAYS.map(x => ({ id: uid(), name: x ? 'Rest' : 'Training Day', rest: !!x, items: [] }))
   };
   act(() => {
     state.routines.push(r);
@@ -124,7 +124,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     ui.bRoutine = r.id;
     render();
-    toast(`${r.name} added. Tap **Make active** to use it.`);
+    toast(`${r.name} added. Tap **Make Active** to use it.`);
   },
   rNew() {
     openModal({ kind: 'routineNew' });

@@ -129,11 +129,11 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
     const before = await draftOf(D);
     await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
     const leave = await D.page.$('#modal [data-op="wkAway"]');
-    if (ok(!!leave, '3. the session has Save for later, in its Workout sheet (Save and leave before 2.63)')) {
+    if (ok(!!leave, '3. the session has Save for Later, in its Workout sheet (Save and leave before 2.63)')) {
       await leave.click();
       await wait(400);
       const t = await D.page.evaluate(() => ({ resume: !!document.querySelector('#view [data-act="wkResume"]'), start: !!document.querySelector('#view [data-act="startSession"], #view [data-act="startFree"]'), session: !!document.querySelector('#view section.block'), secs: [...document.querySelectorAll('#view [data-sk]')].map(e => e.dataset.sk), draft: !!window.__ironlog.state.draft }));
-      ok(t.resume && !t.start && !t.session && t.draft, '3. Save for later shows Today with a card to resume the workout, and no Start', t);
+      ok(t.resume && !t.start && !t.session && t.draft, '3. Save for Later shows Today with a card to resume the workout, and no Start', t);
       ok(JSON.stringify(t.secs) === JSON.stringify(secs0), "3. Today's own sections are there as without a workout (its Body among them when shown), less the planned day's preview", { secs0, now: t.secs });
       ok((await draftOf(D)) === before, '3. the workout is kept as it was');
       await D.page.click('#view [data-act="wkResume"]').catch(() => {});
@@ -169,7 +169,7 @@ const draftOf = D => D.page.evaluate(() => { const d = window.__ironlog.state.dr
         return { sw, small, n: els.length };
       });
       await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
-      ok(m1.n === 3 && !m1.sw && !m1.small, `4. the Workout button and its sheet's Bodyweight and Save for later fit 320 px with 44 px targets (${dark ? 'dark' : 'light'})`, m1);
+      ok(m1.n === 3 && !m1.sw && !m1.small, `4. the Workout button and its sheet's Bodyweight and Save for Later fit 320 px with 44 px targets (${dark ? 'dark' : 'light'})`, m1);
       await wkOp(D.page, 'wkAway').catch(() => {});
       const m2 = await D.page.evaluate(() => { const r = document.querySelector('#view [data-act="wkResume"]'); const b = r && r.getBoundingClientRect(); return { sw: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth, h: b ? b.height : 0 }; });
       ok(!m2.sw && m2.h >= 44, `4. the resume card fits 320 px with a 44 px button (${dark ? 'dark' : 'light'})`, m2);

@@ -73,7 +73,7 @@ const CLOCK = '2026-10-14T10:00:00';
       L.ui.tab = 'today'; L.render(); const before = { ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent };
       L.state.settings.restWeeks = [L.weekStart(L.today())]; L.invalidate(); L.render();
       return { before, ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent }; });
-    ok(r.before.ring && /of/.test(r.before.wk) && !r.ring && /^Rest week/.test(r.wk), 'a rest week shows no ring and This week says Rest week (not 0 of 4)', r);
+    ok(r.before.ring && /of/.test(r.before.wk) && !r.ring && /^Rest Week/.test(r.wk), 'a rest week shows no ring and This week says Rest Week (not 0 of 4)', r);
     ok(!P.errors.length, 'no page errors (rest week)', P.errors);
     await P.ctx.close();
   }

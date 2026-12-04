@@ -69,7 +69,7 @@ async function app(o = {}) {
     const chips = async () => D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('[aria-label="Plates on hand"] button')].map(b => [b.dataset.v, b.getAttribute('aria-pressed')]); });
     const kg = await chips();
     const has = v => kg.find(c => c[0] === v);
-    ok(['2', '1.5', '1', '0.5'].every(v => has(v) && has(v)[1] === 'false') && has('20')[1] === 'true', '2. in kg, Your gym offers 2, 1.5, 1 and 0.5 kg as buttons, off, beside the usual plates', kg);
+    ok(['2', '1.5', '1', '0.5'].every(v => has(v) && has(v)[1] === 'false') && has('20')[1] === 'true', '2. in kg, Your Gym offers 2, 1.5, 1 and 0.5 kg as buttons, off, beside the usual plates', kg);
     const before = await D.page.evaluate(() => { const L = window.__ironlog; return L.suggest('bench', L.planFor('bench'), {}).target; });
     ok(await D.page.evaluate(() => !window.__ironlog.state.settings.gym || !window.__ironlog.state.settings.gym.plates), '2. (a guard) with none tapped, the gym keeps no plate list, so no load moves');
     await D.page.evaluate(() => window.__ironlog.ACT.gymPlate({ dataset: { v: '1' } })); // the section may be folded; its tap's own handler
@@ -85,7 +85,7 @@ async function app(o = {}) {
     ok(after === before, '2. (a guard) back to the usual plates, the suggestion is as before', { before, after });
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.invalidate(); L.render(); });
     const lb = await chips();
-    ok(lb.some(c => c[0] === '1.25' && c[1] === 'false'), '2. in lb, Your gym offers 1.25 lb as a button, off', lb);
+    ok(lb.some(c => c[0] === '1.25' && c[1] === 'false'), '2. in lb, Your Gym offers 1.25 lb as a button, off', lb);
     await D.browser.close();
   }
 

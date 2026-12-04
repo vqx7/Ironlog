@@ -65,7 +65,7 @@ const T = '2026-11-06';
     ok(await has(), '1. Undo after the second delete brings the session back', u1);
     ok(!/step/i.test(u1) && /session deleted/i.test(u1), '1. Undo says what it took back, "Session deleted", with no count of steps (2.29: "Undone. 2 steps left")', u1);
     const u2 = await undo();
-    ok(!(await has()) && /restored/i.test(u2) && !/step/i.test(u2), '1. the next Undo takes back the Restore, and says so (2.29: "Nothing to undo there", the delete\'s stale step)', { u2, has: await has() });
+    ok(!(await has()) && /restored/i.test(u2) && !/step/i.test(u2), '1. the next Undo takes back the Restore, and says so (2.29: "Nothing to Undo there", the delete\'s stale step)', { u2, has: await has() });
     const u3 = await undo();
     ok((await has()) && /session deleted/i.test(u3), '1. the next takes back the first delete: one history, newest first', u3);
     const u4 = await undo();
@@ -108,7 +108,7 @@ const T = '2026-11-06';
       return { spacing: at(22.5), rack: at(22.5, rack), onRack: at(50 * LB), onRackGym: at(50 * LB, rack), eight: at(8 * LB), twelve: at(12 * LB) };
     });
     ok(r.spacing.to54 === null, '2. RC-1: 49.6 lb (22.5 kg) dumbbells, going heavier toward 54 lb, read from the rack\'s spacing: nothing, the next real weight is 55 (2.29: 50 lb, a sliver)', r.spacing);
-    ok(r.rack.to54 === null, '2. (a guard) the same on Your gym\'s rack in lb: nothing', r.rack);
+    ok(r.rack.to54 === null, '2. (a guard) the same on Your Gym\'s rack in lb: nothing', r.rack);
     ok(r.spacing.to56 === 55 && r.rack.to56 === 55, '2. (a guard) toward 56 lb both offer 55', r);
     ok(r.spacing.step === 55 && r.rack.step === 55, '2. (a guard, NEW-70) the step at the top of the range is 55 on both', r);
     ok(r.onRack.to54 === null && r.onRack.to56 === 55 && r.onRackGym.to56 === 55, '2. (a guard) from 50 lb on the rack, as before', r);
@@ -165,7 +165,7 @@ const T = '2026-11-06';
     for (const kg of Object.keys(want)) {
       const g = got[kg], [up, light] = want[kg];
       ok(g.up === up && g.five === up, `4. ${kg} kg dumbbells (${g.lb} lb): the step up and the step mid-workout at 5 in reserve are ${up} lb`, g);
-      ok(g.light === light && g.deload === light, `4. ${kg} kg dumbbells (${g.lb} lb): a Lighter day and a deload come down from the weight lifted, ${light} lb`, g);
+      ok(g.light === light && g.deload === light, `4. ${kg} kg dumbbells (${g.lb} lb): a Lighter Day and a deload come down from the weight lifted, ${light} lb`, g);
     }
     ok(!D.errors.length, '4. no page errors', D.errors);
     await D.browser.close();
@@ -196,7 +196,7 @@ const T = '2026-11-06';
       L.toast('Something else', true);
       return L.undoStack.map(e => e.said || '');
     });
-    ok(named.length === 1 && named[0] === '', '5. a message with Undo shown after its turn names no older step (r76 at a0fe230 named it, as Settings\' Your gym in kg did)', named);
+    ok(named.length === 1 && named[0] === '', '5. a message with Undo shown after its turn names no older step (r76 at a0fe230 named it, as Settings\' Your Gym in kg did)', named);
     ok(!D.errors.length, '5. no page errors', D.errors);
     await D.browser.close();
   }

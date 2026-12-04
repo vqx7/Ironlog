@@ -99,7 +99,7 @@ async function logSet(page, b, s, w, r) {
     for (const date of [addD(DAY, -182), '2026-08-01']) {
       const P = await lifter([[date, 'bench', [[315, 1, 0]]]]);
       const g = await sug(P, 'bench');
-      ok(g.w > 135 && g.w < 315 && /Back after \d+ weeks: about \d+ lb/.test(g.text), `1. a guard: an old best on ${date} (182 days or less) is the usual way back, a load lighter than it`, g);
+      ok(g.w > 135 && g.w < 315 && /Back after \d+ weeks: about \d+\slb/.test(g.text), `1. a guard: an old best on ${date} (182 days or less) is the usual way back, a load lighter than it`, g);
       await P.ctx.close(); await P.browser.close();
     }
   }
@@ -138,7 +138,7 @@ async function logSet(page, b, s, w, r) {
     const P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-11-03', 'bench', [[245, 1, 1]]], ['2026-11-05', 'bench', [[225, 8, 1]]]]);
     const r = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.allTimeBests('bench'); const prs = L.IDX().prs.filter(p => p.exId === 'bench' && p.big);
       return { heavy: b && b.heavy ? [Math.round(b.heavy.p.w / 0.45359237), b.heavy.p.r, b.heavy.date] : null, prs: prs.map(p => [p.date, p.type]) }; });
-    ok(JSON.stringify(r.heavy) === JSON.stringify([315, 1, '2016-03-01']), '4. a guard: All-time bests keeps the old best, 315 x 1 in 2016', r);
+    ok(JSON.stringify(r.heavy) === JSON.stringify([315, 1, '2016-03-01']), '4. a guard: All-Time Bests keeps the old best, 315 x 1 in 2016', r);
     // A PR is a set stronger than every earlier one (CLAUDE.md), the old best included: PRs stay all-time.
     ok(!r.prs.length, '4. a guard: 245 x 1 and 225 x 8, each weaker than the old 315 x 1, count no PR', r);
     await P.ctx.close(); await P.browser.close();
@@ -147,7 +147,7 @@ async function logSet(page, b, s, w, r) {
   if (run(5)) {
     let P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-10-20', 'bench', [[245, 3, 1]]], ['2026-11-03', 'bench', [[225, 5, 2]]]]);
     let b = await P.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const s = d.querySelector('.bx[data-ex="bench"] summary'); return s ? [...s.querySelectorAll('.bs')].map(x => x.textContent.trim()) : null; });
-    ok(b && b.length === 2 && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(b[0]) && /^Since you came back on Oct 20: .*heaviest 245×3, Oct 20$/.test(b[1]), '5. All-time bests: the best ever, and the best since you came back beside it (2.46: the 2016 best alone)', b);
+    ok(b && b.length === 2 && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(b[0]) && /^Since you came back on Oct 20: .*heaviest 245×3, Oct 20$/.test(b[1]), '5. All-Time Bests: the best ever, and the best since you came back beside it (2.46: the 2016 best alone)', b);
     await P.ctx.close(); await P.browser.close();
     // Guards: no long break, or a best ever made since coming back, shows one line as before.
     for (const [why, sessions] of [
@@ -265,7 +265,7 @@ async function logSet(page, b, s, w, r) {
       const Q = await lifter([...[0, 7, 14].map(k => [addD(start, k), 'bench', [[225, 8, 1 + k / 7], [225, 8, 1 + k / 7], [225, 8, 1 + k / 7]]]), ...more]);
       const r = await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render();
         const t = document.getElementById('view').innerText;
-        return { today: /Load due/.test(t), easier: !!(L.IDX().exStats.bench || {}).easier }; });
+        return { today: /Load Due/.test(t), easier: !!(L.IDX().exStats.bench || {}).easier }; });
       await Q.ctx.close(); await Q.browser.close();
       return r;
     };

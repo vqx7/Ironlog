@@ -174,7 +174,7 @@ function profApplyWhat(): string {
   const P = PROFILE_PLAN;
   const heavy = p.goal === 'both' ? P.both : P.strength;
   return p.exp === 'new'
-    ? `${rirOff() ? 'Reps to spare' : 'Reps in reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
+    ? `${rirOff() ? 'Reps to spare' : 'Reps in Reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
     : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
 }
 /** Moves the app's own weekly targets from the old profile's to the new one's, leaving a target the lifter typed; returns what moved, as copies. */
@@ -218,10 +218,10 @@ export function profFields(): TemplateResult {
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${profGoalTip(rirOff())}>Goal</span></p>
 ${profChips('goal', PROF_GOALS, p.goal, 'Goal')}</div>
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${profExpTip(rirOff())}>Years lifting</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${profExpTip(rirOff())}>Years Lifting</span></p>
 ${profChips('exp', PROF_EXP, p.exp, 'Years lifting')}</div>
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Ready-made routines that fit are marked when you pick one. Every other day fits 3 or 4.">Days a week</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Ready-made routines that fit are marked when you pick one. Every other day fits 3 or 4.">Days a Week</span></p>
 ${profChips(
   'days',
   PROF_DAYS.map(d => [d, String(d)] as const),
@@ -247,11 +247,11 @@ function profSettings(): TemplateResult {
   const ap = profApplyList(R);
   return html`${profFields()} <label class="field">${labelTip(
     'lt-timeBudget',
-    'Lifting time budget (minutes)',
+    'Lifting Time Budget (Minutes)',
     'Planned days whose time estimate runs over it are flagged. Rest per exercise is set in **Plan**; 0 s means no timer.'
   )}<input type="text" inputmode="numeric" data-bind="timeBudget" aria-labelledby="lt-timeBudget" .value=${fieldValue(s.timeBudget == null ? '' : String(s.timeBudget))} placeholder="e.g. 70"/></label>
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k]) => !TRACK_ONLY.has(k)).map(
     ([k, l]) =>
       html`<button class=${f.includes(k) ? 'chip on' : 'chip'} data-act="profSet" data-k="focus" data-v=${k} aria-pressed=${String(f.includes(k))}>${l}</button>`
@@ -332,7 +332,7 @@ function gymSettings(): TemplateResult {
     `What your gym has, so suggested loads are ones you can pick up. Blank keeps the usual steps (${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells read from what you log). A step set on an exercise or in your plan still wins for that lift.`
   )}
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Labelled in</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
 <div class="ob-units" role="group" aria-label="Your gym's weights are labelled in">${(['lb', 'kg'] as const).map(
     k =>
       html`<button class=${u === k ? 'chip on' : 'chip'} data-act="gymUnit" data-v=${k} aria-pressed=${String(u === k)}>${k}</button>`
@@ -343,9 +343,9 @@ ${
     ? html`<p class="small u-m0">Suggestions show in ${appU()}, on the ${u} weights below.</p>
 `
     : nothing
-} <label class="field">${labelTip('lt-barKg', `Bar weight (${appU()})`, "Suggested barbell loads are this bar and the plates on hand. A lift's own bar, such as a trap or EZ bar, is set in its exercise editor.")}<input type="text" inputmode="decimal" data-bind="barKg" aria-labelledby="lt-barKg" .value=${fieldValue(fmtWApp(barKg()))}/></label>
+} <label class="field">${labelTip('lt-barKg', `Bar Weight (${appU()})`, "Suggested barbell loads are this bar and the plates on hand. A lift's own bar, such as a trap or EZ bar, is set in its exercise editor.")}<input type="text" inputmode="decimal" data-bind="barKg" aria-labelledby="lt-barKg" .value=${fieldValue(fmtWApp(barKg()))}/></label>
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="A barbell is loaded with these plates, a pair at a time, so its suggested loads are ones they make. A plate-loaded machine steps by two of the smallest, one a side; a landmine by one. Tap a plate your gym does not have, or add one it has that is not here.">Plates on hand (${u})</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="A barbell is loaded with these plates, a pair at a time, so its suggested loads are ones they make. A plate-loaded machine steps by two of the smallest, one a side; a landmine by one. Tap a plate your gym does not have, or add one it has that is not here.">Plates on Hand (${u})</span></p>
 <div class="chips" role="group" aria-label="Plates on hand">${[
     ...plates,
     ...CHANGE_PLATES[u === 'kg' ? 'kg' : 'lb'].filter(p => !plates.includes(p)),
@@ -357,8 +357,8 @@ ${
         html`<button class=${on.includes(p) ? 'chip on' : 'chip'} data-act="gymPlate" data-v=${String(p)} aria-pressed=${String(on.includes(p))}>${fmtG(p)}</button>`
     )}</div>
 <div class="grid2 u-mt6_aiend">
-<label class="field">Another plate (${u})<input type="text" inputmode="decimal" id="gymPlateNew" placeholder=${lb ? '1.25' : '1'} /></label>
-<button class="btn" data-act="gymPlateAdd">Add plate</button>
+<label class="field">Another Plate (${u})<input type="text" inputmode="decimal" id="gymPlateNew" placeholder=${lb ? '1.25' : '1'} /></label>
+<button class="btn" data-act="gymPlateAdd">Add Plate</button>
 </div>
 </div>
 <div>
@@ -371,10 +371,10 @@ ${
 <div class="grid2 u-mt6_aiend">
 <label class="field">${labelTip(
     'lt-dbFine',
-    'Lighter end steps by',
+    'Lighter End Steps By',
     `Many racks go up in smaller steps at the light end, such as ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours does not.`
   )}<input type="text" inputmode="decimal" data-gym="db.fine" aria-labelledby="lt-dbFine" .value=${fieldValue(v('fine'))} placeholder=${String(DB_EXAMPLE[u].fine)} /></label>
-<label class="field">Up to<input type="text" inputmode="decimal" data-gym="db.fineTo" .value=${fieldValue(v('fineTo'))} placeholder=${String(DB_EXAMPLE[u].fineTo)}/></label>
+<label class="field">Up To<input type="text" inputmode="decimal" data-gym="db.fineTo" .value=${fieldValue(v('fineTo'))} placeholder=${String(DB_EXAMPLE[u].fineTo)}/></label>
 </div>
 <p class=${half ? 'small u-m6-0-0' : 'small muted u-m6-0-0'} id="gymDbList">${
     half
@@ -386,9 +386,9 @@ ${
 </div>
 <label class="field">${labelTip('lt-kb', `Kettlebells (${u})`, 'The weights you have, any order, separated by commas')}<input type="text" inputmode="decimal" data-gym="kb" aria-labelledby="lt-kb" .value=${fieldValue(g && g.kb ? g.kb.map(fmtG).join(', ') : '')} placeholder=${lb ? '18, 26, 35, 44, 53' : '8, 12, 16, 20, 24'}/></label> <label class="field">${labelTip(
     'lt-stack',
-    `Cable and machine stacks step by (${u})`,
+    `Cable and Machine Stacks Step By (${u})`,
     'The usual step between pins on your cable and machine stacks. A machine that differs gets its own step in its exercise.'
-  )}<input type="text" inputmode="decimal" data-gym="stack" aria-labelledby="lt-stack" .value=${fieldValue(g && g.stack ? fmtG(g.stack) : '')} placeholder=${lb ? '5' : '2.5'}/></label> ${g ? html`<button class="btn sm" data-act="gymClear">Clear my gym</button>` : nothing}`;
+  )}<input type="text" inputmode="decimal" data-gym="stack" aria-labelledby="lt-stack" .value=${fieldValue(g && g.stack ? fmtG(g.stack) : '')} placeholder=${lb ? '5' : '2.5'}/></label> ${g ? html`<button class="btn sm" data-act="gymClear">Clear My Gym</button>` : nothing}`;
 }
 /* A session in progress takes the new loads on exercises with nothing ticked
    yet; typed loads are never touched (refreshEx, the session's). */
@@ -473,8 +473,8 @@ function rirSettings(): TemplateResult {
   const sc = rirScale();
   /* What RIR is stays on screen here (V): this is where it is decided whether to use it (V, 2026-11-03: the
      text cuts were to override nothing already agreed). */
-  return html`<p class="small u-m0"><b>RIR, reps in reserve:</b> reps you could still have done. RIR 3 or less is a hard set.</p>
-<label class="field">Reps in reserve<select data-bind="rirMode">
+  return html`<p class="small u-m0"><b>Reps in Reserve</b> (RIR): reps you could still have done. RIR 3 or less is a hard set.</p>
+<label class="field">Reps in Reserve<select data-bind="rirMode">
 <option value="on" .selected=${live(s.rirMode === 'on')}>On: log RIR and use it as logged</option>
 <option value="cal" .selected=${live(s.rirMode === 'cal')}>On, corrected by my calibration sets</option>
 <option value="off" .selected=${live(s.rirMode === 'off')}>Off: don't ask, count every working set as hard</option>
@@ -483,7 +483,7 @@ function rirSettings(): TemplateResult {
       ? nothing
       : html`<label class="field">${labelTip(
           'lt-rirScale',
-          'Enter effort as',
+          'Enter Effort As',
           'How you enter and read effort. Stored as RIR either way (RPE 8 is RIR 2, RPE 8.5 is RIR 1.5), so switching changes nothing logged.'
         )}<select data-bind="rirScale" aria-labelledby="lt-rirScale">
 <option value="whole" .selected=${live(sc === 'whole')}>RIR, whole reps (0 to 5)</option>
@@ -496,11 +496,11 @@ function rirSettings(): TemplateResult {
       ? nothing
       : html`<label class="check-inline"><input type="checkbox" data-bind="rirAsk" aria-labelledby="lt-rirAsk" .checked=${live(s.rirAsk === true)}/>${labelTip(
           'lt-rirAsk',
-          `Open the ${effName()} picker after each set`,
+          `Open the ${effName()} Picker After Each Set`,
           "Off: tap a set's RIR box to rate it. On: the picker opens by itself after each ticked set."
         )}</label> <label class="check-inline"><input type="checkbox" data-bind="rirHalf" aria-labelledby="lt-rirHalf" .checked=${live(s.rirHalf === true)}/>${labelTip(
           'lt-rirHalf',
-          `Count ${halfLbl()} as half a set`,
+          `Count ${halfLbl()} as Half a Set`,
           "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set too, in your weekly sets, targets, and the plan's weekly sets. Growth rises as sets end closer to failure, so sets further away still do something; half is a rule of thumb. Estimates, PRs, and recovery are unchanged."
         )}</label>
 <p class="small muted hastip u-m4-0-0" data-tip="A blank RIR is read as your usual RIR on that lift: the middle value of the sets of it you rated in the last 12 weeks, once there are 3. A rule of thumb, so rating a set only sometimes cannot make it look stronger or weaker. Until there are 3, a blank set counts as hard and as 0 reps left for 1RM estimates, which errs low and never inflates a PR. Recovery, calibration, and the light-load check use only the RIR you entered.">Skipping RIR on some sets is fine.</p>
@@ -522,7 +522,7 @@ function layoutSettings(): TemplateResult {
     `Hidden sections are still tracked, and come back where they were. Each time ${APP_NAME} opens, every section starts folded except **Sessions** on **History**. Drag a section by its ⠿ to move it; each tab keeps its order.`,
     'About layout'
   )}</p>
-<div class="row"><button class=${dflt ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(dflt)} data-tip="The layout a new install starts with: **At a glance**, **Coach**, and **Body** hidden on **Today**, **Weekly volume** hidden on **Plan**, and the default order">Default layout</button><button class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show everything</button><button class="btn sm" data-act="layoutReset" data-tip="Puts the sections on every tab back in their default order. Shown or hidden stays as it is.">Reset section order</button></div>
+<div class="row"><button class=${dflt ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(dflt)} data-tip="The layout a new install starts with: **At a Glance**, **Coach**, and **Body** hidden on **Today**, **Weekly Volume** hidden on **Plan**, and the default order">Default Layout</button><button class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button class="btn sm" data-act="layoutReset" data-tip="Puts the sections on every tab back in their default order. Shown or hidden stays as it is.">Reset Section Order</button></div>
 ${HIDE_TABS.map(
   ([t, l]) =>
     html`<div class="hide-grp">
@@ -550,7 +550,7 @@ function acctPanel(): TemplateResult | typeof nothing {
     u && !cloud.on
       ? html`<div class="row spread u-mt6">
 <p class="small u-m0_cyellow">Not saving to your account right now.</p>
-<button class="btn sm" data-act="acctRetry">Try again</button></div>
+<button class="btn sm" data-act="acctRetry">Try Again</button></div>
 `
       : nothing;
   /* Signed out, this one line says where the log is and what an account adds, said once,
@@ -559,10 +559,10 @@ function acctPanel(): TemplateResult | typeof nothing {
     ? html`<div class="panel" id="acctPanel">
 <div class="row spread">
 <p class="small u-m0_minw0_owany">Signed in as <b>${typeof u.email === 'string' ? u.email : ''}</b></p>
-<button class="btn sm" data-act="acctSignOut">Sign out</button></div>
+<button class="btn sm" data-act="acctSignOut">Sign Out</button></div>
 ${stuck}${
         typeof A.deleteAccount === 'function'
-          ? html`<button type="button" class="linkbtn u-mt8_cred" data-act="acctDelete">Delete my account</button>`
+          ? html`<button type="button" class="linkbtn u-mt8_cred" data-act="acctDelete">Delete My Account</button>`
           : nothing
       }</div>
 `
@@ -572,7 +572,7 @@ ${stuck}${
           ? 'Deleting the app from the home screen deletes the log on this phone. An account keeps it, or save a backup file below.'
           : "Clearing this browser's data deletes the log here. An account keeps it, or save a backup file below."
       }><b>Saved on this ${isStandalone() || coarse() ? 'phone' : 'device'} only.</b> Create an account to back it up and use it on any device.</p>
-<div class="row"><button class="btn sm primary" data-act="acctOpen" data-mode="signup">Create account</button><button class="btn sm" data-act="acctOpen" data-mode="signin">Sign in</button></div>
+<div class="row"><button class="btn sm primary" data-act="acctOpen" data-mode="signup">Create Account</button><button class="btn sm" data-act="acctOpen" data-mode="signin">Sign In</button></div>
 </div>
 `;
 }
@@ -608,12 +608,12 @@ function syncInfo(): TemplateResult {
     cloud.status === 'synced'
       ? html`<span class="tag green">Saved</span>`
       : refused
-        ? html`<span class="tag yellow">Not saving</span>`
+        ? html`<span class="tag yellow">Not Saving</span>`
         : cloud.status === 'offline'
-          ? html`<span class="tag yellow">Waiting to save</span>`
+          ? html`<span class="tag yellow">Waiting to Save</span>`
           : html`<span class="tag blue">Saving</span>`;
-  return html`<div class="sync-row">${st}<span class="small muted">Last saved ${when}</span><button class="btn sm" data-act="syncNow">Save now</button></div>
-<p class="small hastip u-m6-0-0" data-tip=${`A new phone or a cleared browser loses nothing: sign in and your log comes back. Deleted items wait in **History**, **Recently deleted**, for ${TRASH_DAYS} days, and **Undo** in **Settings** covers the last ${UNDO_DAYS} days.`}>${
+  return html`<div class="sync-row">${st}<span class="small muted">Last saved ${when}</span><button class="btn sm" data-act="syncNow">Save Now</button></div>
+<p class="small hastip u-m6-0-0" data-tip=${`A new phone or a cleared browser loses nothing: sign in and your log comes back. Deleted items wait in **History**, **Recently Deleted**, for ${TRASH_DAYS} days, and **Undo** in **Settings** covers the last ${UNDO_DAYS} days.`}>${
     refused
       ? 'Saved on this device.'
       : cloud.status === 'offline'
@@ -694,7 +694,7 @@ function asideLine(): TemplateResult | typeof nothing {
   const kept = asideList();
   if (!kept.length) return nothing;
   const words = kept.map(a => `${a.sessions} session${a.sessions === 1 ? '' : 's'}`).join(', ');
-  return html`<p class="small u-m8-0-0" id="asideLine"><b>A log from another account is kept on this phone</b> (${words}). It is used again when that account signs in here. Erase everything removes it.</p>
+  return html`<p class="small u-m8-0-0" id="asideLine"><strong>A log from another account is kept on this phone</strong> (${words}). It is used again when that account signs in here. Erase everything removes it.</p>
 `;
 }
 
@@ -718,7 +718,7 @@ function dataBody(): TemplateResult {
     ENV === 'preview'
       ? html`<div class="panel row spread u-mt8">
 <p class="small u-m0_f1n1n180"><b>Test version.</b> It keeps a separate log. Copy yours in to try it; your log in ${APP_NAME} stays as it is.</p>
-<button class="btn sm primary" data-act="previewCopy">Copy my log in</button></div>
+<button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></div>
 `
       : nothing
   }${asideLine()}${privacyLine()}${safetyLine()}${
@@ -739,15 +739,15 @@ function dataBody(): TemplateResult {
   }${
     unreadableRaw()
       ? html`<div class="panel u-mt8" id="unreadPanel">
-<p class="small u-m0-0-6"><b>A save on this device could not be read</b> by this build, and was kept aside. Restore tries it again, which a later build may read; Show its text to copy it out.</p>
-<div class="row"><button class="btn sm primary" data-act="unreadRestore">Restore it</button><button class="btn sm" data-act="unreadShow">Show its text</button><button class="btn sm" data-act="unreadForget">Forget it</button></div>
+<p class="small u-m0-0-6"><strong>A save on this device could not be read</strong> by this build, and was kept aside. Restore tries it again, which a later build may read; Show its text to copy it out.</p>
+<div class="row"><button class="btn sm primary" data-act="unreadRestore">Restore It</button><button class="btn sm" data-act="unreadShow">Show Its Text</button><button class="btn sm" data-act="unreadForget">Forget It</button></div>
 </div>
 `
       : nothing
   }
 <div class="card stack">
-<div class="row"><button class="btn primary" data-act="export" data-tip="The backup: restores everything, on any device">Export backup (.json)</button><button class="btn" data-act="showBackup" data-tip="The same backup as text, to copy somewhere safe">Show backup text</button><button class="btn" data-act="exportCsv" data-tip="One row per set for spreadsheets. **Import workouts** reads it back, but it is not a full backup: routines and settings are not in it.">Export sets (.csv)</button></div>
-<button class="btn" data-act="impOpen" data-tip="Adds sessions from notes, a spreadsheet, or an export from another app. You check everything before it is saved.">Import workouts</button> <label class="field">Restore a backup file (replaces everything)<input type="file" accept=".json,application/json" id="importFile"/></label> <button class="btn" data-act="pasteImport">Paste backup text instead</button>
+<div class="row"><button class="btn primary" data-act="export" data-tip="The backup: restores everything, on any device">Export Backup (.json)</button><button class="btn" data-act="showBackup" data-tip="The same backup as text, to copy somewhere safe">Show Backup Text</button><button class="btn" data-act="exportCsv" data-tip="One row per set for spreadsheets. **Import Workouts** reads it back, but it is not a full backup: routines and settings are not in it.">Export Sets (.csv)</button></div>
+<button class="btn" data-act="impOpen" data-tip="Adds sessions from notes, a spreadsheet, or an export from another app. You check everything before it is saved.">Import Workouts</button> <label class="field">Restore a Backup File (Replaces Everything)<input type="file" accept=".json,application/json" id="importFile"/></label> <button class="btn" data-act="pasteImport">Paste Backup Text Instead</button>
 <div class="row"><button class="btn" data-act="undo" ?disabled=${!undoStack.length} data-tip=${`Takes back the changes that offered Undo when you made them, one at a time, newest first, from the last ${UNDO_DAYS} days, even after the app is closed. Deleted sessions, cardio, and routines also wait in **History** for ${TRASH_DAYS} days.`}>${undoLabel()}</button></div>
 </div>
 `;
@@ -759,17 +759,17 @@ function dataBody(): TemplateResult {
 function measurementsBody(s: Settings): TemplateResult {
   return html`<div class="card stack">
 <label class="field">Units<select data-bind="unit">
-<option value="lb" .selected=${live(s.unit === 'lb')}>lb and inches</option>
+<option value="lb" .selected=${live(s.unit === 'lb')}>lb and Inches</option>
 <option value="kg" .selected=${live(s.unit === 'kg')}>kg and cm</option>
 </select></label>
 <div class="grid2 one-narrow">
 <label class="field">${labelTip(
     'lt-bwGoalPct',
-    'Bodyweight goal (%/wk)',
+    'Bodyweight Goal (%/wk)',
     'Compared with your 7-day-average bodyweight trend on **Stats**. Leave blank to track without a target.'
   )}<input type="text" inputmode="decimal" data-bind="bwGoalPct" aria-labelledby="lt-bwGoalPct" .value=${fieldValue(s.bwGoalPct == null ? '' : String(s.bwGoalPct))} placeholder="e.g. 0.3 or -0.5"/></label> <label class="field">${labelTip(
     'lt-bwEvery',
-    'Weigh-in reminder',
+    'Weigh-In Reminder',
     'A card on **Today** asks for your bodyweight when the last weigh-in is this old. Pull-ups, dips, and other bodyweight lifts use your latest weigh-in.'
   )}<select data-bind="bwEvery" aria-labelledby="lt-bwEvery">${BW_EVERY.map(
     ([v, l]) => html`<option value=${String(v)} .selected=${live(bwEvery() === v)}>${l}</option>
@@ -797,7 +797,7 @@ ${
   s.style
     ? nothing
     : html`<div>
-<p class="small muted u-m0-0-6_fw600">Accent colour</p>
+<p class="small muted u-m0-0-6_fw600">Accent Colour</p>
 <div class="chips" role="group" aria-label="Accent colour">${ACCENTS.map(
         ([k, l]) =>
           html`<button class=${(s.accent || ACCENT0) === k ? 'chip acc on' : 'chip acc'} data-act="accent" data-v=${k} aria-pressed=${String((s.accent || ACCENT0) === k)}><i class=${`sw sw-${k}`} aria-hidden="true"></i>${l}</button>`
@@ -819,42 +819,42 @@ function timerBody(s: Settings): TemplateResult {
   return html` <div class="card stack">
 <label class="field">${labelTip(
     'lt-timerMode',
-    'Rest timer',
+    'Rest Timer',
     'Auto starts the timer when a set is marked done. Manual starts it from Rest on the exercise.'
   )}<select data-bind="timerMode" aria-labelledby="lt-timerMode">
 <option value="auto" .selected=${live(s.timerMode === 'auto')}>Auto, after each set</option>
 <option value="manual" .selected=${live(s.timerMode === 'manual')}>Manual, from Rest</option>
 <option value="off" .selected=${live(s.timerMode === 'off')}>Off</option>
-</select></label> <label class="check-inline"><input type="checkbox" data-bind="timerSound" .checked=${live(!!s.timerSound)} ?disabled=${s.timerMode === 'off'}/>Sound and vibration when rest ends</label> <label class="check-inline"><input type="checkbox" data-bind="timerCompact" aria-labelledby="lt-timerCompact" .checked=${live(!!s.timerCompact)} ?disabled=${s.timerMode === 'off'}/>${labelTip(
+</select></label> <label class="check-inline"><input type="checkbox" data-bind="timerSound" .checked=${live(!!s.timerSound)} ?disabled=${s.timerMode === 'off'}/>Sound and Vibration When Rest Ends</label> <label class="check-inline"><input type="checkbox" data-bind="timerCompact" aria-labelledby="lt-timerCompact" .checked=${live(!!s.timerCompact)} ?disabled=${s.timerMode === 'off'}/>${labelTip(
     'lt-timerCompact',
-    'Compact timer',
+    'Compact Timer',
     'A small pill in the corner instead of the rest card above the tabs'
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="autoDone" aria-labelledby="lt-autoDone" .checked=${live(!!s.autoDone)}/>${labelTip(
     'lt-autoDone',
-    'Auto-mark a set done after its reps',
+    'Auto-Mark a Set Done After Its Reps',
     'A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo.'
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="loadFill" aria-labelledby="lt-loadFill" .checked=${live(s.loadFill === 'fill')}/>${labelTip(
     'lt-loadFill',
-    'Fill in suggested loads',
+    'Fill In Suggested Loads',
     "Off: a set's load shows in grey until you type one, and ticking the set takes it. On: the suggested load is typed into every row. Either way, a typed load is never changed."
   )}</label> <label class="field">${labelTip(
     'lt-todayStart',
-    'Today starts with',
+    'Today Starts With',
     "Blank: **Today** opens on an empty session, and you add exercises as you go; your plan's day is still one tap away. Each exercise still gets its suggested weight from your history."
   )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${live(s.todayStart !== 'free')}>My plan's day</option>
 <option value="free" .selected=${live(s.todayStart === 'free')}>A blank session (freestyle)</option>
 </select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
     'lt-autoAdj',
-    'Adjust the next sets from the last one',
+    'Adjust the Next Sets from the Last One',
     `After a set clearly easier or harder than planned, the rest of that exercise's sets move up or down, unless you typed their weight. A line says why; Keep puts it back. Up: ${rirOff() ? '' : '2+ reps in reserve over your target, or '}2+ past the top of the range. Down: 2+ under the range. A rep or two lost per set is normal.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
-    'Keep the screen on during a session',
+    'Keep the Screen Awake During a Session',
     'A locked phone pauses this page, so the rest alert cannot sound until you unlock. Keeping the screen on avoids that, at some battery cost.'
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="askedShow" aria-labelledby="lt-askedShow" .checked=${live(!!s.askedShow)}/>${labelTip(
     'lt-askedShow',
-    'In History, show what the app asked for each set',
+    'In History, Show What the App Asked for Each Set',
     'Each set you tick keeps the weight and reps the app asked for it then. With this on, **History** lists them under what you did.'
   )}</label>
 </div>
@@ -863,7 +863,7 @@ function timerBody(s: Settings): TemplateResult {
 
 /** Priority muscles: a chip for each muscle. */
 function priorityBody(s: Settings): TemplateResult {
-  return html`${howText('prio', 'Flagged as **Your priority** under **Muscles** in **Stats**, and favoured by **Pick for me**.')}
+  return html`${howText('prio', 'Flagged as **Your Priority** under **Muscles** in **Stats**, and favoured by **Pick for Me**.')}
 <div class="card chips">${MUSCLES.map(
     ([k, l]) =>
       html`<button class=${s.priorities.includes(k) ? 'chip on' : 'chip'} data-act="prio" data-m=${k}>${l}</button>`
@@ -875,7 +875,7 @@ function priorityBody(s: Settings): TemplateResult {
 function bandsBody(s: Settings): TemplateResult {
   return html`${howText(
     'bands',
-    'Fractional hard sets per week: direct work 1, helper muscles 0.5. 10 to 20 for major muscles fits the dose-response data; the upper number is typical, not a ceiling, and more still helps a little at more cost. The muscles lifters train directly for size have a target to start; glutes, rear delts, calves, and abs start lower, a rule of thumb, as compound lifts work them too. Every other muscle is tracked only, counted with no target, until you give it one with **Set a target** or name it a focus (any but serratus, rotator cuff, neck, and tibialis). Raise one or two muscles for a specialisation block, or set focus muscles in **Your training**. **Default targets** puts every one back.'
+    'Fractional hard sets per week: direct work 1, helper muscles 0.5. 10 to 20 for major muscles fits the dose-response data; the upper number is typical, not a ceiling, and more still helps a little at more cost. The muscles lifters train directly for size have a target to start; glutes, rear delts, calves, and abs start lower, a rule of thumb, as compound lifts work them too. Every other muscle is tracked only, counted with no target, until you give it one with **Set a Target** or name it a focus (any but serratus, rotator cuff, neck, and tibialis). Raise one or two muscles for a specialisation block, or set focus muscles in **Your Training**. **Default Targets** puts every one back.'
   )}
 <div class="card">
 <table class="t">
@@ -892,11 +892,11 @@ ${MUSCLES.map(([k, l]) =>
   !hasTarget(k)
     ? html`<tr>
 <td>${l}</td>
-<td class="r" colspan="2"><span class="small muted">Tracked only</span> <button type="button" class="btn sm" data-act="tgtSet" data-m=${k}>Set a target</button></td>
+<td class="r" colspan="2"><span class="small muted">Tracked only</span> <button type="button" class="btn sm" data-act="tgtSet" data-m=${k}>Set a Target</button></td>
 </tr>
 `
     : html`<tr>
-<td>${l}${TARGETED.has(k) || (prof().focus || []).includes(k) ? nothing : html`<br><button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${k}>Track only</button>`}</td>
+<td>${l}${TARGETED.has(k) || (prof().focus || []).includes(k) ? nothing : html`<br><button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${k}>Track Only</button>`}</td>
 <td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${l} minimum hard sets a week`} data-band=${k} data-bi="0" .value=${fieldValue(String(s.bands[k][0]))}/></td>
 <td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${l} maximum hard sets a week`} data-band=${k} data-bi="1" .value=${fieldValue(String(s.bands[k][1]))}/></td>
 </tr>
@@ -910,7 +910,7 @@ ${MUSCLES.map(([k, l]) =>
     }) &&
     !s.bandsFit &&
     !s.ownTargets
-  }>Default targets</button></div>
+  }>Default Targets</button></div>
 </div>
 `;
 }
@@ -918,7 +918,7 @@ ${MUSCLES.map(([k, l]) =>
 /** Help: the Guide, Report a problem and, for the reader of reports, their inbox. */
 function helpBody(): TemplateResult {
   return html`<div class="card stack">
-<div class="row"><button class="btn" data-act="guideOpen">Guide</button><button class="btn" data-act="fbOpen" data-cat="bug" data-tip="Also for a question or a suggestion: the sheet asks which">Report a problem</button>${acct.reader && FB() ? html`<button class="btn" data-act="fbInbox">Reports inbox</button>` : nothing}</div>
+<div class="row"><button class="btn" data-act="guideOpen">Guide</button><button class="btn" data-act="fbOpen" data-cat="bug" data-tip="Also for a question or a suggestion: the sheet asks which">Report a Problem</button>${acct.reader && FB() ? html`<button class="btn" data-act="fbInbox">Reports Inbox</button>` : nothing}</div>
 </div>
 `;
 }
@@ -932,14 +932,14 @@ function moreBody(hasDemo: boolean): TemplateResult {
   const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
   return html`<div class="card stack">
 <div>
-<p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(
+<p class="small u-m0-0-6"><b>Demo Data</b> ${tipButton(
     `${DEMO_WEEKS} weeks of generated sessions to preview **Today** and **Stats**. Everything demo is tagged and removed in one tap; your real logs are untouched.`,
     'About demo data'
   )}</p>
 <div class="row">${
     hasDemo
-      ? html`<button class="btn" data-act="demoClear">Clear demo data</button>`
-      : html`<button class="btn" data-act="demoLoad">Load demo data</button>`
+      ? html`<button class="btn" data-act="demoClear">Clear Demo Data</button>`
+      : html`<button class="btn" data-act="demoLoad">Load Demo Data</button>`
   }</div>
 </div>
 <div>
@@ -953,10 +953,10 @@ ${
     ? html`<p class="small muted u-m0-0-6" id="rowsLine">${rows.line}</p>
 ${
   rows.hold
-    ? html`<div class="row" id="rowsHold"><span class="small muted u-f1">${rows.hold.text}</span><button class="btn sm" data-act="rowsForget" data-dev=${rows.hold.dev}>Forget it</button></div>
+    ? html`<div class="row" id="rowsHold"><span class="small muted u-f1">${rows.hold.text}</span><button class="btn sm" data-act="rowsForget" data-dev=${rows.hold.dev}>Forget It</button></div>
 `
     : rows.back
-      ? html`<div class="row"><button class="btn sm" data-act="rowsBack">Switch back</button></div>
+      ? html`<div class="row"><button class="btn sm" data-act="rowsBack">Switch Back</button></div>
 `
       : nothing
 }`
@@ -975,7 +975,7 @@ ${
       : nothing
   }${
     logBuf.length || rows
-      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear log</button>` : nothing}</div>
+      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy Diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear Log</button>` : nothing}</div>
 `
       : nothing
   }${
@@ -984,7 +984,7 @@ ${
 `
       : nothing
   }</div>
-<div><button class="btn danger" data-act="resetAll">Erase everything</button></div>
+<div><button class="btn danger" data-act="resetAll">Erase Everything</button></div>
 </div>
 `;
 }
@@ -1012,7 +1012,7 @@ export function viewSettings(): TemplateResult {
   const list = [
     G(
       'profile',
-      'Your training',
+      'Your Training',
       profSub(),
       html`<div class="card stack">${profSettings()}</div>
 `
@@ -1024,13 +1024,13 @@ export function viewSettings(): TemplateResult {
     G('look', 'Appearance', `${s.theme === 'system' ? 'device theme' : s.theme} · ${lookWord(s)}`, appearanceBody(s)),
     G(
       'gym',
-      'Your gym',
+      'Your Gym',
       gymSub(),
       html`<div class="card stack">${gymSettings()}</div>
 `,
       'gym'
     ),
-    G('timer', 'Rest timer and logging', s.timerMode === 'off' ? 'timer off' : s.timerMode + ' timer', timerBody(s)),
+    G('timer', 'Rest Timer and Logging', s.timerMode === 'off' ? 'timer off' : s.timerMode + ' timer', timerBody(s)),
     G(
       'rir',
       'Effort (RIR)',
@@ -1047,15 +1047,15 @@ export function viewSettings(): TemplateResult {
     ),
     G(
       'prio',
-      'Priority muscles',
+      'Priority Muscles',
       s.priorities.length ? s.priorities.map(m => ML[m]).join(', ') : 'none',
       priorityBody(s),
       'prio'
     ),
-    G('bands', 'Weekly set targets', '', bandsBody(s), 'bands'),
+    G('bands', 'Weekly Set Targets', '', bandsBody(s), 'bands'),
     G(
       'data',
-      'Your data',
+      'Your Data',
       cloud.on ? (cloud.status === 'synced' ? 'synced' : 'syncing') : 'this device only',
       dataBody(),
       '',
@@ -1282,7 +1282,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const kept = k === 'focus' && !!np && (np.focus || []).includes(raw) && !!fm && !moved[fm];
     if (kept)
       toast(
-        `Your own ${ML[raw]} target stays. **Default targets** in **Weekly set targets** puts the app's back.`,
+        `Your own ${ML[raw]} target stays. **Default Targets** in **Weekly Set Targets** puts the app's back.`,
         n > 0,
         KEPT_TOAST_MS
       );
@@ -1354,7 +1354,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
     );
     rerenderKeepScroll();
-    toast('**Weekly set targets** back to the defaults', true);
+    toast('**Weekly Set Targets** back to the defaults', true);
   },
   // A muscle with no target given one: its numbers as they stand, now counted.
   tgtSet(t) {
@@ -1387,7 +1387,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     confirmBox(
       'Forget the save kept aside?',
       'It is deleted for good. Export or copy it first to keep a copy.',
-      'Forget it',
+      'Forget It',
       () => {
         unreadableForget();
         rerenderKeepScroll();
@@ -1425,7 +1425,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     confirmBox(
       'Erase everything?',
       `All routines, sessions, custom exercises, and body data will be deleted${cloud.on ? ' on this phone and in your account' : ' on this device'}.\n\nPictures on this phone go too, and **Undo** does not bring them back. Export a backup first to keep a copy.`,
-      'Erase everything',
+      'Erase Everything',
       () => {
         act(
           () => {

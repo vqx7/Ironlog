@@ -239,7 +239,7 @@ async function started() {
     if (await pg.$('[data-act="obAcctLater"]')) { await pg.click('[data-act="obAcctLater"]'); await wait(500); }
     const r = await pg.evaluate(() => { const f = document.getElementById('obBw'); return { ph: f ? f.getAttribute('placeholder') : 'no field', tags: [...document.querySelectorAll('.ob-opt span')].map(x => x.textContent) }; });
     ok(r.ph === null || r.ph === '', '8. 393: the first page\'s bodyweight field has no sentence in it (2.27: "lb, for pull-ups, dips, and push-ups")', r);
-    ok(!r.tags.some(t => /as you go|your exercises/.test(t)), '8. the start options carry no taglines (2.27: "Add exercises as you go", "Your days, your exercises")', r.tags);
+    ok(!r.tags.some(t => /as you go|your exercises/.test(t)), '8. the start options carry no taglines (2.27: "Add Exercises as you go", "Your days, your exercises")', r.tags);
     await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); L.openModal({ kind: 'injury' }); }); await wait(300);
     const inj = await pg.evaluate(() => [...document.querySelectorAll('#modal p')].map(p => p.textContent.trim()).filter(Boolean));
     await pg.evaluate(() => { const L = window.__ironlog; L.ACT.mClose(); L.openModal({ kind: 'imp', step: 'input', text: '', err: '' }); }); await wait(300);

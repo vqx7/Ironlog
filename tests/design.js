@@ -74,7 +74,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   const hw = await ev(() => { const L = window.__ironlog; const hs = [...document.querySelectorAll('.hweek')]; const ws = L.weekStart(L.today());
     const mine = L.state.sessions.filter(s => s.date >= ws); const sets = mine.reduce((a, s) => a + s.ex.reduce((b, x) => b + x.sets.filter(q => !q.warm && +q.r > 0).length, 0), 0);
     return { first: hs[0] && hs[0].textContent, tip: hs[0] && hs[0].querySelector('.hw-s').dataset.tip, count: hs.length, n: mine.length, sets }; });
-  ok(hw.count >= 2 && hw.first.startsWith('This week') && hw.first.includes(`${hw.sets} sets`) && hw.tip.startsWith(`${hw.n} session`), 'History groups by week with totals (' + hw.first + ' | ' + hw.tip + ')');
+  ok(hw.count >= 2 && hw.first.startsWith('This Week') && hw.first.includes(`${hw.sets} sets`) && hw.tip.startsWith(`${hw.n} session`), 'History groups by week with totals (' + hw.first + ' | ' + hw.tip + ')');
 
   // Text contrast of the key pairs in both themes (WCAG AA for normal text).
   const contrast = await ev(() => {

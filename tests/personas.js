@@ -207,7 +207,7 @@ async function finish() {
     const H = await phone(T0, { realStarter: true });
     const { ev, page } = H;
     const t0 = await H.text();
-    ok(/Pick a ready-made routine/.test(t0), '1. a new install opens on the Set up page', t0.slice(0, 200));
+    ok(/Pick a Ready-Made Routine/.test(t0), '1. a new install opens on the Set up page', t0.slice(0, 200));
     await ev(() => { const b = document.querySelector('[data-act="obAcctLater"]'); if (b) b.click(); });
     await wait(120);
     await page.click('#view [data-act="obSample"]'); await wait(150);
@@ -254,7 +254,7 @@ async function finish() {
     ok(!notDone.length, '1. every set typed is ticked', notDone.slice(0, 3));
     const fin = await H.finish();
     ok(fin.recap.kind === 'recap', '1. Finish saves and shows the recap', fin);
-    ok(/Want to log how many reps you had left in each set\? Turn on Reps in reserve\./.test(fin.recap.text), '1. the recap of the first workout says reps in reserve can be turned on', fin.recap.text);
+    ok(/Want to log how many reps you had left in each set\? Turn on Reps in Reserve\./.test(fin.recap.text), '1. the recap of the first workout says reps in reserve can be turned on', fin.recap.text);
     const saved = await ev(() => { const L = window.__ironlog; return { draft: !!L.state.draft, ss: L.state.sessions.map(s => ({ date: s.date, ex: s.ex.map(b => ({ exId: b.exId, sets: b.sets.map(x => [x.w, x.r, x.rir, !!x.warm]) })) })) }; });
     ok(!saved.draft && saved.ss.length === 1 && saved.ss[0].date === T0, '1. one session saved, today', saved.ss.map(s => s.date));
     const lostSets = typed.filter(t => { const b = saved.ss[0] && saved.ss[0].ex.find(e => e.exId === t.id); const x = b && b.sets[t.s]; return !x || x[1] !== t.r || x[2] !== t.rir || (t.w == null ? !(x[0] == null || x[0] === 0) : Math.abs(x[0] / LB - t.w) > 1e-6); });
@@ -265,7 +265,7 @@ async function finish() {
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(80);
     const t2 = await opened();
-    const m = t2.match(/This week\n(\d+) of (\d+) sessions[\s\S]*?([\d.]+) hard sets logged/);
+    const m = t2.match(/This Week\n(\d+) of (\d+) sessions[\s\S]*?([\d.]+) hard sets logged/);
     ok(m && +m[1] === 1 && +m[3] === typed.length, `1. Today's week: 1 session, ${typed.length} hard sets`, m ? m[0] : t2.slice(0, 1500));
     // Chest this week: 1 for a set where chest is the lift's main muscle, a half where it helps (Pelland 2025).
     const chest = await ev(ids => { const L = window.__ironlog; return ids.reduce((a, id) => { const e = L.EX(id); return a + (e.primary === 'chest' ? 1 : (e.secondary || []).includes('chest') ? 0.5 : 0); }, 0); }, typed.map(t => t.id));
@@ -465,10 +465,10 @@ async function finish() {
     await seed(H, { unit: 'lb', days: [{ id: 'D1', name: 'Home', items: [['pullup', 3, 5, 10, 1, 120, 5], ['assistPullup', 3, 6, 10, 1, 90, 5], ['plank', 3, 30, 60, 1, 60, 5]] }], sessions: [{ date: addD(T0, -7), day: 'D1', ex: [['pullup', [[null, 8, 1], [null, 7, 1], [null, 6, 1]]], ['assistPullup', [[-40, 10, 1], [-40, 10, 1], [-40, 10, 1]]], ['plank', [[null, 45, null], [null, 45, null], [null, 40, null]]]] }] });
     await H.start();
     const t = await H.text();
-    ok(/Your bodyweight/.test(t), '5. with no weigh-in, the session asks for bodyweight', t.slice(0, 300));
+    ok(/Your Bodyweight/.test(t), '5. with no weigh-in, the session asks for bodyweight', t.slice(0, 300));
     await H.page.fill('#bwVal', '176'); await H.page.click('#view [data-act="addBW"]'); await wait(150);
     const bw = await H.ev(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)));
-    ok(bw.includes(176) && !/Your bodyweight/.test(await H.text()), '5. bodyweight saved as a weigh-in, and the question goes', bw);
+    ok(bw.includes(176) && !/Your bodyweight/i.test(await H.text()), '5. bodyweight saved as a weigh-in, and the question goes', bw);
     let d = await H.draft();
     // Pull-ups never done with added load move by reps: no load in grey, last time's 21 reps to beat.
     const p0 = await H.row(0, 0);
@@ -521,7 +521,7 @@ async function finish() {
     // A load under the bar: 0 lb on the bench (the thumb meant 135), bench pressing air. Asked first; Fix it goes back to the load (V, 2026-10-25).
     await H.type('w', 0, 0, 0); await H.type('r', 0, 0, 8); await H.tick(0, 0);
     let q = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.body : null; });
-    ok(!!q && /^0 lb is under the 45 lb bar/.test(q) && !(await H.draft()).ex[0].sets[0].done, '6. 0 lb on the bench is asked about, not logged: under the 45 lb bar', q);
+    ok(!!q && /^0\slb is under the 45\slb bar/.test(q) && !(await H.draft()).ex[0].sets[0].done, '6. 0 lb on the bench is asked about, not logged: under the 45 lb bar', q);
     if (q) await page.click('#modal [data-act="mAlt"]');
     await wait(120);
     const f0 = await ev(() => { const a = document.activeElement; return a && a.dataset ? a.dataset.f + a.dataset.b + a.dataset.s : null; });
@@ -591,7 +591,7 @@ async function finish() {
     await ev(id => { const b = document.querySelector(`#view [data-act="restore"][data-id="${id}"]`); if (b) b.click(); }, sid);
     await wait(150);
     const back = await ev(id => { const s = window.__ironlog.state.sessions.find(x => x.id === id); return s ? JSON.stringify(s.ex) : null; }, sid);
-    ok(gone && back === before, '6. deleted, then restored from Recently deleted with every set', { gone, same: back === before });
+    ok(gone && back === before, '6. deleted, then restored from Recently Deleted with every set', { gone, same: back === before });
     ok(!H.P.errors.length, '6. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -652,7 +652,7 @@ async function finish() {
     await wait(150);
     const d1 = await H.draft();
     const fewer = d1.ex.map((b, i) => b.sets.filter(x => !x.warm && !x.drop).length < d0.ex[i].sets.filter(x => !x.warm && !x.drop).length);
-    ok(fewer.some(Boolean) && d1.ex[0].sets[0].done && d1.ex[0].sets[0].r === 10, '8. Short on time trims sets and keeps the set done', { sets: d1.ex.map(b => b.sets.length), first: d1.ex[0].sets[0] });
+    ok(fewer.some(Boolean) && d1.ex[0].sets[0].done && d1.ex[0].sets[0].r === 10, '8. Short on Time trims sets and keeps the set done', { sets: d1.ex.map(b => b.sets.length), first: d1.ex[0].sets[0] });
     // Every set left done at last time's numbers (the grey reps), then Finish.
     for (let b = 0; b < d1.ex.length; b++) for (let s = 0; s < d1.ex[b].sets.length; s++) if (!d1.ex[b].sets[s].done) await H.tick(b, s);
     await H.finish();
@@ -687,7 +687,7 @@ async function finish() {
     const b1 = await H.draft();
     const lpRow = await H.row(lp, 0);
     const lpTag = () => H.ev(lp => { const t = document.querySelector(`#blk-${lp} .mctag`); return t ? t.textContent.trim() : null; }, lp);
-    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /New machine: pick a load/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
+    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /New Machine: pick a load/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
       '9. Newtech added: the leg press has no grey load and reads as a first session there, its card naming Newtech; the squat is as it was', { lpRow, nw: b1.ex[lp].nw, tag: await lpTag() });
     // The new gym's leg press reads heavier: 500 x 10 at 2 in reserve. The squat at its grey load, 6 reps at 2 in reserve.
     for (const s of [0, 1, 2]) { await H.type('w', lp, s, 500); await H.type('r', lp, s, 10); await H.effort(lp, s, 2); await H.quiet(); await H.tick(lp, s); }
@@ -709,7 +709,7 @@ async function finish() {
     // The old gym's leg press, by its last session in the sheet the card's name opens, named as the lifter names it.
     await H.page.click(`#blk-${lp2} .mctag`); await wait(150);
     const listed = await H.ev(() => document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' '));
-    ok(/Newtech\s*\S+ \d+ · 500 lb × 10\s*✎\s*\S+ \d+ · 390 lb × 10\s*✎\s*Add a machine/.test(listed), '9. the name on the card opens the Machine sheet: Newtech first, the old gym\'s leg press by its last session', listed);
+    ok(/Newtech\s*\S+ \d+ · 500\slb × 10\s*✎\s*\S+ \d+ · 390\slb × 10\s*✎\s*Add a Machine/.test(listed), '9. the name on the card opens the Machine sheet: Newtech first, the old gym\'s leg press by its last session', listed);
     await H.ev(() => window.__ironlog.ACT.mClose()); await wait(120);
     ok(saved.n === 5 && saved.nw === 1, '9. History keeps all five leg press sessions, the new gym\'s marked', saved);
     ok(!H.P.errors.length, '9. no page errors', H.P.errors);
@@ -731,9 +731,9 @@ async function finish() {
     await page.click('#view [data-act="startAltOpen"]'); await wait(150);
     await page.click('#modal [data-act="altGo"][data-go="pickToday"]'); await wait(200);
     const pt = await ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' '));
-    ok(/Pull fits today better than Push, next in your plan: Push leans on muscles that may still be recovering\./.test(pt), '10. Pick for me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
+    ok(/Pull fits today better than Push, next in your plan: Push leans on muscles that may still be recovering\./.test(pt), '10. Pick for Me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
     const first = await ev(() => { const c = document.querySelector('#modal .pcard.best'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
-    ok(/Pull/.test(first) && /Best fit/.test(first) && /not trained hard in 3 weeks|Last done 35 days ago/.test(first), '10. the best fit is Pull, and it says the back has had nothing for weeks', first.slice(0, 300));
+    ok(/Pull/.test(first) && /Best Fit/.test(first) && /not trained hard in 3 weeks|Last done 35 days ago/.test(first), '10. the best fit is Pull, and it says the back has had nothing for weeks', first.slice(0, 300));
     // Start from the Pull card: the session is the Pull day.
     await page.click('#modal .pcard.best [data-act="startSession"]:not([data-light])'); await wait(250);
     const d = await H.draft();
@@ -744,18 +744,18 @@ async function finish() {
     await wkOp(page, 'shortOpen');
     await page.click('#modal [data-act="shortPick"][data-v="15"]'); await wait(150);
     const st = await ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' '));
-    const est = +((st.match(/~(\d+) min after the change/) || [])[1] || NaN);
-    ok(/→ \d+ sets?|Skip [A-Z]/.test(st) && /Done sets are never touched/.test(st) && (est <= 15 || /Still over/.test(st)), '10. Short on time at 15 minutes lists the sets or exercises it takes off (from "Planned: ~25 min", 2.32 skips Lat Pulldown and keeps the row whole) and fits 15 minutes', st.slice(0, 300));
+    const est = +((st.match(/~(\d+)\smin after the change/) || [])[1] || NaN);
+    ok(/→ \d+ sets?|Skip [A-Z]/.test(st) && /Done sets are never touched/.test(st) && (est <= 15 || /Still over/.test(st)), '10. Short on Time at 15 minutes lists the sets or exercises it takes off (from "Planned: ~25 min", 2.32 skips Lat Pulldown and keeps the row whole) and fits 15 minutes', st.slice(0, 300));
     await page.click('#modal [data-act="shortApply"]'); await wait(200);
     await H.type('w', 0, 0, 135); await H.type('r', 0, 0, 10); if (!(await H.draft()).ex[0].sets[0].done) await H.tick(0, 0);
     const dt = await H.draft();
-    ok(dt.ex[0].sets[0].done && dt.ex[0].sets[0].r === 10 && dt.ex.every(b => b.sets.filter(x => !x.warm).length >= 2), '10. Trim the session keeps at least 2 sets of each lift (SHORT_MIN_SETS), and the first set is then logged', dt.ex.map(b => [b.exId, b.sets.length, b.sets[0].done]));
+    ok(dt.ex[0].sets[0].done && dt.ex[0].sets[0].r === 10 && dt.ex.every(b => b.sets.filter(x => !x.warm).length >= 2), '10. Trim the Session keeps at least 2 sets of each lift (SHORT_MIN_SETS), and the first set is then logged', dt.ex.map(b => [b.exId, b.sets.length, b.sets[0].done]));
     // Every set left done, then Pick for me inside the session: never a chest lift (recovering, and already at its target this week).
     for (let b = 0; b < dt.ex.length; b++) for (let s = 0; s < dt.ex[b].sets.length; s++) { if (dt.ex[b].sets[s].done) continue; await H.type('w', b, s, b === 0 ? 135 : 120); await H.type('r', b, s, 10); const now = await H.draft(); if (!now.ex[b].sets[s].done) await H.tick(b, s); }
     await ev(() => window.__ironlog.ACT.pickEx({ dataset: {} })); await wait(200);
     const picks = await ev(() => [...document.querySelectorAll('#modal .pcard')].map(c => ({ name: c.querySelector('b').textContent, text: c.innerText.replace(/\s+/g, ' '), ex: c.querySelector('[data-act="pickExAdd"]').dataset.ex, sets: +c.querySelector('[data-act="pickExAdd"]').dataset.sets })));
     const prim = await ev(ids => ids.map(id => window.__ironlog.EX(id).primary), picks.map(p => p.ex));
-    ok(picks.length === 3 && !prim.includes('chest'), '10. in the session, Pick for me offers three lifts and none for the chest', { picks: picks.map(p => p.name), prim });
+    ok(picks.length === 3 && !prim.includes('chest'), '10. in the session, Pick for Me offers three lifts and none for the chest', { picks: picks.map(p => p.name), prim });
     ok(picks.every(p => /hard sets in the last 7 days, counting this session/.test(p.text) && /× /.test(p.text)), '10. each pick says its muscle\'s week and its sets', picks.map(p => p.text.slice(0, 160)));
     // Add the best fit: it joins the session with the sets the card shows.
     await page.click('#modal .pcard.best [data-act="pickExAdd"]'); await wait(250);
@@ -773,7 +773,7 @@ async function finish() {
     await page.click('#modal [data-act="eqStart"]'); await wait(250);
     const d4 = await H.draft();
     const lifts = await ev(ids => ids.map(id => { const e = window.__ironlog.EX(id); return { id, primary: e.primary, equip: e.equip }; }), d4.ex.map(b => b.exId));
-    ok(/Barbell Bench Press →/.test(sw) && !lifts.some(e => e.equip === 'barbell') && lifts.some(e => e.primary === 'chest') && d4.ex[0].sets.filter(x => !x.warm).length === 3, '10. Limited equipment without a barbell swaps the bench for a chest lift on other equipment, its 3 planned sets kept', { sw, lifts });
+    ok(/Barbell Bench Press →/.test(sw) && !lifts.some(e => e.equip === 'barbell') && lifts.some(e => e.primary === 'chest') && d4.ex[0].sets.filter(x => !x.warm).length === 3, '10. Limited Equipment without a barbell swaps the bench for a chest lift on other equipment, its 3 planned sets kept', { sw, lifts });
     ok(!H.P.errors.length, '10. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -807,7 +807,7 @@ async function finish() {
     await page.fill('#impText', NOTES);
     await page.click('#modal [data-act="impRead"]'); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m && m.step, unitKnown: m && m.unitKnown, text: document.getElementById('modal').innerText }; });
-    ok(pv.step === 'preview' && /4 sessions/.test(pv.text), '11. the notes read as four sessions, shown before anything is saved', pv.text.slice(0, 300));
+    ok(pv.step === 'preview' && /Import 4 Sessions/.test(pv.text), '11. the notes read as four sessions, shown before anything is saved', pv.text.slice(0, 300));
     if (await page.$('#modal [data-act="impUnit"][data-v="lb"]')) { await page.click('#modal [data-act="impUnit"][data-v="lb"]'); await wait(150); }
     await page.click('#modal [data-act="impGo"]'); await wait(400);
     const after = await ev(() => { const L = window.__ironlog; return { sessions: L.state.sessions.map(s => ({ date: s.date, ex: s.ex.map(b => ({ id: b.exId, name: L.EX(b.exId).name, custom: !!L.EX(b.exId).custom, sets: b.sets.map(x => [x.w, x.r]) })) })), routine: L.state.routines.find(r => r.id === L.state.activeRoutineId), onboarded: L.state.settings.onboarded }; });
@@ -1026,7 +1026,7 @@ async function finish() {
     ok(fin.recap.kind === 'recap' && sv.length === 1 && sv[0].durMin === 50, '14. Finish times the blank session by the clock: 50 minutes', sv);
     ok(sv[0] && JSON.stringify(sv[0].ex) === JSON.stringify([['bench', 2], ['latPulldown', 3]]), '14. ... with the two bench sets done, the row left empty not saved', sv[0] && sv[0].ex);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
-    ok(/50 min/.test(await H.text()), '14. History says 50 min');
+    ok(/50\smin/.test(await H.text()), '14. History says 50 min');
 
     // The next day: the evening's second workout, logged after the gym as a past workout with its minutes.
     await H.day(addD(T0, 1));
@@ -1077,10 +1077,10 @@ async function finish() {
     const head = () => ev(() => { const b = document.querySelector('#view .sprog .band'); return { meta: document.querySelector('#view .ph .meta').innerText.trim(), of: (document.getElementById('sessOf') || {}).textContent, now: b && b.getAttribute('aria-valuenow'), vt: b && b.getAttribute('aria-valuetext') }; });
     const h0 = await head();
     // NEW-129: the workout's clock starts at its first set ticked, so the header says when it began from then.
-    ok(/^Not started · ~\d+ min left$/.test(h0.meta) && h0.of === `0 of ${planned}` && h0.vt === `0 of ${planned} sets done`, '15. the session header: not started until a set is ticked, and the minutes left; the bar counts the 6 sets planned', h0);
+    ok(/^Not started · ~\d+\smin left$/.test(h0.meta) && h0.of === `0 of ${planned}` && h0.vt === `0 of ${planned} sets done`, '15. the session header: not started until a set is ticked, and the minutes left; the bar counts the 6 sets planned', h0);
     await H.type('w', 0, 0, 140); await H.type('r', 0, 0, 10); await H.effort(0, 0, 2); await H.tick(0, 0);
     const h1 = await head();
-    ok(/^Started 9:0[01] AM · ~\d+ min left$/.test(h1.meta) && h1.of === `1 of ${planned}` && h1.now === '1' && !/sets? done/.test(h1.meta), '15. one set ticked: the header says when it began and the minutes left, the bar 1 of 6, and the line still says no count', h1);
+    ok(/^Started 9:0[01] AM · ~\d+\smin left$/.test(h1.meta) && h1.of === `1 of ${planned}` && h1.now === '1' && !/sets? done/.test(h1.meta), '15. one set ticked: the header says when it began and the minutes left, the bar 1 of 6, and the line still says no count', h1);
     await wkOp(page, 'chkOpen');
     for (const [k, v] of [['sleep', 3], ['energy', 2], ['joints', 3]]) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="${v}"]`); await wait(100); }
     const ck = await ev(() => ({ open: !!window.__ironlog.ui.modal, chk: window.__ironlog.state.draft.chk }));
@@ -1190,7 +1190,7 @@ async function finish() {
     await page.click('#tabs [data-tab="today"]'); await wait(200);
     await ev(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); });
     const today = await H.text();
-    ok(/Back after 10 years: pick a load/.test(today) && !/about \d+ lb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
+    ok(/Back after 10 years: pick a load/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
     // The first session back: 135 x 10 x 3 at 2 in reserve. Nothing since to beat, so no best since you came back.
     await H.start();
     const blank = await H.row(0, 0);
@@ -1210,7 +1210,7 @@ async function finish() {
     await page.click('#tabs [data-tab="dash"]'); await wait(200);
     await ev(() => { for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); window.__ironlog.render(); } });
     const row = await ev(() => { const s = document.querySelector('#view .bests .bx[data-ex="bench"] summary'); return s ? [...s.querySelectorAll('.bs')].map(x => x.textContent.trim()) : null; });
-    ok(row && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(row[0]) && /^Since you came back on Nov 10: .*heaviest 145×10, Nov 17$/.test(row[1] || ''), '17. All-time bests: 315 x 1 from 2016 on record, and the best since you came back beside it', row);
+    ok(row && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(row[0]) && /^Since you came back on Nov 10: .*heaviest 145×10, Nov 17$/.test(row[1] || ''), '17. All-Time Bests: 315 x 1 from 2016 on record, and the best since you came back beside it', row);
     ok(!H.P.errors.length, '17. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -1264,7 +1264,7 @@ async function finish() {
     const heavy = await H.ev(b => { const e = document.getElementById('blk-' + b); const m = e && /Heaviest [^\n,]*/.exec(e.innerText); return m ? m[0] : ''; }, db);
     const w = Number(rows[0].w);
     // 50 lb is 22.68 kg: the nearest dumbbell in kg is a whole half kilogram within 4% of it.
-    ok(h0[db] === 'lb EACH' && h1[db] === 'kg EACH' && h1[bb] === 'lb TOTAL' && /in kg/.test(t1) && Math.abs(w - 22.68) / 22.68 < 0.04 && Math.abs(w * 2 - Math.round(w * 2)) < 1e-9 && rows.every(r => Number(r.w) === w) && /at \d+(\.\d)? kg per dumbbell/.test(hint) && !/ lb/.test(hint.replace(/^Last[^.]*\.\s*/, '')) && /^Heaviest 50 lb×10/.test(heavy),
+    ok(h0[db] === 'lb EACH' && h1[db] === 'kg EACH' && h1[bb] === 'lb TOTAL' && /in kg/.test(t1) && Math.abs(w - 22.68) / 22.68 < 0.04 && Math.abs(w * 2 - Math.round(w * 2)) < 1e-9 && rows.every(r => Number(r.w) === w) && /at \d+(\.\d)?\skg per dumbbell/.test(hint) && !/\slb/.test(hint.replace(/^Last[^.]*\.\s*/, '')) && /^Heaviest 50\slb×10/.test(heavy),
       '19. kg picked in the dumbbells\' sheet: their badge kg, their rows the nearest dumbbell in kg, the target in kg, last time and the heaviest quoted as typed (50 lb), the bench still in lb', { h0, h1, t1, rows, hint, heavy });
     // The sets done as asked: the reps in grey typed, at 2 in reserve, each ticked. The dumbbells come first, while the
     // bench is untouched, so they move up above it.
@@ -1285,7 +1285,7 @@ async function finish() {
     const db2 = d2.ex.findIndex(b => b.exId === 'dbBench'), bb2 = d2.ex.findIndex(b => b.exId === 'bench');
     const h2 = await heads();
     const hint2 = await H.ev(b => window.__ironlog.state.draft.ex[b].hint || '', db2), bhint = await H.ev(b => window.__ironlog.state.draft.ex[b].hint || '', bb2);
-    ok(h2[db2] === 'kg EACH' && h2[bb2] === 'lb TOTAL' && new RegExp(`Last \\(Nov 16\\): ${w}×`).test(hint2) && !/ lb/.test(hint2) && /185|lb/.test(bhint), '19. the week after: the dumbbells read last time in kg, nothing in lb; the bench in lb', { h2, hint2, bhint });
+    ok(h2[db2] === 'kg EACH' && h2[bb2] === 'lb TOTAL' && new RegExp(`Last \\(Nov 16\\): ${w}×`).test(hint2) && !/\slb/.test(hint2) && /185|lb/.test(bhint), '19. the week after: the dumbbells read last time in kg, nothing in lb; the bench in lb', { h2, hint2, bhint });
     ok(!H.P.errors.length, '19. no page errors', H.P.errors);
     await H.P.ctx.close();
   }

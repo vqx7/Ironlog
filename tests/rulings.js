@@ -22,9 +22,9 @@ const PLAN = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120 };
 const A = [
   // r54 (V's call, 2026-10-18): lb dumbbells read on a 5 lb rack; 12 steps to 15, 8 to 10, a Lighter day from 12 is 10.
   // The next weight is the rack's (r54); a step large for the load builds reps to it first (NEW-6, V 2026-10-27).
-  { rule: 'r54 and NEW-6: 12 lb dumbbells at the top of the range build reps toward 15 (the step of 3 lb is large, so reps first)', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], text: /next step, 3 lb\b|add 3 lb\b/, want: 'the next step named is 3 lb, to 15' },
-  { rule: 'r54 and NEW-6: 8 lb dumbbells at the top of the range build reps toward 10 (2.29 named 15, NEW-75)', ex: 'dbCurl', u: 'lb', w: 8, r: [12, 12, 12], text: /next step, 2 lb\b|add 2 lb\b/, notText: /next step, 7 lb|add 7 lb/, want: 'the next step named is 2 lb, to 10' },
-  { rule: 'r54 (V, 2026-10-18): a Lighter day from 12 lb dumbbells is 10', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], opt: { light: true }, want: 10 },
+  { rule: 'r54 and NEW-6: 12 lb dumbbells at the top of the range build reps toward 15 (the step of 3 lb is large, so reps first)', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], text: /next step, 3\slb\b|add 3\slb\b/, want: 'the next step named is 3 lb, to 15' },
+  { rule: 'r54 and NEW-6: 8 lb dumbbells at the top of the range build reps toward 10 (2.29 named 15, NEW-75)', ex: 'dbCurl', u: 'lb', w: 8, r: [12, 12, 12], text: /next step, 2\slb\b|add 2\slb\b/, notText: /next step, 7\slb|add 7\slb/, want: 'the next step named is 2 lb, to 10' },
+  { rule: 'r54 (V, 2026-10-18): a Lighter Day from 12 lb dumbbells is 10', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], opt: { light: true }, want: 10 },
   // 367 (V's pick, 2026-11-02): the step by how a lift is loaded: 10 lb or 5 kg on a bar or a stack, 5 lb or 2 kg each dumbbell.
   { rule: '367 (V, 2026-11-02): a barbell lift steps 10 lb', ex: 'bench', u: 'lb', w: 135, r: [12, 12, 12], want: 145 },
   { rule: '367 (V, 2026-11-02): a barbell lift steps 5 kg', ex: 'bench', u: 'kg', w: 60, r: [12, 12, 12], want: 65 },
@@ -33,9 +33,9 @@ const A = [
   { rule: '367 (V, 2026-11-02): dumbbells step 2 kg each', ex: 'dbBench', u: 'kg', w: 20, r: [12, 12, 12], want: 22 },
   { rule: '367 (V, 2026-11-02): dumbbells step 5 lb each', ex: 'dbBench', u: 'lb', w: 45, r: [12, 12, 12], want: 50 },
   // r27 and CLAUDE.md Numbers: lighter loads and deloads are whole steps below, never under the empty bar.
-  { rule: 'r27: a Lighter day at the empty bar stays at the bar', ex: 'bench', u: 'lb', w: 45, r: [12, 12, 12], opt: { light: true }, test: v => v === 45, want: '45' },
+  { rule: 'r27: a Lighter Day at the empty bar stays at the bar', ex: 'bench', u: 'lb', w: 45, r: [12, 12, 12], opt: { light: true }, test: v => v === 45, want: '45' },
   { rule: 'r27: a deload at the empty bar stays at the bar', ex: 'bench', u: 'lb', w: 45, r: [12, 12, 12], opt: { deload: true }, test: v => v === 45, want: '45' },
-  { rule: 'r27: a Lighter day from 95 lb bench is whole 10 lb steps below, never under the bar', ex: 'bench', u: 'lb', w: 95, r: [12, 12, 12], opt: { light: true }, test: v => v >= 45 && v < 95 && Math.abs((95 - v) % 10) < 1e-6, want: '45 to 85 in 10 lb steps' },
+  { rule: 'r27: a Lighter Day from 95 lb bench is whole 10 lb steps below, never under the bar', ex: 'bench', u: 'lb', w: 95, r: [12, 12, 12], opt: { light: true }, test: v => v >= 45 && v < 95 && Math.abs((95 - v) % 10) < 1e-6, want: '45 to 85 in 10 lb steps' },
   { rule: 'r27: a deload from 60 kg bench is whole 5 kg steps below, never under the bar', ex: 'bench', u: 'kg', w: 60, r: [12, 12, 12], opt: { deload: true }, test: v => v >= 20 && v < 60 && Math.abs((60 - v) % 5) < 1e-6, want: '20 to 55 in 5 kg steps' },
   // V's one rule (2026-10-18) and 387-B3 (V, 2026-11-04): fewer sets, or a missed set (0 reps), repeat the target.
   { rule: 'One rule (control): three full sets at the top after sessions under it steps up', ex: 'bench', u: 'lb', w: 135, prev: [10, 10, 10], r: [12, 12, 12], want: 145 },
@@ -75,7 +75,7 @@ const A = [
   // and the session judged (its own flags), all in kg; the ruling says whether that session counts a PR.
   if (run('B')) {
     const B = [
-      { rule: 'A PR is a PR on any day (V, 2026-10-18): a heavier, stronger set on a Lighter day counts', ex: 'bench', prev: [[100, 8]], set: [110, 8], flags: { light: true }, want: true },
+      { rule: 'A PR is a PR on any day (V, 2026-10-18): a heavier, stronger set on a Lighter Day counts', ex: 'bench', prev: [[100, 8]], set: [110, 8], flags: { light: true }, want: true },
       { rule: 'A PR is a PR on any day (V, 2026-10-18): on a deload day too', ex: 'bench', prev: [[100, 8]], set: [110, 8], flags: { deload: true }, want: true },
       { rule: 'r58: a heavier set that is not stronger is no counted PR (Heaviest yet)', ex: 'bench', prev: [[100, 10]], set: [105, 3], want: false },
       { rule: 'r58: the same load and reps again is no PR', ex: 'bench', prev: [[100, 8]], set: [100, 8], want: false },

@@ -288,7 +288,7 @@ async function undoWrite(): Promise<void> {
       put.set(id, sig);
       /* A step being written is in the store from the moment it is put, what it says unknown until the write ends: a
          step taken back before then (Undo tapped at once) is deleted by the next write, which runs after this one. It
-         was left in the store, and the next visit offered it again, then said "Nothing to undo". */
+         was left in the store, and the next visit offered it again, then said "Nothing to Undo". */
       stepsStored.set(id, '');
     }
     for (const id of stepsStored.keys())

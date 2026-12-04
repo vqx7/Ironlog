@@ -73,7 +73,7 @@ async function shortAt(page, v) {
     let s = await shortAt(D.page, 15);
     const mins = await D.page.evaluate(() => window.__ironlog.remainMin(window.__ironlog.state.draft));
     ok(!/Everything left fits/.test(s.txt), '1a. typed sets left, 15 min tapped: never "Everything left fits"', s.txt.slice(0, 400));
-    ok(/Nothing can come off/.test(s.txt) && /typed/.test(s.txt) && /~\d+ min/.test(s.txt) && !s.trim, '1a. it says nothing can come off, why, and the minutes left, with no trim offered', s.txt.slice(0, 400));
+    ok(/Nothing can come off/.test(s.txt) && /typed/.test(s.txt) && /~\d+\smin/.test(s.txt) && !s.trim, '1a. it says nothing can come off, why, and the minutes left, with no trim offered', s.txt.slice(0, 400));
     ok(mins > 15, '1a. the session really is over 15 minutes', mins);
     await D.browser.close();
     // b. Typed sets on the first two exercises only: the rest can be cut, but the session stays over.
@@ -274,7 +274,7 @@ async function shortAt(page, v) {
   if (run(5)) {
     const D = await open(FILE, { w: 390, h: 844, clock: DAY + 'T10:00:00' });
     const t = await D.page.evaluate(() => { const L = window.__ironlog; L.state = L.normalize(null); L.state.settings.onboarded = true; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); const p = document.getElementById('preApp'); return p ? { text: p.innerText.replace(/\s+/g, ' ').trim(), btn: !!p.querySelector('[data-act="pastOpen"]') } : null; });
-    ok(t && t.btn && /^Log a past workout/.test(t.text) && !/Lifted before|before this app/.test(t.text), '5. Today leads with Log a past workout, no "Lifted before this app?"', t);
+    ok(t && t.btn && /^Log a Past Workout/.test(t.text) && !/Lifted before|before this app/.test(t.text), '5. Today leads with Log a Past Workout, no "Lifted before this app?"', t);
     await D.browser.close();
   }
   if (run(6)) {

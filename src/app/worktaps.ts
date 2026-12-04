@@ -163,7 +163,7 @@ function setRemove(t: Tap): void {
   confirmBox(
     `Remove ${what.toLowerCase()}?`,
     `${ex.name}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : 'typed, not ticked'}. **Undo** is offered right after.`,
-    'Remove set',
+    'Remove Set',
     () => {
       const dd = state.draft;
       const bb = dd && dd.id === did ? dd.ex[bi] : null;
@@ -243,7 +243,7 @@ function blockRemove(t: Tap): void {
     confirmBox(
       `Remove ${EX(blk.exId).name}?`,
       `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} go with it. **Undo** is offered right after.`,
-      'Remove exercise',
+      'Remove Exercise',
       go,
       true
     );
@@ -624,17 +624,17 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       confirmBox(
         `${exName(b.exId)}: ${sets} left`,
         `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the sets left.${repeats}`,
-        'Skip them',
+        'Skip Them',
         skip
       );
     else
       confirmBox(
         `${exName(b.exId)}: ${sets} left`,
         `Log them as shown, or skip them.${repeats}`,
-        'Log them as shown',
+        'Log Them as Shown',
         log,
         false,
-        { label: 'Skip them', fn: skip }
+        { label: 'Skip Them', fn: skip }
       );
   },
   dropAdd(t) {

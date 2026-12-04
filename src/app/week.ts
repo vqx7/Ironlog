@@ -345,11 +345,11 @@ function weekBody(w: WeekNow): Part {
   if (freeMode())
     return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? 'Nothing logged yet.' : `${r1(w.got)} hard sets this week.`}</p>${helpButton('wk')}</div>
 ${cardioLine(w)}${liftedLine()}
-${howText('wk', `${countWords()} Muscle targets are on the **Muscle map** and in **Stats**.`)}`;
+${howText('wk', `${countWords()} Muscle targets are on the **Muscle Map** and in **Stats**.`)}`;
   if (w.rest)
     return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w.got ? `${r1(w.got)} hard sets logged.` : 'Nothing planned.'}</p>${helpButton('wk')}</div>
 ${cardioLine(w)}${liftedLine()}
-${howText('wk', 'A rest week you marked under **More options** on Today. It does not count as missed: your averages, streak, and adherence skip it.')}`;
+${howText('wk', 'A rest week you marked under **More Options** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.')}`;
   return html`${tog}${head}${w.weekly ? nothing : cycleStrip(w.R)}
 <div class="band" data-tip=${noLog() ? `${w.tgt} hard sets planned` : `${w.got} hard sets logged of ${w.tgt} planned`}><div class="fill prog" style=${`width:${w.pct}%;--pct:${w.pct}`}></div></div>
 ${cardioLine(w)}
@@ -372,7 +372,7 @@ export function weekCard(): TemplateResult {
       .reduce((a, d) => a + sessionsOn(d).length, 0);
     const title =
       ym === cur
-        ? 'This month'
+        ? 'This Month'
         : new Date(ym + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     // A month ahead counts what is planned in it.
     const sub = ym > cur ? planWords(monthPlanned(ym)) : `${n} session${n === 1 ? '' : 's'}`;
@@ -404,7 +404,7 @@ export function weekCard(): TemplateResult {
     return section({
       sk: 'today:week',
       key: 'week',
-      title: 'This week',
+      title: 'This Week',
       sub: w.rest ? `Rest week${w.doneDays ? `, ${done}` : ''}` : noLog() ? 'Nothing logged yet' : done,
       body
     });
@@ -412,7 +412,7 @@ export function weekCard(): TemplateResult {
     return section({
       sk: 'today:week',
       key: 'week',
-      title: 'This week',
+      title: 'This Week',
       sub: `Rest week${w.doneDays ? `, ${done}` : ''}`,
       body
     });
@@ -420,7 +420,7 @@ export function weekCard(): TemplateResult {
   return section({
     sk: 'today:week',
     key: 'week',
-    title: 'This week',
+    title: 'This Week',
     sub: noLog() ? `${about}${w.planDays} sessions planned` : `${w.doneDays} of ${about}${w.planDays} sessions`,
     body
   });

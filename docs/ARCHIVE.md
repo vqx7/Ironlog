@@ -357,6 +357,42 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r131 (2026-12-03, version 2.82; every name in title style, and the items left from 2.81's screen and the backlog; tracker rows NEW-279, NEW-274, NEW-273 and NEW-260)
+
+- **NEW-279, every name in Apple's title style (V, 2026-12-03 19:31: "not have the horrible AI tendency of only
+  capitalizing the first letter of any title header or name that has more than one word"; his pick, Apple's title
+  style):** 337 names the app drew or wrote in sentence case on r130, from tabs to the Guide's run-in headings, put
+  in title style where each is written, with no exclusions in the test: tables (muscles, equipment, cardio, the
+  sections' names, load and plate words, check-in answers), labels and buttons, sheet titles, the names in bold in
+  messages and the Guide. Rules that came with it: a name in a sentence is bold and emphasis that is not a name is
+  `strong` (styled alike); a figure, an address or an email in bold is data; a heading that is a sentence keeps
+  sentence style, as Apple writes an alert that is one. Session words stay lower case in sentences and are named as
+  tags by `sessionTag`. Thirteen library lifts renamed ("Pull-Up", "Dips (Chest Lean)") through `LIB_NAMES_BEFORE`, so
+  saved logs read the new name and imports find the old; each is saved, sent and compared by its old name
+  (`LIB_NAMES_SAVED`, merge.ts `savedAs`, one function with the refiled lift's equipment), so the rename rewrites no
+  log and an older build's copy is the same record (a first build of 2.82 rewrote every log's names on load, which the
+  byte-for-byte checks in tests/migration.js caught). normalize's filler day for a short weekly routine keeps
+  "Training day" as every build reads it, to keep its output the same across builds. A confirm sheet's title that is a
+  full sentence ends with its stop, as Apple writes an alert that is one. tests/wording.js 7, whose walk reads every
+  sheet from tests/sheetstates.js (moved out of tests/r62.js, which reads it too), and, after the first build of 2.82
+  left names in states the walk does not reach (field labels written straight into a label, the confirm sheets'
+  buttons, the Guide's topics), every name written in the source's markup, sheet titles and confirm sheets too.
+  The suites' copy followed; every check that must not find a renamed phrase was rewritten to find it in any case, so
+  none holds nothing. Three comparisons with old builds stopped comparing words (CL-3): tests/migration.js compares the
+  numbers History shows with 2.74's, tests/r33.js part 1a the numbers each suggestion says with r32.1's (its one
+  exclusion, r34.2's "over your first 3 sets", gone with it), and tests/r66b.js section 5 pairs r65.2's buttons by
+  what each does.
+- **NEW-274, a long exercise name in its card (V's option (a)):** `fitLines` (view.ts) steps a title marked `data-fit`
+  down a size at a time until it keeps to its lines, after every draw and on a change of width; the note's i beside a
+  name is not a row of it. tests/session.js L-54.
+- **NEW-273, a number and its unit on one line:** `keepUnits` (view.ts) joins a digit and its unit with a no-break space
+  where text is drawn, reading the text nodes a template draws side by side as one run (a value bound beside its unit's
+  word), so the words keep a plain space everywhere they are written. tests/session.js L-55, and tests/wording.js 7 on
+  every screen and sheet it reads. A suite reads that space as `\s` or builds the line with `asDrawn` (tests/h.js);
+  tests/hygiene.js refuses a pattern with a plain space there, which never matches and, negated, holds nothing.
+- **NEW-260, a lift on more than 20 machines:** `machineField` (normalize.ts), one rule for names, setups, units and
+  kinds, keeps the newest 20. tests/migration.js.
+- **Kept:** baselines/r130.html (2.81, the build before; in tests/migration.js and tests/wayback.js).
 ### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275, NEW-276, NEW-277 and NEW-278)
 
 - **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable

@@ -21,13 +21,13 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const P = await open('index.html', { touch: true, dark: true, clock: '2026-10-02T12:00:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     const fresh = await ev(() => { const s = window.__ironlog.state.settings; return { hidden: s.hidden, order: s.secOrder, auto: s.autoDone, ob: window.__ironlog.obActive() }; });
-    ok(fresh.ob && fresh.auto === true && JSON.stringify(fresh.hidden) === JSON.stringify(['today:tiles', 'today:coach', 'today:body', 'program:pvol']) /* Plan's Schedule shown since r70 (381) */, 'a new install: auto-mark on; At a glance, Coach, Body, Schedule and Weekly volume hidden', fresh);
+    ok(fresh.ob && fresh.auto === true && JSON.stringify(fresh.hidden) === JSON.stringify(['today:tiles', 'today:coach', 'today:body', 'program:pvol']) /* Plan's Schedule shown since r70 (381) */, 'a new install: auto-mark on; At a Glance, Coach, Body, Schedule and Weekly Volume hidden', fresh);
     // Pick a ready-made routine the way the first-run page does.
     await ev(() => { const L = window.__ironlog; const t = L.TEMPLATES.find(x => /upper/i.test(x.name)); const r = L.routineFromTemplate(t.key); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.state.settings.onboarded = true; localStorage.setItem('ironlog.v1.installLater', '1'); L.render(); });
     const tabState = t => ev(t => { const L = window.__ironlog; L.ui.tab = t; (document.getElementById('page')||document.documentElement).scrollTo(0, 0); L.render(); const kids = [...document.querySelectorAll('#view > [data-mkey]')]; return { keys: kids.map(e => e.dataset.mkey), open: kids.filter(e => e.open).map(e => e.dataset.mkey), hb: document.querySelectorAll('#view summary .hb').length, line: !!document.getElementById('moreLine') }; }, t);
     const st = {}; for (const t of TABS) st[t] = await tabState(t);
-    ok(st.today.keys.join() === 'session,map,week', 'Today shows Workout preview, Muscle map, This week, in that order', st.today);
-    ok(st.program.keys.join() === 'routine,library,schedule,days', 'Plan shows Routine, Add exercises, Schedule (shown since r70, 381), Days', st.program);
+    ok(st.today.keys.join() === 'session,map,week', 'Today shows Workout Preview, Muscle map, This week, in that order', st.today);
+    ok(st.program.keys.join() === 'routine,library,schedule,days', 'Plan shows Routine, Add Exercises, Schedule (shown since r70, 381), Days', st.program);
     ok(st.dash.keys.join() === 'exercise,volume,weak,consistency,body', 'Stats leads with Lifts, then Volume, Muscles, Consistency, Body', st.dash);
     ok(['today', 'program', 'dash', 'settings'].every(t => st[t].open.length === 0), 'Today, Plan, Stats and Settings open with every section folded', TABS.map(t => [t, st[t].open]));
     ok(st.settings.keys.includes('help') && st.settings.keys.indexOf('help') > st.settings.keys.indexOf('data') && st.settings.keys.indexOf('help') < st.settings.keys.indexOf('more'), 'Settings has Help near the bottom, after Your data', st.settings.keys);
@@ -40,7 +40,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
 
     // The bottom line on Today: the hidden sections, one tap each.
     const line = await ev(() => [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k + '=' + b.textContent.trim()));
-    ok(line.join('|') === 'today:tiles=+ At a glance|today:coach=+ Coach|today:body=+ Body', 'Today offers + At a glance, + Coach, + Body (Injuries only once one is flagged)', line);
+    ok(line.join('|') === 'today:tiles=+ At a Glance|today:coach=+ Coach|today:body=+ Body', 'Today offers + At a Glance, + Coach, + Body (Injuries only once one is flagged)', line);
     await page.locator('#moreLine [data-k="today:coach"]').click(); await wait(150);
     const coach = await ev(() => { const d = document.querySelector('#view > [data-mkey="coach"]'); return { shown: !!d, open: d && d.open, hidden: window.__ironlog.state.settings.hidden.includes('today:coach'), toast: document.getElementById('toast').innerText, line: [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k) }; });
     ok(coach.shown && coach.open && !coach.hidden && /Coach added/.test(coach.toast) && !coach.line.includes('today:coach'), 'tapping + Coach shows it, open, says so, and drops it from the line', coach);
@@ -49,30 +49,30 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.state.injuries = []; L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'today:injuries'); L.render(); });
     // The link goes to Settings > Layout, open.
     await page.locator('#moreLine [data-act="goLayout"]').click(); await wait(150);
-    ok(await ev(() => window.__ironlog.ui.tab === 'settings' && document.querySelector('#view > [data-mkey="layout"]').open), 'Show, hide, or reorder sections opens Settings with Layout open');
+    ok(await ev(() => window.__ironlog.ui.tab === 'settings' && document.querySelector('#view > [data-mkey="layout"]').open), 'Show, Hide, or Reorder Sections opens Settings with Layout open');
     // Layout: Default layout is pressed only on the default; it puts it back with Undo.
     const lay = await ev(() => { const b = document.querySelector('[data-act="layoutDefault"]'); return { pressed: b.getAttribute('aria-pressed'), simple: !!document.querySelector('[data-act="layoutSimple"]') }; });
     ok(lay.pressed === 'false' && !lay.simple, 'Default layout is not pressed once Coach was added, and Simple view is gone', lay);
     await ev(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['week', 'map', 'session']; L.render(); });
     await page.locator('[data-act="layoutDefault"]').click(); await wait(120);
     const back = await ev(() => { const s = window.__ironlog.state.settings; return { hidden: s.hidden.join(), order: s.secOrder.today.join(), pressed: document.querySelector('[data-act="layoutDefault"]').getAttribute('aria-pressed'), undo: !!document.querySelector('#toast [data-act="undo"]') }; });
-    ok(back.hidden === 'today:tiles,today:coach,today:body,program:pvol' /* Schedule shown since r70 (381) */ && back.order.startsWith('moving,session,map,week') /* Lifts moving first since r70 (364 b-2) */ && back.pressed === 'true' && back.undo, 'Default layout restores the hidden list and the order, with Undo', back);
+    ok(back.hidden === 'today:tiles,today:coach,today:body,program:pvol' /* Schedule shown since r70 (381) */ && back.order.startsWith('moving,session,map,week') /* Lifts Moving first since r70 (364 b-2) */ && back.pressed === 'true' && back.undo, 'Default layout restores the hidden list and the order, with Undo', back);
     await ev(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['week', 'session', 'map']; L.ACT.layoutReset(); });
-    ok(await ev(() => window.__ironlog.state.settings.secOrder.today.join().startsWith('moving,session,map,week')), 'Reset section order goes back to the default order, not the code order');
+    ok(await ev(() => window.__ironlog.state.settings.secOrder.today.join().startsWith('moving,session,map,week')), 'Reset Section Order goes back to the default order, not the code order');
 
     // The menu: a tinted button, and Show, hide or reorder sections in it.
     const btn = await ev(() => { const el = document.getElementById('saveState'); const cs = getComputedStyle(el); return { bg: cs.backgroundColor, ring: cs.boxShadow, color: cs.color, surface: getComputedStyle(document.documentElement).getPropertyValue('--surface-2') }; });
     ok(btn.ring && btn.ring !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(btn.bg) && btn.bg.replace(/\s/g, '') !== btn.surface.trim(), 'the menu button is tinted with the accent and ringed', btn);
     await page.click('#saveState'); await wait(80);
     const rows = await ev(() => [...document.querySelectorAll('#modal .mnu')].map(b => b.textContent.replace('›', '').trim()));
-    ok(JSON.stringify(rows) === JSON.stringify(['Report a problem', 'Guide', 'Show, hide, or reorder sections', 'Your data and backups']), 'the menu has Show, hide, or reorder sections', rows);
+    ok(JSON.stringify(rows) === JSON.stringify(['Report a Problem', 'Guide', 'Show, Hide, or Reorder Sections', 'Your Data and Backups']), 'the menu has Show, Hide, or Reorder Sections', rows);
     await page.click('#modal [data-act="mClose"]'); await wait(60);
     // Settings > Help.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
     await page.locator('#view > [data-mkey="help"] > summary').click(); await wait(60);
     const help = await ev(() => [...document.querySelectorAll('#view > [data-mkey="help"] .sec-b button')].map(b => b.dataset.act + ':' + (b.dataset.cat || '') + ':' + b.textContent.trim()));
     // Since r41 one button: the sheet it opens asks Problem, Question or Suggestion, so three buttons for it were a repeat.
-    ok(help.join('|') === 'guideOpen::Guide|fbOpen:bug:Report a problem', 'Settings, Help: Guide and Report a problem', help);
+    ok(help.join('|') === 'guideOpen::Guide|fbOpen:bug:Report a Problem', 'Settings, Help: Guide and Report a Problem', help);
     const kinds = await ev(async () => { document.querySelector('#view > [data-mkey="help"] [data-act="fbOpen"]').click(); await new Promise(r => setTimeout(r, 80)); const k = [...document.querySelectorAll('#modal .fbkind button')].map(b => b.textContent.trim()); window.__ironlog.ACT.mClose(); return k; });
     ok(kinds.join('|') === 'Problem|Question|Suggestion', 'its sheet still offers a problem, a question, or a suggestion', kinds);
     await page.locator('#view > [data-mkey="help"] [data-act="guideOpen"]').click(); await wait(80);
@@ -88,7 +88,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await page.locator('#view > [data-mkey="exercise"] > summary .chev').click(); await wait(60);
     const lifts = await ev(() => { const d = document.querySelector('#view > [data-mkey="exercise"]'); return { open: d.open, helpShown: !d.querySelector('.ht').hidden, link: !!d.querySelector('.sec-b > .sec-help .hlink'), subs: [...d.querySelectorAll('.subsec > summary .subsec-t')].map(e => e.textContent), grips: d.querySelectorAll('.subsec .sgrip').length }; });
     ok(lifts.open && !lifts.helpShown && lifts.link, 'tapping the arrow opens Lifts, not its explanation; How this works is the first line inside', lifts);
-    ok(lifts.subs.join() === 'Recent PRs,All-time bests,Stalls' && lifts.grips === 0, 'inside Lifts: Recent PRs, All-time bests, then Stalls', lifts.subs);
+    ok(lifts.subs.join() === 'Recent PRs,All-Time Bests,Stalls' && lifts.grips === 0, 'inside Lifts: Recent PRs, All-Time Bests, then Stalls', lifts.subs);
     const subStyle = await ev(() => { const e = document.querySelector('#view > [data-mkey="exercise"] .subsec'); const cs = getComputedStyle(e); return { bg: cs.backgroundColor, r: parseFloat(cs.borderTopLeftRadius) }; });
     ok(!/rgba\(0, 0, 0, 0\)/.test(subStyle.bg) && subStyle.r >= 8, 'folds inside a section sit on their own surface, so they read as part of it', subStyle);
     await page.locator('#view > [data-mkey="exercise"] .hlink').click(); await wait(60);
@@ -102,22 +102,22 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // After a logged session the same view reads what was done.
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.ui.folds['dash:volume'] = true; L.render(); }); await wait(300);
     const vol2 = await ev(() => { const d = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return { plan: /routine's plan/.test(d.innerText), head: (d.querySelector('.headline') || {}).innerText, label: ch && ch.data.datasets[0].label }; });
-    ok(!vol2.plan && /regions on target|^Every region|^This week so far/.test(vol2.head) && vol2.label === 'Your volume', 'with sessions logged it reads them instead', vol2);
+    ok(!vol2.plan && /regions on target|^Every region|^This week so far/.test(vol2.head) && vol2.label === 'Your Volume', 'with sessions logged it reads them instead', vol2);
 
     // This week becomes This month in Month view, and back.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.ACT.wkView({ dataset: { v: 'month' } }); });
     const m = await ev(() => { const d = document.querySelector('#view > [data-mkey="week"]'); return { t: d.querySelector('.sec-t').textContent, s: d.querySelector('.sec-s').textContent }; });
     const n = await ev(() => window.__ironlog.state.sessions.filter(x => x.date.slice(0, 7) === '2026-10').length);
-    ok(m.t === 'This month' && m.s === `${n} session${n === 1 ? '' : 's'}`, 'in Month view the title reads This month with the month\'s sessions', m);
+    ok(m.t === 'This Month' && m.s === `${n} session${n === 1 ? '' : 's'}`, 'in Month view the title reads This month with the month\'s sessions', m);
     await ev(() => { const L = window.__ironlog; L.ui.calYm = '2026-09'; L.render(); });
     ok(/September 2026/.test(await ev(() => document.querySelector('#view > [data-mkey="week"] .sec-t').textContent)), 'an earlier month is named');
     await ev(() => { const L = window.__ironlog; L.ACT.wkView({ dataset: { v: 'week' } }); });
-    ok(await ev(() => document.querySelector('#view > [data-mkey="week"] .sec-t').textContent === 'This week'), 'and Week puts This week back');
+    ok(await ev(() => document.querySelector('#view > [data-mkey="week"] .sec-t').textContent === 'This Week'), 'and Week puts This Week back');
 
     // Plan: the Exercise library button, and back to Plan.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
     const lb = await ev(() => { const b = document.querySelector('#view .libbtn'); const r = b.getBoundingClientRect(); const hb = document.querySelector('#view .ph .hb').getBoundingClientRect(); return { w: r.width, h: r.height, vw: document.documentElement.clientWidth, text: b.innerText, gap: r.top - hb.bottom }; });
-    ok(lb.w >= lb.vw - 40 && lb.h >= 56 && /Exercise library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise library is a full-width button, its title only (r34, V: no line under it)', lb);
+    ok(lb.w >= lb.vw - 40 && lb.h >= 56 && /Exercise Library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise Library is a full-width button, its title only (r34, V: no line under it)', lb);
     await page.locator('#view .libbtn').click(); await wait(80);
     ok(await ev(() => window.__ironlog.ui.planView === 'library' && /← Plan/.test(document.querySelector('[data-act="planBack"]').textContent)), 'it opens the library, whose back button says Plan');
     await ev(() => { const L = window.__ironlog; L.ui.planView = 'routine'; L.render(); });
@@ -168,7 +168,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await page.locator('[data-act="demoStart"]').click(); await wait(200);
     const d2 = await ev(() => { const L = window.__ironlog; const s = L.state.settings; return { demo: L.state.sessions.length, hidden: s.hidden.join(), order: (s.secOrder.today || []).join(), auto: s.autoDone, rir: s.rirMode, ob: L.obActive(), kept: localStorage.getItem('ironlog.v1.demoSettings') }; });
-    ok(d2.demo === 0 && d2.ob && d2.hidden === 'today:tiles,today:coach,today:body,program:pvol' /* Schedule shown since r70 (381) */ && d2.order.startsWith('moving,session,map,week') && d2.auto === true && d2.rir === 'on' && d2.kept === null, 'Clear demo and set up puts every setting back to the new-install defaults', d2);
+    ok(d2.demo === 0 && d2.ob && d2.hidden === 'today:tiles,today:coach,today:body,program:pvol' /* Schedule shown since r70 (381) */ && d2.order.startsWith('moving,session,map,week') && d2.auto === true && d2.rir === 'on' && d2.kept === null, 'Clear Demo and Set Up puts every setting back to the new-install defaults', d2);
     // Someone with their own log who loads the demo from Settings keeps their changes when clearing it.
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions.push({ id: 'real1', date: '2026-10-01', dayName: 'Mine', ex: [] }); L.state = L.normalize(L.state); L.saveNow(); L.ui.tab = 'settings'; L.render(); });
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.ACT.layoutAll(); L.state.settings.autoDone = false; L.ACT.demoClear(); });
@@ -256,10 +256,10 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // Workout preview: good news is not "flagged"; only stalls are counted.
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.ui.tab = 'today'; L.render(); });
     const pv = await ev(() => { const d = document.querySelector('#view > [data-mkey="session"]'); return d ? d.querySelector('.sec-s').innerText : null; });
-    ok(pv && !/flagged/.test(pv) && /^(\d+ exercises|\d+ stalled)$/.test(pv), 'Workout preview counts stalls only, never "flagged"', pv);
+    ok(pv && !/flagged/.test(pv) && /^(\d+ exercises|\d+ stalled)$/.test(pv), 'Workout Preview counts stalls only, never "flagged"', pv);
     // + Workout preview is not offered on a rest day, where it cannot show.
     const rest = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const ri = R.days.findIndex(d => d.rest); L.state.settings.hidden = [...new Set([...L.state.settings.hidden, 'today:session'])]; L.ui.todayDay = ri; L.render(); const a = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.ui.todayDay = R.days.findIndex(d => !d.rest && d.items.length); L.render(); const b = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'today:session'); L.ui.todayDay = null; L.render(); return { ri, rest: a, train: b }; });
-    ok(rest.ri >= 0 && !rest.rest.includes('today:session') && rest.train.includes('today:session'), '+ Workout preview is offered on a training day, not on a rest day', rest);
+    ok(rest.ri >= 0 && !rest.rest.includes('today:session') && rest.train.includes('today:session'), '+ Workout Preview is offered on a training day, not on a rest day', rest);
     // Lifts opens on the lift logged most often.
     const top = await ev(() => { const L = window.__ironlog; L.ui.dashEx = null; L.ui.tab = 'dash'; L.render(); const I = L.IDX(); const most = Object.keys(I.byEx).sort((a, b) => I.byEx[b].length - I.byEx[a].length)[0]; return { open: L.ui.dashEx, n: I.byEx[L.ui.dashEx].length, most: I.byEx[most].length }; });
     ok(top.n === top.most, 'Stats, Lifts opens on the lift logged most often', top);
@@ -271,7 +271,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const ru = await ev(() => ({ order: window.__ironlog.state.settings.secOrder.today.join(), undo: !!document.querySelector('#toast [data-act="undo"]') }));
     await page.click('#toast [data-act="undo"]'); await wait(150);
     const back = await ev(() => window.__ironlog.state.settings.secOrder.today.join());
-    ok(loc.inLayout && !loc.inGeneral && ru.order.startsWith('moving,session,map,week') && ru.undo && back === 'week,map,session', 'Reset section order is in Layout, resets to the defaults, and Undo brings the old order back', { loc, ru, back });
+    ok(loc.inLayout && !loc.inGeneral && ru.order.startsWith('moving,session,map,week') && ru.undo && back === 'week,map,session', 'Reset Section Order is in Layout, resets to the defaults, and Undo brings the old order back', { loc, ru, back });
 
     // Plan: a lone ? stays at the top right, on the title's row.
     const q = await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); const hb = document.querySelector('#view .ph .hb').getBoundingClientRect(); const h2 = document.querySelector('#view .ph h2').getBoundingClientRect(); return { hbTop: hb.top, h2Bottom: h2.bottom, right: document.documentElement.clientWidth - hb.right }; });
@@ -280,7 +280,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => window.__ironlog.ACT.rTemplate()); await wait(80);
     // Since 2.78.2 the minutes follow who it is for on one line ("New to lifting · 45 to 50 min").
     const pick = await ev(() => ({ m: [...document.querySelectorAll('#modal .tpl-w')].map(e => e.innerText.split(' · ').pop()), jargon: /10-set|11 sets/.test(document.getElementById('modal').innerText) }));
-    ok(pick.m.length >= 5 && pick.m.every(t => /(\d+ to \d+ min|~\d+ min)/.test(t)) && !pick.jargon, 'the routine picker shows minutes as a range, without set-count jargon', pick.m.slice(0, 2));
+    ok(pick.m.length >= 5 && pick.m.every(t => /(\d+ to \d+\smin|~\d+\smin)/.test(t)) && !pick.jargon, 'the routine picker shows minutes as a range, without set-count jargon', pick.m.slice(0, 2));
     await ev(() => window.__ironlog.ACT.mClose());
 
     // Light theme: the menu icon and the bottom link are readable in every accent.

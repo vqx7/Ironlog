@@ -60,7 +60,7 @@ const DO = {
   tick(P, o) { const d = P.state().draft; const s = d && d.ex[0] && d.ex[0].sets[o.i]; if (!s || s.done) return false; P.edit(S => { S.draft.ex[0].sets[o.i].done = true; }); return true; },
   redate(P, o) { const d = P.state().draft; if (!d || d.date === o.v) return false; P.edit(S => { S.draft.date = o.v; }); return true; },
   /* As the app's own Finish (workfinish.ts): the session takes the place of one of its id already in the log, and of its
-     copy in Recently deleted. Its fields in the order normalize writes them, as Finish builds it: a copy in another
+     copy in Recently Deleted. Its fields in the order normalize writes them, as Finish builds it: a copy in another
      order is another text of the same session, which two tabs would each write over the other's. */
   finish(P) {
     const d = P.state().draft; const s = d && P.E.draftSession(d); if (!s) return false;
@@ -73,7 +73,7 @@ const DO = {
   fn(P, o) { return o.fn(P); }
 };
 /* Undo of the last change on phone P that kept an Undo step (del, restore, forgood), read as the change it makes: an
-   Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently deleted, so
+   Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently Deleted, so
    the rules above check it as they check those. */
 const UNDONE = { del: 'restore', restore: 'del', forgood: 'unforgood' };
 const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst']);
@@ -151,7 +151,7 @@ async function history(o) {
       for (const id of made) {
         const a = acts[id] || [], dels = a.filter(x => x.op === 'del' || x.op === 'discard'), last = a[a.length - 1];
         const inTrash = S.trash.some(t => t.id === id || t.id.startsWith(id + '-'));
-        if (!live.has(id) && !inTrash && !forgood.has(id) && !(S.draft && S.draft.id === id)) fail('held', id, `${id} is in no log and not in Recently deleted on ${P.name}, and no one deleted it for good`);
+        if (!live.has(id) && !inTrash && !forgood.has(id) && !(S.draft && S.draft.id === id)) fail('held', id, `${id} is in no log and not in Recently Deleted on ${P.name}, and no one deleted it for good`);
         if (closed[id] === 'open' || closed[id] === 'discarded' || (!sid(id) && raced.has(id))) continue;
         if (!dels.length && !live.has(id)) fail('kept', id, `${id} was never deleted and is not in the log on ${P.name}`);
         const lastDel = dels[dels.length - 1], rest = [...a].reverse().find(x => x.op === 'restore');
@@ -256,11 +256,11 @@ async function history(o) {
         if (!mirrored.has(r.kind)) continue;
         const w = want.get(k), place = placeOf(r);
         if (!w) { if (place !== 'good') fail('rows', k, `the account holds a row for ${k} (${place}) and the log holds no such record`); continue; }
-        if (place !== w.place) fail('rows', k, `${k} is in ${w.place === 'log' ? 'the log' : 'Recently deleted'} on the phone and the row says ${place}`);
+        if (place !== w.place) fail('rows', k, `${k} is in ${w.place === 'log' ? 'the log' : 'Recently Deleted'} on the phone and the row says ${place}`);
         else if (r.body !== w.body) fail('rows', k, `the row of ${k} holds another copy than the log`);
         // While the documents decide, a row is timed as they time its record; once the rows decide, the row's own version is the record's time.
         else if (!rowsNow() && place === 'log' && r.t !== 0 && !over.has(k) && times.has(k) && !times.get(k).has(r.t)) fail('rows', k, `the row of ${k} is timed ${r.t}, which is not the time the documents hold for it (${[...times.get(k)].join(', ')})`);
-        else if (w.place === 'trash' && (r.gone_day !== w.day || r.gone_clash !== w.clash)) fail('rows', k, `the row of ${k} holds another day in Recently deleted than the log (${r.gone_day} against ${w.day})`);
+        else if (w.place === 'trash' && (r.gone_day !== w.day || r.gone_clash !== w.clash)) fail('rows', k, `the row of ${k} holds another day in Recently Deleted than the log (${r.gone_day} against ${w.day})`);
       }
       for (const k of want.keys()) if (!seen.has(k)) fail('rows', k, `the log holds ${k} and the account has no row for it`);
       if (S.draft && !seen.has('draft/draft') && !rowsNow()) fail('rows', 'draft/draft', 'a workout is open and the account has no row for it');

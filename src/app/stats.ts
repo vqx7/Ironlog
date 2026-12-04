@@ -52,7 +52,7 @@ import { goalGap, goalOk } from './goals';
 import { trendEnds, trendScope, trendW, ENDS_PAIRED_FROM } from './trend';
 import { estInLoad, loadNote } from './loads';
 import { prName, BAND_RANGES } from './prs';
-import { sessionWord } from './analytics';
+import { sessionTag, sessionWord } from './analytics';
 import { BACK_WEEK_WHY, FIRST_WEEK_WHY, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt, AVG_WEEKS } from './weeks';
 import { FALL_WHY, STALL_WHY, chkWord, musTrend, READINESS_MIN } from './coach';
 import { whyTarget } from './session';
@@ -531,12 +531,12 @@ function dashSummary(): TemplateResult {
 
 /* ---------- Volume ---------- */
 
-/* Volume section, "By region" mode: the radar (graphs.ts) and its table,
+/* Volume section, "By Region" mode: the radar (graphs.ts) and its table,
    from regionSrc, the one source both read. */
 function regionBody(): TemplateResult {
   const rs = regionSrc();
   if (rs.empty)
-    return html`<div class="card"><p class="headline">Nothing logged yet.</p><p class="small muted u-m0-0-4">Fills in with your hard sets. The dashed ring is your weekly minimum.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy my log in</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}</div>`;
+    return html`<div class="card"><p class="headline">Nothing logged yet.</p><p class="small muted u-m0-0-4">Fills in with your hard sets. The dashed ring is your weekly minimum.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}</div>`;
   const regs = regionBalance(rs.src);
   const low = regs.filter(x => x.low),
     high = regs.filter(x => x.high),
@@ -557,7 +557,7 @@ function regionBody(): TemplateResult {
     (rs.old ? `Nothing logged in the last ${rs.n || REGION_WK_DEFAULT} weeks: showing ${rs.label}. ` : '') +
     (rs.noFull ? 'No full week to average yet: this week so far. ' : '') +
     (rs.week && low.length ? 'The week is still going: it fills in with each session.' : '');
-  const chips = html`<div class="wkpick"><span class="small muted" id="wkpickL">Average of the last</span><div class="chips" role="group" aria-labelledby="wkpickL">${REGION_WKS.map(
+  const chips = html`<div class="wkpick"><span class="small muted" id="wkpickL">Average of the Last</span><div class="chips" role="group" aria-labelledby="wkpickL">${REGION_WKS.map(
     ([k, l]) =>
       html`<button class=${rs.n === k ? 'chip on' : 'chip '} data-act="regionWk" data-v=${String(k)} aria-pressed=${String(rs.n === k)}>${l}</button>`
   )}</div></div>`;
@@ -576,7 +576,7 @@ function regionBody(): TemplateResult {
   ${note ? html`<p class="small muted u-mt6">${note}</p>` : nothing}</div>`;
 }
 
-/* Volume section, "Weekly trend" mode: one muscle over time against its band. */
+/* Volume section, "Weekly Trend" mode: one muscle over time against its band. */
 function trendBody(): TemplateResult {
   const f = firstDate(state.sessions);
   return html`<div class="card"><p class="small muted u-m0-0-4">${rirOff() ? 'Hard sets a week: every working set.' : 'Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard.'}</p><select data-bind="dashMuscle">${MUSCLES.map(
@@ -598,7 +598,7 @@ function nextLine(exId: string): Part {
   const sg = suggest(exId, d ? planFor(exId, R, d.id) : planFor(exId, R), { deload: isDeloadWeek() });
   const why = whyTarget(sg);
   return sg && sg.target
-    ? html`<p class="small u-m6-0-0" id="nextLine"><b>Next session</b>: ${sg.target}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`
+    ? html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${sg.target}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`
     : '';
 }
 
@@ -607,7 +607,7 @@ export function goalLine(exId: string): Part {
   const ex = EX(exId);
   if (!goalOk(ex)) return '';
   if (!ex.goal)
-    return html`<p class="small u-m6-0-0"><button class="linkbtn tall" data-act="goalOpen" data-ex=${exId}>Set a goal</button></p>`;
+    return html`<p class="small u-m6-0-0"><button class="linkbtn tall" data-act="goalOpen" data-ex=${exId}>Set a Goal</button></p>`;
   const s = goalState(exId);
   if (!s) return '';
   const gw = goalWords(ex, ex.goal);
@@ -658,7 +658,7 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       return x != null && y != null && x !== y ? (x < y ? 1 : -1) : a.ex.name.localeCompare(b.ex.name);
     });
   // Add an old best: a best from before this app, or from a gap in the log, one set on its date.
-  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add an old best</button></p>`;
+  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add an Old Best</button></p>`;
   if (!rows.length)
     return { n: 0, html: html`<p class="muted">Your bests appear here after your first session.</p>${oldBest}` };
   // A bodyweight lift's estimate includes the body, so it says total; its sets read BW+x.
@@ -700,7 +700,7 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       f =>
         html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
     )}</table></details>`;
-    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show all ${rows.length} lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to read this</p>${oldBest}`
+    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
   };
 }
 
@@ -721,7 +721,7 @@ function readinessBody(): TemplateResult {
             : `${chkWord(g.name)}: ${g.sessions ? `${g.sessions} session${g.sessions === 1 ? '' : 's'}, too few` : 'none yet'}`
         )
         .join('; ')}.</p>`
-  )}<p class="small muted hastip u-m6-0-0" data-tip="A pattern in your own log, not proof of cause. A gap of a few points is noise.">From ${r.n} sessions</p>`;
+  )}<p class="small muted hastip u-m6-0-0" data-tip="A pattern in your own log, not proof of cause. A gap of a few points is noise.">From ${r.n} Sessions</p>`;
 }
 
 function sizeBody(): TemplateResult {
@@ -759,8 +759,8 @@ function sizeBody(): TemplateResult {
       : nothing;
   return html`${top}${rows.map(
     r =>
-      html`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${ML2[r.k]}</b><span class="num">${Math.abs(r.d) < mdc(r.k) ? html`<span class="tag">within tape error</span> ` : nothing}${sgn(r.d)} ${LU()}</span></div><p class="small muted u-m2-0-0">${one ? '' : `${span(r)}, `}${sizeWhat(r)}.${one ? '' : ctx(r)}</p></div>`
-  )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck (1.5 cm on the chest) is within what a tape repeats to.">How to measure</p>`;
+      html`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${ML2[r.k]}</b><span class="num">${Math.abs(r.d) < mdc(r.k) ? html`<span class="tag">Within Tape Error</span> ` : nothing}${sgn(r.d)} ${LU()}</span></div><p class="small muted u-m2-0-0">${one ? '' : `${span(r)}, `}${sizeWhat(r)}.${one ? '' : ctx(r)}</p></div>`
+  )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck (1.5 cm on the chest) is within what a tape repeats to.">How to Measure</p>`;
 }
 
 /* ---------- Body ---------- */
@@ -936,7 +936,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
   }
   const cmx = Math.max(1, ...crows.map(r => r.min));
   const cw = state.cardio.length
-    ? html`<div class="card"><b>Cardio and mobility, minutes per week</b>${crows.map(
+    ? html`<div class="card"><b>Cardio and Mobility, Minutes per Week</b>${crows.map(
         r =>
           html`<div class="mrow"><span></span><span>${k0(r.ws)}</span><div class="band"><div class="fill in" style=${`width:${(r.min / cmx) * PERCENT}%`}></div></div><span class="r num">${r.min}<span class="muted small"> min</span></span></div>`
       )}</div>`
@@ -961,7 +961,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
     'consistency',
     'Consistency',
     CONSISTENCY_HELP,
-    noLog() ? heat : html`${adhLine}${dashSub('block', 'This block vs last', blockBody())}${heat}`,
+    noLog() ? heat : html`${adhLine}${dashSub('block', 'This Block vs Last', blockBody())}${heat}`,
     noLog() ? 'Nothing logged yet' : `${sk.weeks}-week streak${adher != null ? ` · ${adher}% adherence` : ''}`
   );
 }
@@ -1053,11 +1053,11 @@ function weakPoints(
   const add = (m: string, t: string, c: string): void => {
     (reasons[m] || (reasons[m] = [])).push([t, c]);
   };
-  for (const m of inj) add(m, 'Injured, targets paused', 'red');
-  // A falling trend is lagging strength; a stalled lift with no clear trend says just that (not "Lagging strength" beside "unclear").
+  for (const m of inj) add(m, 'Injured, Targets Paused', 'red');
+  // A falling trend is lagging strength; a stalled lift with no clear trend says just that (not "Lagging Strength" beside "Unclear").
   for (const s of I.scores)
     if (s.label === 'lagging' && !inj.has(s.m))
-      add(s.m, s.clear ? (s.indirect ? 'Lagging strength (indirect)' : 'Lagging strength') : 'A lift stalled', 'red');
+      add(s.m, s.clear ? (s.indirect ? 'Lagging Strength (Indirect)' : 'Lagging Strength') : 'A Lift Stalled', 'red');
   // Plan and actual being under band is one fact about one muscle, not two.
   // Counting it twice also pushed it up a sort that ranks by flag count.
   // A shortfall in the plan alone is not a weak point: a new person
@@ -1068,9 +1068,9 @@ function weakPoints(
     if (!hasTarget(m)) continue;
     // One tag; the routine's plan, when it is the reason, is in the line below.
     // The status every screen reads (muscleStatus): a muscle on plan is not flagged.
-    if (avgSt && avgSt[m] && avgSt[m].st === 'under') add(m, 'Below target', 'yellow');
+    if (avgSt && avgSt[m] && avgSt[m].st === 'under') add(m, 'Below Target', 'yellow');
   }
-  for (const m of state.settings.priorities) add(m, 'Your priority', 'blue');
+  for (const m of state.settings.priorities) add(m, 'Your Priority', 'blue');
   const wp = Object.entries(reasons).sort((a, b) => b[1].length - a[1].length);
   const body = html`<div class="card">${
     wp.length
@@ -1112,7 +1112,7 @@ function stallsBody(stalled: readonly (readonly [string, ExStat])[]): {
       ? html`${stalled.map(
           ([id, s]) =>
             html`<div class="row spread u-p6-0_bb1-solid-line"><span><span class="plate yellow u-h14_van2"></span> ${exName(id)}</span><span class="muted small">last ${fmtDate(s.last.date)}</span></div>`
-        )}${tired ? html`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; Deload week is under **More options** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : nothing}`
+        )}${tired ? html`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; Deload week is under **More Options** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : nothing}`
       : html`<p class="muted">No stalls detected.</p>`
   }${
     lw
@@ -1165,7 +1165,7 @@ function liftsSec(I: Idx, stalled: readonly (readonly [string, ExStat])[], prs4:
     liftsHelp(),
     html`${exh}${dashSub('prs', 'Recent PRs', prBody, noLog() ? 'none yet' : prs4 || !firstPR ? `${prs4} in ${RECENT_WEEKS} weeks` : `latest ${fmtDate(firstPR.date)}`)}${dashSub(
       'bests',
-      'All-time bests',
+      'All-Time Bests',
       bests.html,
       bests.n ? `${bests.n} lift${bests.n === 1 ? '' : 's'}` : 'none yet'
     )}${dashSub('stalls', 'Stalls', stl, stalled.length ? html`<span class=${`pill ${tired ? 'red' : 'yellow'}`}>${stalled.length} stalled</span>` : 'none')}`,
@@ -1186,7 +1186,7 @@ function musclesSec(
     'weak',
     'Muscles',
     MUSCLES_HELP,
-    html`${weak.body}${dashSub('rank', 'Strength return on volume', rank)}${dashSub('size', 'Size check', sizeBody())}`,
+    html`${weak.body}${dashSub('rank', 'Strength Return on Volume', rank)}${dashSub('size', 'Size Check', sizeBody())}`,
     weak.n
       ? html`<span class="pill yellow">${weak.n} flagged</span>`
       : nS
@@ -1206,7 +1206,7 @@ function bodySec(): TemplateResult {
     html`<div class="card">${
       nBw
         ? html`${rangeChips('bw', weeksSpan(firstDate(state.bodyweights)), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}`
-        : html`<p class="small muted u-m0">Log your bodyweight in Body on Today to start this chart.</p>${state.settings.hidden.includes('today:body') ? html`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : nothing}`
+        : html`<p class="small muted u-m0">Log your bodyweight in <b>Body</b> on <b>Today</b> to start this chart.</p>${state.settings.hidden.includes('today:body') ? html`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : nothing}`
     }${nBw ? bwRateText() : nothing}${nBw || state.measurements.length ? measTable() : nothing}</div>`,
     nBw ? `${nBw} weigh-in${nBw === 1 ? '' : 's'}` : 'not logged yet'
   );
@@ -1295,7 +1295,7 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
       n0 || !f0
         ? ''
         : html`${rangeChips('ex', weeksSpan(f0.date), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
-    <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the chart</p>`
+    <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the Chart</p>`
     }
     ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ''}
     ${
@@ -1304,12 +1304,12 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
         : ''
     }
     ${ex.bw && !state.bodyweights.length ? html`<p class="small u-cyellow">Log your bodyweight to see a trend here.</p>` : bwBackfillNote(exId)}
-    <div class="scroll-x"><table class="t u-mt8"><tr><th>Date</th><th>Sets</th>${e1Mode ? html`<th class="r">Best estimate</th>` : nothing}</tr>${exps
+    <div class="scroll-x"><table class="t u-mt8"><tr><th>Date</th><th>Sets</th>${e1Mode ? html`<th class="r">Best Estimate</th>` : nothing}</tr>${exps
       .slice(-EX_ROWS)
       .reverse()
       .map(x => {
         const tag = sessionWord(x);
-        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${tag}</span>` : nothing}</td><td>${x.pts.map(p => setShort(ex, p)).join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? (ex.bw ? '≈' : '') + fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
+        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${sessionTag(tag)}</span>` : nothing}</td><td>${x.pts.map(p => setShort(ex, p)).join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? (ex.bw ? '≈' : '') + fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
       })}</table></div>`;
 }
 
@@ -1362,7 +1362,7 @@ function rankBody(src: Readonly<Record<string, number>>): Part {
             : sets >= hi
               ? 'Flat at high volume: change exercises or effort, not sets.'
               : `Flat: try ${FLAT_TRY.sets} more sets a week for ${FLAT_TRY.weeks} weeks.`;
-      return html`<div class="u-p6-0_bb1-solid-line"><div class="mrow u-b0_p0"><span class=${`plate ${c}`}></span><span>${ML[s.m]}${s.indirect ? html` <span class="tag" data-tip="No direct exercise for this muscle. Trend inferred from lifts where it assists.">indirect</span>` : nothing}</span><div class="band"><div class=${`fill ${s.score >= 0 ? 'in' : 'down'}`} style=${`width:${s.clear ? (Math.abs(s.score) / maxAbs) * PERCENT : 0}%`}></div></div><span class="r small">${!s.clear ? 'unclear' : s.score >= GROW_PCT ? 'rising' : s.score <= -GROW_PCT ? 'falling' : 'flat'}</span></div><p class="small muted u-m2-0-0">${r1(sets)} sets a week${read ? ` · ${read}` : ''}</p></div>`;
+      return html`<div class="u-p6-0_bb1-solid-line"><div class="mrow u-b0_p0"><span class=${`plate ${c}`}></span><span>${ML[s.m]}${s.indirect ? html` <span class="tag" data-tip="No direct exercise for this muscle. Trend inferred from lifts where it assists.">indirect</span>` : nothing}</span><div class="band"><div class=${`fill ${s.score >= 0 ? 'in' : 'down'}`} style=${`width:${s.clear ? (Math.abs(s.score) / maxAbs) * PERCENT : 0}%`}></div></div><span class="r small">${!s.clear ? 'Unclear' : s.score >= GROW_PCT ? 'rising' : s.score <= -GROW_PCT ? 'falling' : 'flat'}</span></div><p class="small muted u-m2-0-0">${r1(sets)} sets a week${read ? ` · ${read}` : ''}</p></div>`;
     })}${
     fine.length
       ? ((w): TemplateResult =>

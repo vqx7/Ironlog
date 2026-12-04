@@ -175,7 +175,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       s.sessions.push(ses('t', '2026-10-11', [{ exId: 'backSquat', rr: [6, 10], cut: true, sets: [set(105)] }]));
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); });
     const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter day and one on a trimmed session are in Recent PRs, and neither lift is listed under Stalls beside it (the deadlift, flat, still is)', sp);
+    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Recent PRs, and neither lift is listed under Stalls beside it (the deadlift, flat, still is)', sp);
     ok(!P.errors.length, 'no page errors (a PR on a day left out of a stall)', P.errors);
     await P.ctx.close();
   }
@@ -235,7 +235,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     }, shift);
     const sp = await P.page.evaluate(stallsAndPRs);
     const shown = sp.stalls.map(x => x.name);
-    ok(shown.join() === r.ids.join() && shown.includes('Pull-up') === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}under Stalls, as the stalled lifts the coach reads say`, { shown, ids: r.ids });
+    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}under Stalls, as the stalled lifts the coach reads say`, { shown, ids: r.ids });
     ok(!/has stalled/.test(r.coach) || r.ids.some(n => r.coach.includes(n + ' has stalled') || r.coach.includes(n + ' is at the top')), `${name}: the coach names as stalled only a lift Stats lists`, r);
     ok(!P.errors.length, `no page errors (a lift ${name})`, P.errors);
     await P.ctx.close();
@@ -333,7 +333,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const plan = Object.keys(st).filter(m => st[m].st === 'plan').map(m => ML[m]).sort();
         const c = L.coach();
         L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:weak'] = true; L.ui.volMode = 'avg'; L.render();
-        const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below target').map(e => txt(e.closest('.row').querySelector('b'))).sort();
+        const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below Target').map(e => txt(e.closest('.row').querySelector('b'))).sort();
         const rows = [...document.querySelectorAll('#view .mrow')];
         const rowsUnder = rows.filter(e => e.querySelector('.fill.under')).map(e => txt(e.children[1])).sort();
         const rowsPlan = rows.filter(e => e.querySelector('.fill.plan')).map(e => txt(e.children[1])).sort();
@@ -342,7 +342,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         for (const m of Object.keys(st)) { L.ui.dashMuscle = m; L.render(); heads[ML[m]] = txt([...document.querySelectorAll('#view p.headline')].find(e => /hard sets a week over/.test(e.textContent))); }
         L.ui.tab = 'today'; L.ui.folds['today:map'] = true; L.ui.mapSrc = 'avg'; L.render();
         const legend = txt(document.querySelector('.bm-legend'));
-        const chips = [...document.querySelectorAll('#view .row')].filter(e => /^Below target:/.test(txt(e))).flatMap(e => [...e.querySelectorAll('.chip')].map(x => txt(x))).sort();
+        const chips = [...document.querySelectorAll('#view .row')].filter(e => /^Below Target:/.test(txt(e))).flatMap(e => [...e.querySelectorAll('.chip')].map(x => txt(x))).sort();
         // The map's count on target, This week's planned sets, and Plan's header (r55, from the audit: 15 of 19 beside "Every muscle at target", and 46 beside 39).
         const mapSub = txt(document.querySelector('[data-mkey="map"] .sec-s')); const wk = txt(document.getElementById('wkSets'));
         const allHard = R.days.every(d => d.items.every(it => +it.rir <= 3));
@@ -353,9 +353,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const more = n(/(\d+) more below target/, r.coach);
       const coachN = /^\S[^:]*: [\d.]+ hard sets? a week, target/.test(r.coach) ? 1 + more : 0;
       ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5' ? r.under.length === 0 && r.plan.length > 0 : r.under.length === 1 && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
-      ok(JSON.stringify(r.flagged) === JSON.stringify(r.under) && JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below target (\d+)/, r.legend) === r.under.length && coachN === r.under.length,
+      ok(JSON.stringify(r.flagged) === JSON.stringify(r.under) && JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachN === r.under.length,
         `${name}: Muscles' flags, Volume's rows, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, flagged: r.flagged, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: coachN });
-      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle on plan, nothing stalled.' && r.plan.every(m => r.why.includes(m)) && /Every muscle on plan\./.test(r.vol))),
+      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle on plan, nothing stalled.' && r.plan.every(m => r.why.includes(m)) && /Every muscle on plan\./.test(r.vol))),
         `${name}: Volume's rows, the map's legend, the coach and Stats' summary name the same muscles on plan`, { plan: r.plan, rows: r.rowsPlan, legend: r.legend, coach: r.coach, why: r.why, vol: r.vol });
       ok(Object.entries(r.heads).every(([m, h]) => r.under.includes(m) ? / below your .* target\./.test(h) && !/on plan/.test(h) : r.plan.includes(m) ? / below your .* target, on plan\./.test(h) : !/ below your /.test(h)),
         `${name}: each muscle's own headline says below, on plan or neither, as the rest do`, r.heads);
@@ -464,9 +464,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       return r;
     };
     const tue = await read('2026-11-03T08:00:00', false);
-    ok(tue.card === 'Push' && tue.push !== tue.pull && tue.next.includes(tue.push) && !tue.next.includes(tue.pull), "Tuesday with Monday's Push not done: the card offers Push, and Stats' Next session for the bench is Push's target, not Pull's (L4-10)", tue);
+    ok(tue.card === 'Push' && tue.push !== tue.pull && tue.next.includes(tue.push) && !tue.next.includes(tue.pull), "Tuesday with Monday's Push not done: the card offers Push, and Stats' Next Session for the bench is Push's target, not Pull's (L4-10)", tue);
     const thu = await read('2026-11-05T08:00:00', true);
-    ok(thu.card === 'Push' && thu.foot, "Thursday, a rest day, with Monday's Push not done and the Workout preview hidden: the card offers Push and the line under Today offers the preview (L4-10)", thu);
+    ok(thu.card === 'Push' && thu.foot, "Thursday, a rest day, with Monday's Push not done and the Workout Preview hidden: the card offers Push and the line under Today offers the preview (L4-10)", thu);
   }
 
   // ---- A lift's best set, wherever it is named (2.75, the full review's L4-11): Stats' headline, its Best set tile and
@@ -516,7 +516,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       return { change, help, guide };
     });
     const said = t => /a third the sets/.test(t) && /80%/.test(t) && !/half the sets/.test(t) && !/90% loads/.test(t);
-    ok(said(r.change), "Change's Lighter day says the build's numbers: a third the sets, about 80% loads (L4-16)", r.change.slice(0, 400));
+    ok(said(r.change), "Change's Lighter Day says the build's numbers: a third the sets, about 80% loads (L4-16)", r.change.slice(0, 400));
     ok(/a third the sets/.test(r.help) && /80%/.test(r.help) && !/half the sets|half sets/.test(r.help), "Today's help on Change says them too, the deload week's included (L4-16)", '');
     ok(!P.errors.length, 'no page errors (the build with other lighter-day numbers)', P.errors);
     await P.ctx.close();
@@ -600,7 +600,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       }
       return { n, two, out };
     });
-    ok(r.two >= 3 && r.out.length === 0, `All-time bests' best ever and best since you came back are the records allTimeBests and sinceBack read, and the session's heaviest line agrees, each date with its year when not this one (${r.n} lifts, ${r.two} with both)`, r);
+    ok(r.two >= 3 && r.out.length === 0, `All-Time Bests' best ever and best since you came back are the records allTimeBests and sinceBack read, and the session's heaviest line agrees, each date with its year when not this one (${r.n} lifts, ${r.two} with both)`, r);
     ok(!P.errors.length, 'no page errors (best since you came back)', P.errors);
     await P.ctx.close();
   }
@@ -625,10 +625,10 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const sid = [...S.sessions].filter(x => x.ex.some(b => b.exId === id)).sort((a, b) => (a.date < b.date ? 1 : -1))[0].id;
       L.ui.tab = 'history'; L.ui.histOpen = sid; L.render();
       const hp = [...document.querySelectorAll('#view p')].find(p => p.querySelector('b') && p.querySelector('b').textContent === L.EX(id).name); const hist = hp ? hp.textContent : '';
-      return { id, want, board, line, hist, otherKg: other.filter(x => / kg/.test(x)) };
+      return { id, want, board, line, hist, otherKg: other.filter(x => /\skg/.test(x)) };
     });
-    ok(r.board.some(x => x.includes('heaviest ' + r.want)) && r.line.includes(r.want) && /\d kg×\d/.test(r.hist) && !/\d lb/.test(r.hist) && !r.otherKg.length,
-      `a lift marked kg (${r.id}): All-time bests, the session's heaviest line and History quote its heaviest set alike, ${r.want}, and no other lift is said in kg`, r);
+    ok(r.board.some(x => x.includes('heaviest ' + r.want)) && r.line.includes(r.want) && /\d\skg×\d/.test(r.hist) && !/\d\slb/.test(r.hist) && !r.otherKg.length,
+      `a lift marked kg (${r.id}): All-Time Bests, the session's heaviest line and History quote its heaviest set alike, ${r.want}, and no other lift is said in kg`, r);
     ok(!P.errors.length, 'no page errors (a lift in kg)', P.errors);
     await P.ctx.close();
   }
@@ -673,7 +673,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       ok(r.v.word && r.line === `${r.v.word}. ${r.body}` && r.pill === r.v.word && r.body === r.coach,
         `${name}: Stats' opening line is the week's word and the coach's change, as Today's Coach says them`, r);
       ok(r.v.rising === r.risingToday && named('stuck', r.v.stalled) && (r.v.falling.length ? named('falling', r.v.falling) : !('falling' in r.rows)),
-        `${name}: Why names the lifts the word is read from: as many rising as Today's Lifts moving, the stalled under Stuck, the falling under Falling`, r);
+        `${name}: Why names the lifts the word is read from: as many rising as Today's Lifts Moving, the stalled under Stuck, the falling under Falling`, r);
       const deload = /A deload week may help/.test(r.line), f = r.fatigue;
       // REV20-4 and REV20-5: the line never says nothing is stalled beside a lift stalled or falling, and Moving counts
       // as within the noise only the lifts in no group.

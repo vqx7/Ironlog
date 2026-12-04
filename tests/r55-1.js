@@ -61,7 +61,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     for (let s = 0; s < 4; s++) { await typ(W(0, s), '220.5'); await typ(R(0, s), 8); if (!(await ev(s => window.__ironlog.state.draft.ex[0].sets[s].done, s))) await page.click(`[data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(150); if ((await modal()) && (await modal()).kind === 'confirm') { await ev(() => window.__ironlog.ACT.mOk()); await wait(100); } toasts.push(await toastText()); }
     const recap = await finishRecap();
     const after = await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); return L.IDX().prs.filter(p => p.date === '2026-10-15').map(p => p.type + ' ' + p.w + 'x' + p.r); });
-    ok(/100 kg×8/.test(shown) && !/220\.5/.test(shown) && !toasts.some(t => /PR/.test(t)) && !/Weight PR|Rep PR|NEW PR/i.test(recap) && /0 of 1 exercise target beaten/.test(recap) && after.length === 0, '100 kg x 8 last time, units changed to lb, the Last line saying 100 kg as typed, and 220.5 x 8, its conversion, typed: no PR toast, none in the recap or the PR list, and the target not read as beaten by load (r55 counted a Weight PR, and a beaten target, made of rounding)', { shown, toasts: toasts.filter(t => /PR/.test(t)), recap, after });
+    ok(/100\skg×8/.test(shown) && !/220\.5/.test(shown) && !toasts.some(t => /PR/.test(t)) && !/Weight PR|Rep PR|NEW PR/i.test(recap) && /0 of 1 exercise target beaten/.test(recap) && after.length === 0, '100 kg x 8 last time, units changed to lb, the Last line saying 100 kg as typed, and 220.5 x 8, its conversion, typed: no PR toast, none in the recap or the PR list, and the target not read as beaten by load (r55 counted a Weight PR, and a beaten target, made of rounding)', { shown, toasts: toasts.filter(t => /PR/.test(t)), recap, after });
     await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'kg'; L.saveNow(); });
     // A guard: a step past the old load is still a PR once past what the old load meant.
     await log([ses('u1', '2026-10-01', 'bench', [6, 10], Array(4).fill([100, 8])), ses('u2', '2026-10-08', 'bench', [6, 10], Array(4).fill([100, 8])), ses('u3', '2026-10-15', 'bench', [6, 10], [[225 * LB, 8], [225 * LB, 8]])]);
@@ -116,7 +116,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const a0 = await sig(); await lighten(); const a1 = await sig();
     await page.click('#toast [data-act="undo"]'); await wait(250);
     const a2 = await sig();
-    ok(a1 !== a0 && a2 === a0, 'Make it lighter, then Undo at once: every exercise is back as it was, sets, loads and mark (r55 left them lighter)', { a0, a1, a2 });
+    ok(a1 !== a0 && a2 === a0, 'Make It Lighter, then Undo at once: every exercise is back as it was, sets, loads and mark (r55 left them lighter)', { a0, a1, a2 });
     await startDay(0); await logSet(0, 0, 60, 8);
     const b0 = await sig(); await lighten(); await logSet(1, 0, null, 8);
     const b1 = await ev(() => window.__ironlog.state.draft.ex[1].sets[0].done);
@@ -124,7 +124,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     const b2 = await sig(), kept = await ev(() => window.__ironlog.state.draft.ex[1].sets[0].done);
     const rest = s => s.split(' ').filter((_, i) => i !== 1).join(' ');
-    ok(b1 && rest(b2) === rest(b0) && kept, 'Make it lighter, a set logged on a lightened exercise, then Undo from Settings: the others are back as they were and that exercise keeps the set logged since (r55 left all of them lighter)', { b0, b2, kept });
+    ok(b1 && rest(b2) === rest(b0) && kept, 'Make It Lighter, a set logged on a lightened exercise, then Undo from Settings: the others are back as they were and that exercise keeps the set logged since (r55 left all of them lighter)', { b0, b2, kept });
     // The same after a reload between Make it lighter and Undo (a reload normalizes the session in progress; the spec review).
     await startDay(0); await logSet(0, 0, 60, 8);
     const c0 = await sig(); await lighten(); await wait(900); // Undo's history is saved 400 ms after an action
@@ -133,7 +133,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await ev(() => window.__ironlog.ACT.undo()); await wait(300);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     const c2 = await sig();
-    ok(afterReload.undo > 0 && afterReload.draft && c2 === c0, 'a guard: Make it lighter, the app reopened, then Undo: every exercise is back as it was (r55 did this; a fix comparing the raw copies would not, the spec review)', { afterReload, c0, c2 });
+    ok(afterReload.undo > 0 && afterReload.draft && c2 === c0, 'a guard: Make It Lighter, the app reopened, then Undo: every exercise is back as it was (r55 did this; a fix comparing the raw copies would not, the spec review)', { afterReload, c0, c2 });
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
 
@@ -150,7 +150,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
       return { m: await modal(), sets: await ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => `${x.w}x${x.r}${x.done ? '*' : ''}`).join(' ')) };
     };
     const a = await quick('1000x8, 100x8, 100x8');
-    ok(a.m && a.m.kind === 'confirm' && a.m.buttons.join('|') === 'Log it|Fix it' && /^1000x8 100x8\* 100x8\*/.test(a.sets), 'Type or dictate sets with "1000x8, 100x8, 100x8": the two sets in range are filled and ticked, and 1000 x 8 waits for Log it or Fix it (r55 ticked all three)', a);
+    ok(a.m && a.m.kind === 'confirm' && a.m.buttons.join('|') === 'Log It|Fix It' && /^1000x8 100x8\* 100x8\*/.test(a.sets), 'Type or Dictate Sets with "1000x8, 100x8, 100x8": the two sets in range are filled and ticked, and 1000 x 8 waits for Log it or Fix it (r55 ticked all three)', a);
     if (a.m) { await page.click('#modal [data-act="mAlt"]'); await wait(150); }
     const fixW = await ev(() => { const a = document.activeElement; return a && a.dataset ? a.dataset.f + ':' + a.dataset.s : null; });
     await typ(W(0, 0), 100); await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
@@ -176,7 +176,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const sw = await ev(() => window.__ironlog.state.draft.ex[0].sw);
     await typ(W(0, 0), 60); await typ(R(0, 0), 0); await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     const q = await modal(), q0 = await ev(() => window.__ironlog.state.draft.ex[0].sets[0].done);
-    ok(sw === 100 && q && q.kind === 'confirm' && q.buttons.join('|') === 'Log it as missed|Fix it' && !q0, '60 kg x 0 ticked with a 100 kg working load: it asks Log it as missed or Fix it, the set waiting unticked (r55 logged it as missed at once)', { sw, q, q0 });
+    ok(sw === 100 && q && q.kind === 'confirm' && q.buttons.join('|') === 'Log It as Missed|Fix It' && !q0, '60 kg x 0 ticked with a 100 kg working load: it asks Log it as missed or Fix it, the set waiting unticked (r55 logged it as missed at once)', { sw, q, q0 });
     if (q) { await page.click('#modal [data-act="mAlt"]'); await wait(150); }
     const fixR = await ev(() => { const a = document.activeElement; return a && a.dataset ? a.dataset.f + ':' + a.dataset.s : null; });
     await typ(R(0, 0), 8); await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
@@ -197,13 +197,13 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await typ(W(0, 4), 60); await typ(R(0, 4), 8); await page.click('[data-act="sDone"][data-b="0"][data-s="4"]'); await wait(150);
     await typ(R(0, 4), 0); await wait(150);
     const e1 = { m: await modal(), done: await ev(() => window.__ironlog.state.draft.ex[0].sets[4].done) };
-    ok(e1.m && e1.m.buttons.join('|') === 'Log it as missed|Fix it' && !e1.done, 'a ticked 60 x 8 changed to 60 x 0: it asks Log it as missed or Fix it', e1);
+    ok(e1.m && e1.m.buttons.join('|') === 'Log It as Missed|Fix It' && !e1.done, 'a ticked 60 x 8 changed to 60 x 0: it asks Log it as missed or Fix it', e1);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     // Finish's Mark them done and save asks about it too, rather than saving it as missed.
     await ev(() => window.__ironlog.ACT.finish()); await wait(200);
     const f1 = await modal(); if (f1 && /no checkmark/.test(f1.text)) { await page.click('#modal [data-act="mOk"]'); await wait(200); }
     const f2 = await modal();
-    ok(f2 && f2.buttons.join('|') === 'Log it as missed|Fix it', 'and at Finish, Mark it done and save asks the same before saving it', { f1: f1 && f1.text.slice(0, 80), f2 });
+    ok(f2 && f2.buttons.join('|') === 'Log It as Missed|Fix It', 'and at Finish, Mark it done and save asks the same before saving it', { f1: f1 && f1.text.slice(0, 80), f2 });
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
     // A guard: pull-ups at bodyweight, then a 0 at bodyweight, is at the working load and is logged as missed at once.
     await log([ses('p1', '2026-10-01', 'pullup', [6, 10], Array(3).fill([0, 8])), ses('p2', '2026-10-08', 'pullup', [6, 10], Array(3).fill([0, 8]))]);
@@ -223,7 +223,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
       + '2026-09-10 18:02:11,"Push",1h 5m,"Bench Press (Barbell)",1,185,8,0,0,"","Felt strong",8\n'
       + '2026-09-10 18:02:11,"Push",1h 5m,"Bench Press (Barbell)",2,185,7,0,0,"","Felt strong",9\n'
       + '2026-09-12 07:30:00,"Legs",50m,"Squat (Barbell)",1,225,5,0,0,"","",\n';
-    const hevyRow = (date, end, ex, ss, i, w, r) => `"Upper A","${date}","${end}","Short on time","${ex}",${ss},"",${i},"normal",${w},${r},,,`;
+    const hevyRow = (date, end, ex, ss, i, w, r) => `"Upper A","${date}","${end}","Short on Time","${ex}",${ss},"",${i},"normal",${w},${r},,,`;
     const HEVY = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"\n'
       + ['14 Sep 2026, 17:29', '17 Sep 2026, 17:30'].flatMap(d => { const end = d.replace(/17:\d\d/, '18:40'); return [hevyRow(d, end, 'Bench Press (Barbell)', 0, 0, 80, 8), hevyRow(d, end, 'Bench Press (Barbell)', 0, 1, 80, 8), hevyRow(d, end, 'Bent Over Row (Barbell)', 0, 0, 70, 10), hevyRow(d, end, 'Bent Over Row (Barbell)', 0, 1, 70, 10), hevyRow(d, end, 'Bicep Curl (Dumbbell)', '', 0, 14, 12)]; }).join('\n') + '\n';
     const fresh = async (csv, clock) => {
@@ -241,7 +241,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const hv = await fresh(HEVY, '2026-09-28T07:00:00');
     const day = hv.days.find(d => d.startsWith('Upper A:')) || '';
     const grp = id => ((day.split(':')[1] || '').split(',').find(x => x.startsWith(id)) || '').split('@')[1] || null;
-    ok(hv.s.length === 2 && hv.s.every(x => x === 'Upper A|Short on time|71' || x === 'Upper A|Short on time|70') && grp('bench') && grp('bench') === grp('bbRow') && !grp('dbCurl'), 'a Hevy file on a first run: each session keeps its description and minutes (17:29 to 18:40), and the routine made from it has bench and rows in one superset, curls alone (r55 kept none of it)', { s: hv.s, day });
+    ok(hv.s.length === 2 && hv.s.every(x => x === 'Upper A|Short on Time|71' || x === 'Upper A|Short on Time|70') && grp('bench') && grp('bench') === grp('bbRow') && !grp('dbCurl'), 'a Hevy file on a first run: each session keeps its description and minutes (17:29 to 18:40), and the routine made from it has bench and rows in one superset, curls alone (r55 kept none of it)', { s: hv.s, day });
   }
 
   // ---- 327 c: Your gym's plates on a barbell lift logged off them. Bench at 230 lb, then the 2.5 lb plates turned off in Your
@@ -278,7 +278,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await log([ses('h1', '2026-10-01', 'bench', [6, 10], Array(4).fill([230 * LB, 10])), ses('h2', '2026-10-08', 'bench', [6, 10], Array(4).fill([230 * LB, 10]))]);
     await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.saveNow(); });
     const full = await ev(() => { const L = window.__ironlog; return L.suggest('bench', L.planFor('bench'), {}).w / 0.45359237; });
-    ok(Math.abs(full - 240) < 0.01, 'a guard: with Your gym not set, 230 lb x 10 x 4 goes to 240, the default 10 lb step on a barbell', { full });
+    ok(Math.abs(full - 240) < 0.01, 'a guard: with Your Gym not set, 230 lb x 10 x 4 goes to 240, the default 10 lb step on a barbell', { full });
     await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.unit = 'kg'; L.saveNow(); L.render(); });
   }
 
@@ -298,7 +298,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
       return { next: L.fmtW(L.suggest('bench', plan, {}).w), lighter: L.fmtW(L.suggest('bench', plan, { light: true }).w), heavier: up == null ? null : L.fmtW(up), within1: near == null ? null : L.fmtW(near) };
     }, [w, reps]);
     const typed = await run(110.2 * LB, [8, 8, 7]), exact = await run(50, [8, 8, 7]);
-    ok(exact.next === '110.2' && exact.lighter === '99.2' && typed.next === exact.next && typed.lighter === exact.lighter, 'Your gym in kg, the app in lb: bench typed as shown, 110.2 lb (49.986 kg), is the 50 kg the plates make: a repeat stays at 110.2 and the lighter day is 99.2, as for 50 kg exactly (r55.1: 104.7 and 93.7)', { typed, exact });
+    ok(exact.next === '110.2' && exact.lighter === '99.2' && typed.next === exact.next && typed.lighter === exact.lighter, 'Your Gym in kg, the app in lb: bench typed as shown, 110.2 lb (49.986 kg), is the 50 kg the plates make: a repeat stays at 110.2 and the lighter day is 99.2, as for 50 kg exactly (r55.1: 104.7 and 93.7)', { typed, exact });
     ok(typed.heavier === '115.7' && exact.heavier === '115.7' && typed.within1 === null && exact.within1 === null, 'and a heavier load from it mid-workout is 52.5 kg (115.7 lb), the next the plates make, and with only 1 kg of room there is none (r55.1 offered the same 50 kg as heavier than 49.986)', { typed, exact });
     const top = await run(110.2 * LB, [10, 10, 10]);
     ok(top.next === '115.7', 'every set at the top of the range at 110.2 lb typed as shown steps up to 115.7 lb (52.5 kg), as 50 kg exactly does (r55.1 held it at 110.2)', top);
@@ -324,7 +324,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
       return out;
     });
     const off = lines.filter(x => !x.onPlates);
-    ok(!off.length, 'Your gym in kg, the app in lb, 20 loads typed as shown: every suggestion is a load the plates make (d04ec3b: 12 of 20 a plate short; the plate line under it, also checked here, went in 2.42, NEW-103)', off.slice(0, 4));
+    ok(!off.length, 'Your Gym in kg, the app in lb, 20 loads typed as shown: every suggestion is a load the plates make (d04ec3b: 12 of 20 a plate short; the plate line under it, also checked here, went in 2.42, NEW-103)', off.slice(0, 4));
     // The plate line under a row typed as shown, checked here since r55.1, is gone (2.42, NEW-103: V removed the plates line;
     // tests/r88.js holds that it is not drawn). The loads it named are held above and below.
     const run = await ev(() => {

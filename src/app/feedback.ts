@@ -12,7 +12,7 @@ export const FB_CATS: readonly (readonly [string, string])[] = [
    text, and the test of whether a kind is known), the label over the text
    box, and the box's placeholder. */
 export const FB_TITLE: Readonly<Record<string, string>> = {
-  bug: 'Report a problem',
+  bug: 'Report a Problem',
   question: 'Ask a question',
   idea: 'Suggest something'
 };

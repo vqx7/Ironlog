@@ -40,11 +40,11 @@ function siteDir(): string {
 /** The new icon's steps: remove the old one, add the app again from Safari, and keep the log first when it is only on this phone. */
 export function iconSheet(): TemplateResult {
   const safe = !!acct.user && cloud.on;
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="icH"><div class="sheet-h"><h3 id="icH">Get the new icon</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="icH"><div class="sheet-h"><h3 id="icH">Get the New Icon</h3>${closeX()}</div>
   ${
     safe
       ? html`<p class="small u-m0-0n10">Your log is in your account, so nothing is lost.</p>`
-      : html`<p class="small callout yellow u-m0-0n10"><b>Removing ${APP_NAME} from the home screen deletes the log on this phone.</b> Sign in or save a backup first.</p><div class="row u-mb10">${AUTH() ? html`<button class="btn sm primary" data-act="acctOpen" data-mode="signin">Sign in</button>` : ''}<button class="btn sm" data-act="export">Save a backup</button></div>`
+      : html`<p class="small callout yellow u-m0-0n10"><b>Removing ${APP_NAME} from the home screen deletes the log on this phone.</b> Sign in or save a backup first.</p><div class="row u-mb10">${AUTH() ? html`<button class="btn sm primary" data-act="acctOpen" data-mode="signin">Sign In</button>` : ''}<button class="btn sm" data-act="export">Save a Backup</button></div>`
   }
   <ol class="steps"><li>Press and hold ${APP_NAME} on your home screen and remove it.</li><li>Open ${location.host + location.pathname.replace(/index\.html$/, '')} in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Open the new icon${safe ? ' and sign in' : ''}.</li></ol>
   <button class="btn fullw u-mt12" data-act="iconLater">Done</button></div>`;
@@ -88,7 +88,7 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
   else if (how === 'ios-other')
     body = html`<ol class="isteps">${step(1, html`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step(2, html`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
   else
-    body = html`<ol class="isteps">${step(1, html`Open your browser's menu (⋮ or ⋯).`)}${step(2, html`Choose <b>Install app</b> or <b>Add to Home screen</b>, then confirm.`)}</ol>`;
+    body = html`<ol class="isteps">${step(1, html`Open your browser's menu (⋮ or ⋯).`)}${step(2, html`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
   /* The reasons go in a tip. One line stays on screen only when it
      matters: a log already kept in this browser does not follow the app. */
   const tip =
@@ -100,7 +100,7 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? 'Add to Home Screen' : `Install ${APP_NAME}`}</h3>${tipButton(tip, 'About installing')}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${
     hasLog
       ? AUTH() && !window.claude
-        ? html`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create account</button>`
+        ? html`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>`
         : html`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>`
       : ''
   }<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
@@ -132,9 +132,9 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
      from them"); recent sessions lead once there are some, and it is a record like any set: a later set is a PR only when
      stronger (A PR, CLAUDE.md), whatever break came between. */
   if (m.old)
-    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add an old best</h3>${closeX()}</div>
-  <label class="field">When you lifted it<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
-  <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the lift</button>
+    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add an Old Best</h3>${closeX()}</div>
+  <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
+  <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
     "Saved as a past workout of one set on that date, and shown in All-time bests. If it is all you have logged for that lift, your next session's load starts from it, lighter for the time since; once you have recent sessions, they set your targets. It counts as a record like any set, so a later set is a PR only when it is stronger.",
     'About old bests'
@@ -150,7 +150,7 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
     )
     .filter(x => !x.d.rest && x.d.items.length > 0)
     .sort((a, b) => +(b.i === due) - +(a.i === due));
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Log a past workout</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Log a Past Workout</h3>${closeX()}</div>
   <label class="field">Date<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
   ${on.length ? html`<p class="small muted u-m6-0-0">Already logged that day: ${on.join(', ')}.</p>` : ''}
   <div class="stack u-mt12">${opts.map(({ d, i, part }) => html`<button class=${'btn fullw' + (i === due && part === 1 ? ' primary' : '') + ' pastday'} data-act="pastGo" data-day=${String(i)} data-part=${part === 2 ? '2' : nothing}><span>${dayLabel(R, i)}: ${d.name}</span>${i === due && part === 1 ? html`<small>due then</small>` : html`<small>${d.items.length} exercises</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>

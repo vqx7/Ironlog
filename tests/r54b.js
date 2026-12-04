@@ -98,7 +98,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([ses('fb1', '2026-10-01', 'bench', [6, 10], x(100, [8, 8, 8, 8, 8])), ses('fb2', '2026-10-08', 'bench', [6, 10], x(100, [8, 8, 8, 8, 8])), ses('fb3', '2026-10-12', 'bench', [6, 10], x(100, [9, 9, 9, 9]))]);
     const r = await read('bench', 'fb3'); const nx = await next('bench', P4);
-    ok(r && !r.short && !nx.basis && /^37\+ reps over 4 sets at 100 kg$/.test(nx.target || ''), 'bench press planned at 4 sets, done at 5 twice, then 4: the plan\'s 4 are its usual, so the session sets the next target (37+ reps over 4 sets)', { r, nx });
+    ok(r && !r.short && !nx.basis && /^37\+ reps over 4 sets at 100\skg$/.test(nx.target || ''), 'bench press planned at 4 sets, done at 5 twice, then 4: the plan\'s 4 are its usual, so the session sets the next target (37+ reps over 4 sets)', { r, nx });
   }
 
   // ---- A bad day: the target repeats, and grey reps come from the session before; a second in a row is followed.
@@ -110,7 +110,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(r && r.short === 'reading' && after.target === before.target && JSON.stringify(after.lastR) === '[8,8,8]' && /^Last \(Oct 12, below usual\): /.test(after.text), 'floor press 100 x 8 x 3 twice, then 6, 6 and 5: a bad day, so the target repeats (' + before.target + '), Last says below usual, and the grey reps are the 8s of the session before', { r, before, after });
     await log([...base, ses('ba3', '2026-10-12', 'floorPress', [6, 10], x(100, [6, 6, 5])), ses('ba4', '2026-10-14', 'floorPress', [6, 10], x(100, [6, 6, 5]))]);
     const two = await next('floorPress', P3); const r4 = await read('floorPress', 'ba4');
-    ok(r4 && !r4.short && !two.basis && /^18\+ reps over 3 sets at 100 kg$/.test(two.target || '') && /^Last \(Oct 14\): /.test(two.text), 'the same again two days later: two in a row, so the app follows it, and the next target is the 17 done to beat, 18+ reps over 3 sets (r54 to r71: 19+, the 5 counting as 6; since r72, V 2026-11-04, 387-B5)', { r4, two });
+    ok(r4 && !r4.short && !two.basis && /^18\+ reps over 3 sets at 100\skg$/.test(two.target || '') && /^Last \(Oct 14\): /.test(two.text), 'the same again two days later: two in a row, so the app follows it, and the next target is the 17 done to beat, 18+ reps over 3 sets (r54 to r71: 19+, the 5 counting as 6; since r72, V 2026-11-04, 387-B5)', { r4, two });
   }
 
   // ---- A session r53 saved as trimmed is read by the one rule: short of its usual sets, its trend counting, the target repeating.
@@ -127,14 +127,14 @@ const FILE = process.argv[2] || 'index.html';
     await log([ses('cb1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('cb2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])),
       ses('cb3', '2026-10-08', 'floorPress', [6, 10], x(100, [9, 9, 9, 9]), { ex: { cut: true } })]);
     const r = await read('floorPress', 'cb3'); const nx = await next('floorPress', P4);
-    ok(r && !r.short && !nx.basis && /^37\+ reps over 4 sets at 100 kg$/.test(nx.target || ''), 'floor press saved as trimmed, its sets since filled in to 100 x 9 x 4: a full session, so the next target comes from it (37+ reps over 4 sets)', { r, nx });
+    ok(r && !r.short && !nx.basis && /^37\+ reps over 4 sets at 100\skg$/.test(nx.target || ''), 'floor press saved as trimmed, its sets since filled in to 100 x 9 x 4: a full session, so the next target comes from it (37+ reps over 4 sets)', { r, nx });
   }
   // A lighter day at the usual load, half the sets: short of the usual, its trend counting, the target repeating.
   {
     await log([ses('da1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('da2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('da3', '2026-10-08', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])),
       ses('da4', '2026-10-12', 'floorPress', [6, 10], x(102.5, [8, 8]), { light: true, dayName: 'Session (lighter)' })]);
     const r = await read('floorPress', 'da4'); const n = await trendN('floorPress'); const nx = await next('floorPress', P4);
-    ok(r && r.light === false && r.short === 'sets' && n === 4 && nx.basis === '2026-10-08', 'a Lighter day at 102.5 x 8 x 2 after 100 x 8 x 4: done at its usual load and reps, so not lighter, but short of its usual sets: the trend reads it and the target still comes from Oct 8', { r, n, nx });
+    ok(r && r.light === false && r.short === 'sets' && n === 4 && nx.basis === '2026-10-08', 'a Lighter Day at 102.5 x 8 x 2 after 100 x 8 x 4: done at its usual load and reps, so not lighter, but short of its usual sets: the trend reads it and the target still comes from Oct 8', { r, n, nx });
   }
 
   // ---- Back after a break.
@@ -142,10 +142,10 @@ const FILE = process.argv[2] || 'index.html';
   const P8 = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120, inc: 2.5 };
   {
     await log(august); const back = await next('floorPress', P8);
-    ok(back.w === 90 && /Back after 7 weeks: about 90 kg/.test(back.text) && /Next time picks up from here\./.test(back.text), 'floor press seven weeks off: back at about 90 kg, and next time picks up from there', back);
+    ok(back.w === 90 && /Back after 7 weeks: about 90\skg/.test(back.text) && /Next time picks up from here\./.test(back.text), 'floor press seven weeks off: back at about 90 kg, and next time picks up from there', back);
     await log([...august, ses('bk1', '2026-10-15', 'floorPress', [8, 12], x(90, [8, 8, 8], 2))]);
     const r = await read('floorPress', 'bk1'); const nx = await next('floorPress', P8);
-    ok(r && !r.auto && !r.short && nx.w === 90 && /^25\+ reps over 3 sets at 90 kg$/.test(nx.target || '') && !nx.basis, 'that session done, 90 x 8 x 3 at 2 in reserve: it is the lift\'s new start, not read lighter than August, so the next target picks up from it (25+ reps over 3 sets at 90 kg), not from August\'s 100', { r, nx });
+    ok(r && !r.auto && !r.short && nx.w === 90 && /^25\+ reps over 3 sets at 90\skg$/.test(nx.target || '') && !nx.basis, 'that session done, 90 x 8 x 3 at 2 in reserve: it is the lift\'s new start, not read lighter than August, so the next target picks up from it (25+ reps over 3 sets at 90 kg), not from August\'s 100', { r, nx });
   }
   {
     await log([...august, ses('bt1', '2026-10-01', 'floorPress', [8, 12], x(90, [8, 8, 8], 2)), ses('bt2', '2026-10-04', 'floorPress', [8, 12], x(92.5, [9, 9, 8])), ses('bt3', '2026-10-08', 'floorPress', [8, 12], x(95, [9, 8, 8]))]);
@@ -155,7 +155,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([...august, ses('bl1', '2026-10-12', 'floorPress', [8, 12], x(90, [8, 8], 3), { light: true, dayName: 'Session (lighter)' })]);
     const nx = await next('floorPress', P8);
-    ok(/Back after 7 weeks: about 90 kg/.test(nx.text) && nx.w === 90, 'a Lighter day as the first session back sets no target, so the next session is still back after 7 weeks, at about 90 kg, not August\'s 100', nx);
+    ok(/Back after 7 weeks: about 90\skg/.test(nx.text) && nx.w === 90, 'a Lighter Day as the first session back sets no target, so the next session is still back after 7 weeks, at about 90 kg, not August\'s 100', nx);
   }
 
   // ---- Guards: two under the range in a row, the first a bad day, still drop the load; two half-set lighter days never become the usual.
@@ -177,7 +177,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([ses('ja1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('ja2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('ja3', '2026-10-08', 'floorPress', [6, 10], x(100, [8, 8, 8]))]);
     const h = await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = 'ja3'; L.render(); const rows = [...document.querySelectorAll('.hitem')].map(e => e.innerText.replace(/\s+/g, ' ').trim()); return rows; });
-    ok(/fewer sets/.test(h[0] || '') && /Floor Press fewer sets:/.test(h[0] || '') && !/fewer sets/.test(h[1] || ''), 'History: the session with a set fewer than usual is tagged fewer sets, and its panel says it of the floor press; the sessions before are not', h.slice(0, 2));
+    ok(/fewer sets/.test(h[0] || '') && /Floor Press fewer sets:/.test(h[0] || '') && !/fewer sets/i.test(h[1] || ''), 'History: the session with a set fewer than usual is tagged fewer sets, and its panel says it of the floor press; the sessions before are not', h.slice(0, 2));
   }
 
   // ---- Finish's question about sets left says the one rule (r53: "saved as trimmed").
@@ -198,7 +198,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(r1 && r1.auto && p1 === 5, 'front squat, on no day of the routine: after an untagged deload (85 x 3 x 3, read lighter from its loads) it comes in at its last full session\'s 5 sets, not the deload\'s 3', { p1, r1 });
     await log([F('lb1', '2026-09-24', 100, [5, 5, 5, 5]), F('lb2', '2026-10-01', 100, [5, 5, 5, 5]), F('lb3', '2026-10-08', 100, [5, 5, 5, 5, 5], { light: true, dayName: 'Session (lighter)' })]);
     const p2 = await ev(() => window.__ironlog.planFor('frontSquat').sets);
-    ok(p2 === 5, 'done at its usual load and reps on a Lighter day, five sets after four: that session is its last full one, so it comes in at 5 sets', p2);
+    ok(p2 === 5, 'done at its usual load and reps on a Lighter Day, five sets after four: that session is its last full one, so it comes in at 5 sets', p2);
     await log([F('lc1', '2026-10-01', 100, [5, 5, 5]), F('lc2', '2026-10-10', 100, [5, 5, 5, 5, 5])]);
     await ev(() => window.__ironlog.ACT.pastOpen({ dataset: { date: '2026-10-05' } })); await wait(100);
     await page.click('[data-act="pastGo"][data-day="free"]'); await wait(150);
@@ -214,14 +214,14 @@ const FILE = process.argv[2] || 'index.html';
     const usual = [[120, 3, 1], [100, 8, 1], [100, 8, 1], [100, 8, 1]];
     await log([S('oa1', '2026-09-24', usual), S('oa2', '2026-10-01', usual), S('oa3', '2026-10-08', usual), S('oa4', '2026-10-12', x(100, [8, 8, 8]), { light: true, dayName: 'Lower A (lighter)' })]);
     const r = await read('backSquat', 'oa4'); const nx = await next('backSquat', P3);
-    ok(r && r.light === false && !r.short && !nx.basis, 'back squat opened with 120 x 3 before 100 x 8 x 3 every time; on a Lighter day the 100s alone, as usual: a full session, so the next target comes from it', { r, nx });
+    ok(r && r.light === false && !r.short && !nx.basis, 'back squat opened with 120 x 3 before 100 x 8 x 3 every time; on a Lighter Day the 100s alone, as usual: a full session, so the next target comes from it', { r, nx });
   }
   // A lift counted in full on a lighter day is one of the sessions a later one is read lighter against (PENDING 313 b).
   {
     await log([ses('qa1', '2026-09-17', 'floorPress', [6, 10], x(90, [8, 8, 8])), ses('qa2', '2026-09-24', 'floorPress', [6, 10], x(95, [8, 8, 8])),
       ses('qa3', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8]), { light: true, dayName: 'Session (lighter)' }), ses('qa4', '2026-10-08', 'floorPress', [6, 10], x(90, [6, 6, 6]))]);
     const r3 = await read('floorPress', 'qa3'); const r4 = await read('floorPress', 'qa4'); const nx = await next('floorPress', P3);
-    ok(r3 && r3.light === false && r4 && r4.auto && nx.basis === '2026-10-01', 'a Lighter day at 100 x 8 x 3 after 90 and 95, its usual and more: full; then 90 x 6 x 3, a tenth under it and weaker, reads lighter, so the target comes from the 100s', { r3, r4, nx });
+    ok(r3 && r3.light === false && r4 && r4.auto && nx.basis === '2026-10-01', 'a Lighter Day at 100 x 8 x 3 after 90 and 95, its usual and more: full; then 90 x 6 x 3, a tenth under it and weaker, reads lighter, so the target comes from the 100s', { r3, r4, nx });
   }
 
   // ---- Finish's offer after a lighter day adds Pick for me's own count, as after a normal day (PENDING 313 g).
@@ -230,16 +230,16 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => { const L = window.__ironlog; L.ACT.startSession({ dataset: { day: '0', light: '1' } }); L.saveNow(); L.render(); }); await wait(150);
     await ev(() => window.__ironlog.ACT.pickEx()); await wait(150);
     const card = await ev(() => { const b = document.querySelector('#modal [data-act="pickExAdd"]'); return b ? { ex: b.dataset.ex, sets: +b.dataset.sets, full: +b.dataset.full } : null; });
-    ok(card && card.full >= 1 && card.sets === Math.max(1, Math.ceil(card.full / 2)), 'Pick for me on a Lighter day offers half its count, and keeps the count it halved', card);
+    ok(card && card.full >= 1 && card.sets === Math.max(1, Math.ceil(card.full / 2)), 'Pick for Me on a Lighter Day offers half its count, and keeps the count it halved', card);
     if (card) {
       await ev(() => document.querySelector('#modal [data-act="pickExAdd"]').click()); await wait(150);
       const blk = await ev((id) => { const b = window.__ironlog.state.draft.ex.find(q => q.exId === id); return b ? { full: b.full, rows: b.sets.filter(q => !q.warm).length } : null; }, card.ex);
       ok(blk && blk.full === card.full && blk.rows === card.sets, 'the exercise comes in at half, carrying the count before', blk);
       const upd = await ev((id) => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex.find(q => q.exId === id); b.sets.forEach(s => { s.w = s.w == null ? 20 : s.w; s.r = 10; s.done = true; }); const u = L.routineUpdates(d); return u ? (u.add.find(a => a.exId === id) || {}).plan : null; }, card.ex);
-      ok(upd && upd.sets === card.full, 'Finish\'s offer puts it in the routine at Pick for me\'s count, ' + card.full + ' sets, as a normal day would', { upd, card });
+      ok(upd && upd.sets === card.full, 'Finish\'s offer puts it in the routine at Pick for Me\'s count, ' + card.full + ' sets, as a normal day would', { upd, card });
       // Pick for me chooses 2 for a muscle near its target; the plan's count is 3: the offer is Pick for me's (r53 offered the plan's).
       const two = await ev((id) => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex.find(q => q.exId === id); b.full = 2; const u = L.routineUpdates(d); return { offer: u ? (u.add.find(a => a.exId === id) || {}).plan.sets : null, plan: L.planFor(id, null, d.dayId).sets }; }, card.ex);
-      ok(two.offer === 2 && two.plan === 3, 'with Pick for me\'s count at 2 and the plan\'s at 3, the offer is 2', two);
+      ok(two.offer === 2 && two.plan === 3, 'with Pick for Me\'s count at 2 and the plan\'s at 3, the offer is 2', two);
     }
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
   }
@@ -262,7 +262,7 @@ const FILE = process.argv[2] || 'index.html';
     if (!(await ev(() => window.__ironlog.state.draft.ex[0].sets[0].done))) await page.click('[data-act="sDone"][data-b="0"][data-s="0"]');
     await wait(150);
     const t = await ev(() => { const row = document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').closest('.sg'); const el = document.getElementById('toast'); const toast = el && !el.hidden ? el.innerText : ''; return { light: window.__ironlog.state.draft.light, pr: row.getAttribute('data-pr'), toast }; });
-    ok(t.light && t.pr === 'Weight PR' && /Weight PR: Barbell Bench Press/.test(t.toast), 'a Lighter day, the bench at 105 x 8 after 100 x 8 every week: the PR is announced as the set is logged, as on any day', t);
+    ok(t.light && t.pr === 'Weight PR' && /Weight PR: Barbell Bench Press/.test(t.toast), 'a Lighter Day, the bench at 105 x 8 after 100 x 8 every week: the PR is announced as the set is logged, as on any day', t);
     // This set started the device's first rest, which says once, 0.6 s later, that a locked screen delays the alert: it
     // waits for the PR's message to go, where it used to take its place (found in r54, a run where this check read the toast late).
     await wait(1000);
@@ -333,13 +333,13 @@ const FILE = process.argv[2] || 'index.html';
       await ev(() => window.__ironlog.ACT.finish()); await wait(300);
       await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.render(); });
       const j = await ev(() => { const L = window.__ironlog; const xs = L.IDX().byEx.bench; const q = xs[xs.length - 1]; const g = L.suggest('bench', L.planFor('bench'), {}); return { saved: L.state.sessions.length, short: q.short || null, text: g.text, target: g.target, basis: g.basis || null }; });
-      ok(plan.sets === 4 && adj === 82.5 && j.saved === 3 && j.short === 'reading' && j.basis === '2026-10-08' && /^Last \(Oct 15, below usual\): 100×3, 82\.5×7, 82\.5×7, 82\.5×7\. /.test(j.text) && /^29\+ reps over 4 sets at 100 kg$/.test(j.target || ''), 'the starter\'s bench, set 1 stopped at 3 and the rest at the 82.5 the app lowered it to, through the page: all four planned sets, a bad day, so below usual and the target repeats (29+ reps over 4 sets at 100 kg; it read as fewer sets)', { plan, adj, j });
+      ok(plan.sets === 4 && adj === 82.5 && j.saved === 3 && j.short === 'reading' && j.basis === '2026-10-08' && /^Last \(Oct 15, below usual\): 100×3, 82\.5×7, 82\.5×7, 82\.5×7\. /.test(j.text) && /^29\+ reps over 4 sets at 100\skg$/.test(j.target || ''), 'the starter\'s bench, set 1 stopped at 3 and the rest at the 82.5 the app lowered it to, through the page: all four planned sets, a bad day, so below usual and the target repeats (29+ reps over 4 sets at 100 kg; it read as fewer sets)', { plan, adj, j });
       await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); if (e) delete e.inc; });
     }
     // An extra set of 5 after 11, 10 and 10, on a plan of 3 after 50 x 10 x 3 twice: the planned sets beat the target, so it moves on.
     await log([ses('rd1', '2026-10-01', 'bench', [8, 12], x(50, [10, 10, 10])), ses('rd2', '2026-10-05', 'bench', [8, 12], x(50, [10, 10, 10])), ses('rd3', '2026-10-09', 'bench', [8, 12], [[50, 11], [50, 10], [50, 10], [50, 5, 0]])]);
     const d = await read('bench', 'rd3'), nd = await next('bench', P3);
-    ok(d && !d.short && !nd.basis && /^32\+ reps over 3 sets at 50 kg$/.test(nd.target || ''), 'bench 50 x 11, 10 and 10 with an extra set of 5, after 50 x 10 x 3 twice: the three planned sets beat the target, so the next is 32+ (the extra set held it back as below usual)', { d, nd });
+    ok(d && !d.short && !nd.basis && /^32\+ reps over 3 sets at 50\skg$/.test(nd.target || ''), 'bench 50 x 11, 10 and 10 with an extra set of 5, after 50 x 10 x 3 twice: the three planned sets beat the target, so the next is 32+ (the extra set held it back as below usual)', { d, nd });
     // A lifter who usually does 3 of 4 planned sets does all 4, the fourth the weakest: not under the usual by it.
     await log([ses('re1', '2026-10-01', 'bench', [8, 12], x(50, [10, 10, 10])), ses('re2', '2026-10-05', 'bench', [8, 12], x(50, [10, 10, 10])), ses('re3', '2026-10-09', 'bench', [8, 12], [[50, 11], [50, 10], [50, 10], [50, 5, 0]])]);
     const e = await read('bench', 're3'), ne = await next('bench', P4x);
@@ -347,7 +347,7 @@ const FILE = process.argv[2] || 'index.html';
     // A Lighter day at the usual 100 x 8 x 3 with a fourth set of 3: done in full, so counted in full (before: read lighter, from r53).
     await log([ses('rf1', '2026-10-01', 'bench', [6, 10], x(100, [8, 8, 8])), ses('rf2', '2026-10-05', 'bench', [6, 10], x(100, [8, 8, 8])), ses('rf3', '2026-10-09', 'bench', [6, 10], [[100, 8], [100, 8], [100, 8], [100, 3]], { light: true, dayName: 'Session (lighter)' })]);
     const f = await tagOf('bench', 'rf3');
-    ok(f && f.light === false && f.tag === 'light' && !f.short, 'a Lighter day at the usual 100 x 8 x 3 and a fourth set of 3: done in full, so a full session for the bench (the extra set read it lighter, on r53 too)', f);
+    ok(f && f.light === false && f.tag === 'light' && !f.short, 'a Lighter Day at the usual 100 x 8 x 3 and a fourth set of 3: done in full, so a full session for the bench (the extra set read it lighter, on r53 too)', f);
     // Flat at 100 x 8 x 3 for six weeks, then held for a chest injury twice a week for three weeks, the injury since cleared: the
     // stall's weeks are the stretch the stall test read (five, ending before the injury), not the last weeks, which were held.
     const pre = ['2026-08-03', '2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07'], held = ['2026-09-21', '2026-09-24', '2026-09-28', '2026-10-01', '2026-10-05', '2026-10-08'];
@@ -370,7 +370,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([ses('ga1', '2026-09-24', 'bench', [6, 10], x(90, [8, 8, 8])), ses('ga2', '2026-10-01', 'bench', [6, 10], x(90, [8, 8, 8])), ses('ga3', '2026-10-08', 'bench', [6, 10], [[120, 2, 1], [85, 8, 1], [85, 8, 1]], { light: true })]);
     const g = await ev(() => { const L = window.__ironlog; L.state.exercises.find(e => e.id === 'bench').goal = { w: 110, r: 5 }; L.invalidate(); const s = L.goalState('bench'); const q = L.IDX().byEx.bench.find(e => e.sid === 'ga3'); return { cur: s.cur, pct: s.pct, light: q.light, best: q.best, line: L.goalLine('bench').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') }; });
-    ok(g.light === true && Math.abs(g.cur - g.best) < 1e-9 && g.pct === 100 && /within reach/.test(g.line), 'bench 90 x 8 twice, then a Lighter day at 85 kg opened with 120 x 2: a goal of 110 x 5 reads that 120 x 2, as the bests do, so it is within reach (r53: 93% there)', g);
+    ok(g.light === true && Math.abs(g.cur - g.best) < 1e-9 && g.pct === 100 && /within reach/.test(g.line), 'bench 90 x 8 twice, then a Lighter Day at 85 kg opened with 120 x 2: a goal of 110 x 5 reads that 120 x 2, as the bests do, so it is within reach (r53: 93% there)', g);
     await ev(() => { const L = window.__ironlog; delete L.state.exercises.find(e => e.id === 'bench').goal; L.invalidate(); L.saveNow(); });
   }
 
@@ -398,7 +398,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(a.exId === 'assistPullup' && a.sw == null && a.grey == null && !a.shown, 'assisted pull-ups with nothing logged: no help in grey to tick past (r53: 0, full bodyweight)', a);
     await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; for (const q of b.sets) { q.r = 6; q.done = true; } L.state.draft._rampAsked = true; L.saveNow(); L.ACT.finish(); }); await wait(300);
     const q = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return { kind: m && m.kind, title: m && m.title, body: m && m.body, draft: !!L.state.draft }; });
-    ok(q.kind === 'confirm' && q.title === 'Add the help you used?' && /Assisted Pull-up/.test(q.body || '') && q.draft, 'ticked with no help typed, Finish asks for the help used before saving', q);
+    ok(q.kind === 'confirm' && q.title === 'Add the help you used?' && /Assisted Pull-Up/.test(q.body || '') && q.draft, 'ticked with no help typed, Finish asks for the help used before saving', q);
     await ev(() => { const L = window.__ironlog; L.closeModal && L.closeModal(); L.ui.modal = null; L.state.draft = null; L.saveNow(); L.render(); });
   }
 
@@ -442,7 +442,7 @@ const FILE = process.argv[2] || 'index.html';
     const s1 = await tick(0, 155, 8), s2 = await tick(1, 157.5, 8), s3 = await tick(2, 155, 9);
     ok(Math.abs(s1.w - lb(155)) < 1e-9 && s1.pr == null && !/PR|best/i.test(s1.toast), 'live: 155 lb x 8 after 70 kg x 8 is not marked or announced (r53: Weight PR)', s1);
     ok(s2.pr === 'Weight PR' && /Weight PR: Barbell Bench Press/.test(s2.toast), 'live: 157.5 lb x 8 is a weight PR', s2);
-    ok(s3.pr === 'Best' && /estimated 1RM 207 lb; was 198\)/.test(s3.toast), 'live: 155 lb x 9 is a new best estimate, 207 lb as logged (155 lb x 9), was 198 (70 kg x 8)', s3);
+    ok(s3.pr === 'Best' && /estimated 1RM 207\slb; was 198\)/.test(s3.toast), 'live: 155 lb x 9 is a new best estimate, 207 lb as logged (155 lb x 9), was 198 (70 kg x 8)', s3);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.unit = 'kg'; L.saveNow(); L.render(); });
   }
 
@@ -468,7 +468,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(lt.stalled === true && /Stalled over the last 4 weeks\. Try another rep range or a variation\./.test(lt.head) && /has stalled\. Try another rep range or a close variation/.test(lt.coach) && !/top of (its|the) range/.test(lt.head + lt.coach), 'both days flat, last done on the light day at 60 x 12 x 3, the bottom of its 12 to 15: Stats and the coach say stalled, try another range, not at the top of the range (it read the heavy day\'s 6 to 10)', lt);
     await log(two(() => 60, 10));
     const hv = await reads();
-    ok(hv.stalled === true && /Stalled at the top of the range: due a step up\./.test(hv.head) && /is at the top of its range at 100 kg and has stalled over the last 4 weeks: it is due a step up/.test(hv.coach), 'both days flat, last done on the heavy day at 100 x 10 x 3, the top of its 6 to 10: Stats and the coach say at the top of the range, due a step up, as before this fix', hv);
+    ok(hv.stalled === true && /Stalled at the top of the range: due a step up\./.test(hv.head) && /is at the top of its range at 100\skg and has stalled over the last 4 weeks: it is due a step up/.test(hv.coach), 'both days flat, last done on the heavy day at 100 x 10 x 3, the top of its 6 to 10: Stats and the coach say at the top of the range, due a step up, as before this fix', hv);
     await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); for (const d of R.days) d.items = d.items.filter(i => i.uid !== 'lb1'); L.saveNow(); });
   }
 
