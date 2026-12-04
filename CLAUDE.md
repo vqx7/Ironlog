@@ -292,8 +292,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a new install starts with reps in reserve
   off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
   Settings' Effort (RIR), what turns it on and the Guide: effort is said as reps to spare (`effScaleOf`, format.ts, the
-  one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276), the workout's ? links to the setting
-  and the first workout's recap says once on the phone that it can be turned on (V, 2026-12-03, NEW-275); the top bar sits at the top of every tab and scrolls away with the page, its
+  one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is
+  switched either way by its name, **Reps in reserve**, with Undo: the workout's ? ends with Turn on or, on, Turn off
+  (rating is optional), and the recap after the next workout says so once on the phone, a line where it applies
+  and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
   pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 - **Copy:** short, plain, specific; the number and the action on screen, the reasons in a tip or How this works; no
   em dashes, hype or exclamation marks; the serial comma in any list of three; estimated minutes only through

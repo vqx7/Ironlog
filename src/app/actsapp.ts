@@ -8,7 +8,7 @@ import { today } from './util';
 import { CARDIOL, CWHENL, MK, ML, noE1 } from './library';
 import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS } from './layout';
 import { loadWords } from './loads';
-import { PHOTO_ASKED, log, prefSet } from './storage';
+import { PHOTO_ASKED, RIRTIP_KEY, log, prefSet } from './storage';
 import { photoRemove, photoSet, photoUrl } from './photo';
 import { photoSyncSoon } from './sync';
 import { plainTemplate } from './normalize';
@@ -27,6 +27,7 @@ import { obActive } from './today';
 import type { Tap } from './workstate';
 import { csvGuard } from './importing';
 import { pageTo } from './frame';
+import { rirOff } from './effort';
 
 /** Clears what earlier builds put in Recently deleted: a ready-made routine removed unchanged is not kept. Once, at start. */
 export function trashTidy(): void {
@@ -435,28 +436,27 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const el = document.querySelector('#view > [data-mkey="layout"]');
     if (el) el.scrollIntoView({ block: 'start' });
   },
-  /* Settings' Effort (RIR) opened, from the workout's ? while reps in reserve is off. */
-  goEffort() {
-    if (ui.modal) closeModal();
-    ui.tab = 'settings';
-    ui.folds['settings:rir'] = true;
-    pageTo(0);
-    render();
-    const el = document.querySelector('#view > [data-mkey="rir"]');
-    if (el) el.scrollIntoView({ block: 'start' });
-  },
-  /* The recap's one-time line: reps in reserve on, as logged, in one tap, with Undo (Settings' Effort (RIR) has the
-     other ways to use it). */
-  rirTurnOn() {
-    if (state.settings.rirMode !== 'off') return;
+  /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
+     with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice
+     made, so the recap's line is not offered after it. */
+  rirSwitch(t) {
+    const on = t.dataset.v === 'on';
+    if (on === !rirOff()) return;
+    prefSet(RIRTIP_KEY, '1');
     act(
       () => {
-        state.settings.rirMode = 'on';
+        state.settings.rirMode = on ? 'on' : 'off';
       },
       { undo: true }
     );
-    renderModal();
-    toast('Reps in reserve on: rate a set in its **RIR** box', true);
+    if (ui.modal) renderModal();
+    else rerenderKeepScroll();
+    toast(
+      on
+        ? '**Reps in reserve** on: rate a set in its **RIR** box'
+        : '**Reps in reserve** off: every working set counts as hard',
+      true
+    );
   },
   goBackup() {
     if (ui.modal) closeModal();

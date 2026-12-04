@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275 and NEW-276)
+### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275, NEW-276, NEW-277 and NEW-278)
 
 - **NEW-269, a lift's first set read against the log (V, 2026-12-01, on the preview: 20000 lb on Overhead Cable
   Triceps Extension, never done, ticked with no question):** `oddLoadIn` read a load only against today's sets of the
@@ -444,6 +444,16 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   (format.ts), with reps to spare while off, so the back-after-a-break line and the notes also speak RPE on that scale.
   The help and tips are worded by `rirOff()`. The suites' harness keeps reps in reserve on for a page opened with no
   log, as they were written (tests/h.js, beside the starter routine they keep); opts.realStarter runs a new install.
+- **NEW-277 and NEW-278, the switch named and offered both ways (V, 2026-12-03 19:15: "Your lack of capitalization for
+  instance "Turn on reps in reserve" can be confusing"; "existing phones can keep rir but maybe add a one time pop up
+  or toast on how to simply disable rir and or that its not mandatory, without causing confusion"):** the ?'s link
+  named the setting in lower case and only opened Settings. One action now, `rirSwitch`, turns it on or off where the
+  lifter is, with Undo, said by its name in bold: the ? ends with Turn on **Reps in reserve** while it is off and Turn
+  off **Reps in reserve** (rating sets is optional) while it is on; the recap after the next workout says once on the
+  phone either "Want to log how many reps you had left in each set? Turn on Reps in reserve." or, on a phone in use,
+  "Logging how many reps you had left in each set is optional. Turn off Reps in reserve if you'd rather not.", and a
+  switch in the ? counts as said (`RIRTIP_KEY`). Not a toast or a pop-up: advice lives where it applies (Messages,
+  V 2026-11-10). tests/session.js L-53, failing on 8791099.
 - **UAT-17, closed as not a problem:** a workout opened three days after it began reads "Started Nov 13 · ~8 min left"
   and "Target:", and Finish saves it on its day with no minutes; the minutes are the sets left, true whenever it is
   picked up.

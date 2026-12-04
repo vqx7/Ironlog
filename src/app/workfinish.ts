@@ -663,7 +663,11 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (!device.ok) lines.unshift('Export a backup from the menu.');
   /* A lifter who starts with RIR off (a new install's default, V 2026-12-03) is told once, on the first workout he
      finishes, that he can rate his sets: after a workout, not during one, and in the recap, where it applies. */
-  const rirTip = state.settings.rirMode === 'off' && !prefGet(RIRTIP_KEY);
+  const rirTip = prefGet(RIRTIP_KEY)
+    ? undefined
+    : state.settings.rirMode === 'off'
+      ? ('off' as const)
+      : ('on' as const);
   if (rirTip) prefSet(RIRTIP_KEY, '1');
   openModal({
     kind: 'recap',

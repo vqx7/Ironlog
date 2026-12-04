@@ -544,8 +544,9 @@ const LOG_HELP_ON =
 const LOG_HELP =
   'W marks a warm-up (kept, never analysed); tap it again for ↳, a drop set (counts as work and volume, never as a PR or target). + Drop adds one under the last set ticked, with no rest before it; a warm-up is added from the ⋯ menu. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the last exercise of the group. Timed holds log seconds in the Sec column. The date can be changed to log a past session.';
 
-/* The workout's ? text. With reps in reserve off (a new install's default) it says every working set counts as hard,
-   and its link opens the setting, where a lifter who wants to rate his sets turns it on. */
+/* The workout's ? text. With reps in reserve off (a new install's default) it says every working set counts as hard;
+   on, what RIR is. Either way it ends with the switch, by the setting's name, on a line of its own so its 44 px touch
+   area spaces no line of the text. */
 /** What the workout's ? says. */
 function logHelp(d: Draft): Part {
   const rest = marked(
@@ -556,11 +557,11 @@ function logHelp(d: Draft): Part {
           ? ' Auto-mark is on: sets tick themselves when you leave the reps field.'
           : '')
   );
-  // The link closes the text on a line of its own, so its 44 px touch area spaces no line of the text.
-  return rirOff()
-    ? html`Every working set counts as hard. ${rest}<br />To rate how many reps each set had left:
-        <button type="button" class="linkbtn tall" data-act="goEffort">Turn on reps in reserve</button>`
-    : html`${marked(LOG_HELP_ON)}${rest}`;
+  const off = rirOff();
+  return html`${off ? 'Every working set counts as hard. ' : marked(LOG_HELP_ON)}${rest}<br />${off ? 'To rate how many reps each set had left:' : 'Rating sets is optional:'}
+    <button type="button" class="linkbtn tall" data-act="rirSwitch" data-v=${off ? 'on' : 'off'}>
+      ${marked(off ? 'Turn on **Reps in reserve**' : 'Turn off **Reps in reserve**')}
+    </button>`;
 }
 
 /* When a workout began, in the header: its time on the day it began, and

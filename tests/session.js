@@ -3378,15 +3378,29 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
   }
 
   /* ---------- L-53: a new install starts with reps in reserve off and auto-mark on (V, 2026-12-03: "No wonder new users
-     with less gym knowledge are overwhelmed if rir is being forced onto them"). With it off the workout asks for and shows
-     no RIR; its ? says every working set counts as hard and links to the setting; the first workout's recap says once,
-     on this phone, that it can be turned on, with Turn on and Undo; a lifter with it on is never told ---------- */
+     with less gym knowledge are overwhelmed if rir is being forced onto them"); a phone in use keeps its own. Where a
+     lifter meets it, it can be switched either way, by its name as Settings says it (V, 19:15: "Your lack of
+     capitalization ... can be confusing", NEW-277), with Undo: the workout's ? ends with Turn on **Reps in reserve**
+     while it is off and Turn off **Reps in reserve** while it is on, and the recap after the next workout says once on
+     the phone that it can be turned on, or that it is optional and can be turned off (V: "existing phones can keep rir
+     but maybe add a one time ... on how to simply disable rir and or that its not mandatory", NEW-278). A switch in
+     the ? counts as said ---------- */
   if (run('L-53')) {
     const ok53 = okAs('L-53');
     const N = await open(FILE, { w: 390, h: 844, realStarter: true, clock: DAY + 'T10:00:00' });
     const shipped = await N.page.evaluate(() => { const s = window.__ironlog.state.settings; return { rirMode: s.rirMode, autoDone: s.autoDone }; });
     ok53(shipped.rirMode === 'off' && shipped.autoDone === true, 'a new install starts with reps in reserve off and auto-mark on', shipped);
     await N.browser.close();
+    // The ? as it reads, its link's words, the setting's name bold.
+    const helpOf = X => X.ev(() => { const h = document.getElementById('help-log'); if (!h || h.hidden) return null; const b = h.querySelector('[data-act="rirSwitch"]');
+      return { text: h.textContent.replace(/\s+/g, ' ').trim(), link: b ? b.textContent.replace(/\s+/g, ' ').trim() : null, v: b ? b.dataset.v : null, bold: b ? [...b.querySelectorAll('b')].map(x => x.textContent) : [] }; });
+    const rirShown = X => X.ev(() => document.querySelectorAll('#view [data-f="rir"]').length);
+    const toastOf = X => X.ev(() => { const t = document.getElementById('toast'); return { text: t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : '', undo: !!(t && t.querySelector('[data-act="undo"]')), bold: t ? [...t.querySelectorAll('b')].map(x => x.textContent) : [] }; });
+    const finishAll = async X => { for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await X.tap(tick(b, k), 150); await X.tap('#view [data-act="finish"]', 400); };
+    const recapOf = X => X.ev(() => { const m = window.__ironlog.ui.modal, t = document.getElementById('rirTip'), b = document.querySelector('#modal [data-act="rirSwitch"]');
+      return { kind: m && m.kind, tip: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, bold: t ? [...t.querySelectorAll('b')].map(x => x.textContent) : [], btn: b ? b.textContent.trim() : null, v: b ? b.dataset.v : null, mode: window.__ironlog.state.settings.rirMode }; });
+
+    // A new phone, in the workout: nothing of RIR, and the ? turns it on.
     const P = await lifter({ newInstall: true, settings: { autoDone: false } });
     await start(P);
     const shown = await P.ev(() => ({
@@ -3396,36 +3410,59 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }));
     ok53(shown.heads.length === 2 && shown.heads.every(Boolean) && shown.fields === 0 && shown.lines.every(l => !/RIR|RPE/.test(l)), 'the workout has no RIR column, no RIR box and no "@2 RIR" under a name', shown);
     await P.tap('#view .ph [data-act="help"]', 200);
-    const help = await P.ev(() => { const h = document.getElementById('help-log'); return h && !h.hidden ? { text: h.textContent.replace(/\s+/g, ' ').trim(), link: !!h.querySelector('[data-act="goEffort"]') } : null; });
-    ok53(help && /^Every working set counts as hard\./.test(help.text) && /To rate how many reps each set had left: Turn on reps in reserve$/.test(help.text) && help.link, 'its ? says every working set counts as hard, and ends with a link to turn reps in reserve on', help);
-    await P.tap('#view [data-act="goEffort"]', 300);
-    const set = await P.ev(() => { const L = window.__ironlog, d = document.querySelector('#view > [data-mkey="rir"]'); const r = d && d.getBoundingClientRect(); return { tab: L.ui.tab, open: !!(d && d.open), top: r ? Math.round(r.top) : null, h: innerHeight, select: !!(d && d.querySelector('select[data-bind="rirMode"]')) }; });
-    ok53(set.tab === 'settings' && set.open && set.select && set.top >= 0 && set.top < set.h / 2, 'the link opens Settings at Effort (RIR), open and in view, its Reps in reserve choice there', set);
-    await P.tap('#tabs [data-tab="today"]', 250);
-    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await P.tap(tick(b, k), 150);
-    await P.tap('#view [data-act="finish"]', 400);
-    const rec = await P.ev(() => { const m = window.__ironlog.ui.modal, t = document.getElementById('rirTip'); return { kind: m && m.kind, tip: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, btn: !!document.querySelector('#modal [data-act="rirTurnOn"]') }; });
-    ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in reserve.' && rec.btn, 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
-    await P.tap('#modal [data-act="rirTurnOn"]', 300);
-    const on = await P.ev(() => { const t = document.getElementById('toast'); return { mode: window.__ironlog.state.settings.rirMode, toast: t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : '', undo: !!(t && t.querySelector('[data-act="undo"]')), tip: !!document.getElementById('rirTip'), open: !!window.__ironlog.ui.modal }; });
-    ok53(on.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(on.toast) && on.undo && !on.tip && on.open, 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
+    const help = await helpOf(P);
+    ok53(help && /^Every working set counts as hard\./.test(help.text) && /To rate how many reps each set had left: Turn on Reps in reserve$/.test(help.text) && help.link === 'Turn on Reps in reserve' && help.v === 'on' && help.bold.join() === 'Reps in reserve', 'its ? says every working set counts as hard, and ends with Turn on Reps in reserve, the setting\'s name as Settings says it, bold', help);
+    await P.tap('#view #help-log [data-act="rirSwitch"]', 300);
+    const turned = { mode: await P.ev(() => window.__ironlog.state.settings.rirMode), toast: await toastOf(P), boxes: await rirShown(P), help: await helpOf(P) };
+    ok53(turned.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(turned.toast.text) && turned.toast.undo && turned.toast.bold.includes('Reps in reserve') && turned.boxes === 5, 'the link turns it on there and then: the workout shows an RIR box on each set, said with Undo', turned);
+    ok53(turned.help && turned.help.link === 'Turn off Reps in reserve' && turned.help.v === 'off' && /Rating sets is optional: Turn off Reps in reserve$/.test(turned.help.text), 'the ? then ends with Turn off Reps in reserve: rating sets is optional', turned.help);
     await P.tap('#toast [data-act="undo"]', 300);
-    ok53((await P.ev(() => window.__ironlog.state.settings.rirMode)) === 'off', 'Undo puts it off again', await P.ev(() => window.__ironlog.state.settings.rirMode));
-    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
-    // The next workout's recap, RIR still off: said once on this phone, so not again.
-    await start(P);
-    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await P.tap(tick(b, k), 150);
-    await P.tap('#view [data-act="finish"]', 400);
-    const again = await P.ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, tip: !!document.getElementById('rirTip'), mode: window.__ironlog.state.settings.rirMode }));
-    ok53(again.kind === 'recap' && !again.tip && again.mode === 'off', 'the next recap says nothing of it: once on this phone', again);
+    const back = { mode: await P.ev(() => window.__ironlog.state.settings.rirMode), boxes: await rirShown(P) };
+    ok53(back.mode === 'off' && back.boxes === 0, 'Undo puts it off again, the boxes gone', back);
+    await finishAll(P);
+    const afterHelp = await recapOf(P);
+    ok53(afterHelp.kind === 'recap' && afterHelp.tip === null, 'the recap then says nothing of it: switched in the ?, the lifter has chosen', afterHelp);
     await P.close();
-    // A lifter who rates his sets is never told.
+
+    // A new phone's first recap: it can be turned on, once.
+    const P2 = await lifter({ newInstall: true, settings: { autoDone: false } });
+    await start(P2);
+    await finishAll(P2);
+    const rec = await recapOf(P2);
+    ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in reserve.' && rec.bold.join() === 'Reps in reserve' && rec.btn === 'Turn on' && rec.v === 'on', 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
+    await P2.tap('#modal [data-act="rirSwitch"]', 300);
+    const on = { ...(await recapOf(P2)), toast: await toastOf(P2) };
+    ok53(on.mode === 'on' && /^Reps in reserve on: rate a set in its RIR box/.test(on.toast.text) && on.toast.undo && on.tip === null && on.kind === 'recap', 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
+    await P2.tap('#toast [data-act="undo"]', 300);
+    ok53((await P2.ev(() => window.__ironlog.state.settings.rirMode)) === 'off', 'Undo puts it off again', await P2.ev(() => window.__ironlog.state.settings.rirMode));
+    await P2.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    // The next workout's recap, RIR still off: said once on this phone, so not again.
+    await start(P2);
+    await finishAll(P2);
+    const again = await recapOf(P2);
+    ok53(again.kind === 'recap' && again.tip === null && again.mode === 'off', 'the next recap says nothing of it: once on this phone', again);
+    await P2.close();
+
+    // A phone in use, rating its sets: told once that it is optional, and how to stop.
     const Q = await lifter({ settings: { autoDone: false } });
     await start(Q);
-    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await Q.tap(tick(b, k), 150);
-    await Q.tap('#view [data-act="finish"]', 400);
-    const rated = await Q.ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, tip: !!document.getElementById('rirTip'), seen: localStorage.getItem(window.__ironlog.KEY + '.rirTip') }));
-    ok53(rated.kind === 'recap' && !rated.tip && rated.seen === null, 'with reps in reserve on the recap has no such line, and nothing is marked as said', rated);
+    await Q.tap('#view .ph [data-act="help"]', 200);
+    const qHelp = await helpOf(Q);
+    ok53(qHelp && /^RIR is reps left in the tank/.test(qHelp.text) && /Rating sets is optional: Turn off Reps in reserve$/.test(qHelp.text) && qHelp.v === 'off' && qHelp.bold.join() === 'Reps in reserve', 'with it on, the ? ends with Turn off Reps in reserve: rating sets is optional', qHelp);
+    await Q.tap('#view .ph [data-act="help"]', 150);
+    await finishAll(Q);
+    const rated = await recapOf(Q);
+    ok53(rated.kind === 'recap' && rated.tip === 'Logging how many reps you had left in each set is optional. Turn off Reps in reserve if you\'d rather not.' && rated.bold.join() === 'Reps in reserve' && rated.btn === 'Turn off' && rated.v === 'off', 'a phone in use with it on: its next recap says once that it is optional, with Turn off', rated);
+    await Q.tap('#modal [data-act="rirSwitch"]', 300);
+    const off = { ...(await recapOf(Q)), toast: await toastOf(Q) };
+    ok53(off.mode === 'off' && /^Reps in reserve off: every working set counts as hard/.test(off.toast.text) && off.toast.undo && off.tip === null && off.kind === 'recap', 'Turn off: reps in reserve off, said with Undo; the recap stays open without the line', off);
+    await Q.tap('#toast [data-act="undo"]', 300);
+    ok53((await Q.ev(() => window.__ironlog.state.settings.rirMode)) === 'on', 'Undo puts it on again', await Q.ev(() => window.__ironlog.state.settings.rirMode));
+    await Q.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await start(Q);
+    await finishAll(Q);
+    const qAgain = await recapOf(Q);
+    ok53(qAgain.kind === 'recap' && qAgain.tip === null && qAgain.mode === 'on', 'its next recap says nothing of it: once on this phone', qAgain);
     await Q.close();
   }
 

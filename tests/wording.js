@@ -224,7 +224,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       const found = await P.page.evaluate(rx => {
         const re = new RegExp(rx, 'i'), out = [];
         // The setting itself, under its name wherever sections are listed (Layout's chips).
-        const turnsOn = el => !!el.closest('[data-mkey="rir"], #rirTip, [data-act="goEffort"], [data-act="rirTurnOn"]') || el.textContent.trim() === 'Effort (RIR)';
+        const turnsOn = el => !!el.closest('[data-mkey="rir"], #rirTip, [data-act="rirSwitch"]') || el.textContent.trim() === 'Effort (RIR)';
         const m = document.getElementById('modal');
         const root = m && !m.hidden && m.childElementCount ? m : document.getElementById('view');
         const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
