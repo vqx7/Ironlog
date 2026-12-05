@@ -392,6 +392,19 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   tests/hygiene.js refuses a pattern with a plain space there, which never matches and, negated, holds nothing.
 - **NEW-260, a lift on more than 20 machines:** `machineField` (normalize.ts), one rule for names, setups, units and
   kinds, keeps the newest 20. tests/migration.js.
+- **Stage 5 of the 2.79 handoff, the reviews' tools in the suite:** three reviews in a row (REV38 to REV40) each copied
+  the history harness and extended it, kept in a file outside the repository. Folded in: tests/simlib.js writes an
+  untick, **Switch back** (once done, the documents decide again and its rules of a workout open or closed on each
+  phone stop) and weighted actions; tests/rows.js part probes runs REV40's 44 hand-written histories
+  (tests/sim-probes.js) and the 20 shortest histories the sweeps found (tests/sim-histories.json), each in its own
+  configuration, a documents' limit failing only the rules its row names and keeping every rule with the rows deciding;
+  part sweep, on request, is REV40's sweep runner with its shrink and replay. Run on e7dfca1, the build REV40 reviewed,
+  six probes fail as REV40-2 did there (klc-forgood and tabs-edit-old-moment hold there under the harness's rules;
+  REV40-3 and REV40-5 are held by their own cases).
+- **NEW-282, the suites' Postgres runs out of stack (found while folding):** PGlite fails every statement after about
+  1,800 the account refused, so part probes and the sweep open databases of their own; tests/rowsdb.js says the limit.
+- **NEW-281, a suite's timing (found by GitHub's WebKit job):** tests/r34b.js and tests/r33.js read the RIR strip once
+  its opening animation has ended, not 60 or 80 ms after the tap while it slides.
 - **Kept:** baselines/r130.html (2.81, the build before; in tests/migration.js and tests/wayback.js).
 ### r130 (2026-12-02, version 2.81; three fixes from V's look at 2.80 and the 2.79 plan's last, and the session screen's first screenful; tracker rows NEW-269, NEW-270, REV41-5, REV43, UAT-6, UAT-15, UAT-16, UAT-17, NEW-272, NEW-275, NEW-276, NEW-277 and NEW-278)
 
