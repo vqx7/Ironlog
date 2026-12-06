@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r129, version 2.80, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r130, version 2.81, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -205,7 +205,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
   one phone that change one session in the same moment join it set by set against the last save both shared (`tabsJoin`).
 - **The app's error log (2.79, `errlog.ts`, SUPABASE.md Part 9):** only faults, cut to a fixed shape with nothing of
-  the log, a field, a name or an email; once a visit each, ten at most, signed in and online, never waited for.
+  the log, a field, a name or an email; once a visit each, ten at most, signed in and online, never waited for. The
+  phone's own log (Settings > More) keeps faults too: a request the network did not carry is not one, by the error's
+  own code or words, never by whether the phone says it is online (2.81, NEW-270; `noSignal`, providers.ts).
 - **Numbers:** no number without a source in `docs/EVIDENCE.md`; a convention is labelled as one there and as a rule of thumb on screen. Studies are named in the Guide's Sources, not in tips (V, 2026-11-08).
   Trends are never shown as a 1RM; a muscle with no clear lift reads unclear, never 0%; weight lifted is never a
   percentage against last week; no projections. Deloads and lighter loads are whole steps, never under the bar on a
@@ -259,7 +261,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   under the session's working load (r55.1). A row's grey load is always one a tick takes with no question: a load or
   reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
   with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
-  oddloads.ts). With Your gym's plates set, a bar lift's loads are ones the bar and those
+  oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
+  (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
+  else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
   plates make (r55.1). A past week is read against what its routine
   planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
   A PR is a set stronger than every earlier one, this session's earlier sets included, the same PR on every screen
@@ -279,7 +283,19 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
   adjustments on by default are V's calls; each pill of the step strip is plain minus and plus around one number, what a
   tap adds or takes off: on the load the spacing of the lift's own loads where the set sits (`tapStepIn`, its Load step
-  with no load), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); the top bar sits at the top of every tab and scrolls away with the page, its
+  with no load), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
+  workout's first lift only its name, its ? and one **Workout** button, whose sheet holds the date, Check-in, Short on
+  time, Bodyweight, Save for later and Discard (Discard also beside Finish; a past workout or an edit keeps its date
+  and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line, each whole, a line each
+  when they do not fit (V, 2026-12-02, UAT-6, `wkmenuSheet`; NEW-272, `factsLine`); under a lift's name its muscle,
+  sets and range, and effort on one line, on the unit badge's row below the name and the three round buttons, with no
+  rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a new install starts with reps in reserve
+  off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
+  Settings' Effort (RIR), what turns it on and the Guide: effort is said as reps to spare (`effScaleOf`, format.ts, the
+  one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is
+  switched either way by its name, **Reps in reserve**, with Undo: the workout's ? ends with Turn on or, on, Turn off
+  (rating is optional), and the recap after the next workout says so once on the phone, a line where it applies
+  and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
   pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 - **Copy:** short, plain, specific; the number and the action on screen, the reasons in a tip or How this works; no
   em dashes, hype or exclamation marks; the serial comma in any list of three; estimated minutes only through

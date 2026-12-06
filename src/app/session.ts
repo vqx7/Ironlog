@@ -7,7 +7,8 @@ import type { DraftBlock, DraftSet, Session, SessionEx, Target, Unit } from './t
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
-import { fmtDate, LIGHT_RIR } from './format';
+import { effAt, fmtDate, LIGHT_RIR } from './format';
+import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
@@ -519,13 +520,24 @@ export function editFp(d: {
    keyboard mid-set, which almost nobody does, so almost every set would come
    through blank and the volume bands silently count it as hard anyway. One
    tap is the difference between measuring and assuming. */
+/* The effort a lighter day, a deload or an injury hold asks for, short, as the session says it in a lift's header and
+   in its note (the engine's lines say it in full, effLeast). */
+/** That effort or easier, short: "3+ RIR", "RPE 7 or less", or "3+ reps to spare". */
+export const effLeastShort = (scale: EffScale, rir: number): string =>
+  scale === 'rpe'
+    ? `RPE ${effAt(scale, rir)} or less`
+    : `${effAt(scale, rir)}+ ${scale === 'spare' ? 'reps to spare' : 'RIR'}`;
+
 /* The note a deload or a lighter session starts with, saved in its notes as
    the rules stood when it began: the share of the sets, the load and the
-   reserve its lifts are given (lighterSets, LIGHT_SHARE, LIGHT_RIR). */
-/** A deload session's opening note. */
-export const DELOAD_NOTE = `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
-/** A lighter session's opening note. */
-export const LIGHTER_NOTE = `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${LIGHT_RIR}+ RIR.`;
+   reserve its lifts are given (lighterSets, LIGHT_SHARE, LIGHT_RIR), the
+   reserve in the scale the lifter says effort in. */
+/** A deload session's opening note, its effort in the scale given. */
+export const deloadNote = (sc: EffScale): string =>
+  `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
+/** A lighter session's opening note, its effort in the scale given. */
+export const lighterNote = (sc: EffScale): string =>
+  `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
 
 /* RIR is picked from a strip of 0 to RIR_CALL_TOP instead of the phone's
    dropdown wheel (open, spin, confirm on every set). The cell shows the

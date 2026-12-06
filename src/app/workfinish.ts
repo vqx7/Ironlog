@@ -15,7 +15,7 @@ import type { Rec } from './records';
 import { loadNote } from './loads';
 import { prName, prOverall } from './prs';
 import { stripDemo } from './chunks';
-import { demoRestore, device } from './storage';
+import { demoRestore, device, prefGet, prefSet, RIRTIP_KEY } from './storage';
 import {
   activeRoutine,
   bwLoad,
@@ -25,6 +25,8 @@ import {
   IDX,
   invalidate,
   liftU,
+  effU,
+  effW,
   lightZero,
   machineToSave,
   oddLoad,
@@ -36,10 +38,10 @@ import {
   listLabel
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, picsLast, typedMin } from './session';
-import type { DraftSet, CardioEntry, SessionEx, Session } from './types';
+import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, picsLast, setLoad, typedMin } from './session';
+import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, prSet, wasE } from './display';
-import { W, blkOpen, blkRef, redraw } from './workstate';
+import { W, blkOpen, blkRef, own, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
 import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
@@ -95,19 +97,35 @@ function uncheckedIn(d: Draft): { n: number; name: string }[] {
 /* Each set with reps and no tick is ticked in turn; one far off asks first, and once it is logged the rest are ticked
    and the session saved, with no second tap on Finish. Fix it leaves the workout open there. */
 /** Marks the sets with reps and no tick done, then saves (above). */
-function markAll(): void {
+function markAll(shown?: Map<DraftSet, { w: number | null; u: Unit | null }>): void {
   const dd = state.draft;
   if (!dd) return;
+  /* The load each row shows is read once, as Mark them done is tapped, as Done for the rest reads it: a set asked about
+     and logged as typed moves the grey loads under it, and Fill in's rows with them, and the lifter saved what was on
+     the screen, not what that set changed it to. */
+  const seen =
+    shown ??
+    new Map(
+      dd.ex.flatMap(b =>
+        b.sets.flatMap((s, si) =>
+          typedNotDone(s) ? [[s, { w: effW(b, si, dd.date) ?? null, u: effU(b, si, dd.date) }] as const] : []
+        )
+      )
+    );
   for (const [bi, b] of dd.ex.entries())
     for (const [si, s] of b.sets.entries())
       if (typedNotDone(s)) {
         if (oddReps(b, s) || oddLoad(b, si, dd.date) || lightZero(b, si, dd.date)) {
-          setDone(bi, si, true, false, markAll);
+          setDone(bi, si, true, false, () => markAll(seen));
           if (!s.done) return;
         } else
           act(
             () => {
-              settleLoad(b, si, dd.date);
+              const x = seen.get(s);
+              if (x && x.w != null) {
+                setLoad(s, x.w, x.u);
+                own.add(s);
+              } else settleLoad(b, si, dd.date);
               noteAsked(dd, b, si);
               s.done = true;
             },
@@ -281,7 +299,7 @@ function askUnchecked(d: Draft): boolean {
     'Some sets are not marked done',
     `${total} set${total > 1 ? 's have' : ' has'} reps entered but no checkmark, so ${total > 1 ? 'they' : 'it'} will not be saved: ${list}.`,
     `Mark ${total > 1 ? 'them' : 'it'} done and save`,
-    markAll,
+    () => markAll(),
     false,
     { label: 'Save without them', fn: saveAfterRamps }
   );
@@ -643,6 +661,14 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
   if (!device.ok) lines.unshift('Export a backup from the menu.');
+  /* A lifter who starts with RIR off (a new install's default, V 2026-12-03) is told once, on the first workout he
+     finishes, that he can rate his sets: after a workout, not during one, and in the recap, where it applies. */
+  const rirTip = prefGet(RIRTIP_KEY)
+    ? undefined
+    : state.settings.rirMode === 'off'
+      ? ('off' as const)
+      : ('on' as const);
+  if (rirTip) prefSet(RIRTIP_KEY, '1');
   openModal({
     kind: 'recap',
     title: device.ok ? 'Session saved' : 'Not saved on this phone',
@@ -654,6 +680,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
         ? 'Your first session: these are your starting numbers.'
         : 'No PRs this time.',
     upd,
+    rirTip,
     sid: sess.id
   });
 }

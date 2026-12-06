@@ -21,6 +21,7 @@ import {
   blkRef,
   setRef,
   carried,
+  own,
   draftSet,
   greyIn,
   needHere,
@@ -130,6 +131,8 @@ export function workoutInput(t: Field): boolean {
           // Typed in the lift's unit, which the field shows it in (fromDOf), and kept with it.
           setLoad(s, kg === 0 ? 0 : kg, bx ? liftU(EX(bx.exId)) : null);
           carried.delete(s);
+          if (kg == null) own.delete(s);
+          else own.add(s);
         } else s.r = n == null ? null : Math.min(Math.max(Math.floor(n + EPS), 0), LIMITS.reps);
       },
       { inProgress: true, soon: true }

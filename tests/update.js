@@ -61,8 +61,9 @@ const server = http.createServer((req, res) => {
   ok(priv && /nothing sent without an account/.test(priv.t) && priv.tip && /^No ads, no tracking, and nothing sent without an account\./.test(priv.tip.tip), 'Settings shows the privacy line for the app: ' + (priv && priv.t));
   ok(priv && priv.tip && /GitHub Pages/.test(priv.tip.tip) && /app owner/.test(priv.tip.tip) && /keep a backup file or an account/.test(priv.tip.tip), 'the privacy tip explains the host, the account option and backups');
 
-  // A session in progress with one logged set.
-  await page.evaluate(() => { const L = window.__ironlog; L.makeDemo(); L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
+  // A session in progress with one logged set and its rating, kept across the update (reps in reserve on; a new
+  // install starts with it off).
+  await page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.makeDemo(); L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(150);
   await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await page.waitForTimeout(150);
   await page.click('.rirb[data-b="0"][data-s="0"]'); await page.waitForTimeout(100);

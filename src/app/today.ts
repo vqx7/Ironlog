@@ -33,7 +33,8 @@ import {
   tplCountLine
 } from './routines';
 import { starterSigs } from './normalize';
-import { fmtDate, repSpan, todayEye, LIGHT_RIR } from './format';
+import { effLeast, fmtDate, repSpan, todayEye, LIGHT_RIR } from './format';
+import { rirScale } from './effort';
 import { BW_MAX_KG, BW_MIN_KG, MEAS_MAX_CM, LIMITS } from './records';
 import {
   addDays,
@@ -638,7 +639,9 @@ function moreRow(deload: boolean, playable: boolean, di: number, part?: 1 | 2): 
     deload ? 'Deload week: on' : 'Deload week'
   }</button>${playable ? html`<button class="btn sm" data-act="eqOpen" data-day=${di} data-part=${part === 2 ? '2' : nothing}>Limited equipment</button>` : nothing}<button class=${`btn sm ${rw ? 'noted' : ''}`} data-act="restWkOpen">Rest week</button><button class="btn sm" data-act="injAdd">Flag an injury</button><button class="btn sm" data-act="cardioNew">Log cardio</button></div>`;
 }
-const STARTS_HELP = html`In <b>Change</b>: <b>Lighter day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${LIGHT_RIR} or more reps in reserve, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank session</b>: log anything; your cycle stays put. <b>Deload week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
+/** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
+const startsHelp = (): TemplateResult =>
+  html`In <b>Change</b>: <b>Lighter day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${effLeast(rirScale(), LIGHT_RIR)}, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank session</b>: log anything; your cycle stays put. <b>Deload week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -775,7 +778,7 @@ ${note !== nothing ? html`<p class="hero-note small">${note}</p>` : nothing}${
       ? html`<button class="btn primary fullw big" data-act="startSession" data-day=${di} data-part=${part === 2 ? '2' : nothing}>${deload ? 'Start deload session' : 'Start session'}</button>`
       : html`<p class="small u-m10-0-0">${day.rest ? 'Rest day.' : 'Nothing planned for this day.'}</p>`
   }<div class="row u-mt8">${changeBtn(di, false, part)}${moreBtn(deload)}<span class="u-mlauto"></span>${helpButton('starts')}</div>
-${howText('starts', STARTS_HELP)}${moreRow(deload, playable, di, part)}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
+${howText('starts', startsHelp())}${moreRow(deload, playable, di, part)}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
 }
 
 /** Sunset Coast's art at the foot of the start card, when that style is on; nothing in Standard. */
@@ -893,7 +896,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   });
   const first = fresh
     ? html`<p class="small muted u-m0-0n10">${fresh === day.items.length ? 'First time' : `${fresh} new`}: start lighter than you think and stop while the reps still move well. Warm up on the first big lift. ${tipButton(
-        'No history yet, so there is no target. Pick a load you think you could lift for the top of the rep range plus the reps in reserve shown, erring light, and stop when the reps start to slow. On a barbell or other big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works the load out, catching up quickly over the first few.',
+        'No history yet, so there is no target. Pick a load you think you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when the reps start to slow. On a barbell or other big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works the load out, catching up quickly over the first few.',
         'About first sessions'
       )}</p>`
     : nothing;

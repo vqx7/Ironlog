@@ -17,6 +17,7 @@ import { ui } from './store';
 import { profFields } from './settings';
 import { closeX } from './sheetsmisc';
 import type { RecapSheet } from './modals';
+import { rirOff } from './effort';
 
 /** How far a routine's training days a week may be from Your training's and still fit (every other day counts as about 3.5). */
 const FIT_DAYS = 0.5;
@@ -53,11 +54,22 @@ export function routineNewSheet(): TemplateResult {
     <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
+/* The recap's one-time line on reps in reserve, in the direction the phone is set when the workout was finished: it can
+   be turned on, or, on, it is optional and can be turned off. Switched, the line goes. */
+/** The recap's line that reps in reserve can be switched, or nothing. */
+function recapRir(m: RecapSheet): TemplateResult | string {
+  if (!m.rirTip || (m.rirTip === 'off') !== rirOff()) return '';
+  return m.rirTip === 'off'
+    ? html`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in reserve</b>.</div><button class="btn fullw" data-act="rirSwitch" data-v="on">Turn on</button>`
+    : html`<div class="hint" id="rirTip">Logging how many reps you had left in each set is optional. Turn off <b>Reps in reserve</b> if you'd rather not.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn off</button>`;
+}
+
 /** The recap after Finish. */
 export function recapSheet(m: RecapSheet): TemplateResult {
   const u = m.upd;
   const prs = m.prs || [];
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>${prs.length ? html`<div class="prblk" id="recapPR"><h4>${prs.length === 1 ? 'New PR' : `${prs.length} new PRs`}</h4><ul>${prs.map(p => html`<li><b>${p.name}</b>: ${p.what}${p.was ? html` <span class="was">(${p.was})</span>` : ''}</li>`)}</ul></div>` : ''}<ul class="recap">${m.lines.map(l => html`<li>${l}</li>`)}</ul>${m.note ? html`<p class="small muted">${m.note}</p>` : ''}
+    ${recapRir(m)}
     ${u ? html`<div class="hint"><b>Update ${u.dayName} in your routine?</b><br>${u.text}. Next time this day starts with the change.</div><button class="btn fullw" data-act="applyUpd">Update ${u.dayName}</button>` : ''}
     <button class="btn primary fullw u-mt10" data-act="mClose">${u ? 'Not now' : 'Done'}</button></div>`;
 }

@@ -26,7 +26,7 @@
 // R80_ONLY=1,2 runs some sections.
 const fs = require('fs');
 const path = require('path');
-const { open } = require('./h');
+const { open, wkOp } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -51,8 +51,7 @@ async function session(o = {}) {
 }
 /** Opens Short on time and taps a chip; returns the sheet's words and whether it offers a trim. */
 async function shortAt(page, v) {
-  await page.evaluate(() => document.querySelector('[data-act="shortOpen"]').click());
-  await wait(300);
+  await wkOp(page, 'shortOpen');
   await page.click(`[data-act="shortPick"][data-v="${v}"]`);
   await wait(300);
   return page.evaluate(() => {

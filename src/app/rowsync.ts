@@ -76,6 +76,9 @@ interface SyncCtx {
       changes not yet in the rows decided against them (backLog), then a pull and a send (sync.ts). True once done. */
   crossBack(): Promise<boolean>;
 }
+/** What the phone says when the account holds nothing this build can read (its rows lost): the account needs
+    attention, and the log is kept. */
+const ROWS_LOST = 'Your account holds nothing this app can read. Your log stays on this phone. Report a problem.';
 let ctx: SyncCtx | null = null;
 /** Starts the rows' sync with what the document sync tells it. */
 export function rowsyncStart(c: SyncCtx): void {
@@ -2000,12 +2003,14 @@ async function crossBackNow(): Promise<void> {
     S.fail(e);
     return;
   }
-  /* An answer with no layout this build can read leaves nothing to cross back to: the sync says it could not save and
-     tries again, rather than stopping with nothing said. */
+  /* An answer with no layout this build can read leaves nothing to cross back to: the account's rows were lost (a
+     restore from a copy made before them, a fault on the server). It is said as the account needing attention, with
+     why, never as offline; the log stays here. */
   if (docs === null) {
-    const e = new Error('rows-layout: the account holds no layout this build reads');
-    log('rows-gate', e);
-    S.fail(e);
+    log('rows-gate', new Error('rows-layout: the account holds no layout this build reads'));
+    // Said as a refusal is (the reason shown, the account needing attention) and, as any failure, asked again on the
+    // sync's own wait, so the phone is saving again by itself once the rows are back.
+    S.fail(Object.assign(new Error(ROWS_LOST), { code: 'denied' }));
     return;
   }
   if (!docs || cloud.uid !== acct) return;

@@ -4,7 +4,7 @@
 // of the rows under it and is never overwritten; "Fill in suggested loads"
 // brings back filled rows. Warm-ups, drops, plates and swaps read the grey
 // load. A session left open by r24 (filled rows) carries on.
-const { open } = require('./h');
+const { open, wkDate } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 (async () => {
   const { browser, page, errors } = await open('index.html', { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
@@ -65,7 +65,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 6. Changing the session date: typed loads stay, grey loads follow the new suggestion.
   await start();
   await type(W(0, 0), '77');
-  await ev(() => { const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-09-10'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await wkDate(page, '2026-09-10');
   await page.waitForTimeout(150);
   const dc = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { w0: b.sets[0].w, w1: b.sets[1].w, sw: b.sw }; });
   ok(dc.w1 === null && (await field(W(0, 0))).v === '77', 'after a date change the typed load stays and the other rows stay grey', dc);

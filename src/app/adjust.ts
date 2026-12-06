@@ -23,7 +23,7 @@ import {
   FATIGUE_RIR
 } from './formulas';
 import { noE1 } from './library';
-import { effAt, effScale, rangeWords } from './format';
+import { effAt, effScaleOf, rangeWords } from './format';
 import { heavierLoadIn, incOfIn, lighterLoadIn } from './loadsteps';
 import { backDaysIn, suggestCoreIn } from './engine';
 import type { ReadDay } from './setread';
@@ -103,7 +103,7 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
   if (!(incOfIn(M, ex, p, s.w) > 0) || bwNoLoadIn(M, ex, b)) return null;
   // Nor a bodyweight lift with no weigh-in, which has no total load to estimate from.
   if (ex.bw && !(bwRefLoadIn(M, ex) > 0)) return null;
-  const sc = effScale(M.s.settings.rirScale);
+  const sc = effScaleOf(M.s.settings);
   // A first session back after a break: its reserve is the return's, 2 or more; the load from before it is a re-approach, and the most it asks.
   const back = backDaysIn(M, b.exId, p, {}) > BACK_DAYS;
   /* A blank effort is read as the lift's usual effort, as everywhere else
@@ -142,7 +142,7 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
   const easy = (): string =>
     sc === 'rpe'
       ? `set ${n} was RPE ${effAt(sc, q ?? 0)}, against a target of RPE ${effAt(sc, tgt)}`
-      : `set ${n} had ${effAt(sc, q ?? 0)} in reserve, against a target of ${effAt(sc, tgt)}`;
+      : `set ${n} had ${effAt(sc, q ?? 0)} ${sc === 'spare' ? 'to spare' : 'in reserve'}, against a target of ${effAt(sc, tgt)}`;
   let nw: number | null = null;
   if (light) {
     const byEst = e1inv(est, back ? lo + resUp : Math.round((lo + hi) / 2) + resUp) - bw;

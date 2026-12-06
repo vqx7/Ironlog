@@ -66,6 +66,13 @@ async function open(file, opts = {}) {
   await page.goto('file://' + path.resolve(file));
   await page.waitForFunction(() => window.__libs && window.__libs.chart && window.__libs.sortable);
   await page.evaluate(() => document.fonts.ready);
+  /* Most suites were written with reps in reserve on, as every install began before 2.81 (NEW-275) and every phone
+     already in use keeps it; they keep it, on the page as it opens with no log seeded (a log seeded says its own, and
+     one with no setting reads it on). opts.realStarter runs a new install as shipped, with it off. opts.rir says it
+     outright: 'on' for a suite on the shipped starter routine that rates effort, 'shipped' for a new install's own
+     settings on the routine the suites keep. Set, not saved: the first change saves it with the rest. */
+  const rirOn = opts.rir ? opts.rir === 'on' : !opts.realStarter;
+  if (!opts.state && rirOn) await page.evaluate(() => { const L = window.__ironlog; if (L && L.state.settings.rirMode === 'off') { L.state.settings.rirMode = 'on'; L.render(); } });
   return { browser, ctx, page, errors };
 }
 /* A second tab of the same page in the same browser profile as P (open's
@@ -272,4 +279,24 @@ function screenLeaks(shot) {
   for (const t0 of [...shot.tree, shot.text]) { const t = shown(t0); const m = bad.exec(t); if (m) out.push(t.slice(Math.max(0, m.index - 80), m.index + 80)); }
   return out;
 }
-module.exports = { open, tab, cspFix, build, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks };
+/* The workout's Workout sheet (2.81, V 2026-12-02): the date, Check-in, Short on time, Bodyweight, Save for later
+   and Discard live there, opened from the button beside the workout's name. wkOp taps one of them as a lifter does;
+   wkDate sets the workout's date in the sheet's field (or the field on the screen, a past workout's or an edit's). */
+async function wkOp(page, op) {
+  await page.click('#view [data-act="wkMenu"]');
+  await new Promise(r => setTimeout(r, 200));
+  await page.click(`#modal [data-op="${op}"]`);
+  await new Promise(r => setTimeout(r, 250));
+}
+async function wkDate(page, v) {
+  await page.evaluate(v => {
+    const L = window.__ironlog;
+    if (!document.querySelector('input[data-bind="draftDate"]')) L.ACT.wkMenu();
+    const el = document.querySelector('input[data-bind="draftDate"]');
+    el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (L.ui.modal && L.ui.modal.kind === 'wkmenu') L.ACT.mClose();
+  }, v);
+  await new Promise(r => setTimeout(r, 150));
+}
+module.exports = { open, tab, cspFix, build, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

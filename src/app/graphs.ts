@@ -754,7 +754,7 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
           }
         }
       };
-      if (exps.some(x => x.topRir != null)) {
+      if (state.settings.rirMode !== 'off' && exps.some(x => x.topRir != null)) {
         ds.push({
           label: 'RIR at top load',
           data: exps.map((x, i) => ({ x: xs[i], y: x.topRir == null ? null : r1(x.topRir) })),

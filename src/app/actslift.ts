@@ -39,7 +39,7 @@ import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from '
 import { toast } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
-import { blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
+import { appMade, blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
 import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
@@ -172,7 +172,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
                 setLoad(x, g, greyU(b, i, d.date));
                 if (g !== b.sw) carried.add(x);
               }
-            } else if (!fill && (x.w === b.sw || carried.has(x))) {
+            } else if (!fill && appMade(b, x)) {
               setLoad(x, null, null);
               carried.delete(x);
             }
@@ -659,7 +659,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
       return;
     }
-    m.err = `Could not read that. Try the pattern 225x5, 5, 4 ${rirScale() === 'rpe' ? 'rpe 9' : 'rir 1'}.`;
+    m.err = `Could not read that. Try the pattern 225x5, 5, 4${rirScale() === 'spare' ? '' : rirScale() === 'rpe' ? ' rpe 9' : ' rir 1'}.`;
     renderModal();
   },
   bNote(t) {

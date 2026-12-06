@@ -36,10 +36,10 @@ import {
   FOCUS_MAX,
   PROF_DAYS,
   PROF_EXP,
-  PROF_EXP_TIP,
+  profExpTip,
   PROF_FOCUS_TIP,
   PROF_GOALS,
-  PROF_GOAL_TIP,
+  profGoalTip,
   profClean
 } from './profile';
 import { PLATE_MAX, PLATES_MOST, dbListOf, gymClean, plateOk } from './gym';
@@ -67,7 +67,7 @@ import {
 } from './storage';
 import { cloudPull, cloudStop, cq, photoSyncSoon, setCloud } from './sync';
 import { rowsDiag } from './rows';
-import { AUTH, FB } from './providers';
+import { AUTH, FB, noSignalSaid } from './providers';
 import {
   activeRoutine,
   appBand,
@@ -85,7 +85,7 @@ import {
   typedBoundApp
 } from './live';
 import { acct, cloud, setState, state, ui } from './store';
-import { effName, effShow, halfLbl, rirScale } from './effort';
+import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
 import { canInstallHere, coarse, installKind, isStandalone } from './env';
 import { drawScreen, fieldValue, howText, labelTip, pageTitle, placed, section, tabFoot, tipButton } from './view';
 import type { Field } from './view';
@@ -174,8 +174,8 @@ function profApplyWhat(): string {
   const P = PROFILE_PLAN;
   const heavy = p.goal === 'both' ? P.both : P.strength;
   return p.exp === 'new'
-    ? `Reps in reserve go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
-    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} in reserve, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
+    ? `${rirOff() ? 'Reps to spare' : 'Reps in reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
+    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
 }
 /** Moves the app's own weekly targets from the old profile's to the new one's, leaving a target the lifter typed; returns what moved, as copies. */
 export function profMoveBands(
@@ -215,10 +215,10 @@ function profChips(
 export function profFields(): TemplateResult {
   const p = prof();
   return html`<div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_GOAL_TIP}>Goal</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${profGoalTip(rirOff())}>Goal</span></p>
 ${profChips('goal', PROF_GOALS, p.goal, 'Goal')}</div>
 <div>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_EXP_TIP}>Years lifting</span></p>
+<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${profExpTip(rirOff())}>Years lifting</span></p>
 ${profChips('exp', PROF_EXP, p.exp, 'Years lifting')}</div>
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Ready-made routines that fit are marked when you pick one. Every other day fits 3 or 4.">Days a week</span></p>
@@ -847,7 +847,7 @@ function timerBody(s: Settings): TemplateResult {
 </select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
     'lt-autoAdj',
     'Adjust the next sets from the last one',
-    "After a set clearly easier or harder than planned, the rest of that exercise's sets move up or down, unless you typed their weight. A line says why; Keep puts it back. Up: 2+ reps in reserve over your target, or 2+ past the top of the range. Down: 2+ under the range. A rep or two lost per set is normal."
+    `After a set clearly easier or harder than planned, the rest of that exercise's sets move up or down, unless you typed their weight. A line says why; Keep puts it back. Up: ${rirOff() ? '' : '2+ reps in reserve over your target, or '}2+ past the top of the range. Down: 2+ under the range. A rep or two lost per set is normal.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
     'Keep the screen on during a session',
@@ -926,6 +926,10 @@ function helpBody(): TemplateResult {
 /** More: demo data, the version with the error log and, on an account that has rows, how their check stands, the licenses in the installed app, and Erase everything. */
 function moreBody(hasDemo: boolean): TemplateResult {
   const rows = rowsDiag();
+  // The errors said here are faults: a request the network did not carry is said by the save state and tried again,
+  // and its line stays in the log, for Copy diagnostics and a problem report.
+  // Read by the app's own words: what a server said beside them (" (server: ...)", storage.ts log) is not the network.
+  const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
   return html`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo data</b> ${tipButton(
@@ -940,8 +944,8 @@ function moreBody(hasDemo: boolean): TemplateResult {
 </div>
 <div>
 <p class="small u-m0-0-6"><b>Version</b> ${VERSION_LINE}${
-    logBuf.length
-      ? html` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${logBuf.length} logged error${logBuf.length === 1 ? '' : 's'}</span>`
+    faults.length
+      ? html` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${faults.length} logged error${faults.length === 1 ? '' : 's'}</span>`
       : nothing
   }</p>
 ${
@@ -958,8 +962,8 @@ ${
 }`
     : nothing
 }${
-    logBuf.length
-      ? html`<ul class="clist">${logBuf
+    faults.length
+      ? html`<ul class="clist">${faults
           .slice(-LOG_SHOWN)
           .reverse()
           .map(
@@ -971,7 +975,7 @@ ${
       : nothing
   }${
     logBuf.length || rows
-      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${logBuf.length ? html`<button class="btn sm" data-act="diagClear">Clear log</button>` : nothing}</div>
+      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear log</button>` : nothing}</div>
 `
       : nothing
   }${
