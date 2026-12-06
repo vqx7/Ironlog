@@ -202,7 +202,7 @@ function strongCsv(weeks, name) {
     ok(a.name === 'From your log' && a.days.join() === 'Day A,Day B' && !a.modal, 'generic workout names: the days are found from the lifts in them (Day A, Day B)', a);
     ok(a.items.some(l => l.includes('bench') && !l.includes('deadlift')) && a.items.some(l => l.includes('deadlift') && !l.includes('bench')), 'each day has its own lifts', a.items);
     ok(a.linked === a.n, 'every session joins its day by its lifts', { linked: a.linked, n: a.n });
-    ok(a.over.length === 0, 'targets set by Log a workout now are fitted again to the routine from the import', a.over);
+    ok(a.over.length === 0, 'targets set by Log a Workout Now are fitted again to the routine from the import', a.over);
     await P.browser.close();
   }
   // ---- 5c. Nothing repeats (three different sessions, no names): the picker opens and says why.
@@ -246,7 +246,7 @@ function strongCsv(weeks, name) {
       d.chk = { sleep: 1, energy: 1 }; L.render(); L.ACT.makeLight();
       return { light0: !!b.light, dLight: !!d.light, sets0: b.sets.filter(x => !x.warm && x.done).length, n0, others: d.ex.slice(1).map(x => !!x.light), name: d.dayName, card: (document.getElementById('readyCard') || {}).innerText || '', cal: L.calDueIdx(d) };
     });
-    ok(!ml.light0 && !ml.dLight && ml.sets0 === ml.n0 && ml.others.every(Boolean), 'Make it lighter changes only the exercises not started; the session is not marked lighter', ml);
+    ok(!ml.light0 && !ml.dLight && ml.sets0 === ml.n0 && ml.others.every(Boolean), 'Make It Lighter changes only the exercises not started; the session is not marked lighter', ml);
     ok(/Made lighter/.test(ml.card) && !/\(lighter\)/.test(ml.name), 'the check-in says it was made lighter instead of offering it again', ml.card);
     ok(ml.cal === -1, 'no "take one set to failure" after two low check-in answers', ml.cal);
     const exId = await ev(() => window.__ironlog.state.draft.ex[0].exId);
@@ -360,7 +360,7 @@ function strongCsv(weeks, name) {
       const chest = [...sec.querySelectorAll('table.t tr')].find(tr => /Chest/.test(tr.innerText)); return { chips: [...sec.querySelectorAll('[data-act="regionWk"]')].map(b => b.innerText), on: on ? on.innerText : null, text: (sec.innerText + ' ' + [...sec.querySelectorAll('.tipi')].map(i => i.getAttribute('data-tip')).join(' ')).replace(/\s+/g, ' '), chest: chest ? +chest.children[1].innerText : null, coach: L.coach().text }; }); // the weeks it uses in full are in the line's i since r69
     await seed(6);
     const a4 = await read();
-    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the last/.test(a4.text) && /your 4-week average/.test(a4.text), 'By region averages the last 2, 4, or 8 full weeks, and opens on 4', a4);
+    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /your 4-week average/.test(a4.text), 'By region averages the last 2, 4, or 8 full weeks, and opens on 4', a4);
     await P.page.click('[data-act="regionWk"][data-v="2"]'); await wait(150);
     const a2 = await read();
     ok(a2.on === '2 wk' && /your 2-week average/.test(a2.text) && a2.chest > a4.chest, '2 weeks averages the last two full weeks (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest });

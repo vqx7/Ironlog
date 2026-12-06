@@ -117,7 +117,7 @@ import { pageBy, pageEl, pageMost, pageTo, pageY } from './frame';
    the working set above it (typed, or taken when that set was ticked), else
    the app's suggestion. Ticking the set, auto-mark and quick entry take the
    grey load; typing replaces it and is never overwritten. Settings > Logging
-   > "Fill in suggested loads" (settings.loadFill 'fill') puts them in the
+   > "Fill In Suggested Loads" (settings.loadFill 'fill') puts them in the
    rows as before. Warm-up and drop rows get their loads when added. */
 /** Whether suggested loads are filled into the rows (a setting), rather than shown in grey. */
 export const fillLoads = (): boolean => state.settings.loadFill === 'fill';
@@ -813,7 +813,7 @@ export function adjSync(b: DraftBlock | null | undefined): void {
   b.adj.at = i;
 }
 
-/* With "Fill in suggested loads" on, the rows hold the app's numbers rather
+/* With "Fill In Suggested Loads" on, the rows hold the app's numbers rather
    than grey ones: those still on the old load (not done, not typed) take the
    new one, and go back when the adjustment is undone, Kept, or replaced. */
 export function adjRows(b: DraftBlock, prev: NextSetsAdj | null, next: NextSetsAdj | null): void {
@@ -967,7 +967,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
       lz
         ? `0 ${ex.timed ? 'seconds' : 'reps'} at a weight well under today's working weight. Log it as missed, or go back and fix it.`
         : `${far || `${s.r} ${ex.timed ? 'seconds' : 'reps'} is far past your ${rangeWords(b.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
-      lz ? 'Log it as missed' : 'Log it',
+      lz ? 'Log It as Missed' : 'Log It',
       () => {
         W.oddOk = okKey;
         setDone(bi, si, true, again);
@@ -976,7 +976,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
       },
       false,
       {
-        label: 'Fix it',
+        label: 'Fix It',
         only: true,
         fn: () => {
           if (again) ui.refix = { b: blkRef(bi), s: si };

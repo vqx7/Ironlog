@@ -233,12 +233,12 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       ...base,
       w: lw,
       lastR: Array<number>(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${opts.deload ? 'deload' : 'Lighter day'}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
+      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${opts.deload ? 'Deload' : 'Lighter Day'}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
     };
   }
   if (!base.last || base.w == null) return base;
   // Never above last time's working load either: after 25 lb x 12 the normal day may ask 30, and a deload at 25 is not lighter.
-  const word = opts.deload ? 'Deload' : opts.light ? 'Lighter day' : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
+  const word = opts.deload ? 'Deload' : opts.light ? 'Lighter Day' : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
   const step = incOfIn(M, ex, plan);
   const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
   const bl = bwRefLoadIn(M, ex);
@@ -727,8 +727,8 @@ function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: stri
     ? `Back after ${awayWords(away)}`
     : newMachine
       ? onMachines(ex)
-        ? 'New machine'
-        : 'New machine or gym'
+        ? 'New Machine'
+        : 'New Machine or Gym'
       : 'First time';
   const was = away ? { away } : {};
   if (kin)
@@ -1333,7 +1333,7 @@ function suggestTimedIn(
       prev: L0.prev,
       prevOff: L0.prevOff,
       w: at,
-      text: `${lastS} ${opts.deload ? 'Deload' : 'Lighter day'}: same load, hold about two thirds as long, and stop well before shaking.`,
+      text: `${lastS} ${opts.deload ? 'Deload' : 'Lighter Day'}: same load, hold about two thirds as long, and stop well before shaking.`,
       lastR,
       basis,
       last: lastS,

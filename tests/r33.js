@@ -48,14 +48,17 @@ async function engineRun(page, cases, gym) {
     const B = await open('baselines/r32-1.html', { browser, clock: '2026-10-09T12:00:00' });
     /* Since r54 (V's one rule) a second session short of its usual, with fewer sets than it or a reading clearly under it
        (a bad day), sets no target: the target repeats from the first, and its Last line names it, "fewer sets" or "below
-       usual". Such a case is held to r32.1 on the first session alone: the load, the target, and the words after the Last
-       line word for word, its Last line naming the second session. Which cases are short, and how, is read from this
+       usual". Such a case is held to r32.1 on the first session alone: the load, the target, and the numbers after the Last
+       line, its Last line naming the second session. Which cases are short, and how, is read from this
        build's own analytics, so the rule is not written a second time here. */
     const shortIdx = await A.page.evaluate(cases => cases.map(c => { const L = window.__ironlog; L.state.sessions = c.hist; L.invalidate(); const x = (L.IDX().byEx[c.ex] || []).slice(-1)[0]; return x ? x.short || null : null; }), CASES);
     const firstOnly = CASES.map(c => ({ ...c, hist: c.hist.slice(0, 1) }));
     const a = await engineRun(A.page, CASES), b = await engineRun(B.page, CASES), b1 = await engineRun(B.page, firstOnly);
-    // r34.2 says "over 3 sets" where r32.1 said "over your first 3 sets" with 3 planned (only a 4th set makes it "your first"); every case plans 3, so the two read alike.
-    const same = x => JSON.stringify(x).replace(/over your first (\d+) (sets|holds)/g, 'over $1 $2');
+    /* Every number each line says, in order, as r32.1 says it: the loads, reps and ranges a lifter acts on. Its words are
+       held to the rules of the build under test (the engine's suites, tests/wording.js), not to r32.1's, so a change of
+       wording needs no exclusion here (CL-3): "over your first 3 sets" became "over 3 sets" in r34.2, a lead naming a day
+       took the title style in 2.82. */
+    const same = x => JSON.stringify(JSON.stringify(x).match(/\d+(?:\.\d+)?/g));
     // The words after the Last line: it ends at its first full stop and space (a load such as 32.5 has a stop and no space).
     const tail = t => String(t || '').replace(/^Last \([^)]*\): .*?\. /, '');
     const diff = [], shortSeen = [];
@@ -67,18 +70,18 @@ async function engineRun(page, cases, gym) {
         const okShort = x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < 1e-9 && same(x[4]) === same(y[4]) && same(tail(x[3])) === same(tail(y[3])) && (x[3] || '').startsWith(`Last (Sep 25, ${word}): `);
         if (!okShort) diff.push([x, y, 'short']);
       } else {
-        /* The load to a billionth of a kilogram, as the short branch above reads it, and every word exactly: since 2.30
+        /* The load to a billionth of a kilogram, as the short branch above reads it, and every number the lines say: since 2.30
            a dumbbell's rack weight is worked out directly (55 lb is 24.94758035 kg), where r32.1 added steps and kept
            the last digits of the sum (24.947580350000003), the same 55 lb on screen (RC-1). */
         const y = b[i];
         if (!(x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < 1e-9 && same(x.slice(3)) === same(y.slice(3)))) diff.push([x, y]);
       }
     });
-    ok(a.length === CASES.length * 3 && !diff.length && shortSeen.length > 0, `with no gym set, all ${a.length} suggestions (normal, lighter day, deload) match r32.1 word for word (but for "your first", r34.2), and the ${shortSeen.length} with a second session short of its usual match it on the first session alone, as V's one rule asks (r54)`, diff.slice(0, 3));
+    ok(a.length === CASES.length * 3 && !diff.length && shortSeen.length > 0, `with no gym set, all ${a.length} suggestions (normal, lighter day, deload) match r32.1 number for number, and the ${shortSeen.length} with a second session short of its usual match it on the first session alone, as V's one rule asks (r54)`, diff.slice(0, 3));
     // An older build keeps Your gym when it loads and saves a log (its settings spread unknown keys).
     const gym = { u: 'lb', db: { lo: 5, hi: 100, st: 5, fine: 2.5, fineTo: 25 }, kb: [18, 26, 35], plates: [45, 25, 10, 5], stack: 10 };
     const kept = await B.page.evaluate(g => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.settings.gym = g; s.settings.rirScale = 'rpe'; const n = L.normalize(s); return { gym: n.settings.gym, sc: n.settings.rirScale }; }, gym);
-    ok(JSON.stringify(kept.gym) === JSON.stringify(gym) && kept.sc === 'rpe', 'r32.1 keeps Your gym and the effort setting through its own load and save, so phones on either build agree', kept);
+    ok(JSON.stringify(kept.gym) === JSON.stringify(gym) && kept.sc === 'rpe', 'r32.1 keeps Your Gym and the effort setting through its own load and save, so phones on either build agree', kept);
     await A.ctx.close().catch(() => {}); await B.ctx.close().catch(() => {});
   }
 
@@ -104,7 +107,7 @@ async function engineRun(page, cases, gym) {
     // that design, 76 px tall with a 28 px time and nothing around the time, which a stray .tv style would still
     // change; At a glance is still held to r32.1.
     const card = { timer: 76, value: [28, '28px', 'rgba(0, 0, 0, 0)', '0px'] };
-    ok(now.value && now.tile && now.timer === card.timer && JSON.stringify(now.value) === JSON.stringify(card.value) && JSON.stringify(now.tile) === JSON.stringify(was.tile), 'the At a glance numbers are the same size and look as in r32.1, and the rest timer is the card r71 draws (76 px, its time 28 px)', { now, was, card });
+    ok(now.value && now.tile && now.timer === card.timer && JSON.stringify(now.value) === JSON.stringify(card.value) && JSON.stringify(now.tile) === JSON.stringify(was.tile), 'the At a Glance numbers are the same size and look as in r32.1, and the rest timer is the card r71 draws (76 px, its time 28 px)', { now, was, card });
   }
 
   // ---------- Part 1b: Your gym in the numbers ----------
@@ -157,14 +160,14 @@ async function engineRun(page, cases, gym) {
       return o;
     }, rack);
     ok(R.list.length === 24 && R.list[0] === 5 && R.list[8] === 25 && R.list[9] === 30 && R.list[23] === 100, 'a rack from 5 to 100 by 5, with 2.5 steps to 25, is the 24 dumbbells it says', R.list);
-    ok(R.up[0] === 22.5 && /add 2\.5 lb/.test(R.up[1]), 'after 20 lb at the top of the range, the next dumbbell is 22.5, not 25', R.up);
+    ok(R.up[0] === 22.5 && /add 2\.5\slb/.test(R.up[1]), 'after 20 lb at the top of the range, the next dumbbell is 22.5, not 25', R.up);
     ok(R.deload === 17.5 && R.light === 17.5, 'a deload or lighter day from 20 lb is 17.5 (90% is 18, the dumbbell under it), not 15', [R.deload, R.light]);
-    ok(R.press[0] === 65 && /add 5 lb/.test(R.press[1]), 'above 25 the rack steps by 5: 60 lb at the top of the range goes to 65', R.press);
+    ok(R.press[0] === 65 && /add 5\slb/.test(R.press[1]), 'above 25 the rack steps by 5: 60 lb at the top of the range goes to 65', R.press);
     ok(R.capUp[0] === 55 && /heaviest available/.test(R.capUp[1]), 'the top of the rack is the heaviest available: 50 to 55, said so', R.capUp);
     ok(R.capAt[0] === 55 && R.capAt[2] === true && /heaviest load available/.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
     ok(R.own === 15, 'a step set on the exercise wins over the rack (5 lb steps: the deload from 20 is 15)', R.own);
     ok(R.planStep === 18, 'a step set in the plan wins over the rack too (1 lb steps: 18)', R.planStep);
-    ok(R.bench[0] === 145 && /add 10 lb/.test(R.bench[1]), 'with no 2.5 lb plates on hand a bar steps by 10: 135 to 145', R.bench);
+    ok(R.bench[0] === 145 && /add 10\slb/.test(R.bench[1]), 'with no 2.5 lb plates on hand a bar steps by 10: 135 to 145', R.bench);
     // The plates line it checked here is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn); the step above holds the plates on hand.
     ok(R.stack === 110, 'a 10 lb stack step: 100 to 110', R.stack);
     ok(R.kbRack.join() === '18,26,35,44,53' && R.kbDown === 26, 'kettlebells are the bells listed: a deload from 35 is 26', [R.kbRack, R.kbDown]);
@@ -204,16 +207,16 @@ async function engineRun(page, cases, gym) {
     // Settings > Your gym, as typed.
     await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; delete L.state.settings.gym; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }); });
     const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; })); };
-    ok(await ev(() => /usual steps/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent) && !!document.querySelector('[data-bind="barKg"]')), 'Your gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
+    ok(await ev(() => /usual steps/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent) && !!document.querySelector('[data-bind="barKg"]')), 'Your Gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
     const help = await ev(() => { const b = document.querySelector('[data-sk="settings:gym"] .sec-b [data-act="help"]'); if (!b) return null; b.click(); const h = document.getElementById('help-gym'); return h && !h.hidden ? h.textContent : null; });
-    ok(help && /What your gym has/.test(help), 'Your gym has its How this works line', help);
+    ok(help && /What your gym has/.test(help), 'Your Gym has its How this works line', help);
     await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }));
     await typeIn('[data-gym="db.lo"]', '5');
     const half = await ev(() => ({ g: window.__ironlog.state.settings.gym || null, lo: document.querySelector('[data-gym="db.lo"]').value, msg: document.getElementById('gymDbList').textContent }));
     ok(half.g === null && half.lo === '5' && /Add From, To, and Step/.test(half.msg), 'a half-filled rack is kept on screen, not saved, and says what is missing', half);
     await typeIn('[data-gym="db.hi"]', '100'); await typeIn('[data-gym="db.st"]', '5');
     let g = await ev(() => ({ g: window.__ironlog.state.settings.gym, msg: document.getElementById('gymDbList').textContent, sub: document.querySelector('[data-sk="settings:gym"] .sec-s').textContent }));
-    ok(JSON.stringify(g.g) === JSON.stringify({ u: 'lb', db: { lo: 5, hi: 100, st: 5 } }) && /20 pairs: 5, 10, 15, 20, 25 … 95, 100 lb/.test(g.msg) && /dumbbells 5 to 100 lb/.test(g.sub), 'From, To, and Step make the rack, listed under it and in the section line', g);
+    ok(JSON.stringify(g.g) === JSON.stringify({ u: 'lb', db: { lo: 5, hi: 100, st: 5 } }) && /20 pairs: 5, 10, 15, 20, 25 … 95, 100\slb/.test(g.msg) && /dumbbells 5 to 100\slb/.test(g.sub), 'From, To, and Step make the rack, listed under it and in the section line', g);
     await typeIn('[data-gym="db.fine"]', '2,5'); await typeIn('[data-gym="db.fineTo"]', '25');
     g = await ev(() => ({ g: window.__ironlog.state.settings.gym, msg: document.getElementById('gymDbList').textContent }));
     ok(g.g.db.fine === 2.5 && g.g.db.fineTo === 25 && /24 pairs/.test(g.msg), 'smaller steps at the light end (a comma decimal too) add the 2.5s up to 25', g);
@@ -251,7 +254,7 @@ async function engineRun(page, cases, gym) {
     if (hasOpen) {
       const t = await ev(() => document.getElementById('modal').innerText);
       await ev(() => window.__ironlog.ACT.incSave()); await wait(50);
-      ok(/Following the dumbbells in Settings > Your gym/.test(t) && await ev(() => window.__ironlog.EX('dbLateral').inc == null), 'the load step sheet says the lift follows Your gym, and saving it unchanged keeps it so', t);
+      ok(/Following the dumbbells in Settings, Your Gym/.test(t) && await ev(() => window.__ironlog.EX('dbLateral').inc == null), 'the load step sheet says the lift follows Your Gym, and saving it unchanged keeps it so', t);
     }
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(x => { x.open = true; }); });
     await ev(() => document.querySelector('[data-act="gymClear"]').click()); await wait(80);
@@ -259,7 +262,7 @@ async function engineRun(page, cases, gym) {
     await ev(() => window.__ironlog.ACT.undo()); await wait(300);
     ok(await ev(() => !!window.__ironlog.state.settings.gym && window.__ironlog.state.settings.gym.db.hi === 50), 'and Undo brings the gym back');
     const wide = await ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth + 1);
-    ok(wide && !P.errors.length, 'Your gym fits the screen, with no page errors', P.errors);
+    ok(wide && !P.errors.length, 'Your Gym fits the screen, with no page errors', P.errors);
     await P.ctx.close().catch(() => {});
   }
 
@@ -268,7 +271,8 @@ async function engineRun(page, cases, gym) {
     const P = await open(FILE, { browser, clock: '2026-10-09T12:00:00', w: 320 });
     const ev = (f, a) => P.page.evaluate(f, a);
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions = []; L.saveNow(); L.ACT.startFree(); L.ACT.mClose(); const d = L.state.draft; d.ex.push({ exId: 'bench', plan: { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 90, inc: 5 * 0.45359237 }, sets: [0, 1, 2].map(() => ({ w: 60, r: null, rir: null, warm: false, drop: false, done: false })), note: '', sw: null }); L.saveNow(); L.render(); });
-    const strip = async () => { await ev(() => document.querySelector('.rirb[data-b="0"][data-s="0"]').click()); await wait(60); return ev(() => { const s = document.querySelector('.rirstrip'); return s ? { label: s.querySelector('.rs-l').textContent, rows: s.querySelectorAll('.rs-g').length, vals: [...s.querySelectorAll('[data-act="rirPick"]:not(.rs-x)')].map(b => b.textContent + '=' + b.dataset.v), h: Math.min(...[...s.querySelectorAll('[data-act="rirPick"]')].map(b => b.getBoundingClientRect().height)), fit: s.getBoundingClientRect().right <= window.innerWidth } : null; }); };
+    // Read once the strip's opening animation has ended, as r34b reads it: its heights are the layout's, not a frame's.
+    const strip = async () => { await ev(() => document.querySelector('.rirb[data-b="0"][data-s="0"]').click()); await wait(60); await ev(() => { const s = document.querySelector('.rirstrip'); return s && Promise.all(s.getAnimations().map(a => a.finished.catch(() => null))); }); return ev(() => { const s = document.querySelector('.rirstrip'); return s ? { label: s.querySelector('.rs-l').textContent, rows: s.querySelectorAll('.rs-g').length, vals: [...s.querySelectorAll('[data-act="rirPick"]:not(.rs-x)')].map(b => b.textContent + '=' + b.dataset.v), h: Math.min(...[...s.querySelectorAll('[data-act="rirPick"]')].map(b => b.getBoundingClientRect().height)), fit: s.getBoundingClientRect().right <= window.innerWidth } : null; }); };
     let s0 = await strip();
     ok(s0 && s0.label === 'RIR' && s0.rows === 0 && s0.vals.slice(0, 6).join() === '0=0,1=1,2=2,3=3,4=4,5=5' && await ev(() => window.__ironlog.state.settings.rirScale === undefined), 'by default effort is whole RIR, 0 to 5 in one row, and nothing new is saved', s0);
     await ev(() => document.querySelector('.rirb[data-b="0"][data-s="0"]').click());
@@ -298,7 +302,7 @@ async function engineRun(page, cases, gym) {
     ok(await ev(() => window.__ironlog.normalize({ settings: { rirScale: 'tenths' } }).settings.rirScale === undefined && window.__ironlog.normalize({ settings: { rirScale: 'half' } }).settings.rirScale === 'half'), 'an unknown scale is dropped on load; half and RPE are kept');
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:rir'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await P.page.selectOption('[data-bind="rirScale"]', 'rpe'); await wait(80);
-    ok(await ev(() => window.__ironlog.state.settings.rirScale === 'rpe' && /Open the RPE picker/.test(document.getElementById('view').innerText)), 'Settings > Effort sets RPE, and the picker setting says RPE');
+    ok(await ev(() => window.__ironlog.state.settings.rirScale === 'rpe' && /Open the RPE Picker/.test(document.getElementById('view').innerText)), 'Settings > Effort sets RPE, and the picker setting says RPE');
     await P.page.selectOption('[data-bind="rirScale"]', 'whole'); await wait(80);
     ok(await ev(() => window.__ironlog.state.settings.rirScale === undefined), 'choosing whole RIR removes the setting again');
     ok(!P.errors.length, 'effort settings: no page errors', P.errors);
@@ -387,7 +391,7 @@ async function engineRun(page, cases, gym) {
     ok(R.legPress === 305 && R.landmine === 72.5, 'with no 35s on hand a leg press steps by two 2.5s (300 to 305), a landmine by one (70 to 72.5)', [R.legPress, R.landmine]);
     ok(R.rackTop.capped === true && R.rackTop.stalled === false && R.noRack.capped === false, 'six weeks at the top of the rack read capped, not stalled; with no rack set it is as before', R);
     ok(R.planCap === false && R.rackTop.capped === true, 'a lift whose plan sets its own step is not on the rack, so the rack top does not cap it', R.planCap);
-    ok(R.above[0] === 115 && /add 5 lb/.test(R.above[1]) && !/heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
+    ok(R.above[0] === 115 && /add 5\slb/.test(R.above[1]) && !/heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
     ok(R.rpe.at.join() === '2' && R.rpe.tail.join() === '2,2' && R.rpe.tailWhole.join() === '2,2' && R.rpe.rirMode.join() === '2' && R.rpe.half.join() === '1.5', 'typed sets in RPE mode: @8 is RPE 8 (RIR 2), "rpe 8" at the end works in either mode, @8.5 is RIR 1.5', R.rpe);
     ok(R.big[0] === null && R.big[1] === 'null', 'a rack of more than 300 weights is refused, not cut short', R.big);
     ok(/top 25 by sets logged, overall, for men, or for women/.test(R.tip), 'the Most common tip says what the list is', R.tip);
@@ -417,7 +421,7 @@ async function engineRun(page, cases, gym) {
     const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; })); };
     await typeIn('[data-gym="db.lo"]', '5'); await typeIn('[data-gym="db.hi"]', '100'); await typeIn('[data-gym="db.st"]', '5');
     let gu = await ev(() => ({ g: window.__ironlog.state.settings.gym, note: document.getElementById('view').innerText.includes('Suggestions show in kg, on the lb weights below'), pressed: document.querySelector('[data-act="gymUnit"][data-v="lb"]').getAttribute('aria-pressed') }));
-    ok(gu.g && gu.g.u === 'lb' && gu.g.db.hi === 100 && gu.note && gu.pressed === 'true', 'with the app in kg, Your gym can be set in lb, as the dumbbells are labelled, and says so', gu);
+    ok(gu.g && gu.g.u === 'lb' && gu.g.db.hi === 100 && gu.note && gu.pressed === 'true', 'with the app in kg, Your Gym can be set in lb, as the dumbbells are labelled, and says so', gu);
     await ev(() => document.querySelector('[data-act="gymUnit"][data-v="kg"]').click()); await wait(80);
     const ask = await ev(() => document.getElementById('modal').innerText);
     await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await wait(120);
@@ -495,7 +499,7 @@ async function engineRun(page, cases, gym) {
     ok(!W.errors.length, 'first page: no page errors', W.errors);
     // In kg, the pictures are in kg.
     await W.ev(() => { const L = window.__ironlog; L.state.settings.unit = 'kg'; L.render(); });
-    ok(/est\. 1RM 102 to 110 kg/.test(await W.ev(() => document.querySelectorAll('.ob-slide')[4].innerText)), 'the pictures follow the unit');
+    ok(/est\. 1RM 102 to 110\skg/.test(await W.ev(() => document.querySelectorAll('.ob-slide')[4].innerText)), 'the pictures follow the unit');
     // It moves on by itself until touched, and not at all with reduced motion.
     // r37: every 4 seconds, so slide 2 is showing by 4.6 s (at 5.5 it was not yet).
     const A = await device({ auto: true });
@@ -531,7 +535,7 @@ async function engineRun(page, cases, gym) {
       await wait(600);
       const t0 = Date.now(); await S.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150);
       const off = await S.ev(() => ({ t: (document.getElementById('modal') || {}).innerText || '', on: !!window.__ironlog.acctUser() }));
-      ok(/Not in your account yet/.test(off.t) && !/saved in your account/i.test(off.t) && off.on && Date.now() - t0 < 2000, 'offline with a change not sent: Sign out says "Not in your account yet" at once', off);
+      ok(/Not in Your Account Yet/.test(off.t) && !/saved in your account/i.test(off.t) && off.on && Date.now() - t0 < 2000, 'offline with a change not sent: Sign Out says "Not in your account yet" at once', off);
       await S.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.sessions = L.state.sessions.filter(x => x.id !== 'so-off'); L.saveNow(); });
       await S.ctx.setOffline(false); await wait(2500);
       fake.setDeny(true);
@@ -540,7 +544,7 @@ async function engineRun(page, cases, gym) {
       await S.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
       await S.page.click('#modal [data-act="mOk"]'); await wait(2500);
       const un = await S.ev(() => ({ t: document.getElementById('modal').innerText.replace(/\s+/g, ' '), on: !!window.__ironlog.acctUser(), n: window.__ironlog.state.sessions.length }));
-      ok(/Not in your account yet/.test(un.t) && /Keep on this phone and sign out/.test(un.t) && un.on && un.n === 2, 'with changes not yet in the account, Sign out removes nothing and offers to keep them on the phone', un);
+      ok(/Not in Your Account Yet/.test(un.t) && /Keep on This Phone and Sign Out/.test(un.t) && un.on && un.n === 2, 'with changes not yet in the account, Sign Out removes nothing and offers to keep them on the phone', un);
       await S.page.click('#modal [data-act="mOk"]'); await wait(1500);
       const kept = await S.ev(() => ({ on: !!window.__ironlog.acctUser(), n: window.__ironlog.state.sessions.map(s => s.id).join(), step: (document.getElementById('obPage') || {}).dataset && document.getElementById('obPage').dataset.step }));
       ok(!kept.on && kept.n === 'so-1,so-2' && kept.step === 'acct', 'keeping them signs out with the whole log on the phone and opens the first page', kept);

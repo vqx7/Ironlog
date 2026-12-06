@@ -104,12 +104,12 @@ const imgOf = (page, sel) => page.evaluate(sel => new Promise(res => {
     await pg.click('#modal #menuPhoto'); await wait(250);
     const big = await imgOf(pg, '#modal .sheet img.pbig');
     const sheet = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; const s = document.querySelector('#modal .sheet'); return { kind: m && m.kind, title: (s && s.querySelector('h3') || {}).textContent, buttons: s ? [...s.querySelectorAll('.row .btn')].map(b => b.textContent.trim()) : [] }; });
-    ok(sheet.kind === 'photo' && sheet.title === 'Profile photo' && big && big.src === first.src && big.shown >= 300, '2. a tap on it in the menu opens it large: the same photo, 300 px wide or more', { sheet, big });
-    ok(JSON.stringify(sheet.buttons) === JSON.stringify(['Change photo', 'Remove photo', 'Close']), '2. with Change photo, Remove photo and Close', sheet.buttons);
+    ok(sheet.kind === 'photo' && sheet.title === 'Profile Photo' && big && big.src === first.src && big.shown >= 300, '2. a tap on it in the menu opens it large: the same photo, 300 px wide or more', { sheet, big });
+    ok(JSON.stringify(sheet.buttons) === JSON.stringify(['Change Photo', 'Remove Photo', 'Close']), '2. with Change Photo, Remove Photo and Close', sheet.buttons);
     // Change photo: the new one in the sheet and on the menu button.
     await pg.setInputFiles('#modal .sheet input[data-photo]', await pngFile(pg, 600, 600, '#36a')); await photoIn(pg, first.src); await wait(200);
     const now = await imgOf(pg, '#modal .sheet img.pbig'), btn = await imgOf(pg, '#saveState img.ssb-ph');
-    ok(now && btn && now.src !== first.src && now.src === btn.src && (await pg.evaluate(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'photo', '2. Change photo puts the new one in the sheet and on the menu button', { now: now && now.src.length, btn: btn && btn.src.length });
+    ok(now && btn && now.src !== first.src && now.src === btn.src && (await pg.evaluate(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'photo', '2. Change Photo puts the new one in the sheet and on the menu button', { now: now && now.src.length, btn: btn && btn.src.length });
     // Remove asks first, then takes it away.
     await pg.click('#modal .sheet [data-act="photoDel"]'); await wait(200);
     const asked = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.title : null; });
@@ -131,7 +131,7 @@ const imgOf = (page, sel) => page.evaluate(sel => new Promise(res => {
 
   if (run(3)) {
     // As shown: the button's name is marked bold in the message, its marks gone on screen.
-    const TIP = 'Your profile photo looks soft. Tap it in the menu and choose Change photo.';
+    const TIP = 'Your profile photo looks soft. Tap it in the menu and choose Change Photo.';
     /** The app opened again holding a photo kept at `edge` px as the phone's copy, as an older build left it, shown in the menu button. */
     const withPhoto = async (edge, D0) => {
       const D = D0 || await app();

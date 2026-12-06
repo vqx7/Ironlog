@@ -154,7 +154,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const lbBack = A.incOf(A.EX('bench'), { inc: 2.5 }) / LB;
     return { item: it && it.inc, step: lbStep, w: sg.w, text: sg.text, lbBack };
   }, [LB]);
-  ok(near(r4.step, 5) && near(r4.w, 65) && /add 5 kg/.test(r4.text), '4. in kg a barbell\'s default step reads 5 kg: 60 kg x 10 x 3 goes to 65 kg ("add 5 kg", never a step converted from lb)', r4);
+  ok(near(r4.step, 5) && near(r4.w, 65) && /add 5\skg/.test(r4.text), '4. in kg a barbell\'s default step reads 5 kg: 60 kg x 10 x 3 goes to 65 kg ("add 5 kg", never a step converted from lb)', r4);
   ok(near(r4.lbBack, 10), '4. and in lb it reads as 10 lb', r4.lbBack);
   const r4b = await ev(([LB]) => { const A = window.__ironlog; window.__reset('kg', [], { bench: { inc: 5 * LB } }); A.ACT.exEdit({ dataset: { ex: 'bench' } }); const v = A.ui.modal.e.incRaw; A.ACT.mClose(); return v; }, [LB]);
   ok(r4b === '2.5', '4. the exercise editor shows the step in use (2.5 kg), so saving it never stores 2.3', r4b);
@@ -280,7 +280,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   // Bench 4 (RIR 1) + RDL 3 (RIR 2) = 7; the RIR 4 lateral raises are not hard. Deload: 2 + 2 = 4. RIR off: 10.
   ok(r11.normal === 7 && r11.off === 10 && r11.sideDelts === 0, '11. sets planned at RIR 4 are not counted as planned hard sets (7, or 10 with RIR off)', r11);
   ok(r11.deload === 4 && r11.ws === 4, '11. in a deload week the target is half the sets per exercise, rounded up (4)', r11);
-  ok(r11.daySide === 0, '11. the day\'s planned sets per muscle (Plan, Pick for me) count the RIR 4 raises as the week does: none (the full review\'s L2-10)', r11);
+  ok(r11.daySide === 0, '11. the day\'s planned sets per muscle (Plan, Pick for Me) count the RIR 4 raises as the week does: none (the full review\'s L2-10)', r11);
 
   // ---- 12. Past weeks against the routine they were logged on.
   const r12 = await ev(([LB]) => {
@@ -320,7 +320,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const light = A.rankExercises({ ...d0, light: true }).map(x => [x.e.id, x.plan.sets]);
     return { full, half, light };
   }, [LB]);
-  ok(r14.full.length && r14.half.every(([id, n], i) => r14.full[i] && r14.full[i][0] === id && n === Math.max(1, Math.ceil(r14.full[i][1] / 2))) && JSON.stringify(r14.light) === JSON.stringify(r14.half), '14. Pick for me offers half the sets (rounded up) in a deload or lighter session', r14);
+  ok(r14.full.length && r14.half.every(([id, n], i) => r14.full[i] && r14.full[i][0] === id && n === Math.max(1, Math.ceil(r14.full[i][1] / 2))) && JSON.stringify(r14.light) === JSON.stringify(r14.half), '14. Pick for Me offers half the sets (rounded up) in a deload or lighter session', r14);
 
   // ---- 16. The exercise editor saved without a field touched keeps each number as it was set: a step, a heaviest load
   // and a bar set in kg, the app now in lb, are shown on lb's equipment (10 lb, 220 lb, the 45 lb bar) and kept as set.
@@ -360,7 +360,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     return { before, said: said.replace(/\s+/g, ' '), kept: kept ? { archived: !!kept.archived } : null, after, unknown };
   });
   ok(r17.before.calves === 4 && r17.before.chest === 0 && /hidden from the library/.test(r17.said) && r17.kept && r17.kept.archived && r17.after.name === 'My Calf Machine' && r17.after.calves === 4 && r17.after.chest === 0,
-    '17. a custom exercise whose only session is in Recently deleted, deleted from the library: hidden, not removed; the session restored is still My Calf Machine, its 4 sets on calves, none on chest', r17);
+    '17. a custom exercise whose only session is in Recently Deleted, deleted from the library: hidden, not removed; the session restored is still My Calf Machine, its 4 sets on calves, none on chest', r17);
   ok(r17.unknown.chest === 0 && r17.unknown.name === 'Deleted exercise', '17. a session naming a lift the log does not hold counts to no muscle, never to chest', r17.unknown);
 
   // ---- 18. A load step of 0 typed in any of its three editors (Plan, the exercise editor, a session's Load step) is the
@@ -396,7 +396,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   const fixed = d => d.length === 2 && d.every(x => x.kind === 'reps' && near(x.w, 135, 1e-6) && x.fixed);
   ok(r18.plan.field && r18.plan.inc === 0 && fixed(r18.plan.days), '18. 0 typed as day A\'s step in Plan is the lift\'s: a fixed load at 135 lb on both days (L4-9)', r18.plan);
   ok(r18.editor.inc === 0 && fixed(r18.editor.days), '18. 0 saved in the exercise editor: the same on both days (L4-9)', r18.editor);
-  ok(r18.session.inc === 0 && fixed(r18.session.days), '18. 0 saved in a session\'s Load step: taken, the same on both days (L4-9)', r18.session);
+  ok(r18.session.inc === 0 && fixed(r18.session.days), '18. 0 saved in a session\'s Load Step: taken, the same on both days (L4-9)', r18.session);
   ok(near(r18.after.inc, 5, 1e-6) && r18.after.days.every(x => x.kind !== 'reps' || !x.fixed) && r18.after.days.every(x => !x.fixed), '18. a 5 lb step typed after it: neither day is a fixed load any more', r18.after);
 
   ok(!errors.length, 'no page errors (' + errors.join(' | ') + ')');

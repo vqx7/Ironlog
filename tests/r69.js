@@ -91,15 +91,15 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(2)) await guard(async () => {
     const D = await demo('today');
     const f = await D.page.evaluate(() => { const m = document.getElementById('moreLine'); return m ? { text: m.innerText.replace(/\s+/g, ' ').trim(), chips: [...m.querySelectorAll('[data-act="secShow"]')].map(b => b.textContent.trim()), link: (m.querySelector('[data-act="goLayout"]') || {}).textContent } : null; });
-    ok(f && !/Add to this tab/.test(f.text) && f.link === 'Edit sections' && f.chips.length >= 1 && f.chips.every(c => /^\+ /.test(c)), '2. the foot: the + chips with no heading, then "Edit sections"', f);
+    ok(f && !/Add to this tab/.test(f.text) && f.link === 'Edit Sections' && f.chips.length >= 1 && f.chips.every(c => /^\+ /.test(c)), '2. the foot: the + chips with no heading, then "Edit Sections"', f);
     const k = await D.page.evaluate(() => document.querySelector('#moreLine [data-act="secShow"]').dataset.k);
     await D.page.click('#moreLine [data-act="secShow"]'); await wait(150);
     ok(!(await D.page.evaluate(k => window.__ironlog.state.settings.hidden.includes(k), k)), '2. a chip still shows its section, one tap', k);
     await D.page.click('#moreLine [data-act="goLayout"]'); await wait(150);
-    ok(await D.page.evaluate(() => window.__ironlog.ui.tab === 'settings' && !!document.querySelector('#view > [data-mkey="layout"]') && document.querySelector('#view > [data-mkey="layout"]').open), '2. Edit sections opens Settings with Layout open');
+    ok(await D.page.evaluate(() => window.__ironlog.ui.tab === 'settings' && !!document.querySelector('#view > [data-mkey="layout"]') && document.querySelector('#view > [data-mkey="layout"]').open), '2. Edit Sections opens Settings with Layout open');
     await D.page.evaluate(() => window.__ironlog.ACT.menuOpen()); await wait(100);
     const menu = await D.page.evaluate(() => document.getElementById('modal').innerText);
-    ok(/Show, hide, or reorder sections/.test(menu), '2. the menu keeps its item "Show, hide, or reorder sections"', menu);
+    ok(/Show, Hide, or Reorder Sections/.test(menu), '2. the menu keeps its item "Show, Hide, or Reorder Sections"', menu);
     ok(!D.errors.length, '2. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -148,13 +148,13 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const h = () => D.page.evaluate(() => { const b = document.querySelector('#view .sprog .band'); return { meta: document.querySelector('#view .ph .meta').innerText.trim(), of: (document.getElementById('sessOf') || {}).textContent, role: b && b.getAttribute('role'), vt: b && b.getAttribute('aria-valuetext'), now: b && b.getAttribute('aria-valuenow'), hidden: !!document.querySelector('#view .sprog[aria-hidden]'), n: window.__ironlog.state.draft.ex.reduce((a, x) => a + x.sets.filter(s => !s.warm).length, 0) }; });
     const a = await h();
     // NEW-129: a workout's clock starts at its first set ticked, so the header says when it began only from then.
-    ok(/^Not started · ~\d+ min left$/.test(a.meta) && a.of === `0 of ${a.n}`, '4. the header: "Not started · ~N min left" until a set is ticked, the bar 0 of the sets planned', a);
+    ok(/^Not started · ~\d+\smin left$/.test(a.meta) && a.of === `0 of ${a.n}`, '4. the header: "Not started · ~N min left" until a set is ticked, the bar 0 of the sets planned', a);
     ok(a.role === 'progressbar' && a.vt === `0 of ${a.n} sets done` && !a.hidden, '4. the bar says the sets done to a screen reader', a);
     await D.page.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '8'); await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200);
     const m = await D.page.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind; });
     if (m === 'confirm') { await D.page.click('#modal [data-act="mOk"]'); await wait(150); }
     const b = await h();
-    ok(/^Started 6:00 PM · ~\d+ min left$/.test(b.meta) && b.of === `1 of ${b.n}` && b.now === '1' && !/sets? done/.test(b.meta), '4. a set ticked: "Started 6:00 PM · ~N min left", the bar 1 of the sets, the line still no count', b);
+    ok(/^Started 6:00 PM · ~\d+\smin left$/.test(b.meta) && b.of === `1 of ${b.n}` && b.now === '1' && !/sets? done/.test(b.meta), '4. a set ticked: "Started 6:00 PM · ~N min left", the bar 1 of the sets, the line still no count', b);
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
     await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ACT.startFree(); L.ACT.mClose(); L.render(); }); await wait(150);
     const line = () => D.page.evaluate(() => ({ meta: document.querySelector('#view .ph .meta').innerText.trim(), count: (document.getElementById('doneCount') || {}).textContent, bar: !!document.querySelector('#view .sprog') }));
@@ -166,7 +166,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(/^0 sets done, started 6:00 PM/.test(c.meta) && c.count === '0' && !c.bar, '4. a blank session with nothing in it: no bar, the count said as before', c);
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); const R = L.activeRoutine(); const di = String(R.days.findIndex(x => !x.rest && x.items.length)); L.ACT.pastOpen({ dataset: { date: '2026-11-02' } }); L.ACT.pastGo({ dataset: { day: di } }); L.render(); }); await wait(200);
     const p = await D.page.evaluate(() => ({ kick: document.querySelector('#view .ph .kick').textContent, meta: document.querySelector('#view .ph .meta').innerText.trim(), bar: !!document.querySelector('#view .sprog') }));
-    ok(/Past workout/.test(p.kick) && /^For Mon, Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
+    ok(/Past Workout/.test(p.kick) && /^For Mon, Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
     ok(!D.errors.length, '4. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -197,7 +197,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     // Since 2.81 the Check-in button is in the Workout sheet, beside the date (V, 2026-12-02; tests/session.js L-51).
     await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
     const top = await D.page.evaluate(() => ({ fold: !!document.querySelector('#view [data-sk="logger:checkin"]'), btn: ((document.querySelector('#modal [data-op="chkOpen"]') || {}).textContent || '').trim(), date: !!document.querySelector('#modal input[data-bind="draftDate"]') }));
-    ok(!top.fold && top.btn === 'Check-in' && top.date, '6. the session opens with no check-in above the exercises, and a Check-in button beside the date in the Workout sheet', top);
+    ok(!top.fold && top.btn === 'Check-In' && top.date, '6. the session opens with no check-in above the exercises, and a Check-in button beside the date in the Workout sheet', top);
     await D.page.click('#modal [data-op="chkOpen"]'); await wait(150);
     const sh = await D.page.evaluate(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, rows: [...document.querySelectorAll('#modal .ci-row')].map(r => r.querySelector('span').textContent + ':' + r.querySelectorAll('[data-act="chk"]').length) }));
     ok(sh.kind === 'checkin' && sh.rows.length === 3, '6. its sheet asks the three questions', sh);
@@ -205,7 +205,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     await D.page.click('#modal [data-act="chk"][data-k="energy"][data-v="1"]'); await wait(120);
     const two = await D.page.evaluate(() => ({ chk: window.__ironlog.state.draft.chk, open: !!window.__ironlog.ui.modal, on: [...document.querySelectorAll('#modal [data-act="chk"][aria-pressed="true"]')].map(b => b.dataset.k + b.dataset.v).join(), light: !!document.querySelector('#view #readyCard [data-act="makeLight"]') }));
     ok(JSON.stringify(two.chk) === '{"sleep":1,"energy":1}' && two.open && two.on === 'sleep1,energy1', '6. two answers saved on the session as before, shown pressed, the sheet still open', two);
-    ok(two.light, '6. two low answers: the session offers Make it lighter at its top, as before', two);
+    ok(two.light, '6. two low answers: the session offers Make It Lighter at its top, as before', two);
     await D.page.click('#modal [data-act="chk"][data-k="joints"][data-v="3"]'); await wait(150);
     const three0 = await D.page.evaluate(() => ({ chk: window.__ironlog.state.draft.chk, open: !!window.__ironlog.ui.modal }));
     await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
@@ -217,7 +217,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(await D.page.evaluate(() => JSON.stringify(window.__ironlog.state.draft.chk) === '{"sleep":1,"energy":1}'), '6. tapping an answer again clears it, as before');
     await D.page.click('#modal [data-act="mClose"]'); await wait(100);
     await D.page.click('#view #readyCard [data-act="makeLight"]'); await wait(200);
-    ok(await D.page.evaluate(() => window.__ironlog.state.draft.ex.some(b => b.light)), '6. Make it lighter still makes the exercises not started lighter');
+    ok(await D.page.evaluate(() => window.__ironlog.state.draft.ex.some(b => b.light)), '6. Make It Lighter still makes the exercises not started lighter');
     // Finish with one set ticked: the check-in is saved with the session.
     await D.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = b.sets[0].w ?? 0; b.sets[0].r = 8; b.sets[0].done = true; L.saveNow(); L.render(); });
     await D.page.click('#view [data-act="finish"]');
@@ -259,7 +259,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const names = r && r.tip && /^Getting stronger on current sets: (.+)\. Keep the sets\.$/.exec(r.tip);
     const list = names ? names[1].replace(/, and /, ', ').split(', ') : [];
     ok(m && +m[1] === 22, '8. one line: "22 muscles rising: keep the sets."', r);
-    ok(names && m && list.length === +m[1] && ['Biceps', 'Obliques', 'Neck', 'Side delts'].every(n => list.includes(n)), '8. its i names every one of them, and says to keep the sets as they are', { tip: r && r.tip, n: list.length });
+    ok(names && m && list.length === +m[1] && ['Biceps', 'Obliques', 'Neck', 'Side Delts'].every(n => list.includes(n)), '8. its i names every one of them, and says to keep the sets as they are', { tip: r && r.tip, n: list.length });
     const w = await D.page.evaluate(() => { const L = window.__ironlog; return L.risingWords ? [L.risingWords(['Chest']), L.risingWords(['Chest', 'Lats', 'Biceps'])] : null; });
     ok(w && w[0].line === '1 muscle rising: keep the sets.' && w[0].tip === 'Getting stronger on current sets: Chest. Keep the sets.' && w[1].line === '3 muscles rising: keep the sets.' && w[1].tip === 'Getting stronger on current sets: Chest, Lats, and Biceps. Keep the sets.', '8. one muscle is said in the singular, and the names take the serial comma', w);
     ok(!D.errors.length, '8. no page errors', D.errors);
@@ -317,7 +317,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(12)) await guard(async () => {
     const D = await demo('settings');
     await openAll(D.page);
-    const r = await D.page.evaluate(() => { const sel = document.querySelector('#view [data-bind="rirMode"]'); const sec = sel.closest('.sec-b'); return /RIR, reps in reserve: reps you could still have done\. RIR 3 or less is a hard set\./.test(sec.innerText); });
+    const r = await D.page.evaluate(() => { const sel = document.querySelector('#view [data-bind="rirMode"]'); const sec = sel.closest('.sec-b'); return /Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(sec.innerText); });
     ok(r, '12. (a guard) the line saying what RIR is stays above the setting (V, r27)', r);
     await D.page.selectOption('#view [data-bind="rirMode"]', 'off'); await wait(150);
     ok(await D.page.evaluate(() => window.__ironlog.state.settings.rirMode === 'off'), '12. the setting still sets RIR off');

@@ -72,7 +72,7 @@ const WK = 'L.weekStart(L.today())';
 const SCREENS = [
   // The first pages (a new install).
   ['today', 'the first page, with an account service', '', null, null, AUTH],
-  ['today', 'Set up, after Continue without an account', '', 'L.ACT.obAcctLater();L.render();', null, AUTH],
+  ['today', 'Set up, after Continue Without an Account', '', 'L.ACT.obAcctLater();L.render();', null, AUTH],
   ['today', 'Set up, the source build (no account service)', ''],
   ['today', 'Set up in kg, a name typed', "L.state.settings.unit='kg';L.state.settings.userName='Vee';L.saveNow();"],
   ['today', 'Set up, the preview', '', null, 'preview'],
@@ -164,8 +164,8 @@ const SCREENS = [
   }, [name, sel, undo, prep || '', typed || null]);
   if (run(2)) {
   const cases = [
-    ['Deload week', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;'],
-    ['Deload week off', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;L.state.deloadWeek=L.weekStart(L.today());'],
+    ['Deload Week', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;'],
+    ['Deload Week off', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;L.state.deloadWeek=L.weekStart(L.today());'],
     ['Log (a weigh-in)', '#view [data-act="addBW"]:not([data-in])', 0, null, { '#bwVal': '182.4' }],
     ['Save (the weigh-in due)', '#view [data-act="addBW"][data-in="bwDueVal"]', 0, "L.state.settings.bwEvery=7;L.state.bodyweights=L.state.bodyweights.filter(b=>b.date<'2026-10-10');", { '#bwDueVal': '183' }],
     ['delete a weigh-in', '#view [data-act="delBW"]', 1],
@@ -173,9 +173,9 @@ const SCREENS = [
     ['delete measurements', '#view [data-act="delMeas"]', 1],
     ['Cleared (an injury)', '#view [data-act="injClear"]', 1, "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];"],
     // Before Build my own routine, whose routine has no exercises for demo data to be made from.
-    ['Clear demo and set up', '#view [data-act="demoStart"]', 0, FIRST + 'L.makeDemo();'],
+    ['Clear Demo and Set Up', '#view [data-act="demoStart"]', 0, FIRST + 'L.makeDemo();'],
     ['Units on Set up', '#obPage [data-act="obUnit"][data-v="kg"]', 0, FIRST],
-    ['Build my own routine', '#obPage [data-act="obOwn"]', 0, FIRST]
+    ['Build My Own Routine', '#obPage [data-act="obOwn"]', 0, FIRST]
   ];
   for (const c of cases) {
     const r = await probe(...c);
@@ -317,7 +317,7 @@ const SCREENS = [
       const m = document.getElementById('modal');
       return { kind: L.ui.modal && L.ui.modal.kind, shown: !m.hidden, head: (m.querySelector('h3') || {}).textContent || '', save: !!m.querySelector('[data-act="calSave"]') };
     });
-    ok(r.kind === 'cal' && r.shown && /^Calibration set: /.test(r.head) && r.save, '5. Calibration set (RIR check) in an exercise\'s menu opens the calibration sheet, with its Save', r);
+    ok(r.kind === 'cal' && r.shown && /^Calibration Set: /.test(r.head) && r.save, '5. Calibration Set (RIR check) in an exercise\'s menu opens the calibration sheet, with its Save', r);
     ok(!Q.errors.length, '5. no page errors', Q.errors);
     await Q.page.context().close();
   }
@@ -391,7 +391,7 @@ const SCREENS = [
         return { eye: (document.querySelector('#view .hero .eyebrow') || {}).textContent || '', h2: (document.querySelector('#view .hero h2') || {}).textContent || '', want: L.activeRoutine().days[di].name, at: L.ui.todayAt || null };
       }, a.di);
       ok(!a.none && a.eye.includes('Mar'), '8. a planned day in March tapped on the calendar says its date', a);
-      ok(!r.none && !r.noPick && !r.noPreview && r.h2 === r.want && !r.eye.includes('Mar') && r.at === null, '8. then Change, Pick for me, Preview of the same day: the card shows that day for this week, the March date gone', r);
+      ok(!r.none && !r.noPick && !r.noPreview && r.h2 === r.want && !r.eye.includes('Mar') && r.at === null, '8. then Change, Pick for Me, Preview of the same day: the card shows that day for this week, the March date gone', r);
     }
     if (run(9)) {
       const far = await openDay('2027-10', false), near = await openDay('2026-11', false);

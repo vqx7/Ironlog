@@ -79,14 +79,14 @@ export function viewHistory(): TemplateResult {
     noLog()
       ? 'Nothing logged yet'
       : `${ss.length} session${ss.length === 1 ? '' : 's'}${ss.length && real !== ss.length ? ` (${ss.length - real} demo)` : ''}`,
-    html`<button class="btn sm" data-act="calOpen">Calendar</button><button class="btn sm" data-act="pastOpen">Log a past workout</button>`
+    html`<button class="btn sm" data-act="calOpen">Calendar</button><button class="btn sm" data-act="pastOpen">Log a Past Workout</button>`
   );
   const keyed: [string, TemplateResult][] = [];
   const cs = [...state.cardio].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   if (cs.length) keyed.push(['cardio', cardioSec(cs)]);
   const tr = trashShown();
   if (tr.length) keyed.push(['trash', trashSec()]);
-  const impLine = html`<p class="small u-m14-0-0"><button class="linkbtn u-minh44" data-act="impOpen" data-tip=${IMPORT_TIP}>Import workouts</button></p>
+  const impLine = html`<p class="small u-m14-0-0"><button class="linkbtn u-minh44" data-act="impOpen" data-tip=${IMPORT_TIP}>Import Workouts</button></p>
 `;
   const sections = (list: readonly (readonly [string, TemplateResult])[]): TemplateResult =>
     html`${repeat(
@@ -108,7 +108,7 @@ function cardioSec(cs: readonly CardioEntry[]): TemplateResult {
   return section({
     sk: 'history:cardio',
     key: 'cardio',
-    title: 'Cardio and mobility',
+    title: 'Cardio and Mobility',
     sub: `${cs.length} entr${cs.length === 1 ? 'y' : 'ies'}`,
     body: html`<ul class="clist">${cs.slice(0, CARDIO_SHOWN).map(
       c =>
@@ -140,14 +140,14 @@ function trashSec(): TemplateResult {
   return section({
     sk: 'history:trash',
     key: 'trash',
-    title: 'Recently deleted',
+    title: 'Recently Deleted',
     sub: html`<span class="hastip" data-tip=${`The ${TRASH_MAX} most recent deletions, each kept ${TRASH_DAYS} days`}>${tr.length}</span>`,
     body: html`<ul class="clist">${tr.map(x => {
       const nm = trashName(x);
       return html`<li><span>${nm} <span class="small muted">${x.clash ? 'edited on two devices' : `deleted ${fmtDate(x.date)}`}</span></span><span class="row u-g6_fnone"><button class="btn sm" data-act="restore" data-id=${x.id} data-k=${x.kind}>Restore</button><button class="ib sm" data-act="trashDel" data-id=${x.id} data-k=${x.kind} aria-label=${`Delete ${nm} for good`}>✕</button></span></li>
 `;
     })}</ul>
-<p class="small u-m10-0-0"><button class="linkbtn u-minh44" data-act="trashEmpty">Delete all for good</button></p>
+<p class="small u-m10-0-0"><button class="linkbtn u-minh44" data-act="trashEmpty">Delete All for Good</button></p>
 `
   });
 }
@@ -191,7 +191,7 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
       lastWk = wk;
       const o = wkTot[wk] || { n: 0, sets: 0, vol: 0 };
       const lbl =
-        wk === thisWk ? 'This week' : wk === addDays(thisWk, -WEEK_DAYS) ? 'Last week' : `Week of ${fmtDate(wk)}`;
+        wk === thisWk ? 'This Week' : wk === addDays(thisWk, -WEEK_DAYS) ? 'Last Week' : `Week of ${fmtDate(wk)}`;
       rows.push(
         html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${o.sets} working sets, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${o.sets} sets · ${fmtK(o.vol)} ${appU()}</span></div>
 `
@@ -201,9 +201,9 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
   }
   const more =
     shown.length > page.length
-      ? html`<button class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown.length - page.length)} more (${page.length} of ${shown.length})</button>`
+      ? html`<button class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown.length - page.length)} More (${page.length} of ${shown.length})</button>`
       : nothing;
-  const body = html`<label class="field">Show sessions with<select data-bind="histEx">
+  const body = html`<label class="field">Show Sessions With<select data-bind="histEx">
 <option value="" .selected=${!ui.histEx}>Any exercise</option>
 ${withData.map(
   id => html`<option value=${id} .selected=${ui.histEx === id}>${exName(id)}</option>
@@ -252,11 +252,11 @@ function sessionRow(
   const tm = (perDay[s.date] || 0) > 1 && sessTm(s) ? `, ${sessTm(s)}` : '';
   const filtered = ui.histEx && !open ? s.ex.find(x => x.exId === ui.histEx) : undefined;
   const fex = filtered ? EX(filtered.exId) : null;
-  return html`<div class=${open ? 'hitem open' : 'hitem'}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s.deload ? html` <span class="tag blue">deload</span>` : nothing}${
-    s.free && !/freestyle/i.test(s.dayName || '') ? html` <span class="tag">freestyle</span>` : nothing
+  return html`<div class=${open ? 'hitem open' : 'hitem'}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s.deload ? html` <span class="tag blue">Deload</span>` : nothing}${
+    s.free && !/freestyle/i.test(s.dayName || '') ? html` <span class="tag">Freestyle</span>` : nothing
   }${
-    Object.values(wd[s.id] || {}).includes('fewer sets') ? html` <span class="tag">fewer sets</span>` : nothing
-  }${s.demo ? html` <span class="tag">demo</span>` : nothing}${
+    Object.values(wd[s.id] || {}).includes('fewer sets') ? html` <span class="tag">Fewer Sets</span>` : nothing
+  }${s.demo ? html` <span class="tag">Demo</span>` : nothing}${
     prs.length ? prBadge(prs.length) : nothing
   }<br /><span class="small muted">${fmtDateRow(s.date)}${tm}</span></span><span class="num small u-taright_fnone">${nSets} sets<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s.durMin ? ` · ${s.durMin} min` : ''}</span></span></button>${
     filtered && fex
@@ -293,7 +293,7 @@ function sessionPanel(
 `
       : nothing
   }${picStripSaved(s.pics)}
-<div class="row u-mt8"><button class="btn sm" data-act="histEdit" data-id=${s.id}>Edit</button><button class="btn sm" data-act="histRepeat" data-id=${s.id} data-tip="Start a new session today with these exercises">Do again</button><button class="btn sm danger" data-act="histDel" data-id=${s.id}>Delete</button></div>
+<div class="row u-mt8"><button class="btn sm" data-act="histEdit" data-id=${s.id}>Edit</button><button class="btn sm" data-act="histRepeat" data-id=${s.id} data-tip="Start a new session today with these exercises">Do Again</button><button class="btn sm danger" data-act="histDel" data-id=${s.id}>Delete</button></div>
 </div>
 `;
 }
@@ -319,7 +319,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const id = c.id;
     confirmBox(
       'Delete cardio entry?',
-      `${CARDIOL[c.kind] || 'Cardio'}, ${fmtDate(c.date)}, ${c.min} min. It stays under **Recently deleted** for ${TRASH_DAYS} days.`,
+      `${CARDIOL[c.kind] || 'Cardio'}, ${fmtDate(c.date)}, ${c.min} min. It stays under **Recently Deleted** for ${TRASH_DAYS} days.`,
       'Delete',
       () => {
         const done = act(
@@ -332,7 +332,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         if (!done) return;
         rerenderKeepScroll();
-        toast('Cardio entry moved to **Recently deleted**');
+        toast('Cardio entry moved to **Recently Deleted**');
       },
       true
     );
@@ -355,9 +355,9 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const n = trashShown().length;
     if (!n) return;
     confirmBox(
-      `Empty Recently deleted (${n} item${n > 1 ? 's' : ''})?`,
+      `Empty Recently Deleted (${n} item${n > 1 ? 's' : ''})?`,
       `**Undo** in **Settings** can still bring ${n > 1 ? 'them' : 'it'} back for ${UNDO_DAYS} days.`,
-      'Delete all',
+      'Delete All',
       () => {
         act(
           () => {
@@ -366,7 +366,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { undo: true }
         );
         render();
-        toast('Recently deleted cleared', true);
+        toast('**Recently Deleted** cleared', true);
       },
       true
     );
@@ -400,8 +400,8 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const id = t.dataset.id;
     confirmBox(
       'Delete session?',
-      `This removes it from **History** and all analytics.\n\nIt stays under **Recently deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`,
-      'Delete session',
+      `This removes it from **History** and all analytics.\n\nIt stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`,
+      'Delete Session',
       () => {
         act(
           () => {

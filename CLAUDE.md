@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r130, version 2.81, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r131, version 2.82, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -277,7 +277,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   change, the lines it rests on folded under it; lifts in none of its groups are never shown (V, 2026-11-15, NEW-156,
   `verdictIn`); the Volume radar is drawn from what was logged, never the routine's plan, and always
   draws; no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
-  Stats; no other app is named on screen; no wording about shared phones, someone else or another person; no
+  Stats; no other app is named anywhere a lifter reads, a tip or the Guide included: a number from one keeps its source in docs/EVIDENCE.md (V, 2026-12-05, NEW-280; tests/wording.js 8); no wording about shared phones, someone else or another person; no
   Comeback (former bests); no restyle without V's direction; Sunset Coast (2.77.1) is a style beside Standard, chosen in
   Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another
   app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
@@ -293,7 +293,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
   Settings' Effort (RIR), what turns it on and the Guide: effort is said as reps to spare (`effScaleOf`, format.ts, the
   one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is
-  switched either way by its name, **Reps in reserve**, with Undo: the workout's ? ends with Turn on or, on, Turn off
+  switched either way by its name, **Reps in Reserve**, with Undo: the workout's ? ends with **Turn On** or, on, **Turn Off**
   (rating is optional), and the recap after the next workout says so once on the phone, a line where it applies
   and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
   pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
@@ -316,7 +316,14 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   as one word, so app words a placeholder picks are counted when written). A cut keeps the fact, the condition or the
   next step: a refusal says nothing was done. Nothing a lifter reads says "sync" or "cloud": the account is "your account" and a log is
   saved to it; a logged error's own words are diagnostics. A button's or a screen's name in the app's words is bold: `**Name**` in a string (drawn by `marks.ts`),
-  `<b>` in markup and the Guide; never in a heading.
+  `<b>` in markup and the Guide; never in a heading; emphasis that is not a name is `<strong>`. Every name is in Apple's
+  title style (V, 2026-12-03, NEW-279): a tab, a section's or a sheet's title, a button, a chip, a tag, a setting's label,
+  a muscle, a library lift and a name in bold in a sentence, every word capitalized but articles, coordinating
+  conjunctions and prepositions of four letters or fewer, unless first, last, after a colon or a bracket, or a verb's
+  particle (**Reps in Reserve**, **Save for Later**, **Turn On**); a heading or a sheet's title that is a sentence keeps
+  sentence style and ends with its stop (tests/wording.js 7, which reads the names drawn and those written in the
+  source, confirm sheets included). A library lift renamed keeps its old name in `LIB_NAMES_BEFORE`; one renamed to the
+  title style is saved by its old name (`LIB_NAMES_SAVED`, merge.ts `savedAs`), so no log is rewritten.
 - **Screen frame (2.78.1, NEW-218):** the page scrolls inside `#page`; the document never scrolls, so nothing an
   iPhone does to the visible area can carry the bars along the bottom up the screen. The page is scrolled by
   `frame.ts` or by an element's `scrollIntoView` (which scrolls the frame), never through the document, and the frame
@@ -326,7 +333,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   nothing to move; the height is learned the first time and fitted for as a field takes focus after that. An
   iPhone's keyboard and pickers are checked on the preview on an iPhone before a merge (OWNER.md F2, F3), since no
   engine here has them.
-- **Phone:** 44 px touch targets, no sideways scroll at 320 px, light and dark both checked. Rows of seven (the
+- **Phone:** 44 px touch targets, no sideways scroll at 320 px, light and dark both checked. A title marked `data-fit` keeps to
+  its lines by stepping its size down (`fitLines`, view.ts): an exercise's name two lines beside its card's buttons from
+  375 px up (NEW-274). A number and its unit never split across lines (`keepUnits`, view.ts, where text is drawn, across
+  the text a template splits; NEW-273): a suite reads that space as `\s` or builds the line `asDrawn` (tests/h.js). Rows of seven (the
   week bar, the calendar, Consistency) reach 44 px from 375 px phones up; at 320 px seven cannot. No code moves a sheet
   with the on-screen keyboard (Safari does not shrink the page for it, and code that did fought iOS): a sheet you
   type in opens tall, its fields at the top, so they are never under it (PENDING 322). The page's fields are fitted

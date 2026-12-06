@@ -84,7 +84,7 @@ const same = (a, b) => near(a.w, b.w) && a.r === b.r && near(a.rir, b.rir) && a.
     await wait(150);
     const got = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d && { ex: d.ex.map(b => ({ exId: b.exId, sets: b.sets.map(s => ({ w: s.w, r: s.r, rir: s.rir, warm: !!s.warm, drop: !!s.drop, done: !!s.done })) })), notes: d.notes, cardio: (d.cardio || []).map(c => c.min), text: document.getElementById('view').innerText }; });
     if (!ok(!!got, `${label}: this build opens the session in progress`)) { await N.ctx.close(); continue; }
-    ok(/Finish and save/.test(got.text), `${label}: the session screen is drawn`, got.text.slice(0, 200));
+    ok(/Finish and Save/.test(got.text), `${label}: the session screen is drawn`, got.text.slice(0, 200));
     ok(got.ex.length === od.ex.length && got.ex.every((b, i) => b.exId === od.ex[i].exId), `${label}: every exercise kept, in order`, got.ex.map(b => b.exId));
     const lost = [];
     od.ex.forEach((b, bi) => b.sets.forEach((s, si) => { const g = got.ex[bi] && got.ex[bi].sets[si]; if (!g || !same(pick(s), g)) lost.push({ bi, si, was: pick(s), now: g }); }));

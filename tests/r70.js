@@ -110,12 +110,12 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const five = [0, 1, 2].map(k => ses('v' + k, D(k), 'bench', [[225, 8, 2], [225, 8, 2], [225, 8, 2], [225, 8, 2], [225, 8, 2]], { ps: 5 }));
     await log([...five, ses('v3', D(3), 'bench', [[225, 8, 2], [225, 8, 2], [225, 8, 2], [225, 5, 2], [225, 4, 2]], { ps: 5 })], { routine: two });
     const v = await read(5);
-    ok(v.short[3] === 'reading' && /Beat 40 reps over 5 sets at 225 lb/.test(v.text), '1. R70-5: 8, 8, 8, 5, 4 after three sessions of 5 x 8, saved with 5, reads below usual and the target repeats 40 reps', v);
+    ok(v.short[3] === 'reading' && /Beat 40 reps over 5 sets at 225\slb/.test(v.text), '1. R70-5: 8, 8, 8, 5, 4 after three sessions of 5 x 8, saved with 5, reads below usual and the target repeats 40 reps', v);
 
     // (b) Read as saved: bench planned at 3 sets, three sessions of 3 on its day, then 225 x 8 alone in two blank sessions saved with 3.
     await log([...base, ses('b1', D(3), 'bench', [[225, 8, 2]], { ps: 3 }), ses('b2', add(D(3), 3), 'bench', [[225, 8, 2]], { ps: 3 })]);
     const a = await read(3);
-    ok(a.short[3] === 'sets' && a.short[4] === 'sets' && Math.abs(lb(a.w) - 225) < 0.01 && /over 3 sets at 225 lb/.test(a.text) && !/in one set/.test(a.text), '1. two blank one-set sessions saved with 3 read fewer sets, and the target keeps 3 sets at 225 lb, never "Beat 8 reps in one set"', a);
+    ok(a.short[3] === 'sets' && a.short[4] === 'sets' && Math.abs(lb(a.w) - 225) < 0.01 && /over 3 sets at 225\slb/.test(a.text) && !/in one set/.test(a.text), '1. two blank one-set sessions saved with 3 read fewer sets, and the target keeps 3 sets at 225 lb, never "Beat 8 reps in one set"', a);
 
     // (c) The review of r70: each session read by what was saved with it, never by the plan or the mode as they are now.
     // R70-1: blank sessions saved with 3, the plan raised to 4 later: none read short, the target from the last (245).
@@ -134,11 +134,11 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     // (d) Guards: a plan of one set progresses; one PR attempt on a blank day is a Weight PR and keeps the target.
     await log([0, 1, 2].map(k => ses('o' + k, D(k), 'bench', [[205 + 10 * k, 8, 2]], { day: 1, ps: 1 })), { routine: routine(1) });
     const d = await read(1);
-    ok(d.short.every(x => x === 'full') && /in one set at 225 lb/.test(d.text), '1. a plan of one set: every session full, the target in one set (a guard)', d);
+    ok(d.short.every(x => x === 'full') && /in one set at 225\slb/.test(d.text), '1. a plan of one set: every session full, the target in one set (a guard)', d);
     await log([...base, ses('p1', D(3), 'bench', [[255, 4, 0]], { ps: 3 })]);
     const e = await ev(() => { const L = window.__ironlog; const I = L.IDX(); return { prs: I.prs.filter(p => p.exId === 'bench' && p.sid === 'p1').map(p => p.type), short: (I.byEx.bench || []).map(x => x.short || 'full') }; });
     const et = await read(3);
-    ok(e.prs.includes('Weight PR') && e.short[3] === 'sets' && /over 3 sets at 225 lb/.test(et.text), '1. one PR attempt on a blank day: a Weight PR, fewer sets, the target kept at 225 lb for 3 sets (a guard)', { e, text: et.text });
+    ok(e.prs.includes('Weight PR') && e.short[3] === 'sets' && /over 3 sets at 225\slb/.test(et.text), '1. one PR attempt on a blank day: a Weight PR, fewer sets, the target kept at 225 lb for 3 sets (a guard)', { e, text: et.text });
   }
 
   if (run(2)) {
@@ -149,7 +149,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     ok(['today:tiles', 'today:coach', 'today:body', 'program:pvol'].every(k => fresh.hidden.includes(k)), '2. the other four sections a new install hides stay hidden (a guard)', fresh.hidden);
     // R70-4, the review of r70: Layout's Default layout tip says what the button does now.
     const tip = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const b = document.querySelector('[data-act="layoutDefault"]'); return b ? b.getAttribute('data-tip').replace(/\*\*/g, '') : null; }); // as shown: the marks gone
-    ok(!!tip && !/Schedule/.test(tip) && /Weekly volume hidden on Plan/.test(tip), '2. R70-4: the Default layout tip no longer says Schedule is hidden', tip);
+    ok(!!tip && !/Schedule/.test(tip) && /Weekly Volume hidden on Plan/.test(tip), '2. R70-4: the Default layout tip no longer says Schedule is hidden', tip);
     // A phone's own layout with Schedule hidden, saved and opened again: it stays hidden.
     const kept = await F.page.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-sk="program:schedule"]') }; });
     ok(kept.hidden.includes('program:schedule') && !kept.shown, '2. a phone whose layout hides Schedule keeps it hidden (a guard)', kept);
@@ -180,7 +180,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const hidden = L.state.settings.hidden.includes('today:moving');
       return { sec: true, rows, mv, want, sub, first: document.querySelector('#view details.sec').dataset.sk, hidden, wide: (document.getElementById('page')||document.documentElement).scrollWidth };
     });
-    ok(r.sec && r.rows.length === Math.min(3, r.mv.length) && r.rows.every((x, i) => x.id === r.mv[i]), '4. 364 b-2: Today shows Lifts moving, the lifts Stats\'s summary and the coach call rising, in their order, three at most (r69: no section)', r);
+    ok(r.sec && r.rows.length === Math.min(3, r.mv.length) && r.rows.every((x, i) => x.id === r.mv[i]), '4. 364 b-2: Today shows Lifts Moving, the lifts Stats\'s summary and the coach call rising, in their order, three at most (r69: no section)', r);
     if (r.sec) {
       ok(new RegExp(`^${r.mv.length} rising`).test(r.sub), '4. its subtitle counts every rising lift', r.sub);
       ok(r.rows.every(x => x.pts.length >= 2 && x.pts[x.pts.length - 1] < x.pts[0]), '4. each line has its sessions and ends higher than it starts (y falls as the reading rises)', r.rows.map(x => x.pts));
@@ -195,7 +195,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       ok(st.tab === 'dash' && st.ex === r.rows[0].id, '4. a tap opens that lift on Stats > Lifts', st);
       // A phone's own saved order from before r70: the new section comes first.
       const kept = await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['map', 'session', 'week', 'injuries', 'coach', 'tiles', 'body']; L.ui.tab = 'today'; L.render(); return document.querySelector('#view details.sec').dataset.sk; });
-      ok(kept === 'today:moving', '4. on a phone with its own saved order, Lifts moving comes first', kept);
+      ok(kept === 'today:moving', '4. on a phone with its own saved order, Lifts Moving comes first', kept);
       // At 320 px, light: no sideways scroll.
       await pg.setViewportSize({ width: 320, height: 700 });
       const w320 = await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.theme = 'light'; L.render(); return (document.getElementById('page')||document.documentElement).scrollWidth; });
@@ -220,8 +220,8 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     await two.page.close();
     // A new log: nothing rising, so no section and no chip.
     const N = await open(FILE, { clock: TODAY + 'T18:00:00' });
-    const none = await N.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); return { sec: !!document.querySelector('#view [data-sk="today:moving"]'), chip: [...document.querySelectorAll('#view .tabfoot button, #view [data-act="secShow"]')].some(b => /Lifts moving/.test(b.textContent)) }; });
-    ok(!none.sec && !none.chip, '4. a new log, nothing rising: no Lifts moving and no chip for it (a guard)', none);
+    const none = await N.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); return { sec: !!document.querySelector('#view [data-sk="today:moving"]'), chip: [...document.querySelectorAll('#view .tabfoot button, #view [data-act="secShow"]')].some(b => /Lifts Moving/.test(b.textContent)) }; });
+    ok(!none.sec && !none.chip, '4. a new log, nothing rising: no Lifts Moving and no chip for it (a guard)', none);
     await N.page.close(); await pg.close();
   }
 
@@ -276,7 +276,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const okBest = m[1] === 'Best' ? (fmt(b.from) === `Best estimate from ${m[2]}.` && new RegExp(`best est [^·]*, ${m[3]}`).test(b.s)) || stronger : b.s.includes(`heaviest ${m[2]}, ${m[3]}`);
       return { ...x, board: b, ok: okBest };
     });
-    ok(r.rows.length > 0 && agree.every(x => x.ok), '6. 379: each lift on the Workout preview names its best set and date, the same as Stats\' All-time bests (r69: none)', agree.filter(x => !x.ok).slice(0, 3));
+    ok(r.rows.length > 0 && agree.every(x => x.ok), '6. 379: each lift on the Workout Preview names its best set and date, the same as Stats\' All-Time Bests (r69: none)', agree.filter(x => !x.ok).slice(0, 3));
     ok(agree.some(x => /^Best /.test(x.best)) && agree.some(x => /^Heaviest /.test(x.best)), '6. compound lifts name the set behind the best estimate, other lifts their heaviest set', agree.map(x => x.best));
     await pg.close();
   }
@@ -288,7 +288,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     // A lifter with a few sessions of other lifts, on Stats with every section open.
     await pg.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.unit = 'lb'; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.state.sessions = L.state.sessions.filter(x => !x.ex.some(e => e.exId === 'bench')); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.render(); for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); } });
     const btn = await pg.$('#view [data-act="oldBestOpen"]');
-    ok(!!btn, '7. 380: All-time bests offers Add an old best (r69: none)', null);
+    ok(!!btn, '7. 380: All-Time Bests offers Add an Old Best (r69: none)', null);
     if (btn) {
       await pg.evaluate(() => document.querySelector('#view [data-act="oldBestOpen"]').click()); await wait(200);
       const h = await pg.evaluate(() => (document.getElementById('pastH') || { textContent: '' }).textContent);
@@ -302,12 +302,12 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const pk = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'picker' ? m.title : null; });
       await pg.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
       const dr = await pg.evaluate(() => { const d = window.__ironlog.state.draft; return d ? { past: d.past, date: d.date, ex: d.ex.map(b => [b.exId, b.sets.length]) } : null; });
-      ok(h === 'Add an old best' && pk === 'The lift of your old best' && dr && dr.past && dr.date === '2024-03-01' && JSON.stringify(dr.ex) === JSON.stringify([['bench', 1]]), '7. the sheet takes the date, the picker the lift, and a past workout of that date opens with the lift and one set', { h, pk, dr });
+      ok(h === 'Add an Old Best' && pk === 'The Lift of Your Old Best' && dr && dr.past && dr.date === '2024-03-01' && JSON.stringify(dr.ex) === JSON.stringify([['bench', 1]]), '7. the sheet takes the date, the picker the lift, and a past workout of that date opens with the lift and one set', { h, pk, dr });
       await pg.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '315'); await pg.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change');
       await pg.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '1'); await pg.dispatchEvent('#view input[data-f="r"][data-b="0"][data-s="0"]', 'change'); await wait(150);
       await pg.click('#view .fin-row .btn.primary'); await wait(500);
       const saved = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.date === '2024-03-01'); const b = L.allTimeBests('bench'); return { s: s ? s.ex.map(e => [e.exId, e.sets.map(z => [Math.round(z.w / 0.45359237), z.r])]) : null, draft: !!L.state.draft, best: b && b.heavy ? [Math.round(b.heavy.p.w / 0.45359237), b.heavy.p.r, b.heavy.date] : null }; });
-      ok(saved.s && JSON.stringify(saved.s) === JSON.stringify([['bench', [[315, 1]]]]) && !saved.draft && JSON.stringify(saved.best) === JSON.stringify([315, 1, '2024-03-01']), '7. Finish saves one set of 315 x 1 on Mar 1, 2024, and All-time bests shows it', saved);
+      ok(saved.s && JSON.stringify(saved.s) === JSON.stringify([['bench', [[315, 1]]]]) && !saved.draft && JSON.stringify(saved.best) === JSON.stringify([315, 1, '2024-03-01']), '7. Finish saves one set of 315 x 1 on Mar 1, 2024, and All-Time Bests shows it', saved);
       /* As the lift's only history, from 2024: more than six months back, so the lift starts fresh and no load is asked
          from it (NEW-110, V 2026-11-10: an old best is never made a goal). Until 2.47 the next load was a return from it,
          lighter than 315 (V, r48); an old best within six months still is (tests/longbreak.js, section 1). */
@@ -353,7 +353,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const core = ['program:routine', 'program:days', 'history:sessions', 'settings:profile', 'settings:general', 'settings:look', 'settings:gym', 'settings:layout', 'settings:data', 'settings:help'];
     const missingDrawn = r.listed.filter(k => !r.drawn.includes(k) && !onlyWithContent.includes(k));
     const unlisted = r.gripped.filter(k => !r.listed.includes(k) && !core.includes(k));
-    ok(r.listed.length > 0 && !missingDrawn.length && !unlisted.length && r.listed.includes('today:moving'), '9. AUD-70 (b): Layout lists every section a lifter can hide, each drawn on its tab, Lifts moving among them; every other section is a core one', { missingDrawn, unlisted, listed: r.listed });
+    ok(r.listed.length > 0 && !missingDrawn.length && !unlisted.length && r.listed.includes('today:moving'), '9. AUD-70 (b): Layout lists every section a lifter can hide, each drawn on its tab, Lifts Moving among them; every other section is a core one', { missingDrawn, unlisted, listed: r.listed });
     // (c) An old single set through Import.
     await pg.evaluate(() => { const L = window.__ironlog; L.state.sessions = L.state.sessions.filter(x => !x.ex.some(e => e.exId === 'bench')); L.state.settings.unit = 'lb'; L.invalidate(); L.saveNow(); L.ACT.impOpen(); });
     await pg.waitForSelector('#impText');
@@ -361,7 +361,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const unit = await pg.$('[data-act="impUnit"][data-v="lb"]'); if (unit) { await unit.click(); await new Promise(r2 => setTimeout(r2, 80)); }
     await pg.click('[data-act="impGo"]'); await new Promise(r2 => setTimeout(r2, 400));
     const got = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.date === '2024-03-01'); const b = s ? L.allTimeBests(s.ex[0].exId) : null; return { s: s ? s.ex.map(e => [e.exId, e.sets.map(z => [Math.round(z.w / 0.45359237), z.r])]) : null, best: b && b.heavy ? [Math.round(b.heavy.p.w / 0.45359237), b.heavy.p.r, b.heavy.date] : null }; });
-    ok(got.s && got.s.length === 1 && JSON.stringify(got.s[0][1]) === '[[315,1]]' && JSON.stringify(got.best) === JSON.stringify([315, 1, '2024-03-01']), '9. AUD-70 (c): "2024-03-01" then "Bench press 315x1" pasted into Import saves that one set on its date, and All-time bests shows it', got);
+    ok(got.s && got.s.length === 1 && JSON.stringify(got.s[0][1]) === '[[315,1]]' && JSON.stringify(got.best) === JSON.stringify([315, 1, '2024-03-01']), '9. AUD-70 (c): "2024-03-01" then "Bench press 315x1" pasted into Import saves that one set on its date, and All-Time Bests shows it', got);
     await pg.close();
   }
 

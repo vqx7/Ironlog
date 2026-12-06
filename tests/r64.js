@@ -77,12 +77,12 @@ const run = n => !ONLY || ONLY.includes(n);
       }
       return out;
     });
-    const num = t => ((t || '').match(/(\d+) lb/) || [])[1];
+    const num = t => ((t || '').match(/(\d+)\slb/) || [])[1];
     const same = r.same.prs && r.same.prs[0];
-    ok(same && /^Best estimate 8 lb/.test(same.what) && same.was === '', '1. the recap: Best estimate 8 lb per dumbbell, with no "was 8" beside it (r63: "was 8")', r.same);
-    ok(typeof r.same.live === 'string' && /estimated 1RM 8 lb/.test(r.same.live) && !/was 8/.test(r.same.live), '1. the toast as the set is ticked: the estimate with no "was 8" (r63: "; was 8")', r.same.live);
+    ok(same && /^Best Estimate 8\slb/.test(same.what) && same.was === '', '1. the recap: Best estimate 8 lb per dumbbell, with no "was 8" beside it (r63: "was 8")', r.same);
+    ok(typeof r.same.live === 'string' && /estimated 1RM 8\slb/.test(r.same.live) && !/was 8/.test(r.same.live), '1. the toast as the set is ticked: the estimate with no "was 8" (r63: "; was 8")', r.same.live);
     const more = r.more.prs && r.more.prs[0];
-    ok(more && /^Best estimate 9 lb/.test(more.what) && more.was === 'was 8' && /was 8/.test(r.more.live || ''), '1. (a guard) a best estimate one pound up still says what it was, in the recap and the toast', r.more);
+    ok(more && /^Best Estimate 9\slb/.test(more.what) && more.was === 'was 8' && /was 8/.test(r.more.live || ''), '1. (a guard) a best estimate one pound up still says what it was, in the recap and the toast', r.more);
     ok(num(same && same.what) === '8', '1. (the case) the two estimates round to one number', r.same);
   }
 
@@ -154,15 +154,15 @@ const run = n => !ONLY || ONLY.includes(n);
       // The menu from the header, once Set up is done, still offers the two that open a tab (a guard).
       return { step: page.dataset.step, len: lines.join(' ').length, long: lines.filter(t => t.length > 45), help: !!help, h: box && Math.round(box.height), kind: m && m.kind, items, dead };
     });
-    ok(r.step === 'start' && r.help && r.kind === 'menu' && r.items.some(t => /Report a problem/.test(t)) && r.items.some(t => /^Guide/.test(t)), '4. the Set up page has Help at its foot, opening the menu with Report a problem and the Guide (r63: no way to either)', r);
+    ok(r.step === 'start' && r.help && r.kind === 'menu' && r.items.some(t => /Report a Problem/.test(t)) && r.items.some(t => /^Guide/.test(t)), '4. the Set up page has Help at its foot, opening the menu with Report a Problem and the Guide (r63: no way to either)', r);
     ok(r.len < 400 && !r.long.length && r.h >= 44, '4. the page stays under 400 characters in lines of 45 at most, and Help is 44 px tall', r);
-    ok(Array.isArray(r.dead) && !r.dead.length && !r.items.some(t => /reorder sections|Your data and backups/.test(t)), '4. every item of the menu opened there does something: the sections and Your data, which need the tabs, are left out (r63 offered taps that did nothing)', r);
+    ok(Array.isArray(r.dead) && !r.dead.length && !r.items.some(t => /reorder sections|Your Data and Backups/i.test(t)), '4. every item of the menu opened there does something: the sections and Your data, which need the tabs, are left out (r63 offered taps that did nothing)', r);
     const g = await P.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); await new Promise(q => setTimeout(q, 150));
       L.ACT.menuOpen(); await new Promise(q => setTimeout(q, 150));
       const items = [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()); L.ACT.mClose(); return items;
     });
-    ok(g.some(t => /reorder sections/.test(t)) && g.some(t => /Your data and backups/.test(t)), '4. (a guard) the menu once Set up is done still offers the sections and Your data', g);
+    ok(g.some(t => /Reorder Sections/.test(t)) && g.some(t => /Your Data and Backups/.test(t)), '4. (a guard) the menu once Set up is done still offers the sections and Your data', g);
   }
 
   // ---- 5. P-S4-4: a weekly routine's Tuesday done on Tuesday: Today offered Tuesday again with nothing to say it was done
@@ -297,9 +297,9 @@ const run = n => !ONLY || ONLY.includes(n);
       };
       return { extra: one([[10, 4], [10, 4], [10, 4], [8, 0]], 'rir'), plain: one([[10, 4], [10, 4], [10, 4]], 'rir'), rpe: one([[10, 4], [10, 4], [10, 4], [8, 0]], 'rpe') };
     });
-    ok(/RIR 4 at 60 kg against a target of 1/.test(r.extra), '8. a fourth set past the plan is left out of the reason: "RIR 4 at 60 kg" (r63: "RIR 3")', r.extra);
-    ok(/RIR 4 at 60 kg against a target of 1/.test(r.plain), '8. (a guard) three planned sets at RIR 4 say RIR 4, as before', r.plain);
-    ok(/RPE 6 at 60 kg against a target of RPE 9/.test(r.rpe), '8. the same reason in RPE: RPE 6 (r63: RPE 7)', r.rpe);
+    ok(/RIR 4 at 60\skg against a target of 1/.test(r.extra), '8. a fourth set past the plan is left out of the reason: "RIR 4 at 60 kg" (r63: "RIR 3")', r.extra);
+    ok(/RIR 4 at 60\skg against a target of 1/.test(r.plain), '8. (a guard) three planned sets at RIR 4 say RIR 4, as before', r.plain);
+    ok(/RPE 6 at 60\skg against a target of RPE 9/.test(r.rpe), '8. the same reason in RPE: RPE 6 (r63: RPE 7)', r.rpe);
   }
 
   // ---- 9. A-4: the caches built on Sunday were read on Monday until the log next changed. wide.js's histories, read
@@ -380,7 +380,7 @@ const run = n => !ONLY || ONLY.includes(n);
         const keys = L.TEMPLATES.filter(t => !t.hidden).map(t => t.key);
         // The minutes each routine's line says on the templates sheet.
         L.state.settings.onboarded = true; L.openModal({ kind: 'templates', from: 'plan' });
-        const mins = Object.fromEntries([...document.querySelectorAll('#modal .tpl[data-k]')].map(b => [b.dataset.k, (((b.querySelector('.tpl-m') || b.querySelector('.tpl-w') || {}).textContent || '').split(' · ').pop()).match(/(\d+)(?: to (\d+))? min/)]).map(([k, m]) => [k, m ? +(m[2] || m[1]) : null]));
+        const mins = Object.fromEntries([...document.querySelectorAll('#modal .tpl[data-k]')].map(b => [b.dataset.k, (((b.querySelector('.tpl-m') || b.querySelector('.tpl-w') || {}).textContent || '').split(' · ').pop()).match(/(\d+)(?: to (\d+))?\smin/)]).map(([k, m]) => [k, m ? +(m[2] || m[1]) : null]));
         return { keys, made: keys.map(k => L.routineFromTemplate(k)), iso: Object.fromEntries(L.libExercises().map(e => [e.id, !L.isCompound(e)])), mins };
       });
     };
@@ -422,7 +422,7 @@ const run = n => !ONLY || ONLY.includes(n);
     const r = await P.page.evaluate(async () => {
       const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; L.saveNow();
       L.openModal({ kind: 'guide', open: '' }); document.querySelectorAll('#modal details').forEach(d => { d.open = true; });
-      const guide = [...document.querySelectorAll('#modal p')].map(p => p.textContent.replace(/\s+/g, ' ')).find(t => /^A missed set/.test(t)) || '';
+      const guide = [...document.querySelectorAll('#modal p')].map(p => p.textContent.replace(/\s+/g, ' ')).find(t => /^A Missed Set/.test(t)) || '';
       L.ACT.mClose();
       L.ACT.startFree(); await new Promise(q => setTimeout(q, 120));
       const d = L.state.draft; d.ex = [L.newBlock('bench', L.planFor('bench', null, null, false, d.date), {})];
@@ -556,8 +556,8 @@ const run = n => !ONLY || ONLY.includes(n);
       const one = back => { S.sessions = [...before, mk('d', '2026-10-19', back)]; S.draft = null; L.state = L.normalize(S); L.invalidate(); const g = L.suggest('bench', plan); return { lb: Math.round(g.w / LB * 10) / 10, text: g.text, target: g.target }; };
       return { climb: one([[165, 8, null], [175, 8, null], [185, 8, null]]), two: one([[165, 8, 2], [185, 9, 1], [185, 7, 1]]), full: one([[185, 8, 1], [185, 8, 1], [185, 8, 1]]) };
     });
-    ok(r.climb.lb === 185 && /^185 lb for 8\+ reps in every set$/.test(r.climb.target) && !/in one set/.test(r.climb.text), '16. 165, 175 and 185 x 8 after the break: 185 lb for 8+ reps in every set next (r64 before: "Beat 8 reps in one set at 185 lb")', r.climb);
-    ok(r.two.lb === 185 && /^185 lb for 7\+ reps in every set$/.test(r.two.target), '16. two sets at 185 (9 and 7) of three: 185 for 7+ in every set, the fewest done there', r.two);
+    ok(r.climb.lb === 185 && /^185\slb for 8\+ reps in every set$/.test(r.climb.target) && !/in one set/.test(r.climb.text), '16. 165, 175 and 185 x 8 after the break: 185 lb for 8+ reps in every set next (r64 before: "Beat 8 reps in one set at 185 lb")', r.climb);
+    ok(r.two.lb === 185 && /^185\slb for 7\+ reps in every set$/.test(r.two.target), '16. two sets at 185 (9 and 7) of three: 185 for 7+ in every set, the fewest done there', r.two);
     ok(r.full.lb === 185 && /over 3 sets/.test(r.full.target), '16. (a guard) every planned set at 185: the usual target over 3 sets', r.full);
   }
 
@@ -574,7 +574,7 @@ const run = n => !ONLY || ONLY.includes(n);
       const g = L.suggest('meadowsRow', plan);
       return { lb: Math.round(g.w / LB * 10) / 10, text: g.text, target: g.target };
     });
-    ok(r.lb === 50 && !/add 0\.5 lb/.test(r.text) && /nearest load in lb/.test(r.text), '17. 49.5 lb at the top of the range on a 10 lb step: 50, the nearest load in lb to what was done, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so; r63 said 50 too)', r);
+    ok(r.lb === 50 && !/add 0\.5\slb/.test(r.text) && /nearest load in lb/.test(r.text), '17. 49.5 lb at the top of the range on a 10 lb step: 50, the nearest load in lb to what was done, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so; r63 said 50 too)', r);
   }
 
   const errors = pages.flatMap(P => P.errors);

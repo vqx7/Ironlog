@@ -57,7 +57,7 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
     ok(bi >= 0, 'a session with an exercise that has two or more helper muscles' + T, bi);
     await ev((bi) => window.__ironlog.openModal({ kind: 'bmenu', b: bi }), bi); await wait(60);
     const menu = await ev(() => { const b = document.querySelector('#modal [data-op="bMus"]'); return b ? { text: b.textContent, h: b.getBoundingClientRect().height } : null; });
-    ok(menu && menu.text === 'Muscles worked' && menu.h >= 44, 'the exercise\'s ⋯ menu has Muscles worked' + T, menu);
+    ok(menu && menu.text === 'Muscles Worked' && menu.h >= 44, 'the exercise\'s ⋯ menu has Muscles Worked' + T, menu);
     await ev(() => document.querySelector('#modal [data-op="bMus"]').click()); await wait(80);
     const flat = await ev((bi) => {
       const L = window.__ironlog; const e = L.EX(L.state.draft.ex[bi].exId); const help = e.secondary.filter(k => k !== e.primary);
@@ -142,8 +142,8 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
       o.c = groups(); tog().click(); await new Promise(r => setTimeout(r, 60)); o.shut = m.querySelectorAll('.exbody .mx').length; o.wide = (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth; window.__ironlog.ACT.mClose();
       return o;
     });
-    ok(ed.closed.figs === 0 && ed.closed.label === 'Show on body' && ed.closed.exp === 'false' && ed.closed.h >= 44, 'the editor names the muscles and keeps the body behind Show on body (44 px)' + T, ed.closed);
-    ok(ed.openLabel === 'Hide body' && ed.shut === 0, 'Show on body opens it, Hide body closes it' + T, { open: ed.openLabel, shut: ed.shut });
+    ok(ed.closed.figs === 0 && ed.closed.label === 'Show on Body' && ed.closed.exp === 'false' && ed.closed.h >= 44, 'the editor names the muscles and keeps the body behind Show on Body (44 px)' + T, ed.closed);
+    ok(ed.openLabel === 'Hide Body' && ed.shut === 0, 'Show on Body opens it, Hide Body closes it' + T, { open: ed.openLabel, shut: ed.shut });
     ok(ed.a.main >= 1 && ed.a.help >= 1 && ed.legend.join('|') === 'Main|Helper', 'the editor shows the bench\'s muscles on the flat body' + T, ed);
     ok(ed.b.help > ed.a.help && ed.c.main >= 1, 'a helper picked, or a new main muscle, shows at once' + T, ed);
     const again = await ev(async () => { const L = window.__ironlog; document.querySelector('[data-act="exEdit"][data-ex="bench"]').click(); await new Promise(r => setTimeout(r, 60)); const o = document.querySelectorAll('#modal .exbody .mx').length; L.ACT.mClose(); return o; });
@@ -157,7 +157,7 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
     await ev(() => window.__ironlog.ACT.mClose());
 
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
-    ok(/Muscles worked, in an exercise's ⋯ menu, shows what it trains on the body/.test(guide), 'the Guide says where Muscles worked is' + T);
+    ok(/Muscles Worked, in an exercise's ⋯ menu, shows what it trains on the body/.test(guide), 'the Guide says where Muscles Worked is' + T);
     const errs = P.errors.filter(e => !/favicon/.test(e));
     ok(!errs.length, 'no page errors' + T, errs);
     await page.close();

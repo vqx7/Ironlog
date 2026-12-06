@@ -807,7 +807,7 @@ export function mapCard(): TemplateResult {
       src === 'avg' && avg
         ? `${hsw(x.v)} on average over ${avgWeeksTxt(avg)}`
         : `${r1(x.v)} hard set${r1(x.v) === 1 ? '' : 's'} so far this week`
-    }${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Weekly trend</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+    }${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Weekly Trend</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
     const low = MK.filter(m => hasTarget(m) && lowSt(S(m)));
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
@@ -815,7 +815,7 @@ export function mapCard(): TemplateResult {
       'About the map'
     )}</p>${
       low.length && src === 'avg'
-        ? html`<div class="row u-mt6_g4"><span class="small muted">Below target:</span>${low.slice(0, LOW_SHOWN).map(m => html`<button class="chip" data-act="mapSel" data-m=${m}>${ML[m]}</button>`)}</div>`
+        ? html`<div class="row u-mt6_g4"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map(m => html`<button class="chip" data-act="mapSel" data-m=${m}>${ML[m]}</button>`)}</div>`
         : nothing
     }`;
   }
@@ -844,21 +844,21 @@ export function mapCard(): TemplateResult {
   return section({
     sk: 'today:map',
     key: 'map',
-    title: 'Muscle map',
+    title: 'Muscle Map',
     sub: msub,
     body: html`<div class="row spread"><div class="seg" role="group" aria-label="View"><button class=${on(!v3)} data-act="mapView" data-v="flat" aria-pressed=${String(!v3)}>Flat</button><button class=${on(v3)} data-act="mapView" data-v="3d" aria-pressed=${String(v3)}>3D</button></div><div class="seg" role="group" aria-label="Time range">${
       avg
         ? html`<button class=${on(src === 'avg')} data-act="mapSrc" data-v="avg" aria-pressed=${String(src === 'avg')}>4-week avg</button>`
         : nothing
-    }<button class=${on(src === 'week')} data-act="mapSrc" data-v="week" aria-pressed=${String(src === 'week')}>This week</button></div></div>
+    }<button class=${on(src === 'week')} data-act="mapSrc" data-v="week" aria-pressed=${String(src === 'week')}>This Week</button></div></div>
 ${stage}
 <div class="bm-legend small">${
       src === 'week'
-        ? html`<span class="hastip" data-tip="The week is still going: short of the minimum so far, not behind."><i class="st-part"></i>Under way ${counts['part']}</span>`
-        : html`<span><i class="st-under"></i>Below target ${counts['under']}</span>${counts['plan'] ? html`<span class="hastip" data-tip=${ON_PLAN_TIP}><i class="st-plan"></i>On plan ${counts['plan']}</span>` : nothing}`
-    }<span><i class="st-in"></i>On target ${counts['in']}</span><span><i class="st-over"></i>Above ${counts['over']}</span><span><i class="st-none"></i>${src === 'week' ? 'Not yet' : 'None'} ${counts['none']}</span>${
+        ? html`<span class="hastip" data-tip="The week is still going: short of the minimum so far, not behind."><i class="st-part"></i>Under Way ${counts['part']}</span>`
+        : html`<span><i class="st-under"></i>Below Target ${counts['under']}</span>${counts['plan'] ? html`<span class="hastip" data-tip=${ON_PLAN_TIP}><i class="st-plan"></i>On Plan ${counts['plan']}</span>` : nothing}`
+    }<span><i class="st-in"></i>On Target ${counts['in']}</span><span><i class="st-over"></i>Above ${counts['over']}</span><span><i class="st-none"></i>${src === 'week' ? 'Not Yet' : 'None'} ${counts['none']}</span>${
       counts['track']
-        ? html`<span class="hastip" data-tip="Counted, no weekly target, so never marked under or over. Set one in **Settings**, **Weekly set targets**."><i class="st-track"></i>Tracked only ${counts['track']}</span>`
+        ? html`<span class="hastip" data-tip="Counted, no weekly target, so never marked under or over. Set one in **Settings**, **Weekly Set Targets**."><i class="st-track"></i>Tracked Only ${counts['track']}</span>`
         : nothing
     }</div>
 ${detail}`

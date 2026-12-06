@@ -153,7 +153,7 @@ const files = (req, res) => {
       ok(!box.box && !box.frames && !box.loads && box.ts === 'undefined', 'no key: the sign-up sheet has no check and loads nothing (a guard)', box);
       const n0 = fake.captchaSeen.length;
       const r = await submit(D, 'nokey@example.com', 'a strong one 66');
-      ok(r && r.mode === 'wait' && fake.users.has('nokey@example.com'), 'no key: sign-up goes through to Check your email, as before (a guard)', r);
+      ok(r && r.mode === 'wait' && fake.users.has('nokey@example.com'), 'no key: sign-up goes through to Check Your Email, as before (a guard)', r);
       const s = seenFrom(n0);
       ok(s.length === 1 && s[0].path === 'signup' && s[0].token === null, 'no key: sign-up sends no token (a guard)', s);
       fake.addUser('in@example.com', 'a strong one 66');

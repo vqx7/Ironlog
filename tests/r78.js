@@ -103,10 +103,10 @@ async function demoSession(day) {
       await pg.click('.hero [data-act="startSession"]:not([data-light])'); await wait(500);
       for (const s of [0, 1]) { await pg.evaluate(s => { const b = window.__ironlog.state.draft.ex[0], x = b.sets.filter(y => !y.warm)[s]; x.r = 10; x.w = x.w ?? 60; }, s); await pg.click(`[data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(300); }
       await pg.evaluate(() => window.__ironlog.openModal({ kind: 'short', mins: null })); await wait(300);
-      const planned = await pg.evaluate(() => (document.querySelector('.sheet').innerText.match(/Planned: ~(\d+) min/) || [])[1]);
+      const planned = await pg.evaluate(() => (document.querySelector('.sheet').innerText.match(/Planned: ~(\d+)\smin/) || [])[1]);
       await pg.click(`[data-act="shortPick"][data-v="${planned}"]`); await wait(300);
       const txt = await pg.evaluate(() => document.querySelector('.sheet').innerText.replace(/\s+/g, ' '));
-      ok(planned && txt.includes(`Everything left fits in ${planned} minutes as planned.`) && !/Trim the session/.test(txt), `1. "Planned: ~${planned} min", ${planned} tapped: everything fits`, txt.slice(0, 400));
+      ok(planned && txt.includes(`Everything left fits in ${planned} minutes as planned.`) && !/Trim the Session/i.test(txt), `1. "Planned: ~${planned} min", ${planned} tapped: everything fits`, txt.slice(0, 400));
       ok(!D.errors.length, '1. no page errors', D.errors);
       await D.browser.close();
     }
@@ -135,10 +135,10 @@ async function demoSession(day) {
       return { picks: L.rankExercises(d).map(x => [x.e.name, x.e.equip]), saved: d.equip, again: (L.normalize(JSON.parse(JSON.stringify(L.state))).draft || {}).equip, first: EX(d.ex[0].exId).primary };
     });
     ok(kept.length === 2, '3. only dumbbells and bodyweight on', kept);
-    ok(r.picks.length > 0 && r.picks.every(([, q]) => kept.includes(q)), '3. Pick for me offers only dumbbell and bodyweight lifts', r.picks);
+    ok(r.picks.length > 0 && r.picks.every(([, q]) => kept.includes(q)), '3. Pick for Me offers only dumbbell and bodyweight lifts', r.picks);
     ok(JSON.stringify(r.saved) === JSON.stringify(kept) && JSON.stringify(r.again) === JSON.stringify(kept), '3. the session keeps its equipment, through a save and load', r);
     // Swap's closest matches for the session's first lift.
-    await pg.evaluate(() => { const L = window.__ironlog, d = L.state.draft; L.openModal({ kind: 'picker', mode: 'swapBlock', b: 0, title: 'Swap exercise', q: '', m: L.state.exercises.find(e => e.id === d.ex[0].exId).primary }); });
+    await pg.evaluate(() => { const L = window.__ironlog, d = L.state.draft; L.openModal({ kind: 'picker', mode: 'swapBlock', b: 0, title: 'Swap Exercise', q: '', m: L.state.exercises.find(e => e.id === d.ex[0].exId).primary }); });
     await wait(300);
     const sw = await pg.evaluate(() => {
       const L = window.__ironlog, names = [];

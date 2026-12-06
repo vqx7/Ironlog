@@ -130,10 +130,10 @@ function startFree(): void {
   const dl = isDeloadWeek();
   ui.tab = 'today';
   begin(
-    { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
+    { ...freeDraft(dl ? 'Freestyle (Deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
     true
   );
-  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' });
+  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' });
 }
 
 /** A routine day started: lighter (half the sets at about 90% loads, one easy day), or in a deload week (the same for the whole week, and flagged so it never counts against a lift's trend or stall read). */
@@ -580,8 +580,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (di == null)
         openModal(
           m.old
-            ? { kind: 'picker', mode: 'addBlock', title: 'The lift of your old best', q: '', m: '', one: true }
-            : { kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }
+            ? { kind: 'picker', mode: 'addBlock', title: 'The Lift of Your Old Best', q: '', m: '', one: true }
+            : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }
         );
     };
     closeModal();
@@ -594,7 +594,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         d.editingId
           ? 'Editing a saved session. The edits will be lost.'
           : 'An unsaved session is open. Starting this one discards it.',
-        'Discard and start',
+        'Discard and Start',
         go,
         true
       );
@@ -673,7 +673,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         state.draft.editingId
           ? 'Editing a saved session. The edits will be lost.'
           : 'An unsaved session is open. Editing this one discards it.',
-        'Discard and edit',
+        'Discard and Edit',
         go,
         true
       );

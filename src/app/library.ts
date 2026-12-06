@@ -19,13 +19,13 @@ export const MUSCLES: readonly (readonly [MuscleKey, string])[] = [
   ['chest', 'Chest'],
   ['serratus', 'Serratus'],
   ['lats', 'Lats'],
-  ['upperBack', 'Upper back'],
+  ['upperBack', 'Upper Back'],
   ['traps', 'Traps'],
-  ['lowerBack', 'Lower back'],
-  ['frontDelts', 'Front delts'],
-  ['sideDelts', 'Side delts'],
-  ['rearDelts', 'Rear delts'],
-  ['rotatorCuff', 'Rotator cuff'],
+  ['lowerBack', 'Lower Back'],
+  ['frontDelts', 'Front Delts'],
+  ['sideDelts', 'Side Delts'],
+  ['rearDelts', 'Rear Delts'],
+  ['rotatorCuff', 'Rotator Cuff'],
   ['biceps', 'Biceps'],
   ['triceps', 'Triceps'],
   ['forearms', 'Forearms'],
@@ -193,7 +193,7 @@ export const EQUIP: readonly (readonly [string, string])[] = [
   ['dumbbell', 'Dumbbell'],
   ['cable', 'Cable'],
   ['machine', 'Machine'],
-  ['smith', 'Smith machine'],
+  ['smith', 'Smith Machine'],
   ['landmine', 'Landmine'],
   ['bodyweight', 'Bodyweight'],
   ['other', 'Other']
@@ -220,22 +220,22 @@ export const PLATE_SIDE_IDS: readonly string[] = [
 
 /** Cardio and mobility kinds, and when they were done against the lifting. */
 export const CARDIO: readonly (readonly [string, string])[] = [
-  ['walk', 'Treadmill walk'],
-  ['incline', 'Incline walk'],
+  ['walk', 'Treadmill Walk'],
+  ['incline', 'Incline Walk'],
   ['elliptical', 'Elliptical'],
   ['bike', 'Bike'],
-  ['stairs', 'Stair climber'],
+  ['stairs', 'Stair Climber'],
   ['rower', 'Rower'],
   ['run', 'Run'],
   ['hiit', 'HIIT'],
-  ['mobility', 'Mobility / stretching'],
+  ['mobility', 'Mobility / Stretching'],
   ['other', 'Other']
 ];
 export const CARDIOL = Object.fromEntries(CARDIO);
 export const CWHEN: readonly (readonly [string, string])[] = [
-  ['pre', 'Before lifting'],
-  ['post', 'After lifting'],
-  ['solo', 'On its own']
+  ['pre', 'Before Lifting'],
+  ['post', 'After Lifting'],
+  ['solo', 'On Its Own']
 ];
 export const CWHENL = Object.fromEntries(CWHEN);
 
@@ -305,19 +305,19 @@ export const LIB: readonly LibRow[] = [
 ['incDb','Incline DB Press','chest','frontDelts triceps','dumbbell','',''],
 ['smithInc','Smith Incline Press','chest','frontDelts triceps','smith','',''],
 ['machPress','Machine Chest Press','chest','frontDelts triceps','machine','',''],
-['dips','Dips (chest lean)','chest','triceps frontDelts','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
+['dips','Dips (Chest Lean)','chest','triceps frontDelts','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
 ['pecDeck','Pec Deck Fly','chest','frontDelts','machine','',''],
 ['cableFly','Cable Fly','chest','frontDelts','cable','',''],
 ['lowHighFly','Low-to-High Cable Fly','chest','frontDelts','cable','r','Arcs upward from hip height. Biases the upper (clavicular) chest.'],
 ['highLowFly','High-to-Low Cable Fly','chest','','cable','r','Arcs downward. Biases the lower (sternal) chest.'],
 ['dbFly','DB Fly','chest','frontDelts','dumbbell','',''],
-['pushup','Push-up','chest','triceps frontDelts serratus','bodyweight','b',''],
-['deficitPushup','Deficit Push-up','chest','triceps frontDelts serratus','bodyweight','br','Hands on handles or plates so the chest drops below hand level.'],
-['declinePushup','Decline Push-up (feet raised)','chest','frontDelts triceps serratus','bodyweight','b',`Feet on a bench: about ${pctOf(BWF.declinePushup)}% of bodyweight, against ${pctOf(BWF.pushup)}% for a floor push-up.`],
-['pullup','Pull-up','lats','biceps upperBack','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
-['chinup','Chin-up','lats','biceps upperBack','bodyweight','b',''],
-['assistPullup','Assisted Pull-up (machine)','lats','biceps upperBack','machine','ba','Type the help the machine gives. Less help is progress.'],
-['assistDip','Assisted Dip (machine)','chest','triceps frontDelts','machine','ba','Type the help the machine gives. Less help is progress.'],
+['pushup','Push-Up','chest','triceps frontDelts serratus','bodyweight','b',''],
+['deficitPushup','Deficit Push-Up','chest','triceps frontDelts serratus','bodyweight','br','Hands on handles or plates so the chest drops below hand level.'],
+['declinePushup','Decline Push-Up (Feet Raised)','chest','frontDelts triceps serratus','bodyweight','b',`Feet on a bench: about ${pctOf(BWF.declinePushup)}% of bodyweight, against ${pctOf(BWF.pushup)}% for a floor push-up.`],
+['pullup','Pull-Up','lats','biceps upperBack','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
+['chinup','Chin-Up','lats','biceps upperBack','bodyweight','b',''],
+['assistPullup','Assisted Pull-Up (Machine)','lats','biceps upperBack','machine','ba','Type the help the machine gives. Less help is progress.'],
+['assistDip','Assisted Dip (Machine)','chest','triceps frontDelts','machine','ba','Type the help the machine gives. Less help is progress.'],
 ['latPulldown','Lat Pulldown','lats','biceps upperBack','cable','',''],
 ['singlePulldown','Single-Arm Cable Pulldown','lats','biceps','cable','rs','Kneeling. Drive the elbow toward the hip with a long stretch at the top.'],
 ['straightArm','Straight-Arm Cable Pulldown','lats','','cable','',''],
@@ -360,7 +360,7 @@ export const LIB: readonly LibRow[] = [
 ['cgBench','Close-Grip Bench Press','triceps','chest frontDelts','barbell','',''],
 ['katana','Katana Triceps Extension','triceps','','cable','rs','Single arm from a low cable, extending overhead across the body.'],
 ['tatePress','Tate Press','triceps','','dumbbell','r','Elbows flare out as the DBs lower toward the chest.'],
-['triDips','Dips (upright, triceps focus)','triceps','chest frontDelts','bodyweight','b',''],
+['triDips','Dips (Upright, Triceps Focus)','triceps','chest frontDelts','bodyweight','b',''],
 ['inclineCurl','Incline DB Curl','biceps','','dumbbell','','Shoulder extended, so the long head works at long length.'],
 ['bayesianCurl','Bayesian Cable Curl','biceps','','cable','r','Face away from a low cable with the arm behind the torso. Tension at long length.'],
 ['preacher','Preacher Curl','biceps','','barbell','',''],
@@ -382,8 +382,8 @@ export const LIB: readonly LibRow[] = [
 ['woodchop','Cable Woodchop','obliques','abs','cable','s','Log reps per side.'],
 ['pallof','Pallof Press','obliques','abs','cable','rs','Anti-rotation press. Log reps per side.'],
 ['sideBend','DB Side Bend','obliques','','dumbbell','s',''],
-['neckCurl','Neck Flexion (plate or harness)','neck','','other','r','Start light and progress slowly.'],
-['neckExt','Neck Extension (harness)','neck','traps','other','r','Start light and progress slowly.'],
+['neckCurl','Neck Flexion (Plate or Harness)','neck','','other','r','Start light and progress slowly.'],
+['neckExt','Neck Extension (Harness)','neck','traps','other','r','Start light and progress slowly.'],
 ['neckBridge','Neck Bridge','neck','','bodyweight','br','Controlled range. Build tolerance gradually.'],
 ['hackSquat','Hack Squat','quads','glutes adductors','machine','',''],
 ['pendulum','Pendulum Squat','quads','glutes adductors','machine','',''],
@@ -451,7 +451,7 @@ export const LIB: readonly LibRow[] = [
 ['reverseCrunch','Reverse Crunch','abs','','bodyweight','b',''],
 ['crunch','Crunch','abs','','bodyweight','b',''],
 ['russianTwist','Russian Twist','obliques','abs','bodyweight','b','Log reps per side or total, the same way each time.'],
-['neckLat','Neck Lateral Flexion (plate or band)','neck','','other','rs','Start light and progress slowly.'],
+['neckLat','Neck Lateral Flexion (Plate or Band)','neck','','other','rs','Start light and progress slowly.'],
 ['neckMachine','4-Way Neck Machine','neck','traps','machine','r','Start light. Note which direction in the exercise note.'],
 ['goblet','Goblet Squat','quads','glutes adductors','dumbbell','',''],
 ['revLunge','Reverse Lunge','quads','glutes adductors','dumbbell','s','Stepping back is easier on the knees than a forward lunge.'],
@@ -463,7 +463,7 @@ export const LIB: readonly LibRow[] = [
 ['cableAbduction','Cable Hip Abduction','abductors','glutes','cable','s',''],
 ['slCalf','Single-Leg DB Calf Raise','calves','','dumbbell','s','Full stretch at the bottom with a pause.'],
 ['donkeyCalf','Donkey Calf Raise','calves','','machine','r','Hips bent, so the calves work at a longer length.'],
-['pushupPlus','Push-up Plus','serratus','chest triceps','bodyweight','b','At the top, keep pushing the floor away so the shoulder blades wrap forward.'],
+['pushupPlus','Push-Up Plus','serratus','chest triceps','bodyweight','b','At the top, keep pushing the floor away so the shoulder blades wrap forward.'],
 ['serratusPunch','Cable Serratus Punch','serratus','','cable','rs','Arm straight. Reach forward past lockout by moving only the shoulder blade.'],
 ['cableER','Cable External Rotation','rotatorCuff','','cable','s','Elbow at your side, forearm rotates out. Light and slow.'],
 ['sideLyingER','Side-Lying DB External Rotation','rotatorCuff','rearDelts','dumbbell','s','Light and slow; stop well short of any pinch.'],
@@ -479,9 +479,10 @@ export const LIB: readonly LibRow[] = [
 ];
 
 /* Most common (V: 53 marked Common was too many to help). The lifts
-   in the top 25 of logged sets, overall or for men or women, in StrengthLog's
-   data from over 700,000 users (2025): measured, not picked. Shown as a Most
-   common tag, first in the exercise picker, and a filter in the library.
+   in the top 25 of logged sets, overall or for men or women, in a 2025 count
+   of over 700,000 lifters' logs: measured, not picked (its source is named in
+   docs/EVIDENCE.md, never on screen). Shown as a Most Common tag, first in the
+   exercise picker, and a filter in the library.
    Nothing stored: it follows the library id, and an exercise someone marks
    as less common is not called most common. */
 export const COMMON: ReadonlySet<string> = new Set([
@@ -530,10 +531,39 @@ export const isCommon = (
    gave a lift before are kept here by id: a log holding one of them
    reads the lift by its name now (normalize), a name the lifter typed stays,
    and an import naming the lift as before still finds it (impMatch). */
-/** The names the library gave a built-in lift before it renamed it, by id: Reverse Pec Deck until r66. */
-export const LIB_NAMES_BEFORE: Readonly<Record<string, readonly string[]>> = {
-  reversePecDeck: ['Reverse Pec Deck']
+/* Every name took Apple's title style later (V, 2026-12-03). Those lifts read by the name in the title style where a log
+   holds the one before (normalize), and are saved, sent and compared by the one before (merge.ts savedAs), as a
+   refiled lift's equipment is: so the rename rewrites no log, and the copy an older build holds is the same record. */
+/** The name a built-in lift is saved by, by id, where the name it reads by took the title style: the one every log holds. */
+const LIB_NAMES_SAVED: Readonly<Record<string, string>> = {
+  dips: 'Dips (chest lean)',
+  pushup: 'Push-up',
+  deficitPushup: 'Deficit Push-up',
+  declinePushup: 'Decline Push-up (feet raised)',
+  pullup: 'Pull-up',
+  chinup: 'Chin-up',
+  assistPullup: 'Assisted Pull-up (machine)',
+  assistDip: 'Assisted Dip (machine)',
+  triDips: 'Dips (upright, triceps focus)',
+  neckCurl: 'Neck Flexion (plate or harness)',
+  neckExt: 'Neck Extension (harness)',
+  neckLat: 'Neck Lateral Flexion (plate or band)',
+  pushupPlus: 'Push-up Plus'
 };
+/** The names the library gave a built-in lift before it renamed it, by id: Reverse Pec Deck until r66, and each name saved
+    as before the title style (LIB_NAMES_SAVED). */
+export const LIB_NAMES_BEFORE: Readonly<Record<string, readonly string[]>> = {
+  reversePecDeck: ['Reverse Pec Deck'],
+  ...Object.fromEntries(Object.entries(LIB_NAMES_SAVED).map(([id, name]) => [id, [name]]))
+};
+/** The name the library gives lift `id` now, or undefined for a lift it does not hold. */
+const LIB_NAME = new Map(LIB.map(([id, name]) => [id, name]));
+/** The name lift `e` is saved as: the one before the title style where it holds the library's name now (above), else its own. */
+export function nameAsSaved(e: { readonly id: string; readonly name: string; readonly custom?: boolean }): string {
+  if (e.custom) return e.name;
+  const was = LIB_NAMES_SAVED[e.id];
+  return was !== undefined && e.name === LIB_NAME.get(e.id) ? was : e.name;
+}
 
 /* The same for a lift's equipment: a log holds the equipment the library gave a lift when it was saved, so a lift the
    library refiles keeps the old one on every phone that saved before. One the library gave before reads as the
@@ -548,7 +578,7 @@ const LIB_EQUIP = new Map(LIB.map(([id, , , , equip]) => [id, equip]));
 /** The equipment the library files lift `id` with now, or undefined for a lift it does not hold. */
 const libEquipOf = (id: string): string | undefined => LIB_EQUIP.get(id);
 /* A refiled lift is read on its new equipment and saved, sent and compared with the old one, unless the lifter picked
-   the old one since (equipOwn): so the refile rewrites no log (merge.ts savedEquip), and the app's own sets spreadsheet,
+   the old one since (equipOwn): so the refile rewrites no log (merge.ts savedAs), and the app's own sets spreadsheet,
    read back, reads it as the log it came from did (importflow.ts: a lift saved as a machine lift keeps its machines). */
 /** The equipment lift `e` is saved as: the library's old one where it holds the library's present one unpicked
     (above), else its own. */
@@ -860,7 +890,7 @@ export function profHeavy(
 /** The tip beside the library's Most common and Less common filter: where
     the list comes from, and what less common means. */
 export const COMMON_TIP =
-  'Most common: the lifts in the top 25 by sets logged, overall, for men, or for women, among over 700,000 StrengthLog users (2025). Less common: useful lifts many gyms or programs skip, a judgment.';
+  "**Most Common**: the lifts in the top 25 by sets logged, overall, for men, or for women, in a 2025 count of over 700,000 lifters' logs. **Less Common**: useful lifts many gyms or programs skip, a judgment.";
 
 /** Most common lifts first, the rest after, each in the order given. */
 export const commonFirst = <E extends Pick<Exercise, 'id' | 'custom' | 'rare'>>(list: readonly E[]): E[] => [

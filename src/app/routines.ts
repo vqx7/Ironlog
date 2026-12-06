@@ -487,7 +487,7 @@ export function daySets(day: { items: { sets: number | string }[] }): number {
    the week bar with its exercises planned). A name typed stays. */
 /** What a day given an exercise becomes: a training day, named Training day when it was a rest day named Rest. */
 export function trainOn(d: { rest: boolean; name: string }): { rest: false; name: string } {
-  return { rest: false, name: d.rest && d.name === 'Rest' ? 'Training day' : d.name };
+  return { rest: false, name: d.rest && d.name === 'Rest' ? 'Training Day' : d.name };
 }
 
 /* A superset is consecutive items sharing an id. Groups of one are not

@@ -17,7 +17,18 @@
 //   7. The switch by itself at the daily check (decision 4): what counts toward it, what holds it, Forget it, each
 //      with a copy of the gate with one rule broken that must fail a case.
 //   8. Switch back: the documents written back, the layout with `made` kept and `hold`, every other phone crossing back.
-//   ROWS_PART=mirror|cost|seeds|old|broken|decide|gate|back node tests/rows.js     one part alone
+//   9. The reviews' probes and histories: the histories reviews of the sync wrote by hand (sim-probes.js) and the
+//      shortest failing ones their sweeps found (sim-histories.json), each held to the strict rules in the
+//      configuration it was found in. What fails while the documents decide is named by the tracker's row that holds
+//      it, and the same actions with the rows deciding keep every rule.
+//   ROWS_PART=mirror|cost|seeds|old|broken|decide|gate|back|probes node tests/rows.js     one part alone (or several: back,probes)
+//   10. The sweep a review runs, on request only (ROWS_PART=sweep): strict histories from seeds in one configuration
+//      (SWEEP_CFG), each failure saved, shrunk if asked, and replayed. ROWS_CFG=<name> (prefix midst- for the lifter
+//      acting inside a request), ROWS_FROM=<first seed>, ROWS_SEEDS=<how many>, ROWS_STEPS=<actions, 60>,
+//      ROWS_WTS="del=18,restore=16" (each action's weight), ROWS_SRC=<dir> (the source tested), ROWS_OUT=<dir> (where
+//      failures are saved, a temporary folder by default), ROWS_SHRINK=1 (each failure shrunk to its shortest),
+//      ROWS_REPLAY=<file.json> (one saved history, its configuration its own) and ROWS_TRACE=s4,k2 (where each phone
+//      and the account hold those records after each action of a replay).
 //   ROWS_PART=mirror ROWS_CASE=workout node tests/rows.js         the mirror's cases whose name holds the text
 //   ROWS_PART=decide ROWS_SRC=<dir> node tests/rows.js        the edges of the rows deciding on another source (src/app
 //      under <dir>): the build before, to show a new case fails there
@@ -30,7 +41,7 @@ const { phoneOf } = require('./sim');
 const { rowsDb, LIST } = require('./rowsdb');
 const ROOT = path.join(__dirname, '..');
 const PART = process.env.ROWS_PART || '';
-const part = name => !PART || PART === name;
+const part = name => !PART || PART.split(',').includes(name);
 const fails = [];
 const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 900))); return !!c; };
 // The source of 2.76 (build r122), the last build before a session's move between documents was handled.
@@ -1675,6 +1686,45 @@ for (const [path, open] of Object.entries(MEET_PATHS))
     };
 const HERE = process.env.ROWS_SRC || ROOT;
 
+/* The configurations of the histories a review sweeps, by name: how many phones, which is a tab of another, whether the
+   rows decide from the start (switched), may be switched by a phone (switchable) or only by the daily check
+   (noswitch), the clocks' skews, whether **Switch back** is one of the actions, and for a mixed fleet each phone's build
+   ('this', the source tested, or 'docs', 2.78.2). */
+const SWEEP_CFG = {
+  two: { dirs: 2, switched: true }, three: { dirs: 3, switched: true },
+  midway: { dirs: 2, switchable: true }, midway3: { dirs: 3, switchable: true },
+  tabs: { dirs: 3, tabs: { 1: 0 }, switched: true }, tabsmid: { dirs: 3, tabs: { 1: 0 }, switchable: true },
+  skew: { dirs: 2, switched: true, skews: [0, -3600000, 0] }, skewmid: { dirs: 2, switchable: true, skews: [0, 7200000, 0] },
+  back: { dirs: 2, switched: true, backs: true }, back3: { dirs: 3, switched: true, backs: true }, backmid: { dirs: 2, switchable: true, backs: true },
+  docs: { dirs: 2, switchable: true, noswitch: true }, docs3: { dirs: 3, switchable: true, noswitch: true },
+  docstabs: { dirs: 3, tabs: { 1: 0 }, switchable: true, noswitch: true },
+  docsskew: { dirs: 2, switchable: true, noswitch: true, skews: [0, 7200000, 0] }, docsskewb: { dirs: 2, switchable: true, noswitch: true, skews: [0, -3600000, 0] },
+  mix: { mixed: ['this', 'docs'] }, mixr: { mixed: ['docs', 'this'] }, mix3: { mixed: ['this', 'docs', 'this'] }, mixtabs: { mixed: ['this', 'this', 'docs'], tabs: { 1: 0 } }
+};
+/** The options of a strict history in configuration `cfg`, its phones on the source at `src` or, in a mixed fleet, on `docs()` (2.78.2). */
+function cfgOpts(cfg, src, docs) {
+  const o = SWEEP_CFG[cfg.replace(/^midst-/, '')];
+  if (!o) throw new Error(`no configuration ${cfg}; the configurations: ${Object.keys(SWEEP_CFG).join(', ')}`);
+  const base = o.mixed
+    ? { dirs: o.mixed.map(x => (x === 'this' ? src : docs())), tabs: o.tabs, switchable: true, noswitch: true }
+    : { dirs: Array(o.dirs).fill(src), tabs: o.tabs, switched: o.switched, switchable: o.switchable, noswitch: o.noswitch, backs: o.backs, skews: o.skews };
+  return { ...base, strict: true, midst: cfg.startsWith('midst-') };
+}
+/** The same actions with every phone on `src` and the rows deciding from the start: a script's own switch has nothing left to do. */
+function rowsOpts(cfg, src, phones) {
+  const o = SWEEP_CFG[cfg.replace(/^midst-/, '')] || {};
+  return { dirs: Array(Math.max(phones, o.mixed ? o.mixed.length : o.dirs || 2)).fill(src), tabs: o.tabs, skews: o.skews, strict: true, switched: true, midst: cfg.startsWith('midst-') };
+}
+/** Where phone state `St` holds record `id`: the log, Recently Deleted, the open workout, or nowhere. */
+function whereIn(St, id) {
+  const out = [];
+  for (const s of St.sessions.filter(x => x.id === id || x.id.startsWith(id + '-'))) out.push(`log ${s.id === id ? '' : s.id + ' '}${s.date} note=${JSON.stringify(s.notes)} sets=${s.ex.map(b => b.sets.map(x => x.r).join('.')).join('|')}`);
+  for (const c of (St.cardio || []).filter(x => x.id === id)) out.push(`log (cardio) ${c.date} note=${JSON.stringify(c.note)}`);
+  for (const t of St.trash.filter(x => x.id === id || x.id.startsWith(id + '-'))) out.push(`Recently Deleted ${t.id === id ? '' : t.id + ' '}${t.date}${t.at ? ' at=' + t.at : ' no moment'}${t.clash ? ' clash' : ''}`);
+  if (St.draft && St.draft.id === id) out.push(`open workout ${St.draft.ex[0].sets.map(x => (x.done ? x.r : '-')).join(',')} date=${St.draft.date} note=${JSON.stringify(St.draft.notes || '')}`);
+  return out.length ? out.join(' + ') : 'nowhere';
+}
+
 (async () => {
   const R = await rowsDb();
   if (part('mirror')) {
@@ -2520,6 +2570,108 @@ const HERE = process.env.ROWS_SRC || ROOT;
       try { for (const w of which) { out = await CASES[w](dir, R); if (out.length) break; } } catch (e) { out = ['crashed: ' + String((e && e.message) || e).slice(0, 120)]; }
       ok(out.length > 0, `the cases fail on the rows module with one rule broken: ${name}`, 'nothing failed');
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  /* ---------- 9. the reviews' probes and histories ---------- */
+  if (part('probes')) {
+    /* A database of its own: the parts before it have the account refuse thousands of writes, and PGlite runs out of
+       stack after about 1,800 refused statements (rowsdb.js). */
+    const R = await rowsDb();
+    let docs = null;
+    const docsTree = () => docs || (docs = sourceAt(DOCS_DECIDE));
+    const rulesOf = r => [...new Set(r.fails.map(f => f.rule))].sort();
+    const PROBES = require('./sim-probes');
+    const t0 = Date.now(); let n = 0;
+    for (const [name, P] of Object.entries(PROBES).filter(([, v]) => v && v.script)) {
+      const script = () => (typeof P.script === 'function' ? P.script() : P.script);
+      const dirs = P.mixed ? P.mixed.map(x => (x === 'this' ? ROOT : docsTree())) : Array(P.dirs || 2).fill(ROOT);
+      const r = await history({ dirs, tabs: P.tabs, skews: P.skews, rows: R, name: acct(), strict: true, script: script(), ...(P.mode === 'rows' ? { switched: true } : { switchable: true, noswitch: true }) });
+      PROBES.notes.splice(0); n++;
+      if (!P.rules) { ok(said(r).length === 0, `probe ${name}, the documents deciding${P.mixed ? ' beside 2.78.2' : ''}: the strict rules hold`, said(r)); continue; }
+      const got = rulesOf(r);
+      ok(r.errors.length === 0 && got.join() === [...P.rules].sort().join(), `probe ${name}, the documents deciding${P.mixed ? ' beside 2.78.2' : ''}: fails ${P.rules.join(', ')} and no other rule, the documents' limit ${P.row} holds`, { got, errors: r.errors.slice(0, 2) });
+      const w = await history({ dirs: Array(dirs.length).fill(ROOT), tabs: P.tabs, skews: P.skews, rows: R, name: acct(), strict: true, switched: true, script: script() });
+      PROBES.notes.splice(0);
+      ok(said(w).length === 0, `probe ${name} with the rows deciding${P.mixed ? ', every phone on this build' : ''}: the strict rules hold (${P.row})`, said(w));
+    }
+    console.log(`     ${n} probes in ${Math.round((Date.now() - t0) / 1000)} s`);
+    const H = JSON.parse(fs.readFileSync(path.join(__dirname, 'sim-histories.json'), 'utf8'));
+    const rowName = id => (/^\d+$/.test(id) ? 'PENDING ' + id : id);
+    for (const c of H) {
+      const r = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script });
+      if (!c.rules.length) { ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r)); continue; }
+      ok(r.errors.length === 0 && rulesOf(r).join() === [...c.rules].sort().join(), `${c.name} (${c.from}): fails ${c.rules.join(', ')} and no other rule, the limit ${rowName(c.row)} holds`, { got: rulesOf(r), errors: r.errors.slice(0, 2) });
+      // After a Switch back the documents decide again, so the rows deciding throughout is another history.
+      if (c.script.some(x => x.op === 'switchback')) continue;
+      const w = await history({ ...rowsOpts(c.cfg, ROOT, Math.max(...c.script.map(x => x.p + 1))), rows: R, name: acct(), script: c.script });
+      ok(said(w).length === 0, `${c.name}, every phone on this build and the rows deciding: the strict rules hold (${rowName(c.row)})`, said(w));
+    }
+    /* **Switch back** in one tab while the other tab, not yet having heard of it, ticks a set: before the tap and
+       while it is on its way. The workout stays open in both tabs with every set ticked, and nothing fails. */
+    for (const when of ['before', 'during']) {
+      const r = await history({ dirs: [ROOT, ROOT, ROOT], tabs: { 1: 0 }, rows: R, strict: true, switched: true, name: acct(), script: [{ p: 1, op: 'start', id: 'k2', v: '2026-10-17' }, { p: 1, op: 'tick', i: 0 }, { p: 0, op: 'check' }] });
+      const [A, B] = r.phones; let back;
+      if (when === 'before') { await r.run({ p: 0, op: 'tick', i: 2, now: true }); back = await B.E.switchBack(); }
+      else { const going = B.E.switchBack(); await r.run({ p: 0, op: 'tick', i: 2, now: true }); back = await going; }
+      await r.run({ p: 1, op: 'tick', i: 3 }); await r.check();
+      const open = [A, B].map(P => P.state().draft).map(d => (d ? d.id + ' ' + d.ex[0].sets.map(x => (x.done ? 'x' : '-')).join('') : 'none'));
+      ok(back === 'done' && said(r).length === 0 && open.every(x => x === 'k2 x-xx'), `Switch back in one tab ${when === 'before' ? 'after' : 'while'} the other ticks a set: done, the workout open in both tabs with the three sets ticked, and the strict rules hold`, { back, open, said: said(r) });
+    }
+    await R.close();
+  }
+
+  /* ---------- 10. the sweep a review runs (on request only) ---------- */
+  if (PART === 'sweep') {
+    const { shrink } = require('./simlib');
+    // A fresh database every 100 histories, so the refused writes of a long sweep never run PGlite out of stack (rowsdb.js).
+    let R = await rowsDb(), since = 0;
+    const fresh = async () => { if (++since < 100) return; await R.close(); R = await rowsDb(); since = 0; };
+    const cfg = process.env.ROWS_CFG || 'two', from = Number(process.env.ROWS_FROM || 1), count = Number(process.env.ROWS_SEEDS || 20), steps = Number(process.env.ROWS_STEPS || 60);
+    const out = process.env.ROWS_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-sweep-'));
+    fs.mkdirSync(out, { recursive: true });
+    const wts = process.env.ROWS_WTS ? Object.fromEntries(process.env.ROWS_WTS.split(',').map(x => { const [a, b] = x.split('='); return [a, Number(b)]; })) : undefined;
+    let docs = null;
+    const docsTree = () => docs || (docs = sourceAt(DOCS_DECIDE));
+    const rulesOf = r => [...new Set(r.fails.map(f => f.rule))];
+    if (process.env.ROWS_REPLAY) {
+      const F = JSON.parse(fs.readFileSync(process.env.ROWS_REPLAY, 'utf8'));
+      const ids = (process.env.ROWS_TRACE || '').split(',').filter(Boolean);
+      const r = await history({ ...cfgOpts(F.cfg || cfg, HERE, docsTree), rows: R, name: acct(), script: [] });
+      const show = async what => { if (!ids.length) return; console.log(`-- after ${what}`); for (const id of ids) for (const Q of r.phones) console.log(`   ${id} on ${Q.name}: ${whereIn(Q.state(), id)}${Q.E.rowsDecideHere ? ' (rows decide: ' + Q.E.rowsDecideHere() + ')' : ''}`); };
+      await show('the start');
+      for (const x of F.script) { await r.run(x); await show(told([x])); }
+      await r.check(); await show('the last check');
+      for (const Q of r.phones) if (Q.toasts.length) console.log(`   ${Q.name} said: ${JSON.stringify(Q.toasts.slice(-4))}`);
+      console.log(`replayed ${F.cfg || cfg} on ${HERE}: ${told(F.script)}`);
+      await R.close();
+      ok(said(r).length === 0, 'the strict rules hold', { said: said(r), known: r.known });
+    } else {
+      let bad = 0, switched = 0, backs = 0; const rules = {}, known = {}; const t0 = Date.now();
+      for (let seed = from; seed < from + count; seed++) {
+        await fresh();
+        const o = { ...cfgOpts(cfg, HERE, docsTree), rows: R, name: acct(), seed, steps, wts };
+        let r;
+        try { r = await history(o); } catch (e) { bad++; console.log(`CRASH ${cfg} seed ${seed}: ${String((e && e.stack) || e).split('\n').slice(0, 3).join(' | ')}`); continue; }
+        if (r.switchedAt >= 0) switched++;
+        if (r.backs.length) backs++;
+        for (const [k, v] of Object.entries(r.known)) known[k] = (known[k] || 0) + v;
+        if (!said(r).length) continue;
+        bad++;
+        for (const f of r.fails) rules[f.rule] = (rules[f.rule] || 0) + 1;
+        const file = path.join(out, `fail-${cfg}-${seed}.json`);
+        fs.writeFileSync(file, JSON.stringify({ cfg, seed, src: HERE, wts, script: r.script }));
+        console.log(`FAIL ${cfg} seed ${seed}: ${JSON.stringify(said(r).slice(0, 3)).slice(0, 600)} (${file})`);
+        if (process.env.ROWS_SHRINK) {
+          const firstRule = r.fails.length ? r.fails[0].rule : null;
+          const still = x => (firstRule ? x.fails.some(f => f.rule === firstRule) : said(x).length > 0);
+          const small = await shrink({ ...cfgOpts(cfg, HERE, docsTree), rows: R, get name() { return acct(); } }, r.script, still);
+          fs.writeFileSync(file.replace(/\.json$/, '-small.json'), JSON.stringify({ cfg, seed, src: HERE, script: small }));
+          console.log(`     shrunk to ${small.length} actions: ${told(small)}`);
+        }
+      }
+      await R.close();
+      console.log(`${cfg}${wts ? ' ' + process.env.ROWS_WTS : ''} on ${HERE}: ${count} histories of ${steps} actions from seed ${from}, ${bad} failed, ${switched} switched, ${backs} with a Switch back tried, ${Math.round((Date.now() - t0) / 1000)} s; by rule ${JSON.stringify(rules)}; counted apart ${JSON.stringify(known)}; failures in ${out}`);
+      ok(true, 'the sweep ran; each failure is listed above, saved, and sorted by hand (CLAUDE.md, How work is done 10 and 11)');
     }
   }
   await R.close();

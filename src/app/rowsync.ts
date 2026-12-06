@@ -3,7 +3,7 @@
    its notes, worked out from the log's content against the rows as last agreed; reads what changed in the account
    since; takes back as its own the writes it sent whose answer was lost; decides each record changed on both sides
    by one rule; puts what it takes into the log in one change; and sends what is left. The documents are read and
-   written no more, but by "Switch back".
+   written no more, but by "Switch Back".
 
    It runs in the sync's own queue, as the documents' sync did, so the scheduler, its statuses and retries, offline, a
    refused sign-in and a deleted account are handled by the code that handled them (sync.ts tells it how, at start).
@@ -684,7 +684,7 @@ function otherTab(): void {
   const other = storedElsewhere();
   if (other && ctx) ctx.mergeStored(other);
 }
-/** What the rows' sync did today on this phone, for "Copy diagnostics" (V's numbers, the design's part 2, 11): its
+/** What the rows' sync did today on this phone, for "Copy Diagnostics" (V's numbers, the design's part 2, 11): its
     reads and writes and their sizes in characters, and how long its last pass took, in milliseconds. */
 interface Counted {
   day: string;
@@ -701,7 +701,7 @@ function counted(): Counted {
   if (!tally || tally.day !== day) tally = { day, pulls: 0, pullBytes: 0, pushes: 0, pushBytes: 0, ms: 0 };
   return tally;
 }
-/** The rows' numbers for "Copy diagnostics": today's tally and the sizes of the two keys the rows keep on the phone. */
+/** The rows' numbers for "Copy Diagnostics": today's tally and the sizes of the two keys the rows keep on the phone. */
 export function rowsNumbers(): Counted & { table: number; small: number } {
   return { ...counted(), table: (prefGet(ROWS_KEY) || '').length, small: (prefGet(NOW_KEY) || '').length };
 }

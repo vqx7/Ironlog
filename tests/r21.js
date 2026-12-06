@@ -48,7 +48,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await page.click('#modal [data-act="pastGo"][data-day="0"]'); await page.waitForTimeout(150);
   const d0 = await ev(() => { const d = window.__ironlog.state.draft; const b = d.ex.find(x => x.exId === 'bench'); return { past: d.past, date: d.date, started: d.startedAt, day: d.dayName, kick: document.querySelector('.ph .kick').textContent, meta: document.querySelector('.ph .meta').innerText, checkin: !!document.querySelector('[data-mkey="checkin"],[data-sk="logger:checkin"]') || /Check-in/.test(document.getElementById('view').innerText), rest: document.querySelectorAll('[data-act="tStart"]').length, last: b.last, tab: window.__ironlog.ui.tab, modal: !!window.__ironlog.ui.modal }; });
   ok(d0.past === true && d0.date === '2026-09-21' && d0.started === null && d0.day === 'Chest', 'a Chest session dated Monday, with no clock running', d0);
-  ok(/Past workout/.test(d0.kick) && /Mon, Sep 21, 2026/.test(d0.meta), 'the header says it is a past workout and for which date', d0);
+  ok(/Past Workout/.test(d0.kick) && /Mon, Sep 21, 2026/.test(d0.meta), 'the header says it is a past workout and for which date', d0);
   ok(!d0.checkin && d0.rest === 0, 'quick entry: no check-in and no rest timer buttons', d0);
   ok(d0.last.includes(`(${await ev(d => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), beforeBench)})`), 'last time is read as of that date', { last: d0.last, want: beforeBench });
 
@@ -95,7 +95,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 
   // ---- History: Log a past workout, Freestyle.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
-  ok(await ev(() => !!document.querySelector('.ph [data-act="pastOpen"]')), 'History has Log a past workout at the top');
+  ok(await ev(() => !!document.querySelector('.ph [data-act="pastOpen"]')), 'History has Log a Past Workout at the top');
   await page.click('.ph [data-act="pastOpen"]'); await page.waitForTimeout(80);
   ok(await ev(() => document.querySelector('#modal [data-pbind="date"]').value === '2026-09-23'), 'from History it starts on yesterday');
   await page.click('#modal [data-act="pastGo"][data-day="free"]'); await page.waitForTimeout(120);
@@ -181,12 +181,12 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => window.__ironlog.saveNow());
   await page.reload(); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await page.waitForTimeout(100);
   const rl = await ev(() => { const d = window.__ironlog.state.draft; return { past: d && d.past, date: d && d.date, kick: document.querySelector('.ph .kick').textContent }; });
-  ok(rl.past === true && rl.date === '2026-09-21' && /Past workout/.test(rl.kick), 'a past draft survives a reload', rl);
+  ok(rl.past === true && rl.date === '2026-09-21' && /Past Workout/.test(rl.kick), 'a past draft survives a reload', rl);
   const lv = await ev(() => { const w = [...document.querySelectorAll('#wkbar .w')]; return { mon: w[0].classList.contains('live'), monAct: w[0].dataset.act, thu: w[3].classList.contains('live') }; });
   ok(lv.mon && !lv.thu && lv.monAct === 'wkGo', 'the week bar marks the past session on its own date, and tapping it opens the session', lv);
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
   await page.click('#wkbar .w.live'); await page.waitForTimeout(80);
-  ok(await ev(() => window.__ironlog.ui.tab === 'today' && /Past workout/.test(document.querySelector('.ph .kick').textContent)), 'from another tab, the marked day goes back to the session');
+  ok(await ev(() => window.__ironlog.ui.tab === 'today' && /Past Workout/.test(document.querySelector('.ph .kick').textContent)), 'from another tab, the marked day goes back to the session');
   await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
 
   // ---- 57: the Today card follows the theme; the rest-timer bar stays inked.
@@ -242,19 +242,19 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // r28 at V's request): Report a problem is in the menu at the top right of
   // every tab and in Settings, Help, near the bottom.
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-  ok(await nev(() => !!document.querySelector('#view > [data-mkey="help"] [data-act="fbOpen"][data-cat="bug"]') && !document.querySelector('[data-mkey="feedback"]')), 'Settings, Help has Report a problem');
+  ok(await nev(() => !!document.querySelector('#view > [data-mkey="help"] [data-act="fbOpen"][data-cat="bug"]') && !document.querySelector('[data-mkey="feedback"]')), 'Settings, Help has Report a Problem');
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
   await N.page.click('#saveState'); await N.page.waitForTimeout(80);
-  ok(await nev(() => { const r = [...document.querySelectorAll('#modal .mnu')].map(b => b.textContent.replace('›', '').trim()); return r[0] === 'Report a problem' && r.includes('Guide') && !document.querySelector('#modal [data-act="fbInbox"]'); }), 'the menu: Report a problem first, the Guide, no inbox without an owner account');
+  ok(await nev(() => { const r = [...document.querySelectorAll('#modal .mnu')].map(b => b.textContent.replace('›', '').trim()); return r[0] === 'Report a Problem' && r.includes('Guide') && !document.querySelector('#modal [data-act="fbInbox"]'); }), 'the menu: Report a Problem first, the Guide, no inbox without an owner account');
   await N.page.click('#modal .mnu[data-act="fbOpen"]'); await N.page.waitForTimeout(80);
   const hasSvc = await nev(() => !!window.ironlogFeedback);
   if (hasSvc) {
     // The standalone build, signed out: reports need an account (V's choice, r25).
     const so = await nev(() => { const m = document.getElementById('modal'); return { t: m.innerText, signin: !!m.querySelector('[data-act="acctOpen"][data-mode="signin"]'), copy: !!m.querySelector('[data-act="fbCopy"]'), box: !!m.querySelector('[data-fbind="msg"]') }; });
-    ok(/Report a problem/.test(so.t) && /Sign in to send a report/.test(so.t) && so.signin && so.copy && !so.box, 'signed out: asks to sign in, with Copy the details for a message', so);
+    ok(/Report a Problem/.test(so.t) && /Sign in to send a report/.test(so.t) && so.signin && so.copy && !so.box, 'signed out: asks to sign in, with Copy the Details for a message', so);
   } else {
     const fb0 = await nev(() => { const m = window.__ironlog.ui.modal; return { kind: m.kind, from: m.from, title: document.getElementById('fbH').textContent, cats: [...document.querySelectorAll('#modal [data-act="fbCat"]')].map(b => b.textContent), btn: document.querySelector('#modal [data-act="fbSend"]').textContent, tip: document.querySelector('#modal .tipi').dataset.tip, count: document.getElementById('fbCount').textContent }; });
-    ok(fb0.kind === 'feedback' && fb0.from === 'history' && fb0.title === 'Report a problem' && fb0.cats.join() === 'Problem,Question,Suggestion' && fb0.count === '0 / 1000', 'the sheet: Report a problem, Problem first, a character count, and the screen you came from', fb0);
+    ok(fb0.kind === 'feedback' && fb0.from === 'history' && fb0.title === 'Report a Problem' && fb0.cats.join() === 'Problem,Question,Suggestion' && fb0.count === '0 / 1000', 'the sheet: Report a Problem, Problem first, a character count, and the screen you came from', fb0);
     ok(/Never your workouts/.test(fb0.tip) && /app owner/.test(fb0.tip), 'it says what is attached, and that it goes to the app owner');
     await N.page.fill('#modal [data-fbind="msg"]', 'too short'); await N.page.click('#modal [data-act="fbSend"]'); await N.page.waitForTimeout(60);
     ok(/10 characters or more/.test(await nev(() => window.__ironlog.ui.modal.err || '')), 'a report under 10 characters is refused');
@@ -278,7 +278,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // From an exercise's ⋯ menu the exercise is attached.
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); });
   await nev(() => document.querySelector('[data-act="bMenu"][data-b="0"]').click()); await N.page.waitForTimeout(60);
-  ok(await nev(() => { const b = document.querySelector('#modal [data-op="fbOpen"]'); return !!b && /Report a problem/.test(b.textContent); }), 'an exercise\'s ⋯ menu has Report a problem');
+  ok(await nev(() => { const b = document.querySelector('#modal [data-op="fbOpen"]'); return !!b && /Report a Problem/.test(b.textContent); }), 'an exercise\'s ⋯ menu has Report a Problem');
   await N.page.click('#modal [data-op="fbOpen"]'); await N.page.waitForTimeout(80);
   const fb2 = await nev(() => { const L = window.__ironlog; const m = L.ui.modal; return { kind: m.kind, ex: m.ex, from: m.from, want: L.EX(L.state.draft.ex[0].exId).name }; });
   ok(fb2.kind === 'feedback' && fb2.ex === fb2.want && fb2.from === 'session', 'from a session: the exercise and "session" are attached', fb2);

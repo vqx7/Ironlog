@@ -20,7 +20,7 @@
 //      typed steps that set and leaves the next set alone; since 2.41 (REV8-O1, the review of 2.36 to 2.41) it ticks
 //      the set too, as leaving the field any other way does (the pills stay on it, NEW-100).
 // R83_ONLY=1,2,3,4,5,6,7 runs some sections.
-const { open } = require('./h');
+const { open, asDrawn } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -69,7 +69,7 @@ async function app(o = {}) {
     const chips = async () => D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('[aria-label="Plates on hand"] button')].map(b => [b.dataset.v, b.getAttribute('aria-pressed')]); });
     const kg = await chips();
     const has = v => kg.find(c => c[0] === v);
-    ok(['2', '1.5', '1', '0.5'].every(v => has(v) && has(v)[1] === 'false') && has('20')[1] === 'true', '2. in kg, Your gym offers 2, 1.5, 1 and 0.5 kg as buttons, off, beside the usual plates', kg);
+    ok(['2', '1.5', '1', '0.5'].every(v => has(v) && has(v)[1] === 'false') && has('20')[1] === 'true', '2. in kg, Your Gym offers 2, 1.5, 1 and 0.5 kg as buttons, off, beside the usual plates', kg);
     const before = await D.page.evaluate(() => { const L = window.__ironlog; return L.suggest('bench', L.planFor('bench'), {}).target; });
     ok(await D.page.evaluate(() => !window.__ironlog.state.settings.gym || !window.__ironlog.state.settings.gym.plates), '2. (a guard) with none tapped, the gym keeps no plate list, so no load moves');
     await D.page.evaluate(() => window.__ironlog.ACT.gymPlate({ dataset: { v: '1' } })); // the section may be folded; its tap's own handler
@@ -85,7 +85,7 @@ async function app(o = {}) {
     ok(after === before, '2. (a guard) back to the usual plates, the suggestion is as before', { before, after });
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.invalidate(); L.render(); });
     const lb = await chips();
-    ok(lb.some(c => c[0] === '1.25' && c[1] === 'false'), '2. in lb, Your gym offers 1.25 lb as a button, off', lb);
+    ok(lb.some(c => c[0] === '1.25' && c[1] === 'false'), '2. in lb, Your Gym offers 1.25 lb as a button, off', lb);
     await D.browser.close();
   }
 
@@ -158,7 +158,7 @@ async function app(o = {}) {
       // moves beside it in one even line, "5 kg", "1 rep", at least 8 px clear of the minus and plus drawn (the 44 px targets
       // around them are not drawn, and the text may lie over their edges). Since 2.42 (NEW-104) the pill is drawn inside its 44 px targets by the group's ::before, so the accent is read there.
       const pills = await D.page.evaluate(() => [...document.querySelectorAll('#blk-0 .stepr-g')].map(g => { const r = g.getBoundingClientRect(), t = g.querySelector('.stepr-v b'), tr = t && t.getBoundingClientRect(), bs = [...g.querySelectorAll('button')].map(x => x.getBoundingClientRect()); return { top: Math.round(r.top), v: t ? t.textContent : null, inside: !!tr && (gl => tr.left >= gl[0].right + 8 && tr.right <= gl[1].left - 8)([...g.querySelectorAll('button')].map(x => { const q = document.createRange(); q.selectNodeContents(x); return q.getBoundingClientRect(); })), accent: (q => q.backgroundImage === 'none' && q.backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--volt').trim().replace(/^#(..)(..)(..)$/, (m, r, gg, b) => `rgb(${parseInt(r, 16)}, ${parseInt(gg, 16)}, ${parseInt(b, 16)})`))((c => (c.content && c.content !== 'none' ? c : getComputedStyle(g)))(getComputedStyle(g, '::before'))) }; }));
-      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === '5 kg' && pills[1].v === '1 rep' && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the step a tap moves between minus and plus with its unit (5 kg on a bar, 1 rep)`, pills);
+      ok(pills.length === 2 && pills[0].top === pills[1].top && pills[0].v === asDrawn('5 kg') && pills[1].v === '1 rep' && pills.every(p => p.inside && p.accent), `5. (${w} px) two accent pills side by side, the step a tap moves between minus and plus with its unit (5 kg on a bar, 1 rep)`, pills);
       await D.page.click('#blk-0 .stepr button[data-sf="w"][data-d="1"]'); await wait(300);
       const b = await look();
       ok(+b.w === +a.w + 5 && b.sw === +b.w && !b.done, `5. (${w} px) plus on a barbell lift in kg: the lift's load step up, 5 kg with none of its own (EQUIP_STEP, V 2026-11-02; ${a.w} to ${+a.w + 5}), stored as that number typed, the set not ticked`, { a: a.w, b: b.w, sw: b.sw, done: b.done });
