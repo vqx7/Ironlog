@@ -2191,7 +2191,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function profHeavy(ex) {
     return !!ex && !ex.timed && !ex.bw && isCompound(ex) && !noE1(ex) && PROF_EQUIP.has(ex.equip) && !PROF_NOT_HEAVY.has(ex.id);
   }
-  var COMMON_TIP = "**Most Common**: the lifts in the top 25 by sets logged, overall, for men, or for women, among over 700,000 StrengthLog users (2025). **Less Common**: useful lifts many gyms or programs skip, a judgment.";
+  var COMMON_TIP = "**Most Common**: the lifts in the top 25 by sets logged, overall, for men, or for women, in a 2025 count of over 700,000 lifters' logs. **Less Common**: useful lifts many gyms or programs skip, a judgment.";
   var commonFirst = (list) => [
     ...list.filter(isCommon),
     ...list.filter((e5) => !isCommon(e5))

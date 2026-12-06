@@ -401,6 +401,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   part sweep, on request, is REV40's sweep runner with its shrink and replay. Run on e7dfca1, the build REV40 reviewed,
   six probes fail as REV40-2 did there (klc-forgood and tabs-edit-old-moment hold there under the harness's rules;
   REV40-3 and REV40-5 are held by their own cases).
+- **NEW-280, another app named in a tip (V, 2026-12-05: "Absolutely de-reference the other app"):** the Most Common tip said where its list came from by the app's name. It now says "a 2025 count of over 700,000 lifters' logs"; the source is named in docs/EVIDENCE.md, which had no entry for the number until now. tests/wording.js 8 reads every text a lifter can read for a workout app's name (r34b read the drawn screens for two).
 - **NEW-282, the suites' Postgres runs out of stack (found while folding):** PGlite fails every statement after about
   1,800 the account refused, so part probes and the sweep open databases of their own; tests/rowsdb.js says the limit.
 - **NEW-281, a suite's timing (found by GitHub's WebKit job):** tests/r34b.js and tests/r33.js read the RIR strip once

@@ -31,6 +31,10 @@
 //      and prepositions of four letters or fewer, which are capitalized only first, last, after a colon or a bracket,
 //      or as a verb's particle (Turn On, Fill In). A heading that is a sentence (a question) keeps sentence style, as
 //      Apple writes an alert that is one. The lifter's own words and the library's lift names are data, not names.
+//   8  No other workout app is named in anything a lifter reads (V, 2026-10-11; 2026-12-05: "Absolutely de-reference
+//      the other app"): not a tip, the Guide, a label or a message. A number taken from another app's published data
+//      keeps its source in docs/EVIDENCE.md, which no lifter reads. Read from the source, every text scripts/copy.js
+//      lists, so a state no walk reaches is read too.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -480,6 +484,13 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     const bad = [...got].filter(([key]) => { const t = key.slice(key.indexOf(': ') + 2); return titleStyle(t) !== t; }).map(([key, where]) => { const t = key.slice(key.indexOf(': ') + 2); return `${key} (${where}): ${titleStyle(t)}`; });
     for (const b of bad) console.log('     ', b);
     ok(!bad.length, `7. every name is in Apple's title style: tabs, titles, buttons, chips, tags, setting labels and bold names (${got.size} read)`, bad.length);
+  }
+  if (run(8)) {
+    const list = JSON.parse(require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, '..', 'scripts', 'copy.js')], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    // Workout and training apps a lifter may know by name; a file of one is read by import without naming it.
+    const APPS = /\b(Strong|Hevy|StrengthLog|Strength Log|Fitbod|JEFIT|Jefit|Liftosaur|Boostcamp|Alpha Progression|RP Hypertrophy|Juggernaut|MyFitnessPal|Strava|Gravitus|FitNotes|StrongLifts|Stronglifts|Setgraph|RepCount)\b/;
+    const named = list.filter(e => APPS.test(e.text)).map(e => `${e.file}:${e.line}: ${e.text.match(APPS)[0]}: ${e.text.slice(0, 120)}`);
+    ok(!named.length, `8. no other workout app is named in anything a lifter reads (${list.length} texts read)`, named);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

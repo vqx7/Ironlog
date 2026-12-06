@@ -479,9 +479,10 @@ export const LIB: readonly LibRow[] = [
 ];
 
 /* Most common (V: 53 marked Common was too many to help). The lifts
-   in the top 25 of logged sets, overall or for men or women, in StrengthLog's
-   data from over 700,000 users (2025): measured, not picked. Shown as a Most
-   common tag, first in the exercise picker, and a filter in the library.
+   in the top 25 of logged sets, overall or for men or women, in a 2025 count
+   of over 700,000 lifters' logs: measured, not picked (its source is named in
+   docs/EVIDENCE.md, never on screen). Shown as a Most Common tag, first in the
+   exercise picker, and a filter in the library.
    Nothing stored: it follows the library id, and an exercise someone marks
    as less common is not called most common. */
 export const COMMON: ReadonlySet<string> = new Set([
@@ -889,7 +890,7 @@ export function profHeavy(
 /** The tip beside the library's Most common and Less common filter: where
     the list comes from, and what less common means. */
 export const COMMON_TIP =
-  '**Most Common**: the lifts in the top 25 by sets logged, overall, for men, or for women, among over 700,000 StrengthLog users (2025). **Less Common**: useful lifts many gyms or programs skip, a judgment.';
+  "**Most Common**: the lifts in the top 25 by sets logged, overall, for men, or for women, in a 2025 count of over 700,000 lifters' logs. **Less Common**: useful lifts many gyms or programs skip, a judgment.";
 
 /** Most common lifts first, the rest after, each in the order given. */
 export const commonFirst = <E extends Pick<Exercise, 'id' | 'custom' | 'rare'>>(list: readonly E[]): E[] => [
