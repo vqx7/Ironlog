@@ -6,7 +6,7 @@
 
 import { html, nothing, render } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { DAYS, dayLabel, weekFactor } from './routines';
+import { DAYS, dayLabel, dayParts, weekFactor } from './routines';
 import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
 import { addDays, r1, today, weekStart, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
 import { firstDate } from './charts';
@@ -18,6 +18,7 @@ import {
   freeMode,
   IDX,
   isRestWeek,
+  restDay,
   weekRecorded,
   weekSessions,
   weekStats
@@ -33,6 +34,7 @@ import {
   sessionsOn,
   tonnageNow,
   weekPlan,
+  weekSkipped,
   weekSlots,
   weekVolume
 } from './display';
@@ -67,6 +69,7 @@ function weekBar(): TemplateResult[] {
   const plan = rw ? {} : weekPlan(R);
   // Which planned workouts were done, and on which date, wherever in the week.
   const slots = weekly && !rw ? weekSlots(R) : [];
+  const skips = weekSkipped(R);
   // The + on empty past days appears once there is a log to add to; a brand-new week bar stays clean (the days still open the sheet).
   const hasLog = state.sessions.length > 0;
   const out: TemplateResult[] = [];
@@ -77,8 +80,12 @@ function weekBar(): TemplateResult[] {
       cd = cByDate[d] || [];
     const p = plan[d];
     const pd = p ? p.day : null;
-    const isPlan = !!pd && !pd.rest && pd.items.length > 0;
-    const isRest = !!pd && pd.rest;
+    // A rest day taken (Take a Break) and a workout skipped read as rest: not planned, not missed.
+    const off = !rw && restDay(d);
+    const skipped =
+      weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every(pt => skips.has(`${i}:${pt}`));
+    const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
+    const isRest = (!!pd && pd.rest) || off || skipped;
     // The session in progress sits on its own date, which for a past workout is not today.
     const live = !!state.draft && !state.draft.editingId && d === state.draft.date;
     /* A planned day whose every workout was done on another day this week: not missed, nor still planned when it
@@ -92,7 +99,7 @@ function weekBar(): TemplateResult[] {
       !trained && !cd.length && isPlan && d >= t && !movedTo ? 'plan' : '',
       !trained && weekly && isPlan && d < t && !movedTo ? 'miss' : '',
       movedTo ? 'moved' : '',
-      !trained && !cd.length && isRest && d >= t ? 'rest' : '',
+      !trained && !cd.length && isRest && (d >= t || off || skipped) ? 'rest' : '',
       d === t ? 'today' : '',
       live ? 'live' : ''
     ]
@@ -103,36 +110,45 @@ function weekBar(): TemplateResult[] {
       ? first.dayName + (ss.length > 1 ? ` +${ss.length - 1}` : '')
       : cd.length
         ? 'Cardio'
-        : pd && d >= t
-          ? isRest
+        : skipped
+          ? 'Skipped'
+          : off
             ? 'Rest'
-            : pd.name
-          : pd && weekly && isPlan && d < t
-            ? pd.name
-            : '';
+            : pd && d >= t
+              ? isRest
+                ? 'Rest'
+                : pd.name
+              : pd && weekly && isPlan && d < t
+                ? pd.name
+                : '';
     const what = trained
       ? `${ss.map(x => x.dayName).join(', ')}, logged`
       : live
         ? 'session in progress'
-        : pd && isPlan && weekly && mine.length
-          ? /* Each of the day's workouts in its own words: done on another day, missed, or planned (not "Push,
+        : skipped && pd
+          ? `${pd.name}, skipped`
+          : off
+            ? 'rest day'
+            : pd && isPlan && weekly && mine.length
+              ? /* Each of the day's workouts in its own words: done on another day, missed, or planned (not "Push,
                missed" for Monday's Push done Tuesday and its second workout missed). */
-            mine
-              .map(
-                x => `${x.day.name}, ${x.doneOn ? `done ${DAYS[dayOfWeek(x.doneOn)]}` : d < t ? 'missed' : 'planned'}`
-              )
-              .join('; ')
-          : pd && isPlan
-            ? d < t
-              ? weekly
-                ? `${pd.name}, missed`
-                : 'nothing logged'
-              : `${pd.name}, planned`
-            : isRest && d >= t
-              ? 'rest day'
-              : rw
-                ? 'rest week'
-                : 'nothing logged';
+                mine
+                  .map(
+                    x =>
+                      `${x.day.name}, ${x.doneOn ? `done ${DAYS[dayOfWeek(x.doneOn)]}` : d < t ? 'missed' : 'planned'}`
+                  )
+                  .join('; ')
+              : pd && isPlan
+                ? d < t
+                  ? weekly
+                    ? `${pd.name}, missed`
+                    : 'nothing logged'
+                  : `${pd.name}, planned`
+                : isRest && d >= t
+                  ? 'rest day'
+                  : rw
+                    ? 'rest week'
+                    : 'nothing logged';
     const label = `${DAYS[i]} ${fmtDate(d)}: ${what}${cd.length ? `, cardio ${cd.reduce((a, c) => a + c.min, 0)} min` : ''}`;
     const inner = html`<span class="wd">${WD2[i]}</span><span class="dn">${dayOfMonth(d)}</span><span class="nm">${name || ' '}</span>`;
     if (live && d < t)
@@ -349,7 +365,7 @@ ${howText('wk', `${countWords()} Muscle targets are on the **Muscle Map** and in
   if (w.rest)
     return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w.got ? `${r1(w.got)} hard sets logged.` : 'Nothing planned.'}</p>${helpButton('wk')}</div>
 ${cardioLine(w)}${liftedLine()}
-${howText('wk', 'A rest week you marked under **More Options** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.')}`;
+${howText('wk', 'A rest week you set with **Take a Break** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.')}`;
   return html`${tog}${head}${w.weekly ? nothing : cycleStrip(w.R)}
 <div class="band" data-tip=${noLog() ? `${w.tgt} hard sets planned` : `${w.got} hard sets logged of ${w.tgt} planned`}><div class="fill prog" style=${`width:${w.pct}%;--pct:${w.pct}`}></div></div>
 ${cardioLine(w)}

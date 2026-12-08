@@ -162,6 +162,33 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     await P.ctx.close();
   }
 
+  // ---- Breaks set with Take a Break (2.83, NEW-283): this week two of its training days rested and one workout skipped,
+  // a rest week three weeks back, a deload last week. The ring, This week, the week bar's planned days, the streak on
+  // Today and Consistency, and adherence are each one count.
+  {
+    const P = await open(FILE, { browser, clock: '2026-10-14T10:00:00' });
+    await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = [];
+      const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); R.schedule = 'weekly';
+      const ws = L.weekStart(L.today()); const train = R.days.map((d, i) => [d, i]).filter(([d]) => !d.rest && d.items.length);
+      const [a, b, c] = train.slice(-3);
+      L.state.settings.breaks = [{ k: 'rest', from: L.addDays(ws, -21), to: L.addDays(ws, -15) }, { k: 'deload', from: L.addDays(ws, -7), to: L.addDays(ws, -1) },
+        { k: 'rest', from: L.addDays(ws, a[1]), to: L.addDays(ws, a[1]) }, { k: 'rest', from: L.addDays(ws, b[1]), to: L.addDays(ws, b[1]) }, { k: 'skip', on: L.addDays(ws, c[1]), r: R.id, day: c[0].id }];
+      L.state = L.normalize(L.state); L.saveNow(); L.invalidate(); });
+    const r = await P.page.evaluate(readAll);
+    const bar = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const R = L.activeRoutine(); return { slots: L.weekSlots(R).length, plain: R.days.filter(d => !d.rest && d.items.length).length }; });
+    ok(r.w.planDays === bar.slots && bar.slots === bar.plain - 3, 'this week asks its planned days less two rest days and a skip, and the week bar plans that many', { w: r.w, bar });
+    ok(!r.ring || (new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' sessions').test(r.ring.label) && r.ring.value === r.w.doneDays + '/' + r.w.planDays),
+      'the ring on Today counts what This week counts, with the breaks taken off', { ring: r.ring, w: r.w });
+    ok(r.weekSub.startsWith(r.w.doneDays + ' of') || /^Rest week/.test(r.weekSub), 'and This week\'s own title agrees with it', { sub: r.weekSub, w: r.w });
+    ok(r.todayStreak == null || r.consSub.startsWith(r.todayStreak + '-week streak'), 'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consSub });
+    ok(r.consSub.startsWith(r.streak.weeks + '-week streak'), 'and both are the streak the week rule counts', { streak: r.streak, cons: r.consSub });
+    const line = /Adherence, (\d+) weeks?: (\d+) of (\d+)/.exec(r.adhLine), tip = /previous (\d+) full weeks?: (\d+)% of planned sessions \((\d+)\/(\d+)\)/.exec(r.adhTip), fold = /(\d+)% adherence/.exec(r.consSub);
+    ok(line && tip && fold && line[1] === tip[1] && +line[1] === 3 && line[2] === tip[3] && line[3] === tip[4] && tip[2] === fold[1],
+      'adherence over the 3 full weeks of the last 4 that asked anything, one count on its line, its i and the fold', { line: r.adhLine, tip: r.adhTip, fold: r.consSub });
+    ok(!P.errors.length, 'no page errors (breaks)', P.errors);
+    await P.ctx.close();
+  }
+
   // ---- A PR on a day left out of a stall (r53, the fifth review: a PR is a PR whenever it happens, V 2026-10-18). Bench press, back squat
   // and Romanian deadlift at 100 x 8 for four sets every Thursday for six weeks, all three flat; then a Lighter day with the bench at 105 x 8,
   // one set, and a session where the squat stopped after one set of 105 x 8 (trimmed): each a weight PR on a session the stall leaves out.
@@ -495,8 +522,8 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
   }
 
   // ---- The words that state a rule read its constant (2.75, the full review's L4-16): a build with a lighter day of a
-  // third of the sets at 80% of the loads says so on Change's Lighter day, in Today's help on Change and in the Guide,
-  // and says it nowhere as half the sets or 90%.
+  // third of the sets at 80% of the loads says so on Take a Break's Deload (Change's Lighter day until 2.83), in Today's
+  // help on Change and in the Guide, and says it nowhere as half the sets or 90%.
   {
     const fs = require('fs'), os = require('os'), path = require('path');
     const part = 'app/formulas.ts', src = fs.readFileSync(path.join(__dirname, '..', 'src', part), 'utf8');
@@ -509,15 +536,21 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); L.saveNow();
       L.ui.tab = 'today'; L.render(); await new Promise(res => setTimeout(res, 80));
       const help = (document.querySelector('#view') || {}).innerHTML || '';
-      const alt = document.querySelector('.hero [data-act="startAltOpen"]'); if (alt) alt.click(); await new Promise(res => setTimeout(res, 120));
+      const alt = document.querySelector('.hero [data-act="brkOpen"]'); if (alt) alt.click(); await new Promise(res => setTimeout(res, 120));
       const change = ((document.querySelector('#modal .sheet') || {}).innerText || '').replace(/\s+/g, ' ');
       L.ACT.mClose && L.ACT.mClose();
       const guide = L.guideText ? L.guideText() : '';
-      return { change, help, guide };
+      // A deload day: the card's count of sets is the sets the session then holds (NEW-285).
+      S.settings.breaks = [{ k: 'deload', from: L.today(), to: L.today() }]; L.state = L.normalize(S); L.saveNow(); L.invalidate(); L.render(); await new Promise(res => setTimeout(res, 80));
+      const cardSets = +((/(\d+) sets/.exec(document.querySelector('#view .hero h2 + p').textContent) || [])[1]);
+      document.querySelector('#view .hero [data-act="startSession"]').click(); await new Promise(res => setTimeout(res, 150));
+      const sessionSets = L.state.draft ? L.state.draft.ex.reduce((a, b) => a + b.sets.filter(x => !x.warm).length, 0) : null;
+      return { change, help, guide, cardSets, sessionSets };
     });
-    const said = t => /a third the sets/.test(t) && /80%/.test(t) && !/half the sets/.test(t) && !/90% loads/.test(t);
-    ok(said(r.change), "Change's Lighter Day says the build's numbers: a third the sets, about 80% loads (L4-16)", r.change.slice(0, 400));
+    const said = t => /a third the sets/i.test(t) && /80%/.test(t) && !/half the sets/i.test(t) && !/90%/.test(t);
+    ok(said(r.change), "Take a Break's Deload says the build's numbers: a third the sets, about 80% (L4-16)", r.change.slice(0, 400));
     ok(/a third the sets/.test(r.help) && /80%/.test(r.help) && !/half the sets|half sets/.test(r.help), "Today's help on Change says them too, the deload week's included (L4-16)", '');
+    ok(r.cardSets > 0 && r.cardSets === r.sessionSets, "a deload day's card counts the sets its session then holds, by the build's share (NEW-285)", { card: r.cardSets, session: r.sessionSets });
     ok(!P.errors.length, 'no page errors (the build with other lighter-day numbers)', P.errors);
     await P.ctx.close();
   }

@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r131, version 2.82, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r132, version 2.83, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -266,6 +266,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
   plates make (r55.1). A past week is read against what its routine
   planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
+  A break set with Take a Break is dated days (`breaks`, breaks.ts; 2.83, NEW-283): a rest day asks for nothing and its
+  week that much less (`weekNeedIn`), so a week all rest neither joins nor breaks the streak, and adherence and the
+  averages pass it; a session on a deload day is a deload, marked before or after it was saved; a workout let go with
+  **Skip It** is not owed that week; a lift's chart draws its deload and lighter sessions off the line and one held for
+  an injury on it, ringed in red.
   A PR is a set stronger than every earlier one, this session's earlier sets included, the same PR on every screen
   and said at the gym as the list counts it (prs.ts `prOfSet`, one rule for the row, its message and the list; V,
   2026-11-17, decision 1); a heavier set that is not one is Heaviest yet (r58): 102.5 x 8 after 100 x 10 at the same
@@ -273,7 +278,12 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   exercise any record still names (a routine, a session, the workout open or set aside, Recently deleted) is hidden
   from the library, never removed, and a lift the log does not hold counts to no muscle. A muscle has a weekly target by default only when lifters train it directly for size
   (`TARGETED`); any other is tracked only until the lifter gives it one, which then counts everywhere (`hasTargetIn`, r58).
-- **V's rulings on screen:** Stats opens with the week's word, Progressing, Stalled or Regressing, and the coach's one
+- **V's rulings on screen:** Today's card has two buttons under its start, each with a dropdown triangle: **Change**
+  (another way to train today, **Skip It** among them) and **Take a Break** (a Deload, Rest or Injury, a start and a
+  length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
+  and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
+  colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
+  then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats opens with the week's word, Progressing, Stalled or Regressing, and the coach's one
   change, the lines it rests on folded under it; lifts in none of its groups are never shown (V, 2026-11-15, NEW-156,
   `verdictIn`); the Volume radar is drawn from what was logged, never the routine's plan, and always
   draws; no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on

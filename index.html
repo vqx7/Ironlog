@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.03-r131">
+<meta name="app-build" content="2026.12.07-r132">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1389,6 +1389,75 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .clist li:last-child{border-bottom:0}
 .inj-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:15px}
 .inj-list li:last-child{border-bottom:0}
+/* Take a Break (2.83; V 2026-12-07: a colour and an icon for each kind of break, a down triangle on a button that opens
+   choices). A kind's colour (--k) fills icons, rings and the calendar's band; text sits on its tint (--kt) in the ink, so
+   every pair reads 4.5:1 in each palette; the icon on a filled circle takes the surface's colour (3:1 for a graphic). */
+.k-deload{--k:var(--holo-4)}.k-rest{--k:var(--holo-3)}.k-inj{--k:var(--red)}.k-volt{--k:var(--volt)}
+.k-deload,.k-rest,.k-inj,.k-volt{--kt:color-mix(in srgb,var(--k) 18%,var(--surface))}
+.bi{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dd{display:inline-flex;align-items:center;gap:7px}
+.ddt{width:9px;height:6px;flex:none;fill:currentColor;opacity:.7}
+.hero .btn.dd.on{box-shadow:inset 0 0 0 1.5px var(--k)}
+.kic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--k);color:var(--surface)}
+.kic .bi{width:19px;height:19px}
+.kban{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:10px 8px 10px 12px;border-radius:var(--r-md);background:color-mix(in srgb,var(--k) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 45%,transparent)}
+.kban .kt{flex:1;min-width:0;line-height:1.25;color:var(--on-hero)}
+.kban .kt b{display:block;font-size:15.5px;font-weight:750}
+.kban .kt span{display:block;font-size:13px;opacity:.78}
+.kban .kgo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.kban .kx{width:44px;height:44px;margin:0 -4px 0 -6px;border:0;background:none;color:var(--on-hero);opacity:.65;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.kpill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:999px;background:var(--kt);box-shadow:inset 0 0 0 1.5px var(--k);color:var(--ink);font:750 12px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;margin:0}
+.kpill .bi{width:14px;height:14px;stroke-width:2.4;color:var(--k)}
+.hero.resting h2{opacity:.45}
+.brk-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.brk-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:104px;padding:12px;border-radius:var(--r-md);border:1.5px solid transparent;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.brk-tile .kic{width:34px;height:34px;background:var(--kt);color:var(--k)}.brk-tile .kic .bi{width:18px;height:18px}
+.brk-tile b{font-size:16px;font-weight:750;line-height:1.1}
+.brk-tile span.s{font-size:12.5px;color:var(--muted);line-height:1.25}
+.brk-tile[aria-checked="true"]{border-color:var(--k);background:var(--kt)}
+.brk-tile[aria-checked="true"] .kic{background:var(--k);color:var(--surface)}
+.brk-cal{margin:14px 0 0;padding:10px 8px 6px;border-radius:var(--r-md);background:var(--surface-2)}
+.brk-calh{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 8px}
+.brk-calh b{font-size:15px}
+.brk-calh .ib{border:0;background:none;color:var(--muted)}
+.brk-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}
+.brk-wl{text-align:center;font:600 11.5px var(--font);letter-spacing:.06em;color:var(--muted);padding-bottom:2px}
+.brk-d{position:relative;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font);color:var(--ink);cursor:pointer}
+.brk-d.past{color:var(--muted)}
+.brk-d.in::before{content:"";position:absolute;left:0;right:0;top:5px;bottom:5px;background:var(--kt)}
+.brk-d.s::before{left:50%}.brk-d.e::before{right:50%}.brk-d.s.e::before{display:none}
+.brk-d span{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%}
+.brk-d.s span,.brk-d.e span{background:var(--kt);box-shadow:inset 0 0 0 2px var(--k);font-weight:800}
+.brk-d.today span::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--k)}
+.brk-hint{margin:6px 2px 0;font-size:13px;color:var(--muted)}
+.brk-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:10px 0 0;padding:3px;border-radius:999px;background:var(--surface-2)}
+.brk-seg.inj{grid-template-columns:1.4fr 1fr 1fr;grid-auto-flow:row}
+.brk-seg button{min-height:44px;border:0;border-radius:999px;background:none;color:var(--muted);font:650 14px var(--font);white-space:nowrap;cursor:pointer}
+.brk-seg button[aria-pressed="true"]{background:var(--kt);box-shadow:inset 0 0 0 1.5px var(--k);color:var(--ink)}
+.brk-ok{display:flex;align-items:center;gap:8px;margin:14px 2px 12px;font-size:14px;color:var(--ink)}
+.brk-ok .kic{width:22px;height:22px;background:var(--green-bg);color:var(--green)}.brk-ok .kic .bi{width:14px;height:14px;stroke-width:3}
+.brk-lab{margin:20px 0 2px;font:600 12px var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.brk-rows{list-style:none;margin:0;padding:0}
+.brk-rows li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.brk-rows li:last-child{border-bottom:0}
+.brk-rows .kic{width:34px;height:34px}.brk-rows .kic .bi{width:17px;height:17px}
+.brk-rows .t{flex:1;min-width:0}.brk-rows .t b{display:block;font-size:15.5px}.brk-rows .t small{font-size:13px;color:var(--muted)}
+.brk-body{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:14px 0 0;padding:10px 14px 10px 8px;border-radius:var(--r-md);background:var(--surface-2)}
+.brk-fig{position:relative;flex:none;width:180px;height:254px}
+.brk-fig svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:color-mix(in srgb,var(--ink) 32%,transparent);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.brk-j{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;padding:0;background:none;cursor:pointer}
+.brk-j::after{content:"";position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 50%,transparent)}
+.brk-j[aria-pressed="true"]::after{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;background:var(--k);box-shadow:0 0 0 7px color-mix(in srgb,var(--k) 25%,transparent)}
+.brk-j.j-shl{left:33.3%;top:23.6%}.brk-j.j-shr{left:66.7%;top:23.6%}.brk-j.j-ell{left:25%;top:40%}.brk-j.j-elr{left:75%;top:40%}
+.brk-j.j-wrl{left:14.1%;top:58.2%}.brk-j.j-wrr{left:85.9%;top:58.2%}.brk-j.j-hpl{left:42.3%;top:55.5%}.brk-j.j-hpr{left:57.7%;top:55.5%}
+.brk-j.j-knl{left:39.1%;top:75.5%}.brk-j.j-knr{left:60.9%;top:75.5%}
+.brk-who{min-width:0;flex:1 1 0}.brk-who b{display:block;font-size:20px;font-weight:750}
+.brk-who span{display:block;margin-top:4px;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.brk-body>.field{flex:1 0 100%;margin:-4px 0 4px 6px}
+.brk-pick{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
+.brk-pk{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-radius:var(--r-md);border:0;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.brk-pk b{display:block;font-size:16.5px;font-weight:750}.brk-pk span.s{font-size:13.5px;color:var(--muted)}
+@media (max-width:374px){.dd .bi{display:none}.dd{gap:6px}.brk-fig{width:150px;height:212px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* The minutes a past workout took, beside its date (r67, NEW-39). */
 .lh-row input.minf{width:auto;flex:0 1 104px;min-height:44px;padding:4px 10px;font-size:16px}
@@ -1403,7 +1472,7 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .sunart .sun{opacity:var(--sun-sun-op)}
 .sunart .palms{fill:var(--sun-palm);opacity:var(--sun-palm-op)}
 :root[data-style="sunset"] .btn.primary{background:linear-gradient(95deg,var(--sun-b1),var(--sun-b2) 55%,var(--sun-b3));color:var(--sun-on-b);box-shadow:0 6px 22px color-mix(in srgb,var(--sun-glow) 30%,transparent)}
-:root[data-style="sunset"] .hero .btn:not(.primary){background:color-mix(in srgb,var(--hero-2) 88%,var(--on-hero))}
+:root[data-style="sunset"] .hero .btn:not(.primary),:root[data-style="sunset"] .hero .hb:not([aria-expanded="true"]){background:color-mix(in srgb,var(--hero-2) 88%,var(--on-hero))}
 :root[data-style="sunset"] .hero h2{text-shadow:0 0 18px var(--sun-title-glow)}
 :root[data-style="sunset"] .hero .eyebrow,:root[data-style="sunset"] .ph .kick{color:var(--sun-kick);opacity:1}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
@@ -2270,6 +2339,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     folds: 200,
     /** Rest weeks kept: two years of them. */
     restWeeks: 104,
+    /** Breaks kept (spans and skips), newest: two years of a skip or a span every other day. */
+    breaks: 400,
+    /** Injuries cleared with Ease Back In kept, newest. */
+    ease: 20,
     /** A muscle's weekly sets, in a target or a first-run floor. */
     weeklySets: 100,
     /** Height, in centimetres, lowest and highest. */
@@ -2375,8 +2448,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.82";
-  var APP_VERSION = "2026.12.03-r131";
+  var DISPLAY_VERSION = "2.83";
+  var APP_VERSION = "2026.12.07-r132";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -2469,6 +2542,64 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var CORE_FIELDS = ["version", "activeRoutineId", "deloadWeek"];
   var PHOTO_DOC = "photo";
   var isChunkId = (id) => id === "core" || id === "draft" || /^s-\d{4}-\d{2}-[12]$/.test(id) || /^b-\d{4}$/.test(id);
+
+  // src/app/breaks.ts
+  function spansOfList(list) {
+    const out = [];
+    for (const b2 of list) if (b2.k !== "skip") out.push(b2);
+    return out;
+  }
+  function skipsOf(list) {
+    const out = [];
+    for (const b2 of list) if (b2.k === "skip") out.push(b2);
+    return out;
+  }
+  function spansOf(breaks, restWeeks, deloadWeek) {
+    const own3 = spansOfList(breaks || []).map((b2) => ({ k: b2.k, from: b2.from, to: b2.to }));
+    const old = (restWeeks || []).map((w2) => ({
+      k: "rest",
+      from: w2,
+      to: addDays(w2, WEEK_DAYS - 1),
+      was: "rw"
+    }));
+    if (deloadWeek) old.push({ k: "deload", from: deloadWeek, to: addDays(deloadWeek, WEEK_DAYS - 1), was: "dw" });
+    return [...own3.sort(byStart), ...old];
+  }
+  var byStart = (a2, b2) => a2.from < b2.from ? -1 : a2.from > b2.from ? 1 : a2.k < b2.k ? -1 : a2.k > b2.k ? 1 : 0;
+  function spanOn(spans2, d3) {
+    return spans2.find((s3) => s3.from <= d3 && d3 <= s3.to) || null;
+  }
+  var spanDays = (s3) => daysBetween(s3.from, s3.to) + 1;
+  function withoutDays(list, from, to) {
+    const out = [];
+    for (const b2 of list) {
+      if (b2.k === "skip" || b2.to < from || b2.from > to) {
+        out.push(b2);
+        continue;
+      }
+      if (b2.from < from) out.push({ k: b2.k, from: b2.from, to: addDays(from, -1) });
+      if (b2.to > to) out.push({ k: b2.k, from: addDays(to, 1), to: b2.to });
+    }
+    return sortedBreaks(out);
+  }
+  function withSpan(list, s3) {
+    return sortedBreaks([...withoutDays(list, s3.from, s3.to), { k: s3.k, from: s3.from, to: s3.to }]);
+  }
+  function withSkip(list, s3) {
+    const same = (b2) => b2.k === "skip" && b2.on === s3.on && b2.r === s3.r && b2.day === s3.day && (b2.part || 1) === (s3.part || 1);
+    return sortedBreaks([...list.filter((b2) => !same(b2)), s3]);
+  }
+  function sortedBreaks(list) {
+    const at2 = (b2) => b2.k === "skip" ? b2.on : b2.from;
+    return [...list].sort((a2, b2) => {
+      const x2 = at2(a2), y2 = at2(b2);
+      if (x2 !== y2) return x2 < y2 ? -1 : 1;
+      return a2.k < b2.k ? -1 : a2.k > b2.k ? 1 : 0;
+    });
+  }
+  function skipsIn(list, r4, from, to) {
+    return skipsOf(list || []).filter((s3) => s3.r === r4 && s3.on >= from && s3.on <= to);
+  }
 
   // src/app/machines.ts
   function keptName(key) {
@@ -2626,25 +2757,57 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function modelOf(s3, today2) {
     return { s: s3, today: today2, c: freshCaches() };
   }
-  function isDeloadWeekIn(M3) {
-    return !!M3.s.deloadWeek && M3.s.deloadWeek === weekStart(M3.today());
+  function spansIn(M3) {
+    return spansOf(M3.s.settings.breaks, M3.s.settings.restWeeks, M3.s.deloadWeek);
+  }
+  function breakOnIn(M3, d3) {
+    return spanOn(spansIn(M3), d3);
+  }
+  function deloadDayIn(M3, d3) {
+    const b2 = breakOnIn(M3, d3);
+    return !!b2 && b2.k === "deload";
+  }
+  function deloadTodayIn(M3) {
+    return deloadDayIn(M3, M3.today());
+  }
+  function restDayIn(M3, d3) {
+    const b2 = breakOnIn(M3, d3);
+    return !!b2 && b2.k === "rest";
   }
   function freeModeIn(M3) {
     return M3.s.settings.todayStart === "free";
   }
   function isRestWeekIn(M3, ws) {
-    const r4 = M3.s.settings.restWeeks;
-    return Array.isArray(r4) && r4.includes(ws);
+    return restDaysOfWeekIn(M3, ws) === WEEK_DAYS;
+  }
+  function restDaysOfWeekIn(M3, ws) {
+    const sp = spansIn(M3);
+    let n3 = 0;
+    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+      const b2 = spanOn(sp, addDays(ws, i5));
+      if (b2 && b2.k === "rest") n3++;
+    }
+    return n3;
   }
   function injuredSetIn(M3) {
     return new Set((M3.s.injuries || []).map((x2) => x2.m));
   }
   function exInjuryIn(M3, ex) {
-    const s3 = injuredSetIn(M3);
+    return loadsArea(ex, injuredSetIn(M3));
+  }
+  function loadsArea(ex, s3) {
     if (!s3.size) return null;
     if (s3.has(ex.primary)) return ex.primary;
     for (const m3 of ex.secondary) if (s3.has(m3)) return m3;
     for (const j3 of exJoints(ex)) if (s3.has(j3)) return j3;
+    return null;
+  }
+  function easingIn(M3, ex, d3) {
+    for (const e5 of M3.s.settings.ease || []) {
+      if (e5.on > d3 || !loadsArea(ex, /* @__PURE__ */ new Set([e5.m]))) continue;
+      if (!M3.s.sessions.some((x2) => x2.date >= e5.on && x2.date <= d3 && x2.ex.some((b2) => b2.exId === ex.id && !b2.inj)))
+        return e5.m;
+    }
     return null;
   }
   var UIn = (M3) => M3.u ?? M3.s.settings.unit;
@@ -4702,6 +4865,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const rw = arr(st.restWeeks);
       return rw ? [...new Set(strings(rw, isDate))].sort().slice(-LIMITS.restWeeks) : [];
     })();
+    const breaks = cleanBreaks(arr(st.breaks) || []);
+    const ease = cleanEase(arr(st.ease) || []);
     const rirScale2 = pick(st.rirScale, ["half", "rpe"]);
     const userName = typeof st.userName === "string" ? st.userName.replace(/\s+/g, " ").trim().slice(0, LIMITS.name) : "";
     const secOrder = (() => {
@@ -4772,6 +4937,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...st.todayStart === "free" ? { todayStart: "free" } : {},
       // Rest weeks, week-start dates; the last two years kept.
       ...restWeeks.length ? { restWeeks } : {},
+      // Rest and deload days and workouts skipped (breaks.ts), and injuries cleared with Ease Back In; absent when none.
+      ...breaks.length ? { breaks } : {},
+      ...ease.length ? { ease } : {},
       // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
       ...rirScale2 ? { rirScale: rirScale2 } : {},
       // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -4827,6 +4995,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     "blockWeeks",
     "todayStart",
     "restWeeks",
+    "breaks",
+    "ease",
     "rirScale",
     "loadFill",
     "userName",
@@ -5365,18 +5535,51 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return keepExtra(m0, o3, KNOWN_MEAS);
     });
   }
+  function cleanBreaks(listed) {
+    const out = [];
+    for (const x0 of listed) {
+      const x2 = rec(x0);
+      if (!x2) continue;
+      if ((x2.k === "rest" || x2.k === "deload") && isDate(x2.from) && isDate(x2.to) && String(x2.from) <= String(x2.to))
+        out.push({ k: x2.k, from: String(x2.from), to: String(x2.to) });
+      else if (x2.k === "skip" && isDate(x2.on) && typeof x2.r === "string" && typeof x2.day === "string" && x2.day)
+        out.push({
+          k: "skip",
+          on: String(x2.on),
+          r: fixId(x2.r),
+          day: x2.day,
+          ...x2.part === 2 ? { part: 2 } : {}
+        });
+    }
+    return sortedBreaks(out).slice(-LIMITS.breaks);
+  }
+  function cleanEase(listed) {
+    const out = [];
+    for (const x0 of listed) {
+      const x2 = rec(x0);
+      if (x2 && isMuscleOrJoint(x2.m) && isDate(x2.on)) out.push({ m: String(x2.m), on: String(x2.on) });
+    }
+    return out.sort((a2, b2) => a2.on < b2.on ? -1 : a2.on > b2.on ? 1 : a2.m < b2.m ? -1 : a2.m > b2.m ? 1 : 0).slice(-LIMITS.ease);
+  }
+  var INJURY_KNOWN = /* @__PURE__ */ new Set(["ask"]);
   function cleanInjuries(listed) {
     return listed.filter((x0) => {
       const x2 = rec(x0);
       return !!x2 && isMuscleOrJoint(x2.m);
     }).map((x0, xi) => {
       const x2 = rec(x0) || {};
-      return keepExtra(x0, {
-        id: typeof x2.id === "string" ? fixId(x2.id) : did("j", x0, xi),
-        m: typeof x2.m === "string" ? x2.m : "",
-        note: typeof x2.note === "string" ? x2.note : "",
-        date: typeof x2.date === "string" && isDate(x2.date) ? x2.date : ""
-      });
+      return keepExtra(
+        x0,
+        {
+          id: typeof x2.id === "string" ? fixId(x2.id) : did("j", x0, xi),
+          m: typeof x2.m === "string" ? x2.m : "",
+          note: typeof x2.note === "string" ? x2.note : "",
+          date: typeof x2.date === "string" && isDate(x2.date) ? x2.date : "",
+          // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
+          ...isDate(x2.ask) ? { ask: String(x2.ask) } : {}
+        },
+        INJURY_KNOWN
+      );
     });
   }
   function unknownFields(s3, f3) {
@@ -5553,6 +5756,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var APP_INSTALLED = KEY + ".appInstalled";
   var OB_ACCT = KEY + ".obAcct", OB_OUT = KEY + ".signedOut";
   var BWSNOOZE_KEY = KEY + ".bwSnooze", BWASK_KEY = KEY + ".bwAsk";
+  var DELOAD_ASK_KEY = KEY + ".deloadAsk";
   var RIRTIP_KEY = KEY + ".rirTip";
   var PARKED_KEY = KEY + ".parked";
   var CLOSED_KEY = KEY + ".closed";
@@ -7439,7 +7643,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const p3 = routinePlanIn(M3, id, null, dayOf2[x2.sid]);
       return p3 ? +p3.sets : null;
     });
-    const lightWk = idxLightWeeks(sessions, byEx, M3.s.deloadWeek);
+    const lightWk = idxLightWeeks(sessions, byEx, (d3) => deloadDayIn(M3, d3));
     const prs = [];
     const exStats = {};
     for (const id of Object.keys(byEx)) {
@@ -7646,7 +7850,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           topRir,
           topReps,
           drop: drop3,
-          deload: !!ss.deload,
+          // A session on a deload day is one, marked before or after it was saved.
+          deload: !!ss.deload || deloadDayIn(M3, ss.date),
           light: !!ss.light || !!b2.light,
           held: !!b2.inj,
           rr: b2.rr || null,
@@ -7755,7 +7960,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     return wkAuto;
   }
-  function lighterTally(sessions, byEx, deloadWeek) {
+  function lighterTally(sessions, byEx, deloadOn) {
     const lifts = {}, done = {};
     for (const xs of Object.values(byEx))
       for (const x2 of xs || []) {
@@ -7770,14 +7975,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       w2.all++;
       if (lit(x2.id)) {
         w2.light++;
-        w2.tail = x2.deload || k2 === deloadWeek ? w2.tail + 1 : 0;
+        w2.tail = x2.deload || deloadOn(x2.date) ? w2.tail + 1 : 0;
       } else w2.tail = 0;
     }
     return { weeks, lighter: lit };
   }
-  function idxLightWeeks(sessions, byEx, deloadWeek) {
+  function idxLightWeeks(sessions, byEx, deloadOn) {
     const lightWk = {};
-    const T2 = lighterTally(sessions, byEx, deloadWeek).weeks;
+    const T2 = lighterTally(sessions, byEx, deloadOn).weeks;
     for (const k2 in T2) if (T2[k2].light * 2 > T2[k2].all || T2[k2].tail >= 2) lightWk[k2] = true;
     return lightWk;
   }
@@ -9927,10 +10132,25 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function cycleStateIn(M3, R2, asOf) {
     const n3 = R2.days.length;
     const T2 = asOf || M3.today();
-    const mine = M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })).filter((x2) => x2.i >= 0).sort((a2, b2) => sessCmp(a2.s, b2.s));
+    const mine = [
+      ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
+      ...skipsIn(M3.s.settings.breaks, R2.id, "", T2).map((k2) => ({
+        s: { date: k2.on, t: Number.MAX_SAFE_INTEGER, id: k2.day },
+        i: R2.days.findIndex((d3) => d3.id === k2.day),
+        skip: true
+      }))
+    ].filter((x2) => x2.i >= 0).sort((a2, b2) => sessCmp(a2.s, b2.s));
     const L2 = mine[mine.length - 1];
     if (!L2)
-      return { last: -1, lastDate: null, next: nextTrainIdx(R2, -1), done: /* @__PURE__ */ new Set(), restToday: false, restIdx: -1 };
+      return {
+        last: -1,
+        lastDate: null,
+        next: nextTrainIdx(R2, -1),
+        done: /* @__PURE__ */ new Set(),
+        restToday: false,
+        restIdx: -1,
+        skipped: false
+      };
     const next2 = nextTrainIdx(R2, L2.i);
     const done = /* @__PURE__ */ new Set();
     if (next2 > L2.i) {
@@ -9953,7 +10173,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const since = daysBetween(L2.s.date, T2);
     const restToday = since >= 1 && since <= run2;
-    return { last: L2.i, lastDate: L2.s.date, next: next2, done, restToday, restIdx: restToday ? (L2.i + since) % n3 : -1 };
+    return {
+      last: L2.i,
+      lastDate: L2.s.date,
+      next: next2,
+      done,
+      restToday,
+      restIdx: restToday ? (L2.i + since) % n3 : -1,
+      skipped: !!L2.skip
+    };
   }
   function sessionMuscleSetsIn(M3, day) {
     return itemsCreditIn(M3, day.items);
@@ -10016,7 +10244,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const inj = injuredSetIn(M3);
     const pri = new Set(M3.s.settings.priorities);
     const lag = new Set(I2.scores.filter((x2) => x2.label === "lagging").map((x2) => x2.m));
-    const deload = isDeloadWeekIn(M3);
+    const deload = deloadTodayIn(M3);
     const f3 = deload ? LIGHTER_SET_SHARE : 1;
     const weekly = R2.schedule === "weekly";
     const planIdx = weekly ? dayOfWeek(t4) : cycleStateIn(M3, R2).next;
@@ -10450,12 +10678,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return f3 ? addDays(weekStart(f3), WEEK_DAYS) : null;
   }
   function avgWeeksTxt(avg) {
-    const w2 = avg._weeks, m3 = avg._missed || 0, l4 = avg._light || 0, r4 = avg._rest || 0;
-    if (!m3 && !l4 && !r4)
+    const w2 = avg._weeks, m3 = avg._missed || 0, l4 = avg._light || 0, r4 = avg._rest || 0, b2 = avg._brk || 0;
+    if (!m3 && !l4 && !r4 && !b2)
       return avg._ff && w2 < avg._n ? `the ${w2} full week${w2 === 1 ? "" : "s"} after your first week${avg._back ? " back" : ""}` : `your last ${w2} full week${w2 === 1 ? "" : "s"}`;
     const out = [
       l4 ? `${l4 === 1 ? "a lighter week" : l4 + " lighter weeks"}` : "",
-      r4 ? `${r4 === 1 ? "a rest week" : r4 + " rest weeks"}` : ""
+      r4 ? `${r4 === 1 ? "a rest week" : r4 + " rest weeks"}` : "",
+      b2 ? `${b2 === 1 ? "a week with a break" : b2 + " weeks with a break"}` : ""
     ].filter(Boolean);
     return `the ${w2} week${w2 === 1 ? "" : "s"} you trained of the last ${avg._span || Math.min(avg._n || AVG_WEEKS, w2 + m3)}${out.length ? `, ${out.join(" and ")} left out` : ""}`;
   }
@@ -10483,7 +10712,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let weeks = 0;
     const tot = {}, con = {};
     const ff = avgFirstWeekIn(M3);
-    let extra = 0, missed = 0, span = 0, ffHit = false, rest = 0, light = 0;
+    let extra = 0, missed = 0, span = 0, ffHit = false, rest = 0, brk = 0, light = 0;
     const used = [];
     for (let k2 = 1; k2 <= Math.min(2 * n3, n3 + extra); k2++) {
       const wk = addDays(cur2, -WEEK_DAYS * k2);
@@ -10495,6 +10724,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (isRestWeekIn(M3, wk)) {
         extra++;
         rest++;
+        continue;
+      }
+      if (breakWeekIn(M3, wk) && !lightToo) {
+        extra++;
+        brk++;
         continue;
       }
       const ws = I2.weekSets[wk];
@@ -10526,6 +10760,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     Object.defineProperty(out, "_span", { value: span, enumerable: false });
     Object.defineProperty(out, "_light", { value: lightToo ? 0 : light, enumerable: false });
     Object.defineProperty(out, "_rest", { value: rest, enumerable: false });
+    Object.defineProperty(out, "_brk", { value: lightToo ? 0 : brk, enumerable: false });
     Object.defineProperty(out, "_ff", { value: ffHit, enumerable: false });
     Object.defineProperty(out, "_back", { value: ffHit && logBackIn(M3), enumerable: false });
     Object.defineProperty(out, "_conf", { value: conf, enumerable: false });
@@ -10641,10 +10876,31 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return id && M3.s.routines.find((r4) => r4.id === id) || activeRoutineIn(M3);
   }
   function weekNeedIn(M3, ws) {
-    if (freeModeIn(M3)) return 1;
+    if (freeModeIn(M3)) return isRestWeekIn(M3, ws) ? 0 : 1;
     const R2 = weekRoutineIn(M3, ws);
     const rec2 = IDXIn(M3).weekPw;
-    return Math.max(1, rec2 && rec2[ws] || plannedPerWeek(R2));
+    const base = Math.max(1, rec2 && rec2[ws] || plannedPerWeek(R2));
+    return Math.max(0, base - weekOffIn(M3, R2, ws, base));
+  }
+  function weekOffIn(M3, R2, ws, base) {
+    const end = addDays(ws, SUNDAY);
+    const skips = skipsIn(M3.s.settings.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on));
+    if (R2.schedule === "weekly") {
+      let n3 = 0;
+      for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+        const d3 = R2.days[i5];
+        if (d3 && restDayIn(M3, addDays(ws, i5)) && !d3.rest && d3.items.length) n3 += dayParts(d3).length;
+      }
+      return n3 + skips.length;
+    }
+    return Math.round(base * restDaysOfWeekIn(M3, ws) / WEEK_DAYS) + skips.length;
+  }
+  function breakWeekIn(M3, ws) {
+    return restDaysOfWeekIn(M3, ws) > 0 || skipsInWeekIn(M3, ws) > 0;
+  }
+  function skipsInWeekIn(M3, ws) {
+    const end = addDays(ws, SUNDAY);
+    return (M3.s.settings.breaks || []).filter((b2) => b2.k === "skip" && b2.on >= ws && b2.on <= end).length;
   }
   function weekRecordedIn(M3, ws) {
     weekRoutineIn(M3, ws);
@@ -10657,14 +10913,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const need = freeModeIn(M3) ? 1 : Math.max(1, plannedPerWeek(R2));
     const cur2 = weekStart(M3.today());
     const thisWeek = weekSessionsIn(M3, cur2);
-    if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0 };
+    const needNow = weekNeedIn(M3, cur2);
+    const done = needNow > 0 && thisWeek >= needNow;
+    if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
     const first = weekStart(sortedSessionsIn(M3)[0].date);
     let run2 = null, cnt = 0, best = 0;
     for (let k2 = 1; k2 <= STREAK_WEEKS; k2++) {
       const wk = addDays(cur2, -WEEK_DAYS * k2);
       if (wk < first) break;
-      if (isRestWeekIn(M3, wk)) continue;
-      if (weekSessionsIn(M3, wk) >= weekNeedIn(M3, wk)) {
+      const nw = weekNeedIn(M3, wk);
+      if (nw <= 0) continue;
+      if (weekSessionsIn(M3, wk) >= nw) {
         cnt++;
         best = Math.max(best, cnt);
       } else {
@@ -10673,15 +10932,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     }
     if (run2 == null) run2 = cnt;
-    const weeks = run2 + (thisWeek >= need ? 1 : 0);
-    return { weeks, best: Math.max(best, weeks), need, thisWeek };
+    const weeks = run2 + (done ? 1 : 0);
+    return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
   }
   function recentLighterIn(M3, days) {
     const from = addDays(M3.today(), -days);
     let d3 = null;
     const I2 = IDXIn(M3);
     const cur2 = weekStart(M3.today());
-    const { weeks: T2, lighter: lighter2 } = lighterTally(sortedSessionsIn(M3), I2.byEx, M3.s.deloadWeek);
+    const { weeks: T2, lighter: lighter2 } = lighterTally(sortedSessionsIn(M3), I2.byEx, (d4) => deloadDayIn(M3, d4));
     const week = (k2) => !!I2.lightWk[k2] && (k2 < cur2 || T2[k2].light >= 2);
     for (const x2 of M3.s.sessions)
       if (x2.date >= from && lighter2(x2.id) && week(weekStart(x2.date)) && (!d3 || x2.date > d3)) d3 = x2.date;
@@ -10691,14 +10950,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       for (let w2 = weekStart(f3) > weekStart(from) ? weekStart(f3) : weekStart(from); w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
         if (!T2[w2]) off2.push(w2);
     }
-    for (const w2 of [
-      ...M3.s.settings.restWeeks || [],
-      ...M3.s.deloadWeek && !T2[M3.s.deloadWeek] ? [M3.s.deloadWeek] : [],
-      ...off2
-    ]) {
+    const rests = [];
+    for (let w2 = weekStart(from); w2 <= cur2; w2 = addDays(w2, WEEK_DAYS)) if (isRestWeekIn(M3, w2)) rests.push(w2);
+    for (const w2 of [...rests, ...off2]) {
       const e5 = addDays(w2, SUNDAY) < M3.today() ? addDays(w2, SUNDAY) : M3.today();
       if (e5 >= from && w2 <= M3.today() && (!d3 || e5 > d3)) d3 = e5;
     }
+    for (const sp of spansIn(M3))
+      if (sp.k === "deload" && sp.from <= M3.today() && !M3.s.sessions.some((x2) => x2.date >= sp.from && x2.date <= sp.to)) {
+        const e5 = sp.to < M3.today() ? sp.to : M3.today();
+        if (e5 >= from && (!d3 || e5 > d3)) d3 = e5;
+      }
     return d3;
   }
   var LIGHTER_WEEK_WORDS = "more than half its sessions done lighter, or two or more deload sessions done lighter at its end";
@@ -10722,6 +10984,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { weeks: null };
   }
+  var DELOAD_ASK_WEEKS = 6;
+  var DUE_LOOK = 12;
+  function deloadDueIn(M3) {
+    const t4 = M3.today();
+    if (spansIn(M3).some((sp) => sp.to >= t4)) return null;
+    const f3 = firstDate(M3.s.sessions);
+    if (!f3) return null;
+    const I2 = IDXIn(M3);
+    const cur2 = weekStart(t4);
+    let n3 = 0;
+    for (let k2 = 1; k2 <= DUE_LOOK; k2++) {
+      const w2 = addDays(cur2, -WEEK_DAYS * k2);
+      if (w2 < weekStart(f3) || !weekSessionsIn(M3, w2) || I2.lightWk[w2] || isRestWeekIn(M3, w2)) break;
+      n3++;
+    }
+    return n3 >= DELOAD_ASK_WEEKS ? { n: n3 } : null;
+  }
   function weekStatsIn(M3) {
     const R2 = activeRoutineIn(M3);
     const cur2 = weekStart(M3.today());
@@ -10733,9 +11012,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         cardioN++;
       }
     const doneDays = weekSessionsIn(M3, cur2);
-    const planDays = plannedPerWeek(R2);
+    const full = plannedPerWeek(R2);
+    const planDays = Math.max(0, full - weekOffIn(M3, R2, cur2, full));
     const got = IDXIn(M3).weekHard[cur2] || 0;
-    const tgt = planSetsPerWeekIn(M3, R2, isDeloadWeekIn(M3));
+    const tgt0 = planSetsPerWeekIn(M3, R2, deloadTodayIn(M3));
+    const tgt = full > 0 ? tgt0 * planDays / full : tgt0;
     const rest = isRestWeekIn(M3, cur2);
     return {
       R: R2,
@@ -10760,7 +11041,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const wk = (k2) => addDays(cur2, -WEEK_DAYS * k2);
     const ends = (w2) => w2 < cur2 && (isRestWeekIn(M3, w2) || !weekSessionsIn(M3, w2) || !!I2.lightWk[w2]);
     const pick2 = M3.s.settings.blockWeeks;
-    let spans = null;
+    let spans2 = null;
     if (pick2 === "auto") {
       const sep = [];
       for (let k2 = 1; k2 <= 2 * BLOCK_AUTO_LOOK && wk(k2) >= first; k2++) if (ends(wk(k2))) sep.push(k2);
@@ -10772,13 +11053,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const lastTo = b2 + 1;
         const lastFrom = c4 !== void 0 ? c4 - 1 : b2 + BLOCK_WEEKS_DEFAULT;
         const before2 = lastFrom >= lastTo ? [[lastFrom, lastTo]] : [];
-        spans = [[a2 - 1, 0], ...before2];
+        spans2 = [[a2 - 1, 0], ...before2];
       }
     }
     const len = typeof pick2 === "number" ? pick2 : BLOCK_WEEKS_DEFAULT;
-    const auto = !!spans;
-    if (!spans)
-      spans = [
+    const auto = !!spans2;
+    if (!spans2)
+      spans2 = [
         [len - 1, 0],
         [2 * len - 1, len]
       ];
@@ -10815,9 +11096,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         light
       };
     };
-    const now3 = block(spans[0]);
+    const now3 = block(spans2[0]);
     if (!now3) return null;
-    return { auto, len: auto ? null : len, now: now3, last: spans[1] ? block(spans[1]) : null };
+    return { auto, len: auto ? null : len, now: now3, last: spans2[1] ? block(spans2[1]) : null };
   }
 
   // src/app/coach.ts
@@ -10887,18 +11168,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function quietWeekIn(M3) {
     if (!M3.s.sessions.length)
       return { tone: "blue", text: "Log your first session. Advice starts after a few sessions.", act: null };
-    if (isRestWeekIn(M3, weekStart(M3.today())))
+    const sp = breakOnIn(M3, M3.today());
+    const through = sp ? fmtDateFrom(sp.to, M3.today()) : "";
+    if (sp && sp.k === "rest")
       return {
         tone: "blue",
-        text: "Rest week. Nothing to hit this week.",
+        text: isRestWeekIn(M3, weekStart(M3.today())) ? "Rest week. Nothing to hit this week." : `Resting through ${through}.`,
         why: "It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.",
         act: null
       };
-    if (isDeloadWeekIn(M3))
+    if (sp && sp.k === "deload")
       return {
         tone: "blue",
-        text: `Deload week. It ends Sunday.`,
-        why: `Half the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
+        text: sp.to === M3.today() ? "Deload today." : `Deload through ${through}.`,
+        why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
         act: null
       };
     return null;
@@ -10990,7 +11273,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           FATIGUE_STALLS
         )}. A deload week may help.`,
         why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. Isolation and core lifts are not counted.`,
-        act: { label: "Start a Deload Week", deload: true }
+        act: { label: "Plan a Deload", deload: true }
       };
     const inj = injuredSetIn(M3);
     const avg = actualAvg4In(M3);
@@ -11365,8 +11648,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var gymOf = live(gymOfIn);
   var injuredSet = live(injuredSetIn);
   var invalidate = live(invalidateIn);
-  var isDeloadWeek = live(isDeloadWeekIn);
+  var deloadToday = live(deloadTodayIn);
   var isRestWeek = live(isRestWeekIn);
+  var restDay = live(restDayIn);
+  var breakOn = live(breakOnIn);
+  var spans = live(spansIn);
+  var easing = live(easingIn);
   var prof = live(profIn);
   var rirHalfOn = live(rirHalfOnIn);
   var sortedSessions = live(sortedSessionsIn);
@@ -11466,6 +11753,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var recentLighter = live(recentLighterIn);
   var regionBalance = live(regionBalanceIn);
   var weekNeed = live(weekNeedIn);
+  var deloadDue = live(deloadDueIn);
   var weekRecorded = live(weekRecordedIn);
   var weekRoutine = live(weekRoutineIn);
   var weekStats = live(weekStatsIn);
@@ -17621,13 +17909,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const base = `${r1(r4.sets)} hard sets a week for ${andList(r4.mus.map((m3) => ML[m3] || m3))}`;
     return r4.weeks < r4.span ? `${base}, in the ${r4.weeks} week${r4.weeks === 1 ? "" : "s"} you trained of ${r4.span}` : base;
   }
-  function cycleProjection(R2, days, restWeeks) {
+  function cycleProjection(R2, days) {
     const n3 = R2.days.length;
     const t4 = today();
     const cs = cycleState(R2);
     const out = {};
     let idx, start2;
-    if (cs.lastDate === t4) {
+    if (cs.lastDate === t4 && !cs.skipped) {
       idx = (cs.last + 1) % n3;
       start2 = addDays(t4, 1);
     } else if (cs.restToday) {
@@ -17639,7 +17927,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     for (let k2 = 0; k2 < (days || WEEK_DAYS); k2++) {
       const d3 = addDays(start2, k2);
-      if (restWeeks && isRestWeek(weekStart(d3))) continue;
+      if (restDay(d3)) continue;
       out[d3] = idx;
       idx = (idx + 1) % n3;
     }
@@ -17651,7 +17939,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (R2.schedule === "weekly") {
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
         const day = R2.days[i5];
-        if (day) out[addDays(cur2, i5)] = { di: i5, day };
+        if (day && !restDay(addDays(cur2, i5))) out[addDays(cur2, i5)] = { di: i5, day };
       }
       return out;
     }
@@ -17668,11 +17956,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (R2.schedule !== "weekly") return [];
     const cur2 = weekStart(today());
     const plan = weekPlan(R2);
+    const sk = weekSkipped(R2);
     const out = [];
     for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
       const p3 = plan[addDays(cur2, i5)];
       if (!p3) continue;
-      for (const part of dayParts(p3.day)) out.push({ di: i5, part, day: dayWorkout(p3.day, part), doneOn: null });
+      for (const part of dayParts(p3.day))
+        if (!sk.has(`${i5}:${part}`)) out.push({ di: i5, part, day: dayWorkout(p3.day, part), doneOn: null });
     }
     const end = addDays(cur2, WEEK_DAYS - 1);
     const mine = state.sessions.filter((s3) => s3.routineId === R2.id && !s3.free && s3.date >= cur2 && s3.date <= end).slice().sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : (a2.t || 0) - (b2.t || 0));
@@ -17680,6 +17970,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const di = sessDayIdx(R2, s3), part = partOf(s3);
       const slot = out.find((x2) => x2.di === di && x2.part === part && !x2.doneOn);
       if (slot) slot.doneOn = s3.date;
+    }
+    return out;
+  }
+  function weekSkipped(R2) {
+    const out = /* @__PURE__ */ new Set();
+    if (R2.schedule !== "weekly") return out;
+    const cur2 = weekStart(today());
+    for (const k2 of skipsIn(state.settings.breaks, R2.id, cur2, addDays(cur2, SUNDAY))) {
+      const di = R2.days.findIndex((d3) => d3.id === k2.day);
+      if (di >= 0) out.add(`${di}:${k2.part || 1}`);
     }
     return out;
   }
@@ -17740,10 +18040,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const out = {};
     const n3 = to > t4 ? daysBetween(t4, to) : 0;
     if (!n3 || !R2.days.length) return out;
-    const pj = R2.schedule === "weekly" ? null : cycleProjection(R2, n3 + 2, true);
+    const pj = R2.schedule === "weekly" ? null : cycleProjection(R2, n3 + 2);
     for (let k2 = 1; k2 <= n3; k2++) {
       const d3 = addDays(t4, k2);
-      if (isRestWeek(weekStart(d3))) continue;
+      if (restDay(d3)) continue;
       const di = pj ? pj[d3] : dayOfWeek(d3);
       const day = di == null ? void 0 : R2.days[di];
       if (di != null && day) out[d3] = { di, day };
@@ -17858,19 +18158,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     <p class="small muted">${marked(m3.help)}</p><textarea id="mText" aria-label=${m3.title || "Text"} class="u-minh220_fs13" ?readonly=${!!m3.readonly}>${m3.text || ""}</textarea>
     <div class="row u-mt10">${m3.readonly ? b`<button class="btn primary" data-act="copyText">Copy</button>` : b`<button class="btn primary" data-act="importText">Import</button>`}<button class="btn" data-act="mClose">Close</button></div></div>`;
   }
-  function restWeekSheet() {
-    const cur2 = weekStart(today());
-    const weeks = [
-      [cur2, "This Week"],
-      [addDays(cur2, -WEEK_DAYS), "Last Week"]
-    ];
-    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rwH"><div class="sheet-h"><h3 id="rwH">Rest Week</h3>${closeX()}</div>
-    <p class="small muted u-m0-0n10">A planned week off. Not counted as missed.</p>
-    <div class="stack">${weeks.map(([w2, l4]) => {
-      const on = isRestWeek(w2);
-      return b`<button class=${"btn fullw " + (on ? "primary" : "")} data-act="restWk" data-w=${w2} aria-pressed=${String(on)}>${l4}, ${fmtDate(w2)} to ${fmtDate(addDays(w2, WEEK_DAYS - 1))}${on ? ": rest week" : ""}</button>`;
-    })}</div></div>`;
-  }
   function dayPickSheet(m3) {
     const ss = sessionsOn(m3.date);
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m3.date)}: ${ss.length} Sessions</h3>${closeX()}</div>
@@ -17896,7 +18183,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var MENU_ICON = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
   var SHARE_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   var ADD_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-  var SUN_ART = '<div class="sunart" aria-hidden="true"><svg viewBox="0 0 240 150" focusable="false"><defs><linearGradient id="sun-g" x1="0" y1="0" x2="0" y2=".5"><stop class="sk1" offset="0"/><stop class="sk2" offset=".5"/><stop class="sk3" offset="1"/></linearGradient><mask id="sun-m" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="150"><rect width="240" height="150" fill="#fff"/><rect y="104" width="240" height="3"/><rect y="114" width="240" height="4"/><rect y="125" width="240" height="5"/><rect y="137" width="240" height="6"/></mask><g id="sun-p"><path d="M18 150Q16 110 3 64L7 63Q22 108 26 150Z"/><path d="M5 63Q-16 58-33 78Q-14 66 5 66Z"/><path d="M5 63Q26 58 42 80Q24 67 5 66Z"/><path d="M5 63Q-12 44-26 46Q-8 52 5 66Z"/><path d="M5 63Q22 42 36 46Q19 52 5 66Z"/><path d="M5 64Q-26 66-40 96Q-20 74 5 67Z"/><path d="M5 64Q36 66 50 98Q30 74 5 67Z"/><path d="M5 63Q2 48 10 38Q9 52 7 64Z"/></g></defs><circle class="sun" cx="118" cy="150" r="66" fill="url(#sun-g)" mask="url(#sun-m)"/><g class="palms"><use href="#sun-p" transform="translate(196 0)"/><use href="#sun-p" transform="translate(42 46) scale(-.68 .68)"/></g></svg></div>';
+  var SUN_ART = '<div class="sunart" aria-hidden="true"><svg viewBox="0 0 240 150" focusable="false"><defs><linearGradient id="sun-g" x1="0" y1="0" x2="0" y2=".5"><stop class="sk1" offset="0"/><stop class="sk2" offset=".5"/><stop class="sk3" offset="1"/></linearGradient><mask id="sun-m" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="150"><rect width="240" height="150" fill="#fff"/><rect y="104" width="240" height="3"/><rect y="114" width="240" height="4"/><rect y="125" width="240" height="5"/><rect y="137" width="240" height="6"/></mask><g id="sun-p"><path d="M18 150Q16 110 3 64L7 63Q22 108 26 150Z"/><path d="M5 63Q-16 58-33 78Q-14 66 5 66Z"/><path d="M5 63Q26 58 42 80Q24 67 5 66Z"/><path d="M5 63Q-12 44-26 46Q-8 52 5 66Z"/><path d="M5 63Q22 42 36 46Q19 52 5 66Z"/><path d="M5 64Q-26 66-40 96Q-20 74 5 67Z"/><path d="M5 64Q36 66 50 98Q30 74 5 67Z"/><path d="M5 63Q2 48 10 38Q9 52 7 64Z"/></g></defs><circle class="sun" cx="176" cy="150" r="66" fill="url(#sun-g)" mask="url(#sun-m)"/><g class="palms"><use href="#sun-p" transform="translate(196 0)"/><use href="#sun-p" transform="translate(42 46) scale(-.68 .68)"/></g></svg></div>';
+  var DD_ICON = '<svg class="ddt" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M0 0h10L5 6z"/></svg>';
+  var SWAP_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
+  var PAUSE_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+  var DELOAD_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22M17.5 15H9"/></svg>';
+  var REST_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  var INJURY_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1.5" y="8" width="21" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10 12h.01M14 12h.01M12 10h.01M12 14h.01"/></svg>';
+  var CARRY_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18v-5a5 5 0 0 1 5-5h11M16 4l4 4-4 4"/></svg>';
+  var UP_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+  var TICK_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
+  var X_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  var PREV_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>';
+  var NEXT_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>';
 
   // src/app/env.ts
   function isStandalone() {
@@ -17932,9 +18231,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/sheets.ts
-  function sheetDraw(el, sheet, same) {
+  function sheetDraw(el, sheet2, same) {
     if (!same) D(A, el);
-    D(sheet, el);
+    D(sheet2, el);
     el.hidden = false;
   }
   function sheetClear(el) {
@@ -19344,7 +19643,15 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     yHead: 1.1,
     yRound: 5,
     exDays: 42,
-    bwDays: 28
+    bwDays: 28,
+    /* A break week's stripes: the tile in CSS pixels, the line a fraction of it, and the fill under the stripes (a hex
+       alpha, about 18%); a session left out of a trend: its hollow point, its colour's alpha (about 55%). */
+    stripe: 10,
+    stripeLine: 4.5,
+    stripeFill: "2e",
+    outAlpha: "8c",
+    // Under a faded bar's stripes, about 8%.
+    stripeFaded: "14"
   };
   function rangeKey(id, def) {
     const k2 = ui.rng[id];
@@ -19606,6 +19913,41 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       log("chart", e5);
     }
   }
+  function breakWord(I2, w2) {
+    const days = Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(w2, i5));
+    const br = days.map((d3) => breakOn(d3));
+    if (br.some((b2) => b2 && b2.k === "rest")) return "Rest";
+    if (br.some((b2) => b2 && b2.k === "deload")) return "Deload";
+    if (I2.lightWk[w2]) return "Lighter";
+    return (state.settings.breaks || []).some((b2) => b2.k === "skip" && b2.on >= w2 && b2.on <= addDays(w2, WEEK_DAYS - 1)) ? "Skipped" : null;
+  }
+  function stripes(col, alpha = "") {
+    const r4 = window.devicePixelRatio || 1;
+    const n3 = CS.stripe * r4;
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = n3;
+    const x2 = cv.getContext("2d");
+    const fill = col + (alpha ? CS.stripeFaded : CS.stripeFill);
+    if (!x2) return fill;
+    x2.fillStyle = fill;
+    x2.fillRect(0, 0, n3, n3);
+    x2.strokeStyle = col + alpha;
+    x2.lineWidth = n3 / CS.stripeLine;
+    x2.beginPath();
+    for (const o3 of [-n3, 0, n3]) {
+      x2.moveTo(o3, n3);
+      x2.lineTo(o3 + n3, 0);
+    }
+    x2.stroke();
+    const p3 = x2.createPattern(cv, "repeat");
+    if (!p3) return fill;
+    p3.setTransform(new DOMMatrix().scale(1 / r4));
+    return p3;
+  }
+  function breakAxis(I2, win, labels) {
+    const words = win.map((w2) => w2.fut ? null : breakWord(I2, w2.wk));
+    return { labels: labels.map((l4, i5) => words[i5] ? [l4, words[i5] || ""] : l4), off: words.map(Boolean) };
+  }
   function muscleChart(I2, sFirst, { blue, green }) {
     const win = weekWindow(sFirst, "muscle", CHART_WEEKS);
     const m3 = MK.find((x2) => x2 === ui.dashMuscle);
@@ -19648,18 +19990,24 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         }
       };
       const labels = weekAxis(win, mOpts);
+      const ax = breakAxis(I2, win, labels);
       mkChart("chMuscle", {
         type: "bar",
         data: {
-          labels,
+          labels: ax.labels,
           datasets: [
             {
               label: state.settings.rirMode === "off" ? "Hard Sets" : "RIR Logged",
               data: confV,
-              backgroundColor: blue,
+              backgroundColor: ax.off.map((o3) => o3 ? stripes(blue) : blue),
               yAxisID: "y"
             },
-            { label: "Assumed Hard", data: assumV, backgroundColor: blue + "55", yAxisID: "y" },
+            {
+              label: "Assumed Hard",
+              data: assumV,
+              backgroundColor: ax.off.map((o3) => o3 ? stripes(blue, "55") : blue + "55"),
+              yAxisID: "y"
+            },
             // No target lines for a muscle with no target (hasTargetIn).
             ...!hasTarget(m3) ? [] : [
               {
@@ -19746,22 +20094,46 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         const isPR = prOf.map((p3) => !!p3);
         const prType = prOf.map((p3) => p3 ? p3.type === "Weight PR" && p3.value != null ? "WeightE1" : p3.type : null);
         const surf = cssv("--surface");
+        const outOf2 = exps.map((x2) => x2.deload ? "Deload" : x2.light || x2.auto ? "Lighter" : null);
+        const red = cssv("--red");
+        const kept = (_2, i5) => !outOf2[i5];
+        const left = (_2, i5) => !!outOf2[i5];
+        const pts = vals.map((v3, i5) => ({ x: xs[i5], y: v3 }));
+        const outKinds = ["Deload", "Lighter"].filter((k2) => outOf2.includes(k2));
+        const held5 = exps.map((x2) => x2.held).filter(kept);
         const ds = [
           {
             label: e1Mode ? `Best estimate (${liftU(exE)})` : `Top set load (${liftU(exE)}${loadNote(exE)})`,
-            data: vals.map((v3, i5) => ({ x: xs[i5], y: v3 })),
+            data: pts.filter(kept),
             borderColor: blue,
             backgroundColor: blue + "1f",
             fill: "start",
             cubicInterpolationMode: "monotone",
             yAxisID: "y",
-            pointRadius: isPR.map((x2) => x2 ? CS.prRadius : CS.pointRadius),
-            pointStyle: isPR.map((x2) => x2 ? "rectRot" : "circle"),
-            pointBorderWidth: isPR.map((x2) => x2 ? 2 : 1),
-            pointBackgroundColor: prType.map((t4) => t4 === "e1RM" || t4 === "WeightE1" ? green : t4 ? surf : blue),
-            pointBorderColor: isPR.map((x2) => x2 ? green : blue)
-          }
+            pointRadius: isPR.filter(kept).map((x2) => x2 ? CS.prRadius : CS.pointRadius),
+            pointStyle: isPR.filter(kept).map((x2) => x2 ? "rectRot" : "circle"),
+            pointBorderWidth: isPR.filter(kept).map((x2) => x2 ? 2 : 1),
+            pointBackgroundColor: prType.filter(kept).map((t4, i5) => held5[i5] ? surf : t4 === "e1RM" || t4 === "WeightE1" ? green : t4 ? surf : blue),
+            pointBorderColor: isPR.filter(kept).map((x2, i5) => held5[i5] ? red : x2 ? green : blue)
+          },
+          ...outKinds.length ? [
+            {
+              label: outKinds.join(" or "),
+              data: pts.filter(left),
+              showLine: false,
+              yAxisID: "y",
+              borderColor: blue + CS.outAlpha,
+              backgroundColor: surf,
+              pointRadius: CS.prRadius,
+              pointHoverRadius: CS.hoverRadius,
+              pointBorderWidth: 2,
+              pointStyle: isPR.filter(left).map((x2) => x2 ? "rectRot" : "circle"),
+              pointBackgroundColor: surf,
+              pointBorderColor: isPR.filter(left).map((x2) => x2 ? green + CS.outAlpha : blue + CS.outAlpha)
+            }
+          ] : []
         ];
+        const outWord = outOf2.filter(left);
         const eo = baseOpts();
         const win = dayWindow(base, lastX, "ex", CS.exDays, "all");
         const ax = dayAxis(base, win);
@@ -19776,7 +20148,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
           callbacks: {
             title: (its) => its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : "",
             afterLabel: (it) => {
-              const t4 = prType[it.dataIndex];
+              if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ""}: not in the trend`;
+              if (it.datasetIndex === 0 && held5[it.dataIndex]) return "Injury: held at last time's load";
+              const t4 = prType.filter(kept)[it.dataIndex];
               return it.datasetIndex === 0 && t4 ? prWords[t4] || "Rep PR: more reps at a load than ever before" : "";
             }
           }
@@ -19784,7 +20158,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         if (state.settings.rirMode !== "off" && exps.some((x2) => x2.topRir != null)) {
           ds.push({
             label: "RIR at Top Load",
-            data: exps.map((x2, i5) => ({ x: xs[i5], y: x2.topRir == null ? null : r1(x2.topRir) })),
+            // The sessions the trend reads, as the line above: a deload's easy sets say nothing of effort at work.
+            data: exps.map((x2, i5) => ({ x: xs[i5], y: x2.topRir == null || outOf2[i5] ? null : r1(x2.topRir) })),
             borderColor: yellow,
             backgroundColor: yellow,
             borderDash: CS.rirDash,
@@ -19831,6 +20206,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       vo.scales.x.stacked = true;
       vo.scales.y.stacked = true;
       const labels = weekAxis(win, vo);
+      const ax = breakAxis(I2, win, labels);
       vo.plugins.tooltip = {
         filter: (it) => it.raw != null,
         callbacks: {
@@ -19851,11 +20227,14 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       mkChart("chVol", {
         type: "bar",
         data: {
-          labels,
+          labels: ax.labels,
           datasets: types.map((t4, i5) => ({
             label: t4,
             data: (byT[t4] || []).map((v3) => v3 == null ? null : Math.round(toDApp(v3) ?? 0)),
-            backgroundColor: (pal[i5 % pal.length] || muted) + (i5 < pal.length ? "" : "99"),
+            backgroundColor: ax.off.map((o3) => {
+              const c4 = pal[i5 % pal.length] || muted;
+              return i5 < pal.length ? o3 ? stripes(c4) : c4 : o3 ? stripes(c4, "99") : c4 + "99";
+            }),
             borderRadius: 2,
             stack: "v"
           }))
@@ -20689,15 +21068,15 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (sst)
       for (const si of X(sst).getElementsByTagName("si"))
         ss.push([...si.getElementsByTagName("t")].map((t4) => t4.textContent).join(""));
-    const sheet = Object.keys(files).filter((k2) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k2)).sort((a2, b2) => parseInt(a2.match(/\d+/)[0]) - parseInt(b2.match(/\d+/)[0]))[0];
-    if (!sheet) throw new Error("sheet");
+    const sheet2 = Object.keys(files).filter((k2) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k2)).sort((a2, b2) => parseInt(a2.match(/\d+/)[0]) - parseInt(b2.match(/\d+/)[0]))[0];
+    if (!sheet2) throw new Error("sheet");
     const rows2 = [];
     const col = (r4) => {
       let c4 = 0;
       for (const ch of r4.replace(/\d+/g, "")) c4 = c4 * LETTERS + (ch.charCodeAt(0) - ("A".charCodeAt(0) - 1));
       return c4 - 1;
     };
-    for (const rw of X(await read(sheet)).getElementsByTagName("row")) {
+    for (const rw of X(await read(sheet2)).getElementsByTagName("row")) {
       const row = [];
       for (const c4 of rw.getElementsByTagName("c")) {
         const i5 = col(c4.getAttribute("r") || "A");
@@ -21708,11 +22087,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return best;
   }
   function newBlock(exId, plan, opts) {
-    const sg = suggest(exId, plan, opts);
+    const ease = !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), opts && opts.before || today());
+    const p3 = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
+    const sg = suggest(exId, p3, ease ? { ...opts, light: true } : opts);
     return {
       bid: uid(),
       exId,
-      plan: { ...plan },
+      ...ease ? { light: true } : {},
+      plan: p3,
       note: "",
       lastNote: lastNoteOf(exId, opts && opts.before),
       inj: sg.inj || null,
@@ -21727,7 +22109,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       lastR: sg.lastR,
       basis: sg.basis || void 0,
       sw: sg.w == null ? null : sg.w,
-      sets: Array.from({ length: +plan.sets || DEFAULT_PLAN.sets }, () => {
+      sets: Array.from({ length: +p3.sets || DEFAULT_PLAN.sets }, () => {
         const row = newRow();
         madeLoad(row, fillLoads() ? sg.w ?? null : null);
         return row;
@@ -24736,7 +25118,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     if (EX(exId).archived) return "";
     const R2 = activeRoutine();
     const d3 = nextDueWith(R2, exId);
-    const sg = suggest(exId, d3 ? planFor(exId, R2, d3.id) : planFor(exId, R2), { deload: isDeloadWeek() });
+    const sg = suggest(exId, d3 ? planFor(exId, R2, d3.id) : planFor(exId, R2), { deload: deloadToday() });
     const why = whyTarget(sg);
     return sg && sg.target ? b`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${sg.target}${why ? b` ${tipButton(why, "Why this target")}` : A}</p>` : "";
   }
@@ -24909,10 +25291,10 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     for (let k2 = 1; k2 <= AVG_WEEKS; k2++) {
       const ws = addDays(cur2, -WEEK_DAYS * k2);
       if (!firstWk || ws < firstWk) break;
-      if (isRestWeek(ws)) continue;
+      const nw = weekNeed(ws);
+      if (nw <= 0) continue;
       wks4++;
       const n3 = weekSessions(ws);
-      const nw = weekNeed(ws);
       done4 += Math.min(n3, nw);
       need4 += nw;
     }
@@ -25034,7 +25416,7 @@ ${extraKpis()}</div>`;
     const lw = lastLighterWeek();
     const stl = b`${stalled.length ? b`${stalled.map(
       ([id, s3]) => b`<div class="row spread u-p6-0_bb1-solid-line"><span><span class="plate yellow u-h14_van2"></span> ${exName(id)}</span><span class="muted small">last ${fmtDate(s3.last.date)}</span></div>`
-    )}${tired ? b`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; Deload week is under **More Options** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : A}` : b`<p class="muted">No stalls detected.</p>`}${lw ? b`<p class="small muted u-mt8">${lw.weeks == null ? "No lighter week in the last 12." : `Last lighter week: ${lw.weeks} week${lw.weeks === 1 ? "" : "s"} ago${lw.kind === "rest" ? " (a rest week)" : lw.kind === "off" ? " (a week off)" : ""}.`} ${tipButton(LIGHTER_WEEK_TIP, "Lighter week")}</p>` : A}`;
+    )}${tired ? b`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; a deload is in **Take a Break** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : A}` : b`<p class="muted">No stalls detected.</p>`}${lw ? b`<p class="small muted u-mt8">${lw.weeks == null ? "No lighter week in the last 12." : `Last lighter week: ${lw.weeks} week${lw.weeks === 1 ? "" : "s"} ago${lw.kind === "rest" ? " (a rest week)" : lw.kind === "off" ? " (a week off)" : ""}.`} ${tipButton(LIGHTER_WEEK_TIP, "Lighter week")}</p>` : A}`;
     return { stl, tired };
   }
   function liftsSec(I2, stalled, prs4) {
@@ -25311,14 +25693,17 @@ ${extraKpis()}</div>`;
     const rw = isRestWeek(cur2);
     const plan = rw ? {} : weekPlan(R2);
     const slots = weekly && !rw ? weekSlots(R2) : [];
+    const skips = weekSkipped(R2);
     const hasLog = state.sessions.length > 0;
     const out = [];
     for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
       const d3 = addDays(cur2, i5), ss = sessionsOn(d3), trained = ss.length > 0, cd = cByDate[d3] || [];
       const p3 = plan[d3];
       const pd = p3 ? p3.day : null;
-      const isPlan = !!pd && !pd.rest && pd.items.length > 0;
-      const isRest = !!pd && pd.rest;
+      const off2 = !rw && restDay(d3);
+      const skipped = weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every((pt) => skips.has(`${i5}:${pt}`));
+      const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
+      const isRest = !!pd && pd.rest || off2 || skipped;
       const live2 = !!state.draft && !state.draft.editingId && d3 === state.draft.date;
       const mine = slots.filter((x2) => x2.di === i5);
       const movedTo = !trained && weekly && isPlan && mine.length && mine.every((x2) => x2.doneOn) ? mine : null;
@@ -25329,15 +25714,15 @@ ${extraKpis()}</div>`;
         !trained && !cd.length && isPlan && d3 >= t4 && !movedTo ? "plan" : "",
         !trained && weekly && isPlan && d3 < t4 && !movedTo ? "miss" : "",
         movedTo ? "moved" : "",
-        !trained && !cd.length && isRest && d3 >= t4 ? "rest" : "",
+        !trained && !cd.length && isRest && (d3 >= t4 || off2 || skipped) ? "rest" : "",
         d3 === t4 ? "today" : "",
         live2 ? "live" : ""
       ].filter(Boolean).join(" ");
       const first = ss[0];
-      const name = first ? first.dayName + (ss.length > 1 ? ` +${ss.length - 1}` : "") : cd.length ? "Cardio" : pd && d3 >= t4 ? isRest ? "Rest" : pd.name : pd && weekly && isPlan && d3 < t4 ? pd.name : "";
-      const what = trained ? `${ss.map((x2) => x2.dayName).join(", ")}, logged` : live2 ? "session in progress" : pd && isPlan && weekly && mine.length ? (
+      const name = first ? first.dayName + (ss.length > 1 ? ` +${ss.length - 1}` : "") : cd.length ? "Cardio" : skipped ? "Skipped" : off2 ? "Rest" : pd && d3 >= t4 ? isRest ? "Rest" : pd.name : pd && weekly && isPlan && d3 < t4 ? pd.name : "";
+      const what = trained ? `${ss.map((x2) => x2.dayName).join(", ")}, logged` : live2 ? "session in progress" : skipped && pd ? `${pd.name}, skipped` : off2 ? "rest day" : pd && isPlan && weekly && mine.length ? (
         /* Each of the day's workouts in its own words: done on another day, missed, or planned (not "Push,
-           missed" for Monday's Push done Tuesday and its second workout missed). */
+        missed" for Monday's Push done Tuesday and its second workout missed). */
         mine.map(
           (x2) => `${x2.day.name}, ${x2.doneOn ? `done ${DAYS[dayOfWeek(x2.doneOn)]}` : d3 < t4 ? "missed" : "planned"}`
         ).join("; ")
@@ -25472,7 +25857,7 @@ ${howText("wk", `${countWords()} Muscle targets are on the **Muscle Map** and in
     if (w2.rest)
       return b`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w2.got ? `${r1(w2.got)} hard sets logged.` : "Nothing planned."}</p>${helpButton("wk")}</div>
 ${cardioLine(w2)}${liftedLine()}
-${howText("wk", "A rest week you marked under **More Options** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.")}`;
+${howText("wk", "A rest week you set with **Take a Break** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.")}`;
     return b`${tog}${head}${w2.weekly ? A : cycleStrip(w2.R)}
 <div class="band" data-tip=${noLog() ? `${w2.tgt} hard sets planned` : `${w2.got} hard sets logged of ${w2.tgt} planned`}><div class="fill prog" style=${`width:${w2.pct}%;--pct:${w2.pct}`}></div></div>
 ${cardioLine(w2)}
@@ -26375,7 +26760,7 @@ ${detail}`
   var HEIGHT_READ = { feet: 8, metres: 3 };
   var CM_M = 100;
   var BODY_SHOWN = { weights: 5, tape: 3 };
-  var DELOAD_TOAST_MS = 6e3, BUILD_TOAST_MS = 7e3;
+  var BUILD_TOAST_MS = 7e3;
   function obGate() {
     if (!AUTH() || window.claude || acct.user) return false;
     return prefGet(OB_OUT) === "1";
@@ -26634,10 +27019,56 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
 <div class="row"><label class="field u-f1_m0" for="bwDueVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField("bwDueVal", { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})`, grey: last ? fmtBody(last.kg) : void 0, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap("bwDueVal")}<button class="btn sm primary" data-act="addBW" data-in="bwDueVal">Save</button><button class="btn sm" data-act="bwLater">Later</button></div></div>`;
   }
   function changeBtn(di, free, part) {
-    return b`<button class="btn sm" data-act="startAltOpen" data-day=${di} data-free=${free ? "1" : A} data-part=${part === 2 ? "2" : A}>Change</button>`;
+    return b`<button class="btn sm dd" data-act="startAltOpen" data-day=${di} data-free=${free ? "1" : A} data-part=${part === 2 ? "2" : A}>${markup(SWAP_ICON)}Change${markup(DD_ICON)}</button>`;
   }
-  function moreBtn(deload) {
-    return b`<button class="btn sm" data-act="heroMore" aria-expanded=${String(!!ui.heroMore)}>${ui.heroMore ? "Fewer Options" : "More Options"}</button>${deload && !ui.heroMore ? b`<span class="tag blue">Deload Week On</span>` : A}`;
+  function breakBtn() {
+    const b2 = breakOn(today());
+    return b`<button class=${"btn sm dd" + (b2 ? ` on ${b2.k === "rest" ? "k-rest" : "k-deload"}` : "")} data-act="brkOpen" data-k=${b2 ? b2.k : A}>${markup(PAUSE_ICON)}Take a Break${markup(DD_ICON)}</button>`;
+  }
+  function cardRow(di, free, part, help) {
+    return b`<div class="row u-mt8">${changeBtn(di, free, part)}${breakBtn()}${help ? b`<span class="u-mlauto">${helpButton("starts")}</span>` : A}</div>`;
+  }
+  function breakPill() {
+    const b2 = breakOn(today());
+    if (!b2) return null;
+    const n3 = spanDays(b2);
+    const i5 = spanDays({ from: b2.from, to: today() });
+    const K2 = b2.k === "rest" ? { cls: "k-rest", icon: REST_ICON, name: "Rest" } : { cls: "k-deload", icon: DELOAD_ICON, name: "Deload" };
+    return b`<p class=${"kpill " + K2.cls}>${markup(K2.icon)}${K2.name} · ${n3 === 1 ? "Today" : `Day ${i5}/${n3}`}</p>`;
+  }
+  function banner(cls, icon, title, sub, go, x2) {
+    return b`<div class=${"kban " + cls}><span class="kic">${markup(icon)}</span><span class="kt"><b>${title}</b>${sub ? b`<span>${sub}</span>` : A}</span><span class="kgo">${go}</span>${x2 ? b`<button type="button" class="kx" data-act=${x2} aria-label="Not Now">${markup(X_ICON)}</button>` : A}</div>`;
+  }
+  function cardBanner(R2, wd, offer) {
+    const t4 = today();
+    const back2 = (state.injuries || []).filter((x2) => x2.ask && x2.ask <= t4).sort((a2, b2) => (a2.ask || "") < (b2.ask || "") ? -1 : 1)[0];
+    if (back2)
+      return banner(
+        "k-inj",
+        INJURY_ICON,
+        injLabel(back2.m),
+        "Ready to come back?",
+        b`<button class="btn sm" data-act="injClear" data-id=${back2.id}>Clear It</button>`
+      );
+    if (offer && offer.kind === "behind") {
+      const own3 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
+      return b`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? "2" : A}>Skip It</button>${own3 ? b`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own3.part === 2 ? "2" : A}>Do ${own3.day.name} Instead</button>` : A}</span></span></div>`;
+    }
+    const due = deloadDue();
+    if (due && !askedOff(due.n))
+      return banner(
+        "k-deload",
+        DELOAD_ICON,
+        "Deload due",
+        `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} straight weeks of training`,
+        b`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
+        "deloadAskNo"
+      );
+    return A;
+  }
+  function askedOff(n3) {
+    const d3 = prefGet(DELOAD_ASK_KEY);
+    return !!d3 && d3 >= addDays(weekStart(today()), -WEEK_DAYS * n3);
   }
   function doneWhen(d3) {
     const t4 = today();
@@ -26658,13 +27089,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const first = weekSlots(R2).find((x2) => x2.di === wd && x2.part === 1);
     return first && first.doneOn ? `${first.day.name} done ${doneWhen(first.doneOn)}. Next: the day's second workout.` : "";
   }
-  function moreRow(deload, playable, di, part) {
-    if (!ui.heroMore) return A;
-    const t4 = today();
-    const rw = isRestWeek(weekStart(t4)) || isRestWeek(addDays(weekStart(t4), -WEEK_DAYS));
-    return b`<div class="row u-mt8"><button class=${`btn sm ${deload ? "noted" : ""}`} data-act="deloadToggle" aria-pressed=${String(deload)}>${deload ? "Deload Week: On" : "Deload Week"}</button>${playable ? b`<button class="btn sm" data-act="eqOpen" data-day=${di} data-part=${part === 2 ? "2" : A}>Limited Equipment</button>` : A}<button class=${`btn sm ${rw ? "noted" : ""}`} data-act="restWkOpen">Rest Week</button><button class="btn sm" data-act="injAdd">Flag an Injury</button><button class="btn sm" data-act="cardioNew">Log Cardio</button></div>`;
-  }
-  var startsHelp = () => b`In <b>Change</b>: <b>Lighter Day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${effLeast(rirScale(), LIGHT_RIR)}, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on Time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for Me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank Session</b>: log anything; your cycle stays put. <b>Deload Week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited Equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
+  var startsHelp = () => b`<b>Change</b> picks another workout or another way to do this one: <b>Short on Time</b> fits your minutes, the main work at full effort; <b>Pick for Me</b> ranks your days for today and says why; <b>Limited Equipment</b> swaps what your gym lacks; <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(rirScale(), LIGHT_RIR)}), rest days or an injury, from any day, ending by itself. None of it counts against your stats.`;
   function parkLine() {
     return `Set aside while you fixed an earlier one.${keptUntil()}`;
   }
@@ -26697,7 +27122,10 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     } else if (weekly && chosen == null && state.sessions.some((x2) => x2.date === t4 && x2.routineId === R2.id && sessDayIdx(R2, x2) === wd && partOf(x2) === part))
       note = `${day.name || dayLabel(R2, wd)} done today.`;
     const playable = !day.rest && day.items.length > 0;
-    const deload = isDeloadWeek();
+    const deload = deloadToday();
+    const pill = breakPill();
+    const restNow = restDay(t4);
+    const banner0 = cardBanner(R2, wd, offer);
     const free = state.settings.todayStart === "free" && chosen == null;
     const welcome = welcomeCard();
     const above = welcome === A ? topLine() : welcome;
@@ -26713,16 +27141,16 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
         const s3 = weekStats();
         return s3.doneDays ? `${s3.doneDays} session${s3.doneDays === 1 ? "" : "s"}, ${r1(s3.got)} hard sets this week` : "Nothing yet this week.";
       })();
-      return b`${above}<section class="hero" data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · Freestyle${deload ? " · Deload Week" : ""}</p><h2>Blank Session</h2>
+      return b`${above}<section class=${"hero" + (restNow ? " resting" : "")} data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t">${pill || b`<p class="eyebrow">${todayEye()} · Freestyle</p>`}<h2>Blank Session</h2>
 <p class="muted small u-m0">${w2}</p></div></div>
-<button class="btn primary fullw big" data-act="startFree">Start Session</button>
-<div class="row u-mt8">${changeBtn(di, true)}${moreBtn(deload)}</div>${moreRow(deload, false, di)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
+${banner0}<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-act="startFree">${restNow ? "Train Anyway" : "Start Session"}</button>
+${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
     }
-    const sets = deload ? `${day.items.reduce((a2, it) => a2 + Math.max(1, Math.ceil(it.sets / 2)), 0)} sets (deload)` : `${daySets(day)} sets`;
-    return b`${above}<section class="hero" data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · ${eyebrow}${deload ? " · Deload Week" : isRestWeek(weekStart(t4)) ? " · Rest Week" : ""}</p><h2>${day.name}</h2>
+    const sets = deload ? `${day.items.reduce((a2, it) => a2 + lighterSets(it.sets), 0)} sets` : `${daySets(day)} sets`;
+    return b`${above}<section class=${"hero" + (restNow ? " resting" : "")} data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t">${pill || b`<p class="eyebrow">${todayEye()} · ${eyebrow}</p>`}<h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${"Routine: " + R2.name}>${playable ? b`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(day, deload))}` : day.rest ? "Rest Day" : "No exercises planned"}</p></div>${heroRing(weekStats())}</div>
-${note !== A ? b`<p class="hero-note small">${note}</p>` : A}${playable ? b`<button class="btn primary fullw big" data-act="startSession" data-day=${di} data-part=${part === 2 ? "2" : A}>${deload ? "Start Deload Session" : "Start Session"}</button>` : b`<p class="small u-m10-0-0">${day.rest ? "Rest day." : "Nothing planned for this day."}</p>`}<div class="row u-mt8">${changeBtn(di, false, part)}${moreBtn(deload)}<span class="u-mlauto"></span>${helpButton("starts")}</div>
-${howText("starts", startsHelp())}${moreRow(deload, playable, di, part)}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
+${banner0 !== A ? banner0 : note !== A ? b`<p class="hero-note small">${note}</p>` : A}${playable ? b`<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-act="startSession" data-day=${di} data-part=${part === 2 ? "2" : A}>${restNow ? "Train Anyway" : deload ? "Start Deload Session" : "Start Session"}</button>` : b`<p class="small u-m10-0-0">${day.rest ? "Rest day." : "Nothing planned for this day."}</p>`}${cardRow(di, false, part, true)}
+${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
   }
   var sunArt = () => state.settings.style === "sunset" ? markup(SUN_ART) : A;
   function resumeCard(d3) {
@@ -26738,13 +27166,14 @@ ${howText("starts", startsHelp())}${moreRow(deload, playable, di, part)}</sectio
     const last = pr[0];
     const ago = last ? daysBetween(last.date, today()) : null;
     return b`<div class="tiles">
-<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? "No streak yet" : sk.weeks + " week streak"}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${freeMode() ? "Weeks trained in a row" : sk.thisWeek >= sk.need ? "This week done" : `Weeks with ${sk.need}+ sessions`}${sk.best > sk.weeks ? ` · best ${sk.best}` : ""}</div></button>
+<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? "No streak yet" : sk.weeks + " week streak"}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${freeMode() ? "Weeks trained in a row" : sk.done ? "This week done" : `Weeks with ${sk.need}+ sessions`}${sk.best > sk.weeks ? ` · best ${sk.best}` : ""}</div></button>
 <button class="tile" data-act="goDash" data-sec="bests" aria-label=${`${noLog() ? "No PRs yet" : `${pr.length} PRs in the last ${RECENT_WEEKS} weeks`}. Open all-time bests`}><div class="tv">${nz(pr.length)}</div><div class="tl">PRs, last ${RECENT_WEEKS} weeks</div><div class="ts">${last ? `Latest: ${exName(last.exId)}, ${ago === 0 ? "today" : ago === 1 ? "yesterday" : ago + " days ago"}` : "None yet"}</div></button>
 </div>`;
   }
   function coachButton(c4) {
     if (!c4.act) return A;
-    if (c4.act.deload) return b`<button class="btn sm u-mt8" data-act="deloadToggle">${c4.act.label}</button>`;
+    if (c4.act.deload)
+      return b`<button class="btn sm u-mt8" data-act="brkOpen" data-k="deload">${c4.act.label}</button>`;
     return b`<button class="btn sm u-mt8" data-act="goDash" data-sec=${c4.act.sec ?? A} data-m=${c4.act.m || A} data-ex=${c4.act.ex || A}>${c4.act.label}</button>`;
   }
   function injuryCard() {
@@ -26951,31 +27380,6 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     return el instanceof HTMLInputElement ? el : null;
   }
   var TODAY_ACTS = {
-    heroMore() {
-      ui.heroMore = !ui.heroMore;
-      rerenderKeepScroll();
-    },
-    deloadToggle() {
-      if (isDeloadWeek()) {
-        act(() => {
-          state.deloadWeek = null;
-        });
-        render();
-        toast("Deload week off");
-        return;
-      }
-      act(() => {
-        state.deloadWeek = weekStart(today());
-      });
-      ui.tab = "today";
-      pageTo(0);
-      render();
-      toast(
-        `Deload week until Sunday: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads.`,
-        false,
-        DELOAD_TOAST_MS
-      );
-    },
     /* Every tile, summary row and map detail lands on its section, opened even if it was folded. */
     goWeek() {
       ui.folds["today:week"] = true;
@@ -27139,18 +27543,6 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         true
       );
     },
-    injClear(t4) {
-      const id = t4.dataset["id"];
-      const x2 = (state.injuries || []).find((i5) => i5.id === id);
-      act(
-        () => {
-          state.injuries = (state.injuries || []).filter((i5) => i5.id !== id);
-        },
-        { undo: true }
-      );
-      render();
-      toast(`${x2 ? injLabel(x2.m) : "Injury"} cleared`, true);
-    },
     /* Each says what it hid and where that stays, from where the lifter is: the menu at the top right (V, 2026-11-12: "Hidden. Settings > Your data has
        it." read as the log and named nothing). */
     acctLater() {
@@ -27274,6 +27666,333 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     });
     return true;
   }
+
+  // src/app/sheetsbreak.ts
+  var BREAK_KINDS = [
+    {
+      k: "deload",
+      cls: "k-deload",
+      icon: DELOAD_ICON,
+      name: "Deload",
+      what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}%`
+    },
+    { k: "rest", cls: "k-rest", icon: REST_ICON, name: "Rest", what: () => "No training" },
+    { k: "injury", cls: "k-inj", icon: INJURY_ICON, name: "Injury", what: () => "Protect one area" }
+  ];
+  var breakKind = (k2) => BREAK_KINDS.find((x2) => x2.k === k2) || BREAK_KINDS[0];
+  var CAL_BACK_WEEKS = 4, CAL_AHEAD_WEEKS = 52;
+  var BODY = [
+    ["j_shoulder", "shl", true],
+    ["j_shoulder", "shr", false],
+    ["j_elbow", "ell", true],
+    ["j_elbow", "elr", false],
+    ["j_wrist", "wrl", true],
+    ["j_wrist", "wrr", false],
+    ["j_hip", "hpl", true],
+    ["j_hip", "hpr", false],
+    ["j_knee", "knl", true],
+    ["j_knee", "knr", false]
+  ];
+  var BODY_SVG = '<svg viewBox="0 0 156 220" aria-hidden="true" focusable="false"><circle cx="78" cy="20" r="13"/><path d="M78 33v9M52 52q26-8 52 0M52 52l8 66M104 52l-8 66M60 118q18 7 36 0M52 52 39 88 22 128M104 52l13 36 17 40M66 122l-5 44-1 46M90 122l5 44 1 46"/></svg>';
+  var JOINT_LIFTS = {
+    j_shoulder: "Presses, raises and pull-ups",
+    j_elbow: "Curls, extensions and rows",
+    j_wrist: "Curls, presses and push-ups",
+    j_hip: "Squats, hinges and hip thrusts",
+    j_knee: "Squats, lunges and leg presses"
+  };
+  var spanWords = (from, to) => from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`;
+  function breakGoLabel(m3) {
+    if (m3.k === "injury") return `Flag ${injLabel(m3.area)}`;
+    const t4 = today();
+    const verb = m3.to < t4 ? "Mark" : m3.from > t4 ? "Plan" : "Start";
+    return `${verb} ${spanDays(m3)}-Day ${m3.k === "rest" ? "Rest" : "Deload"}`;
+  }
+  function breakSheet(m3) {
+    const K2 = breakKind(m3.k);
+    return b`<div class=${"sheet brk " + K2.cls} role="dialog" aria-modal="true" aria-labelledby="brkH">
+<div class="sheet-h"><h3 id="brkH">Take a Break</h3>${closeX()}</div>
+<div class="brk-tiles" role="radiogroup" aria-label="Kind of break">${BREAK_KINDS.map(
+      (x2) => b`<button type="button" class=${"brk-tile " + x2.cls} role="radio" aria-checked=${String(x2.k === m3.k)} data-act="brkKind" data-k=${x2.k}><span class="kic">${markup(x2.icon)}</span><b>${x2.name}</b><span class="s">${x2.what()}</span></button>`
+    )}</div>
+${m3.k === "injury" ? injuryPart(m3) : spanPart(m3)}
+<p class="brk-ok"><span class="kic">${markup(TICK_ICON)}</span>Doesn't count against your stats.</p>
+<button type="button" class="btn primary fullw" data-act="brkGo">${breakGoLabel(m3)}</button>
+${onList()}</div>`;
+  }
+  function spanPart(m3) {
+    const t4 = today();
+    const days = Array.from({ length: 2 * WEEK_DAYS }, (_2, i5) => addDays(m3.wk, i5));
+    const last = days[days.length - 1] || m3.wk;
+    const n3 = spanDays(m3);
+    const min = addDays(weekStart(t4), -WEEK_DAYS * CAL_BACK_WEEKS), max = addDays(weekStart(t4), WEEK_DAYS * CAL_AHEAD_WEEKS);
+    const month = (d3) => fmtWith("brkM", { month: "long" }, d3);
+    const head = month(m3.wk) === month(last) ? month(m3.wk) : `${fmtWith("brkMs", { month: "short" }, m3.wk)} to ${fmtWith("brkMs", { month: "short" }, last)}`;
+    return b`<div class="brk-cal"><div class="brk-calh"><b>${head}</b><span><button type="button" class="ib" data-act="brkWk" data-n="-1" aria-label="Earlier weeks" ?disabled=${m3.wk <= min}>${markup(PREV_ICON)}</button><button type="button" class="ib" data-act="brkWk" data-n="1" aria-label="Later weeks" ?disabled=${m3.wk >= max}>${markup(NEXT_ICON)}</button></span></div>
+<div class="brk-wk">${DAYS.map((d3) => b`<span class="brk-wl" aria-hidden="true">${d3.charAt(0)}</span>`)}${days.map(
+      (d3) => {
+        const on = d3 >= m3.from && d3 <= m3.to;
+        const cls = [
+          "brk-d",
+          on ? "in" : "",
+          d3 === m3.from ? "s" : "",
+          d3 === m3.to ? "e" : "",
+          d3 < t4 ? "past" : "",
+          d3 === t4 ? "today" : ""
+        ].filter(Boolean).join(" ");
+        return b`<button type="button" class=${cls} data-act="brkDay" data-d=${d3} aria-pressed=${String(on)} aria-label=${fmtWith("brkD", { weekday: "short", month: "short", day: "numeric" }, d3)}><span>${dayOfMonth(d3)}</span></button>`;
+      }
+    )}</div></div>
+<p class="brk-hint">${m3.end ? "Tap the last day." : "Tap a day to start, then the last day."}</p>
+<div class="brk-seg" role="group" aria-label="How long">${[1, WEEK_DAYS, 2 * WEEK_DAYS].map(
+      (x2) => b`<button type="button" data-act="brkLen" data-n=${x2} aria-pressed=${String(n3 === x2)}>${x2 === 1 ? "1 Day" : x2 === WEEK_DAYS ? "1 Week" : "2 Weeks"}</button>`
+    )}</div>
+<p class="small muted u-m8-0-0" aria-live="polite">${spanWords(m3.from, m3.to)}${m3.from < t4 && m3.to >= t4 ? ", from before today" : ""}</p>`;
+  }
+  function injuryPart(m3) {
+    const isJoint = JOINTS.some(([k2]) => k2 === m3.area);
+    return b`<div class="brk-body"><div class="brk-fig">${markup(BODY_SVG)}${BODY.map(
+      ([k2, c4, main]) => b`<button type="button" class=${"brk-j j-" + c4} data-act="brkArea" data-m=${k2} aria-pressed=${String(m3.area === k2)} aria-label=${injLabel(k2)} tabindex=${main ? A : "-1"} aria-hidden=${main ? A : "true"}></button>`
+    )}</div>
+<div class="brk-who"><b>${injLabel(m3.area)}</b><span>${isJoint ? `${JOINT_LIFTS[m3.area] || "Its lifts"} stay at last time's load.` : "Lifts that work it stay at last time's load."}</span></div>
+<label class="field"><span class="small muted">A Muscle Instead</span><select data-bind="brkArea"><option value="" ?selected=${isJoint}>Pick a muscle</option>${MUSCLES.map(([k2, l4]) => b`<option value=${k2} ?selected=${m3.area === k2}>${l4}</option>`)}</select></label></div>
+<div class="brk-seg inj" role="group" aria-label="How long">${[0, WEEK_DAYS, 2 * WEEK_DAYS].map(
+      (x2) => b`<button type="button" data-act="brkInjLen" data-n=${x2} aria-pressed=${String(m3.len === x2)}>${x2 === 0 ? "Until Cleared" : x2 === WEEK_DAYS ? "1 Week" : "2 Weeks"}</button>`
+    )}</div>
+<p class="small muted u-m8-0-0">${m3.len ? `Asks how you are on ${fmtDate(addDays(today(), m3.len))}.` : "Held until you clear it."}</p>`;
+  }
+  function onList() {
+    const t4 = today();
+    const sp = spans().filter((s3) => s3.to >= t4);
+    const inj = state.injuries || [];
+    if (!sp.length && !inj.length) return A;
+    return b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
+      const K2 = breakKind(s3.k);
+      const now3 = s3.from <= t4;
+      const day = now3 ? ` · day ${spanDays({ from: s3.from, to: t4 })} of ${spanDays(s3)}` : "";
+      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${spanWords(s3.from, s3.to)}${day}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${now3 ? "End" : "Remove"}</button></li>`;
+    })}${inj.map(
+      (x2) => b`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x2.m)}</b><small>${x2.date ? `Since ${fmtDate(x2.date)}` : "Flagged"}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>Cleared</button></li>`
+    )}</ul>`;
+  }
+  function injBackSheet(m3) {
+    const x2 = (state.injuries || []).find((i5) => i5.id === m3.id);
+    const name = x2 ? injLabel(x2.m) : "Injury";
+    return b`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} cleared.</h3>${closeX()}</div>
+<p class="small muted u-m0">Next time, for lifts that load it:</p>
+<div class="brk-pick"><button type="button" class="brk-pk k-deload" data-act="injBackGo" data-id=${m3.id} data-how="ease"><span class="kic">${markup(DELOAD_ICON)}</span><span><b>Ease Back In</b><span class="s">${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}%, one session</span></span></button>
+<button type="button" class="brk-pk k-volt" data-act="injBackGo" data-id=${m3.id} data-how="pick"><span class="kic">${markup(UP_ICON)}</span><span><b>Pick Up Where I Left Off</b><span class="s">Same targets as before</span></span></button></div></div>`;
+  }
+
+  // src/app/actsbreak.ts
+  function sheet() {
+    const m3 = ui.modal;
+    return m3 && m3.kind === "brk" ? m3 : null;
+  }
+  function openBreak(k2 = "deload") {
+    const t4 = today();
+    const from = k2 === "rest" && state.sessions.some((x2) => x2.date === t4) ? addDays(t4, 1) : t4;
+    openModal({
+      kind: "brk",
+      k: k2,
+      from,
+      to: addDays(from, WEEK_DAYS - 1),
+      wk: weekStart(t4),
+      area: "j_shoulder",
+      len: 0
+    });
+  }
+  function startFor(k2, from) {
+    const t4 = today();
+    return k2 === "rest" && from === t4 && state.sessions.some((x2) => x2.date === t4) ? addDays(t4, 1) : from;
+  }
+  var setWords = (k2, from, to) => `${k2 === "rest" ? "Rest" : "Deload"} set: ${from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`}.`;
+  var BREAK_ACTS = {
+    brkOpen(t4) {
+      const k2 = t4.dataset.k;
+      openBreak(k2 === "rest" || k2 === "injury" ? k2 : "deload");
+    },
+    brkKind(t4) {
+      const m3 = sheet();
+      const k2 = t4.dataset.k;
+      if (!m3 || k2 !== "deload" && k2 !== "rest" && k2 !== "injury") return;
+      m3.k = k2;
+      if (k2 !== "injury") {
+        const n3 = spanDays(m3);
+        m3.from = startFor(k2, m3.from);
+        m3.to = addDays(m3.from, n3 - 1);
+      }
+      delete m3.end;
+      renderModal();
+    },
+    /* A day tapped starts the span, keeping its length, and the next tap on a day from it on ends it there; a tap before
+       the start starts it again. */
+    brkDay(t4) {
+      const m3 = sheet();
+      const d3 = t4.dataset.d;
+      if (!m3 || !d3) return;
+      if (m3.end && d3 >= m3.from) {
+        m3.to = d3;
+        delete m3.end;
+      } else {
+        const n3 = spanDays(m3);
+        m3.from = d3;
+        m3.to = addDays(d3, n3 - 1);
+        m3.end = true;
+      }
+      renderModal();
+    },
+    brkLen(t4) {
+      const m3 = sheet();
+      const n3 = Number(t4.dataset.n);
+      if (!m3 || !(n3 >= 1)) return;
+      m3.to = addDays(m3.from, n3 - 1);
+      delete m3.end;
+      renderModal();
+    },
+    brkWk(t4) {
+      const m3 = sheet();
+      if (!m3) return;
+      const cur2 = weekStart(today());
+      const wk = addDays(m3.wk, WEEK_DAYS * (Number(t4.dataset.n) < 0 ? -1 : 1));
+      if (wk < addDays(cur2, -WEEK_DAYS * CAL_BACK_WEEKS) || wk > addDays(cur2, WEEK_DAYS * CAL_AHEAD_WEEKS)) return;
+      m3.wk = wk;
+      renderModal();
+    },
+    brkArea(t4) {
+      const m3 = sheet();
+      const a2 = t4.dataset.m;
+      if (!m3 || !a2 || !(JK.some((k2) => k2 === a2) || MK.some((k2) => k2 === a2))) return;
+      m3.area = a2;
+      renderModal();
+    },
+    brkInjLen(t4) {
+      const m3 = sheet();
+      const n3 = Number(t4.dataset.n);
+      const len = n3 === 0 || n3 === WEEK_DAYS || n3 === 2 * WEEK_DAYS ? n3 : null;
+      if (!m3 || len == null) return;
+      m3.len = len;
+      renderModal();
+    },
+    brkGo() {
+      const m3 = sheet();
+      if (!m3) return;
+      closeModal();
+      if (m3.k === "injury") {
+        const area = m3.area;
+        const ask2 = m3.len ? addDays(today(), m3.len) : null;
+        act(
+          () => {
+            state.injuries = (state.injuries || []).filter((x2) => x2.m !== area);
+            state.injuries.push({ id: uid(), m: area, note: "", date: today(), ...ask2 ? { ask: ask2 } : {} });
+          },
+          { undo: true }
+        );
+        render();
+        toast(`${injLabel(area)} flagged`, true);
+        return;
+      }
+      const k2 = m3.k;
+      act(
+        () => {
+          const next2 = withSpan(state.settings.breaks || [], { k: k2, from: m3.from, to: m3.to });
+          state.settings.breaks = next2;
+        },
+        { undo: true }
+      );
+      render();
+      toast(setWords(k2, m3.from, m3.to), true);
+    },
+    /* End on a span under way keeps its days before today and lets today go; Remove takes a span not begun. A rest week
+       or deload week an older build marked is taken off, its days before today kept as the lifter's own. */
+    brkEnd(t4) {
+      const k2 = t4.dataset.k, from = t4.dataset.from, to = t4.dataset.to, was = t4.dataset.was;
+      if (k2 !== "deload" && k2 !== "rest" || !from || !to) return;
+      const tdy = today();
+      const begun = from < tdy;
+      act(
+        () => {
+          let list = state.settings.breaks || [];
+          if (was === "rw") {
+            const r4 = (state.settings.restWeeks || []).filter((w2) => w2 !== from);
+            if (r4.length) state.settings.restWeeks = r4;
+            else delete state.settings.restWeeks;
+          } else if (was === "dw") state.deloadWeek = null;
+          else list = withoutDays(list, from <= tdy ? tdy : from, to);
+          if (was && begun) list = withSpan(list, { k: k2, from, to: addDays(tdy, -1) });
+          if (list.length) state.settings.breaks = list;
+          else delete state.settings.breaks;
+        },
+        { undo: true }
+      );
+      if (sheet()) renderModal();
+      rerenderKeepScroll();
+      toast(`${k2 === "rest" ? "Rest" : "Deload"} ${from <= tdy ? "ended" : "removed"}`, true);
+    },
+    // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
+    injClear(t4) {
+      const id = t4.dataset.id;
+      if (!id || !(state.injuries || []).some((i5) => i5.id === id)) return;
+      openModal({ kind: "injback", id });
+    },
+    injBackGo(t4) {
+      const id = t4.dataset.id;
+      const x2 = (state.injuries || []).find((i5) => i5.id === id);
+      if (!x2) return;
+      const ease = t4.dataset.how === "ease";
+      closeModal();
+      act(
+        () => {
+          state.injuries = (state.injuries || []).filter((i5) => i5.id !== id);
+          if (ease) {
+            const e5 = (state.settings.ease || []).filter((q) => q.m !== x2.m);
+            state.settings.ease = [...e5, { m: x2.m, on: today() }];
+          }
+        },
+        { undo: true }
+      );
+      render();
+      toast(`${injLabel(x2.m)} cleared${ease ? ": easing back in" : ""}`, true);
+    },
+    /* Skip It (V, 2026-12-07: "easily optionality to carry over or skip"): the workout on the card is not owed. On a
+       fixed-weekday routine its week asks one less and it is not missed; on a cycle the next one is ready now. */
+    skipIt(t4) {
+      const R2 = activeRoutine();
+      const di = Number(t4.dataset.day);
+      const d0 = R2.days[di];
+      if (!d0) return;
+      const part = R2.schedule === "weekly" && t4.dataset.part === "2" ? 2 : 1;
+      const name = (R2.schedule === "weekly" ? dayWorkout(d0, part) : d0).name;
+      const on = R2.schedule === "weekly" ? addDays(weekStart(today()), di) : today();
+      if (ui.modal) closeModal();
+      act(
+        () => {
+          state.settings.breaks = withSkip(state.settings.breaks || [], {
+            k: "skip",
+            on,
+            r: R2.id,
+            day: d0.id,
+            ...part === 2 ? { part: 2 } : {}
+          });
+        },
+        { undo: true }
+      );
+      ui.todayDay = null;
+      render();
+      const next2 = R2.schedule === "weekly" ? "" : ` Next: ${(R2.days[cycleState(R2).next] || { name: "" }).name}.`;
+      toast(`${name} skipped.${next2}`, true);
+    },
+    // The deload ask put off until the next break (deloadDueIn): one tap, no message.
+    deloadAskNo() {
+      prefSet(DELOAD_ASK_KEY, today());
+      rerenderKeepScroll();
+    }
+  };
+  var BREAK_BINDS = {
+    brkArea(t4) {
+      if (t4.value) BREAK_ACTS.brkArea({ dataset: { m: t4.value } });
+    }
+  };
 
   // src/app/workout.ts
   var NEW_TIP = "A new machine or gym: its targets, trend, stalls, PRs and bests start over from this session. Earlier sessions stay in History. Use it only when the loads there don't compare; take it off in the ⋯ menu.";
@@ -29535,7 +30254,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const L2 = Math.min(FROM_LOG.cycle, Math.max(K2, Math.round(WEEK_DAYS * K2 / perWeek)));
     let rest = L2 - K2;
     const cyc = [];
-    const restDay = () => ({ id: uid(), name: "Rest", rest: true, items: [] });
+    const restDay2 = () => ({ id: uid(), name: "Rest", rest: true, items: [] });
     const K0 = days.length;
     seq.forEach((day, i5) => {
       cyc.push(day);
@@ -29549,7 +30268,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         const left = K2 - i5 - 1;
         k2 = left ? Math.floor(rest / (left + 1)) : rest;
       }
-      for (let j3 = 0; j3 < k2; j3++) cyc.push(restDay());
+      for (let j3 = 0; j3 < k2; j3++) cyc.push(restDay2());
       rest -= k2;
     });
     return cyc;
@@ -31517,7 +32236,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   }
   function startFree() {
     if (resumeOpen()) return;
-    const dl = isDeloadWeek();
+    const dl = deloadToday();
     ui.tab = "today";
     begin(
       { ...freeDraft(dl ? "Freestyle (Deload)" : "Freestyle"), deload: dl, notes: dl ? deloadNote(rirScale()) : "" },
@@ -31536,7 +32255,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const part = R2.schedule === "weekly" && t4.dataset.part === "2" ? 2 : 1;
     const d3 = R2.schedule === "weekly" ? dayWorkout(d0, part) : d0;
     const light = t4.dataset.light === "1";
-    const deload = !light && isDeloadWeek();
+    const deload = !light && deloadToday();
     const items = d3.rest ? [] : d3.items.map((it) => light || deload ? { ...it, sets: lighterSets(it.sets) } : it);
     begin(
       {
@@ -31610,10 +32329,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     calMonth(t4) {
       const inline = t4.dataset.inline === "1";
       const m3 = ui.modal;
-      const sheet = m3 && m3.kind === "calendar" ? m3 : null;
-      if (!inline && !sheet) return;
+      const sheet2 = m3 && m3.kind === "calendar" ? m3 : null;
+      if (!inline && !sheet2) return;
       const kept = ui.calYm;
-      const cur2 = inline || !sheet ? typeof kept === "string" && kept || monthOf(today()) : sheet.ym;
+      const cur2 = inline || !sheet2 ? typeof kept === "string" && kept || monthOf(today()) : sheet2.ym;
       const { min, max } = calBounds();
       let ym;
       if (t4.dataset.v === "now") ym = monthOf(today());
@@ -31623,11 +32342,11 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         ym = `${d3.getFullYear()}-${String(d3.getMonth() + 1).padStart(2, "0")}`;
       }
       if (ym < min || ym > max) return;
-      if (inline || !sheet) {
+      if (inline || !sheet2) {
         ui.calYm = ym;
         rerenderKeepScroll();
       } else {
-        sheet.ym = ym;
+        sheet2.ym = ym;
         renderModal();
       }
     },
@@ -31756,7 +32475,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         const day0 = !s3.free && s3.routineId === R2.id && s3.dayId ? R2.days.find((x2) => x2.id === s3.dayId) : void 0;
         const part = R2.schedule === "weekly" && s3.part === 2 && day0 && day0.items.some((i5) => i5.pm) ? 2 : 1;
         const day = day0 && R2.schedule === "weekly" ? dayWorkout(day0, part) : day0;
-        const deload = isDeloadWeek();
+        const deload = deloadToday();
         const plan = (b2) => {
           const it = day && day.items.find((i5) => i5.exId === b2.exId);
           if (it) return deload ? { ...it, sets: lighterSets(it.sets) } : { ...it };
@@ -31883,7 +32602,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       ui.eqLast = m3.equip.slice();
       closeModal();
-      const deload = isDeloadWeek();
+      const deload = deloadToday();
       const cards = () => pl.flatMap((x2) => {
         if (!x2.to) return [];
         const it = deload ? { ...x2.it, sets: lighterSets(x2.it.sets) } : x2.it;
@@ -32280,21 +32999,21 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     calSave() {
       const m3 = ui.modal;
       const d3 = state.draft;
-      const sheet = m3 && m3.kind === "cal" ? m3 : null;
-      const b2 = d3 && sheet && d3.ex[sheet.b];
-      if (!sheet || !b2) {
+      const sheet2 = m3 && m3.kind === "cal" ? m3 : null;
+      const b2 = d3 && sheet2 && d3.ex[sheet2.b];
+      if (!sheet2 || !b2) {
         closeModal();
         return;
       }
       const ex = EX(b2.exId);
-      sheet.w = fieldText("calW");
-      sheet.at = fieldText("calAt");
-      sheet.pred = Number(fieldText("calPred"));
-      sheet.total = fieldText("calTot");
-      const pred = sheet.pred;
-      const w2 = numIn(sheet.w), at2 = Math.round(numIn(sheet.at) ?? 0), tot = Math.round(numIn(sheet.total) ?? 0);
+      sheet2.w = fieldText("calW");
+      sheet2.at = fieldText("calAt");
+      sheet2.pred = Number(fieldText("calPred"));
+      sheet2.total = fieldText("calTot");
+      const pred = sheet2.pred;
+      const w2 = numIn(sheet2.w), at2 = Math.round(numIn(sheet2.at) ?? 0), tot = Math.round(numIn(sheet2.total) ?? 0);
       const no = (err) => {
-        sheet.err = err;
+        sheet2.err = err;
         renderModal();
       };
       if (!ex.bw && !(w2 != null && w2 > 0)) return no("Enter the load.");
@@ -32439,14 +33158,14 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         toast("Enter a step, or 0 to keep the load");
         return;
       }
-      const sheet = m3 && m3.kind === "inc" ? m3 : null;
-      const e5 = sheet && state.exercises.find((x2) => x2.id === sheet.exId);
-      if (!sheet || !e5) {
+      const sheet2 = m3 && m3.kind === "inc" ? m3 : null;
+      const e5 = sheet2 && state.exercises.find((x2) => x2.id === sheet2.exId);
+      if (!sheet2 || !e5) {
         closeModal();
         return;
       }
       const sh = EX(e5.id);
-      if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n3)) {
+      if (!sheet2.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet2.plan)))) === String(n3)) {
         closeModal();
         return;
       }
@@ -32488,41 +33207,6 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       });
       rerenderKeepScroll();
       toast("Cardio logged");
-    },
-    restWkOpen() {
-      openModal({ kind: "restwk" });
-    },
-    restWk(t4) {
-      const ws = t4.dataset.w;
-      if (!ws || !isDate(ws)) return;
-      const r4 = (state.settings.restWeeks || []).slice();
-      const on = r4.includes(ws);
-      act(
-        () => {
-          const next2 = on ? r4.filter((x2) => x2 !== ws) : [...r4, ws].sort();
-          if (next2.length) state.settings.restWeeks = next2;
-          else delete state.settings.restWeeks;
-        },
-        { undo: true }
-      );
-      renderModal();
-      rerenderKeepScroll();
-      toast(on ? "Rest week cleared" : "Rest week marked", true);
-    },
-    injAdd() {
-      openModal({ kind: "injury" });
-    },
-    injSave() {
-      const m3 = fieldText("injM");
-      const note = fieldText("injNote").slice(0, LIMITS.note).trim();
-      if (!MK.some((k2) => k2 === m3) && !JK.some((k2) => k2 === m3)) return;
-      closeModal();
-      act(() => {
-        state.injuries = (state.injuries || []).filter((x2) => x2.m !== m3);
-        state.injuries.push({ id: uid(), m: m3, note, date: today() });
-      });
-      render();
-      toast(`${injLabel(m3)} flagged`);
     },
     bMenu(t4) {
       openModal({ kind: "bmenu", b: Number(t4.dataset.b) });
@@ -33903,6 +34587,7 @@ Or skip the sets left.${repeats}`,
     ...LIFT_ACTS,
     ...PIC_ACTS,
     ...BW_ACTS,
+    ...BREAK_ACTS,
     // A choice in the exercise menu: the sheet closes, then the session screen's action it names runs (workout.ts).
     bMenuDo(t4) {
       const f3 = ACT[t4.dataset.op || ""];
@@ -34096,7 +34781,7 @@ Or skip the sets left.${repeats}`,
     if (workoutChange(t4)) return;
     const b2 = t4.dataset.bind;
     if (!b2) return;
-    const own3 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2];
+    const own3 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2] || BREAK_BINDS[b2];
     if (own3) {
       own3(t4);
       return;
@@ -34383,17 +35068,16 @@ Or skip the sets left.${repeats}`,
       [
         "today",
         "Today",
-        `<p><b>The Card at the Top</b> is the next day of your routine. Start begins it; <b>Change</b> has everything else: a lighter day, short on time, a blank session, <b>Pick for Me</b>, and another day of your plan. With <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Today Starts With</b> a blank session, the card starts an empty session instead, the plan's day in Change; your week is then measured by sessions and hard sets, not a plan.</p>
-   <p><b>Fixed Weekdays</b>: a workout done on another day counts for its own day, so the week adapts to a day that slipped. The card offers the earliest workout this week still to do, with today's own a tap away; once today's is done, the next one this week. A day can hold a second workout (<b>Plan</b>, <b>Add a Second Workout</b>), and the card offers it once the first is done.</p>
-   <p><b>Lighter Day</b>: every exercise, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${LIGHT_RIR} or more reps in reserve, and nothing to beat. For a day you are run down. A lift you still do at its usual load and reps, for as many sets, counts in full for that lift: its next target and its trend; a lift done lighter, or for fewer reps or sets, does not. A PR counts on any day.</p>
+        `<p><b>The Card at the Top</b> is the next day of your routine. Start begins it; <b>Change</b> has everything else: short on time, <b>Limited Equipment</b>, <b>Pick for Me</b>, a blank session, <b>Skip It</b>, <b>Log Cardio</b>, and another day of your plan; <b>Take a Break</b> has a deload, rest days, and an injury. With <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Today Starts With</b> a blank session, the card starts an empty session instead, the plan's day in Change; your week is then measured by sessions and hard sets, not a plan.</p>
+   <p><b>Fixed Weekdays</b>: a workout done on another day counts for its own day, so the week adapts to a day that slipped. The card offers the earliest workout this week still to do, carried over, with <b>Skip It</b> to let it go and today's own a tap away; once today's is done, the next one this week. A workout skipped is not owed that week: not missed, and the week asks one less. A day can hold a second workout (<b>Plan</b>, <b>Add a Second Workout</b>), and the card offers it once the first is done.</p>
+   <p><b>Take a Break</b>: <b>Deload</b> is ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${LIGHT_RIR} or more reps in reserve, and nothing to beat; <b>Rest</b> is days off; <b>Injury</b> holds one area. Pick the days on the calendar, from any day (a past one too) for a day, a week, two, or to a day you tap; it ends by itself. A rest day plans nothing and is never missed: the week asks that much less, a cycle waits, and the streak skips a week of rest. A session on a deload day is a deload, even one marked after it was saved. A lift you still do at its usual load and reps, for as many sets, counts in full for that lift: its next target and its trend; a lift done lighter, or for fewer reps or sets, does not. A PR counts on any day. After ${DELOAD_ASK_WEEKS} straight weeks of training, none lighter or off, the card asks about a deload once (rule of thumb: lifters deload about every 5 to 6 weeks).</p>
    <p><b>Short on Time</b>: give your minutes. Sets come off down to ${SHORT_MIN_SETS} per exercise, then exercises not started drop out. Priority and lagging muscles, exercises you have started, and at least one exercise per muscle are kept longest. Done sets are never touched. Trimmed work does not count against trends. Undo puts it back.</p>
    <p><b>Minutes</b> (~75 min) are worked out from your sets, reps, and rest. Once you have finished ${PACE_MIN} sessions in the app in the last ${PACE_DAYS / WEEK_DAYS} weeks, they follow how long yours take against that estimate: the typical one of your newest ${PACE_N}, so one long day does not move it, and a clock left running is left out.</p>
    <p><b>Pick for Me</b> ranks your routine's days by what each muscle got in the last ${PICK_DAYS} days against your targets, how recently it was trained hard, injuries, and your cycle. Starting one moves your cycle on from there.</p>
    <p><b>Blank Session</b>: any exercises, not tied to a routine day, so your cycle stays put.</p>
-   <p><b>More Options</b>: <b>Deload Week</b>, <b>Limited Equipment</b> (each exercise your gym cannot do swapped for the closest match), <b>Rest Week</b> (a week off on purpose: averages, the streak, and adherence skip it), <b>Flag an Injury</b>, and <b>Log Cardio</b>.</p>
    <p><b>Two Sessions in a Day</b> are kept in the order you started them, and a calendar day with two asks which to open. A lift done again the same day in the same rep range asks what it did earlier that day, with no step up; in another range, that range's rules apply. The next day's target comes from the better of the two.</p>
    <p><b>Weigh-In</b>: a card asks for your bodyweight every ${BW_EVERY_DEFAULT / WEEK_DAYS} weeks once you have weighed in or log bodyweight lifts (<b>Settings</b>, <b>Measurements</b>, <b>Weigh-In Reminder</b>: every week, 2 weeks, month, or off). Pull-ups, dips, and push-ups are read at your latest weigh-in.</p>
-   <p><b>This Week</b> counts hard sets logged against hard sets planned; <b>Month</b> shows the calendar instead, and the title becomes <b>This Month</b>. The bar at the top of every tab is this week: filled is a day you lifted, a coloured outline is cardio only, a grey ring is a workout planned ahead, and with fixed weekdays a red ring is one missed and a plain day one done on another day. Tap an empty past day to log a workout for it. The calendar shows the workouts planned ahead the same way, for a year: tap one to see it on Today; a numbered cycle is counted on from where you are, one day at a time, and a rest week planned ahead plans nothing and holds the cycle where it is.</p>`
+   <p><b>This Week</b> counts hard sets logged against hard sets planned; <b>Month</b> shows the calendar instead, and the title becomes <b>This Month</b>. The bar at the top of every tab is this week: filled is a day you lifted, a coloured outline is cardio only, a grey ring is a workout planned ahead, and with fixed weekdays a red ring is one missed and a plain day one done on another day. Tap an empty past day to log a workout for it. The calendar shows the workouts planned ahead the same way, for a year: tap one to see it on Today; a numbered cycle is counted on from where you are, one day at a time, and rest days planned ahead plan nothing and hold the cycle where it is. A rest day or a workout skipped reads as rest on the bar.</p>`
       ],
       [
         "log",
@@ -34444,11 +35128,11 @@ Or skip the sets left.${repeats}`,
    <p><b>New Machine or Gym</b> (in a free weight's ⋯ menu): the lift starts over from that session, as from a first one, so its loads there give no target, PR, or best. Earlier sessions stay in <b>History</b> and its chart. Tap it again before Finish to take it off. Use it only when the loads there don't compare: plates and dumbbells weigh the same at every gym.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
-   <p><b>Deload Week</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), in whole steps down (never under the empty bar on a full-bar lift), the bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose); each lift done lighter stays out of its trend. A <b>Lighter Day</b> is the same for one day.</p>
+   <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), in whole steps down (never under the empty bar on a full-bar lift), the bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
    <p><b>Lighter Sessions You Did Not Mark</b> (an imported deload, say) are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} sessions and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A session with half or more of its lifts done lighter, marked or read, is a lighter session, and a week with more than half its sessions lighter is left out of the weekly averages. Lighter sessions in a row against the same earlier sessions, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. Finish asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, after a low check-in, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>
-   <p><b>An Injury</b> flagged on a muscle or a joint (knee, hip, shoulder, elbow, wrist) pauses targets for exercises that load it and caps their load at last time.</p>
+   <p><b>An Injury</b> flagged on a muscle or a joint (knee, hip, shoulder, elbow, wrist) with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b> (the first session of each of those lifts ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}%) or <b>Pick Up Where I Left Off</b> (the targets from before).</p>
    <p><b>Changes Apply at Once</b>: a new load step, rep range, or heaviest load reaches the exercises in your session that you have not started yet.</p>`
       ],
       [
@@ -34631,14 +35315,6 @@ Or skip the sets left.${repeats}`,
     const op = (o3, l4, dis, cls) => b`<button class=${"btn fullw u-mt6 " + (cls || "")} data-act="bMenuDo" data-op=${o3} data-b=${String(m3.b)} ?disabled=${!!dis}>${l4}</button>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b2.exId)}</h3>${closeX()}</div>
     ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${onMachines(e5) ? op("machineOpen", "Machine") : op("bNew", markedNew(d3, b2.exId) ? "Same Machine as Before" : "New Machine or Gym")}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${exName(nx.exId)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
-  }
-  function injurySheet() {
-    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Flag an Injury</h3>${closeX()}</div>
-    <p class="small muted hastip" data-tip="Every exercise that loads this muscle (directly or as a helper) or this joint is marked in your sessions: its target pauses, loads cap at last time, and it is left out of below-target advice until cleared.">Not medical advice. Sharp or lasting pain: see a clinician.</p>
-    <div class="stack"><label class="field">Area<select id="injM"><optgroup label="Joints">${JOINTS.map(([k2, l4]) => b`<option value=${k2}>${l4}</option>`)}</optgroup><optgroup label="Muscles">${MUSCLES.map(([k2, l4]) => b`<option value=${k2}>${l4}</option>`)}</optgroup></select></label>
-    <p class="small muted hastip u-m0" data-tip="Knee: squats, lunges, leg press, leg extensions, and curls. Hip: squats, hinges, hip thrusts, adductors, and abductors. Shoulder: presses, flyes, raises, pull-downs, pull-ups, dips. Elbow: curls, extensions, rows, pull-downs, dips. Wrist: curls, barbell and dumbbell presses, push-ups, front squats. A judgment from the movement, not a measurement.">Which Exercises a Joint Flag Marks</p>
-    <label class="field">Note (Optional)<input type="text" id="injNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only"></label>
-    <div class="row"><button class="btn primary" data-act="injSave">Flag It</button><button class="btn" data-act="mClose">Cancel</button></div></div></div>`;
   }
   function goalSheet(m3) {
     const e5 = EX(m3.exId);
@@ -35159,7 +35835,6 @@ Or skip the sets left.${repeats}`,
     const part = m3.part === 2 && d0 && dayParts(d0).includes(2) ? 2 : 1;
     const day = d0 ? R2.schedule === "weekly" ? dayWorkout(d0, part) : d0 : void 0;
     const playable = !!day && !day.rest && day.items.length > 0;
-    const deload = isDeloadWeek();
     const weekly = R2.schedule === "weekly";
     const wd = ((/* @__PURE__ */ new Date()).getDay() + MONDAY_FIRST) % WEEK_DAYS;
     const cs = weekly ? null : cycleState(R2);
@@ -35168,19 +35843,21 @@ Or skip the sets left.${repeats}`,
     const opts = [];
     if (day && m3.free && playable)
       opts.push(opt("startSession", `Plan: ${day.name}`, `${day.items.length} exercises from your plan`, { day: di }));
-    if (!m3.free && playable && !deload)
-      opts.push(
-        opt(
-          "startSession",
-          "Lighter Day",
-          `Every exercise, ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads`,
-          { day: di, light: true }
-        )
-      );
     if (!m3.free && playable)
       opts.push(opt("startShort", "Short on Time", "Your minutes; the main work stays at full effort", { day: di }));
-    if (!m3.free) opts.push(opt("startFree", "Blank Session", "Add exercises as you go; your plan stays where it is"));
+    if (!m3.free && playable) opts.push(opt("eqOpen", "Limited Equipment", "Swaps what your gym lacks", { day: di }));
     opts.push(opt("pickToday", "Pick for Me", "The day that fits today best, and why"));
+    if (!m3.free) opts.push(opt("startFree", "Blank Session", "Add exercises as you go; your plan stays where it is"));
+    if (!m3.free && playable && day)
+      opts.push(
+        opt(
+          "skipIt",
+          "Skip It",
+          weekly ? `${day.name} won't count as missed` : `On to ${(R2.days[nextTrainIdx(R2, di)] || { name: "" }).name}`,
+          { day: di }
+        )
+      );
+    opts.push(opt("cardioNew", "Log Cardio", "Cardio or mobility on its own"));
     const days = R2.days.flatMap(
       (d3, i5) => (weekly && dayParts(d3).length > 1 ? dayParts(d3) : [1]).map((p3) => {
         const w2 = weekly && dayParts(d3).length > 1 ? dayWorkout(d3, p3) : d3;
@@ -35412,14 +36089,14 @@ Or skip the sets left.${repeats}`,
     past: { draw: pastSheet },
     feedback: { draw: fbSheet },
     fbInbox: { draw: fbInboxSheet },
-    restwk: { draw: restWeekSheet },
+    brk: { draw: breakSheet },
+    injback: { draw: injBackSheet },
     daypick: { draw: dayPickSheet },
     confirm: { draw: confirmSheet },
     picker: { draw: pickerSheet },
     exEdit: { draw: exEditSheet },
     exhist: { draw: exHistSheet },
     bmenu: { draw: bmenuSheet },
-    injury: { draw: injurySheet },
     recap: { draw: recapSheet },
     imp: { draw: impSheet },
     templates: { draw: templatesSheet },
@@ -35686,6 +36363,14 @@ Or skip the sets left.${repeats}`,
       swapPlan,
       planSetsPerWeek,
       weekNeed,
+      restDay,
+      breakOn,
+      spans,
+      deloadDue,
+      easing,
+      weekSlots,
+      weekSkipped,
+      planAhead,
       stepRead,
       e1inv,
       rtfAt,
@@ -35931,7 +36616,16 @@ Or skip the sets left.${repeats}`,
       exName,
       planCredit,
       gymOf,
-      isDeloadWeek,
+      deloadToday,
+      // Take a Break's lists (breaks.ts), plain functions tests/engine.js compares with the page's.
+      spansOf,
+      spanOn,
+      spanDays,
+      withoutDays,
+      withSpan,
+      withSkip,
+      sortedBreaks,
+      skipsIn,
       freeMode,
       injuredSet,
       prLoad,

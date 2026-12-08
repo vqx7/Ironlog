@@ -12,7 +12,7 @@ import { fmtDate } from './format';
 import { loadNote } from './loads';
 import { addDays, daysBetween, r1, today, weekStart, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
-import { appU, EX, hasTarget, IDX, liftU, regionBalance, toDApp, toDOf, bodyU, toDBody } from './live';
+import { appU, breakOn, EX, hasTarget, IDX, liftU, regionBalance, toDApp, toDOf, bodyU, toDBody } from './live';
 import type { Idx } from './model';
 import { state, ui } from './store';
 import { fmtDateLong, fmtE, regionSrc } from './display';
@@ -58,7 +58,15 @@ const CS = {
   yHead: 1.1,
   yRound: 5,
   exDays: 42,
-  bwDays: 28
+  bwDays: 28,
+  /* A break week's stripes: the tile in CSS pixels, the line a fraction of it, and the fill under the stripes (a hex
+     alpha, about 18%); a session left out of a trend: its hollow point, its colour's alpha (about 55%). */
+  stripe: 10,
+  stripeLine: 4.5,
+  stripeFill: '2e',
+  outAlpha: '8c',
+  // Under a faded bar's stripes, about 8%.
+  stripeFaded: '14'
 };
 import { RIR_CALL_TOP } from './formulas';
 
@@ -556,6 +564,54 @@ function chartDefaults(C: ChartLib, muted: string): void {
 }
 
 /** The weekly hard sets of the muscle picked on Stats, with its target band. */
+/* A week a break or a lighter week holds (V, 2026-12-07: what was marked as a deload or rest "can be a different
+   looking" bar, still counted): striped in its own colour and named under its date. Read as the weekly averages read
+   it: a lighter week (idxLightWeeks), a deload, rest days or a workout skipped. */
+/** The word under a week on the weekly charts: Deload, Rest, Lighter or Skipped; null for an ordinary week. */
+function breakWord(I: Idx, w: string): string | null {
+  const days = Array.from({ length: WEEK_DAYS }, (_, i) => addDays(w, i));
+  const br = days.map(d => breakOn(d));
+  if (br.some(b => b && b.k === 'rest')) return 'Rest';
+  if (br.some(b => b && b.k === 'deload')) return 'Deload';
+  if (I.lightWk[w]) return 'Lighter';
+  return (state.settings.breaks || []).some(b => b.k === 'skip' && b.on >= w && b.on <= addDays(w, WEEK_DAYS - 1))
+    ? 'Skipped'
+    : null;
+}
+/** A bar's fill striped in its colour (#rrggbb, with an alpha for a faded bar), for a week a break holds (above). */
+function stripes(col: string, alpha = ''): CanvasPattern | string {
+  const r = window.devicePixelRatio || 1;
+  const n = CS.stripe * r;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const x = cv.getContext('2d');
+  const fill = col + (alpha ? CS.stripeFaded : CS.stripeFill);
+  if (!x) return fill;
+  x.fillStyle = fill;
+  x.fillRect(0, 0, n, n);
+  x.strokeStyle = col + alpha;
+  x.lineWidth = n / CS.stripeLine;
+  x.beginPath();
+  for (const o of [-n, 0, n]) {
+    x.moveTo(o, n);
+    x.lineTo(o + n, 0);
+  }
+  x.stroke();
+  const p = x.createPattern(cv, 'repeat');
+  if (!p) return fill;
+  p.setTransform(new DOMMatrix().scale(1 / r));
+  return p;
+}
+/** The x labels of a weekly chart with each break week's word under its date, and which weeks those are. */
+function breakAxis(
+  I: Idx,
+  win: readonly { wk: string; fut: boolean }[],
+  labels: readonly string[]
+): { labels: (string | string[])[]; off: boolean[] } {
+  const words = win.map(w => (w.fut ? null : breakWord(I, w.wk)));
+  return { labels: labels.map((l, i) => (words[i] ? [l, words[i] || ''] : l)), off: words.map(Boolean) };
+}
+
 function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void {
   const win = weekWindow(sFirst, 'muscle', CHART_WEEKS);
   const m = MK.find(x => x === ui.dashMuscle);
@@ -604,18 +660,24 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
       }
     };
     const labels = weekAxis(win, mOpts);
+    const ax = breakAxis(I, win, labels);
     mkChart('chMuscle', {
       type: 'bar',
       data: {
-        labels,
+        labels: ax.labels,
         datasets: [
           {
             label: state.settings.rirMode === 'off' ? 'Hard Sets' : 'RIR Logged',
             data: confV,
-            backgroundColor: blue,
+            backgroundColor: ax.off.map(o => (o ? stripes(blue) : blue)),
             yAxisID: 'y'
           },
-          { label: 'Assumed Hard', data: assumV, backgroundColor: blue + '55', yAxisID: 'y' },
+          {
+            label: 'Assumed Hard',
+            data: assumV,
+            backgroundColor: ax.off.map(o => (o ? stripes(blue, '55') : blue + '55')),
+            yAxisID: 'y'
+          },
           // No target lines for a muscle with no target (hasTargetIn).
           ...(!hasTarget(m)
             ? []
@@ -717,24 +779,56 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
       // when every PR looked the same. New-best sessions are filled, rep PRs hollow.
       const prType = prOf.map(p => (p ? (p.type === 'Weight PR' && p.value != null ? 'WeightE1' : p.type) : null));
       const surf = cssv('--surface');
+      /* A session its trend leaves out (V, 2026-12-07: a deload "can be a different looking" point, never pulling the
+         line down): a deload or lighter session, or one read lighter, is a hollow point the line passes by, said in its
+         tooltip; the line joins the sessions around it. A session held for an injury stays on the line, as its trend
+         reads it, in a ring of the injury's colour. */
+      const outOf: (string | null)[] = exps.map(x => (x.deload ? 'Deload' : x.light || x.auto ? 'Lighter' : null));
+      const red = cssv('--red');
+      const kept = (_: unknown, i: number): boolean => !outOf[i];
+      const left = (_: unknown, i: number): boolean => !!outOf[i];
+      const pts = vals.map((v, i) => ({ x: xs[i], y: v }));
+      const outKinds = ['Deload', 'Lighter'].filter(k => outOf.includes(k));
+      const held = exps.map(x => x.held).filter(kept);
       // Monotone interpolation: a smoothed curve must never draw a value above or
       // below what was actually logged between two sessions.
       const ds: unknown[] = [
         {
           label: e1Mode ? `Best estimate (${liftU(exE)})` : `Top set load (${liftU(exE)}${loadNote(exE)})`,
-          data: vals.map((v, i) => ({ x: xs[i], y: v })),
+          data: pts.filter(kept),
           borderColor: blue,
           backgroundColor: blue + '1f',
           fill: 'start',
           cubicInterpolationMode: 'monotone',
           yAxisID: 'y',
-          pointRadius: isPR.map(x => (x ? CS.prRadius : CS.pointRadius)),
-          pointStyle: isPR.map(x => (x ? 'rectRot' : 'circle')),
-          pointBorderWidth: isPR.map(x => (x ? 2 : 1)),
-          pointBackgroundColor: prType.map(t => (t === 'e1RM' || t === 'WeightE1' ? green : t ? surf : blue)),
-          pointBorderColor: isPR.map(x => (x ? green : blue))
-        }
+          pointRadius: isPR.filter(kept).map(x => (x ? CS.prRadius : CS.pointRadius)),
+          pointStyle: isPR.filter(kept).map(x => (x ? 'rectRot' : 'circle')),
+          pointBorderWidth: isPR.filter(kept).map(x => (x ? 2 : 1)),
+          pointBackgroundColor: prType
+            .filter(kept)
+            .map((t, i) => (held[i] ? surf : t === 'e1RM' || t === 'WeightE1' ? green : t ? surf : blue)),
+          pointBorderColor: isPR.filter(kept).map((x, i) => (held[i] ? red : x ? green : blue))
+        },
+        ...(outKinds.length
+          ? [
+              {
+                label: outKinds.join(' or '),
+                data: pts.filter(left),
+                showLine: false,
+                yAxisID: 'y',
+                borderColor: blue + CS.outAlpha,
+                backgroundColor: surf,
+                pointRadius: CS.prRadius,
+                pointHoverRadius: CS.hoverRadius,
+                pointBorderWidth: 2,
+                pointStyle: isPR.filter(left).map(x => (x ? 'rectRot' : 'circle')),
+                pointBackgroundColor: surf,
+                pointBorderColor: isPR.filter(left).map(x => (x ? green + CS.outAlpha : blue + CS.outAlpha))
+              }
+            ]
+          : [])
       ];
+      const outWord = outOf.filter(left);
       const eo = baseOpts();
       const win = dayWindow(base, lastX, 'ex', CS.exDays, 'all');
       const ax = dayAxis(base, win);
@@ -749,7 +843,9 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
         callbacks: {
           title: its => (its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : ''),
           afterLabel: it => {
-            const t = prType[it.dataIndex];
+            if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ''}: not in the trend`;
+            if (it.datasetIndex === 0 && held[it.dataIndex]) return "Injury: held at last time's load";
+            const t = prType.filter(kept)[it.dataIndex];
             return it.datasetIndex === 0 && t ? prWords[t] || 'Rep PR: more reps at a load than ever before' : '';
           }
         }
@@ -757,7 +853,8 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
       if (state.settings.rirMode !== 'off' && exps.some(x => x.topRir != null)) {
         ds.push({
           label: 'RIR at Top Load',
-          data: exps.map((x, i) => ({ x: xs[i], y: x.topRir == null ? null : r1(x.topRir) })),
+          // The sessions the trend reads, as the line above: a deload's easy sets say nothing of effort at work.
+          data: exps.map((x, i) => ({ x: xs[i], y: x.topRir == null || outOf[i] ? null : r1(x.topRir) })),
           borderColor: yellow,
           backgroundColor: yellow,
           borderDash: CS.rirDash,
@@ -809,6 +906,7 @@ function volumeChart(I: Idx, sFirst: string | null, { blue, green, muted, yellow
     vo.scales.x.stacked = true;
     vo.scales.y.stacked = true;
     const labels = weekAxis(win, vo);
+    const ax = breakAxis(I, win, labels);
     vo.plugins.tooltip = {
       filter: it => it.raw != null,
       callbacks: {
@@ -829,11 +927,14 @@ function volumeChart(I: Idx, sFirst: string | null, { blue, green, muted, yellow
     mkChart('chVol', {
       type: 'bar',
       data: {
-        labels,
+        labels: ax.labels,
         datasets: types.map((t, i) => ({
           label: t,
           data: (byT[t] || []).map(v => (v == null ? null : Math.round(toDApp(v) ?? 0))),
-          backgroundColor: (pal[i % pal.length] || muted) + (i < pal.length ? '' : '99'),
+          backgroundColor: ax.off.map(o => {
+            const c = pal[i % pal.length] || muted;
+            return i < pal.length ? (o ? stripes(c) : c) : o ? stripes(c, '99') : c + '99';
+          }),
           borderRadius: 2,
           stack: 'v'
         }))

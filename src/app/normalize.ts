@@ -11,10 +11,12 @@
 import type {
   Asked,
   Bodyweight,
+  Break,
   CardioEntry,
   Day,
   DraftBlock,
   DraftSet,
+  Ease,
   Exercise,
   Injury,
   LoggedSet,
@@ -101,6 +103,7 @@ import {
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
+import { sortedBreaks } from './breaks';
 import { profClean } from './profile';
 import { canon, oneSession, sameRecord } from './merge';
 import { cleanName, keptName, sameExOnce } from './machines';
@@ -659,6 +662,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     const rw = arr(st.restWeeks);
     return rw ? [...new Set(strings(rw, isDate))].sort().slice(-LIMITS.restWeeks) : [];
   })();
+  const breaks = cleanBreaks(arr(st.breaks) || []);
+  const ease = cleanEase(arr(st.ease) || []);
   const rirScale = pick(st.rirScale, ['half', 'rpe'] as const);
   const userName = typeof st.userName === 'string' ? st.userName.replace(/\s+/g, ' ').trim().slice(0, LIMITS.name) : '';
   const secOrder = (() => {
@@ -744,6 +749,9 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.todayStart === 'free' ? { todayStart: 'free' } : {}),
     // Rest weeks, week-start dates; the last two years kept.
     ...(restWeeks.length ? { restWeeks } : {}),
+    // Rest and deload days and workouts skipped (breaks.ts), and injuries cleared with Ease Back In; absent when none.
+    ...(breaks.length ? { breaks } : {}),
+    ...(ease.length ? { ease } : {}),
     // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
     ...(rirScale ? { rirScale } : {}),
     // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -800,6 +808,8 @@ const OPTIONAL_SETTINGS = [
   'blockWeeks',
   'todayStart',
   'restWeeks',
+  'breaks',
+  'ease',
   'rirScale',
   'loadFill',
   'userName',
@@ -1569,6 +1579,42 @@ function cleanMeasurements(listed: unknown[]): Measurement[] {
     });
 }
 
+/* Breaks as stored (breaks.ts): a span with a kind and two dates, its start not after its end, or a skip of a routine's
+   day on a date; anything else is dropped. Kept in one order on every phone (sorted) and in one key order, the newest
+   LIMITS.breaks, so two phones hold one list the same way. */
+/** The breaks a save holds, each checked. */
+function cleanBreaks(listed: unknown[]): Break[] {
+  const out: Break[] = [];
+  for (const x0 of listed) {
+    const x = rec(x0);
+    if (!x) continue;
+    if ((x.k === 'rest' || x.k === 'deload') && isDate(x.from) && isDate(x.to) && String(x.from) <= String(x.to))
+      out.push({ k: x.k, from: String(x.from), to: String(x.to) });
+    else if (x.k === 'skip' && isDate(x.on) && typeof x.r === 'string' && typeof x.day === 'string' && x.day)
+      out.push({
+        k: 'skip',
+        on: String(x.on),
+        r: fixId(x.r),
+        day: x.day,
+        ...(x.part === 2 ? { part: 2 as const } : {})
+      });
+  }
+  return sortedBreaks(out).slice(-LIMITS.breaks);
+}
+/** The injuries cleared with Ease Back In a save holds: an area and a date each, the newest LIMITS.ease. */
+function cleanEase(listed: unknown[]): Ease[] {
+  const out: Ease[] = [];
+  for (const x0 of listed) {
+    const x = rec(x0);
+    if (x && isMuscleOrJoint(x.m) && isDate(x.on)) out.push({ m: String(x.m), on: String(x.on) });
+  }
+  return out
+    .sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.m < b.m ? -1 : a.m > b.m ? 1 : 0))
+    .slice(-LIMITS.ease);
+}
+
+/** An injury's fields this build knows that may be absent: one that is not a date is dropped, not kept as unknown. */
+const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask']);
 /** The injuries a save holds, each checked. */
 function cleanInjuries(listed: unknown[]): Injury[] {
   /* As the weigh-ins: numbered among those kept, each a muscle or a joint (the filter), the '' never reached. Every
@@ -1582,12 +1628,18 @@ function cleanInjuries(listed: unknown[]): Injury[] {
     })
     .map((x0, xi) => {
       const x = rec(x0) || {};
-      return keepExtra(x0, {
-        id: typeof x.id === 'string' ? fixId(x.id) : did('j', x0, xi),
-        m: typeof x.m === 'string' ? x.m : '',
-        note: typeof x.note === 'string' ? x.note : '',
-        date: typeof x.date === 'string' && isDate(x.date) ? x.date : ''
-      });
+      return keepExtra(
+        x0,
+        {
+          id: typeof x.id === 'string' ? fixId(x.id) : did('j', x0, xi),
+          m: typeof x.m === 'string' ? x.m : '',
+          note: typeof x.note === 'string' ? x.note : '',
+          date: typeof x.date === 'string' && isDate(x.date) ? x.date : '',
+          // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
+          ...(isDate(x.ask) ? { ask: String(x.ask) } : {})
+        },
+        INJURY_KNOWN
+      );
     });
 }
 

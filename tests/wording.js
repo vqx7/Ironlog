@@ -56,7 +56,7 @@ const WORDS = { block: 22, who: 5, toast: 15 };
 const MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'as', 'at', 'by', 'in', 'of', 'off', 'on', 'per', 'to', 'up', 'via', 'vs', 'with', 'from', 'into', 'onto', 'over', 'than']);
 /** Inside a hyphenated word, the words kept lower case: articles, conjunctions and true prepositions, not a particle. */
 const HYPHEN_MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'to', 'of', 'as', 'at', 'by', 'vs', 'per', 'via']);
-const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'start over', 'check in', 'switch off', 'switch on']);
+const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'start over', 'check in', 'switch off', 'switch on', 'pick up']);
 function titleStyle(s) {
   const words = s.split(' ');
   return words.map((w, i) => {
@@ -138,7 +138,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // The sheets a lifter opens most, as the app opens them (the full list of states is tests/r62.js's).
     const SHEETS = [
       ['the menu', { kind: 'menu' }], ['the calendar', { kind: 'calendar', ym: '2026-11' }], ['install', { kind: 'install', how: 'menu' }],
-      ['install, Safari 26', { kind: 'install', how: 'ios-safari26' }], ['flag an injury', { kind: 'injury' }], ['log cardio', { kind: 'cardio' }],
+      ['install, Safari 26', { kind: 'install', how: 'ios-safari26' }], ['an injury cleared', { kind: 'injback', id: 'none' }], ['log cardio', { kind: 'cardio' }],
       ['a lift goal', { kind: 'goal', exId: 'bench' }], ['the routine templates', { kind: 'templates', from: 'plan' }], ['a new routine', { kind: 'routineNew' }],
       ['the app icon', { kind: 'icon' }], ['sign in', { kind: 'account', mode: 'signin', email: '', pw: '' }], ['create account', { kind: 'account', mode: 'signup', email: '', pw: '' }],
       ['an exercise\'s history', { kind: 'exhist', exId: 'bench' }], ['import', { kind: 'imp', step: 'input', text: '', err: '' }], ['pick for me', { kind: 'pickToday' }]
@@ -148,7 +148,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       await look(P, name);
     }
     await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'today'; L.render(); }); await wait(150);
-    for (const [name, act, ds] of [['the exercise menu', 'bMenu', { b: '0' }], ['short on time', 'shortOpen', {}], ['a past workout', 'pastOpen', { date: '2026-11-20' }], ['report a problem', 'fbOpen', {}], ['limited equipment', 'eqOpen', { day: '0' }], ['a rest week', 'restWkOpen', {}]]) {
+    for (const [name, act, ds] of [['the exercise menu', 'bMenu', { b: '0' }], ['short on time', 'shortOpen', {}], ['a past workout', 'pastOpen', { date: '2026-11-20' }], ['report a problem', 'fbOpen', {}], ['limited equipment', 'eqOpen', { day: '0' }], ['take a break', 'brkOpen', {}], ['take a break, a rest', 'brkOpen', { k: 'rest' }], ['take a break, an injury', 'brkOpen', { k: 'injury' }]]) {
       await P.page.evaluate(([act, ds]) => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); try { L.ACT[act]({ dataset: ds }); } catch (e) { /* a sheet this state cannot open */ } }, [act, ds]); await wait(250);
       await look(P, name);
     }
@@ -306,8 +306,9 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     const P = await phone(demo);
     await ev(P, () => { const L = window.__ironlog; L.state.settings.rirMode = 'off'; L.saveNow(); L.invalidate(); L.render(); });
     await tabs(P, 'with a log');
-    for (const [name, m] of [['an exercise\'s history', { kind: 'exhist', exId: 'bench' }], ['a lift goal', { kind: 'goal', exId: 'bench' }], ['flag an injury', { kind: 'injury' }], ['pick for me', { kind: 'pickToday' }], ['the templates', { kind: 'templates', from: 'plan' }]])
+    for (const [name, m] of [['an exercise\'s history', { kind: 'exhist', exId: 'bench' }], ['a lift goal', { kind: 'goal', exId: 'bench' }], ['an injury cleared', { kind: 'injback', id: 'none' }], ['pick for me', { kind: 'pickToday' }], ['the templates', { kind: 'templates', from: 'plan' }]])
       await sheet(P, name, m => window.__ironlog.openModal(m), m);
+    for (const k of ['deload', 'rest', 'injury']) await sheet(P, `take a break, ${k}`, k => window.__ironlog.ACT.brkOpen({ dataset: { k } }), k);
     await ev(P, () => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); const b = document.querySelector('#view [data-act="toggleItem"]'); if (b) b.click(); });
     await wait(250);
     await said(P, 'a plan item opened');

@@ -110,6 +110,11 @@
 //      the next week a pin machine added at the other gym: the lift still reads plates (one setting for the lift), its lb
 //      tapped, Stack; the week after, back on the plate machine by its name, Plates tapped again: 75 from its own
 //      sessions; History as typed throughout.
+//  23  breaks (2.83, NEW-283): after six straight weeks Today asks about a deload; Plan, 1 Week, Start: three
+//      deload days at half the sets and about 90% in whole steps; it ends by itself and the squat reads its target from
+//      before it; a holiday planned on the calendar; Wednesday missed and its Push carried over to Thursday; the rest
+//      week's card; back, an 8-week streak and 9 of 9 adherence over the rest week; a knee flagged on the body holds the
+//      squat at 225; asked after a week, Ease Back In: 2 sets at 200 once, then 230 the week after.
 // Run on r59 (`node tests/personas.js baselines/r59.html`) to see which of
 // these the build before already got wrong. PERSONAS=1,3 runs some of them.
 const { open, engine, touchDriver, placeOf, wkOp } = require('./h');
@@ -178,7 +183,7 @@ const seed = (H, o) => H.ev(o => {
   const kg = v => (v == null ? null : o.unit === 'kg' ? v : v * LB);
   S.settings.onboarded = true; S.settings.unit = o.unit; S.settings.autoDone = false;
   if (o.rirScale) S.settings.rirScale = o.rirScale;
-  const R = { id: 'R1', name: o.name || 'Mine', schedule: 'weekly', days: o.days.map(d => ({ id: d.id, name: d.name, items: d.items.map(([exId, sets, repMin, repMax, rir, rest, inc, ss], k) => ({ uid: d.id + k, exId, sets, repMin, repMax, rir, rest, inc: kg(inc), ss: ss || null })) })) };
+  const R = { id: 'R1', name: o.name || 'Mine', schedule: 'weekly', days: o.days.map(d => ({ id: d.id, name: d.name, ...(d.rest ? { rest: true } : {}), items: d.items.map(([exId, sets, repMin, repMax, rir, rest, inc, ss], k) => ({ uid: d.id + k, exId, sets, repMin, repMax, rir, rest, inc: kg(inc), ss: ss || null })) })) };
   S.routines = [R]; S.activeRoutineId = 'R1';
   S.sessions = o.sessions.map((x, i) => { const di = o.days.findIndex(d => d.id === x.day); const day = o.days[di]; return { id: 'h' + i, date: x.date, dayIdx: di, dayId: day.id, dayName: day.name, routineId: 'R1', notes: '', ex: x.ex.map(([exId, sets]) => { const it = day.items.find(y => y[0] === exId); return { exId, rr: [it[2], it[3]], sets: sets.map(([w, r, rir]) => ({ w: kg(w), r, rir: rir == null ? null : rir, warm: false, drop: false })) }; }) }; });
   S.bodyweights = (o.bw || []).map(([date, w], i) => ({ id: 'w' + i, date, kg: kg(w) }));
@@ -603,8 +608,11 @@ async function finish() {
     const { ev, page } = H;
     const hist = [[135, 10, 1], [135, 10, 1], [135, 10, 1], [135, 10, 1]], row = [[50, 10, 1], [50, 10, 1], [50, 10, 1], [50, 10, 1]];
     await seed(H, { unit: 'lb', steps: { bench: 5 }, days: [{ id: 'D1', name: 'Upper', items: [['bench', 4, 8, 12, 1, 90, 5, 'A'], ['dbRow', 4, 8, 12, 1, 90, 5, 'A']] }], sessions: [{ date: addD(T0, -14), day: 'D1', ex: [['bench', hist], ['dbRow', row]] }, { date: addD(T0, -7), day: 'D1', ex: [['bench', hist], ['dbRow', row]] }] });
-    // The target before the deload: 40 reps at 135 to beat.
-    await ev(() => { const L = window.__ironlog; L.state.settings.timerMode = 'auto'; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); L.render(); });
+    // The target before the deload: 40 reps at 135 to beat. The deload week set by taps: Take a Break, 1 Week, Start.
+    await ev(() => { const L = window.__ironlog; L.state.settings.timerMode = 'auto'; L.saveNow(); L.render(); });
+    await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
+    await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
+    await page.click('#modal [data-act="brkGo"]'); await wait(150);
     await H.start();
     let d = await H.draft();
     const b0 = await H.row(0, 0), r0 = await H.row(1, 0);
@@ -626,8 +634,7 @@ async function finish() {
     await H.finish();
     const c = await ev(() => window.__ironlog.state.cardio.filter(x => x.date === '2026-10-19').map(x => x.min));
     ok(c.join() === '10', '7. the cardio is saved: 10 minutes', c);
-    // The week after: the deload set no target, so bench asks to beat the 40 reps at 135 from before it.
-    await ev(() => { const L = window.__ironlog; L.state.deloadWeek = null; L.saveNow(); });
+    // The week after, the deload over by itself: it set no target, so bench asks to beat the 40 reps at 135 from before it.
     await H.day(addD(T0, 7)); await H.start();
     d = await H.draft();
     const nb = await H.row(0, 0);
@@ -763,10 +770,11 @@ async function finish() {
     const added = d2.ex[d2.ex.length - 1];
     ok(added.exId === picks[0].ex && added.sets.filter(x => !x.warm).length === picks[0].sets, '10. Add to session adds the first pick with the sets its card shows', { added: added.exId, sets: added.sets.length, card: picks[0] });
     await H.finish();
-    // Limited equipment the week after, from Today, by taps: no barbell, so the bench becomes a chest lift on other equipment.
+    // Limited equipment the week after, from Today, by taps (Change, then Limited Equipment): no barbell, so the bench
+    // becomes a chest lift on other equipment.
     await H.day(addD(T0, 7));
-    if (!(await page.$('#view [data-act="eqOpen"]'))) { await page.click('#view [data-act="heroMore"]'); await wait(150); }
-    await page.click('#view [data-act="eqOpen"]'); await wait(150);
+    await page.click('#view .hero [data-act="startAltOpen"]'); await wait(150);
+    await page.click('#modal [data-act="altGo"][data-go="eqOpen"]'); await wait(150);
     const on = await ev(() => document.querySelector('#modal [data-act="eqToggle"][data-k="barbell"]').getAttribute('aria-pressed'));
     if (on === 'true') { await page.click('#modal [data-act="eqToggle"][data-k="barbell"]'); await wait(150); }
     const sw = await ev(() => document.querySelector('#modal .eqsw') ? document.querySelector('#modal .eqsw').innerText : '');
@@ -1445,6 +1453,106 @@ async function finish() {
       '22. the week after: on Hammer pin, a stack, as last done; Atlantis picked by name is on plates again with nothing tapped, asking 75 from its own 75 x 10 (10 reps, short of the top, the load repeats)', { onPin, back });
     ok(JSON.stringify(await typed()) === JSON.stringify([addD(T0, -14) + ':70x11,70x11', addD(T0, -7) + ':70x12,70x12', T0 + ':75x10,75x10', addD(T0, 7) + ':50x12,50x12']), '22. History keeps every session as typed', await typed());
     ok(!H.P.errors.length, '22. no page errors', H.P.errors);
+    await H.P.ctx.close();
+  }
+
+  // ---- 23. Breaks taken as a lifter takes them (2.83, NEW-283; V 2026-12-07: never "counted against me", and "easily
+  // optionality to carry over or skip a day"; a lifter V passed on wants a deload asked about every 4 to 6 weeks and a
+  // choice when back from an injury). Mon Legs, Wed Push, Fri Pull on 5 lb steps, six straight weeks logged. Each number
+  // below is worked out here from the rules, not read from the app: a deload is half the sets at about 90% in whole steps under
+  // (225 lb is 200, 185 is 165, 135 is 120); a deload sets no target; three sets at the top of 5 to 8 step up 5 lb.
+  if (run(23)) {
+    const T0 = '2026-11-16'; // a Monday, after six weeks from Oct 5
+    const H = await phone(T0);
+    const { ev, page } = H;
+    const D = [{ id: 'L', name: 'Legs', items: [['backSquat', 3, 5, 8, 2, 120, 5]] }, { id: 'r1', name: 'Rest', rest: true, items: [] }, { id: 'P', name: 'Push', items: [['bench', 3, 8, 12, 2, 120, 5]] }, { id: 'r2', name: 'Rest', rest: true, items: [] }, { id: 'U', name: 'Pull', items: [['bbRow', 3, 8, 12, 2, 90, 5]] }, { id: 'r3', name: 'Rest', rest: true, items: [] }, { id: 'r4', name: 'Rest', rest: true, items: [] }];
+    const three = (w, r) => [[w, r, 2], [w, r, 2], [w, r, 2]];
+    const sessions = [];
+    for (let k = 6; k >= 1; k--) { const m = addD(T0, -7 * k); sessions.push({ date: m, day: 'L', ex: [['backSquat', three(225, 6)]] }, { date: addD(m, 2), day: 'P', ex: [['bench', three(185, 10)]] }, { date: addD(m, 4), day: 'U', ex: [['bbRow', three(135, 10)]] }); }
+    await seed(H, { unit: 'lb', name: 'Three Days', steps: { backSquat: 5, bench: 5, bbRow: 5 }, days: D, sessions });
+    const hero = () => ev(() => { const h = document.querySelector('#view .hero'); const q = s => h && h.querySelector(s); const st = q('[data-act="startSession"]'); return { pill: q('.kpill') ? q('.kpill').textContent.replace(/\s+/g, ' ').trim() : '', ban: q('.kban') ? q('.kban').innerText.replace(/\s+/g, ' ').trim() : '', start: st ? st.textContent.trim() : '', primary: !!(st && st.classList.contains('primary')), resting: !!(h && h.classList.contains('resting')), ring: !!q('.ring'), title: q('h2') ? q('h2').textContent.trim() : '' }; });
+    // Every set of the workout done as typed (reps per lift, a load only where given), then Finish.
+    const doAll = async reps => { const d = await H.draft(); for (let b = 0; b < d.ex.length; b++) for (let s = 0; s < d.ex[b].sets.length; s++) { await H.type('r', b, s, reps[s] != null ? reps[s] : reps[reps.length - 1]); await H.tick(b, s); } return H.finish(); };
+    // Monday after six straight weeks: the deload ask, its Plan, 1 Week, Start.
+    let c = await hero();
+    ok(/Deload due/.test(c.ban) && /6 straight weeks of training/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks, Today asks: Deload due, 6 straight weeks of training', c);
+    await page.click('#view .hero .kban [data-act="brkOpen"]'); await wait(150);
+    await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
+    const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
+    await page.click('#modal [data-act="brkGo"]'); await wait(150);
+    c = await hero();
+    ok(go === 'Start 7-Day Deload' && c.pill === 'Deload · Day 1/7' && !c.ban && c.start === 'Start Deload Session', '23. Plan, 1 Week: Start 7-Day Deload; the card says Deload, Day 1 of 7, the ask gone, and starts a deload', { go, c });
+    await H.start();
+    let d = await H.draft(); let r = await H.row(0, 0);
+    ok(d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. the deload Monday: the squat 2 sets of 3 at 200 (90% of 225 in whole steps)', { deload: d.deload, sets: d.ex[0].sets.length, w: r.w });
+    await doAll([6]);
+    await H.day(addD(T0, 2)); c = await hero(); await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(c.pill === 'Deload · Day 3/7' && d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 165, '23. Wednesday, day 3 of 7: the bench 2 sets at 165', { pill: c.pill, sets: d.ex[0].sets.length, w: r.w });
+    await doAll([10]);
+    await H.day(addD(T0, 4)); await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(d.deload && Number(r.w) === 120, '23. Friday: the row at 120', { w: r.w });
+    await doAll([10]);
+    // The Monday after: the deload over by itself, nothing asked; the squat reads its target from before it.
+    const M2 = addD(T0, 7);
+    await H.day(M2); c = await hero();
+    ok(!c.pill && !c.ban && c.start === 'Start Session' && c.primary, '23. the next Monday the deload is over by itself: no pill, no ask, the usual Start Session', c);
+    // A holiday ahead planned on the calendar: Rest, its first day, its last day.
+    await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
+    await page.click('#modal [data-act="brkKind"][data-k="rest"]'); await wait(80);
+    await page.click(`#modal [data-act="brkDay"][data-d="${addD(M2, 7)}"]`); await wait(80);
+    await page.click(`#modal [data-act="brkDay"][data-d="${addD(M2, 13)}"]`); await wait(80);
+    const go2 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
+    await page.click('#modal [data-act="brkGo"]'); await wait(150);
+    const toast = await H.toast(); await H.quiet();
+    ok(go2 === 'Plan 7-Day Rest' && toast.split('\n')[0] === 'Rest set: Nov 30 to Dec 6.' && /Undo/.test(toast), '23. Rest, Nov 30, Dec 6: Plan 7-Day Rest, said once set, with Undo', { go2, toast });
+    await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(!d.deload && d.ex[0].sets.length === 3 && Number(r.w) === 225 && d.ex[0].tgt && d.ex[0].tgt.kind === 'reps' && d.ex[0].tgt.total === 18, '23. the squat back at 225 with 18 reps to beat, from before the deload', { sets: d.ex[0].sets.length, w: r.w, tgt: d.ex[0].tgt });
+    await doAll([8]);
+    // Wednesday missed; Thursday the Push carried over, done that day; Friday the Pull as planned.
+    await H.day(addD(M2, 3)); c = await hero();
+    ok(/Carried over from Wed/.test(c.ban) && c.title === 'Push', '23. Thursday, Wednesday missed: the card offers the Push, carried over from Wed', c);
+    await H.start(); r = await H.row(0, 0);
+    ok(Number(r.w) === 185, '23. the bench at 185, as before the deload', r);
+    await doAll([10, 10, 11]);
+    await H.day(addD(M2, 4)); c = await hero();
+    ok(!c.ban && c.title === 'Pull', '23. Friday: the Pull, nothing carried over once the Push was done', c);
+    await H.start(); await doAll([10]);
+    // The holiday: rest days, no ring, the start quiet.
+    const M3 = addD(M2, 7);
+    await H.day(M3); c = await hero();
+    ok(c.pill === 'Rest · Day 1/7' && c.start === 'Train Anyway' && !c.primary && c.resting && !c.ring, '23. the rest week: Rest, Day 1 of 7, Train Anyway in place of the orange start, no week ring', c);
+    // Back: the streak and adherence pass over the rest week, worked out here: eight weeks met (six, the deload, the
+    // carried-over week), the rest week neither; adherence over the 3 full weeks of the last 4 that asked anything, 9 of 9.
+    const M4 = addD(M3, 7);
+    await H.day(M4);
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); (document.getElementById('page') || document.documentElement).scrollTo(0, 0); });
+    await page.click('#view > [data-mkey="consistency"] > summary'); await wait(150);
+    const cons = await ev(() => { const sec = document.querySelector('#view > [data-mkey="consistency"]'); const sum = sec.querySelector('summary').innerText.replace(/\s+/g, ' '); const p = document.getElementById('adhLine').cloneNode(true); p.querySelectorAll('.tipi').forEach(x => x.remove()); return { sum, adh: p.textContent.replace(/\s+/g, ' ').trim() }; });
+    ok(/8-week streak · 100% adherence/.test(cons.sum) && cons.adh === 'Adherence, 3 weeks: 9 of 9', '23. back from the holiday: an 8-week streak at 100%, adherence 9 of 9 over the 3 weeks that asked', cons);
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(100);
+    // A sore knee: Injury, the knee on the body, 1 Week, Flag Knee. The squat stays at last time's 225 (230 otherwise).
+    await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
+    await page.click('#modal [data-act="brkKind"][data-k="injury"]'); await wait(80);
+    await page.click('#modal .brk-j[data-m="j_knee"]:not([aria-hidden])'); await wait(80);
+    await page.click('#modal [data-act="brkInjLen"][data-n="7"]'); await wait(80);
+    const go3 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
+    await page.click('#modal [data-act="brkGo"]'); await wait(150); await H.quiet();
+    await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(go3 === 'Flag Knee' && d.ex[0].inj === 'j_knee' && Number(r.w) === 225 && d.ex[0].sets.length === 3, '23. Flag Knee: the squat held at last time\'s 225, all 3 sets, where 8, 8, 8 would have stepped it to 230', { go3, inj: d.ex[0].inj, w: r.w });
+    await doAll([8]);
+    // A week on: asked how it is; cleared with Ease Back In, the squat comes lighter once.
+    const M5 = addD(M4, 7);
+    await H.day(M5); c = await hero();
+    ok(/Knee/.test(c.ban) && /Ready to come back\?/.test(c.ban), '23. a week on, the card asks: Knee, Ready to come back?', c);
+    await page.click('#view .hero .kban [data-act="injClear"]'); await wait(150);
+    const back = await ev(() => document.querySelector('#modal h3').textContent.trim());
+    await page.click('#modal [data-act="injBackGo"][data-how="ease"]'); await wait(150); await H.quiet();
+    await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(back === 'Knee cleared.' && d.ex[0].light && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. Knee cleared., Ease Back In: the squat 2 sets at 200, once', { back, light: d.ex[0].light, sets: d.ex[0].sets.length, w: r.w });
+    await doAll([8]);
+    await H.day(addD(M5, 7)); await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(!d.ex[0].light && d.ex[0].sets.length === 3 && Number(r.w) === 230, '23. the Monday after: the squat at 230, 3 sets, the step its 8, 8, 8 earned', { sets: d.ex[0].sets.length, w: r.w });
+    ok(!H.P.errors.length, '23. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
 

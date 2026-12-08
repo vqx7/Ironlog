@@ -94,8 +94,7 @@ import {
   hasTarget,
   IDX,
   injuredSet,
-  isDeloadWeek,
-  isRestWeek,
+  deloadToday,
   lastLighterWeek,
   liftU,
   listLabel,
@@ -595,7 +594,7 @@ function nextLine(exId: string): Part {
   const R = activeRoutine();
   // The next training day due that has the lift, in the order Today offers the days (display.ts nextDueWith).
   const d = nextDueWith(R, exId);
-  const sg = suggest(exId, d ? planFor(exId, R, d.id) : planFor(exId, R), { deload: isDeloadWeek() });
+  const sg = suggest(exId, d ? planFor(exId, R, d.id) : planFor(exId, R), { deload: deloadToday() });
   const why = whyTarget(sg);
   return sg && sg.target
     ? html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${sg.target}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`
@@ -895,12 +894,12 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
   for (let k = 1; k <= AVG_WEEKS; k++) {
     const ws = addDays(cur, -WEEK_DAYS * k);
     if (!firstWk || ws < firstWk) break;
-    if (isRestWeek(ws)) continue;
+    // What the week asked for, as the streak reads it (the routine as recorded by its sessions, less its breaks).
+    const nw = weekNeed(ws);
+    if (nw <= 0) continue;
     wks4++;
     // Sessions, as the ring, This week, and the streak count them (distinct days would read a two-a-day as one).
     const n = weekSessions(ws);
-    // What the week asked for, as the streak reads it (the routine as recorded by its sessions).
-    const nw = weekNeed(ws);
     done4 += Math.min(n, nw);
     need4 += nw;
   }
@@ -1112,7 +1111,7 @@ function stallsBody(stalled: readonly (readonly [string, ExStat])[]): {
       ? html`${stalled.map(
           ([id, s]) =>
             html`<div class="row spread u-p6-0_bb1-solid-line"><span><span class="plate yellow u-h14_van2"></span> ${exName(id)}</span><span class="muted small">last ${fmtDate(s.last.date)}</span></div>`
-        )}${tired ? html`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; Deload week is under **More Options** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : nothing}`
+        )}${tired ? html`<p class="small hastip u-cred_mt8" data-tip="Several main lifts flat together often points to fatigue. Check sleep, food, and stress; a deload is in **Take a Break** on Today (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, kept out of your trends). Isolation and core lifts are not counted here.">${bigN} main lifts stalled at once: likely fatigue</p>` : nothing}`
       : html`<p class="muted">No stalls detected.</p>`
   }${
     lw

@@ -262,6 +262,34 @@ export interface Injury {
   m: string;
   note: string;
   date: string;
+  /** The day Today asks how to come back, after a length picked when it was flagged; absent until cleared. */
+  ask?: string | undefined;
+}
+
+/** Days off the plan or done lighter, from `from` to `to`, both included (breaks.ts). */
+export interface BreakSpan {
+  k: 'deload' | 'rest';
+  from: string;
+  to: string;
+}
+
+/** A workout of the routine `r` skipped: its day `day` (and its second workout, `part` 2) on a fixed-weekday routine's
+    week of `on`, or done on a cycle's turn on `on` (breaks.ts). */
+export interface BreakSkip {
+  k: 'skip';
+  on: string;
+  r: string;
+  day: string;
+  part?: 2 | undefined;
+}
+
+/** A break the lifter set: a span of days, or a workout skipped. */
+export type Break = BreakSpan | BreakSkip;
+
+/** An injury cleared with Ease Back In: the lifts that load `m` do their first session from `on` lighter. */
+export interface Ease {
+  m: string;
+  on: string;
 }
 
 /** A dumbbell rack as typed in Settings, in the gym's unit. */
@@ -312,6 +340,10 @@ interface EngineSettings {
   bwUnit?: 'kg' | 'lb' | undefined;
   priorities: MuscleKey[];
   restWeeks?: string[] | undefined;
+  /** Rest and deload days, and workouts skipped; absent when none. */
+  breaks?: Break[] | undefined;
+  /** Injuries cleared with Ease Back In, each read until the lifts that load it are done again; absent when none. */
+  ease?: Ease[] | undefined;
   todayStart?: 'free' | undefined;
   /** Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. */
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;

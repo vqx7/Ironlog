@@ -19,6 +19,7 @@
    routine's cycle and a day's planned sets, which the screens read too, are
    here as well, as the ranking reads them. */
 
+import { skipsIn } from './breaks';
 import type { Model, ExerciseLike, ExStat } from './model';
 import {
   EXIn,
@@ -26,7 +27,7 @@ import {
   bandOfIn,
   exInjuryIn,
   injuredSetIn,
-  isDeloadWeekIn,
+  deloadTodayIn,
   profIn,
   sortedSessionsIn
 } from './model';
@@ -162,17 +163,42 @@ export function cycleStateIn(
   M: Model,
   R: Routine,
   asOf?: string | null
-): { last: number; lastDate: string | null; next: number; done: Set<number>; restToday: boolean; restIdx: number } {
+): {
+  last: number;
+  lastDate: string | null;
+  next: number;
+  done: Set<number>;
+  restToday: boolean;
+  restIdx: number;
+  skipped: boolean;
+} {
   const n = R.days.length;
   const T = asOf || M.today();
-  const mine = M.s.sessions
-    .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
-    .map(x => ({ s: x, i: sessDayIdx(R, x) }))
+  /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, after any session that day, so
+     the next one is ready the same day. */
+  const mine: { s: { date: string; t?: number | null | undefined; id: string }; i: number; skip?: true }[] = [
+    ...M.s.sessions
+      .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
+      .map(x => ({ s: x, i: sessDayIdx(R, x) })),
+    ...skipsIn(M.s.settings.breaks, R.id, '', T).map(k => ({
+      s: { date: k.on, t: Number.MAX_SAFE_INTEGER, id: k.day },
+      i: R.days.findIndex(d => d.id === k.day),
+      skip: true as const
+    }))
+  ]
     .filter(x => x.i >= 0)
     .sort((a, b) => sessCmp(a.s, b.s));
   const L = mine[mine.length - 1];
   if (!L)
-    return { last: -1, lastDate: null, next: nextTrainIdx(R, -1), done: new Set(), restToday: false, restIdx: -1 };
+    return {
+      last: -1,
+      lastDate: null,
+      next: nextTrainIdx(R, -1),
+      done: new Set(),
+      restToday: false,
+      restIdx: -1,
+      skipped: false
+    };
   const next = nextTrainIdx(R, L.i);
   const done = new Set<number>();
   if (next > L.i) {
@@ -195,7 +221,15 @@ export function cycleStateIn(
   }
   const since = daysBetween(L.s.date, T);
   const restToday = since >= 1 && since <= run;
-  return { last: L.i, lastDate: L.s.date, next, done, restToday, restIdx: restToday ? (L.i + since) % n : -1 };
+  return {
+    last: L.i,
+    lastDate: L.s.date,
+    next,
+    done,
+    restToday,
+    restIdx: restToday ? (L.i + since) % n : -1,
+    skipped: !!L.skip
+  };
 }
 
 /** The hard sets a routine day plans per muscle, as the weekly plan counts them (routines.ts itemsCreditIn): a lift's main muscle in full, each helper at HELPER_CREDIT. */
@@ -326,7 +360,7 @@ export function rankDaysIn(M: Model): {
   const inj = injuredSetIn(M);
   const pri = new Set<string>(M.s.settings.priorities);
   const lag = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
-  const deload = isDeloadWeekIn(M);
+  const deload = deloadTodayIn(M);
   const f = deload ? LIGHTER_SET_SHARE : 1;
   const weekly = R.schedule === 'weekly';
   // Today's place in a weekly routine, Monday first (Date counts from Sunday).

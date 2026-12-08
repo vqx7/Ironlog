@@ -33,7 +33,8 @@ import { acctClosed } from './account';
 import { captchaMount } from './captcha';
 import { guideSheet } from './guide';
 import { impSheet } from './sheetsimport';
-import { cardioSheet, confirmSheet, dayPickSheet, restWeekSheet, textSheet } from './sheetsmisc';
+import { cardioSheet, confirmSheet, dayPickSheet, textSheet } from './sheetsmisc';
+import { breakSheet, injBackSheet } from './sheetsbreak';
 import { exEditSheet, exHistSheet, exMusSheet } from './sheetsexercise';
 import { iconSheet, installSheet, pastSheet } from './sheetsapp';
 import { eqSheet, pickExSheet, pickTodaySheet, pickerSheet, shortSheet } from './sheetspicker';
@@ -43,7 +44,6 @@ import {
   calibrationSheet,
   goalSheet,
   incSheet,
-  injurySheet,
   maxSheet,
   machineSheet,
   unitSheet,
@@ -328,14 +328,14 @@ export const SHEETS: Sheets = {
   past: { draw: pastSheet },
   feedback: { draw: fbSheet },
   fbInbox: { draw: fbInboxSheet },
-  restwk: { draw: restWeekSheet },
+  brk: { draw: breakSheet },
+  injback: { draw: injBackSheet },
   daypick: { draw: dayPickSheet },
   confirm: { draw: confirmSheet },
   picker: { draw: pickerSheet },
   exEdit: { draw: exEditSheet },
   exhist: { draw: exHistSheet },
   bmenu: { draw: bmenuSheet },
-  injury: { draw: injurySheet },
   recap: { draw: recapSheet },
   imp: { draw: impSheet },
   templates: { draw: templatesSheet },

@@ -39,7 +39,7 @@ const FILE = 'index.html';
     ok(card.starts === 1 && card.primary && card.change && !card.select, 'the Today card has one Start and a Change button, no list of starts or day select' + T, card);
     await ev(() => document.querySelector('.hero [data-act="startAltOpen"]').click()); await wait(80);
     const sheet = await ev(() => { const m = document.getElementById('modal'); return { title: m.querySelector('h3').textContent, opts: [...m.querySelectorAll('.ob-opt b')].map(b => b.textContent), days: [...m.querySelectorAll('[data-act="dayPick"]')].map(b => b.innerText.replace(/\s+/g, ' ')), cur: m.querySelectorAll('[data-act="dayPick"][aria-current="true"]').length, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, h: Math.min(...[...m.querySelectorAll('button')].map(b => b.getBoundingClientRect().height)) }; });
-    ok(sheet.title === 'Start Something Else' && sheet.opts.join('|') === 'Lighter Day|Short on Time|Blank Session|Pick for Me' && sheet.days.length >= 3 && sheet.cur === 1, 'Change: Lighter Day, Short on Time, Blank Session, Pick for Me, and the plan\'s days with today\'s marked' + T, sheet);
+    ok(sheet.title === 'Start Something Else' && sheet.opts.join('|') === 'Short on Time|Limited Equipment|Pick for Me|Blank Session|Skip It|Log Cardio' && sheet.days.length >= 3 && sheet.cur === 1, 'Change: Short on Time, Limited Equipment, Pick for Me, Blank Session, Skip It, Log Cardio, and the plan\'s days with today\'s marked' + T, sheet);
     ok(sheet.wide && sheet.h >= 44, 'the Change sheet fits the screen with 44 px buttons' + T, sheet.h);
     // Another day: the card shows it.
     const other = await ev(async () => { const L = window.__ironlog; const b = document.querySelectorAll('#modal [data-act="dayPick"]')[2]; b.click(); await new Promise(r => setTimeout(r, 80)); return { modal: !!L.ui.modal, day: document.querySelector('.hero').dataset.day, td: L.ui.todayDay }; });
@@ -49,12 +49,16 @@ const FILE = 'index.html';
     await ev(() => document.querySelector('#modal [data-go="startFree"]').click()); await wait(120);
     const bl = await ev(() => { const L = window.__ironlog; return { free: !!(L.state.draft && L.state.draft.free), modal: L.ui.modal && L.ui.modal.kind }; });
     ok(bl.free && bl.modal !== 'startAlt', 'Blank Session from Change starts a freestyle session' + T, bl);
-    // A lighter day from Change starts the day, lighter.
-    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.ui.todayDay = null; if (L.ui.modal) L.ACT.mClose(); L.render(); document.querySelector('.hero [data-act="startAltOpen"]').click(); });
+    // A lighter day is Take a Break's 1-day deload since 2.83 (V, 2026-12-07): set for today, the card starts the day as one.
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.ui.todayDay = null; if (L.ui.modal) L.ACT.mClose(); L.render(); document.querySelector('.hero [data-act="brkOpen"]').click(); });
     await wait(60);
-    await ev(() => document.querySelector('#modal [data-go="startSession"][data-light="1"]').click()); await wait(120);
-    const lt = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d ? { light: !!d.light, name: d.dayName } : null; });
-    ok(lt && lt.light, 'Lighter Day from Change starts the day as a lighter day' + T, lt);
+    await ev(() => document.querySelector('#modal [data-act="brkLen"][data-n="1"]').click()); await wait(40);
+    const go1 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').innerText.trim());
+    await ev(() => document.querySelector('#modal [data-act="brkGo"]').click()); await wait(120);
+    await ev(() => document.querySelector('.hero [data-act="startSession"]').click()); await wait(120);
+    const lt = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d ? { deload: !!d.deload, name: d.dayName } : null; });
+    ok(go1 === 'Start 1-Day Deload' && lt && lt.deload, 'Take a Break > Deload > 1 Day starts the day as a deload' + T, { go1, lt });
+    await ev(() => { const L = window.__ironlog; delete L.state.settings.breaks; L.invalidate(); });
     // Blank-session mode: Change has the plan's day first.
     const fm = await ev(async () => { const L = window.__ironlog; L.state.draft = null; L.state.settings.todayStart = 'free'; L.ui.todayDay = null; L.render(); const h = document.querySelector('.hero'); const one = h.querySelectorAll('[data-act="startFree"]').length; h.querySelector('[data-act="startAltOpen"]').click(); await new Promise(r => setTimeout(r, 60)); const o = [...document.querySelectorAll('#modal .ob-opt b')].map(b => b.textContent); L.ACT.mClose(); delete L.state.settings.todayStart; return { one, o }; });
     ok(fm.one === 1 && /^Plan: /.test(fm.o[0]) && fm.o.includes('Pick for Me') && !fm.o.some(o => /Blank Session/i.test(o)), 'with Today starting blank: one Start, and Change offers the plan\'s day first' + T, fm);

@@ -10,7 +10,7 @@ import { act } from './act';
 import { isCompound } from './library';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords, MISSED_SAID } from './format';
-import { e1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
+import { e1, lighterSets, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
@@ -53,7 +53,8 @@ import {
   suggestCore,
   trimPlan,
   typedLabel,
-  listLabel
+  listLabel,
+  easing
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { lastDup, effTarget, newRow, blockDone, madeLoad, setLoad } from './session';
@@ -613,11 +614,15 @@ export function newBlock(
   plan: DraftBlock['plan'],
   opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
 ): DraftBlock {
-  const sg = suggest(exId, plan, opts);
+  // Back from an injury with Ease Back In: the lift's first session since is a lighter one (half the sets, about 90%).
+  const ease = !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), (opts && opts.before) || today());
+  const p = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
+  const sg = suggest(exId, p, ease ? { ...opts, light: true } : opts);
   return {
     bid: uid(),
     exId,
-    plan: { ...plan },
+    ...(ease ? { light: true } : {}),
+    plan: p,
     note: '',
     lastNote: lastNoteOf(exId, opts && opts.before),
     inj: sg.inj || null,
@@ -632,7 +637,7 @@ export function newBlock(
     lastR: sg.lastR,
     basis: sg.basis || undefined,
     sw: sg.w == null ? null : sg.w,
-    sets: Array.from({ length: +plan.sets || DEFAULT_PLAN.sets }, () => {
+    sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => {
       const row = newRow();
       madeLoad(row, fillLoads() ? (sg.w ?? null) : null);
       return row;

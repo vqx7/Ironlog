@@ -14,7 +14,7 @@ import type { DraftBlock, Plan } from './types';
 import { deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import type { DraftLike } from './session';
 import { estMin, min5 } from './format';
-import { activeRoutine, eqPlan, exName, isDeloadWeek, planFor } from './live';
+import { activeRoutine, eqPlan, exName, deloadToday, planFor } from './live';
 import { HIST_PAGE, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
@@ -127,7 +127,7 @@ function resumeOpen(): boolean {
 function startFree(): void {
   if (resumeOpen()) return;
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
-  const dl = isDeloadWeek();
+  const dl = deloadToday();
   ui.tab = 'today';
   begin(
     { ...freeDraft(dl ? 'Freestyle (Deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
@@ -149,7 +149,7 @@ function startSession(t: Tap): void {
   const part = R.schedule === 'weekly' && t.dataset.part === '2' ? 2 : 1;
   const d = R.schedule === 'weekly' ? dayWorkout(d0, part) : d0;
   const light = t.dataset.light === '1';
-  const deload = !light && isDeloadWeek();
+  const deload = !light && deloadToday();
   const items = d.rest ? [] : d.items.map(it => (light || deload ? { ...it, sets: lighterSets(it.sets) } : it));
   begin(
     {
@@ -387,7 +387,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       // A day's second workout done again is that workout again, not the first.
       const part = R.schedule === 'weekly' && s.part === 2 && day0 && day0.items.some(i => i.pm) ? 2 : 1;
       const day = day0 && R.schedule === 'weekly' ? dayWorkout(day0, part) : day0;
-      const deload = isDeloadWeek();
+      const deload = deloadToday();
       const plan = (b: (typeof s.ex)[number]): DraftBlock['plan'] => {
         const it = day && day.items.find(i => i.exId === b.exId);
         if (it) return deload ? { ...it, sets: lighterSets(it.sets) } : { ...it };
@@ -520,7 +520,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     ui.eqLast = m.equip.slice();
     closeModal();
-    const deload = isDeloadWeek();
+    const deload = deloadToday();
     const cards = (): DraftBlock[] =>
       pl.flatMap(x => {
         if (!x.to) return [];

@@ -25,7 +25,11 @@ import {
   gymOfIn,
   injuredSetIn,
   invalidateIn,
-  isDeloadWeekIn,
+  deloadTodayIn,
+  restDayIn,
+  breakOnIn,
+  spansIn,
+  easingIn,
   isRestWeekIn,
   profIn,
   rirHalfOnIn,
@@ -93,6 +97,7 @@ import {
   recentLighterIn,
   regionBalanceIn,
   weekNeedIn,
+  deloadDueIn,
   weekRecordedIn,
   weekRoutineIn,
   weekStatsIn,
@@ -189,8 +194,15 @@ export const freeMode = live(freeModeIn);
 export const gymOf = live(gymOfIn);
 export const injuredSet = live(injuredSetIn);
 export const invalidate = live(invalidateIn);
-export const isDeloadWeek = live(isDeloadWeekIn);
+export const deloadToday = live(deloadTodayIn);
 export const isRestWeek = live(isRestWeekIn);
+/** Whether a date is a rest day, and the span a date is in (breaks.ts). */
+export const restDay = live(restDayIn);
+export const breakOn = live(breakOnIn);
+/** Every deload and rest span, the lifter's and an older build's. */
+export const spans = live(spansIn);
+/** The area a lift eases back from on a date after an injury cleared with Ease Back In, or null. */
+export const easing = live(easingIn);
 export const prof = live(profIn);
 export const rirHalfOn = live(rirHalfOnIn);
 export const sortedSessions = live(sortedSessionsIn);
@@ -298,6 +310,8 @@ export const muscleStatus = live(muscleStatusIn);
 export const recentLighter = live(recentLighterIn);
 export const regionBalance = live(regionBalanceIn);
 export const weekNeed = live(weekNeedIn);
+/** The run of straight weeks of training when Today asks about a deload, else null (deloadDueIn). */
+export const deloadDue = live(deloadDueIn);
 /** The sessions a week planned as its own sessions recorded it, or null (weekRecordedIn). */
 export const weekRecorded = live(weekRecordedIn);
 export const weekRoutine = live(weekRoutineIn);

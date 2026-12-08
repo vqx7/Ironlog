@@ -83,11 +83,14 @@ const SCREENS = [
   ['today', 'demo data, every section shown', DEMO + ALL],
   ['today', 'kg, a name, RIR off, a time budget it runs over', DEMO + ALL + "L.state.settings.unit='kg';L.state.settings.userName='Vee';L.state.settings.rirMode='off';L.state.settings.timeBudget=20;L.saveNow();"],
   ['today', 'another day viewed', DEMO + ALL, 'L.ui.todayDay=2;L.render();'],
-  ['today', 'More options open', DEMO + ALL, 'L.ui.heroMore=true;L.render();'],
+  ['today', 'Take a Break open', DEMO + ALL, "L.ACT.brkOpen({dataset:{}});", null, null, 'modal'],
+  ['today', 'Take a Break open on an injury', DEMO + ALL, "L.ACT.brkOpen({dataset:{k:'injury'}});", null, null, 'modal'],
   ['today', 'a deload week', DEMO + ALL + `L.state.deloadWeek=${WK};L.saveNow();`],
   ['today', 'a rest week', DEMO + ALL + `L.state.settings.restWeeks=[${WK}];L.saveNow();`],
   ['today', 'Freestyle by default', DEMO + ALL + "L.state.settings.todayStart='free';L.saveNow();"],
-  ['today', 'Freestyle by default, More options open', DEMO + ALL + "L.state.settings.todayStart='free';L.saveNow();", 'L.ui.heroMore=true;L.render();'],
+  ['today', 'Freestyle by default, Change open', DEMO + ALL + "L.state.settings.todayStart='free';L.saveNow();", "document.querySelector('#view [data-act=\"startAltOpen\"]').click();", null, null, 'modal'],
+  ['today', 'a deload day set with Take a Break', DEMO + ALL + "L.state.settings.breaks=[{k:'deload',from:L.today(),to:L.today()}];L.saveNow();"],
+  ['today', 'a rest day set with Take a Break', DEMO + ALL + "L.state.settings.breaks=[{k:'rest',from:L.today(),to:L.today()}];L.saveNow();"],
   ['today', 'a weekly routine', DEMO + ALL + ACTIVE + "R.schedule='weekly';L.saveNow();"],
   ['today', 'a weekly routine, another day viewed', DEMO + ALL + ACTIVE + "R.schedule='weekly';L.saveNow();", 'L.ui.todayDay=5;L.render();'],
   ['today', 'a cycle routine, its day done today', DEMO + ALL + ACTIVE + "R.schedule='cycle';const d=R.days.find(x=>!x.rest&&x.items.length);L.state.sessions.push({id:'td',date:L.today(),dayIdx:R.days.indexOf(d),dayId:d.id,dayName:d.name,routineId:R.id,notes:'',ex:[{exId:d.items[0].exId,rr:[d.items[0].repMin,d.items[0].repMax],sets:[{w:50,r:8,rir:2,warm:false,drop:false}]}]});L.state=L.normalize(L.state);L.invalidate();L.saveNow();"],
@@ -164,14 +167,14 @@ const SCREENS = [
   }, [name, sel, undo, prep || '', typed || null]);
   if (run(2)) {
   const cases = [
-    ['Deload Week', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;'],
-    ['Deload Week off', '#view [data-act="deloadToggle"]', 0, 'L.ui.heroMore=true;L.state.deloadWeek=L.weekStart(L.today());'],
+    ['a deload set with Take a Break', '#modal [data-act="brkGo"]', 1, 'L.ACT.brkOpen({dataset:{}});'],
+    ['a deload ended in Take a Break', '#modal [data-act="brkEnd"]', 1, "L.state.settings.breaks=[{k:'deload',from:L.today(),to:L.addDays(L.today(),6)}];L.ACT.brkOpen({dataset:{}});"],
     ['Log (a weigh-in)', '#view [data-act="addBW"]:not([data-in])', 0, null, { '#bwVal': '182.4' }],
     ['Save (the weigh-in due)', '#view [data-act="addBW"][data-in="bwDueVal"]', 0, "L.state.settings.bwEvery=7;L.state.bodyweights=L.state.bodyweights.filter(b=>b.date<'2026-10-10');", { '#bwDueVal': '183' }],
     ['delete a weigh-in', '#view [data-act="delBW"]', 1],
     ['Save measurements', '#view [data-act="addMeas"]', 1, null, { '#ms_arm': '15.5', '#ms_waist': '33' }],
     ['delete measurements', '#view [data-act="delMeas"]', 1],
-    ['Cleared (an injury)', '#view [data-act="injClear"]', 1, "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];"],
+    ['Cleared (an injury), then Ease Back In', '#modal [data-act="injBackGo"]', 1, "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.ACT.injClear({dataset:{id:'i1'}});"],
     // Before Build my own routine, whose routine has no exercises for demo data to be made from.
     ['Clear Demo and Set Up', '#view [data-act="demoStart"]', 0, FIRST + 'L.makeDemo();'],
     ['Units on Set up', '#obPage [data-act="obUnit"][data-v="kg"]', 0, FIRST],
@@ -332,7 +335,7 @@ const SCREENS = [
       L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow(); L.ui.tab = 'today'; L.render(); await w(100);
       const out = {};
       const cases = [
-        ['More options tapped', () => document.querySelector('#view [data-act="heroMore"]').click()],
+        ['Month tapped on the week', () => document.querySelector('#view [data-act="wkView"][data-v="month"]').click()],
         ['a muscle tapped on the map', () => document.querySelector('#view [data-act="mapSel"][data-m="chest"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))],
         ['Today drawn again (as a sync pull does)', () => L.render()]
       ];
@@ -595,9 +598,9 @@ const SCREENS = [
       const f = document.getElementById('bwVal'); f.value = '181'; f.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await w(150); await openAll();
       const de = document.getElementById('bwDate'); de.value = '2026-10-22'; de.dispatchEvent(new Event('change', { bubbles: true }));
-      // The next morning, the page left open; it draws again (More options).
+      // The next morning, the page left open; it draws again (Month tapped on the week).
       (() => { const T = '2026-10-25T07:30:00'; const R = Date; const off = new R(T).getTime() - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } window.Date = D; })();
-      document.querySelector('#view [data-act="heroMore"]').click(); await w(120); await openAll();
+      document.querySelector('#view [data-act="wkView"][data-v="month"]').click(); await w(120); await openAll();
       const morning = document.getElementById('bwDate').value;
       const f2 = document.getElementById('bwVal'); f2.value = '179.4'; f2.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await w(150);

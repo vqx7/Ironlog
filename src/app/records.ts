@@ -69,6 +69,10 @@ export const LIMITS = {
   folds: 200,
   /** Rest weeks kept: two years of them. */
   restWeeks: 104,
+  /** Breaks kept (spans and skips), newest: two years of a skip or a span every other day. */
+  breaks: 400,
+  /** Injuries cleared with Ease Back In kept, newest. */
+  ease: 20,
   /** A muscle's weekly sets, in a target or a first-run floor. */
   weeklySets: 100,
   /** Height, in centimetres, lowest and highest. */

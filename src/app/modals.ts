@@ -178,6 +178,18 @@ export interface ImpPreviewModal extends SheetBase {
   showAll: boolean;
 }
 
+/** Take a Break's sheet: the kind picked; for a deload or rest its days, the calendar's first Monday and whether the
+    next day tapped ends the span; for an injury its area and length in days (0 until cleared). */
+export interface BreakSheet {
+  k: 'deload' | 'rest' | 'injury';
+  from: string;
+  to: string;
+  wk: string;
+  end?: true | undefined;
+  area: string;
+  len: number;
+}
+
 /** Every sheet, by its kind. */
 export type Modal =
   | AccountModal
@@ -188,18 +200,11 @@ export type Modal =
   | ImpPreviewModal
   | (SheetBase & { kind: 'install'; how?: string | undefined })
   | (SheetBase & {
-      kind:
-        | 'icon'
-        | 'restwk'
-        | 'injury'
-        | 'routineNew'
-        | 'cardio'
-        | 'pickToday'
-        | 'pickEx'
-        | 'checkin'
-        | 'wkmenu'
-        | 'photo';
+      kind: 'icon' | 'routineNew' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'wkmenu' | 'photo';
     })
+  | (SheetBase & BreakSheet & { kind: 'brk' })
+  // Back from an injury: the injury record, and how to come back.
+  | (SheetBase & { kind: 'injback'; id: string })
   /* first: opened from the first pages, where the app's tabs are not open yet. */
   | (SheetBase & { kind: 'menu'; first?: true | undefined })
   | (SheetBase & { kind: 'guide'; open?: string | undefined })
