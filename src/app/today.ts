@@ -698,8 +698,11 @@ function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: '
       .map(x => x.doneOn || '')
       .sort()
       .pop() || today();
-  // Today's own let go with Skip It: it has no slot, so it is said as skipped, not done.
-  if (!own.length) return `${(R.days[wd] || { name: '' }).name} skipped. Next up: ${name}, planned ${DAYS[o.di]}.`;
+  // Today's own let go with Skip It has no slot: said as skipped, or as done when it was done today anyway.
+  if (!own.length) {
+    const doneNow = state.sessions.some(x => x.date === today() && x.routineId === R.id && sessDayIdx(R, x) === wd);
+    return `${(R.days[wd] || { name: '' }).name} ${doneNow ? 'done today' : 'skipped'}. Next up: ${name}, planned ${DAYS[o.di]}.`;
+  }
   const ownName = (own[0] || { day: { name: '' } }).day.name;
   return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o.di]}.`;
 }

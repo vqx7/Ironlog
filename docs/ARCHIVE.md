@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287 and REV44-1 to REV44-18)
+### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287, REV44-1 to REV44-18 and REV45-1 to REV45-5)
 
 - **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
   19:50: "user must have easily optionality to carry over or skip a day in a plan if they miss/skip/sit out a workout.
@@ -420,6 +420,11 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   before hearing the other keep the later list, as every setting changed in two places keeps the later edit
   (REV44-4): this entry said at first that both are kept, from a hand check whose second tab was not deaf, and that
   was wrong.
+- **The recheck of those fixes (REV45, by someone who did not write them):** four of them had edges, each fixed with a
+  check in tests/breaks.js 13 that fails on e288e90: a cycle's deload midweek now lowers the week's planned sets by its
+  days; End or Remove does what its row said when drawn, not what the clock reads at the tap; a workout skipped and then
+  done anyway is said as done; a skip with no time goes before the day's sessions. One is V's (REV45-2): a routine cut
+  midweek counts against the plan its sessions recorded once the week is past.
 - **A known limit, written in PENDING.md (337, devices several builds apart):** a phone still on 2.81 or 2.82 keeps
   breaks, eased areas and asks when it saves (tests/migration.js) but reads none of them, so there a rest day set on
   2.83 shows as missed.

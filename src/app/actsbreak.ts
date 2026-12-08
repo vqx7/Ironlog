@@ -189,8 +189,9 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if ((k !== 'deload' && k !== 'rest') || !from || !to) return;
     const tdy = today();
     const begun = from < tdy;
-    // One that has ended is taken off whole (Remove on the Ended list); one under way keeps its days before today.
-    const ended = to < tdy;
+    /* As the row said it when it was drawn, not as the clock reads at the tap (a sheet left open past midnight):
+       Remove takes a break off whole, End keeps its days before today. */
+    const ended = t.dataset.go === 'remove';
     act(
       () => {
         let list: Break[] = state.settings.breaks || [];

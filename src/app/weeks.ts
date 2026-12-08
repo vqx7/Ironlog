@@ -486,7 +486,8 @@ export function weekNeedIn(M: Model, ws: string): number {
 
 /* A week's planned hard sets with its breaks: on fixed weekdays the sets of each workout still asked, a
    deload day's at its lighter share, a rest day's and a skipped workout's none; on a cycle, which has no days to name,
-   its week's sets in the share of its sessions still asked, a week all deload at the lighter share. A whole number. */
+   its week's sets in the share of its sessions still asked, each of the week's deload days a seventh of it at the
+   lighter share. A whole number. */
 /** The hard sets routine `R` plans in the week starting `ws`, its `full` sessions of which `planDays` are still asked. */
 function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays: number): number {
   if (R.schedule === 'weekly') {
@@ -507,10 +508,11 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays
     }
     return Math.round(n);
   }
-  let allDeload = true;
-  for (let i = 0; i < WEEK_DAYS && allDeload; i++) allDeload = deloadDayIn(M, addDays(ws, i));
-  const all = planSetsPerWeekIn(M, R, allDeload);
-  return full > 0 ? Math.round((all * planDays) / full) : all;
+  let deloadDays = 0;
+  for (let i = 0; i < WEEK_DAYS; i++) if (deloadDayIn(M, addDays(ws, i))) deloadDays++;
+  const share = deloadDays / WEEK_DAYS;
+  const all = planSetsPerWeekIn(M, R, false) * (1 - share) + planSetsPerWeekIn(M, R, true) * share;
+  return Math.round(full > 0 ? (all * planDays) / full : all);
 }
 
 /* This week asks what the routine asks now, as Today's ring counts it (weekStatsIn), not what its sessions recorded:

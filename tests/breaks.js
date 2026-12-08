@@ -476,6 +476,37 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     ok(n16 === 'Freestyle (deload)', '13. REV44-16: a blank session on a deload day is Freestyle (deload)', n16);
     ok(!P.errors.length, '13. no page errors', P.errors);
     await P.ctx.close();
+    // The recheck of those fixes (REV45), each failing on e288e90.
+    // REV45-1: a cycle, Wednesday, a deload from today for a week (the sheet's default): the week plans fewer sets, though
+    // fewer than a deload all week.
+    const cyc = async breaks => { const Q = await lifter({ routine: CYCLE, settings: breaks ? { breaks } : {} }); const v = await ev(Q, () => window.__ironlog.weekStats().tgt); await Q.ctx.close(); return v; };
+    const r1 = { none: await cyc(null), all: await cyc([{ k: 'deload', from: MON, to: addD(MON, 6) }]), week: await cyc([{ k: 'deload', from: WED, to: addD(WED, 6) }]) };
+    ok(r1.all < r1.week && r1.week < r1.none, "13. REV45-1: a cycle's deload from Wednesday lowers the week's planned sets, by less than a deload all week", r1);
+    // REV45-3: the lifter's rest Mon to Wed, Take a Break opened Wednesday 23:50 and End tapped at 00:05: the rest kept.
+    P = await lifter({ clock: WED, settings: { breaks: [{ k: 'rest', from: MON, to: WED }] } });
+    await ev(P, () => window.__ironlog.ACT.brkOpen({ dataset: {} })); await wait(120);
+    await ev(P, () => { const R = Date; const off = new R('2026-12-10T00:05:00').getTime() - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } window.Date = D; });
+    await P.page.click(`#modal [data-act="brkEnd"][data-from="${MON}"]`); await wait(150);
+    r = await ev(P, () => (window.__ironlog.state.settings.breaks || []).map(b => `${b.k} ${b.from} ${b.to}`));
+    ok(JSON.stringify(r) === JSON.stringify([`rest ${MON} ${WED}`]), '13. REV45-3: End on a row drawn before midnight, tapped after it, keeps the days the rest had', r);
+    await P.ctx.close();
+    // REV45-4: Wednesday, Shoulders skipped, then done anyway: said as done today.
+    P = await lifter({ sessions: [[MON, 0, 100, 8], ['2026-12-08', 1, 100, 8]] });
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
+    await ev(P, () => window.__ironlog.ACT.dayPick({ dataset: { i: '2' } })); await wait(120);
+    await P.page.click('#view .hero [data-act="startSession"]'); await wait(200); await finish(P); await wait(200);
+    const c4 = await card(P);
+    ok(c4.h2 === 'Legs' && /^Shoulders done today\. Next up: Legs, planned Thu\./.test(c4.note), '13. REV45-4: a workout skipped and then done anyway is said as done today', c4);
+    await P.ctx.close();
+    // REV45-5: a cycle; Day A skipped by an earlier preview (no time), then Skip It on Day B: Day C is next.
+    P = await lifter({ routine: CYCLE, sessions: [[addD(WED, -2), 3, 100, 8]], settings: { breaks: [{ k: 'skip', on: WED, r: 'R2', day: 'c1' }] } });
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
+    const c5 = await card(P);
+    ok(c5.h2 === 'Day C', '13. REV45-5: a skip with no time (an earlier preview\'s), then Skip It on the next: the cycle moves on to Day C', c5);
+    ok(!P.errors.length, '13. no page errors (the recheck)', P.errors);
+    await P.ctx.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

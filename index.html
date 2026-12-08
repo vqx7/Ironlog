@@ -10153,7 +10153,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const mine = [
       ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
       ...skipsIn(M3.s.settings.breaks, R2.id, "", T2).map((k2) => ({
-        s: { date: k2.on, t: k2.t ?? Number.MAX_SAFE_INTEGER, id: k2.day },
+        s: { date: k2.on, t: k2.t ?? 0, id: k2.day },
         i: R2.days.findIndex((d3) => d3.id === k2.day),
         skip: true
       }))
@@ -10924,10 +10924,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       return Math.round(n3);
     }
-    let allDeload = true;
-    for (let i5 = 0; i5 < WEEK_DAYS && allDeload; i5++) allDeload = deloadDayIn(M3, addDays(ws, i5));
-    const all = planSetsPerWeekIn(M3, R2, allDeload);
-    return full > 0 ? Math.round(all * planDays / full) : all;
+    let deloadDays = 0;
+    for (let i5 = 0; i5 < WEEK_DAYS; i5++) if (deloadDayIn(M3, addDays(ws, i5))) deloadDays++;
+    const share = deloadDays / WEEK_DAYS;
+    const all = planSetsPerWeekIn(M3, R2, false) * (1 - share) + planSetsPerWeekIn(M3, R2, true) * share;
+    return Math.round(full > 0 ? all * planDays / full : all);
   }
   function weekNowNeedIn(M3) {
     const cur2 = weekStart(M3.today());
@@ -27146,7 +27147,10 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     if (o3.kind === "behind")
       return b`${name}, planned ${DAYS[o3.di]}, is still to do this week.${ownTodo ? b` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? "2" : A}>Do Today's ${ownTodo.day.name} Instead</button>` : A}`;
     const last = own3.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
-    if (!own3.length) return `${(R2.days[wd] || { name: "" }).name} skipped. Next up: ${name}, planned ${DAYS[o3.di]}.`;
+    if (!own3.length) {
+      const doneNow = state.sessions.some((x2) => x2.date === today() && x2.routineId === R2.id && sessDayIdx(R2, x2) === wd);
+      return `${(R2.days[wd] || { name: "" }).name} ${doneNow ? "done today" : "skipped"}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
+    }
     const ownName = (own3[0] || { day: { name: "" } }).day.name;
     return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
   }
@@ -27847,7 +27851,7 @@ ${onList()}</div>`;
     if (!sp.length && !inj.length && !ended.length) return A;
     const row = (s3, go, small) => {
       const K2 = breakKind(s3.k);
-      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${go}</button></li>`;
+      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === "End" ? "end" : "remove"} data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${go}</button></li>`;
     };
     const onNow = sp.length || inj.length ? b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
       const now3 = s3.from <= t4;
@@ -28016,7 +28020,7 @@ ${onList()}</div>`;
       if (k2 !== "deload" && k2 !== "rest" || !from || !to) return;
       const tdy = today();
       const begun = from < tdy;
-      const ended = to < tdy;
+      const ended = t4.dataset.go === "remove";
       act(
         () => {
           let list = state.settings.breaks || [];
