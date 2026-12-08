@@ -60,7 +60,8 @@ import {
   toDOf,
   listLabel,
   liftMachines,
-  weeksAvg
+  weeksAvg,
+  easing
 } from './live';
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
@@ -759,6 +760,17 @@ export function weekPlan(R: Routine): Record<string, PlannedDay> {
   return out;
 }
 
+/* Back from an injury with Ease Back In (model.ts easingIn): a lift that loads the area starts its first session since
+   lighter (half the sets, about 90%), unless the session already is a deload or a lighter day. One rule for the session,
+   Today's card and its Workout preview. */
+/** Whether lift `exId` starts lighter as it eases back after an injury, on the session's date or today. */
+export function easesBack(
+  exId: string,
+  opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
+): boolean {
+  return !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), (opts && opts.before) || today());
+}
+
 /* A fixed-weekday routine's week, slot by slot (V's rulings of 2026-11-02): each weekday's
    workouts in order (a day's first, then its second), each with the date it was done on this week, or null. A
    session fills the slot of the day and workout it was started from, whatever date it was done on, so Monday's
@@ -824,7 +836,9 @@ function weekOffer(R: Routine, wd: number): { di: number; part: 1 | 2; kind: 'be
   if (behind) return { di: behind.di, part: behind.part, kind: 'behind' };
   const mine = todo.find(x => x.di === wd);
   if (mine) return { di: wd, part: mine.part, kind: 'today' };
-  if (!slots.some(x => x.di === wd)) return null;
+  // A rest day with nothing behind keeps its card; today's workout skipped moves on as one done would.
+  const skippedToday = [...weekSkipped(R)].some(k => k.startsWith(`${wd}:`));
+  if (!slots.some(x => x.di === wd) && !skippedToday) return null;
   const next = todo.find(x => x.di > wd);
   return next ? { di: next.di, part: next.part, kind: 'ahead' } : null;
 }

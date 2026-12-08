@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287)
+### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287 and REV44-1 to REV44-18)
 
 - **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
   19:50: "user must have easily optionality to carry over or skip a day in a plan if they miss/skip/sit out a workout.
@@ -403,10 +403,26 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   controls 2.83 took away (Lighter Day in Change, More Options' Deload Week, the injury sheet) or read the
   carried-over note as words, and the wide histories' breaks were not in stored order; each now goes through
   Take a Break or reads the banner.
+- **The independent review of 2.82 and 2.83 (REV44, report only; claude/ironlog-rev44-review-report.md):** 18
+  findings, each rerun on a422d6a before acting. Fixed, each with a check in tests/breaks.js 13 or tests/session.js L-56
+  that fails on a422d6a: 2.82's `keepUnits` wrote no-break spaces into textareas read back (notes, the backup text,
+  Notes and Cues; it now leaves a field's text alone); **End** on an older build's mark wrote over the lifter's own
+  breaks inside it (`withGaps`); a cycle's skip ordered after the day's sessions (a skip keeps when it was made, `t`)
+  and said as done; **Skip It** on a day opened ahead skipped this week's; easing back owed after **Pick Up Where I Left
+  Off** or a new flag; a lift added while easing back saved to the routine at half its sets; This Week's planned sets
+  as a fraction and halved for the whole week on a one-day deload (counted day by day); the Freestyle card carrying the
+  routine's workouts over; the card and Workout preview not saying an eased lift's sets (`easesBack`, one rule); a past
+  week's title and this week's streak reading another count than the ring (`weekNowNeedIn`); today's skipped workout
+  still offered; a week with rest only on days with nothing planned left out of the averages; "Freestyle (Deload)"; an
+  area flagged again losing its note and first day; an ended break that could not be taken off (the **Ended** list).
+  Left for V (PENDING.md): a lift renamed on 2.81 to its new name reading lower case on a phone not yet updated
+  (REV44-3), and a first sign-in keeping only one side's breaks and injuries (REV44-5). Two tabs each adding a break
+  before hearing the other keep the later list, as every setting changed in two places keeps the later edit
+  (REV44-4): this entry said at first that both are kept, from a hand check whose second tab was not deaf, and that
+  was wrong.
 - **A known limit, written in PENDING.md (337, devices several builds apart):** a phone still on 2.81 or 2.82 keeps
   breaks, eased areas and asks when it saves (tests/migration.js) but reads none of them, so there a rest day set on
-  2.83 shows as missed. Two tabs each adding a break, one not having heard the other, keep both (checked by hand
-  before the build, not a suite).
+  2.83 shows as missed.
 
 ### r131 (2026-12-03, version 2.82; every name in title style, and the items left from 2.81's screen and the backlog; tracker rows NEW-279, NEW-274, NEW-273 and NEW-260)
 

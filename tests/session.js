@@ -3447,6 +3447,43 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.close();
   }
 
+  /* ---------- L-56: a field's text is the lifter's (REV44-1, the independent review of 2.82 and 2.83): the no-break space
+     L-55's rule puts between a number and its unit where text is drawn is never put into a field the app reads back. A
+     note typed in a workout, opened again and saved with nothing typed; the backup text to copy, pasted back in; a
+     lift's Notes and Cues with a word added: each saved as typed. Fails on 2.82 (a note saved with two no-break
+     spaces) ---------- */
+  if (run('L-56')) {
+    const ok56 = okAs('L-56');
+    const P = await lifter({ settings: { autoDone: false } });
+    const NOTE = 'Seat 4, 20 kg plates a side, rest 2 min';
+    const nbsp = t => [...(t || '')].filter(c => c === '\u00a0').length;
+    await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions[0].notes = 'Felt good, added 5 lb, 90 sec rests'; L.state.exercises.find(e => e.id === 'bench').note = 'Use the 20 kg bar'; }); });
+    await start(P);
+    const openNote = async () => { await P.tap('#view [data-act="bMenu"][data-b="0"]', 200); await P.tap('#modal [data-op="bNote"]', 250); };
+    await openNote(); await P.page.fill('#mNote', NOTE); await P.tap('#modal [data-act="noteSave"]', 250);
+    await openNote(); await P.tap('#modal [data-act="noteSave"]', 250);
+    const n2 = await P.ev(() => window.__ironlog.state.draft.ex[0].note);
+    ok56(n2 === NOTE, 'a note opened again and saved with nothing typed is the note as typed', { saved: JSON.stringify(n2), nbsp: nbsp(n2) });
+    await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft = null; }); L.ui.tab = 'settings'; L.render(); }); await wait(150);
+    const before = await P.ev(() => JSON.stringify(window.__ironlog.state.sessions.map(x => x.notes)));
+    await P.ev(() => window.__ironlog.ACT.showBackup({ dataset: {} })); await wait(250);
+    const text = await P.ev(() => document.getElementById('mText').value);
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100);
+    await P.ev(() => window.__ironlog.ACT.pasteImport({ dataset: {} })); await wait(200);
+    await P.page.fill('#mText', text); await P.tap('#modal [data-act="importText"]', 400);
+    if (await P.ev(() => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'confirm'; })) await P.tap('#modal [data-act="mOk"]', 400);
+    const after = await P.ev(() => JSON.stringify(window.__ironlog.state.sessions.map(x => x.notes)));
+    ok56(nbsp(text) === 0 && after === before, 'the backup text to copy is the log, and pasted back its notes are as typed', { nbsp: nbsp(text), same: after === before });
+    await P.ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(250);
+    await P.ev(() => { const d = document.querySelector('#modal details.more'); if (d) d.open = true; }); await wait(80);
+    await P.page.click('#modal textarea[data-ebind="note"]'); await P.page.keyboard.press('End'); await P.page.keyboard.type(' today'); await wait(80);
+    await P.tap('#modal [data-act="exSave"]', 300);
+    const en = await P.ev(() => window.__ironlog.state.exercises.find(e => e.id === 'bench').note);
+    ok56(en === 'Use the 20 kg bar today', "a lift's Notes and Cues with a word added is saved as typed", JSON.stringify(en));
+    ok56(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
+  }
+
   /* ---------- L-53: a new install starts with reps in reserve off and auto-mark on (V, 2026-12-03: "No wonder new users
      with less gym knowledge are overwhelmed if rir is being forced onto them"); a phone in use keeps its own. Where a
      lifter meets it, it can be switched either way, by its name as Settings says it (V, 19:15: "Your lack of

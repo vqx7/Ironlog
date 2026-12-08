@@ -134,7 +134,9 @@ import {
   setShort,
   undoLabel,
   weekSlots,
-  offeredDay
+  weekSkipped,
+  offeredDay,
+  easesBack
 } from './display';
 import {
   fieldValue,
@@ -696,6 +698,8 @@ function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: '
       .map(x => x.doneOn || '')
       .sort()
       .pop() || today();
+  // Today's own let go with Skip It: it has no slot, so it is said as skipped, not done.
+  if (!own.length) return `${(R.days[wd] || { name: '' }).name} skipped. Next up: ${name}, planned ${DAYS[o.di]}.`;
   const ownName = (own[0] || { day: { name: '' } }).day.name;
   return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o.di]}.`;
 }
@@ -775,7 +779,7 @@ export function viewToday(): TemplateResult {
   if (offer && offer.kind !== 'today') note = offerNote(R, wd, offer);
   else if (offer && offer.part === 2) note = secondNote(R, wd);
   else if (cs && chosen == null) {
-    if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} done today.`;
+    if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} ${cs.skipped ? 'skipped' : 'done'} today.`;
     else if (cs.restToday)
       note = html`<strong>Scheduled rest today</strong> (${dayLabel(R, cs.restIdx)} of your cycle). ${(R.days[cs.next] || { name: '' }).name} is ready any time.`;
   } else if (
@@ -786,16 +790,19 @@ export function viewToday(): TemplateResult {
     /* A weekly routine offers today's day again once it is done (the day is
        the weekday), so it says so, as a cycle's card does. */
     note = `${day.name || dayLabel(R, wd)} done today.`;
+  // Today's workout skipped with nothing after it this week: the card keeps it, said as skipped.
+  else if (weekly && chosen == null && !offer && weekSkipped(R).has(`${wd}:${part}`)) note = `${day.name} skipped.`;
   const playable = !day.rest && day.items.length > 0;
   const deload = deloadToday();
   // A break on today (Take a Break): its pill in the date line's place; a rest day's start is Train Anyway, not the big orange one.
   const pill = breakPill();
   const restNow = restDay(t);
-  const banner0 = cardBanner(R, wd, offer);
   /* Freestyle by default (V): for a lifter who never follows a plan,
      Today opens on a blank session (Settings > Rest timer and logging). The
      plan's day stays one tap away, and Change day shows it as before. */
   const free = state.settings.todayStart === 'free' && chosen == null;
+  // Freestyle follows no routine, so nothing of the routine's is carried over on its card.
+  const banner0 = cardBanner(R, wd, free ? null : offer);
   const welcome = welcomeCard();
   const above = welcome === nothing ? topLine() : welcome;
   // Stepped away from a workout with Save for later: its card takes the start card's place, so Today offers no second start.
@@ -823,7 +830,9 @@ export function viewToday(): TemplateResult {
 ${banner0}<button class=${'btn fullw big' + (restNow ? '' : ' primary')} data-act="startFree">${restNow ? 'Train Anyway' : 'Start Session'}</button>
 ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
   }
-  const sets = deload ? `${day.items.reduce((a, it) => a + lighterSets(it.sets), 0)} sets` : `${daySets(day)} sets`;
+  // The day as Start will begin it: a deload day's lifts, and any lift easing back after an injury, at their lighter sets.
+  const started = asStarted(day, deload);
+  const sets = `${daySets(started)} sets`;
   /* One way to start (V): Start, with two buttons under it so the card is not five buttons and a list deep. Change
      is another way to train today: short on time, limited equipment, Pick for me, a blank session, skipping the
      workout, cardio, another day of the plan. Take a Break is training less or not at all: a deload (a day of one is
@@ -835,7 +844,7 @@ ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, d
   }<h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${'Routine: ' + R.name}>${
     playable
-      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(day, deload))}`
+      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}`
       : day.rest
         ? 'Rest Day'
         : 'No exercises planned'
@@ -926,6 +935,16 @@ function liftTags(exId: string): Part {
    session, not history). Only a stall is worth a word in the title; a PR
    last time or a load due is good news (not "5 flagged" for five green PR
    tags). */
+/** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
+function asStarted(day: Day, deload: boolean): Day {
+  return {
+    ...day,
+    items: day.items.map(it =>
+      deload || easesBack(it.exId, { before: today() }) ? { ...it, sets: lighterSets(+it.sets) } : it
+    )
+  };
+}
+
 function previewCard(day: Day, deload: boolean): TemplateResult {
   const I = IDX();
   const flagged = day.items.filter(it => {
@@ -934,10 +953,11 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   }).length;
   const letters = ssLetters(day.items);
   let fresh = 0;
-  const rows = day.items.map((it, k) => {
+  const rows = asStarted(day, deload).items.map((it, k) => {
     const ex = EX(it.exId);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const sg = suggest(it.exId, it, { deload, before: today() });
+    const ease = easesBack(it.exId, { deload, before: today() });
+    const sg = suggest(it.exId, it, { deload, before: today(), ...(ease ? { light: true, ease: true } : {}) });
     // A lift back after a long break starts as a first session does, but it is not new: its line says the time away.
     const none = !sg.last && !sg.inj && !sg.target && !sg.away;
     if (none) fresh++;

@@ -1596,7 +1596,9 @@ function cleanBreaks(listed: unknown[]): Break[] {
         on: String(x.on),
         r: fixId(x.r),
         day: x.day,
-        ...(x.part === 2 ? { part: 2 as const } : {})
+        ...(x.part === 2 ? { part: 2 as const } : {}),
+        // When it was skipped: a whole positive number of milliseconds, else absent.
+        ...(typeof x.t === 'number' && Number.isInteger(x.t) && x.t > 0 ? { t: x.t } : {})
       });
   }
   return sortedBreaks(out).slice(-LIMITS.breaks);

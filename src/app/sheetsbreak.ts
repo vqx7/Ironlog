@@ -158,17 +158,32 @@ function injuryPart(m: BreakSheet): TemplateResult {
 function onList(): TemplateResult | typeof nothing {
   const t = today();
   const sp = spans().filter(s => s.to >= t);
+  // Those ended in the weeks the calendar reaches back, so one marked by mistake can still be taken off.
+  const back = addDays(weekStart(t), -WEEK_DAYS * CAL_BACK_WEEKS);
+  const ended = spans()
+    .filter(s => s.to < t && s.to >= back)
+    .reverse();
   const inj = state.injuries || [];
-  if (!sp.length && !inj.length) return nothing;
-  return html`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map(s => {
+  if (!sp.length && !inj.length && !ended.length) return nothing;
+  const row = (s: (typeof sp)[number], go: string, small: string): TemplateResult => {
     const K = breakKind(s.k);
-    const now = s.from <= t;
-    const day = now ? ` · day ${spanDays({ from: s.from, to: t })} of ${spanDays(s)}` : '';
-    return html`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${spanWords(s.from, s.to)}${day}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s.k} data-from=${s.from} data-to=${s.to} data-was=${s.was || nothing}>${now ? 'End' : 'Remove'}</button></li>`;
-  })}${inj.map(
-    x =>
-      html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
-  )}</ul>`;
+    return html`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s.k} data-from=${s.from} data-to=${s.to} data-was=${s.was || nothing}>${go}</button></li>`;
+  };
+  const onNow =
+    sp.length || inj.length
+      ? html`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map(s => {
+          const now = s.from <= t;
+          const day = now ? ` · day ${spanDays({ from: s.from, to: t })} of ${spanDays(s)}` : '';
+          return row(s, now ? 'End' : 'Remove', `${spanWords(s.from, s.to)}${day}`);
+        })}${inj.map(
+          x =>
+            html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
+        )}</ul>`
+      : nothing;
+  const done = ended.length
+    ? html`<p class="brk-lab">Ended</p><ul class="brk-rows">${ended.map(s => row(s, 'Remove', spanWords(s.from, s.to)))}</ul>`
+    : nothing;
+  return html`${onNow}${done}`;
 }
 
 /** Back from an injury: ease back in, or pick up where you left off (V, 2026-12-07). */

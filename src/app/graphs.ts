@@ -887,7 +887,7 @@ function volumeChart(I: Idx, sFirst: string | null, { blue, green, muted, yellow
   const wks = win.map(w => w.wk);
   if (win.length) {
     const baseName = (n: string | null | undefined): string =>
-      String(n || 'Session').replace(/ \((lighter|deload)\)$/, '');
+      String(n || 'Session').replace(/ \((lighter|deload)\)$/i, '');
     const types: string[] = [];
     const byT: Record<string, (number | null)[]> = {};
     for (const x of I.sessVol) {

@@ -53,8 +53,7 @@ import {
   suggestCore,
   trimPlan,
   typedLabel,
-  listLabel,
-  easing
+  listLabel
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { lastDup, effTarget, newRow, blockDone, madeLoad, setLoad } from './session';
@@ -62,7 +61,7 @@ import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
-import { fmtE, setShort, rirShow, wasE } from './display';
+import { easesBack, fmtE, setShort, rirShow, wasE } from './display';
 import { drawing } from './view';
 import {
   W,
@@ -614,14 +613,14 @@ export function newBlock(
   plan: DraftBlock['plan'],
   opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
 ): DraftBlock {
-  // Back from an injury with Ease Back In: the lift's first session since is a lighter one (half the sets, about 90%).
-  const ease = !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), (opts && opts.before) || today());
+  const ease = easesBack(exId, opts);
   const p = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
-  const sg = suggest(exId, p, ease ? { ...opts, light: true } : opts);
+  const sg = suggest(exId, p, ease ? { ...opts, light: true, ease: true } : opts);
   return {
     bid: uid(),
     exId,
-    ...(ease ? { light: true } : {}),
+    // Easing back: lighter, its full count kept, so a lift added this way goes into the routine at its own sets.
+    ...(ease ? { light: true, full: +plan.sets } : {}),
     plan: p,
     note: '',
     lastNote: lastNoteOf(exId, opts && opts.before),

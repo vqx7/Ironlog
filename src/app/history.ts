@@ -248,7 +248,7 @@ function sessionRow(
 ): TemplateResult {
   const open = ui.histOpen === s.id;
   // A deload's name ends " (deload)", so beside its tag it would read "(deload) deload": the tag says it once.
-  const name = s.deload ? String(s.dayName || 'Session').replace(/ \(deload\)$/, '') : s.dayName || 'Session';
+  const name = s.deload ? String(s.dayName || 'Session').replace(/ \(deload\)$/i, '') : s.dayName || 'Session';
   const tm = (perDay[s.date] || 0) > 1 && sessTm(s) ? `, ${sessTm(s)}` : '';
   const filtered = ui.histEx && !open ? s.ex.find(x => x.exId === ui.histEx) : undefined;
   const fex = filtered ? EX(filtered.exId) : null;

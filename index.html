@@ -1458,7 +1458,7 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .brk-pk{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-radius:var(--r-md);border:0;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .brk-pk b{display:block;font-size:16.5px;font-weight:750}.brk-pk span.s{font-size:13.5px;color:var(--muted)}
 @media (max-width:389px){.btn.sm.dd{gap:4px;padding:0 9px}}
-@media (max-width:374px){.dd .bi{display:none}.brk-fig{width:150px;height:212px}}
+@media (max-width:374px){.dd .bi{display:none}.btn.sm.dd{gap:3px;padding:0 8px}.brk-fig{width:150px;height:212px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* The minutes a past workout took, beside its date (r67, NEW-39). */
 .lh-row input.minf{width:auto;flex:0 1 104px;min-height:44px;padding:4px 10px;font-size:16px}
@@ -2589,6 +2589,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function withSkip(list, s3) {
     const same = (b2) => b2.k === "skip" && b2.on === s3.on && b2.r === s3.r && b2.day === s3.day && (b2.part || 1) === (s3.part || 1);
     return sortedBreaks([...list.filter((b2) => !same(b2)), s3]);
+  }
+  function withGaps(list, s3) {
+    const own3 = spansOfList(list);
+    const out = [...list];
+    let from = null;
+    for (let d3 = s3.from; d3 <= addDays(s3.to, 1); d3 = addDays(d3, 1)) {
+      const free = d3 <= s3.to && !own3.some((x2) => x2.from <= d3 && x2.to >= d3);
+      if (free && from === null) from = d3;
+      if (!free && from !== null) {
+        out.push({ k: s3.k, from, to: addDays(d3, -1) });
+        from = null;
+      }
+    }
+    return sortedBreaks(out);
   }
   function sortedBreaks(list) {
     const at2 = (b2) => b2.k === "skip" ? b2.on : b2.from;
@@ -5549,7 +5563,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           on: String(x2.on),
           r: fixId(x2.r),
           day: x2.day,
-          ...x2.part === 2 ? { part: 2 } : {}
+          ...x2.part === 2 ? { part: 2 } : {},
+          // When it was skipped: a whole positive number of milliseconds, else absent.
+          ...typeof x2.t === "number" && Number.isInteger(x2.t) && x2.t > 0 ? { t: x2.t } : {}
         });
     }
     return sortedBreaks(out).slice(-LIMITS.breaks);
@@ -8256,7 +8272,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         swap.push({ from: b2.swappedFrom, to: b2.exId, plan });
       } else {
         const { ss: _s, ...p3 } = b2.plan;
-        const sets = d3.deload || d3.light ? b2.full ?? planForIn(M3, b2.exId, R2, d3.dayId, false, d3.date, d3.part === 2 ? 2 : 1).sets : p3.sets;
+        const sets = d3.deload || d3.light || b2.light ? b2.full ?? planForIn(M3, b2.exId, R2, d3.dayId, false, d3.date, d3.part === 2 ? 2 : 1).sets : p3.sets;
         add.push({ exId: b2.exId, plan: { ...p3, sets: Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets) } });
       }
     }
@@ -9171,6 +9187,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var FIXED_RANGE = 3;
   var BUILD_PAST = { min: 2, share: 0.25 };
   var KIN = { days: 120, compound: 0.8, isolation: 0.9 };
+  var lightWord = (o3) => o3.deload ? "Deload" : o3.ease ? "Ease Back In" : "Lighter Day";
   function daysOffIn(M3, exId, opts) {
     const T2 = opts && opts.before && isDate(opts.before) ? opts.before : M3.today();
     const xs = (IDXIn(M3).byEx[exId] || []).filter((x2) => x2.date <= T2);
@@ -9223,11 +9240,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         ...base,
         w: lw,
         lastR: Array(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-        text: `${base.away ? `Back after ${awayWords(base.away)}` : "First time"}, ${opts.deload ? "Deload" : "Lighter Day"}. About ${loadLabelIn(M3, ex, lw)} ${UIn(M3)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, "-")} with ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, from your ${EXIn(M3, base.kin).name}. Half the usual sets, nothing to beat.`
+        text: `${base.away ? `Back after ${awayWords(base.away)}` : "First time"}, ${lightWord(opts)}. About ${loadLabelIn(M3, ex, lw)} ${UIn(M3)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, "-")} with ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, from your ${EXIn(M3, base.kin).name}. Half the usual sets, nothing to beat.`
       };
     }
     if (!base.last || base.w == null) return base;
-    const word2 = opts.deload ? "Deload" : opts.light ? "Lighter Day" : `Back after ${Math.round(off2 / WEEK_DAYS)} weeks`;
+    const word2 = opts.deload || opts.light ? lightWord(opts) : `Back after ${Math.round(off2 / WEEK_DAYS)} weeks`;
     const step = incOfIn(M3, ex, plan);
     const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
     const bl = bwRefLoadIn(M3, ex);
@@ -9912,7 +9929,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         prev: L0.prev,
         prevOff: L0.prevOff,
         w: at2,
-        text: `${lastS} ${opts.deload ? "Deload" : "Lighter Day"}: same load, hold about two thirds as long, and stop well before shaking.`,
+        text: `${lastS} ${lightWord(opts)}: same load, hold about two thirds as long, and stop well before shaking.`,
         lastR,
         basis,
         last: lastS,
@@ -10136,7 +10153,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const mine = [
       ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
       ...skipsIn(M3.s.settings.breaks, R2.id, "", T2).map((k2) => ({
-        s: { date: k2.on, t: Number.MAX_SAFE_INTEGER, id: k2.day },
+        s: { date: k2.on, t: k2.t ?? Number.MAX_SAFE_INTEGER, id: k2.day },
         i: R2.days.findIndex((d3) => d3.id === k2.day),
         skip: true
       }))
@@ -10150,18 +10167,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         done: /* @__PURE__ */ new Set(),
         restToday: false,
         restIdx: -1,
-        skipped: false
+        skipped: false,
+        skips: /* @__PURE__ */ new Set()
       };
     const next2 = nextTrainIdx(R2, L2.i);
     const done = /* @__PURE__ */ new Set();
+    const skips = /* @__PURE__ */ new Set();
     if (next2 > L2.i) {
       done.add(L2.i);
+      if (L2.skip) skips.add(L2.i);
       let prev = L2.i;
       for (let k2 = mine.length - 2; k2 >= 0; k2--) {
         const m3 = mine[k2];
         if (!m3) break;
         if (m3.i < prev) {
           done.add(m3.i);
+          if (m3.skip) skips.add(m3.i);
           prev = m3.i;
         } else break;
       }
@@ -10181,7 +10202,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       done,
       restToday,
       restIdx: restToday ? (L2.i + since) % n3 : -1,
-      skipped: !!L2.skip
+      skipped: !!L2.skip,
+      skips
     };
   }
   function sessionMuscleSetsIn(M3, day) {
@@ -10883,6 +10905,37 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const base = Math.max(1, rec2 && rec2[ws] || plannedPerWeek(R2));
     return Math.max(0, base - weekOffIn(M3, R2, ws, base));
   }
+  function weekPlanSetsIn(M3, R2, ws, full, planDays) {
+    if (R2.schedule === "weekly") {
+      const end = addDays(ws, SUNDAY);
+      const skipped = new Set(
+        skipsIn(M3.s.settings.breaks, R2.id, ws, end).map((k2) => `${R2.days.findIndex((d3) => d3.id === k2.day)}:${k2.part || 1}`)
+      );
+      let n3 = 0;
+      for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+        const d3 = R2.days[i5];
+        const date = addDays(ws, i5);
+        if (!d3 || d3.rest || restDayIn(M3, date)) continue;
+        const light = deloadDayIn(M3, date);
+        for (const part of dayParts(d3))
+          if (!skipped.has(`${i5}:${part}`))
+            for (const it of dayWorkout(d3, part).items)
+              n3 += planCreditIn(M3, it) * (light ? lighterSets(+it.sets) : +it.sets);
+      }
+      return Math.round(n3);
+    }
+    let allDeload = true;
+    for (let i5 = 0; i5 < WEEK_DAYS && allDeload; i5++) allDeload = deloadDayIn(M3, addDays(ws, i5));
+    const all = planSetsPerWeekIn(M3, R2, allDeload);
+    return full > 0 ? Math.round(all * planDays / full) : all;
+  }
+  function weekNowNeedIn(M3) {
+    const cur2 = weekStart(M3.today());
+    if (freeModeIn(M3)) return isRestWeekIn(M3, cur2) ? 0 : 1;
+    const R2 = activeRoutineIn(M3);
+    const full = Math.max(1, plannedPerWeek(R2));
+    return Math.max(0, full - weekOffIn(M3, R2, cur2, full));
+  }
   function weekOffIn(M3, R2, ws, base) {
     const end = addDays(ws, SUNDAY);
     const skips = skipsIn(M3.s.settings.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on));
@@ -10897,7 +10950,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return Math.round(base * restDaysOfWeekIn(M3, ws) / WEEK_DAYS) + skips.length;
   }
   function breakWeekIn(M3, ws) {
-    return restDaysOfWeekIn(M3, ws) > 0 || skipsInWeekIn(M3, ws) > 0;
+    if (!restDaysOfWeekIn(M3, ws) && !skipsInWeekIn(M3, ws)) return false;
+    if (freeModeIn(M3)) return true;
+    const R2 = weekRoutineIn(M3, ws);
+    const full = Math.max(1, plannedPerWeek(R2));
+    return weekOffIn(M3, R2, ws, full) > 0;
   }
   function skipsInWeekIn(M3, ws) {
     const end = addDays(ws, SUNDAY);
@@ -10914,7 +10971,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const need = freeModeIn(M3) ? 1 : Math.max(1, plannedPerWeek(R2));
     const cur2 = weekStart(M3.today());
     const thisWeek = weekSessionsIn(M3, cur2);
-    const needNow = weekNeedIn(M3, cur2);
+    const needNow = weekNowNeedIn(M3);
     const done = needNow > 0 && thisWeek >= needNow;
     if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
     const first = weekStart(sortedSessionsIn(M3)[0].date);
@@ -11016,8 +11073,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const full = plannedPerWeek(R2);
     const planDays = Math.max(0, full - weekOffIn(M3, R2, cur2, full));
     const got = IDXIn(M3).weekHard[cur2] || 0;
-    const tgt0 = planSetsPerWeekIn(M3, R2, deloadTodayIn(M3));
-    const tgt = full > 0 ? tgt0 * planDays / full : tgt0;
+    const tgt = weekPlanSetsIn(M3, R2, cur2, full, planDays);
     const rest = isRestWeekIn(M3, cur2);
     return {
       R: R2,
@@ -17953,6 +18009,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
+  function easesBack(exId, opts) {
+    return !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), opts && opts.before || today());
+  }
   function weekSlots(R2) {
     if (R2.schedule !== "weekly") return [];
     const cur2 = weekStart(today());
@@ -17991,7 +18050,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (behind) return { di: behind.di, part: behind.part, kind: "behind" };
     const mine = todo.find((x2) => x2.di === wd);
     if (mine) return { di: wd, part: mine.part, kind: "today" };
-    if (!slots.some((x2) => x2.di === wd)) return null;
+    const skippedToday = [...weekSkipped(R2)].some((k2) => k2.startsWith(`${wd}:`));
+    if (!slots.some((x2) => x2.di === wd) && !skippedToday) return null;
     const next2 = todo.find((x2) => x2.di > wd);
     return next2 ? { di: next2.di, part: next2.part, kind: "ahead" } : null;
   }
@@ -18301,7 +18361,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var NUMBER_UNIT = /(\d) (lb|kg|km|mi|cm|min|sec)\b/g;
   function keepUnits(root2) {
-    const walk = document.createTreeWalker(root2, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(root2, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n3) => n3.parentElement && n3.parentElement.closest("textarea, [contenteditable]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
     let run2 = [];
     const join = () => {
       const all = run2.map((t4) => t4.data).join("");
@@ -20188,7 +20250,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const win = weekWindow(sFirst, "vol", CHART_WEEKS);
     const wks = win.map((w2) => w2.wk);
     if (win.length) {
-      const baseName = (n3) => String(n3 || "Session").replace(/ \((lighter|deload)\)$/, "");
+      const baseName = (n3) => String(n3 || "Session").replace(/ \((lighter|deload)\)$/i, "");
       const types = [];
       const byT = {};
       for (const x2 of I2.sessVol) {
@@ -20628,7 +20690,7 @@ ${more}`;
   }
   function sessionRow(s3, perDay, nSets, vol, wd, wTag, prs) {
     const open = ui.histOpen === s3.id;
-    const name = s3.deload ? String(s3.dayName || "Session").replace(/ \(deload\)$/, "") : s3.dayName || "Session";
+    const name = s3.deload ? String(s3.dayName || "Session").replace(/ \(deload\)$/i, "") : s3.dayName || "Session";
     const tm = (perDay[s3.date] || 0) > 1 && sessTm(s3) ? `, ${sessTm(s3)}` : "";
     const filtered = ui.histEx && !open ? s3.ex.find((x2) => x2.exId === ui.histEx) : void 0;
     const fex = filtered ? EX(filtered.exId) : null;
@@ -22088,13 +22150,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return best;
   }
   function newBlock(exId, plan, opts) {
-    const ease = !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), opts && opts.before || today());
+    const ease = easesBack(exId, opts);
     const p3 = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
-    const sg = suggest(exId, p3, ease ? { ...opts, light: true } : opts);
+    const sg = suggest(exId, p3, ease ? { ...opts, light: true, ease: true } : opts);
     return {
       bid: uid(),
       exId,
-      ...ease ? { light: true } : {},
+      // Easing back: lighter, its full count kept, so a lift added this way goes into the routine at its own sets.
+      ...ease ? { light: true, full: +plan.sets } : {},
       plan: p3,
       note: "",
       lastNote: lastNoteOf(exId, opts && opts.before),
@@ -25775,7 +25838,7 @@ ${extraKpis()}</div>`;
     const cs = cycleState(R2);
     return b`<div class="cyc" role="list" aria-label="Your cycle">${R2.days.map((d3, i5) => {
       const st = d3.rest ? "rest" : i5 === cs.next ? "next" : cs.done.has(i5) ? "done" : "";
-      const what = st === "next" ? ", next up" : st === "done" ? ", done this round" : d3.rest ? ", rest" : "";
+      const what = st === "next" ? ", next up" : st === "done" ? cs.skips.has(i5) ? ", skipped this round" : ", done this round" : d3.rest ? ", rest" : "";
       return b`<span role="listitem" class=${`c ${st}`} data-tip=${`${dayLabel(R2, i5)}: ${d3.name}${what}`}><b>${i5 + 1}</b>${d3.rest ? "Rest" : d3.name}</span>`;
     })}</div>`;
   }
@@ -25885,7 +25948,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this calenda
       const planned = ahead ? Object.entries(planAhead(addDays(ws, WEEK_DAYS - 1))).filter(
         ([d3, p3]) => d3 >= ws && !p3.day.rest && p3.day.items.length
       ).length : 0;
-      const sub = ahead ? planWords(planned) : isRestWeek(ws) ? `Rest week${n3 ? `, ${n3} session${n3 === 1 ? "" : "s"}` : ""}` : freeMode() || rec2 == null ? `${n3} session${n3 === 1 ? "" : "s"}` : `${n3} of ${rec2} sessions`;
+      const sub = ahead ? planWords(planned) : isRestWeek(ws) ? `Rest week${n3 ? `, ${n3} session${n3 === 1 ? "" : "s"}` : ""}` : freeMode() || rec2 == null ? `${n3} session${n3 === 1 ? "" : "s"}` : `${n3} of ${weekNeed(ws)} sessions`;
       return section({ sk: "today:week", key: "week", title: weekWords(ws), sub, body });
     }
     const done = `${w2.doneDays} session${w2.doneDays === 1 ? "" : "s"}`;
@@ -27083,6 +27146,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     if (o3.kind === "behind")
       return b`${name}, planned ${DAYS[o3.di]}, is still to do this week.${ownTodo ? b` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? "2" : A}>Do Today's ${ownTodo.day.name} Instead</button>` : A}`;
     const last = own3.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
+    if (!own3.length) return `${(R2.days[wd] || { name: "" }).name} skipped. Next up: ${name}, planned ${DAYS[o3.di]}.`;
     const ownName = (own3[0] || { day: { name: "" } }).day.name;
     return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
   }
@@ -27117,17 +27181,18 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     if (offer && offer.kind !== "today") note = offerNote(R2, wd, offer);
     else if (offer && offer.part === 2) note = secondNote(R2, wd);
     else if (cs && chosen == null) {
-      if (cs.lastDate === t4) note = `${dayLabel(R2, cs.last)} done today.`;
+      if (cs.lastDate === t4) note = `${dayLabel(R2, cs.last)} ${cs.skipped ? "skipped" : "done"} today.`;
       else if (cs.restToday)
         note = b`<strong>Scheduled rest today</strong> (${dayLabel(R2, cs.restIdx)} of your cycle). ${(R2.days[cs.next] || { name: "" }).name} is ready any time.`;
     } else if (weekly && chosen == null && state.sessions.some((x2) => x2.date === t4 && x2.routineId === R2.id && sessDayIdx(R2, x2) === wd && partOf(x2) === part))
       note = `${day.name || dayLabel(R2, wd)} done today.`;
+    else if (weekly && chosen == null && !offer && weekSkipped(R2).has(`${wd}:${part}`)) note = `${day.name} skipped.`;
     const playable = !day.rest && day.items.length > 0;
     const deload = deloadToday();
     const pill = breakPill();
     const restNow = restDay(t4);
-    const banner0 = cardBanner(R2, wd, offer);
     const free = state.settings.todayStart === "free" && chosen == null;
+    const banner0 = cardBanner(R2, wd, free ? null : offer);
     const welcome = welcomeCard();
     const above = welcome === A ? topLine() : welcome;
     const open = state.draft && awayFrom() ? state.draft : null;
@@ -27147,9 +27212,10 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
 ${banner0}<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-act="startFree">${restNow ? "Train Anyway" : "Start Session"}</button>
 ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
     }
-    const sets = deload ? `${day.items.reduce((a2, it) => a2 + lighterSets(it.sets), 0)} sets` : `${daySets(day)} sets`;
+    const started = asStarted(day, deload);
+    const sets = `${daySets(started)} sets`;
     return b`${above}<section class=${"hero" + (restNow ? " resting" : "")} data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t">${pill || b`<p class="eyebrow">${todayEye()} · ${eyebrow}</p>`}<h2>${day.name}</h2>
-<p class="muted small u-m0" data-tip=${"Routine: " + R2.name}>${playable ? b`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(day, deload))}` : day.rest ? "Rest Day" : "No exercises planned"}</p></div>${heroRing(weekStats())}</div>
+<p class="muted small u-m0" data-tip=${"Routine: " + R2.name}>${playable ? b`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}` : day.rest ? "Rest Day" : "No exercises planned"}</p></div>${heroRing(weekStats())}</div>
 ${banner0 !== A ? banner0 : note !== A ? b`<p class="hero-note small">${note}</p>` : A}${playable ? b`<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-act="startSession" data-day=${di} data-part=${part === 2 ? "2" : A}>${restNow ? "Train Anyway" : deload ? "Start Deload Session" : "Start Session"}</button>` : b`<p class="small u-m10-0-0">${day.rest ? "Rest day." : "Nothing planned for this day."}</p>`}${cardRow(di, false, part, true)}
 ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
   }
@@ -27206,6 +27272,14 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
     if (st.capped) t4.push(b`<span class="tag blue">At Max Load</span>`);
     return t4.length ? b`<span class="chips">${t4}</span>` : A;
   }
+  function asStarted(day, deload) {
+    return {
+      ...day,
+      items: day.items.map(
+        (it) => deload || easesBack(it.exId, { before: today() }) ? { ...it, sets: lighterSets(+it.sets) } : it
+      )
+    };
+  }
   function previewCard(day, deload) {
     const I2 = IDX();
     const flagged = day.items.filter((it) => {
@@ -27214,9 +27288,10 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
     }).length;
     const letters = ssLetters(day.items);
     let fresh3 = 0;
-    const rows2 = day.items.map((it, k2) => {
+    const rows2 = asStarted(day, deload).items.map((it, k2) => {
       const ex = EX(it.exId);
-      const sg = suggest(it.exId, it, { deload, before: today() });
+      const ease = easesBack(it.exId, { deload, before: today() });
+      const sg = suggest(it.exId, it, { deload, before: today(), ...ease ? { light: true, ease: true } : {} });
       const none = !sg.last && !sg.inj && !sg.target && !sg.away;
       if (none) fresh3++;
       const text = String(sg.text || "");
@@ -27766,16 +27841,23 @@ ${onList()}</div>`;
   function onList() {
     const t4 = today();
     const sp = spans().filter((s3) => s3.to >= t4);
+    const back2 = addDays(weekStart(t4), -WEEK_DAYS * CAL_BACK_WEEKS);
+    const ended = spans().filter((s3) => s3.to < t4 && s3.to >= back2).reverse();
     const inj = state.injuries || [];
-    if (!sp.length && !inj.length) return A;
-    return b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
+    if (!sp.length && !inj.length && !ended.length) return A;
+    const row = (s3, go, small) => {
       const K2 = breakKind(s3.k);
+      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${go}</button></li>`;
+    };
+    const onNow = sp.length || inj.length ? b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
       const now3 = s3.from <= t4;
       const day = now3 ? ` · day ${spanDays({ from: s3.from, to: t4 })} of ${spanDays(s3)}` : "";
-      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${spanWords(s3.from, s3.to)}${day}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${now3 ? "End" : "Remove"}</button></li>`;
+      return row(s3, now3 ? "End" : "Remove", `${spanWords(s3.from, s3.to)}${day}`);
     })}${inj.map(
       (x2) => b`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x2.m)}</b><small>${[x2.date ? `Since ${fmtDate(x2.date)}` : "Flagged", x2.note].filter(Boolean).join(" · ")}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>Cleared</button></li>`
-    )}</ul>`;
+    )}</ul>` : A;
+    const done = ended.length ? b`<p class="brk-lab">Ended</p><ul class="brk-rows">${ended.map((s3) => row(s3, "Remove", spanWords(s3.from, s3.to)))}</ul>` : A;
+    return b`${onNow}${done}`;
   }
   function injBackSheet(m3) {
     const x2 = (state.injuries || []).find((i5) => i5.id === m3.id);
@@ -27804,6 +27886,15 @@ ${onList()}</div>`;
       len: 0,
       note: ""
     });
+  }
+  function withoutEase(list, m3) {
+    const out = (list || []).filter((q) => q.m !== m3);
+    return out.length ? out : void 0;
+  }
+  function aheadOn(di) {
+    const at2 = ui.todayAt;
+    const end = addDays(weekStart(today()), WEEK_DAYS - 1);
+    return at2 && at2.di === di && typeof at2.d === "string" && at2.d > end ? at2.d : null;
   }
   function startFor(k2, from) {
     const t4 = today();
@@ -27888,8 +27979,18 @@ ${onList()}</div>`;
         const note = (f3 instanceof HTMLInputElement ? f3.value : m3.note).slice(0, LIMITS.note).trim();
         act(
           () => {
+            const was = (state.injuries || []).find((x2) => x2.m === area);
             state.injuries = (state.injuries || []).filter((x2) => x2.m !== area);
-            state.injuries.push({ id: uid(), m: area, note, date: today(), ...ask2 ? { ask: ask2 } : {} });
+            state.injuries.push({
+              id: was ? was.id : uid(),
+              m: area,
+              note: note || (was ? was.note : ""),
+              date: was && was.date ? was.date : today(),
+              ...ask2 ? { ask: ask2 } : {}
+            });
+            const e5 = withoutEase(state.settings.ease, area);
+            if (e5) state.settings.ease = e5;
+            else delete state.settings.ease;
           },
           { undo: true }
         );
@@ -27915,6 +28016,7 @@ ${onList()}</div>`;
       if (k2 !== "deload" && k2 !== "rest" || !from || !to) return;
       const tdy = today();
       const begun = from < tdy;
+      const ended = to < tdy;
       act(
         () => {
           let list = state.settings.breaks || [];
@@ -27923,8 +28025,8 @@ ${onList()}</div>`;
             if (r4.length) state.settings.restWeeks = r4;
             else delete state.settings.restWeeks;
           } else if (was === "dw") state.deloadWeek = null;
-          else list = withoutDays(list, from <= tdy ? tdy : from, to);
-          if (was && begun) list = withSpan(list, { k: k2, from, to: addDays(tdy, -1) });
+          else list = withoutDays(list, ended || from > tdy ? from : tdy, to);
+          if (was && begun && !ended) list = withGaps(list, { k: k2, from, to: addDays(tdy, -1) });
           if (list.length) state.settings.breaks = list;
           else delete state.settings.breaks;
         },
@@ -27932,7 +28034,7 @@ ${onList()}</div>`;
       );
       if (sheet()) renderModal();
       rerenderKeepScroll();
-      toast(`${k2 === "rest" ? "Rest" : "Deload"} ${from <= tdy ? "ended" : "removed"}`, true);
+      toast(`${k2 === "rest" ? "Rest" : "Deload"} ${from <= tdy && !ended ? "ended" : "removed"}`, true);
     },
     // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
     injClear(t4) {
@@ -27949,10 +28051,10 @@ ${onList()}</div>`;
       act(
         () => {
           state.injuries = (state.injuries || []).filter((i5) => i5.id !== id);
-          if (ease) {
-            const e5 = (state.settings.ease || []).filter((q) => q.m !== x2.m);
-            state.settings.ease = [...e5, { m: x2.m, on: today() }];
-          }
+          const e5 = withoutEase(state.settings.ease, x2.m);
+          const next2 = ease ? [...e5 || [], { m: x2.m, on: today() }] : e5;
+          if (next2) state.settings.ease = next2;
+          else delete state.settings.ease;
         },
         { undo: true }
       );
@@ -27968,7 +28070,8 @@ ${onList()}</div>`;
       if (!d0) return;
       const part = R2.schedule === "weekly" && t4.dataset.part === "2" ? 2 : 1;
       const name = (R2.schedule === "weekly" ? dayWorkout(d0, part) : d0).name;
-      const on = R2.schedule === "weekly" ? addDays(weekStart(today()), di) : today();
+      const ahead = R2.schedule === "weekly" ? aheadOn(di) : null;
+      const on = R2.schedule === "weekly" ? ahead || addDays(weekStart(today()), di) : today();
       if (ui.modal) closeModal();
       act(
         () => {
@@ -27977,15 +28080,17 @@ ${onList()}</div>`;
             on,
             r: R2.id,
             day: d0.id,
-            ...part === 2 ? { part: 2 } : {}
+            ...part === 2 ? { part: 2 } : {},
+            t: Date.now()
           });
         },
         { undo: true }
       );
       ui.todayDay = null;
+      ui.todayAt = null;
       render();
       const next2 = R2.schedule === "weekly" ? "" : ` Next: ${(R2.days[cycleState(R2).next] || { name: "" }).name}.`;
-      toast(`${name} skipped.${next2}`, true);
+      toast(`${name}${ahead ? ` on ${fmtDate(ahead)}` : ""} skipped.${next2}`, true);
     },
     // The deload ask put off until the next break (deloadDueIn): one tap, no message.
     deloadAskNo() {
@@ -32248,7 +32353,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const dl = deloadToday();
     ui.tab = "today";
     begin(
-      { ...freeDraft(dl ? "Freestyle (Deload)" : "Freestyle"), deload: dl, notes: dl ? deloadNote(rirScale()) : "" },
+      { ...freeDraft(dl ? "Freestyle (deload)" : "Freestyle"), deload: dl, notes: dl ? deloadNote(rirScale()) : "" },
       true
     );
     openModal({ kind: "picker", mode: "addBlock", title: "Add Exercise to Session", q: "", m: "" });
@@ -36632,6 +36737,7 @@ Or skip the sets left.${repeats}`,
       spanDays,
       withoutDays,
       withSpan,
+      withGaps,
       withSkip,
       sortedBreaks,
       skipsIn,

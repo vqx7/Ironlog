@@ -171,17 +171,19 @@ export function cycleStateIn(
   restToday: boolean;
   restIdx: number;
   skipped: boolean;
+  skips: Set<number>;
 } {
   const n = R.days.length;
   const T = asOf || M.today();
-  /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, after any session that day, so
-     the next one is ready the same day. */
+  /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, at the moment it was skipped among
+     the day's sessions (one an older build made, with no time, after them), so the next one is ready the same day and a
+     workout done after the skip moves the cycle on from there. */
   const mine: { s: { date: string; t?: number | null | undefined; id: string }; i: number; skip?: true }[] = [
     ...M.s.sessions
       .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
       .map(x => ({ s: x, i: sessDayIdx(R, x) })),
     ...skipsIn(M.s.settings.breaks, R.id, '', T).map(k => ({
-      s: { date: k.on, t: Number.MAX_SAFE_INTEGER, id: k.day },
+      s: { date: k.on, t: k.t ?? Number.MAX_SAFE_INTEGER, id: k.day },
       i: R.days.findIndex(d => d.id === k.day),
       skip: true as const
     }))
@@ -197,18 +199,23 @@ export function cycleStateIn(
       done: new Set(),
       restToday: false,
       restIdx: -1,
-      skipped: false
+      skipped: false,
+      skips: new Set()
     };
   const next = nextTrainIdx(R, L.i);
   const done = new Set<number>();
+  // The days of this round let go with Skip It rather than done, said as skipped.
+  const skips = new Set<number>();
   if (next > L.i) {
     done.add(L.i);
+    if (L.skip) skips.add(L.i);
     let prev = L.i;
     for (let k = mine.length - 2; k >= 0; k--) {
       const m = mine[k];
       if (!m) break;
       if (m.i < prev) {
         done.add(m.i);
+        if (m.skip) skips.add(m.i);
         prev = m.i;
       } else break;
     }
@@ -228,7 +235,8 @@ export function cycleStateIn(
     done,
     restToday,
     restIdx: restToday ? (L.i + since) % n : -1,
-    skipped: !!L.skip
+    skipped: !!L.skip,
+    skips
   };
 }
 

@@ -5,8 +5,8 @@
 import { addDays, today, uid, weekStart, WEEK_DAYS } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
-import { withSkip, withSpan, withoutDays, spanDays } from './breaks';
-import type { Break } from './types';
+import { withGaps, withSkip, withSpan, withoutDays, spanDays } from './breaks';
+import type { Break, Ease } from './types';
 import { activeRoutine, cycleState } from './live';
 import { state, ui } from './store';
 import { act } from './act';
@@ -41,6 +41,19 @@ function openBreak(k: BreakSheet['k'] = 'deload'): void {
     len: 0,
     note: ''
   });
+}
+
+/** The eased areas with area `m` taken out, absent when none is left. */
+function withoutEase(list: readonly Ease[] | undefined, m: string): Ease[] | undefined {
+  const out = (list || []).filter(q => q.m !== m);
+  return out.length ? out : undefined;
+}
+
+/** The date of a weekday the card shows past this week (opened from the calendar), else null. */
+function aheadOn(di: number): string | null {
+  const at = ui.todayAt;
+  const end = addDays(weekStart(today()), WEEK_DAYS - 1);
+  return at && at.di === di && typeof at.d === 'string' && at.d > end ? at.d : null;
 }
 
 /** Where a span's start goes when the kind changes: a rest after today's session waits for tomorrow. */
@@ -133,8 +146,21 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const note = (f instanceof HTMLInputElement ? f.value : m.note).slice(0, LIMITS.note).trim();
       act(
         () => {
+          // An area flagged again keeps the day it began and its note, unless a new one is typed; its ask is the new one.
+          const was = (state.injuries || []).find(x => x.m === area);
           state.injuries = (state.injuries || []).filter(x => x.m !== area);
-          state.injuries.push({ id: uid(), m: area, note, date: today(), ...(ask ? { ask } : {}) });
+          state.injuries.push({
+            id: was ? was.id : uid(),
+            m: area,
+            note: note || (was ? was.note : ''),
+            date: was && was.date ? was.date : today(),
+            ...(ask ? { ask } : {})
+          });
+          // Hurt again before its lifts were eased back in: no lighter first session is owed from the last clearing.
+          const e = withoutEase(state.settings.ease, area);
+          // Absent when none is left: a new optional field stays absent when unset.
+          if (e) state.settings.ease = e;
+          else delete state.settings.ease;
         },
         { undo: true }
       );
@@ -163,6 +189,8 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if ((k !== 'deload' && k !== 'rest') || !from || !to) return;
     const tdy = today();
     const begun = from < tdy;
+    // One that has ended is taken off whole (Remove on the Ended list); one under way keeps its days before today.
+    const ended = to < tdy;
     act(
       () => {
         let list: Break[] = state.settings.breaks || [];
@@ -171,8 +199,9 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           if (r.length) state.settings.restWeeks = r;
           else delete state.settings.restWeeks;
         } else if (was === 'dw') state.deloadWeek = null;
-        else list = withoutDays(list, from <= tdy ? tdy : from, to);
-        if (was && begun) list = withSpan(list, { k, from, to: addDays(tdy, -1) });
+        else list = withoutDays(list, ended || from > tdy ? from : tdy, to);
+        // An older build's mark ended: its days before today stay, but for those the lifter set a break of their own on.
+        if (was && begun && !ended) list = withGaps(list, { k, from, to: addDays(tdy, -1) });
         if (list.length) state.settings.breaks = list;
         else delete state.settings.breaks;
       },
@@ -180,7 +209,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     if (sheet()) renderModal();
     rerenderKeepScroll();
-    toast(`${k === 'rest' ? 'Rest' : 'Deload'} ${from <= tdy ? 'ended' : 'removed'}`, true);
+    toast(`${k === 'rest' ? 'Rest' : 'Deload'} ${from <= tdy && !ended ? 'ended' : 'removed'}`, true);
   },
   // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
   injClear(t) {
@@ -197,10 +226,11 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     act(
       () => {
         state.injuries = (state.injuries || []).filter(i => i.id !== id);
-        if (ease) {
-          const e = (state.settings.ease || []).filter(q => q.m !== x.m);
-          state.settings.ease = [...e, { m: x.m, on: today() }];
-        }
+        // Pick Up Where I Left Off means the targets as before: no easing back owed from an earlier clearing either.
+        const e = withoutEase(state.settings.ease, x.m);
+        const next = ease ? [...(e || []), { m: x.m, on: today() }] : e;
+        if (next) state.settings.ease = next;
+        else delete state.settings.ease;
       },
       { undo: true }
     );
@@ -216,7 +246,9 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!d0) return;
     const part = R.schedule === 'weekly' && t.dataset.part === '2' ? 2 : 1;
     const name = (R.schedule === 'weekly' ? dayWorkout(d0, part) : d0).name;
-    const on = R.schedule === 'weekly' ? addDays(weekStart(today()), di) : today();
+    // The card's day: a date past this week when one was opened from the calendar, else this week's.
+    const ahead = R.schedule === 'weekly' ? aheadOn(di) : null;
+    const on = R.schedule === 'weekly' ? ahead || addDays(weekStart(today()), di) : today();
     if (ui.modal) closeModal();
     act(
       () => {
@@ -225,15 +257,17 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           on,
           r: R.id,
           day: d0.id,
-          ...(part === 2 ? { part: 2 as const } : {})
+          ...(part === 2 ? { part: 2 as const } : {}),
+          t: Date.now()
         });
       },
       { undo: true }
     );
     ui.todayDay = null;
+    ui.todayAt = null;
     render();
     const next = R.schedule === 'weekly' ? '' : ` Next: ${(R.days[cycleState(R).next] || { name: '' }).name}.`;
-    toast(`${name} skipped.${next}`, true);
+    toast(`${name}${ahead ? ` on ${fmtDate(ahead)}` : ''} skipped.${next}`, true);
   },
   // The deload ask put off until the next break (deloadDueIn): one tap, no message.
   deloadAskNo() {

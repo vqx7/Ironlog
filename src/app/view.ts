@@ -105,10 +105,16 @@ const NUMBER_UNIT = /(\d) (lb|kg|km|mi|cm|min|sec)\b/g;
 /* A number and its unit are often drawn as separate text (a value bound into a template beside the unit's word), so the
    text is read run by run: the text nodes side by side in one element, with nothing but lit's markers between them.
    Each space between a number and its unit in a run becomes a no-break space in the node that holds it; only text is
-   changed, never a node, so lit's parts stay where they are. */
+   changed, never a node, so lit's parts stay where they are. Text a field holds is never touched: a textarea's text is
+   its value, read back as the lifter's own (a note, the backup text), so a space changed there would be saved. */
 /** Joins each number to its unit with a no-break space in the text drawn inside `root`. */
 export function keepUnits(root: Node): void {
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n =>
+      n.parentElement && n.parentElement.closest('textarea, [contenteditable]')
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT
+  });
   let run: Text[] = [];
   const join = (): void => {
     const all = run.map(t => t.data).join('');

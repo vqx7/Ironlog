@@ -281,6 +281,8 @@ export interface BreakSkip {
   r: string;
   day: string;
   part?: 2 | undefined;
+  /** When it was skipped (ms), so a cycle orders it among the day's sessions; absent on one older builds made. */
+  t?: number | undefined;
 }
 
 /** A break the lifter set: a span of days, or a workout skipped. */

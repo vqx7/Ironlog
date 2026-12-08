@@ -19,6 +19,7 @@ import {
   IDX,
   isRestWeek,
   restDay,
+  weekNeed,
   weekRecorded,
   weekSessions,
   weekStats
@@ -219,7 +220,16 @@ function cycleStrip(R: Routine): TemplateResult {
   const cs = cycleState(R);
   return html`<div class="cyc" role="list" aria-label="Your cycle">${R.days.map((d, i) => {
     const st = d.rest ? 'rest' : i === cs.next ? 'next' : cs.done.has(i) ? 'done' : '';
-    const what = st === 'next' ? ', next up' : st === 'done' ? ', done this round' : d.rest ? ', rest' : '';
+    const what =
+      st === 'next'
+        ? ', next up'
+        : st === 'done'
+          ? cs.skips.has(i)
+            ? ', skipped this round'
+            : ', done this round'
+          : d.rest
+            ? ', rest'
+            : '';
     return html`<span role="listitem" class=${`c ${st}`} data-tip=${`${dayLabel(R, i)}: ${d.name}${what}`}><b>${i + 1}</b>${d.rest ? 'Rest' : d.name}</span>`;
   })}</div>`;
 }
@@ -396,8 +406,9 @@ export function weekCard(): TemplateResult {
   }
   const ws = weekShown();
   if (ws !== weekStart(today())) {
-    /* Another week: its dates, and its sessions against what was planned then, as its sessions recorded it; with no
-       record, its sessions alone, never against the routine as it is now; or what is planned ahead. */
+    /* Another week: its dates, and its sessions against what was planned then, as its sessions recorded it, less its
+       breaks (weekNeed, the count the streak and adherence read); with no record, its sessions alone, never against the
+       routine as it is now; or what is planned ahead. */
     const n = weekSessions(ws);
     const rec = weekRecorded(ws);
     const ahead = ws > weekStart(today());
@@ -412,7 +423,7 @@ export function weekCard(): TemplateResult {
         ? `Rest week${n ? `, ${n} session${n === 1 ? '' : 's'}` : ''}`
         : freeMode() || rec == null
           ? `${n} session${n === 1 ? '' : 's'}`
-          : `${n} of ${rec} sessions`;
+          : `${n} of ${weekNeed(ws)} sessions`;
     return section({ sk: 'today:week', key: 'week', title: weekWords(ws), sub, body });
   }
   const done = `${w.doneDays} session${w.doneDays === 1 ? '' : 's'}`;

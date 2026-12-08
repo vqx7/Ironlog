@@ -82,6 +82,23 @@ export function withSkip(list: readonly Break[], s: BreakSkip): Break[] {
   return sortedBreaks([...list.filter(b => !same(b)), s]);
 }
 
+/** The breaks with span `s` on the days of it that no span in `list` holds: an older build's mark ended keeps its
+    days before today where the lifter set nothing of their own. */
+export function withGaps(list: readonly Break[], s: BreakSpan): Break[] {
+  const own = spansOfList(list);
+  const out: Break[] = [...list];
+  let from: string | null = null;
+  for (let d = s.from; d <= addDays(s.to, 1); d = addDays(d, 1)) {
+    const free = d <= s.to && !own.some(x => x.from <= d && x.to >= d);
+    if (free && from === null) from = d;
+    if (!free && from !== null) {
+      out.push({ k: s.k, from, to: addDays(d, -1) });
+      from = null;
+    }
+  }
+  return sortedBreaks(out);
+}
+
 /** The breaks in their stored order: by date (a span's start, a skip's day), then kind; spans before skips on a day. */
 export function sortedBreaks(list: readonly Break[]): Break[] {
   const at = (b: Break): string => (b.k === 'skip' ? b.on : b.from);

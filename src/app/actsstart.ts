@@ -130,7 +130,7 @@ function startFree(): void {
   const dl = deloadToday();
   ui.tab = 'today';
   begin(
-    { ...freeDraft(dl ? 'Freestyle (Deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
+    { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
     true
   );
   openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' });

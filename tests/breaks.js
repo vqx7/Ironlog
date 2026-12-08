@@ -17,6 +17,7 @@
 //  10  Charts: a deload session drawn apart from the line; a deload week striped and named.
 //  11  Stored as normalize keeps it: checked, sorted, in one key order, absent when none.
 //  12  The card and Change: no More Options, the two dropdowns, Change's choices; one line at 320 px.
+//  13  The independent review's findings (REV44): each one it confirmed, held.
 // BREAKS_ONLY=1,4 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -205,9 +206,10 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     const c0 = await ev(P, () => { const h = document.querySelector('#view .hero'); return { h2: h.querySelector('h2').innerText, ban: (h.querySelector('.kban') || {}).innerText || '', skip: !!h.querySelector('.kban [data-act="skipIt"]'), own: (h.querySelector('.kban [data-act="todayOwn"]') || {}).innerText || '' }; });
     ok(/^back$/i.test(c0.h2) && /Carried over from Tue/.test(c0.ban) && c0.skip && /^Do Shoulders Instead$/.test(c0.own.trim()), "6. Tuesday's Back carried over to Wednesday, with Skip It and Do Shoulders Instead", c0);
     await P.page.click('#view .kban [data-act="skipIt"]'); await wait(200);
-    const c1 = await ev(P, () => { const L = window.__ironlog; return { b: JSON.stringify(L.state.settings.breaks), need: L.weekNeed('2026-12-07'), h2: document.querySelector('#view .hero h2').innerText }; });
+    // The skip as stored, with when it was skipped (a time) set aside.
+    const c1 = await ev(P, () => { const L = window.__ironlog; const t = (L.state.settings.breaks || []).map(b => b.t); return { b: JSON.stringify((L.state.settings.breaks || []).map(({ t: _t, ...b }) => b)), t: t.every(x => Number.isInteger(x) && x > 0), need: L.weekNeed('2026-12-07'), h2: document.querySelector('#view .hero h2').innerText }; });
     const tt = await toastText(P);
-    ok(c1.b === JSON.stringify([{ k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2' }]) && c1.need === 4 && /^shoulders$/i.test(c1.h2) && /^Back skipped\./.test(tt), "6. Skip It: Back is not owed this week, the week asks four, and the card moves on to today's Shoulders", { c1, tt });
+    ok(c1.b === JSON.stringify([{ k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2' }]) && c1.t && c1.need === 4 && /^shoulders$/i.test(c1.h2) && /^Back skipped\./.test(tt), "6. Skip It: Back is not owed this week, the week asks four, and the card moves on to today's Shoulders", { c1, tt });
     const tue = await barLabel(P, '2026-12-08');
     ok(tue && /Back, skipped/.test(tue.label) && !/\bmiss\b/.test(tue.cls), "6. the week bar's Tuesday says skipped, not missed", tue);
     await P.page.click('#toast [data-act="undo"]'); await wait(200);
@@ -353,6 +355,127 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
       ok(!P.errors.length, `12. ${w} px: no page error`, P.errors);
       await P.ctx.close();
     }
+  }
+
+  /* 13. The independent review of 2.82 and 2.83 (REV44), each finding it confirmed and the fix holds; each check fails
+     on a422d6a. */
+  if (run(13)) {
+    const finish = P => ev(P, () => { const L = window.__ironlog; const d = L.state.draft; d.ex.forEach(b => b.sets.forEach(x => { x.r = 8; x.done = true; if (x.w == null) x.w = b.sw || 40; })); d._rampAsked = true; d._leftAsked = true; L.ACT.finishNow(); if (L.ui.modal) L.ACT.mClose(); });
+    const card = P => ev(P, () => { const h = document.querySelector('#view .hero'); return { h2: ((h.querySelector('h2') || {}).textContent || '').trim(), note: ((h.querySelector('.hero-note') || {}).textContent || '').replace(/\s+/g, ' ').trim(), ban: ((h.querySelector('.kban') || {}).textContent || '').trim(), sub: ((h.querySelector('h2 + p') || {}).textContent || '').replace(/\s+/g, ' ').trim() }; });
+    // REV44-6: a cycle, Day A next; Skip It, then Day B done the same day: Day C is next, Day A said as skipped.
+    let P = await lifter({ routine: CYCLE, sessions: [[addD(WED, -2), 3, 100, 8]] });
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
+    const c0 = await card(P);
+    await P.page.click('#view .hero [data-act="startSession"]'); await wait(200); await finish(P); await wait(200);
+    const c1 = await card(P);
+    const strip = await ev(P, () => [...document.querySelectorAll('#view .cyc .c')].map(e => e.getAttribute('data-tip')));
+    ok(c0.h2 === 'Day B' && /Day 1 skipped today\./.test(c0.note) && c1.h2 === 'Day C' && /Day A, skipped this round/.test(strip.join('|')), '13. REV44-6: on a cycle, Skip It then the next workout done that day: Day C is next, and Day A reads skipped, not done', { c0, c1, strip });
+    await P.ctx.close();
+    // REV44-7: Wed Dec 16 opened ahead; Skip It skips that day, not this week's Wednesday.
+    P = await lifter({ sessions: [[MON, 0, 100, 8], ['2026-12-08', 1, 100, 8]] });
+    await ev(P, () => { const L = window.__ironlog; L.ui.todayDay = 2; L.ui.todayAt = { d: '2026-12-16', di: 2 }; L.render(); }); await wait(100);
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
+    let r = await ev(P, () => { const L = window.__ironlog; return { skips: (L.state.settings.breaks || []).filter(b => b.k === 'skip').map(b => b.on), now: L.weekNeed('2026-12-07'), next: L.weekNeed('2026-12-14') }; });
+    const t7 = await toastText(P);
+    ok(JSON.stringify(r.skips) === '["2026-12-16"]' && r.now === 5 && r.next === 4 && /^Shoulders on Dec 16 skipped\./.test(t7), '13. REV44-7: Skip It on a day opened ahead skips that day: this week still asks 5, the week of Dec 14 asks 4', { r, t7 });
+    await P.ctx.close();
+    // REV44-14: Wednesday, Mon and Tue done; today's Shoulders skipped: the card moves on to Legs.
+    P = await lifter({ sessions: [[MON, 0, 100, 8], ['2026-12-08', 1, 100, 8]] });
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
+    const c14 = await card(P);
+    ok(c14.h2 === 'Legs' && /^Shoulders skipped\. Next up: Legs, planned Thu\./.test(c14.note), "13. REV44-14: today's own workout skipped: the card moves on to Legs and says Shoulders was skipped", c14);
+    await P.ctx.close();
+    // REV44-11: Freestyle, Mon and Tue of the routine not done: nothing is carried over on the Blank Session card.
+    P = await lifter({ settings: { todayStart: 'free' } });
+    const c11 = await card(P);
+    ok(c11.h2 === 'Blank Session' && !/Carried over/.test(c11.ban), '13. REV44-11: Freestyle follows no routine, so its card carries nothing over', c11);
+    await P.ctx.close();
+    // REV44-17: a knee flagged since Nov 20 with a note, flagged again for a week: its first day and note kept.
+    const flagKnee = async P => { await ev(P, () => window.__ironlog.ACT.brkOpen({ dataset: { k: 'injury' } })); await wait(120);
+      await P.page.click('#modal .brk-j.j-knl'); await P.page.click('#modal [data-act="brkInjLen"][data-n="7"]'); await P.page.click('#modal [data-act="brkGo"]'); await wait(150); };
+    const knee = P => ev(P, () => { const L = window.__ironlog; const x = L.state.injuries[0]; return { n: L.state.injuries.length, inj: x && { m: x.m, note: x.note, date: x.date, ask: x.ask }, ease: L.state.settings.ease || null }; });
+    P = await lifter({ sessions: fullWeeks('2026-11-16', 3), injuries: [{ id: 'k1', m: 'j_knee', note: 'left, squats only', date: '2026-11-20' }] });
+    await flagKnee(P);
+    r = await knee(P);
+    ok(r.n === 1 && r.inj.note === 'left, squats only' && r.inj.date === '2026-11-20' && r.inj.ask === '2026-12-16', '13. REV44-17: an area flagged again keeps its first day and its note, with the new ask', r);
+    // REV44-8: cleared with Ease Back In, hurt again before any squat (flagged: the easing back owed ends), then cleared
+    // with Pick Up Where I Left Off: the squat at its targets.
+    await ev(P, () => { const L = window.__ironlog; L.ACT.injClear({ dataset: { id: L.state.injuries[0].id } }); }); await wait(120);
+    await P.page.click('#modal [data-how="ease"]'); await wait(150);
+    const eased = (await knee(P)).ease;
+    await flagKnee(P);
+    r = await knee(P);
+    ok(JSON.stringify(eased) === JSON.stringify([{ m: 'j_knee', on: WED }]) && r.n === 1 && r.ease === null, '13. REV44-8: the knee flagged again after Ease Back In ends the easing back owed', { eased, r });
+    await ev(P, () => { const L = window.__ironlog; L.ACT.injClear({ dataset: { id: L.state.injuries[0].id } }); }); await wait(120);
+    await P.page.click('#modal [data-how="pick"]'); await wait(150);
+    r = await ev(P, () => { const L = window.__ironlog; return { ease: L.state.settings.ease || null, easing: L.easing(L.EX('backSquat'), L.today()) }; });
+    ok(r.ease === null && r.easing === null, '13. REV44-8: Pick Up Where I Left Off: the squat comes back at its targets, nothing eased', r);
+    await P.ctx.close();
+    // REV44-12 and REV44-9: the knee cleared with Ease Back In on Thursday, Legs: the card, its preview and the session say
+    // 2 sets of the squat, its line Ease Back In; a lift added while easing back goes into the routine at its full 3 sets.
+    P = await lifter({ clock: '2026-12-10', sessions: [...fullWeeks('2026-11-16', 3), [MON, 0, 115, 8], ['2026-12-08', 1, 115, 8], [WED, 2, 115, 8]], settings: { hidden: [] }, injuries: [] });
+    await ev(P, () => { const L = window.__ironlog; L.act(() => { L.state.settings.ease = [{ m: 'j_knee', on: L.today() }]; }); L.render(); }); await wait(120);
+    const c12 = await card(P);
+    const pv = await ev(P, async () => { const sm = document.querySelector('#view [data-mkey="session"] > summary'); if (sm && !sm.parentElement.open) sm.click(); await new Promise(q => setTimeout(q, 120)); const p = document.querySelector('#view [data-mkey="session"] .pvi'); return p ? p.innerText.replace(/\s+/g, ' ') : ''; });
+    await P.page.click('#view .hero [data-act="startSession"]'); await wait(200);
+    r = await ev(P, () => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const nb = L.newBlock('legExt', { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 90, inc: null, ss: null }, { before: L.today() });
+      const d = { ...L.state.draft, ex: [...L.state.draft.ex, { ...nb, sets: nb.sets.map(x => ({ ...x, w: 40, r: 10, done: true })) }] };
+      const u = L.routineUpdates(d); return { sets: b.sets.length, light: !!b.light, hint: b.hint || '', nb: { light: !!nb.light, full: nb.full, rows: nb.sets.length }, add: u && u.add.map(a => [a.exId, a.plan.sets]) }; });
+    ok(/^1 exercises · 2 sets/.test(c12.sub) && /2 × /.test(pv) && r.sets === 2 && r.light && /Ease Back In/.test(r.hint), "13. REV44-12: easing back, the card, its preview and the session each hold the squat's 2 sets, its line saying Ease Back In", { card: c12.sub, pv, r });
+    ok(r.nb.light && r.nb.full === 3 && r.nb.rows === 2 && JSON.stringify(r.add) === '[["legExt",3]]', '13. REV44-9: a lift added while easing back goes into the routine with its full 3 sets', r);
+    await P.ctx.close();
+    // REV44-2 and REV44-18: Friday, a rest week an older build marked this week, the lifter's own deload Dec 8 and 9 inside
+    // it: End keeps the deload days and rests Dec 7 and 10; last week's older rest week is on the Ended list, Remove.
+    P = await lifter({ clock: '2026-12-11', settings: { restWeeks: ['2026-11-30', MON], breaks: [{ k: 'deload', from: '2026-12-08', to: '2026-12-09' }] } });
+    await ev(P, () => window.__ironlog.ACT.brkOpen({ dataset: {} })); await wait(150);
+    const lists = await ev(P, () => [...document.querySelectorAll('#modal .brk-lab')].map(x => x.textContent.trim()));
+    await P.page.click(`#modal [data-act="brkEnd"][data-was="rw"][data-from="${MON}"]`); await wait(150);
+    r = await ev(P, () => { const L = window.__ironlog; return { breaks: (L.state.settings.breaks || []).map(b => `${b.k} ${b.from} ${b.to}`), rw: L.state.settings.restWeeks || null }; });
+    ok(JSON.stringify(r.breaks) === JSON.stringify(['rest 2026-12-07 2026-12-07', 'deload 2026-12-08 2026-12-09', 'rest 2026-12-10 2026-12-10']) && JSON.stringify(r.rw) === '["2026-11-30"]', "13. REV44-2: End on an older build's rest week keeps the lifter's own deload days inside it", r);
+    await ev(P, () => { const L = window.__ironlog; if (!L.ui.modal) L.ACT.brkOpen({ dataset: {} }); }); await wait(150);
+    const endedRow = await ev(P, () => !!document.querySelector('#modal [data-act="brkEnd"][data-was="rw"][data-from="2026-11-30"]'));
+    if (endedRow) { await P.page.click('#modal [data-act="brkEnd"][data-was="rw"][data-from="2026-11-30"]'); await wait(150); }
+    const rw2 = await ev(P, () => window.__ironlog.state.settings.restWeeks || null);
+    ok(lists.includes('Ended') && endedRow && rw2 === null, "13. REV44-18: last week's rest week is on the Ended list, and Remove takes it off", { lists, endedRow, rw2 });
+    await P.ctx.close();
+    // REV44-10: Thursday a rest day, Friday a 4-set day: the week plans 3 + 3 + 3 + 4 = 13 hard sets, a whole number; with
+    // Wednesday a one-day deload instead, 3 + 3 + 2 + 3 + 4 = 15 on Wednesday and Thursday alike.
+    const W4 = JSON.parse(JSON.stringify(WEEKLY)); W4.days[4].items[0].sets = 4;
+    P = await lifter({ routine: W4, settings: { breaks: [{ k: 'rest', from: '2026-12-10', to: '2026-12-10' }] } });
+    const a10 = await ev(P, () => window.__ironlog.weekStats().tgt);
+    await P.ctx.close();
+    P = await lifter({ routine: W4, settings: { breaks: [{ k: 'deload', from: WED, to: WED }] } });
+    const b10 = await ev(P, () => window.__ironlog.weekStats().tgt);
+    await P.ctx.close();
+    P = await lifter({ routine: W4, clock: '2026-12-10', settings: { breaks: [{ k: 'deload', from: WED, to: WED }] } });
+    const c10 = await ev(P, () => window.__ironlog.weekStats().tgt);
+    ok(a10 === 13 && b10 === 15 && c10 === 15, "13. REV44-10: a week's planned sets count its days: 13 with Thursday rested, 15 with a one-day deload, on and after it", { a10, b10, c10 });
+    await P.ctx.close();
+    // REV44-13: the routine cut to three days on Wednesday after Mon to Wed: the ring and the streak both count the week met.
+    P = await lifter({ sessions: [...fullWeeks('2026-11-16', 3).map(x => [...x, { pw: 5 }]), [MON, 0, 125, 8, { pw: 5 }], ['2026-12-08', 1, 125, 8, { pw: 5 }], [WED, 2, 125, 8, { pw: 5 }]] });
+    r = await ev(P, () => { const L = window.__ironlog; L.act(() => { const R = L.state.routines[0]; for (const i of [3, 4]) { R.days[i].rest = true; R.days[i].items = []; } }); const w = L.weekStats(); const k = L.weekStreak(); return { ring: [w.doneDays, w.planDays], done: k.done, weeks: k.weeks }; });
+    ok(r.ring.join('/') === '3/3' && r.done && r.weeks === 4, '13. REV44-13: a routine cut to three days midweek: ring and streak both count this week met', r);
+    await P.ctx.close();
+    // REV44-13 (a): a past week with two rest days and its three workouts done says 3 of 3, as the streak counts it.
+    P = await lifter({ sessions: fullWeeks('2026-11-23', 2, d => d === '2026-11-23' || d === '2026-11-24').map(x => [...x, { pw: 5 }]), settings: { breaks: [{ k: 'rest', from: '2026-11-23', to: '2026-11-24' }] } });
+    const sub13 = await ev(P, async () => { const L = window.__ironlog; for (let i = 0; i < 2; i++) { L.ACT.wkStep({ dataset: { v: '-1' } }); await new Promise(q => setTimeout(q, 60)); } return (document.querySelector('[data-mkey="week"] .sec-s') || {}).textContent || ''; });
+    ok(/^3 of 3 sessions/.test(sub13.trim()), "13. REV44-13: a past week with two rest days says its sessions against what it asked: 3 of 3", sub13);
+    await P.ctx.close();
+    // REV44-15: last week trained in full with its weekend (nothing planned) marked rest stays in the weekly averages.
+    P = await lifter({ sessions: fullWeeks('2026-11-09', 4), settings: { breaks: [{ k: 'rest', from: '2026-12-05', to: '2026-12-06' }] } });
+    r = await ev(P, () => { const a = window.__ironlog.actualAvg4(); return { brk: a ? a._brk : null }; });
+    ok(!r.brk, '13. REV44-15: rest on days with nothing planned asks no less, so the week stays in the averages', r);
+    await P.ctx.close();
+    // REV44-16: a blank session on a deload day is named as every deload is, "(deload)", and History says it once.
+    P = await lifter({ settings: { breaks: [{ k: 'deload', from: WED, to: WED }] } });
+    await ev(P, () => window.__ironlog.ACT.startFree({ dataset: {} })); await wait(150);
+    const n16 = await ev(P, () => window.__ironlog.state.draft.dayName);
+    ok(n16 === 'Freestyle (deload)', '13. REV44-16: a blank session on a deload day is Freestyle (deload)', n16);
+    ok(!P.errors.length, '13. no page errors', P.errors);
+    await P.ctx.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

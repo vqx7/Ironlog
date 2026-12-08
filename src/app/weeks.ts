@@ -9,7 +9,6 @@ import {
   activeRoutineIn,
   deloadDayIn,
   freeModeIn,
-  deloadTodayIn,
   isRestWeekIn,
   restDayIn,
   restDaysOfWeekIn,
@@ -18,7 +17,7 @@ import {
 } from './model';
 import { skipsIn } from './breaks';
 import { addDays, daysBetween, weekStart, WEEK_DAYS, SUNDAY, PERCENT } from './util';
-import { BACK_DAYS, DELOAD_GAP_DAYS } from './formulas';
+import { BACK_DAYS, DELOAD_GAP_DAYS, lighterSets } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
 import { IDXIn, dateIndexIn, lighterTally, weekSessionsIn } from './analytics';
@@ -29,7 +28,9 @@ import { aboveMax, belowMin } from './volume';
 import {
   dayCreditIn,
   dayParts,
+  dayWorkout,
   nextTrainIdx,
+  planCreditIn,
   planSetsPerWeekIn,
   plannedPerWeek,
   plannedSetsIn,
@@ -220,7 +221,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
       rest++;
       continue;
     }
-    // A week with rest days or a workout skipped asks less on purpose, so it is left out as a lighter week is.
+    // A week whose rest days or skipped workouts take something off what it asks is left out as a lighter week is; rest
+    // on days with nothing planned asks no less.
     if (breakWeekIn(M, wk) && !lightToo) {
       extra++;
       brk++;
@@ -482,6 +484,46 @@ export function weekNeedIn(M: Model, ws: string): number {
   return Math.max(0, base - weekOffIn(M, R, ws, base));
 }
 
+/* A week's planned hard sets with its breaks: on fixed weekdays the sets of each workout still asked, a
+   deload day's at its lighter share, a rest day's and a skipped workout's none; on a cycle, which has no days to name,
+   its week's sets in the share of its sessions still asked, a week all deload at the lighter share. A whole number. */
+/** The hard sets routine `R` plans in the week starting `ws`, its `full` sessions of which `planDays` are still asked. */
+function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays: number): number {
+  if (R.schedule === 'weekly') {
+    const end = addDays(ws, SUNDAY);
+    const skipped = new Set(
+      skipsIn(M.s.settings.breaks, R.id, ws, end).map(k => `${R.days.findIndex(d => d.id === k.day)}:${k.part || 1}`)
+    );
+    let n = 0;
+    for (let i = 0; i < WEEK_DAYS; i++) {
+      const d = R.days[i];
+      const date = addDays(ws, i);
+      if (!d || d.rest || restDayIn(M, date)) continue;
+      const light = deloadDayIn(M, date);
+      for (const part of dayParts(d))
+        if (!skipped.has(`${i}:${part}`))
+          for (const it of dayWorkout(d, part).items)
+            n += planCreditIn(M, it) * (light ? lighterSets(+it.sets) : +it.sets);
+    }
+    return Math.round(n);
+  }
+  let allDeload = true;
+  for (let i = 0; i < WEEK_DAYS && allDeload; i++) allDeload = deloadDayIn(M, addDays(ws, i));
+  const all = planSetsPerWeekIn(M, R, allDeload);
+  return full > 0 ? Math.round((all * planDays) / full) : all;
+}
+
+/* This week asks what the routine asks now, as Today's ring counts it (weekStatsIn), not what its sessions recorded:
+   a routine cut to three days on a Wednesday asks three this week, ring and streak alike. */
+/** This week's ask: the routine in use, less this week's breaks; Freestyle one session, none in a week all rest. */
+function weekNowNeedIn(M: Model): number {
+  const cur = weekStart(M.today());
+  if (freeModeIn(M)) return isRestWeekIn(M, cur) ? 0 : 1;
+  const R = activeRoutineIn(M);
+  const full = Math.max(1, plannedPerWeek(R));
+  return Math.max(0, full - weekOffIn(M, R, cur, full));
+}
+
 /* What a week's breaks take off what it asks (V, 2026-12-07: a break never counts against you). On a fixed-weekday
    routine, each workout planned on a rest day, and each skipped on another day; on a cycle, its sessions a week in
    proportion to the rest days, rounded, and each workout skipped. */
@@ -500,9 +542,13 @@ function weekOffIn(M: Model, R: Routine, ws: string, base: number): number {
   return Math.round((base * restDaysOfWeekIn(M, ws)) / WEEK_DAYS) + skips.length;
 }
 
-/** Whether the week starting `ws` holds a rest day or a workout skipped, so its averages read it as a break. */
+/** Whether the week starting `ws` asks less for its rest days or a workout skipped, so its averages read it as a break. */
 function breakWeekIn(M: Model, ws: string): boolean {
-  return restDaysOfWeekIn(M, ws) > 0 || skipsInWeekIn(M, ws) > 0;
+  if (!restDaysOfWeekIn(M, ws) && !skipsInWeekIn(M, ws)) return false;
+  if (freeModeIn(M)) return true;
+  const R = weekRoutineIn(M, ws);
+  const full = Math.max(1, plannedPerWeek(R));
+  return weekOffIn(M, R, ws, full) > 0;
 }
 
 /** The workouts skipped in the week starting `ws`, of any routine. */
@@ -531,7 +577,7 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
   const cur = weekStart(M.today());
   const thisWeek = weekSessionsIn(M, cur);
   // This week's own ask, less its breaks: met, it joins the streak; none (a week all rest), it neither joins nor breaks it.
-  const needNow = weekNeedIn(M, cur);
+  const needNow = weekNowNeedIn(M);
   const done = needNow > 0 && thisWeek >= needNow;
   if (!M.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
   const first = weekStart(sortedSessionsIn(M)[0].date);
@@ -709,9 +755,7 @@ export function weekStatsIn(M: Model) {
      (hardCredit). Read from IDX's weekHard, the same table the
      recap, Volume and the muscle views count from, not a copy of its rule. */
   const got = IDXIn(M).weekHard[cur] || 0;
-  // The plan's sets in the same share as its sessions: a week with two of four workouts off plans half the sets.
-  const tgt0 = planSetsPerWeekIn(M, R, deloadTodayIn(M));
-  const tgt = full > 0 ? (tgt0 * planDays) / full : tgt0;
+  const tgt = weekPlanSetsIn(M, R, cur, full, planDays);
   /* A rest week is said once, here, so the ring, the card and its body all
      follow (not "0 hard sets logged of 145 planned" under a rest week's
      ring and title). */
