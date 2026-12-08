@@ -326,7 +326,7 @@ const vLog = mon => {
     await wait(150);
     return P;
   };
-  const card = page => page.evaluate(() => { const h = document.querySelector('#view .hero'); const st = h && h.querySelector('[data-act="startSession"]'); return h ? { name: ((h.querySelector('h2') || {}).textContent || '').trim(), eye: ((h.querySelector('.eyebrow') || {}).textContent || '').replace(/\s+/g, ' ').trim(), note: ((h.querySelector('.hero-note') || {}).textContent || '').replace(/\s+/g, ' ').trim(), day: st ? st.dataset.day : null, part: st ? st.dataset.part || null : null } : null; });
+  const card = page => page.evaluate(() => { const h = document.querySelector('#view .hero'); const st = h && h.querySelector('[data-act="startSession"]'); return h ? { name: ((h.querySelector('h2') || {}).textContent || '').trim(), eye: ((h.querySelector('.eyebrow') || {}).textContent || '').replace(/\s+/g, ' ').trim(), note: ((h.querySelector('.hero-note') || h.querySelector('.kban') || {}).textContent || '').replace(/\s+/g, ' ').trim(), day: st ? st.dataset.day : null, part: st ? st.dataset.part || null : null } : null; });
   const bar = page => page.evaluate(() => [...document.querySelectorAll('#wkbar .w')].map(w => ({ cls: w.className, label: w.getAttribute('aria-label') || '' })));
   const finishNow = async page => {
     await page.evaluate(() => { const L = window.__ironlog; for (const b of L.state.draft.ex) for (const x of b.sets) { x.w = x.w == null ? 50 * 0.45359237 : x.w; x.r = x.r || 10; x.done = true; } L.saveNow(); L.render(); });
@@ -402,12 +402,13 @@ const vLog = mon => {
   }
 
   if (run(6)) {
-    // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away.
+    // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away. Since 2.83 (NEW-283) the card says it
+    // as a banner, "Carried over from Mon", with Skip It and Do Pull Instead, where a note said it before.
     let P = await weekPage('2026-11-03T08:00:00', weekR(), []);
     let c = await card(P.page);
-    ok(c && c.name === 'Push' && c.day === '0' && /Planned Mon/.test(c.eye) && /Push, planned Mon, is still to do this week\./.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
+    ok(c && c.name === 'Push' && c.day === '0' && /Planned Mon/.test(c.eye) && /Carried over from Mon/.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
-    ok(!!own && /Do Today's Pull Instead/.test(await own.innerText()), "6. ... with today's Pull a tap away");
+    ok(!!own && /^Do Pull Instead$/.test((await own.innerText()).trim()), "6. ... with today's Pull a tap away");
     let b = await bar(P.page);
     ok(/miss/.test(b[0].cls), '6. ... and Monday reads missed, as it is', b[0]);
     // Push done on Tuesday, from the card.
@@ -424,7 +425,7 @@ const vLog = mon => {
     // Wednesday with Pull not done: Pull first; today's Legs a tap away, and the tap shows it.
     P = await weekPage('2026-11-04T08:00:00', weekR(), [wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push')]);
     c = await card(P.page);
-    ok(c && c.name === 'Pull' && /Pull, planned Tue, is still to do this week\./.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
+    ok(c && c.name === 'Pull' && /Carried over from Tue/.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
     const ownB = await P.page.$('#view .hero [data-act="todayOwn"]');
     if (ownB) { await ownB.click(); await wait(150); }
     c = await card(P.page);

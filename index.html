@@ -1457,7 +1457,8 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .brk-pick{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
 .brk-pk{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-radius:var(--r-md);border:0;background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .brk-pk b{display:block;font-size:16.5px;font-weight:750}.brk-pk span.s{font-size:13.5px;color:var(--muted)}
-@media (max-width:374px){.dd .bi{display:none}.dd{gap:6px}.brk-fig{width:150px;height:212px}}
+@media (max-width:389px){.btn.sm.dd{gap:4px;padding:0 9px}}
+@media (max-width:374px){.dd .bi{display:none}.brk-fig{width:150px;height:212px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* The minutes a past workout took, beside its date (r67, NEW-39). */
 .lh-row input.minf{width:auto;flex:0 1 104px;min-height:44px;padding:4px 10px;font-size:16px}
@@ -4438,7 +4439,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     "feedback",
     "account",
     "exEdit",
-    "injury",
+    "brk",
     "cardio",
     "quick",
     "note",
@@ -27759,7 +27760,8 @@ ${onList()}</div>`;
 <div class="brk-seg inj" role="group" aria-label="How long">${[0, WEEK_DAYS, 2 * WEEK_DAYS].map(
       (x2) => b`<button type="button" data-act="brkInjLen" data-n=${x2} aria-pressed=${String(m3.len === x2)}>${x2 === 0 ? "Until Cleared" : x2 === WEEK_DAYS ? "1 Week" : "2 Weeks"}</button>`
     )}</div>
-<p class="small muted u-m8-0-0">${m3.len ? `Asks how you are on ${fmtDate(addDays(today(), m3.len))}.` : "Held until you clear it."}</p>`;
+<p class="small muted u-m8-0-0">${m3.len ? `Asks how you are on ${fmtDate(addDays(today(), m3.len))}.` : "Held until you clear it."}</p>
+<label class="field u-mt8">Note (Optional)<input type="text" id="injNote" data-bind="brkNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only" .value=${m3.note}></label>`;
   }
   function onList() {
     const t4 = today();
@@ -27772,7 +27774,7 @@ ${onList()}</div>`;
       const day = now3 ? ` · day ${spanDays({ from: s3.from, to: t4 })} of ${spanDays(s3)}` : "";
       return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${spanWords(s3.from, s3.to)}${day}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${now3 ? "End" : "Remove"}</button></li>`;
     })}${inj.map(
-      (x2) => b`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x2.m)}</b><small>${x2.date ? `Since ${fmtDate(x2.date)}` : "Flagged"}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>Cleared</button></li>`
+      (x2) => b`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x2.m)}</b><small>${[x2.date ? `Since ${fmtDate(x2.date)}` : "Flagged", x2.note].filter(Boolean).join(" · ")}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>Cleared</button></li>`
     )}</ul>`;
   }
   function injBackSheet(m3) {
@@ -27799,7 +27801,8 @@ ${onList()}</div>`;
       to: addDays(from, WEEK_DAYS - 1),
       wk: weekStart(t4),
       area: "j_shoulder",
-      len: 0
+      len: 0,
+      note: ""
     });
   }
   function startFor(k2, from) {
@@ -27881,10 +27884,12 @@ ${onList()}</div>`;
       if (m3.k === "injury") {
         const area = m3.area;
         const ask2 = m3.len ? addDays(today(), m3.len) : null;
+        const f3 = document.getElementById("injNote");
+        const note = (f3 instanceof HTMLInputElement ? f3.value : m3.note).slice(0, LIMITS.note).trim();
         act(
           () => {
             state.injuries = (state.injuries || []).filter((x2) => x2.m !== area);
-            state.injuries.push({ id: uid(), m: area, note: "", date: today(), ...ask2 ? { ask: ask2 } : {} });
+            state.injuries.push({ id: uid(), m: area, note, date: today(), ...ask2 ? { ask: ask2 } : {} });
           },
           { undo: true }
         );
@@ -27991,6 +27996,10 @@ ${onList()}</div>`;
   var BREAK_BINDS = {
     brkArea(t4) {
       if (t4.value) BREAK_ACTS.brkArea({ dataset: { m: t4.value } });
+    },
+    brkNote(t4) {
+      const m3 = sheet();
+      if (m3) m3.note = t4.value;
     }
   };
 

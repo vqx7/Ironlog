@@ -82,10 +82,13 @@ async function startOn(P, dayIdx) {
 }
 // The Guide's How targets are set, as its text reads.
 const guideRules = P => P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); const t = (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); window.__ironlog.ACT.mClose(); return t; });
-// A Lighter day started as a lifter starts one: Change on Today's card, then Lighter day.
+// A one-day deload (Lighter Day until 2.83) started as a lifter starts one: Take a Break on Today's card, 1 Day, Start,
+// then the card's start, which reads Start Deload Session.
 async function startLighter(P) {
-  await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(200);
-  await P.page.click('#modal [data-act="altGo"][data-light="1"]'); await wait(250);
+  await P.page.click('#view .hero [data-act="brkOpen"]'); await wait(200);
+  await P.page.click('#modal [data-act="brkLen"][data-n="1"]'); await wait(100);
+  await P.page.click('#modal [data-act="brkGo"]'); await wait(200);
+  await P.page.click('#view .hero [data-act="startSession"]'); await wait(250);
 }
 const shows = (P, exId) => P.page.evaluate(exId => {
   const L = window.__ironlog; const d = L.state.draft; const b = d.ex.findIndex(x => x.exId === exId); const blk = d.ex[b];

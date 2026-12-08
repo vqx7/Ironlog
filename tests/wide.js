@@ -174,6 +174,9 @@ function wide(seed, LIB) {
       breaks.push({ k: 'skip', on, r: R1.id, day: d.id, ...(bChance(0.1) ? { part: 2 } : {}) });
     }
   }
+  // In the order the app stores them (breaks.ts sortedBreaks): by day, a span's first or a skip's, then kind.
+  const at = x => (x.k === 'skip' ? x.on : x.from);
+  breaks.sort((x, y) => (at(x) < at(y) ? -1 : at(x) > at(y) ? 1 : x.k < y.k ? -1 : x.k > y.k ? 1 : 0));
   if (breaks.length) raw.settings.breaks = breaks;
   if (bChance(0.15)) raw.settings.ease = [{ m: bChance(0.6) ? bPick(lifts).e.primary : bPick(JOINTS), on: dayAt(today, -bInt(0, 20)) }];
   if (injuries.length && bChance(0.5)) injuries[0].ask = dayAt(today, bInt(-3, 7));

@@ -188,6 +188,8 @@ export interface BreakSheet {
   end?: true | undefined;
   area: string;
   len: number;
+  /** An injury's note as typed, kept while the sheet is drawn again. */
+  note: string;
 }
 
 /** Every sheet, by its kind. */

@@ -178,7 +178,7 @@ const run = n => !ONLY || ONLY.includes(n);
         // One session, or several (r68: Monday done as well, so NEW-31's offer of a day still to do stays out of the case).
         s.sessions = [].concat(sess).filter(x => x.date).map((x, i) => { const d = R.days[x.di]; return { id: 'w' + (i + 1), date: x.date, dayIdx: x.di, dayId: d.id, dayName: d.name, routineId: R.id, free: false, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 100, r: 8, rir: 2, warm: false, drop: false }] }] }; });
         L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.todayDay = null; L.ui.tab = 'today'; L.render(); await new Promise(q => setTimeout(q, 150));
-        const h = document.querySelector('#view .hero'); const n = h && h.querySelector('.hero-note');
+        const h = document.querySelector('#view .hero'); const n = h && (h.querySelector('.hero-note') || h.querySelector('.kban'));
         return { h2: h && h.querySelector('h2') && h.querySelector('h2').textContent.trim(), note: n ? n.textContent.trim() : '' };
       };
       const cycle = await note(false, { di: 0, date: '2026-10-27' }); // first: the weekly cases turn the routine weekly
@@ -187,7 +187,8 @@ const run = n => !ONLY || ONLY.includes(n);
     ok(r.done.h2 === 'Pull' && r.done.note === 'Pull done today.', '5. a weekly routine\'s Tuesday done on Tuesday, Monday done too: Today says "Pull done today." (r63: nothing)', r.done);
     ok(r.monday.h2 === 'Pull' && r.monday.note === '', '5. (a guard) yesterday\'s Monday done: Today offers Tuesday\'s Pull and says nothing', r.monday);
     // Since r68 (NEW-31, V's ruling of 2026-11-02) a fixed-weekday day not done is offered first, with a note; before, nothing logged said nothing.
-    ok(r.none.h2 !== 'Pull' && /, planned Mon, is still to do this week\./.test(r.none.note), '5. nothing logged on Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.none);
+    // Since 2.83 (NEW-283) the note is the card's banner, Carried over from Mon.
+    ok(r.none.h2 !== 'Pull' && /Carried over from Mon/.test(r.none.note), '5. nothing logged on Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.none);
     ok(r.cycle.note === 'Day 1 done today.', '5. (a guard) a cycle still says its day is done today', r.cycle);
   }
 

@@ -3,6 +3,7 @@
    up; a workout skipped; the deload ask put off. Every change to the log goes through act, with Undo. */
 
 import { addDays, today, uid, weekStart, WEEK_DAYS } from './util';
+import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
 import { withSkip, withSpan, withoutDays, spanDays } from './breaks';
 import type { Break } from './types';
@@ -37,7 +38,8 @@ function openBreak(k: BreakSheet['k'] = 'deload'): void {
     to: addDays(from, WEEK_DAYS - 1),
     wk: weekStart(t),
     area: 'j_shoulder',
-    len: 0
+    len: 0,
+    note: ''
   });
 }
 
@@ -126,10 +128,13 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (m.k === 'injury') {
       const area = m.area;
       const ask = m.len ? addDays(today(), m.len) : null;
+      // The field as it stands: a note typed and Flag tapped at once has not left the field yet.
+      const f = document.getElementById('injNote');
+      const note = (f instanceof HTMLInputElement ? f.value : m.note).slice(0, LIMITS.note).trim();
       act(
         () => {
           state.injuries = (state.injuries || []).filter(x => x.m !== area);
-          state.injuries.push({ id: uid(), m: area, note: '', date: today(), ...(ask ? { ask } : {}) });
+          state.injuries.push({ id: uid(), m: area, note, date: today(), ...(ask ? { ask } : {}) });
         },
         { undo: true }
       );
@@ -241,5 +246,9 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
 export const BREAK_BINDS: Readonly<Record<string, (t: { value: string; dataset: DOMStringMap }) => void>> = {
   brkArea(t) {
     if (t.value) BREAK_ACTS.brkArea({ dataset: { m: t.value } });
+  },
+  brkNote(t) {
+    const m = sheet();
+    if (m) m.note = t.value;
   }
 };

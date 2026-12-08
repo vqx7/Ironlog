@@ -11,7 +11,8 @@
 //   6  Skip or carry over on fixed weekdays: the carried-over banner, Skip It, Change's Skip It, Undo; a day just
 //      missed still reads missed (a guard).
 //   7  A cycle: Skip It moves it on now; rest days hold it.
-//   8  An injury: flagged on the body by taps, asked about after its week, Ease Back In or Pick Up Where I Left Off.
+//   8  An injury: flagged on the body by taps with its note, asked about after its week, Ease Back In or Pick Up
+//      Where I Left Off.
 //   9  The deload ask after 6 straight weeks of training; Not Now; none with a break planned or a lighter week lately.
 //  10  Charts: a deload session drawn apart from the line; a deload week striped and named.
 //  11  Stored as normalize keeps it: checked, sorted, in one key order, absent when none.
@@ -249,9 +250,17 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     await P.page.click('#modal [data-act="brkInjLen"][data-n="7"]');
     const s = await ev(P, () => { const m = document.querySelector('#modal .sheet.brk'); return { who: m.querySelector('.brk-who b').innerText, knee: m.querySelector('.brk-j.j-knl').getAttribute('aria-pressed'), note: [...m.querySelectorAll('p.small')].map(p => p.innerText).join(' | '), go: m.querySelector('[data-act="brkGo"]').innerText.trim() }; });
     ok(s.who === 'Knee' && s.knee === 'true' && /Asks how you are on Dec 16/.test(s.note) && s.go === 'Flag Knee', '8. the knee tapped on the body, for a week: Flag Knee, asked about on Dec 16', s);
+    // A note typed, then a length tapped (the sheet drawn again keeps it), as the injury sheet before 2.83 took one (NEW-287).
+    await P.page.click('#modal [data-act="brkInjLen"][data-n="14"]'); await P.page.fill('#injNote', 'left knee, squats only');
+    await P.page.click('#modal [data-act="brkInjLen"][data-n="7"]'); await wait(60);
+    const kept = await ev(P, () => (document.getElementById('injNote') || {}).value);
     await P.page.click('#modal [data-act="brkGo"]'); await wait(150);
-    const inj = await ev(P, () => window.__ironlog.state.injuries.map(x => ({ m: x.m, date: x.date, ask: x.ask })));
-    ok(JSON.stringify(inj) === JSON.stringify([{ m: 'j_knee', date: WED, ask: '2026-12-16' }]), '8. flagged from today, asked about a week on', inj);
+    const inj = await ev(P, () => window.__ironlog.state.injuries.map(x => ({ m: x.m, note: x.note, date: x.date, ask: x.ask })));
+    ok(kept === 'left knee, squats only' && JSON.stringify(inj) === JSON.stringify([{ m: 'j_knee', note: 'left knee, squats only', date: WED, ask: '2026-12-16' }]), '8. flagged from today with its note, asked about a week on', { kept, inj });
+    await P.page.click('#view [data-act="brkOpen"]'); await wait(150);
+    const listed = await ev(P, () => ([...document.querySelectorAll('#modal .brk-rows li.k-inj small')].map(x => x.innerText)));
+    ok(listed.length === 1 && /left knee, squats only/.test(listed[0]), "8. On and Planned shows the knee with its note", listed);
+    await ev(P, () => window.__ironlog.ACT.mClose());
     await P.ctx.close();
     // A week on: Today asks; Clear It; Ease Back In.
     const Q = await lifter({ clock: '2026-12-16', sessions: fullWeeks('2026-11-16', 3), injuries: [{ id: 'j1', m: 'j_knee', note: '', date: WED, ask: '2026-12-16' }] });
@@ -332,13 +341,15 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
   }
 
   if (run(12)) {
-    for (const w of [390, 320]) {
+    for (const w of [390, 375, 320]) {
       const P = await lifter({ w, h: 760, sessions: fullWeeks('2026-11-16', 3) });
-      const r = await ev(P, () => { const h = document.querySelector('#view .hero'); const row = h.querySelector('[data-act="brkOpen"]').parentElement; const tops = [...row.children].map(c => { const r = c.getBoundingClientRect(); return Math.round((r.top + r.height / 2) / 4); }); return {
+      const r = await ev(P, () => { const h = document.querySelector('#view .hero'); const row = h.querySelector('[data-act="brkOpen"]').parentElement; const rs = [...row.children].map(c => c.getBoundingClientRect()); const cg = parseFloat(getComputedStyle(row).columnGap) || 0; const gap = row.getBoundingClientRect().width - rs.reduce((a, x) => a + x.width, 0) - cg * (rs.length - 1); return {
         more: !!document.querySelector('[data-act="heroMore"]') || /More Options/.test(h.innerText), dd: [...row.querySelectorAll('.dd')].map(b => b.innerText.trim() + (b.querySelector('svg.ddt') ? '▾' : '')),
-        oneLine: new Set(tops).size === 1, wide: document.documentElement.scrollWidth > window.innerWidth }; });
+        // On one line: every button's height overlaps every other's; and room to spare at the row's end for a browser
+        // that draws the words a little wider (WebKit, another build of Chromium).
+        oneLine: Math.max(...rs.map(x => x.top)) < Math.min(...rs.map(x => x.bottom)), spare: Math.round(gap), wide: document.documentElement.scrollWidth > window.innerWidth }; });
       ok(!r.more && JSON.stringify(r.dd) === JSON.stringify(['Change▾', 'Take a Break▾']), `12. ${w} px: no More Options; Change and Take a Break, each with its triangle`, r);
-      ok(r.oneLine && !r.wide, `12. ${w} px: the card's buttons on one line, nothing sideways`, r);
+      ok(r.oneLine && !r.wide && r.spare >= 12, `12. ${w} px: the card's buttons on one line, nothing sideways, 12 px to spare`, r);
       ok(!P.errors.length, `12. ${w} px: no page error`, P.errors);
       await P.ctx.close();
     }

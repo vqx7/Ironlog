@@ -4,6 +4,7 @@
    under it, each to end or clear. And the one ask on coming back from an injury: ease back in, or pick up where you left
    off. Each kind has its colour and icon (.k-deload, .k-rest, .k-inj), so the three read apart at a glance. */
 
+import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { addDays, dayOfMonth, today, weekStart, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
@@ -149,7 +150,8 @@ function injuryPart(m: BreakSheet): TemplateResult {
     x =>
       html`<button type="button" data-act="brkInjLen" data-n=${x} aria-pressed=${String(m.len === x)}>${x === 0 ? 'Until Cleared' : x === WEEK_DAYS ? '1 Week' : '2 Weeks'}</button>`
   )}</div>
-<p class="small muted u-m8-0-0">${m.len ? `Asks how you are on ${fmtDate(addDays(today(), m.len))}.` : 'Held until you clear it.'}</p>`;
+<p class="small muted u-m8-0-0">${m.len ? `Asks how you are on ${fmtDate(addDays(today(), m.len))}.` : 'Held until you clear it.'}</p>
+<label class="field u-mt8">Note (Optional)<input type="text" id="injNote" data-bind="brkNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only" .value=${m.note}></label>`;
 }
 
 /** What is on or planned, each with its End, Remove or Cleared; nothing when there is none. */
@@ -165,7 +167,7 @@ function onList(): TemplateResult | typeof nothing {
     return html`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${spanWords(s.from, s.to)}${day}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-k=${s.k} data-from=${s.from} data-to=${s.to} data-was=${s.was || nothing}>${now ? 'End' : 'Remove'}</button></li>`;
   })}${inj.map(
     x =>
-      html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${x.date ? `Since ${fmtDate(x.date)}` : 'Flagged'}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
+      html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
   )}</ul>`;
 }
 

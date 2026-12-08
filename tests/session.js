@@ -980,9 +980,10 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     let ok = okAs('L-23');
     const { browser, page, errors } = await open(FILE, { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const ev = (f, a) => page.evaluate(f, a);
-    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
-    // r35: a lighter day starts from the card's Change sheet.
-    const start = async (light) => { await fresh(); if (light) { await page.click('.hero [data-act="startAltOpen"]'); await page.waitForTimeout(80); await page.click('#modal [data-go="startSession"][data-light="1"]'); } else await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120); };
+    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; delete L.state.settings.breaks; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
+    // r35: a lighter day starts from the card's Change sheet; since 2.83 it is a one-day deload in Take a Break (1 Day, Start,
+    // then the card's start).
+    const start = async (light) => { await fresh(); if (light) { await page.click('.hero [data-act="brkOpen"]'); await page.waitForTimeout(80); await page.click('#modal [data-act="brkLen"][data-n="1"]'); await page.waitForTimeout(40); await page.click('#modal [data-act="brkGo"]'); await page.waitForTimeout(120); } await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120); };
     const work = (bi) => ev(b => { const x = window.__ironlog.state.draft.ex[b]; return x ? x.sets.filter(s => !s.warm && !s.drop).length : -1; }, bi);
     // Swap block bi through the real picker, to the first exercise it lists that is not already in the session.
     const swap = async (bi) => {
@@ -1202,19 +1203,21 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.close();
   }
 
-  /* ---------- L-34: a lighter day from Today ---------- */
+  /* ---------- L-34: a lighter day from Today (a one-day deload in Take a Break since 2.83, V's call) ---------- */
   if (run('L-34')) {
     const P = await lifter({ settings: { autoDone: false } });
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
-    await P.tap('#view .hero [data-act="startAltOpen"]', 250);
-    const label = await P.ev(() => (document.querySelector('#modal [data-go="startSession"][data-light="1"]') || {}).innerText || '');
-    await P.tap('#modal [data-go="startSession"][data-light="1"]', 300);
+    await P.tap('#view .hero [data-act="brkOpen"]', 250);
+    await P.tap('#modal [data-act="brkLen"][data-n="1"]', 100);
+    const label = await P.ev(() => (document.querySelector('#modal [data-act="brkGo"]') || {}).innerText || '');
+    await P.tap('#modal [data-act="brkGo"]', 250);
+    await P.tap('#view .hero [data-act="startSession"]', 300);
     const d = await P.draft(), b0 = await P.rows(0), b1 = await P.rows(1);
-    ok(d && d.light && d.dayName === 'Push (lighter)', 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" on Today\'s Change sheet starts the day lighter: "Push (lighter)"', d && { light: d.light, name: d.dayName });
+    ok(d && d.deload && d.dayName === 'Push (deload)' && /^Start 1-Day Deload$/.test(label.trim()), 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" in Take a Break, then the card\'s start, starts the day as a deload: "Push (deload)"', d && { deload: d.deload, name: d.dayName });
     ok(b0.length === 2 && b1.length === 1, 'L-34: every lift with half its sets, rounded up (3 to 2, 2 to 1)', [b0.length, b1.length]);
     ok(b0.every(x => x.w === '~165' && x.r === '~6') && b1[0].w === '~15' && b1[0].r === '~10', 'L-34: at about 90% loads in whole steps (185 to 165, 20 to 15) for the bottom of the range, nothing to beat', { b0, b1 });
     await wkOp(P, 'chkOpen', 250); for (const k of ['sleep', 'energy']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
-    ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a lighter day');
+    ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a deload day');
     await P.close();
   }
 

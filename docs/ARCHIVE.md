@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283, NEW-284 and NEW-285)
+### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287)
 
 - **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
   19:50: "user must have easily optionality to carry over or skip a day in a plan if they miss/skip/sit out a workout.
@@ -396,6 +396,13 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **NEW-285, a deload day's card counted its own sets:** the card halved each lift's sets itself where the session uses
   `lighterSets`, the same today at half, apart with any other share (the card said 14 where the session held 10 at a
   third, tests/coherence.js). One function now.
+- **Found by GitHub's first run (42e29f7):** NEW-286, the card's row had a fraction of a pixel to spare at 320 px
+  (3 at 375), so GitHub's Chromium put the **?** on its own line; below 390 px the two buttons are narrower, and
+  tests/breaks.js 12 wants 12 px to spare at 390, 375 and 320. NEW-287, the injury part had lost 2.82's optional
+  note; it is back, kept while the sheet redraws and shown in **On and Planned**. Eleven suites still drove the
+  controls 2.83 took away (Lighter Day in Change, More Options' Deload Week, the injury sheet) or read the
+  carried-over note as words, and the wide histories' breaks were not in stored order; each now goes through
+  Take a Break or reads the banner.
 - **A known limit, written in PENDING.md (337, devices several builds apart):** a phone still on 2.81 or 2.82 keeps
   breaks, eased areas and asks when it saves (tests/migration.js) but reads none of them, so there a rest day set on
   2.83 shows as missed. Two tabs each adding a break, one not having heard the other, keep both (checked by hand
