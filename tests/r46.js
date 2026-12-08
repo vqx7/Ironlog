@@ -71,7 +71,7 @@ const CLOCK = '2026-10-14T10:00:00';
     const P = await open('index.html', { browser, clock: CLOCK });
     const r = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.hidden = []; L.makeDemo();
       L.ui.tab = 'today'; L.render(); const before = { ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent };
-      L.state.settings.restWeeks = [L.weekStart(L.today())]; L.invalidate(); L.render();
+      L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'rest', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.invalidate(); L.render();
       return { before, ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent }; });
     ok(r.before.ring && /of/.test(r.before.wk) && !r.ring && /^Rest week/.test(r.wk), 'a rest week shows no ring and This week says Rest week (not 0 of 4)', r);
     ok(!P.errors.length, 'no page errors (rest week)', P.errors);

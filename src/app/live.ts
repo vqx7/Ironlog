@@ -199,7 +199,7 @@ export const isRestWeek = live(isRestWeekIn);
 /** Whether a date is a rest day, and the span a date is in (breaks.ts). */
 export const restDay = live(restDayIn);
 export const breakOn = live(breakOnIn);
-/** Every deload and rest span, the lifter's and an older build's. */
+/** Every deload and rest span of the log, in date order. */
 export const spans = live(spansIn);
 /** The area a lift eases back from on a date after an injury cleared with Ease Back In, or null. */
 export const easing = live(easingIn);

@@ -380,7 +380,7 @@ const LB = 0.45359237;
     ok(rest.missedBefore === 1 && rest.missedAfter === 0 && rest.weeksAfter === 4, 'a week off counts as missed until it is marked a rest week; then the average reaches past it', rest);
     ok(/Rest week\. Nothing to hit this week\./.test(rest.coachNow), 'during a rest week the coach says so', rest.coachNow);
     // Since 2.83 a rest is set in Take a Break, from any day for any length (V, 2026-12-07); a week of it is a rest week.
-    await ev(() => { const L = window.__ironlog; delete L.state.settings.restWeeks; L.saveNow(); L.ui.tab = 'today'; L.render(); });
+    await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await P.page.click('#view [data-act="brkOpen"]'); await wait(80);
     await P.page.click('#modal [data-act="brkKind"][data-k="rest"]'); await wait(40);
     await P.page.click('#modal [data-act="brkDay"][data-d="2026-10-05"]'); await wait(40);
@@ -388,9 +388,9 @@ const LB = 0.45359237;
     const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').innerText.trim());
     ok(go === 'Start 7-Day Rest', 'Take a Break > Rest, this week from Monday: Start 7-Day Rest', go);
     await P.page.click('#modal [data-act="brkGo"]'); await wait(100);
-    ok(await ev(() => JSON.stringify(window.__ironlog.state.settings.breaks) === '[{"k":"rest","from":"2026-10-05","to":"2026-10-11"}]' && window.__ironlog.isRestWeek('2026-10-05') && /^Rest/.test(document.querySelector('.hero .kpill').textContent)), 'set: saved, a rest week, and the Today card says rest');
+    ok(await ev(() => JSON.stringify(window.__ironlog.state.breaks) === '[{"id":"2026-10-05","k":"rest","from":"2026-10-05","to":"2026-10-11"}]' && window.__ironlog.isRestWeek('2026-10-05') && /^Rest/.test(document.querySelector('.hero .kpill').textContent)), 'set: saved, a rest week, and the Today card says rest');
     await ev(() => window.__ironlog.ACT.undo()); await wait(200);
-    ok(await ev(() => window.__ironlog.state.settings.breaks === undefined), 'Undo takes it back');
+    ok(await ev(() => window.__ironlog.state.breaks === undefined), 'Undo takes it back');
     // + Drop.
     const drop = await ev(async () => {
       const L = window.__ironlog; L.ACT.startFree(); if (L.ui.modal) L.ACT.mClose(); const d = L.state.draft; d.ex.push(L.newBlock('bench', { sets: 2, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 })); L.render();

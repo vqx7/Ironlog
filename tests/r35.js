@@ -58,7 +58,7 @@ const FILE = 'index.html';
     await ev(() => document.querySelector('.hero [data-act="startSession"]').click()); await wait(120);
     const lt = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d ? { deload: !!d.deload, name: d.dayName } : null; });
     ok(go1 === 'Start 1-Day Deload' && lt && lt.deload, 'Take a Break > Deload > 1 Day starts the day as a deload' + T, { go1, lt });
-    await ev(() => { const L = window.__ironlog; delete L.state.settings.breaks; L.invalidate(); });
+    await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.invalidate(); });
     // Blank-session mode: Change has the plan's day first.
     const fm = await ev(async () => { const L = window.__ironlog; L.state.draft = null; L.state.settings.todayStart = 'free'; L.ui.todayDay = null; L.render(); const h = document.querySelector('.hero'); const one = h.querySelectorAll('[data-act="startFree"]').length; h.querySelector('[data-act="startAltOpen"]').click(); await new Promise(r => setTimeout(r, 60)); const o = [...document.querySelectorAll('#modal .ob-opt b')].map(b => b.textContent); L.ACT.mClose(); delete L.state.settings.todayStart; return { one, o }; });
     ok(fm.one === 1 && /^Plan: /.test(fm.o[0]) && fm.o.includes('Pick for Me') && !fm.o.some(o => /Blank Session/i.test(o)), 'with Today starting blank: one Start, and Change offers the plan\'s day first' + T, fm);

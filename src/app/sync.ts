@@ -25,6 +25,7 @@ import type { Rec, Trashed } from './records';
 import type { Session } from './types';
 import {
   CORE_ARR,
+  CORE_LATER,
   CORE_FIELDS,
   baseFor,
   bodyChunkOf,
@@ -431,6 +432,8 @@ export function mergeChunk(
       bf = (base && base.f) || {},
       bs = (base && base.s) || {};
     for (const k of CORE_ARR) out[k] = merge3List(ba ? ba[k] || {} : null, l[k], r[k], remoteWins, stat, k);
+    // A list absent when empty stays absent when the merge leaves it empty, as the log's core has it.
+    for (const k of CORE_LATER) if (!arr(out[k])?.length) delete out[k];
     for (const k of CORE_FIELDS) {
       const v = merge3Val(base ? bf[k] : '?', l[k], r[k], remoteWins, stat, recordKey('', k));
       if (v === undefined) delete out[k];
@@ -508,7 +511,9 @@ function applyChunk(id: string, data: Rec | null): void {
         activeRoutineId: c.activeRoutineId,
         deloadWeek: c.deloadWeek,
         injuries: c.injuries,
-        trash: c.trash
+        trash: c.trash,
+        // The lists a newer build added, as the document holds them: absent, none.
+        ...Object.fromEntries(CORE_LATER.map(k => [k, c[k]]))
       })
     );
   } else if (id.startsWith('b-')) {

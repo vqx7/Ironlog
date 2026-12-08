@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-287, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1 and REV46-2)
+### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-291, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1, REV46-2 and REV47-1)
 
 - **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
   19:50: "user must have easily optionality to carry over or skip a day in a plan if they miss/skip/sit out a workout.
@@ -431,9 +431,43 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   (breaks.ts): only the break's own days change, End its days from today on, Remove all. REV45-5 had given a skip with
   no time a place among the day's sessions, a guess either way (REV46-1); a skip is now kept only with its time, which
   every skip the app makes has.
-- **A known limit, written in PENDING.md (337, devices several builds apart):** a phone still on 2.81 or 2.82 keeps
-  breaks, eased areas and asks when it saves (tests/migration.js) but reads none of them, so there a rest day set on
-  2.83 shows as missed.
+- **One account on every device (V, 2026-12-08 11:54: "why is it not functioning like any other app where its just one
+  account regardless of how many devices ... Are we not using objects classes ... that would make this proper?"):**
+  breaks and eased areas had been kept as one value inside the settings, so they behaved as a setting (the later save
+  whole) where the lifter expects records: two tabs or two phones each adding a break kept one (REV44-4), and a first
+  sign-in kept the account's settings and so dropped the phone's breaks, eased areas and, listed by hand, its injuries
+  (REV44-5). Each is now a record of the log's own list, named by its natural key (a span's first day, a skip's day
+  and workout, an eased area's area), a row of its own kind on the account's rows and a record of core in the
+  documents; a first sign-in joins every list core holds record by record (`coreLists` over `CORE_ARR`), so a list
+  added later is joined with no line naming it. tests/breaks.js 14 runs it on phones in Node and fails on b605018.
+- **A week is read against the plan it ended with (V, 2026-12-08: "Obviously do the right thing no fucking quirks"):**
+  a change that moves the plan (another routine, days added or taken off, Freestyle on or off) keeps the new plan with
+  that week as part of the change (`keepWeekPlan`, act.ts, the log's `weekPlans`), and a past week reads it, else what
+  its sessions recorded, so a routine cut after the week's last workout reads the same on the Sunday and the Monday
+  after (REV45-2). Building it found that every past week read as one a week while Freestyle was on, and a week of
+  Freestyle sessions alone against the routine (NEW-288). tests/week.js 10 fails on b605018.
+- **No phone drops what a newer one keeps (NEW-289; V, 2026-12-08 13:04: "fix everything i called you out on especially
+  2"):** a phone on 2.82 writes the account's core without the lists it does not know, so on an account its documents
+  decide it erased a break set on 2.83. An account a phone on 2.83 syncs now asks for its level (3) before anything is
+  written (`raiseLevel`), and a phone on an older build stops, says to update and writes nothing, its log kept. A rule
+  reading an older build's core as silent on the lists was tried and taken out: it needed every core to carry the
+  lists even when empty, and in Node a 2.82 phone and a 2.83 phone then wrote core in turn on every sync with nothing
+  changed (12 writes in 6 rounds). tests/breaks.js 14 runs a phone on 2.82's source beside this build.
+- **Every list of things the lifter makes is records (NEW-290; V, 2026-12-08 13:05: "all such patterns must be
+  rectified properly"):** an audit of the settings found one more: the rest weeks older builds kept inside the settings
+  and their deload week beside them, now read into the log's breaks and kept nowhere else. Every other setting is one
+  choice whose later change is the right one.
+- **A first sign-in keeps a setting made on the phone alone (NEW-291):** the settings came whole from the side with more
+  sessions; a setting absent unless set and set only on the phone (Small plates, Your gym, a name, the profile) is now
+  kept, as a lift's setting made on one side only is (`joinSettings`, firstjoin.ts).
+- **The suites on the rule:** an account's first layout and **Switch back** write this build's level; tests/rows.js
+  reads a phone on 2.78.2 beside this build as stopped and saying to update, and updates it (the same phone, from what
+  it kept) before the rules are read (tests/simlib.js `update`): the mixed cases, the probes and the stored histories
+  beside 2.78.2 hold every rule but their row's (the probe mixr-n241 reaches NEW-241's outcome through the base the older
+  phone wrote before it stopped), and the switch is held by a device on 2.78 a phone updated from 2.82 knew.
+- **A known limit, written in PENDING.md (337, devices several builds apart):** a phone on a build before 2.78 reads no
+  level, so on an account its documents decide it keeps syncing and erases the lists it does not know (NEW-292); on an
+  account its rows decide its document writes are refused.
 
 ### r131 (2026-12-03, version 2.82; every name in title style, and the items left from 2.81's screen and the backlog; tracker rows NEW-279, NEW-274, NEW-273 and NEW-260)
 

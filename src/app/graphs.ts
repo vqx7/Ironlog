@@ -574,7 +574,7 @@ function breakWord(I: Idx, w: string): string | null {
   if (br.some(b => b && b.k === 'rest')) return 'Rest';
   if (br.some(b => b && b.k === 'deload')) return 'Deload';
   if (I.lightWk[w]) return 'Lighter';
-  return (state.settings.breaks || []).some(b => b.k === 'skip' && b.on >= w && b.on <= addDays(w, WEEK_DAYS - 1))
+  return (state.breaks || []).some(b => b.k === 'skip' && b.on >= w && b.on <= addDays(w, WEEK_DAYS - 1))
     ? 'Skipped'
     : null;
 }

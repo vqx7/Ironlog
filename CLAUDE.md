@@ -159,7 +159,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
   A first sign-in keeps everything the phone made (sessions, weigh-ins, cardio, a workout in progress, routines, custom
-  exercises) beside the account's, with no Undo; of two workouts in progress, the other device's ticked sets are saved;
+  exercises, injuries, breaks, eased areas and the plans weeks ended with; every list core holds, `CORE_ARR`, joined
+  record by record, `firstJoin`, and a setting absent unless set and set only on the phone, `joinSettings`) beside the
+  account's, with no Undo; what the lifter makes is a record of the log's
+  own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
   demo data never goes into an account (r55). A lift both logs hold, there or when a log kept aside is joined, is joined
   field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two
   phones or in two tabs keeps the later edit by that record's own edit time, kept in the sync notes and sent beside
@@ -183,7 +186,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   decides a row's version by arrival. The layout row (`meta/layout`) says which layer decides and the level of
   build it asks for: a build that does not know it stops syncing and says to update (`rowsGate`, read whatever
   else failed; kept on the phone so the next app open knows before its first request; what cannot be read in it is
-  read as more than the build knows). The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
+  read as more than the build knows). An account a phone syncs asks for that phone's level before anything is written
+  (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept), so a phone on a
+  build that would drop what a newer one keeps as records stops and says to update, its log kept, and syncs once
+  updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"); a new account's first layout and **Switch
+  back** write this build's level. The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
   every suite reaches it through `tests/rowsdb.js`, a real Postgres engine, so no suite keeps a copy of the
   account's rules in JavaScript. A rule added to the rows' modules or to the SQL gets a copy with that rule broken that
   must fail (`tests/rows.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`).
@@ -199,7 +206,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   copies of a record meet (a row read in, a crossing either way, the look) one rule decides, `decide` in rowsrule.ts,
   the only module that does (`tests/hygiene.js`), and a copy it keeps or joins is timed just past the copies it met, never as now; two copies in Recently deleted are ordered as the account orders them, the copy by its version and the deletion by its mark. Two different
   workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
-  layout back at the first phase's level with `made` kept and `hold`; every other phone crosses back however it learns
+  layout back with the documents deciding, at this build's level, with `made` kept and `hold`; every other phone crosses back however it learns
   of it, once the account, asked at that moment, says so (what a tab holds of the layout can be older than the account's), reading the documents into its log with each of its own changes not yet in the rows decided against the
   documents' copy by the same rule. A write with no answer is never forgotten: one the next read does not bring is
   superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
@@ -264,9 +271,15 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
   (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
   else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
-  plates make (r55.1). A past week is read against what its routine
-  planned then (each session records it, `pw`), never the routine as it is now, and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
-  A break set with Take a Break is dated days (`breaks`, breaks.ts; 2.83, NEW-283): a rest day asks for nothing and its
+  plates make (r55.1). A week is read against the plan it ended with (V, 2026-12-08): this week the plan in use; a past
+  week the plan the lifter set during it after training in it (a change of routine, days or Freestyle in a week already
+  trained in keeps the new plan with that week, `keepWeekPlan` in act.ts, `weekPlans`), else what its sessions recorded
+  (`pw`; a week of Freestyle sessions alone, one), never the plan as it is now where either says, and a lift's session by the sets its plan gave
+  it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
+  A break set with Take a Break is dated days (`breaks`, the log's own list, each named by its first day or its
+  workout and day, breaks.ts; 2.83, NEW-283); the rest weeks and deload week older builds kept in the settings and beside
+  them are read into that list on the days no break of the lifter's own holds and kept nowhere else (V, 2026-12-08: "all
+  such patterns must be rectified properly"): a rest day asks for nothing and its
   week that much less (`weekNeedIn`), so a week all rest neither joins nor breaks the streak, and adherence and the
   averages pass it; a session on a deload day is a deload, marked before or after it was saved; a workout let go with
   **Skip It** is not owed that week; a lift's chart draws its deload and lighter sessions off the line and one held for

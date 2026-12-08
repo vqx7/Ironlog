@@ -155,7 +155,7 @@ function wide(seed, LIB) {
   const kin = LIB.filter(e => !seen.has(e.id) && !e.bw && lifts.some(L => !L.e.custom && L.e.equip === e.equip && L.e.primary === e.primary && ['barbell', 'dumbbell', 'landmine'].includes(e.equip)));
   const ids = [...lifts.map(L => L.e.id), ...(gone ? [gone] : []), 'constructor', pick(LIB).id, ...(kin.length ? [pick(kin).id] : [])];
   // Breaks set with Take a Break (2.83): deload and rest days, before, around and after today, a workout skipped, a lift
-  // eased back in after an injury cleared, and an injury that asks how it is. From a stream of their own, and only in
+  // eased back in after an injury cleared, an injury that asks how it is, and a week whose plan changed during it. From a stream of their own, and only in
   // half the ordinary histories, so every other history stays the one it was and still reaches the coach's rarer lines
   // (a break on today or just behind says the break first and holds a deload suggestion back).
   if (mode !== 'normal' || seed % 2) return { raw, today, ids };
@@ -177,9 +177,11 @@ function wide(seed, LIB) {
   // In the order the app stores them (breaks.ts sortedBreaks): by day, a span's first or a skip's, then kind.
   const at = x => (x.k === 'skip' ? x.on : x.from);
   breaks.sort((x, y) => (at(x) < at(y) ? -1 : at(x) > at(y) ? 1 : x.k < y.k ? -1 : x.k > y.k ? 1 : 0));
-  if (breaks.length) raw.settings.breaks = breaks;
-  if (bChance(0.15)) raw.settings.ease = [{ m: bChance(0.6) ? bPick(lifts).e.primary : bPick(JOINTS), on: dayAt(today, -bInt(0, 20)) }];
+  if (breaks.length) raw.breaks = breaks;
+  if (bChance(0.15)) raw.ease = [{ id: bChance(0.6) ? bPick(lifts).e.primary : bPick(JOINTS), on: dayAt(today, -bInt(0, 20)) }];
   if (injuries.length && bChance(0.5)) injuries[0].ask = dayAt(today, bInt(-3, 7));
+  // The plan changed during a week (act.ts keeps it with the week): a routine's own count, or Freestyle's one.
+  if (bChance(0.3)) raw.weekPlans = [{ id: dayAt(wsOf(today), -7 * bInt(1, 8)), r: R1.id, n: bInt(1, 6) }, ...(bChance(0.4) ? [{ id: wsOf(today), r: '', n: 1 }] : [])];
   return { raw, today, ids };
 }
 

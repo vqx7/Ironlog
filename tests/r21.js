@@ -122,7 +122,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const dl = await ev(() => !!window.__ironlog.state.draft.deload && !!window.__ironlog.state.draft.notes);
   await topDiscard();
   ok(dl && await ev(() => window.__ironlog.state.draft === null), 'the app\'s own note on a one-day deload does not count as entered');
-  await ev(() => { const L = window.__ironlog; delete L.state.settings.breaks; L.invalidate(); L.saveNow(); L.render(); });
+  await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.invalidate(); L.saveNow(); L.render(); });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120);
   await ev(() => { const d = window.__ironlog.state.draft; d.cardio.push({ id: 'c1', kind: 'bike', min: 10, hr: null, when: 'pre' }); });
   await topDiscard();

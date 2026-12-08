@@ -406,9 +406,9 @@ export function weekCard(): TemplateResult {
   }
   const ws = weekShown();
   if (ws !== weekStart(today())) {
-    /* Another week: its dates, and its sessions against what was planned then, as its sessions recorded it, less its
-       breaks (weekNeed, the count the streak and adherence read); with no record, its sessions alone, never against the
-       routine as it is now; or what is planned ahead. */
+    /* Another week: its dates, and its sessions against the plan it ended with, less its breaks (weekNeed, the count
+       the streak and adherence read); with nothing to say what that was, or in a Freestyle week, its sessions alone,
+       never against the routine as it is now; or what is planned ahead. */
     const n = weekSessions(ws);
     const rec = weekRecorded(ws);
     const ahead = ws > weekStart(today());
@@ -421,7 +421,7 @@ export function weekCard(): TemplateResult {
       ? planWords(planned)
       : isRestWeek(ws)
         ? `Rest week${n ? `, ${n} session${n === 1 ? '' : 's'}` : ''}`
-        : freeMode() || rec == null
+        : rec == null
           ? `${n} session${n === 1 ? '' : 's'}`
           : `${n} of ${weekNeed(ws)} sessions`;
     return section({ sk: 'today:week', key: 'week', title: weekWords(ws), sub, body });

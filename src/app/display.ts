@@ -816,7 +816,7 @@ export function weekSkipped(R: Routine): Set<string> {
   const out = new Set<string>();
   if (R.schedule !== 'weekly') return out;
   const cur = weekStart(today());
-  for (const k of skipsIn(state.settings.breaks, R.id, cur, addDays(cur, SUNDAY))) {
+  for (const k of skipsIn(state.breaks, R.id, cur, addDays(cur, SUNDAY))) {
     const di = R.days.findIndex(d => d.id === k.day);
     if (di >= 0) out.add(`${di}:${k.part || 1}`);
   }

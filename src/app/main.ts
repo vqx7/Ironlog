@@ -363,6 +363,7 @@ import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
 import {
+  skipOf,
   skipsIn,
   sortedBreaks,
   spanDays,
@@ -884,6 +885,7 @@ function exposeForTests(): void {
     withEnded,
     withGaps,
     withSkip,
+    skipOf,
     sortedBreaks,
     skipsIn,
     freeMode,

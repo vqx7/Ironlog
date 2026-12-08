@@ -182,7 +182,7 @@ export function cycleStateIn(
     ...M.s.sessions
       .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
       .map(x => ({ s: x, i: sessDayIdx(R, x) })),
-    ...skipsIn(M.s.settings.breaks, R.id, '', T).map(k => ({
+    ...skipsIn(M.s.breaks, R.id, '', T).map(k => ({
       s: { date: k.on, t: k.t, id: k.day },
       i: R.days.findIndex(d => d.id === k.day),
       skip: true as const

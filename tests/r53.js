@@ -28,7 +28,7 @@ const FILE = process.argv[2] || 'index.html';
   const run = async (kind) => {
     await ev((kind) => {
       const L = window.__ironlog; const S = L.state;
-      S.draft = null; S.deloadWeek = kind === 'deload' ? L.weekStart(L.today()) : null;
+      S.draft = null; S.breaks = kind === 'deload' ? L.withSpan([], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }) : [];
       // Restore the routine day each run, so each starts from the starter's Upper A.
       const R = S.routines.find(r => r.id === S.activeRoutineId); R.days[0].items = R.days[0].items.filter(i => i.exId !== 'frontSquat' && i.exId !== 'backSquat');
       L.saveNow(); L.render();
@@ -73,7 +73,7 @@ const FILE = process.argv[2] || 'index.html';
       // unit and read in the other is put on the other unit's steps since r53 (tests/r53b.js), which is not what this part is about.
       S.settings.unit = 'kg';
       S.sessions = ['2026-10-01', '2026-10-08'].map((d, i) => ({ id: 'b' + i, date: d, dayIdx: 0, dayId: R.days[0].id, dayName: 'Upper A', routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [set(100, 8), set(100, 8)] }] }));
-      S.draft = null; S.deloadWeek = null; L.invalidate(); L.saveNow(); L.render();
+      S.draft = null; S.deloadWeek = null; S.breaks = []; L.invalidate(); L.saveNow(); L.render();
     });
     // A lighter day with the bench press alone: its sets as [load, reps], every one done (a number alone: two sets of 8 at it).
     const one = async (w) => {
@@ -130,7 +130,7 @@ const FILE = process.argv[2] || 'index.html';
       // equipment, 10 lb since r68, would take this kg log shown in lb to the nearest 10 lb load, 225).
       const be = S.exercises.find(x => x.id === 'bench'); if (be) be.inc = 5 * 0.45359237;
       S.sessions = ['2026-10-01', '2026-10-08'].map((d, i) => ({ id: 'h' + i, date: d, dayIdx: 0, dayId: R.days[0].id, dayName: 'Upper A', routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [set(100, 10), set(100, 10), set(100, 9), set(100, 8)] }] }));
-      S.draft = null; S.deloadWeek = null; S.injuries = []; L.invalidate(); L.saveNow(); L.render();
+      S.draft = null; S.deloadWeek = null; S.breaks = []; S.injuries = []; L.invalidate(); L.saveNow(); L.render();
     });
     const next = () => ev(() => { const L = window.__ironlog; const b = L.newBlock('bench', L.planFor('bench'), {}); return { target: b.target, sw: b.sw }; });
     const before = await next();
@@ -173,7 +173,7 @@ const FILE = process.argv[2] || 'index.html';
       const set = r => ({ w: 0, r, rir: 1, warm: false, drop: false });
       // Hanging leg raises (no estimate), a plank (a timed hold) and pull-ups before any weigh-in (a load of 0, so no reading): 12, 60 s and 8, two sets each, on two Thursdays.
       S.sessions = ['2026-09-24', '2026-10-01'].map((d, i) => ({ id: 'n' + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'hangingLegRaise', rr: [8, 12], sets: [set(12), set(12)] }, { exId: 'plank', rr: [30, 60], sets: [set(60), set(60)] }, { exId: 'pullup', rr: [6, 10], sets: [set(8), set(8)] }] }));
-      S.bodyweights = []; S.injuries = []; S.draft = null; S.deloadWeek = null; L.invalidate(); L.saveNow();
+      S.bodyweights = []; S.injuries = []; S.draft = null; S.deloadWeek = null; S.breaks = []; L.invalidate(); L.saveNow();
     });
     const next = () => ev(ids => { const L = window.__ironlog; return Object.fromEntries(ids.map(id => { const b = L.newBlock(id, L.planFor(id), {}); return [id, { target: b.target, sw: b.sw, last: b.last }]; })); }, IDS);
     const before = await next();
@@ -239,7 +239,7 @@ const FILE = process.argv[2] || 'index.html';
       S.sessions = wk.map((d, i) => ({ id: 'c' + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(), set()] })) }));
       // Then one Lighter day on Saturday 10 October, a poor night: bench at 90.
       S.sessions.push({ id: 'cl', date: '2026-10-10', dayIdx: 0, dayId: null, dayName: 'Session (lighter)', routineId: '', free: true, light: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 8, rir: 3, warm: false, drop: false }] }] });
-      S.injuries = []; S.draft = null; S.deloadWeek = null; L.invalidate(); L.saveNow();
+      S.injuries = []; S.draft = null; S.deloadWeek = null; S.breaks = []; L.invalidate(); L.saveNow();
     });
     const lighterDay = await ev(() => { const L = window.__ironlog; return { coach: L.coach().text, stalled: Object.entries(L.IDX().exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort() }; });
     // The same six weeks, and the Lighter day with the bench at 105 x 8, one set: a weight PR, so the bench is moving, not stalled; a PR is a PR whenever it happens (the fifth review).
@@ -274,11 +274,11 @@ const FILE = process.argv[2] || 'index.html';
       const set = (w) => ({ w, r: 8, rir: 1, warm: false, drop: false });
       const ses = (id, date, mark, w) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, deload: mark === 'deload', light: mark === 'light', notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(w), set(w)] })) });
       S.sessions = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01'].map((d, i) => ses('k' + i, d, '', 100)).concat(late.map(([id, d, mark, w]) => ses(id, d, mark, w)));
-      S.deloadWeek = null; L.saveNow();
+      S.deloadWeek = null; S.breaks = []; L.saveNow();
     }, late); };
     // A normal Monday and Wednesday, then Deload week tapped on the Saturday with nothing more done: no deload happened.
     await weeks([['n1', '2026-10-05', '', 100], ['n2', '2026-10-07', '', 100]]);
-    await ev(() => { const L = window.__ironlog; L.state.deloadWeek = '2026-10-05'; L.saveNow(); });
+    await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: '2026-10-05', to: L.addDays('2026-10-05', 6) }); L.saveNow(); });
     const markedLate = await read();
     // Deload sessions on Wednesday and Friday done at the usual 100 x 8, 8 for every lift: no deload happened either.
     await weeks([['n1', '2026-10-05', '', 100], ['d1', '2026-10-07', 'deload', 100], ['d2', '2026-10-09', 'deload', 100]]);
@@ -301,7 +301,7 @@ const FILE = process.argv[2] || 'index.html';
     // Freestyle mode: Deload week tapped on Wednesday, normal Monday and Tuesday, then Thursday and Friday as blank sessions at 90, which a blank
     // session does not tag as deloads (PENDING 311): the marked week's last two, done lighter, so no deload is asked for again (the sixth review).
     await weeks([['n1', '2026-10-05', '', 100], ['n2', '2026-10-06', '', 100], ['f1', '2026-10-08', '', 90], ['f2', '2026-10-09', '', 90]]);
-    await ev(() => { const L = window.__ironlog; L.state.deloadWeek = '2026-10-05'; L.saveNow(); });
+    await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: '2026-10-05', to: L.addDays('2026-10-05', 6) }); L.saveNow(); });
     const freeDeload = await read();
     // Back to the first six weeks and the Lighter day after them, for the injury check below.
     await ev(() => {

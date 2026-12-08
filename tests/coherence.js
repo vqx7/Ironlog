@@ -152,7 +152,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
   {
     const P = await open(FILE, { browser, clock: '2026-10-14T10:00:00' });
     await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = [];
-      L.state.settings.restWeeks = [L.weekStart(L.today())]; L.saveNow(); L.invalidate(); });
+      L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'rest', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); L.invalidate(); });
     const r = await P.page.evaluate(readAll);
     ok(!r.ring, 'a rest week shows no week ring', r.ring);
     ok(/^Rest week/.test(r.weekSub), 'This week says Rest week', r.weekSub);
@@ -171,7 +171,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); R.schedule = 'weekly';
       const ws = L.weekStart(L.today()); const train = R.days.map((d, i) => [d, i]).filter(([d]) => !d.rest && d.items.length);
       const [a, b, c] = train.slice(-3);
-      L.state.settings.breaks = [{ k: 'rest', from: L.addDays(ws, -21), to: L.addDays(ws, -15) }, { k: 'deload', from: L.addDays(ws, -7), to: L.addDays(ws, -1) },
+      L.state.breaks = [{ k: 'rest', from: L.addDays(ws, -21), to: L.addDays(ws, -15) }, { k: 'deload', from: L.addDays(ws, -7), to: L.addDays(ws, -1) },
         { k: 'rest', from: L.addDays(ws, a[1]), to: L.addDays(ws, a[1]) }, { k: 'rest', from: L.addDays(ws, b[1]), to: L.addDays(ws, b[1]) }, { k: 'skip', on: L.addDays(ws, c[1]), r: R.id, day: c[0].id, t: Date.now() }];
       L.state = L.normalize(L.state); L.saveNow(); L.invalidate(); });
     const r = await P.page.evaluate(readAll);
@@ -541,7 +541,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       L.ACT.mClose && L.ACT.mClose();
       const guide = L.guideText ? L.guideText() : '';
       // A deload day: the card's count of sets is the sets the session then holds (NEW-285).
-      S.settings.breaks = [{ k: 'deload', from: L.today(), to: L.today() }]; L.state = L.normalize(S); L.saveNow(); L.invalidate(); L.render(); await new Promise(res => setTimeout(res, 80));
+      S.breaks = [{ k: 'deload', from: L.today(), to: L.today() }]; L.state = L.normalize(S); L.saveNow(); L.invalidate(); L.render(); await new Promise(res => setTimeout(res, 80));
       const cardSets = +((/(\d+) sets/.exec(document.querySelector('#view .hero h2 + p').textContent) || [])[1]);
       document.querySelector('#view .hero [data-act="startSession"]').click(); await new Promise(res => setTimeout(res, 150));
       const sessionSets = L.state.draft ? L.state.draft.ex.reduce((a, b) => a + b.sets.filter(x => !x.warm).length, 0) : null;

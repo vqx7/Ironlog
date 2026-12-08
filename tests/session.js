@@ -980,7 +980,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     let ok = okAs('L-23');
     const { browser, page, errors } = await open(FILE, { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const ev = (f, a) => page.evaluate(f, a);
-    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; delete L.state.settings.breaks; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
+    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; delete L.state.breaks; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
     // r35: a lighter day starts from the card's Change sheet; since 2.83 it is a one-day deload in Take a Break (1 Day, Start,
     // then the card's start).
     const start = async (light) => { await fresh(); if (light) { await page.click('.hero [data-act="brkOpen"]'); await page.waitForTimeout(80); await page.click('#modal [data-act="brkLen"][data-n="1"]'); await page.waitForTimeout(40); await page.click('#modal [data-act="brkGo"]'); await page.waitForTimeout(120); } await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120); };
@@ -1067,12 +1067,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
     // 9. Deload week: a swap keeps the deload count.
     await fresh();
-    await ev(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.render(); });
+    await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.render(); });
     await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120);
     const n9 = await work(0);
     await swap(0);
     ok(await work(0) === n9 && await ev(() => !!window.__ironlog.state.draft.deload), `a deload session's swap keeps its ${n9} sets`);
-    await ev(() => { window.__ironlog.state.deloadWeek = null; });
+    await ev(() => { delete window.__ironlog.state.breaks; window.__ironlog.invalidate(); });
 
     ok = okAs('L-28');
     // 10. Finishing a trimmed, swapped session: nothing is marked, and the lifts trimmed below their usual read so from the log (r54).

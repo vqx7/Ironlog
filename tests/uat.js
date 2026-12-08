@@ -111,9 +111,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // Deload count on Today matches the session: a week of deload days set as Take a Break sets them (2.83, NEW-283), the
   // card's pill saying so where its date line was.
   await fresh();
-  const dl = await ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); L.state.settings.breaks = [{ k: 'deload', from: ws, to: L.addDays(ws, 6) }]; L.invalidate(); L.ui.todayDay = 2; L.render(); const pill = document.querySelector('.hero .kpill'); const m = document.querySelector('.hero h2 + p').textContent.match(/(\d+) sets/); return { pill: pill ? pill.textContent.trim() : '', n: m && +m[1] }; });
+  const dl = await ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); L.state.breaks = [{ k: 'deload', from: ws, to: L.addDays(ws, 6) }]; L.invalidate(); L.ui.todayDay = 2; L.render(); const pill = document.querySelector('.hero .kpill'); const m = document.querySelector('.hero h2 + p').textContent.match(/(\d+) sets/); return { pill: pill ? pill.textContent.trim() : '', n: m && +m[1] }; });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(100);
-  const dn = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const n = d.ex.reduce((a, b) => a + b.sets.length, 0); delete L.state.settings.breaks; L.invalidate(); return n; });
+  const dn = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const n = d.ex.reduce((a, b) => a + b.sets.length, 0); delete L.state.breaks; L.invalidate(); return n; });
   ok(/^Deload · Day \d\/7$/.test(dl.pill) && dl.n === dn, `deload sets on Today match the session (${dl.n} vs ${dn}), the card saying Deload (${dl.pill})`);
 
   // Editing a saved session: re-ticking a set does not start the rest timer.

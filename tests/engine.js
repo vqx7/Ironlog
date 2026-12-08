@@ -38,7 +38,7 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps'];
+const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -121,19 +121,21 @@ const EXTRA = {
   // Its plain functions on lists: the log's breaks and older builds' marks read as spans, the span a day is in, a span's
   // days, days taken out (inside, across either end, all of it, a skip), a span or skip put in over what is there, the
   // stored order, and a routine's skips in a window.
-  spansOf: (s) => [[s.settings.breaks, s.settings.restWeeks, s.deloadWeek], [undefined, undefined, null], [[{ k: 'rest', from: '2026-10-05', to: '2026-10-11' }], ['2026-10-05'], '2026-10-12']],
+  spansOf: (s) => [[s.breaks], [undefined], [[{ id: '2026-10-12', k: 'deload', from: '2026-10-12', to: '2026-10-18' }, { id: '2026-10-05', k: 'rest', from: '2026-10-05', to: '2026-10-11' }, { id: '2026-10-07:r1:d0:1', k: 'skip', on: '2026-10-07', r: 'r1', day: 'd0', t: 1791000000000 }]]],
   spanOn: () => { const L = window.__ironlog; const sp = L.spans(); const t = L.today(); return [-8, -1, 0, 1, 6, 13].map(k => [sp, L.addDays(t, k)]).concat([[[], t]]); },
   spanDays: () => [[{ from: '2026-10-05', to: '2026-10-05' }], [{ from: '2026-10-05', to: '2026-10-18' }], [{ from: '2026-12-28', to: '2027-01-03' }]],
-  withoutDays: (s) => { const L = window.__ironlog; const b = s.settings.breaks || []; const t = L.today(); const w = [{ k: 'rest', from: '2026-10-05', to: '2026-10-18' }, { k: 'deload', from: '2026-10-20', to: '2026-10-26' }, { k: 'skip', on: '2026-10-07', r: 'r1', day: 'd0', t: 1791000000000 }]; return [[b, t, t], [b, L.addDays(t, -3), L.addDays(t, 3)], [b, '2000-01-01', '2099-12-31'], [w, '2026-10-08', '2026-10-10'], [w, '2026-10-01', '2026-10-06'], [w, '2026-10-17', '2026-10-21'], [w, '2026-10-26', '2026-10-30'], [w, '2026-10-05', '2026-10-26']]; },
-  withSpan: (s) => { const L = window.__ironlog; const b = s.settings.breaks || []; const t = L.today(); return [[b, { k: 'rest', from: t, to: L.addDays(t, 6) }], [b, { k: 'deload', from: L.addDays(t, -2), to: L.addDays(t, 2) }], [[], { k: 'rest', from: t, to: t }]]; },
+  withoutDays: (s) => { const L = window.__ironlog; const b = s.breaks || []; const t = L.today(); const w = [{ k: 'rest', from: '2026-10-05', to: '2026-10-18' }, { k: 'deload', from: '2026-10-20', to: '2026-10-26' }, { id: '2026-10-07:r1:d0:1', k: 'skip', on: '2026-10-07', r: 'r1', day: 'd0', t: 1791000000000 }]; return [[b, t, t], [b, L.addDays(t, -3), L.addDays(t, 3)], [b, '2000-01-01', '2099-12-31'], [w, '2026-10-08', '2026-10-10'], [w, '2026-10-01', '2026-10-06'], [w, '2026-10-17', '2026-10-21'], [w, '2026-10-26', '2026-10-30'], [w, '2026-10-05', '2026-10-26']]; },
+  withSpan: (s) => { const L = window.__ironlog; const b = s.breaks || []; const t = L.today(); return [[b, { k: 'rest', from: t, to: L.addDays(t, 6) }], [b, { k: 'deload', from: L.addDays(t, -2), to: L.addDays(t, 2) }], [[], { k: 'rest', from: t, to: t }]]; },
   // An older build's mark ended: its days before today kept where no span of the lifter's holds them (inside, across
   // either end, and all of them).
-  withGaps: (s) => { const L = window.__ironlog; const b = s.settings.breaks || []; const t = L.today(); const w = [{ k: 'deload', from: '2026-10-06', to: '2026-10-07' }, { k: 'skip', on: '2026-10-08', r: 'r1', day: 'd0', t: 1791100000000 }]; return [[b, { k: 'rest', from: L.addDays(t, -6), to: L.addDays(t, -1) }], [w, { k: 'rest', from: '2026-10-05', to: '2026-10-10' }], [w, { k: 'deload', from: '2026-10-07', to: '2026-10-09' }], [w, { k: 'rest', from: '2026-10-06', to: '2026-10-07' }], [[], { k: 'rest', from: '2026-10-05', to: '2026-10-05' }]]; },
-  withEnded: (s) => { const L = window.__ironlog; const b = s.settings.breaks || []; const t = L.today(); const own = b.filter(x => x.k !== 'skip'); const w = [{ k: 'deload', from: '2026-10-08', to: '2026-10-09' }, { k: 'rest', from: '2026-10-20', to: '2026-10-26' }]; const rw = { k: 'rest', from: '2026-10-05', to: '2026-10-11', was: 'rw' }; const out = []; for (const x of own) for (const how of ['end', 'remove']) out.push([b, x, how, t]); for (const how of ['end', 'remove']) for (const d of ['2026-10-04', '2026-10-05', '2026-10-08', '2026-10-10', '2026-10-12', '2026-10-15']) { out.push([w, rw, how, d]); out.push([w, { k: 'rest', from: '2026-10-20', to: '2026-10-26' }, how, d === '2026-10-15' ? '2026-10-29' : L.addDays(d, 17)]); } out.push([w, { k: 'deload', from: '2026-10-05', to: '2026-10-11', was: 'dw' }, 'end', '2026-10-09']); return out; },
-  withSkip: (s) => { const L = window.__ironlog; const b = s.settings.breaks || []; const t = L.today(); const k = { k: 'skip', on: t, r: 'r1', day: 'd0', t: 1791000000000 }; return [[b, k], [[k], k], [b, { ...k, day: 'd1', part: 2 }], [[{ ...k, part: 2 }], k]]; },
-  sortedBreaks: (s) => [[s.settings.breaks || []], [[{ k: 'skip', on: '2026-10-07', r: 'r', day: 'd', t: 1791000000000 }, { k: 'rest', from: '2026-10-07', to: '2026-10-07' }, { k: 'deload', from: '2026-10-07', to: '2026-10-09' }, { k: 'deload', from: '2026-10-01', to: '2026-10-02' }]]],
-  skipsIn: (s) => { const L = window.__ironlog; const t = L.today(); return [[s.settings.breaks, s.activeRoutineId, L.addDays(t, -14), t], [s.settings.breaks, 'none', '2000-01-01', '2099-12-31'], [undefined, 'r1', t, t]]; },
-  ...Object.fromEntries(['breakOn', 'restDay'].map(n => [n, (s) => { const L = window.__ironlog; const t = L.today(); const ds = new Set([-8, -1, 0, 1, 6, 13].map(k => L.addDays(t, k))); for (const x of (s.settings.breaks || [])) if (x.k !== 'skip') { ds.add(x.from); ds.add(x.to); ds.add(L.addDays(x.to, 1)); } return [...ds].sort().map(d => [d]); }])),
+  withGaps: (s) => { const L = window.__ironlog; const b = s.breaks || []; const t = L.today(); const w = [{ k: 'deload', from: '2026-10-06', to: '2026-10-07' }, { id: '2026-10-08:r1:d0:1', k: 'skip', on: '2026-10-08', r: 'r1', day: 'd0', t: 1791100000000 }]; return [[b, { k: 'rest', from: L.addDays(t, -6), to: L.addDays(t, -1) }], [w, { k: 'rest', from: '2026-10-05', to: '2026-10-10' }], [w, { k: 'deload', from: '2026-10-07', to: '2026-10-09' }], [w, { k: 'rest', from: '2026-10-06', to: '2026-10-07' }], [[], { k: 'rest', from: '2026-10-05', to: '2026-10-05' }]]; },
+  withEnded: (s) => { const L = window.__ironlog; const b = s.breaks || []; const t = L.today(); const own = b.filter(x => x.k !== 'skip'); const w = [{ k: 'deload', from: '2026-10-08', to: '2026-10-09' }, { k: 'rest', from: '2026-10-20', to: '2026-10-26' }]; const rw = { k: 'rest', from: '2026-10-05', to: '2026-10-11', was: 'rw' }; const out = []; for (const x of own) for (const how of ['end', 'remove']) out.push([b, x, how, t]); for (const how of ['end', 'remove']) for (const d of ['2026-10-04', '2026-10-05', '2026-10-08', '2026-10-10', '2026-10-12', '2026-10-15']) { out.push([w, rw, how, d]); out.push([w, { k: 'rest', from: '2026-10-20', to: '2026-10-26' }, how, d === '2026-10-15' ? '2026-10-29' : L.addDays(d, 17)]); } out.push([w, { k: 'deload', from: '2026-10-05', to: '2026-10-11', was: 'dw' }, 'end', '2026-10-09']); return out; },
+  withSkip: (s) => { const L = window.__ironlog; const b = s.breaks || []; const t = L.today(); const k = { id: `${t}:r1:d0:1`, k: 'skip', on: t, r: 'r1', day: 'd0', t: 1791000000000 }; const k2 = { ...k, id: `${t}:r1:d1:2`, day: 'd1', part: 2 }; return [[b, k], [[k], k], [b, k2], [[k2], k]]; },
+  sortedBreaks: (s) => [[s.breaks || []], [[{ id: '2026-10-07:r:d:1', k: 'skip', on: '2026-10-07', r: 'r', day: 'd', t: 1791000000000 }, { k: 'rest', from: '2026-10-07', to: '2026-10-07' }, { k: 'deload', from: '2026-10-07', to: '2026-10-09' }, { k: 'deload', from: '2026-10-01', to: '2026-10-02' }]], [[{ id: '2026-10-07:r:e:1', k: 'skip', on: '2026-10-07', r: 'r', day: 'e', t: 1791000000000 }, { id: '2026-10-07:r:d:1', k: 'skip', on: '2026-10-07', r: 'r', day: 'd', t: 1791000000000 }, { id: '2026-10-07:r:d:1', k: 'skip', on: '2026-10-07', r: 'r', day: 'd', t: 1791000000001 }]]],
+  // A skip as a record: a day's first workout and its second, and an id the routine's id and day make safe.
+  skipOf: (s) => { const t = window.__ironlog.today(); return [[t, 'r1', 'd0', undefined, 1791000000000], [t, 'r1', 'd0', 2, 1791000000000], [t, 'R 1', 'd/0', undefined, 1791000000000]]; },
+  skipsIn: (s) => { const L = window.__ironlog; const t = L.today(); return [[s.breaks, s.activeRoutineId, L.addDays(t, -14), t], [s.breaks, 'none', '2000-01-01', '2099-12-31'], [undefined, 'r1', t, t]]; },
+  ...Object.fromEntries(['breakOn', 'restDay'].map(n => [n, (s) => { const L = window.__ironlog; const t = L.today(); const ds = new Set([-8, -1, 0, 1, 6, 13].map(k => L.addDays(t, k))); for (const x of (s.breaks || [])) if (x.k !== 'skip') { ds.add(x.from); ds.add(x.to); ds.add(L.addDays(x.to, 1)); } return [...ds].sort().map(d => [d]); }])),
   easing: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.map(id => L.EX(id)).filter(e => e && e.id).flatMap(e => [[e, t], [e, L.addDays(t, -30)], [e, L.addDays(t, 30)]]); },
   // 2.37 (ST-6): This block vs last, by the log's own block length.
   blocks: () => [[]],
@@ -248,7 +250,7 @@ const str5Log = (h, { LIB, BANDS }, low) => {
   return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null,
     exercises: h.raw.exercises.map(e => (lifts.includes(e.id) ? LIB.find(x => x.id === e.id) : e)),
     routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
-    settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
+    breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
     sessions } };
 };
 // Bench on a heavy day (5 sets of 3 to 5) and a light day (4 of 8 to 12) of a one-week cycle for six weeks, each
@@ -268,18 +270,18 @@ const heavyLight = (h, { LIB, BANDS }, heavy, light, heavyLast) => {
   return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null,
     exercises: h.raw.exercises.map(e => (e.id === 'bench' ? LIB.find(x => x.id === 'bench') : e)),
     routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
-    settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
+    breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
     sessions } };
 };
 const SCENARIOS = [
-  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-77, 60], [-73, 62.5], [-70, 65], [0, 67.5]].map(([n, w], i) => ({ id: 'back' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }),
   (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned))),
   // A bench press in kilograms, then the same weight typed in pounds at another gym (155 lb, the nearest 5 lb load over
   // 70 kg), one more rep there, and a step past it (157.5 lb): the PR reading of a load another unit stands for
   // (prSameLoad, r54), which the wide histories, each made in one unit, may not reach.
-  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-30, 70, 8], [-23, 70, 8], [-16, 155, 8], [-9, 155, 9], [-2, 157.5, 8]].map(([n, w, r], i) => ({ id: 'unit' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: i < 2 ? w : w * 0.45359237, r, rir: 1, done: true }, { w: i < 2 ? w : w * 0.45359237, r: 8, rir: 1, done: true }] }] })) } }),
   // The same Strength 5 x 5 with each minimum brought down to half of what the plan gives a week: every muscle at
@@ -302,26 +304,26 @@ const SCENARIOS = [
   // routine, 100 x 8 x 4 done to a plan of 4, five weeks of 3 sets to a plan of 3 (a set taken off), then 3 sets and 4 to a plan
   // of 4 again: only the session of 3 after the set went back is short (the hold the wide histories, saved without it, never reach).
   h => { const R = { id: 'psR', name: 'Plan sets', schedule: 'cycle', days: [{ id: 'psD', name: 'Push', rest: false, items: [{ uid: 'ps1', exId: 'bench', sets: 4, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 2.5, ss: null }] }] };
-    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
+    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
       sessions: [[100, 4, 4], [102.5, 3, 3], [105, 3, 3], [107.5, 3, 3], [110, 3, 3], [112.5, 3, 4], [112.5, 4, 4]].map(([w, n, ps], i) => ({ id: 'ps' + i, date: day(h.today, -44 + 7 * i), dayIdx: 0, dayId: 'psD', dayName: 'Push', routineId: R.id, notes: '',
         ex: [{ exId: 'bench', rr: [6, 10], sets: Array.from({ length: n }, () => ({ w, r: 8, rir: 1, done: true })), ps }] })) } }; },
   // Back after a break (341 b, r60): bench 3 x 6-10 at 1 in reserve, three sessions at 80 kg x 8, then seven weeks off: the
   // next sets of a first session back (rules 3 and 4), which the wide histories, trained without a break before today, never reach.
   h => { const R = { id: 'rtR', name: 'Return', schedule: 'weekly', days: [{ id: 'rtD', name: 'Push', rest: false, items: [{ uid: 'rt1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 2.5, ss: null }] }] };
-    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
+    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
       sessions: [-63, -56, -49].map((n, i) => ({ id: 'rt' + i, date: day(h.today, n), dayIdx: 0, dayId: 'rtD', dayName: 'Push', routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: 80, r: 8, rir: 1, done: true })) }] })) } }; },
   // The same, then the first session back a week ago at 72.5 kg x 8 x 3 unrated, done as asked: the session after it (rule 5).
   h => { const R = { id: 'rtR', name: 'Return', schedule: 'weekly', days: [{ id: 'rtD', name: 'Push', rest: false, items: [{ uid: 'rt1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 2.5, ss: null }] }] };
-    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
+    return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] }, routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
       sessions: [[-63, 80, 1], [-56, 80, 1], [-49, 80, 1], [-7, 72.5, null]].map(([n, w, rir], i) => ({ id: 'rs' + i, date: day(h.today, n), dayIdx: 0, dayId: 'rtD', dayName: 'Push', routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w, r: 8, rir, done: true })) }] })) } }; },
   // Missed sets (r55, V): a bench session with a set tried and not made between two done and one after them, so the
   // analytics keep them for the Last line in their places (missedTag), which no wide history reaches (their reps are 1 or more).
-  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-9, [[100, 8], [100, 8]]], [-2, [[100, 8], [120, 0], [100, 7], [100, 0]]]].map(([n, sets], i) => ({ id: 'miss' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: sets.map(([w, r]) => ({ w, r, rir: 1, done: true })) }] })) } }),
   // New machine or gym (r61, 343 7): leg press at the old gym, then a session marked new, heavier, and one after it; and a
   // workout in progress marking the bench, which the rules read as starting over now (liftReadIn), which no wide history reaches.
-  h => ({ ...h, ids: ['legPress', 'bench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, ids: ['legPress', 'bench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-28, 'legPress', 160, false], [-21, 'legPress', 165, false], [-14, 'legPress', 230, true], [-7, 'legPress', 235, false], [-7, 'bench', 80, false]].map(([n, exId, w, nw], i) => ({ id: 'nw' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId, rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...(nw ? { nw: true } : {}) }] })),
     draft: { id: 'nwd', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: null, r: null }], nw: true }] } } }),
@@ -333,7 +335,7 @@ const SCENARIOS = [
     { exId: 'machPress', mc: '0', sets: [{ w: null, r: null }] },
     { exId: 'machPress', nw: true, sets: [{ w: 60, r: 10, rir: 2, done: true }] },
     { exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }
-  ].map((b, k) => h => ({ ...h, ids: ['machPress', 'cableFly', 'bench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  ].map((b, k) => h => ({ ...h, ids: ['machPress', 'cableFly', 'bench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-28, 90, {}], [-21, 60, { nw: true }], [-14, 92.5, { mc: '0' }], [-7, 62.5, { mc: 'mc1' }]].map(([n, w, more], i) => ({ id: 'mc' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }, { exId: 'bench', rr: [6, 10], sets: [{ w: 80, r: 8, rir: 2, done: true }] }] })),
     draft: { id: 'mcd', date: k === 1 ? day(h.today, -21) : h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ...(k === 1 ? { editingId: 'mc1' } : {}),
@@ -341,10 +343,10 @@ const SCENARIOS = [
   // A machine back after weeks on another (390 C, G-25): two sessions on the first, six weeks on another, then the first
   // again, easy, so its climb is said "on this machine"; and a machine last used over a year ago, picked again after a
   // session on another, so it starts fresh "on this machine", never as a break the lift did not have.
-  h => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-56, 90, 2, {}], [-49, 90, 2, {}], [-42, 60, 2, { nw: true }], [-35, 60, 2, { mc: 'mb1' }], [-28, 60, 2, { mc: 'mb1' }], [-21, 60, 2, { mc: 'mb1' }], [-14, 60, 2, { mc: 'mb1' }], [-7, 80, 4, { mc: '0' }]].map(([n, w, rir, more], i) => ({ id: 'mb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 12, rir, done: true })), ...more }] })) } }),
-  h => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-400, 90, {}], [-390, 60, { nw: true }], [-10, 62.5, { mc: 'ml1' }]].map(([n, w, more], i) => ({ id: 'ml' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),
     draft: { id: 'mld', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'machPress', mc: '0', sets: [{ w: null, r: null }] }] } } }),
@@ -355,7 +357,7 @@ const SCENARIOS = [
   // Dumbbell bench logged in kg (24 kg x 10, 10, 9), the app now in lb with Your gym's dumbbells in 5 lb steps: last
   // time's load, another rack's weight, goes to the nearest weight this rack has with the reps aimed there (390's
   // Release A, U-4), which the wide histories, each logged and read in one unit, never reach.
-  h => ({ ...h, ids: ['dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, unit: 'lb', restWeeks: [], breaks: [], ease: [], gym: { u: 'lb', db: { lo: 5, hi: 100, st: 5 } } },
+  h => ({ ...h, ids: ['dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, unit: 'lb', restWeeks: [], gym: { u: 'lb', db: { lo: 5, hi: 100, st: 5 } } },
     sessions: [-16, -9, -2].map((n, i) => ({ id: 'kgdb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'dbBench', rr: [8, 12], sets: [10, 10, 9].map(r => ({ w: 24, r, rir: 1, done: true })) }] })) } }),
   // Bench on the heavy and light days flat a rep under the top of the heavy range, 100 x 4 x 5 and 70 x 10 x 4, the heavy day
@@ -365,7 +367,7 @@ const SCENARIOS = [
   // Last, so no history above changes the wide history it is built on (each is built on the one of its place). A long break (NEW-110, 2.47): bench and a plank last done ten years ago, so each starts fresh today as a lift never
   // done, said as the time away; and a row back after two years with three sessions since, so its targets, the best
   // since you came back and the next sets read those alone. No wide history has a gap of more than six months.
-  h => ({ ...h, ids: ['bench', 'plank', 'bbRow', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+  h => ({ ...h, ids: ['bench', 'plank', 'bbRow', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-3650, 'bench', 140, 1, 1], [-3650, 'plank', 0, 60, null], [-1000, 'bbRow', 100, 8, 2], [-993, 'bbRow', 102.5, 8, 2], [-21, 'bbRow', 60, 10, 3], [-14, 'bbRow', 65, 10, 2], [-7, 'bbRow', 70, 9, 2]].map(([n, exId, w, r, rir], i) => ({ id: 'lb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId, rr: exId === 'plank' ? [30, 60] : [6, 10], sets: [0, 1, 2].map(() => ({ w, r, rir, done: true })) }] })) } }),
   // One lift falling while no muscle falls (2.70, REV20-4): a bench 1 kg up a week, and a DB bench heavier each week with
@@ -375,11 +377,11 @@ const SCENARIOS = [
     const b = { ...BANDS, ...(h.raw.settings.bands || {}) }, bands = {};
     for (const m in b) bands[m] = [0, b[m][1]];
     const one = (id, k, exId, w, rs) => ({ id, date: day(h.today, k), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', ex: [{ exId, rr: [6, 10], sets: rs.map(r => ({ w, r, rir: 2, done: true })) }] });
-    return { ...h, ids: ['bench', 'dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [], bands },
+    return { ...h, ids: ['bench', 'dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], bands },
       sessions: [-35, -28, -21, -14, -7, 0].flatMap((k, i) => [one('fb' + i, k, 'bench', 80 + i, [8, 8]), one('fd' + i, k, 'dbBench', db[i][0], db[i].slice(1))]).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)) } }; },
   // Effort said in each scale (2.81, NEW-276): a bench back after eleven weeks, in a deload week, with reps in reserve
   // off (reps to spare) and on the RPE scale; the wide histories say a deload's and a return's effort in whole RIR only.
-  ...[{ rirMode: 'off' }, { rirScale: 'rpe' }].map(eff => h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: monday(h.today), draft: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [], ...eff },
+  ...[{ rirMode: 'off' }, { rirScale: 'rpe' }].map(eff => h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: monday(h.today), draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], ...eff },
     sessions: [[-77, 60], [-73, 62.5], [-70, 65]].map(([n, w], i) => ({ id: 'eff' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }))
 ];
@@ -498,7 +500,7 @@ const MACHINE_SCENARIOS = [
   { ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }] },
   { editingId: 'mk1', at: -21, ex: [{ exId: 'machPress', sets: [{ w: 27.5, r: 10, rir: 2, done: true }] }] },
   { ex: [{ exId: 'machPress', mc: 'mk1', sets: [{ w: null, r: null }] }] }
-].map(dr => (h, { LIB }) => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, settings: { ...h.raw.settings, restWeeks: [], breaks: [], ease: [] },
+].map(dr => (h, { LIB }) => ({ ...h, ids: ['machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
   exercises: [...h.raw.exercises.filter(e => e.id !== 'machPress'), { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', mk1: 'Hammer' }, machineU: { mk1: 'kg', mkd: 'kg' }, machineKind: { 0: 'plates', mkd: 'plates' } }],
   sessions: [[-28, 200 * 0.45359237, {}], [-21, 27.5, { nw: true }], [-14, 205 * 0.45359237, { mc: '0' }]].map(([n, w, more], i) => ({ id: 'mk' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
     ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),

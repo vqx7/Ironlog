@@ -4,10 +4,9 @@
    else: a test hands it a log and a date, and the app hands it the one live
    model (live.ts). */
 
-import type { DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
+import type { BreakSpan, DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
 import { EPS_SAME, WEEK_DAYS, addDays } from './util';
 import { spanOn, spansOf } from './breaks';
-import type { ReadSpan } from './breaks';
 import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
 
 import { sameExOnce } from './machines';
@@ -398,13 +397,13 @@ export function modelOf(s: EngineState, today: () => string): Model {
   return { s, today, c: freshCaches() };
 }
 
-/** Every deload and rest span of the log, the lifter's first, then older builds' rest weeks and deload week (breaks.ts). */
-export function spansIn(M: Model): ReadSpan[] {
-  return spansOf(M.s.settings.breaks, M.s.settings.restWeeks, M.s.deloadWeek);
+/** Every deload and rest span of the log, in date order (breaks.ts). */
+export function spansIn(M: Model): BreakSpan[] {
+  return spansOf(M.s.breaks);
 }
 
 /** The deload or rest span a date is in, or null. */
-export function breakOnIn(M: Model, d: string): ReadSpan | null {
+export function breakOnIn(M: Model, d: string): BreakSpan | null {
   return spanOn(spansIn(M), d);
 }
 
@@ -484,11 +483,11 @@ export function easingIn(
   ex: Pick<Exercise, 'id' | 'name' | 'primary' | 'secondary' | 'equip'>,
   d: string
 ): string | null {
-  for (const e of M.s.settings.ease || []) {
-    if (e.on > d || !loadsArea(ex, new Set([e.m]))) continue;
+  for (const e of M.s.ease || []) {
+    if (e.on > d || !loadsArea(ex, new Set([e.id]))) continue;
     // Done since, not held by the injury (a session earlier the day it was cleared was still held).
     if (!M.s.sessions.some(x => x.date >= e.on && x.date <= d && x.ex.some(b => b.exId === ex.id && !b.inj)))
-      return e.m;
+      return e.id;
   }
   return null;
 }
@@ -678,7 +677,11 @@ export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name
 
 /** The routine in use: the one chosen, else the first. */
 export function activeRoutineIn(M: Model): Routine {
-  return M.s.routines.find(r => r.id === M.s.activeRoutineId) || M.s.routines[0];
+  return activeOf(M.s.routines, M.s.activeRoutineId);
+}
+/** The routine in use among `routines`: the one with id `id`, else the first. */
+export function activeOf<R extends { id: string }>(routines: readonly R[], id: string): R {
+  return routines.find(r => r.id === id) || routines[0];
 }
 
 /** Clears every value built from the log, so the next read builds it again. */

@@ -167,7 +167,7 @@ function onList(): TemplateResult | typeof nothing {
   if (!sp.length && !inj.length && !ended.length) return nothing;
   const row = (s: (typeof sp)[number], go: string, small: string): TemplateResult => {
     const K = breakKind(s.k);
-    return html`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === 'End' ? 'end' : 'remove'} data-k=${s.k} data-from=${s.from} data-to=${s.to} data-was=${s.was || nothing}>${go}</button></li>`;
+    return html`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === 'End' ? 'end' : 'remove'} data-k=${s.k} data-from=${s.from} data-to=${s.to}>${go}</button></li>`;
   };
   const onNow =
     sp.length || inj.length

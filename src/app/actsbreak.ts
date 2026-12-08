@@ -5,8 +5,7 @@
 import { addDays, today, uid, weekStart, WEEK_DAYS } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
-import { withEnded, withSkip, withSpan, spanDays } from './breaks';
-import type { ReadSpan } from './breaks';
+import { skipOf, spanDays, withEnded, withSkip, withSpan } from './breaks';
 import type { Ease } from './types';
 import { activeRoutine, cycleState } from './live';
 import { state, ui } from './store';
@@ -46,7 +45,7 @@ function openBreak(k: BreakSheet['k'] = 'deload'): void {
 
 /** The eased areas with area `m` taken out, absent when none is left. */
 function withoutEase(list: readonly Ease[] | undefined, m: string): Ease[] | undefined {
-  const out = (list || []).filter(q => q.m !== m);
+  const out = (list || []).filter(q => q.id !== m);
   return out.length ? out : undefined;
 }
 
@@ -158,10 +157,10 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             ...(ask ? { ask } : {})
           });
           // Hurt again before its lifts were eased back in: no lighter first session is owed from the last clearing.
-          const e = withoutEase(state.settings.ease, area);
+          const e = withoutEase(state.ease, area);
           // Absent when none is left: a new optional field stays absent when unset.
-          if (e) state.settings.ease = e;
-          else delete state.settings.ease;
+          if (e) state.ease = e;
+          else delete state.ease;
         },
         { undo: true }
       );
@@ -172,34 +171,25 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const k = m.k;
     act(
       () => {
-        const next = withSpan(state.settings.breaks || [], { k, from: m.from, to: m.to });
-        state.settings.breaks = next;
+        state.breaks = withSpan(state.breaks || [], { k, from: m.from, to: m.to });
       },
       { undo: true }
     );
     render();
     toast(setWords(k, m.from, m.to), true);
   },
-  /* The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days. A rest week
-     or deload week an older build marked is taken off with it. */
+  // The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days.
   brkEnd(t) {
     const k = t.dataset.k,
       from = t.dataset.from,
-      to = t.dataset.to,
-      was = t.dataset.was;
+      to = t.dataset.to;
     if ((k !== 'deload' && k !== 'rest') || !from || !to) return;
     const how = t.dataset.go === 'remove' ? 'remove' : 'end';
-    const s: ReadSpan = { k, from, to, ...(was === 'rw' || was === 'dw' ? { was } : {}) };
     act(
       () => {
-        if (was === 'rw') {
-          const r = (state.settings.restWeeks || []).filter(w => w !== from);
-          if (r.length) state.settings.restWeeks = r;
-          else delete state.settings.restWeeks;
-        } else if (was === 'dw') state.deloadWeek = null;
-        const list = withEnded(state.settings.breaks || [], s, how, today());
-        if (list.length) state.settings.breaks = list;
-        else delete state.settings.breaks;
+        const list = withEnded(state.breaks || [], { from, to }, how, today());
+        if (list.length) state.breaks = list;
+        else delete state.breaks;
       },
       { undo: true }
     );
@@ -223,10 +213,10 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.injuries = (state.injuries || []).filter(i => i.id !== id);
         // Pick Up Where I Left Off means the targets as before: no easing back owed from an earlier clearing either.
-        const e = withoutEase(state.settings.ease, x.m);
-        const next = ease ? [...(e || []), { m: x.m, on: today() }] : e;
-        if (next) state.settings.ease = next;
-        else delete state.settings.ease;
+        const e = withoutEase(state.ease, x.m);
+        const next = ease ? [...(e || []), { id: x.m, on: today() }] : e;
+        if (next) state.ease = next;
+        else delete state.ease;
       },
       { undo: true }
     );
@@ -248,14 +238,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (ui.modal) closeModal();
     act(
       () => {
-        state.settings.breaks = withSkip(state.settings.breaks || [], {
-          k: 'skip',
-          on,
-          r: R.id,
-          day: d0.id,
-          ...(part === 2 ? { part: 2 as const } : {}),
-          t: Date.now()
-        });
+        state.breaks = withSkip(state.breaks || [], skipOf(on, R.id, d0.id, part === 2 ? 2 : undefined, Date.now()));
       },
       { undo: true }
     );

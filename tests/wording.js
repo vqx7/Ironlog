@@ -321,10 +321,10 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     await said(P, 'Finish');
     // The days whose lines speak of effort.
     await workout(P, 'a lighter day', { light: '1' });
-    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); L.invalidate(); L.render(); });
+    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); L.invalidate(); L.render(); });
     await tabs(P, 'a deload week');
     await workout(P, 'a deload', {});
-    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = null; L.state.injuries = [{ id: 'inj1', m: 'chest', note: '', date: L.today() }]; L.saveNow(); L.invalidate(); L.render(); });
+    await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = null; delete L.state.breaks; L.state.injuries = [{ id: 'inj1', m: 'chest', note: '', date: L.today() }]; L.saveNow(); L.invalidate(); L.render(); });
     await tabs(P, 'an injury');
     await workout(P, 'an injury', {});
     await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.state.injuries = []; const back = 50 * 86400000; for (const s of L.state.sessions) s.date = new Date(Date.parse(s.date + 'T12:00:00') - back).toISOString().slice(0, 10); L.state = L.normalize(L.state); L.saveNow(); L.invalidate(); L.render(); });

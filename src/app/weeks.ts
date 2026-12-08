@@ -3,7 +3,7 @@
    routine a past week was trained on and what it asked for, the streak, the
    newest lighter session, and this week's numbers on Today. */
 
-import type { Routine, Session } from './types';
+import type { Routine, Session, WeekPlan } from './types';
 import type { Model } from './model';
 import {
   activeRoutineIn,
@@ -32,6 +32,7 @@ import {
   nextTrainIdx,
   planCreditIn,
   planSetsPerWeekIn,
+  planOf,
   plannedPerWeek,
   plannedSetsIn,
   sessDayIdx
@@ -474,14 +475,43 @@ export function weekRoutineIn(M: Model, ws: string): Routine {
   return (id && M.s.routines.find(r => r.id === id)) || activeRoutineIn(M);
 }
 
-/** The sessions a past week asked for: one in freestyle, else what its routine planned a week, as its sessions recorded it, or as the routine is now. */
-export function weekNeedIn(M: Model, ws: string): number {
-  if (freeModeIn(M)) return isRestWeekIn(M, ws) ? 0 : 1;
+/* The plan a week is read against (V, 2026-12-08: a week is judged against the plan you ended it with, whatever the
+   plan is now): this week's is the plan in use now; a past week's the one it is known to have ended with
+   (weekPlanKnownIn), else the routine its sessions were logged against as it is now, else the plan in use now. */
+/** The plan a past week starting `ws` is known to have ended with: the one the lifter set during it after training in it
+    (the week plans act.ts keeps), else as its sessions recorded it (a week of Freestyle sessions alone, one a week), or null. */
+function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
+  const kept = (M.s.weekPlans || []).find(p => p.id === ws);
+  if (kept) return kept;
   const R = weekRoutineIn(M, ws);
-  // weekRoutineIn has just built the week marks, weekPw among them.
-  const rec = IDXIn(M).weekPw;
-  const base = Math.max(1, (rec && rec[ws]) || plannedPerWeek(R));
-  return Math.max(0, base - weekOffIn(M, R, ws, base));
+  // weekRoutineIn has just built the week marks, weekRid and weekPw among them.
+  const I = IDXIn(M);
+  const pw = I.weekRid && I.weekRid[ws] && I.weekPw ? I.weekPw[ws] : undefined;
+  if (pw) return { r: R.id, n: pw };
+  const end = addDays(ws, SUNDAY);
+  if (!(I.weekRid && I.weekRid[ws]) && M.s.sessions.some(x => x.free && x.date >= ws && x.date <= end))
+    return { r: '', n: 1 };
+  return null;
+}
+/** The plan the week starting `ws` is read against. */
+function weekPlanIn(M: Model, ws: string): Omit<WeekPlan, 'id'> {
+  if (ws >= weekStart(M.today())) return planOf(M.s);
+  const P = weekPlanKnownIn(M, ws);
+  if (P) return P;
+  const I = IDXIn(M);
+  if (!(I.weekRid && I.weekRid[ws])) return planOf(M.s);
+  const R = weekRoutineIn(M, ws);
+  return { r: R.id, n: Math.max(1, plannedPerWeek(R)) };
+}
+/** The routine plan `P` of the week starting `ws` names, or the week's own when that routine is gone. */
+const planRoutineIn = (M: Model, P: Omit<WeekPlan, 'id'>, ws: string): Routine =>
+  M.s.routines.find(x => x.id === P.r) || weekRoutineIn(M, ws);
+
+/** The sessions the week starting `ws` asks for: its plan (weekPlanIn) less its breaks; in Freestyle one, none in a week all rest. */
+export function weekNeedIn(M: Model, ws: string): number {
+  const P = weekPlanIn(M, ws);
+  if (!P.r) return isRestWeekIn(M, ws) ? 0 : 1;
+  return Math.max(0, P.n - weekOffIn(M, planRoutineIn(M, P, ws), ws, P.n));
 }
 
 /* A week's planned hard sets with its breaks: on fixed weekdays the sets of each workout still asked, a
@@ -493,7 +523,7 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays
   if (R.schedule === 'weekly') {
     const end = addDays(ws, SUNDAY);
     const skipped = new Set(
-      skipsIn(M.s.settings.breaks, R.id, ws, end).map(k => `${R.days.findIndex(d => d.id === k.day)}:${k.part || 1}`)
+      skipsIn(M.s.breaks, R.id, ws, end).map(k => `${R.days.findIndex(d => d.id === k.day)}:${k.part || 1}`)
     );
     let n = 0;
     for (let i = 0; i < WEEK_DAYS; i++) {
@@ -515,24 +545,13 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays
   return Math.round(full > 0 ? (all * planDays) / full : all);
 }
 
-/* This week asks what the routine asks now, as Today's ring counts it (weekStatsIn), not what its sessions recorded:
-   a routine cut to three days on a Wednesday asks three this week, ring and streak alike. */
-/** This week's ask: the routine in use, less this week's breaks; Freestyle one session, none in a week all rest. */
-function weekNowNeedIn(M: Model): number {
-  const cur = weekStart(M.today());
-  if (freeModeIn(M)) return isRestWeekIn(M, cur) ? 0 : 1;
-  const R = activeRoutineIn(M);
-  const full = Math.max(1, plannedPerWeek(R));
-  return Math.max(0, full - weekOffIn(M, R, cur, full));
-}
-
 /* What a week's breaks take off what it asks (V, 2026-12-07: a break never counts against you). On a fixed-weekday
    routine, each workout planned on a rest day, and each skipped on another day; on a cycle, its sessions a week in
    proportion to the rest days, rounded, and each workout skipped. */
 /** The sessions the breaks of the week starting `ws` take off the `base` it asks for. */
 function weekOffIn(M: Model, R: Routine, ws: string, base: number): number {
   const end = addDays(ws, SUNDAY);
-  const skips = skipsIn(M.s.settings.breaks, R.id, ws, end).filter(x => !restDayIn(M, x.on));
+  const skips = skipsIn(M.s.breaks, R.id, ws, end).filter(x => !restDayIn(M, x.on));
   if (R.schedule === 'weekly') {
     let n = 0;
     for (let i = 0; i < WEEK_DAYS; i++) {
@@ -547,24 +566,21 @@ function weekOffIn(M: Model, R: Routine, ws: string, base: number): number {
 /** Whether the week starting `ws` asks less for its rest days or a workout skipped, so its averages read it as a break. */
 function breakWeekIn(M: Model, ws: string): boolean {
   if (!restDaysOfWeekIn(M, ws) && !skipsInWeekIn(M, ws)) return false;
-  if (freeModeIn(M)) return true;
-  const R = weekRoutineIn(M, ws);
-  const full = Math.max(1, plannedPerWeek(R));
-  return weekOffIn(M, R, ws, full) > 0;
+  const P = weekPlanIn(M, ws);
+  return !P.r || weekOffIn(M, planRoutineIn(M, P, ws), ws, P.n) > 0;
 }
 
 /** The workouts skipped in the week starting `ws`, of any routine. */
 function skipsInWeekIn(M: Model, ws: string): number {
   const end = addDays(ws, SUNDAY);
-  return (M.s.settings.breaks || []).filter(b => b.k === 'skip' && b.on >= ws && b.on <= end).length;
+  return (M.s.breaks || []).filter(b => b.k === 'skip' && b.on >= ws && b.on <= end).length;
 }
 
-/** The sessions a week planned as its own sessions recorded it (pw), or null when none did: nothing says what was planned then. */
+/** The sessions a past week planned as it is known to have ended (weekPlanKnownIn), or null when nothing says, or it was a
+    Freestyle week, which asks one session and is said by its sessions alone. */
 export function weekRecordedIn(M: Model, ws: string): number | null {
-  weekRoutineIn(M, ws);
-  // weekRoutineIn has just built the week marks, weekPw among them.
-  const rec = IDXIn(M).weekPw;
-  return rec && rec[ws] ? rec[ws] : null;
+  const P = weekPlanKnownIn(M, ws);
+  return P && P.r ? P.n : null;
 }
 
 /** The weeks the streak looks back over: two years of them. */
@@ -574,12 +590,11 @@ const STREAK_WEEKS = 104;
    plans. The current week joins the streak once it is met, and does not break
    it before it is over. Rest weeks are skipped. */
 export function weekStreakIn(M: Model): { weeks: number; best: number; need: number; thisWeek: number; done: boolean } {
-  const R = activeRoutineIn(M);
-  const need = freeModeIn(M) ? 1 : Math.max(1, plannedPerWeek(R));
+  const need = planOf(M.s).n;
   const cur = weekStart(M.today());
   const thisWeek = weekSessionsIn(M, cur);
   // This week's own ask, less its breaks: met, it joins the streak; none (a week all rest), it neither joins nor breaks it.
-  const needNow = weekNowNeedIn(M);
+  const needNow = weekNeedIn(M, cur);
   const done = needNow > 0 && thisWeek >= needNow;
   if (!M.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
   const first = weekStart(sortedSessionsIn(M)[0].date);

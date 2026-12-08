@@ -247,9 +247,9 @@ for(const [file,label] of [['baselines/r131.html','r131'],['baselines/r130.html'
 }
 // Take a Break (2.83, NEW-283): a save from 2.81 (r130) with a rest week, a deload week and an injury loads here with its
 // settings and injuries byte for byte (no breaks, ease or ask added, so their sync hashes are unchanged), its two marks read
-// as a rest week and a deload week; one carrying breaks, areas eased back in and an injury's ask keeps each valid one,
-// sorted, and drops what no build writes; and 2.81 keeps every one of them when it saves (fields it does not know, kept
-// where they came), so a phone a build behind loses nothing.
+// as a rest week and a deload week; one carrying breaks, areas eased back in, the plans weeks ended with and an injury's
+// ask keeps each valid one, sorted and named by its own fields, and drops what no build writes; and 2.81 and 2.82 keep
+// every one of them when they save (lists they do not know, kept where they came), so a phone a build behind loses nothing.
 {
   const P=await open('baselines/r130.html',{browser,clock:'2026-12-02T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.state.draft=null;L.state.settings.restWeeks=['2026-11-16'];L.state.deloadWeek='2026-11-30';L.state.injuries=[{id:'i1',m:'j_knee',note:'',date:'2026-11-28'}];L.saveNow();});
@@ -257,26 +257,33 @@ for(const [file,label] of [['baselines/r131.html','r131'],['baselines/r130.html'
   const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
   const o=JSON.parse(raw);
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-12-02T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {set:JSON.stringify(saved.settings),inj:JSON.stringify(saved.injuries),spans:L.spans().map(x=>`${x.k} ${x.from} ${x.to}`).sort(),rest:L.restDay('2026-11-18'),deload:L.deloadToday()};});
-  ok(r.set===JSON.stringify(o.settings)&&r.inj===JSON.stringify(o.injuries)&&JSON.stringify(r.spans)===JSON.stringify(['deload 2026-11-30 2026-12-06','rest 2026-11-16 2026-11-22'])&&r.rest&&r.deload,'r130: saved again here, settings and injuries byte for byte; its rest week and deload week read as a rest week and this week\'s deload',{spans:r.spans,rest:r.rest,deload:r.deload});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {set:saved.settings,inj:JSON.stringify(saved.injuries),breaks:saved.breaks,dw:saved.deloadWeek,spans:L.spans().map(x=>`${x.k} ${x.from} ${x.to}`).sort(),rest:L.restDay('2026-11-18'),deload:L.deloadToday()};});
+  const setWas={...o.settings};delete setWas.restWeeks;
+  ok(JSON.stringify(r.set)===JSON.stringify(setWas)&&r.inj===JSON.stringify(o.injuries)&&JSON.stringify(r.breaks)===JSON.stringify([{id:'2026-11-16',k:'rest',from:'2026-11-16',to:'2026-11-22'},{id:'2026-11-30',k:'deload',from:'2026-11-30',to:'2026-12-06'}])&&r.dw===null&&JSON.stringify(r.spans)===JSON.stringify(['deload 2026-11-30 2026-12-06','rest 2026-11-16 2026-11-22'])&&r.rest&&r.deload,'r130: saved again here, its rest week and deload week are the log\'s own breaks (a rest week and this week\'s deload), kept nowhere else; every other setting and the injuries byte for byte',{set:r.set,breaks:r.breaks,dw:r.dw,spans:r.spans,rest:r.rest,deload:r.deload});
   ok(!N.errors.length,'no console errors loading 2.81\'s marks',N.errors);
   await N.ctx.close();
-  const S=JSON.parse(raw);
-  S.settings.breaks=[{k:'rest',from:'2026-12-14',to:'2026-12-20'},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dY'},{k:'rest',from:'2026-12-10',to:'2026-12-08'},{k:'nap',from:'2026-12-04',to:'2026-12-04'},{k:'skip',on:'2026-12-02',r:S.activeRoutineId},'x',null];
-  S.settings.ease=[{m:'j_knee',on:'2026-12-01'},{m:'nose',on:'2026-12-01'},{m:'chest',on:'soon'}];
+  // This case is breaks the log holds as records; the older build's marks above are read in separately.
+  const S=JSON.parse(raw);delete S.settings.restWeeks;S.deloadWeek=null;
+  S.breaks=[{k:'rest',from:'2026-12-14',to:'2026-12-20'},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dY'},{k:'rest',from:'2026-12-10',to:'2026-12-08'},{k:'nap',from:'2026-12-04',to:'2026-12-04'},{k:'skip',on:'2026-12-02',r:S.activeRoutineId},'x',null];
+  S.ease=[{id:'j_knee',on:'2026-12-01'},{id:'nose',on:'2026-12-01'},{id:'chest',on:'soon'}];
+  S.weekPlans=[{id:'2026-11-30',r:S.activeRoutineId,n:3},{id:'2026-12-01',r:S.activeRoutineId,n:3}];
   S.injuries=[{id:'i1',m:'j_knee',note:'',date:'2026-11-28',ask:'2026-12-05'},{id:'i2',m:'chest',note:'',date:'2026-11-29',ask:'soon'}];
   const M=await open('index.html',{browser,state:S,clock:'2026-12-02T10:00:00'});
-  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.settings.breaks,ease:saved.settings.ease,inj:saved.injuries,raw:localStorage.getItem('ironlog.v1')};});
-  const wantBreaks=[{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'rest',from:'2026-12-14',to:'2026-12-20'}];
+  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,inj:saved.injuries,raw:localStorage.getItem('ironlog.v1')};});
+  const wantBreaks=[{id:`2026-12-01:${S.activeRoutineId}:dX:1`,k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{id:'2026-12-03',k:'deload',from:'2026-12-03',to:'2026-12-03'},{id:'2026-12-14',k:'rest',from:'2026-12-14',to:'2026-12-20'}];
+  const wantPlans=[{id:'2026-11-30',r:S.activeRoutineId,n:3}];
   ok(JSON.stringify(k.breaks)===JSON.stringify(wantBreaks),'breaks: each valid span and skip kept in date order; a span ending before it starts, a kind no build writes, a skip with no day or no time and what is no record dropped',k.breaks);
-  ok(JSON.stringify(k.ease)===JSON.stringify([{m:'j_knee',on:'2026-12-01'}]),'eased areas: a joint with a date kept; an area or date no build writes dropped',k.ease);
+  ok(JSON.stringify(k.ease)===JSON.stringify([{id:'j_knee',on:'2026-12-01'}]),'eased areas: a joint with a date kept; an area or date no build writes dropped',k.ease);
+  ok(JSON.stringify(k.plans)===JSON.stringify(wantPlans),'the plans weeks ended with: one on a Monday kept, another day dropped',k.plans);
   ok(k.inj[0].ask==='2026-12-05'&&!('ask' in k.inj[1])&&k.inj.length===2,'an injury\'s ask kept as a date, one that is no date dropped and the injury kept',k.inj);
   ok(!M.errors.length,'no console errors with breaks stored',M.errors);
   await M.ctx.close();
-  const O=await open('baselines/r130.html',{browser,state:JSON.parse(k.raw),clock:'2026-12-02T11:00:00'});
-  const b=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.unit=L.state.settings.unit;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.settings.breaks,ease:saved.settings.ease,ask:saved.injuries[0].ask};});
-  ok(JSON.stringify(b.breaks)===JSON.stringify(wantBreaks)&&JSON.stringify(b.ease)===JSON.stringify([{m:'j_knee',on:'2026-12-01'}])&&b.ask==='2026-12-05','2.81 opening that log keeps the breaks, the eased area and the ask when it saves',b);
-  await O.ctx.close();
+  for (const [base,name] of [['baselines/r130.html','2.81'],['baselines/r131.html','2.82']]) {
+    const O=await open(base,{browser,state:JSON.parse(k.raw),clock:'2026-12-02T11:00:00'});
+    const b=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.unit=L.state.settings.unit;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,ask:saved.injuries[0].ask};});
+    ok(JSON.stringify(b.breaks)===JSON.stringify(wantBreaks)&&JSON.stringify(b.ease)===JSON.stringify([{id:'j_knee',on:'2026-12-01'}])&&JSON.stringify(b.plans)===JSON.stringify(wantPlans)&&b.ask==='2026-12-05',`${name} opening that log keeps the breaks, the eased area, the week's plan and the ask when it saves`,b);
+    await O.ctx.close();
+  }
 }
 
 // The machine a session's lift was done on (2.67, 390 C): a save from 2.66 has none, and loads here with its sessions byte

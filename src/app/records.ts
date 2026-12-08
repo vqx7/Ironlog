@@ -71,8 +71,12 @@ export const LIMITS = {
   restWeeks: 104,
   /** Breaks kept (spans and skips), newest: two years of a skip or a span every other day. */
   breaks: 400,
-  /** Injuries cleared with Ease Back In kept, newest. */
+  /** Areas cleared with Ease Back In kept, newest. */
   ease: 20,
+  /** Weeks whose plan was changed during them kept, newest: twenty years of a change a week. */
+  weekPlans: 1040,
+  /** The workouts a week plans, at most: two on every day. */
+  weekPlan: 14,
   /** A muscle's weekly sets, in a target or a first-run floor. */
   weeklySets: 100,
   /** Height, in centimetres, lowest and highest. */
