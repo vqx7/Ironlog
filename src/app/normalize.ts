@@ -1590,15 +1590,24 @@ function cleanBreaks(listed: unknown[]): Break[] {
     if (!x) continue;
     if ((x.k === 'rest' || x.k === 'deload') && isDate(x.from) && isDate(x.to) && String(x.from) <= String(x.to))
       out.push({ k: x.k, from: String(x.from), to: String(x.to) });
-    else if (x.k === 'skip' && isDate(x.on) && typeof x.r === 'string' && typeof x.day === 'string' && x.day)
+    // Every skip the app makes has the moment it was made; one without it is not the app's and is not kept.
+    else if (
+      x.k === 'skip' &&
+      isDate(x.on) &&
+      typeof x.r === 'string' &&
+      typeof x.day === 'string' &&
+      x.day &&
+      typeof x.t === 'number' &&
+      Number.isInteger(x.t) &&
+      x.t > 0
+    )
       out.push({
         k: 'skip',
         on: String(x.on),
         r: fixId(x.r),
         day: x.day,
         ...(x.part === 2 ? { part: 2 as const } : {}),
-        // When it was skipped: a whole positive number of milliseconds, else absent.
-        ...(typeof x.t === 'number' && Number.isInteger(x.t) && x.t > 0 ? { t: x.t } : {})
+        t: x.t
       });
   }
   return sortedBreaks(out).slice(-LIMITS.breaks);

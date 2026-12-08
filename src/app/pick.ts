@@ -176,14 +176,14 @@ export function cycleStateIn(
   const n = R.days.length;
   const T = asOf || M.today();
   /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, at the moment it was skipped among
-     the day's sessions (one an older build made, with no time, before them: a skip comes before the workout done
-     next), so the next one is ready the same day and a workout done or skipped after it moves the cycle on from there. */
+     the day's sessions, so the next one is ready the same day and a workout done or skipped after it moves the cycle on
+     from there. */
   const mine: { s: { date: string; t?: number | null | undefined; id: string }; i: number; skip?: true }[] = [
     ...M.s.sessions
       .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
       .map(x => ({ s: x, i: sessDayIdx(R, x) })),
     ...skipsIn(M.s.settings.breaks, R.id, '', T).map(k => ({
-      s: { date: k.on, t: k.t ?? 0, id: k.day },
+      s: { date: k.on, t: k.t, id: k.day },
       i: R.days.findIndex(d => d.id === k.day),
       skip: true as const
     }))

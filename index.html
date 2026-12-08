@@ -2604,6 +2604,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return sortedBreaks(out);
   }
+  function withEnded(list, s3, how, today2) {
+    const goFrom = how === "remove" || s3.from > today2 ? s3.from : today2;
+    if (!s3.was) return goFrom > s3.to ? [...list] : withoutDays(list, goFrom, s3.to);
+    const keepTo = goFrom > s3.to ? s3.to : addDays(goFrom, -1);
+    return keepTo < s3.from ? [...list] : withGaps(list, { k: s3.k, from: s3.from, to: keepTo });
+  }
   function sortedBreaks(list) {
     const at2 = (b2) => b2.k === "skip" ? b2.on : b2.from;
     return [...list].sort((a2, b2) => {
@@ -5557,15 +5563,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!x2) continue;
       if ((x2.k === "rest" || x2.k === "deload") && isDate(x2.from) && isDate(x2.to) && String(x2.from) <= String(x2.to))
         out.push({ k: x2.k, from: String(x2.from), to: String(x2.to) });
-      else if (x2.k === "skip" && isDate(x2.on) && typeof x2.r === "string" && typeof x2.day === "string" && x2.day)
+      else if (x2.k === "skip" && isDate(x2.on) && typeof x2.r === "string" && typeof x2.day === "string" && x2.day && typeof x2.t === "number" && Number.isInteger(x2.t) && x2.t > 0)
         out.push({
           k: "skip",
           on: String(x2.on),
           r: fixId(x2.r),
           day: x2.day,
           ...x2.part === 2 ? { part: 2 } : {},
-          // When it was skipped: a whole positive number of milliseconds, else absent.
-          ...typeof x2.t === "number" && Number.isInteger(x2.t) && x2.t > 0 ? { t: x2.t } : {}
+          t: x2.t
         });
     }
     return sortedBreaks(out).slice(-LIMITS.breaks);
@@ -10153,7 +10158,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const mine = [
       ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
       ...skipsIn(M3.s.settings.breaks, R2.id, "", T2).map((k2) => ({
-        s: { date: k2.on, t: k2.t ?? 0, id: k2.day },
+        s: { date: k2.on, t: k2.t, id: k2.day },
         i: R2.days.findIndex((d3) => d3.id === k2.day),
         skip: true
       }))
@@ -28013,24 +28018,21 @@ ${onList()}</div>`;
       render();
       toast(setWords(k2, m3.from, m3.to), true);
     },
-    /* End on a span under way keeps its days before today and lets today go; Remove takes a span not begun. A rest week
-       or deload week an older build marked is taken off, its days before today kept as the lifter's own. */
+    /* The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days. A rest week
+       or deload week an older build marked is taken off with it. */
     brkEnd(t4) {
       const k2 = t4.dataset.k, from = t4.dataset.from, to = t4.dataset.to, was = t4.dataset.was;
       if (k2 !== "deload" && k2 !== "rest" || !from || !to) return;
-      const tdy = today();
-      const begun = from < tdy;
-      const ended = t4.dataset.go === "remove";
+      const how = t4.dataset.go === "remove" ? "remove" : "end";
+      const s3 = { k: k2, from, to, ...was === "rw" || was === "dw" ? { was } : {} };
       act(
         () => {
-          let list = state.settings.breaks || [];
           if (was === "rw") {
             const r4 = (state.settings.restWeeks || []).filter((w2) => w2 !== from);
             if (r4.length) state.settings.restWeeks = r4;
             else delete state.settings.restWeeks;
           } else if (was === "dw") state.deloadWeek = null;
-          else list = withoutDays(list, ended || from > tdy ? from : tdy, to);
-          if (was && begun && !ended) list = withGaps(list, { k: k2, from, to: addDays(tdy, -1) });
+          const list = withEnded(state.settings.breaks || [], s3, how, today());
           if (list.length) state.settings.breaks = list;
           else delete state.settings.breaks;
         },
@@ -28038,7 +28040,7 @@ ${onList()}</div>`;
       );
       if (sheet()) renderModal();
       rerenderKeepScroll();
-      toast(`${k2 === "rest" ? "Rest" : "Deload"} ${from <= tdy && !ended ? "ended" : "removed"}`, true);
+      toast(`${k2 === "rest" ? "Rest" : "Deload"} ${how === "end" ? "ended" : "removed"}`, true);
     },
     // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
     injClear(t4) {
@@ -36741,6 +36743,7 @@ Or skip the sets left.${repeats}`,
       spanDays,
       withoutDays,
       withSpan,
+      withEnded,
       withGaps,
       withSkip,
       sortedBreaks,

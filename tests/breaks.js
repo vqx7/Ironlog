@@ -330,13 +330,13 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
   if (run(11)) {
     const P = await lifter();
     const r = await ev(P, () => { const L = window.__ironlog; const S = JSON.parse(JSON.stringify(L.state));
-      S.settings.breaks = [{ k: 'rest', from: '2026-12-10', to: '2026-12-08' }, { to: '2026-12-13', k: 'deload', from: '2026-12-07', x: 1 }, { day: 'd2', k: 'skip', part: 2, r: 'R1', on: '2026-12-08' }, { k: 'nope' }];
+      S.settings.breaks = [{ k: 'rest', from: '2026-12-10', to: '2026-12-08' }, { to: '2026-12-13', k: 'deload', from: '2026-12-07', x: 1 }, { day: 'd2', k: 'skip', part: 2, r: 'R1', on: '2026-12-08', t: 1765220000000 }, { k: 'skip', on: '2026-12-09', r: 'R1', day: 'd3' }, { k: 'nope' }];
       S.settings.ease = [{ m: 'j_knee', on: '2026-12-01' }, { m: 'nope', on: '2026-12-01' }];
       S.injuries = [{ id: 'a', m: 'j_hip', note: '', date: '2026-12-01', ask: '2026-12-08' }, { id: 'b', m: 'j_knee', note: '', date: '2026-12-01', ask: 'soon' }];
       const n = L.normalize(S); const e = L.normalize(JSON.parse(JSON.stringify(L.state)));
       return { b: JSON.stringify(n.settings.breaks), ease: JSON.stringify(n.settings.ease), inj: n.injuries.map(x => x.ask || null), none: 'breaks' in e.settings || 'ease' in e.settings };
     });
-    ok(r.b === JSON.stringify([{ k: 'deload', from: '2026-12-07', to: '2026-12-13' }, { k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2', part: 2 }]), '11. breaks kept checked, sorted and in one key order; a span ending before it starts and an unknown kind dropped', r.b);
+    ok(r.b === JSON.stringify([{ k: 'deload', from: '2026-12-07', to: '2026-12-13' }, { k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2', part: 2, t: 1765220000000 }]), '11. breaks kept checked, sorted and in one key order; a span ending before it starts, a skip without the moment it was made (every skip the app makes has it) and an unknown kind dropped', r.b);
     ok(r.ease === JSON.stringify([{ m: 'j_knee', on: '2026-12-01' }]), '11. ease kept for a muscle or a joint only', r.ease);
     ok(JSON.stringify(r.inj) === JSON.stringify(['2026-12-08', null]) && r.none === false, "11. an injury's ask kept as a date, else absent; a log with no breaks has neither setting", r);
     await P.ctx.close();
@@ -499,13 +499,21 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     const c4 = await card(P);
     ok(c4.h2 === 'Legs' && /^Shoulders done today\. Next up: Legs, planned Thu\./.test(c4.note), '13. REV45-4: a workout skipped and then done anyway is said as done today', c4);
     await P.ctx.close();
-    // REV45-5: a cycle; Day A skipped by an earlier preview (no time), then Skip It on Day B: Day C is next.
+    // REV46-1: a skip with no time is not kept (section 11), so a cycle never has to guess its place among the day's
+    // sessions.
     P = await lifter({ routine: CYCLE, sessions: [[addD(WED, -2), 3, 100, 8]], settings: { breaks: [{ k: 'skip', on: WED, r: 'R2', day: 'c1' }] } });
-    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(120);
-    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(150);
-    const c5 = await card(P);
-    ok(c5.h2 === 'Day C', '13. REV45-5: a skip with no time (an earlier preview\'s), then Skip It on the next: the cycle moves on to Day C', c5);
-    ok(!P.errors.length, '13. no page errors (the recheck)', P.errors);
+    const c5 = await ev(P, () => ({ breaks: window.__ironlog.state.settings.breaks || null, h2: document.querySelector('#view .hero h2').innerText }));
+    ok(c5.breaks === null, '13. REV46-1: a skip with no time is not kept', c5);
+    await P.ctx.close();
+    // REV46-2: a rest week an older build marked (Dec 7 to 13), Take a Break opened Saturday and End tapped the next
+    // Wednesday: its own days stay rest, as the lifter's, and Monday and Tuesday after it do not become rest.
+    P = await lifter({ clock: '2026-12-12', settings: { restWeeks: [MON] } });
+    await ev(P, () => window.__ironlog.ACT.brkOpen({ dataset: {} })); await wait(120);
+    await ev(P, () => { const R = Date; const off = new R('2026-12-16T09:00:00').getTime() - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } window.Date = D; });
+    await P.page.click(`#modal [data-act="brkEnd"][data-was="rw"][data-from="${MON}"]`); await wait(150);
+    r = await ev(P, () => { const L = window.__ironlog; return { breaks: (L.state.settings.breaks || []).map(b => `${b.k} ${b.from} ${b.to}`), rw: L.state.settings.restWeeks || null, need: L.weekNeed('2026-12-14'), past: L.weekNeed('2026-12-07') }; });
+    ok(JSON.stringify(r.breaks) === JSON.stringify([`rest ${MON} 2026-12-13`]) && r.rw === null && r.need === 5 && r.past === 0, "13. REV46-2: End on an older build's rest week, tapped days after it ended, keeps its own days and no others", r);
+    ok(!P.errors.length, '13. no page errors (the rechecks)', P.errors);
     await P.ctx.close();
   }
 

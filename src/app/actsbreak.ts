@@ -5,8 +5,9 @@
 import { addDays, today, uid, weekStart, WEEK_DAYS } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
-import { withGaps, withSkip, withSpan, withoutDays, spanDays } from './breaks';
-import type { Break, Ease } from './types';
+import { withEnded, withSkip, withSpan, spanDays } from './breaks';
+import type { ReadSpan } from './breaks';
+import type { Ease } from './types';
 import { activeRoutine, cycleState } from './live';
 import { state, ui } from './store';
 import { act } from './act';
@@ -179,30 +180,24 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     render();
     toast(setWords(k, m.from, m.to), true);
   },
-  /* End on a span under way keeps its days before today and lets today go; Remove takes a span not begun. A rest week
-     or deload week an older build marked is taken off, its days before today kept as the lifter's own. */
+  /* The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days. A rest week
+     or deload week an older build marked is taken off with it. */
   brkEnd(t) {
     const k = t.dataset.k,
       from = t.dataset.from,
       to = t.dataset.to,
       was = t.dataset.was;
     if ((k !== 'deload' && k !== 'rest') || !from || !to) return;
-    const tdy = today();
-    const begun = from < tdy;
-    /* As the row said it when it was drawn, not as the clock reads at the tap (a sheet left open past midnight):
-       Remove takes a break off whole, End keeps its days before today. */
-    const ended = t.dataset.go === 'remove';
+    const how = t.dataset.go === 'remove' ? 'remove' : 'end';
+    const s: ReadSpan = { k, from, to, ...(was === 'rw' || was === 'dw' ? { was } : {}) };
     act(
       () => {
-        let list: Break[] = state.settings.breaks || [];
         if (was === 'rw') {
           const r = (state.settings.restWeeks || []).filter(w => w !== from);
           if (r.length) state.settings.restWeeks = r;
           else delete state.settings.restWeeks;
         } else if (was === 'dw') state.deloadWeek = null;
-        else list = withoutDays(list, ended || from > tdy ? from : tdy, to);
-        // An older build's mark ended: its days before today stay, but for those the lifter set a break of their own on.
-        if (was && begun && !ended) list = withGaps(list, { k, from, to: addDays(tdy, -1) });
+        const list = withEnded(state.settings.breaks || [], s, how, today());
         if (list.length) state.settings.breaks = list;
         else delete state.settings.breaks;
       },
@@ -210,7 +205,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     if (sheet()) renderModal();
     rerenderKeepScroll();
-    toast(`${k === 'rest' ? 'Rest' : 'Deload'} ${from <= tdy && !ended ? 'ended' : 'removed'}`, true);
+    toast(`${k === 'rest' ? 'Rest' : 'Deload'} ${how === 'end' ? 'ended' : 'removed'}`, true);
   },
   // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
   injClear(t) {

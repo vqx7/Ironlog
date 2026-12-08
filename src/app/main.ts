@@ -362,7 +362,18 @@ import type { State } from './store';
 import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
-import { skipsIn, sortedBreaks, spanDays, spanOn, spansOf, withGaps, withSkip, withSpan, withoutDays } from './breaks';
+import {
+  skipsIn,
+  sortedBreaks,
+  spanDays,
+  spanOn,
+  spansOf,
+  withEnded,
+  withGaps,
+  withSkip,
+  withSpan,
+  withoutDays
+} from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
 
 declare global {
@@ -870,6 +881,7 @@ function exposeForTests(): void {
     spanDays,
     withoutDays,
     withSpan,
+    withEnded,
     withGaps,
     withSkip,
     sortedBreaks,

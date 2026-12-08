@@ -172,7 +172,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const ws = L.weekStart(L.today()); const train = R.days.map((d, i) => [d, i]).filter(([d]) => !d.rest && d.items.length);
       const [a, b, c] = train.slice(-3);
       L.state.settings.breaks = [{ k: 'rest', from: L.addDays(ws, -21), to: L.addDays(ws, -15) }, { k: 'deload', from: L.addDays(ws, -7), to: L.addDays(ws, -1) },
-        { k: 'rest', from: L.addDays(ws, a[1]), to: L.addDays(ws, a[1]) }, { k: 'rest', from: L.addDays(ws, b[1]), to: L.addDays(ws, b[1]) }, { k: 'skip', on: L.addDays(ws, c[1]), r: R.id, day: c[0].id }];
+        { k: 'rest', from: L.addDays(ws, a[1]), to: L.addDays(ws, a[1]) }, { k: 'rest', from: L.addDays(ws, b[1]), to: L.addDays(ws, b[1]) }, { k: 'skip', on: L.addDays(ws, c[1]), r: R.id, day: c[0].id, t: Date.now() }];
       L.state = L.normalize(L.state); L.saveNow(); L.invalidate(); });
     const r = await P.page.evaluate(readAll);
     const bar = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const R = L.activeRoutine(); return { slots: L.weekSlots(R).length, plain: R.days.filter(d => !d.rest && d.items.length).length }; });

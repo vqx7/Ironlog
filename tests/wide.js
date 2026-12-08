@@ -171,7 +171,7 @@ function wide(seed, LIB) {
     for (let i = bInt(1, 2); i > 0; i--) {
       const [d, di] = bPick(trainDays);
       const on = weekly ? dayAt(wsOf(today), di - 7 * bInt(0, 2)) : dayAt(today, -bInt(0, 9));
-      breaks.push({ k: 'skip', on, r: R1.id, day: d.id, ...(bChance(0.1) ? { part: 2 } : {}) });
+      breaks.push({ k: 'skip', on, r: R1.id, day: d.id, ...(bChance(0.1) ? { part: 2 } : {}), t: new Date(on + 'T12:00:00').getTime() });
     }
   }
   // In the order the app stores them (breaks.ts sortedBreaks): by day, a span's first or a skip's, then kind.

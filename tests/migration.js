@@ -262,13 +262,13 @@ for(const [file,label] of [['baselines/r131.html','r131'],['baselines/r130.html'
   ok(!N.errors.length,'no console errors loading 2.81\'s marks',N.errors);
   await N.ctx.close();
   const S=JSON.parse(raw);
-  S.settings.breaks=[{k:'rest',from:'2026-12-14',to:'2026-12-20'},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX'},{k:'rest',from:'2026-12-10',to:'2026-12-08'},{k:'nap',from:'2026-12-04',to:'2026-12-04'},{k:'skip',on:'2026-12-02',r:S.activeRoutineId},'x',null];
+  S.settings.breaks=[{k:'rest',from:'2026-12-14',to:'2026-12-20'},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dY'},{k:'rest',from:'2026-12-10',to:'2026-12-08'},{k:'nap',from:'2026-12-04',to:'2026-12-04'},{k:'skip',on:'2026-12-02',r:S.activeRoutineId},'x',null];
   S.settings.ease=[{m:'j_knee',on:'2026-12-01'},{m:'nose',on:'2026-12-01'},{m:'chest',on:'soon'}];
   S.injuries=[{id:'i1',m:'j_knee',note:'',date:'2026-11-28',ask:'2026-12-05'},{id:'i2',m:'chest',note:'',date:'2026-11-29',ask:'soon'}];
   const M=await open('index.html',{browser,state:S,clock:'2026-12-02T10:00:00'});
   const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.settings.breaks,ease:saved.settings.ease,inj:saved.injuries,raw:localStorage.getItem('ironlog.v1')};});
-  const wantBreaks=[{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX'},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'rest',from:'2026-12-14',to:'2026-12-20'}];
-  ok(JSON.stringify(k.breaks)===JSON.stringify(wantBreaks),'breaks: each valid span and skip kept in date order; a span ending before it starts, a kind no build writes, a skip with no day and what is no record dropped',k.breaks);
+  const wantBreaks=[{k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{k:'deload',from:'2026-12-03',to:'2026-12-03'},{k:'rest',from:'2026-12-14',to:'2026-12-20'}];
+  ok(JSON.stringify(k.breaks)===JSON.stringify(wantBreaks),'breaks: each valid span and skip kept in date order; a span ending before it starts, a kind no build writes, a skip with no day or no time and what is no record dropped',k.breaks);
   ok(JSON.stringify(k.ease)===JSON.stringify([{m:'j_knee',on:'2026-12-01'}]),'eased areas: a joint with a date kept; an area or date no build writes dropped',k.ease);
   ok(k.inj[0].ask==='2026-12-05'&&!('ask' in k.inj[1])&&k.inj.length===2,'an injury\'s ask kept as a date, one that is no date dropped and the injury kept',k.inj);
   ok(!M.errors.length,'no console errors with breaks stored',M.errors);

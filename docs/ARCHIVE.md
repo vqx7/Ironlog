@@ -425,11 +425,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   days; End or Remove does what its row said when drawn, not what the clock reads at the tap; a workout skipped and then
   done anyway is said as done; a skip with no time goes before the day's sessions. One is V's (REV45-2): a routine cut
   midweek counts against the plan its sessions recorded once the week is past.
-- **The final recheck (REV46, on 16d2583):** the four fixes hold. Two edges were left, by How work is done 11 (two
-  rounds of fixes, then a stop): a skip saved with no time after the day's workout is read before it (REV46-1; no
-  published build saves a skip without its time, so no phone reaches it), and End on a rest week set before 2.83, on a
-  sheet left open more than a day past the week's end, marks the days after it as rest (REV46-2, V's: a sheet open when
-  the day changes is not drawn again for the new day).
+- **The final recheck (REV46, on 16d2583):** the four fixes hold, and it found two edges left by patches. V (2026-12-08
+  09:31): "Redo it I'm not settling for any Band-Aids". End had been patched twice in its tap (REV44-2, REV45-3) and was
+  still wrong on a row left open days past a rest week an older build set (REV46-2); it is now one rule, `withEnded`
+  (breaks.ts): only the break's own days change, End its days from today on, Remove all. REV45-5 had given a skip with
+  no time a place among the day's sessions, a guess either way (REV46-1); a skip is now kept only with its time, which
+  every skip the app makes has.
 - **A known limit, written in PENDING.md (337, devices several builds apart):** a phone still on 2.81 or 2.82 keeps
   breaks, eased areas and asks when it saves (tests/migration.js) but reads none of them, so there a rest day set on
   2.83 shows as missed.

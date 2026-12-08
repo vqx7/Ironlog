@@ -99,6 +99,17 @@ export function withGaps(list: readonly Break[], s: BreakSpan): Break[] {
   return sortedBreaks(out);
 }
 
+/* End and Remove change only the days of the break they are tapped on, whenever the tap comes: End lets the break's
+   days from today on go and keeps those before, Remove lets all of them go. An older build's mark is not in `list`;
+   its days kept become the lifter's own where none of theirs is (withGaps). */
+/** The breaks once the span `s` a row shows is ended (`how` 'end') or removed ('remove') on `today`. */
+export function withEnded(list: readonly Break[], s: ReadSpan, how: 'end' | 'remove', today: string): Break[] {
+  const goFrom = how === 'remove' || s.from > today ? s.from : today;
+  if (!s.was) return goFrom > s.to ? [...list] : withoutDays(list, goFrom, s.to);
+  const keepTo = goFrom > s.to ? s.to : addDays(goFrom, -1);
+  return keepTo < s.from ? [...list] : withGaps(list, { k: s.k, from: s.from, to: keepTo });
+}
+
 /** The breaks in their stored order: by date (a span's start, a skip's day), then kind; spans before skips on a day. */
 export function sortedBreaks(list: readonly Break[]): Break[] {
   const at = (b: Break): string => (b.k === 'skip' ? b.on : b.from);
