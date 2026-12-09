@@ -222,6 +222,27 @@ export const logCut = (t: unknown): string =>
   String(t).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, '$1');
 /** What the error log keeps: the first lines of a stack and how many characters of it, a message's characters, and how many entries. */
 const LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 } as const;
+/* The log as saved is read in before anything is recorded or shown: an error can come while the start still waits for
+   the log's database, and writing the log then from what this page alone had recorded would put the saved one out. */
+let logRead = false;
+/** Reads the error log as saved into logBuf, before what this page recorded, once a page. */
+function logLoad(): void {
+  if (logRead) return;
+  logRead = true;
+  try {
+    const a = arr(parseJson(localStorage.getItem(LOGK) || '[]'));
+    // Each entry checked (logEntryIn); one that is not an entry is left out.
+    const saved: LogEntry[] = [];
+    if (a)
+      for (const e of a) {
+        const x = logEntryIn(e);
+        if (x) saved.push(x);
+      }
+    logBuf.unshift(...saved);
+  } catch (e) {
+    // No readable error log yet: the log starts empty.
+  }
+}
 
 /** What runs after each error is recorded (onLog): its area and the error as given. */
 const logHooks: ((area: string, err: unknown) => void)[] = [];
@@ -231,6 +252,7 @@ export function onLog(f: (area: string, err: unknown) => void): void {
 }
 /** Records an error under an area, with the first lines of its stack, in the log Settings can copy. */
 export function log(area: string, err: unknown): void {
+  logLoad();
   for (const f of logHooks)
     try {
       f(area, err);
@@ -1114,6 +1136,11 @@ export function saveStateNow(): { cls: string; txt: string } {
   if (!device.ok) {
     cls = 'bad';
     txt = 'Not saving: export a backup';
+  } else if (device.away) {
+    // The log's database would not open: what shows is an older copy, and the next start reads the log (logstore.ts).
+    // Said once as the start ends (page.ts setSaveState), and here for as long as the visit lasts.
+    cls = 'bad';
+    txt = 'Your log did not open: close and reopen the app';
   } else if (cloud.on && cloud.status === 'synced') {
     cls = 'ok';
     txt = 'Saved to your account';
@@ -1151,17 +1178,7 @@ export function storageStart(fromDb: { log: Rec | null } | null): void {
     // Storage blocked: read as a device with no log.
     device.hadLog = false;
   }
-  try {
-    const a = arr(parseJson(localStorage.getItem(LOGK) || '[]'));
-    // Each entry checked (logEntryIn); one that is not an entry is left out.
-    if (a)
-      for (const e of a) {
-        const x = logEntryIn(e);
-        if (x) logBuf.push(x);
-      }
-  } catch (e) {
-    // No readable error log yet: the log starts empty.
-  }
+  logLoad();
   // An error's own object is typed any on the event; the cast reads it as the unknown value it is.
   window.addEventListener('error', e => log('uncaught', (e.error as unknown) || e.message));
   // The reason a promise was rejected with: the same cast.

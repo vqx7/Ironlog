@@ -1572,6 +1572,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return iso(d3);
   };
   var dayOfWeek = (s3) => (parse(s3).getDay() + WEEK_DAYS - 1) % WEEK_DAYS;
+  var weekPlace = (wd, from) => (wd - from + WEEK_DAYS) % WEEK_DAYS;
   var WEEK_FROM = [1, 2, 3, 4, 5, 6];
   var weekFromOf = (v3) => WEEK_FROM.find((x2) => x2 === v3);
   var weekStartOn = (s3, from) => addDays(s3, -((dayOfWeek(s3) - from + WEEK_DAYS) % WEEK_DAYS));
@@ -3624,6 +3625,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/routines.ts
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var daysFrom = (from) => DAYS.map((_2, i5) => DAYS[(from + i5) % DAYS.length] ?? "");
   var MAX_DAYS = 14;
   function stepOnPlans(routines, exId, inc) {
     for (const r4 of routines)
@@ -5912,11 +5914,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   var logCut = (t4) => String(t4).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, "$1");
   var LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 };
+  var logRead = false;
+  function logLoad() {
+    if (logRead) return;
+    logRead = true;
+    try {
+      const a2 = arr(parseJson(localStorage.getItem(LOGK) || "[]"));
+      const saved = [];
+      if (a2)
+        for (const e5 of a2) {
+          const x2 = logEntryIn(e5);
+          if (x2) saved.push(x2);
+        }
+      logBuf.unshift(...saved);
+    } catch (e5) {
+    }
+  }
   var logHooks = [];
   function onLog(f3) {
     logHooks.push(f3);
   }
   function log(area, err) {
+    logLoad();
     for (const f3 of logHooks)
       try {
         f3(area, err);
@@ -6515,6 +6534,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!device.ok) {
       cls = "bad";
       txt = "Not saving: export a backup";
+    } else if (device.away) {
+      cls = "bad";
+      txt = "Your log did not open: close and reopen the app";
     } else if (cloud.on && cloud.status === "synced") {
       cls = "ok";
       txt = "Saved to your account";
@@ -6541,15 +6563,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     } catch (e5) {
       device.hadLog = false;
     }
-    try {
-      const a2 = arr(parseJson(localStorage.getItem(LOGK) || "[]"));
-      if (a2)
-        for (const e5 of a2) {
-          const x2 = logEntryIn(e5);
-          if (x2) logBuf.push(x2);
-        }
-    } catch (e5) {
-    }
+    logLoad();
     window.addEventListener("error", (e5) => log("uncaught", e5.error || e5.message));
     window.addEventListener("unhandledrejection", (e5) => log("promise", e5.reason));
     setState(fromDb ? opened(fromDb.log) : load());
@@ -12448,26 +12462,41 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     walSeen = text;
     walNow = w2;
   }
+  var OPEN_WAIT_MS = 4e3;
   function openDb() {
     return new Promise((res) => {
+      let done = false;
+      const end = (db) => {
+        if (done) {
+          if (db) db.close();
+          return;
+        }
+        done = true;
+        clearTimeout(t4);
+        res(db);
+      };
+      const t4 = setTimeout(() => {
+        log("storage", new Error("the database did not answer"));
+        end(null);
+      }, OPEN_WAIT_MS);
       try {
         const r4 = indexedDB.open(LOG_DB, 1);
         r4.onupgradeneeded = () => {
           r4.result.createObjectStore("docs");
           r4.result.createObjectStore("meta");
         };
-        r4.onsuccess = () => res(r4.result);
+        r4.onsuccess = () => end(r4.result);
         r4.onerror = () => {
           log("storage", r4.error || new Error("the database did not open"));
-          res(null);
+          end(null);
         };
         r4.onblocked = () => {
           log("storage", new Error("the database is held by an older page"));
-          res(null);
+          end(null);
         };
       } catch (e5) {
         log("storage", e5);
-        res(null);
+        end(null);
       }
     });
   }
@@ -12609,6 +12638,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       kept.docs = out;
       kept.n = w2 ? w2.n : 0;
       kept.b = w2 ? w2.b : "";
+      for (const m3 of inDb.values())
+        if (after(m3, { n: kept.n, b: kept.b })) {
+          kept.n = m3.n;
+          kept.b = m3.b;
+        }
       dbWrite();
       const older = text != null && text !== kept.moved ? { base: kept.moved, text } : null;
       return { log: logOf(out), older };
@@ -12856,6 +12890,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function lostWrites(w2) {
     for (const [id, m3] of mine) {
       const e5 = w2.d[id];
+      if (!e5 && m3.n <= w2.from) {
+        if (!held2(id, m3)) inDb.set(id, m3);
+        mine.delete(id);
+        continue;
+      }
       if (held2(id, m3) || e5 && (e5.n > m3.n || e5.n === m3.n && e5.b === m3.b)) continue;
       kept.docs.delete(id);
       mine.delete(id);
@@ -16780,12 +16819,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       return;
     }
-    const named2 = device.boot ? saveScope : null;
+    const named2 = device.boot && device.ok ? saveScope : null;
     if (device.boot) {
-      const only = saveScope;
+      const only = device.ok ? saveScope : null;
       saveScope = void 0;
       try {
-        writeLocal(only, made);
+        writeLocal(only, only ? made : void 0);
         device.ok = true;
         namedSince = !!only;
       } catch (e5) {
@@ -18393,8 +18432,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     try {
       writeLocal();
       namedSince = false;
+      device.ok = true;
     } catch (e5) {
+      device.ok = false;
       log("storage", e5);
+      fx.setSaveState();
     }
   }
   function syncStart() {
@@ -19231,13 +19273,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function weekOffer(R2, wd) {
     const slots = weekSlots(R2);
     const todo = slots.filter((x2) => !x2.doneOn);
-    const behind2 = todo.find((x2) => x2.di < wd);
+    const from = weekFrom(), at2 = (di) => weekPlace(di, from);
+    const behind2 = todo.find((x2) => at2(x2.di) < at2(wd));
     if (behind2) return { di: behind2.di, part: behind2.part, kind: "behind" };
     const mine2 = todo.find((x2) => x2.di === wd);
     if (mine2) return { di: wd, part: mine2.part, kind: "today" };
     const skippedToday = [...weekSkipped(R2)].some((k2) => k2.startsWith(`${wd}:`));
     if (!slots.some((x2) => x2.di === wd) && !skippedToday) return null;
-    const next2 = todo.find((x2) => x2.di > wd);
+    const next2 = todo.find((x2) => at2(x2.di) > at2(wd));
     return next2 ? { di: next2.di, part: next2.part, kind: "ahead" } : null;
   }
   function offeredDay(R2) {
@@ -19251,13 +19294,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const n3 = R2.days.length;
     if (!n3) return null;
     if (R2.schedule === "weekly" && !isRestWeek(weekStart(today()))) {
+      const from = weekFrom(), at2 = (di) => weekPlace(di, from);
       const todo = [
         ...new Set(
           weekSlots(R2).filter((x2) => !x2.doneOn).map((x2) => x2.di)
         )
-      ].sort((a2, b2) => a2 - b2);
+      ].sort((a2, b2) => at2(a2) - at2(b2));
       const due = todo.map((di) => R2.days[di]).find(has);
-      return due || R2.days.find(has) || null;
+      const first = R2.days.map((d3, di) => ({ d: d3, di })).sort((a2, b2) => at2(a2.di) - at2(b2.di)).find((x2) => has(x2.d));
+      return due || (first ? first.d : null);
     }
     const start2 = offeredDay(R2).di;
     for (let k2 = 0; k2 < n3; k2++) {
@@ -26708,7 +26753,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       (r4) => b`<div class="mrow"><span></span><span>${k0(r4.ws)}</span><div class="band"><div class="fill in" style=${`width:${r4.min / cmx * PERCENT}%`}></div></div><span class="r num">${r4.min}<span class="muted small"> min</span></span></div>`
     )}</div>` : A;
     const ready2 = readiness().n ? dashSub("ready", "Readiness and performance", readinessBody()) : A;
-    const heat = b`<div class="card">${rangeChips("heat", hN, HEAT_WEEKS)}<div class="heat-h">${DAYS.map((d3) => b`<span>${d3[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready2}`;
+    const heat = b`<div class="card">${rangeChips("heat", hN, HEAT_WEEKS)}<div class="heat-h">${daysFrom(weekFrom()).map((d3) => b`<span>${d3[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready2}`;
     const sk = weekStreak();
     const adhLine = b`<p class="small muted u-m0-0-8" id="adhLine">${freeMode() ? "Adherence: freestyle, no plan to follow" : !planned ? "Adherence: no planned days" : adher == null ? "Adherence: appears after your first full week" : b`Adherence, ${wks4} week${wks4 === 1 ? "" : "s"}: ${Math.round(done4)} of ${Math.round(need4)} ${tipButton(
       `Adherence, previous ${wks4} full week${wks4 === 1 ? "" : "s"}: ${adher}% of planned sessions (${Math.round(done4)}/${Math.round(need4)})`,
@@ -28149,7 +28194,7 @@ ${detail}`
     prefDel(OB_OUT);
   }
   function obActive() {
-    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length);
+    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length && !device.away);
   }
   function obAcctOffered() {
     if (!AUTH() || window.claude || acct.user) return false;
@@ -29136,7 +29181,7 @@ ${onList()}</div>`;
     const month = (d3) => fmtWith("brkM", { month: "long" }, d3);
     const head = month(m3.wk) === month(last) ? month(m3.wk) : `${fmtWith("brkMs", { month: "short" }, m3.wk)} to ${fmtWith("brkMs", { month: "short" }, last)}`;
     return b`<div class="brk-cal"><div class="brk-calh"><b>${head}</b><span><button type="button" class="ib" data-act="brkWk" data-n="-1" aria-label="Earlier weeks" ?disabled=${m3.wk <= min}>${markup(PREV_ICON)}</button><button type="button" class="ib" data-act="brkWk" data-n="1" aria-label="Later weeks" ?disabled=${m3.wk >= max}>${markup(NEXT_ICON)}</button></span></div>
-<div class="brk-wk">${DAYS.map((d3) => b`<span class="brk-wl" aria-hidden="true">${d3.charAt(0)}</span>`)}${days.map(
+<div class="brk-wk">${daysFrom(weekFrom()).map((d3) => b`<span class="brk-wl" aria-hidden="true">${d3.charAt(0)}</span>`)}${days.map(
       (d3) => {
         const on = d3 >= m3.from && d3 <= m3.to;
         const cls = [
@@ -29391,7 +29436,7 @@ ${onList()}</div>`;
       const part = R2.schedule === "weekly" && t4.dataset.part === "2" ? 2 : 1;
       const name = (R2.schedule === "weekly" ? dayWorkout(d0, part) : d0).name;
       const ahead = R2.schedule === "weekly" ? aheadOn(di) : null;
-      const on = R2.schedule === "weekly" ? ahead || addDays(weekStart(today()), di) : today();
+      const on = R2.schedule === "weekly" ? ahead || addDays(weekStart(today()), weekPlace(di, weekFrom())) : today();
       if (ui.modal) closeModal();
       act(
         () => {
@@ -38223,7 +38268,6 @@ Or skip the sets left.${repeats}`,
       if (which === "chart" && ui.tab === "dash" || which === "sortable" && ui.tab === "program")
         rerenderKeepScroll();
     };
-    if (device.away) toast("Your log could not be opened. Close the app and open it again.");
     trashTidy();
     parkTidy();
     oldLogFixes();

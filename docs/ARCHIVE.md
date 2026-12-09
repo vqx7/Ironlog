@@ -411,6 +411,9 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **The suites:** tests/storage-sync.js S-36 counts what a focus muscle's tap makes into text on three years of training
   (fails on 2.86: 1.29 million characters on a log of 1.21 million), and a set ticked with the look after it (fails on
   2.86: 1.24 million), and holds the hidden page's whole save.
+- **The save at the hide refused (REV49-1, 2.87's part):** the whole write as the page is hidden logged a refusal and
+  left the save state as it was, so the menu said saved over a workout not on the phone. It says Not saving now, as any
+  refused save does, and the next save writes every document (2.86's part); the look reads them all after it.
 
 ### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 
@@ -446,6 +449,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   the log right after the step, and its Undo put it back in Recently deleted over the restore. Such a record was in no
   list on either side (a record is in one place, and the step did not change its date's document), and is read so
   (`stepSides`).
+- **The one review of the stack (REV49, 2026-12-09), its 2.86 findings:** a save that names its documents after one the
+  phone refused wrote its own alone and turned Not saving off, while the refused save's documents (a finished workout)
+  were still not on the phone; reopened, the workout was gone, and signed in the notes read it as deleted (REV49-1).
+  After a refused write the next save writes every document that changed (`saveWaiting`). tests/h.js printed its own
+  FAIL for a change that touched a document it did not name only for words the app no longer uses (REV49-10). The
+  review's scripts for both run in tests/integrity.js.
 
 ### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299, NEW-301, NEW-302)
 
@@ -520,12 +529,23 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   `notOpened`) reads and writes the notes under the old keys (`notesKeys`, storage.ts), the pair an older build reads
   with that text, so it takes in what is newer from the account and reads nothing it lacks as deleted; this build's
   notes stay as they stood for the log in the database, which joins what the visit saved at the next start
-  (`takeOlder`), and Today says "Your log could not be opened. Close the app and open it again." tests/rows.js and
+  (`takeOlder`), and the menu says "Your log did not open: close and reopen the app", said once as the start ends tests/rows.js and
   tests/storage-sync.js S-36 hold it.
 - **The log's database gone, localStorage kept (NEW-302):** the start moved the log's old text in again, with the
   write-ahead copy laid on top, beside this build's notes for the log the database held, and the sync read what that
   log lacks as deleted. A write-ahead copy with no log moved in says the log was in a database now gone; the move takes
   the notes that pair with the old text (`notesBack`), as the first move does.
+- **The one review of the stack (REV49, 2026-12-09), its 2.85 findings:** with localStorage cleared and the database
+  kept, the next writes were numbered from the write-ahead copy alone, below the database's, so the next start kept
+  the database's older documents (REV49-2): a write's number goes on from the newest the database holds. An open the
+  browser never answers held the start for good (REV49-4; WebKit bug 226547): past 4 s it is read as one that would not
+  open; a visit whose log is in a database that would not open shows no Set Up screen, and the menu's save state says
+  "Your log did not open: close and reopen the app" for the visit, said once as it starts. A tab whose own database
+  write was dropped (suspended first) read its documents another tab had since put in the database as lost, and wrote
+  its whole stale log over that tab's save (REV49-5): a document the write-ahead copy dropped at or below its `from` was
+  dropped as stored. An error recorded while the start waited for the database wrote the error log from this page's
+  entries alone (REV49-9): the saved log is read in first. The review's scripts are tests/repro's (`phone.js` the phone
+  they drive), run by tests/integrity.js.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
@@ -541,6 +561,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   this build asks for level 4 (rowsnotes.ts LEVEL): a 2.83 phone stops and says to update. tests/week.js 11 fails on
   c8afa07; tests/seams.js reads 2.83 dropping just those plans; tests/wide.js gives a quarter of its histories a start
   day, so tests/engine.js compares every function of the model with the page's on them.
+- **The week read by place (REV49-6 to REV49-8; the one review of the stack, 2026-12-09):** with the week starting on
+  another day than Monday, Today's card read "earlier in the week" by the weekday's number (Monday 0), so on a Sunday
+  week's Sunday it carried Monday's workout over and on its Monday it passed Sunday's by; Next Session took the same
+  order, Skip It dated the skip by the week's first day plus that number, and Consistency's and Take a Break's letters
+  stayed Monday first. Each reads a weekday's place in the lifter's week now (`weekPlace`, util.ts; `daysFrom`,
+  routines.ts). tests/week.js 12 fails on 4e67cbf.
 
 ### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-291, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1, REV46-2 and REV47-1)
 

@@ -50,9 +50,9 @@ function serve(r) {
    it draws. A build before 2.85 starts as it loads, so this waits for nothing there. */
 const STARTED_MS = 10000;
 function startsOn(page) {
-  /* A save the app named as touching only some documents that changed another (logstore.ts CHECK, set by open) fails
+  /* A change the app named as touching only some documents that changed another (logstore.ts CHECK, set by open) fails
      the suite whether or not it reads the page's errors: the runner fails a suite with a line starting FAIL. */
-  page.on('pageerror', e => { if (/^a save named as touching/.test(e.message)) console.log('FAIL ' + e.message); });
+  page.on('pageerror', e => { if (/^a change named as touching/.test(e.message)) console.log('FAIL ' + e.message); });
   for (const k of ['goto', 'reload']) {
     const f = page[k].bind(page);
     page[k] = async (...a) => {
