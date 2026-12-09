@@ -546,8 +546,8 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // Two tabs of one phone, each adding a break in the same moment, before either hears the other.
     {
       const G = tabGroup(); const clock = { t: T0 };
-      const A = phoneOf(SRC, { name: 'tabA', clock, seed: 1, group: G }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
-      const B = phoneOf(SRC, { name: 'tabB', clock, seed: 2, group: G }).start();
+      const A = await phoneOf(SRC, { name: 'tabA', clock, seed: 1, group: G }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      const B = await phoneOf(SRC, { name: 'tabB', clock, seed: 2, group: G }).start();
       await turn(); await turn(); clock.t += 5000;
       addSpan(A, 'rest', '2026-12-21', '2026-12-27'); clock.t += 1000; addSpan(B, 'deload', '2027-01-04', '2027-01-10');
       for (let i = 0; i < 6; i++) { await turn(); clock.t += 1000; await A.tick(); await B.tick(); }
@@ -559,8 +559,8 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // leaves the rest's own days.
     {
       const G = tabGroup(); const clock = { t: T0 };
-      const A = phoneOf(SRC, { name: 'tabA', clock, seed: 11, group: G }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
-      const B = phoneOf(SRC, { name: 'tabB', clock, seed: 12, group: G }).start();
+      const A = await phoneOf(SRC, { name: 'tabA', clock, seed: 11, group: G }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      const B = await phoneOf(SRC, { name: 'tabB', clock, seed: 12, group: G }).start();
       await turn(); await turn(); clock.t += 5000;
       addSpan(A, 'rest', '2026-12-21', '2026-12-27'); clock.t += 1000; addSpan(B, 'deload', '2026-12-23', '2026-12-24');
       for (let i = 0; i < 6; i++) { await turn(); clock.t += 1000; await A.tick(); await B.tick(); }
@@ -573,9 +573,9 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // day and note of the one flagged first, the other's note where it has none, the ask of the one flagged later.
     {
       const C = accountOf({}); const clock = { t: T0 };
-      const A = phoneOf(SRC, { name: 'A', clock, seed: 111 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; S.injuries = [{ id: 'ia', m: 'j_knee', note: '', date: '2026-11-20' }]; });
+      const A = await phoneOf(SRC, { name: 'A', clock, seed: 111 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; S.injuries = [{ id: 'ia', m: 'j_knee', note: '', date: '2026-11-20' }]; });
       clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
-      const B = phoneOf(SRC, { name: 'B', clock, seed: 112 }).start(S => { S.sessions.push(mk('b1', '2026-12-01')); S.settings.onboarded = true; S.injuries = [{ id: 'ib', m: 'j_knee', note: 'left, squats only', date: '2026-11-25', ask: '2026-12-16' }]; });
+      const B = await phoneOf(SRC, { name: 'B', clock, seed: 112 }).start(S => { S.sessions.push(mk('b1', '2026-12-01')); S.settings.onboarded = true; S.injuries = [{ id: 'ib', m: 'j_knee', note: 'left, squats only', date: '2026-11-25', ask: '2026-12-16' }]; });
       clock.t += 2000; await B.tick(); B.signIn(C); await B.sync();
       for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } }
       const inj = P => P.E.state.injuries.map(i => `${i.m} ${i.date} ${i.note} ${i.ask || '-'}`);
@@ -586,9 +586,9 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // signing in to an account that holds more sessions.
     {
       const C = accountOf({}); const clock = { t: T0 };
-      const A = phoneOf(SRC, { name: 'A', clock, seed: 101 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23'), mk('s3', '2026-11-16'), mk('s4', '2026-11-09')); S.settings.onboarded = true; });
+      const A = await phoneOf(SRC, { name: 'A', clock, seed: 101 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23'), mk('s3', '2026-11-16'), mk('s4', '2026-11-09')); S.settings.onboarded = true; });
       clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
-      const B = phoneOf(SRC, { name: 'B', clock, seed: 102 }).start(S => {
+      const B = await phoneOf(SRC, { name: 'B', clock, seed: 102 }).start(S => {
         S.sessions.push(mk('b1', '2026-12-01'), mk('b2', '2026-12-02')); S.settings.onboarded = true;
         S.injuries = [{ id: 'ib', m: 'j_shoulder', note: 'left', date: '2026-12-02', ask: '2026-12-09' }];
         if (own(A.E)) { S.breaks = [{ id: '2026-12-21', k: 'rest', from: '2026-12-21', to: '2026-12-27' }]; S.ease = [{ id: 'j_knee', on: '2026-12-03' }]; }
@@ -604,10 +604,10 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // Two phones on an account the rows decide, each adding a break before hearing the other.
     {
       const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-breaks' } }); const clock = { t: T0 };
-      const A = phoneOf(SRC, { name: 'A', clock, seed: 201 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; });
+      const A = await phoneOf(SRC, { name: 'A', clock, seed: 201 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; });
       clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); await A.settle();
       const sw = A.E.switchNow ? await A.E.switchNow() : false; await A.sync();
-      const B = phoneOf(SRC, { name: 'B', clock, seed: 202 }).start(); B.signIn(C); await B.sync();
+      const B = await phoneOf(SRC, { name: 'B', clock, seed: 202 }).start(); B.signIn(C); await B.sync();
       for (let i = 0; i < 2; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } }
       addSpan(A, 'rest', '2026-12-21', '2026-12-27'); addSpan(B, 'deload', '2027-01-04', '2027-01-10');
       for (let i = 0; i < 4; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } }
@@ -622,17 +622,17 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     {
       const OLD = sourceAt('49e6708c6dcc120a8dde94f1b86f20f888e00984');
       const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-old-phone' } }); const clock = { t: T0 };
-      const B = phoneOf(OLD, { name: 'B', clock, seed: 301 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      const B = await phoneOf(OLD, { name: 'B', clock, seed: 301 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
       clock.t += 2000; await B.tick(); B.signIn(C); await B.sync(); await B.settle();
       for (let i = 0; i < 2; i++) { clock.t += 61000; await B.tick(); await B.sync(); }
-      const A = phoneOf(SRC, { name: 'A', clock, seed: 302 }).start(); A.signIn(C); await A.sync(); await A.settle();
+      const A = await phoneOf(SRC, { name: 'A', clock, seed: 302 }).start(); A.signIn(C); await A.sync(); await A.settle();
       addSpan(A, 'rest', '2026-12-21', '2026-12-27');
       for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } }
       B.E.act(() => { B.E.state.routines[0].name = 'Renamed While Stopped'; });
       for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [B, A]) { await P.tick(); await P.sync(); } }
       const stopped = { status: B.E.cloud.status, err: B.E.cloud.err };
       ok(stopped.status === 'offline' && /^Update the app/.test(stopped.err || '') && JSON.stringify(spans(A.E)) === '["rest 2026-12-21 2026-12-27"]' && A.E.state.routines[0].name !== 'Renamed While Stopped', '14. a phone on 2.82 beside this build stops and says to update, writing nothing, and the break set here stands', { stopped, A: spans(A.E), name: A.E.state.routines[0].name });
-      const B2 = phoneOf(SRC, { name: 'B', clock, storage: B.ls, seed: 303 }).start(); B2.signIn(C);
+      const B2 = await phoneOf(SRC, { name: 'B', clock, storage: B.ls, seed: 303 }).start(); B2.signIn(C);
       for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [B2, A]) { await P.tick(); await P.sync(); } }
       ok(JSON.stringify(spans(B2.E)) === '["rest 2026-12-21 2026-12-27"]' && A.E.state.routines[0].name === 'Renamed While Stopped' && B2.E.cloud.status === 'synced', '14. updated, that phone syncs again: it holds the break, and the change it made while stopped reaches the other phone', { B: spans(B2.E), name: A.E.state.routines[0].name, status: B2.E.cloud.status });
       ok(![...A.errors(), ...B2.errors()].length, '14. no errors logged on this build', [...A.errors(), ...B2.errors()]);

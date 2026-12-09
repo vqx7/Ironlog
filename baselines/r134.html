@@ -5831,6 +5831,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var KEY = ENV === "preview" ? `${STORAGE_ID}-preview.v1` : `${STORAGE_ID}.v1`;
   var NOTES_BEFORE = { sync: KEY + ".sync", rows: KEY + ".rows", now: KEY + ".rows.now" };
   var NOTES_NOW = { sync: KEY + ".notes", rows: KEY + ".rownotes", now: KEY + ".rownow" };
+  var notesKeys = () => device.away ? NOTES_BEFORE : NOTES_NOW;
+  function notesBack() {
+    try {
+      for (const k2 of ["sync", "rows", "now"]) {
+        const old = localStorage.getItem(NOTES_BEFORE[k2]);
+        if (old != null) localStorage.setItem(NOTES_NOW[k2], old);
+        else localStorage.removeItem(NOTES_NOW[k2]);
+      }
+    } catch (e5) {
+      log("storage", e5);
+    }
+  }
   var NOTES_TAKEN = KEY + ".notesTaken";
   function notesTakenOver() {
     try {
@@ -5864,7 +5876,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var DEMOSET_KEY = KEY + ".demoSettings";
   var ASIDE_KEY = KEY + ".aside.";
-  var device = { ok: true, boot: true, hadLocal: false, hadLog: false, lastSaved: null, db: false };
+  var device = {
+    ok: true,
+    boot: true,
+    hadLocal: false,
+    hadLog: false,
+    lastSaved: null,
+    db: false,
+    away: false
+  };
   var keepAsked = false;
   function keepStorage() {
     if (keepAsked) return;
@@ -12434,9 +12454,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return false;
     }
   }
+  function notOpened() {
+    try {
+      device.away = localStorage.getItem(WAL_KEY) != null;
+    } catch (e5) {
+      log("storage", e5);
+    }
+    return null;
+  }
   async function openLog() {
     const db = typeof indexedDB === "undefined" ? null : await openDb();
-    if (!db) return null;
+    if (!db) return notOpened();
     try {
       let { docs, meta } = await readDocs(db);
       let text = null;
@@ -12449,6 +12477,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (text != null && !readable(text)) {
           db.close();
           return null;
+        }
+        if (localStorage.getItem(WAL_KEY) != null) {
+          log("storage", new Error("the log's database was gone: moved in again from its older copy"));
+          notesBack();
         }
         if (!await moveIn2(db, text)) {
           db.close();
@@ -12493,7 +12525,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       log("load", e5);
       db.close();
       kept.db = null;
-      return null;
+      return notOpened();
     }
   }
   function writeLog(st) {
@@ -12947,12 +12979,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/rowsnotes.ts
-  var ROWS_KEY = NOTES_NOW.rows;
+  var rowsKey = () => notesKeys().rows;
   var ROWS_LOCK = NOTES_BEFORE.rows;
   var LAYOUT_KEY = NOTES_BEFORE.rows + ".layout";
-  var NOW_KEY = NOTES_NOW.now;
-  var rowsStored = () => prefGet(ROWS_KEY);
-  var nowStored = () => prefGet(NOW_KEY);
+  var nowKey = () => notesKeys().now;
+  var rowsStored = () => prefGet(rowsKey());
+  var nowStored = () => prefGet(nowKey());
   var LEVEL = 4;
   var RAISE_TRIES = 3;
   var SUM_LEN = 12;
@@ -13237,7 +13269,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (own3) written = text;
       return;
     }
-    if (prefSet(ROWS_KEY, text) && own3) written = text;
+    if (prefSet(rowsKey(), text) && own3) written = text;
   }
   var forgets = /* @__PURE__ */ new Set();
   function rowsOnForget(f3) {
@@ -13253,8 +13285,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     layoutFor = null;
     asked = null;
     for (const f3 of forgets) f3();
-    prefDel(ROWS_KEY);
-    prefDel(NOW_KEY);
+    prefDel(rowsKey());
+    prefDel(nowKey());
   }
   function deviceSeen(N2, id, body) {
     const D2 = body === null ? null : devOf(body);
@@ -13965,9 +13997,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/syncnotes.ts
-  var SYNC_KEY = NOTES_NOW.sync;
+  var syncKey = () => notesKeys().sync;
   function notesStored() {
-    return localStorage.getItem(SYNC_KEY);
+    return localStorage.getItem(syncKey());
   }
   var stringsIn = (v3) => {
     const R2 = rec(v3);
@@ -14137,7 +14169,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         acct: cloud.acct || void 0,
         ep: notesEp || void 0
       });
-      localStorage.setItem(SYNC_KEY, text);
+      localStorage.setItem(syncKey(), text);
       notesSeen = text;
       return true;
     } catch (e5) {
@@ -14725,7 +14757,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!logOnPhone()) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
-    if (prefSet(NOW_KEY, text)) nowText = text;
+    if (prefSet(nowKey(), text)) nowText = text;
   }
   function nowFor(acct2, ep) {
     const stored = nowStored();
@@ -18036,8 +18068,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function onStorage(ev) {
     if (ev.storageArea && ev.storageArea !== localStorage) return;
-    if (ev.key === KEY || ev.key === WAL_KEY || ev.key === SYNC_KEY) tabsHeard = true;
-    if (ev.key === SYNC_KEY && ev.newValue) {
+    if (ev.key === KEY || ev.key === WAL_KEY || ev.key === syncKey()) tabsHeard = true;
+    if (ev.key === syncKey() && ev.newValue) {
       try {
         const m3 = rec(parseJson(ev.newValue));
         if (m3 && epOf(m3) < notesEpNow()) {
@@ -37795,6 +37827,7 @@ Or skip the sets left.${repeats}`,
       if (which === "chart" && ui.tab === "dash" || which === "sortable" && ui.tab === "program")
         rerenderKeepScroll();
     };
+    if (device.away) toast("Your log could not be opened. Close the app and open it again.");
     trashTidy();
     parkTidy();
     oldLogFixes();
