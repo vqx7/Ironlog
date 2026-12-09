@@ -21,7 +21,7 @@ import type { DraftLike } from './session';
 import { normalize } from './normalize';
 import { cloud, fx, setState, state } from './store';
 import type { CloudRows, CloudStatus, RowIn, State } from './store';
-import { log, prefSet, undoKeeps } from './storage';
+import { device, log, prefSet, undoKeeps } from './storage';
 import { normChunk, timesIn } from './syncnotes';
 import { photoHeld, photoNote, photoPending, photoSent, photoTake } from './photo';
 import { storedElsewhere, writeTakenIn, logOnPhone } from './save';
@@ -680,12 +680,19 @@ async function oneTab(fn: () => Promise<void>): Promise<void> {
     await fn();
   }
 }
-/** Merges in a save another tab made since this one read the log, with that tab's edit time of each record it took
-    in, so a pass decides on the log as stored. What keeps that save is this tab's own save, which merges it in again
-    before it writes (saveNow): a pass that decided without it only takes one more round to send it. */
-function otherTab(): void {
+/* A pass decides on the log as stored. A save another tab made since this one read the log is merged in first, with
+   that tab's edit time of each record it took in; what keeps that save is this tab's own save, which merges it in again
+   before it writes (saveNow). Where the other tab's documents are still being read from the database, or this tab
+   cannot reach its log (storage.ts logLost), this tab's log lacks what the other tab saved: a pass deciding on it
+   would send the other tab's new records as deleted and its corrections as older copies, so it decides and sends
+   nothing, and runs again once the read is in (the merge saves, and a save syncs). */
+/** Merges in another tab's save not yet heard (above); false where this tab does not hold the log as stored, and the pass must stop. */
+function otherTab(): boolean {
+  if (device.away) return false;
   const other = storedElsewhere();
-  if (other && other !== 'reading' && ctx) ctx.mergeStored(other);
+  if (other === 'reading') return false;
+  if (other && ctx) ctx.mergeStored(other);
+  return true;
 }
 /** What the rows' sync did today on this phone, for "Copy Diagnostics" (V's numbers, the design's part 2, 11): its
     reads and writes and their sizes in characters, and how long its last pass took, in milliseconds. */
@@ -726,7 +733,7 @@ async function syncOnce(R: CloudRows, acct: string, ep: number): Promise<void> {
 }
 /** The pass of one sync (above), noting what it finds in `sd`. */
 async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: Said): Promise<void> {
-  otherTab();
+  if (!otherTab()) return;
   const { N } = notesFor(acct, ep);
   const W = nowFor(acct, ep);
   // A table not written after a read reads those rows again.
@@ -743,6 +750,8 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     /* The account asks for a newer build: this phone has stopped and says so, and nothing read is taken or sent. */
     if (blockedNow()) return;
     if (editsPending()) trackEdits();
+    // Read before what was read is taken: a tab behind takes nothing, and the rows are read again by the next pass.
+    if (!otherTab()) return;
     const from = N.n;
     takeRows(N, W, got.rows, sd);
     /* A write sent before this read began that it did not bring has not reached the account yet, or another phone's
@@ -765,6 +774,8 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
       return;
     }
     writeAll(N, W);
+    // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
+    if (!otherTab()) return;
     const again = await sendOut(R, N, W, sd);
     writeAll(N, W);
     if (!again) break;
@@ -1311,7 +1322,7 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   if (await oneLook(R, got.rows, docs)) got = await pullSince(R, 0);
   if (!got) return false;
   if (editsPending()) trackEdits();
-  otherTab();
+  if (!otherTab()) return false;
   // What this phone last knew of each row (the first phase wrote them beside its documents): read by the crossing below.
   const seen = N.rows;
   N.rows = {};
@@ -2021,7 +2032,7 @@ async function crossBackNow(): Promise<void> {
   const W = nowFor(acct, C.ep());
   if (!W.crossed) return;
   if (editsPending()) trackEdits();
-  otherTab();
+  if (!otherTab()) return;
   if (!(await S.crossBack())) return;
   W.crossed = false;
   W.out = {};

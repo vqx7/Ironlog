@@ -60,6 +60,12 @@ const CASES = [
   ['tab_dbgone_acct', [/ALL PASS/], 'the same signed in: the log and the account agree, no older copy sent over a newer one (RC51-3)'],
   ['away_undo', [/ALL PASS/], "a visit whose log did not open takes no Undo: the next start still offers the step made before it (RC51-5)"],
   ['away_words', [/ALL PASS/], 'a visit whose log did not open says so, with no screen saying it is saved and no backup of an older copy (RC51-6)', null, ['-', 'acct']],
+  // The recheck of the third round (RC52), its scripts, each failing on 260d313 (the stack it checked).
+  ['lost_pass', [/ALL PASS/], "the rows deciding, a tab coming back whose log cannot be read sends nothing: the other tab's correction and session stay everywhere (RC52-1)"],
+  ['lost_workout', [/ALL PASS/], "the same with a workout ticked in the other tab: its sets stay (RC52-1)"],
+  ['lost_inflight', [/ALL PASS/], 'the same with 30 sessions logged in the other tab: none deleted (RC52-1)', null, ['-', 'lost']],
+  ['lost_pass_read', [/ALL PASS/], "a tab coming back whose read of the other tab's documents succeeds sends nothing decided before it is in (RC52-3)", null, ['-', 'control']],
+  ['lost_keys', [/ALL PASS/], 'under the line, the keyboard reaches nothing: no workout is set aside there (RC52-2)'],
 ];
 
 function run(name, args = []) {
