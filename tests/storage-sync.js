@@ -3213,12 +3213,13 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await add(P.page, sess('d1', '2026-11-20'));
       await P.ev(() => localStorage.setItem('__dbRefused', '1'));
       await P.page.reload(); await wait(600);
-      const away = await P.ev(() => ({ db: !!window.__ironlog.logKept.db, said: (window.__toasts || []).map(x => x.text) }));
+      // The message as the log of messages heard it, or as it shows now (it can show before that log starts listening).
+      const away = await P.ev(() => { const el = document.getElementById('toast'); const now = el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; return { db: !!window.__ironlog.logKept.db, said: [...(window.__toasts || []).map(x => x.text), now] }; });
       await add(P.page, sess('d2', '2026-11-21'));
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
       const back = await ids(P.page);
-      ok(!away.db && away.said.some(x => /Your log could not be opened\. Close the app and open it again\./.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
+      ok(!away.db && away.said.some(x => /Your log did not open: close and reopen the app/.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
       await P.close();
     }
 

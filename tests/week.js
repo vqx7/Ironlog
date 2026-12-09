@@ -31,6 +31,11 @@
 //      start on Sunday, This Week counts the sessions from Sunday, a break and the streak read those weeks, a fixed-weekday
 //      routine keeps its weekdays, a plan kept with a week stays with the week it overlaps most when the day changes,
 //      and an account a phone on 2.83 syncs with this build stops it (level 4). Each fails on 2.83 (c8afa07).
+//  12  A fixed-weekday routine's days read by their place in the lifter's week, not by the weekday's number (REV49-6
+//      to REV49-8): with the week starting on Sunday, on Sunday nothing of the new week is carried over, on Monday
+//      Sunday's workout not done is, Next Session is the day due first, a workout let go with Skip It is kept on its own
+//      day, and the weekday letters over Consistency's and Take a Break's columns start on Sunday. Each fails on
+//      4e67cbf, the first build of 2.84.
 // WEEK_ONLY=1,4 runs some sections.
 const { open, touchDriver, ENGINE } = require('./h');
 const fails = [];
@@ -586,6 +591,71 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       ok(B.E.cloud.status === 'offline' && /^Update the app/.test(B.E.cloud.err || '') && A.E.cloud.status === 'synced', '11. a phone on 2.83 beside this build stops and says to update', { B: [B.E.cloud.status, B.E.cloud.err], A: A.E.cloud.status });
       await R.close();
     }
+  }
+
+  if (run(12)) {
+    const it = (u, exId, lo = 6, hi = 10) => [{ uid: u, exId, sets: 3, repMin: lo, repMax: hi, rir: 2, rest: 120, ss: null }];
+    const rest = id => ({ id, name: 'Rest', rest: true, items: [] });
+    const week = (id, days) => ({ id, name: id, schedule: 'weekly', days });
+    // Monday first, as a weekly routine keeps its days.
+    const FIVE = week('R5', [{ id: 'f1', name: 'Chest', items: it('a1', 'bench') }, { id: 'f2', name: 'Back', items: it('a2', 'bbRow') }, { id: 'f3', name: 'Shoulders', items: it('a3', 'ohp') }, { id: 'f4', name: 'Legs', items: it('a4', 'backSquat') }, { id: 'f5', name: 'Arms', items: it('a5', 'dbCurl') }, rest('f6'), rest('f7')]);
+    const SUN = week('RS', [{ id: 'g1', name: 'Chest', items: it('b1', 'bench') }, rest('g2'), { id: 'g3', name: 'Shoulders', items: it('b3', 'ohp') }, rest('g4'), rest('g5'), rest('g6'), { id: 'g7', name: 'Legs', items: it('b7', 'backSquat') }]);
+    const HL = week('RH', [rest('h1'), rest('h2'), { id: 'h3', name: 'Light', items: it('c3', 'bench', 12, 15) }, rest('h4'), rest('h5'), rest('h6'), { id: 'h7', name: 'Heavy', items: it('c7', 'bench', 4, 6) }]);
+    const THREE = week('R3', [{ id: 'k1', name: 'Chest', items: it('d1', 'bench') }, rest('k2'), { id: 'k3', name: 'Shoulders', items: it('d3', 'ohp') }, rest('k4'), { id: 'k5', name: 'Arms', items: it('d5', 'dbCurl') }, rest('k6'), rest('k7')]);
+    const ses = (R, id, date, di, w = 40, r = 8) => { const d = R.days[di]; return { id, date, t: Date.parse(date + 'T09:00:00Z'), dayIdx: di, dayId: d.id, dayName: d.name, routineId: R.id, notes: '', ex: [{ exId: d.items[0].exId, note: '', rr: [d.items[0].repMin, d.items[0].repMax], sets: [1, 2, 3].map(() => ({ w, r, rir: 2, warm: false, drop: false, done: true })) }] }; };
+    // A phone on `day` with routine R, its sessions and breaks, the week starting on Sunday; answers Today's card.
+    const on = async (day, R, sessions, breaks) => {
+      const P = await open(FILE, { w: 390, h: 844, clock: day + 'T10:00:00' });
+      await P.page.evaluate(([R, sessions, breaks]) => {
+        const L = window.__ironlog; const S = L.state;
+        S.settings.onboarded = true; S.settings.unit = 'lb'; S.settings.hidden = []; S.settings.weekFrom = 6;
+        S.routines = [R]; S.activeRoutineId = R.id; S.sessions = sessions; S.breaks = breaks || [];
+        localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
+        L.state = L.normalize(JSON.parse(JSON.stringify(S))); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
+      }, [R, sessions, breaks]);
+      await wait(200);
+      P.card = () => P.page.evaluate(() => { const h = document.querySelector('#view .hero'); const t = e => ((e || {}).textContent || '').replace(/\s+/g, ' ').trim(); return { title: t(h && h.querySelector('h2')), banner: t(h && h.querySelector('.kban')) }; });
+      return P;
+    };
+    // Sunday Dec 6, the week's first day, last week's five done: nothing of this week is behind.
+    let P = await on('2026-12-06', FIVE, [0, 1, 2, 3, 4].map(i => ses(FIVE, 'a' + i, '2026-11-3' + (i === 0 ? '0' : ''), i)).map((x, i) => ({ ...x, date: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'][i] })));
+    const a = await P.card();
+    ok(a.title !== 'Chest' && !/Carried over/i.test(a.banner), "12. Sunday, the week's first day: Monday's workout is not carried over (REV49-6)", a);
+    // The same Sunday, Bench Heavy on Sundays and Light on Wednesdays: Next Session is today's Heavy.
+    await P.page.evaluate(([R, sessions]) => {
+      const L = window.__ironlog; L.act(() => { L.state.routines = [R]; L.state.activeRoutineId = R.id; L.state.sessions = sessions; });
+      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+    }, [HL, [ses(HL, 'h1', '2026-11-22', 6, 80, 5), ses(HL, 'l1', '2026-11-25', 2, 50, 13), ses(HL, 'h2', '2026-11-29', 6, 80, 5), ses(HL, 'l2', '2026-12-02', 2, 50, 13)]]);
+    await wait(400);
+    const next = await P.page.evaluate(() => { const e = document.querySelector('#nextLine'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; });
+    ok(next && /175\slb/.test(next) && !/110\slb/.test(next), "12. Next Session is the Heavy day's, due today, not Wednesday's Light (REV49-6)", next);
+    // The weekday letters over Consistency's and Take a Break's columns.
+    const letters = await P.page.evaluate(() => {
+      const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      const heat = [...document.querySelectorAll('#view .heat-h span')].map(e => e.textContent.trim()).join('');
+      L.ui.tab = 'today'; L.render(); L.ACT.brkOpen({ dataset: { k: 'rest' } });
+      const brk = [...document.querySelectorAll('#modal .brk-wk .brk-wl')].map(e => e.textContent.trim()).join('');
+      const cells = [...document.querySelectorAll('#modal .brk-wk .brk-d')];
+      const first = cells[0] ? cells[0].getAttribute('data-d') : null;
+      return { heat, brk, first };
+    });
+    ok(letters.heat === 'SMTWTFS' && letters.brk === 'SMTWTFS' && letters.first && new Date(letters.first + 'T12:00:00').getDay() === 0, "12. the weekday letters over Consistency's and Take a Break's columns start on Sunday, as the columns do (REV49-8)", letters);
+    ok(!P.errors.length, '12. no page error on Sunday', P.errors);
+    await P.browser.close();
+    // Monday Dec 7, Sunday's Legs not done: it is carried over.
+    P = await on('2026-12-07', SUN, [ses(SUN, 'b1', '2026-12-02', 2)]);
+    const b = await P.card();
+    ok(b.title === 'Legs' && /Carried over from Sun/i.test(b.banner), "12. Monday: Sunday's Legs, earlier this week and not done, is carried over (REV49-6)", b);
+    await P.browser.close();
+    // Wednesday Dec 9: Chest done Monday, a rest day Tuesday, Arms done early today; Wednesday's Shoulders let go with Skip It.
+    P = await on('2026-12-09', THREE, [ses(THREE, 's1', '2026-12-07', 0), ses(THREE, 's2', '2026-12-09', 4)], [{ id: '2026-12-08', k: 'rest', from: '2026-12-08', to: '2026-12-08' }]);
+    const c0 = await P.card();
+    await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(200);
+    await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(300);
+    const c = await P.page.evaluate(() => { const L = window.__ironlog; const s = L.weekStreak(); return { skips: (L.state.breaks || []).filter(x => x.k === 'skip').map(x => x.on), need: L.weekNeed('2026-12-06'), done: L.weekSessions('2026-12-06'), met: s.done }; });
+    ok(c0.title === 'Shoulders' && c.skips.join() === '2026-12-09' && c.need === 2 && c.done === 2 && c.met, "12. Skip It keeps the skip on Wednesday, the workout's day, so the week asks 2 and is met (REV49-7)", { card: c0, ...c });
+    ok(!P.errors.length, '12. no page error', P.errors);
+    await P.browser.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

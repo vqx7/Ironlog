@@ -173,8 +173,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
   A visit on which the log is in the database and the database will not open reads that old text with the notes that
   pair with it (`notesKeys`, storage.ts), as an older build does, and says so; the next start joins what it saved
-  (`takeOlder`; NEW-301). A database gone with localStorage kept: the old text moves in again with those notes
-  (`notesBack`; NEW-302).
+  (`takeOlder`; NEW-301); an open not answered in 4 s is one that would not open (REV49-4). A database gone with
+  localStorage kept: the old text moves in again with those notes (`notesBack`; NEW-302). A write's number goes on from
+  the newest the database or the copy holds (REV49-2).
   A change to the workout alone names its document, and its save makes that one alone into text (`act`, `docsIn`); the
   suites check every such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). An Undo
   step keeps the documents its change changed, before and after it: those before made from the log as the change begins

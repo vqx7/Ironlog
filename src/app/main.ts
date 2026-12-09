@@ -257,7 +257,6 @@ import {
   APP_INSTALLED,
   asideList,
   backupDue,
-  device,
   ENV,
   KEY,
   log,
@@ -1054,8 +1053,6 @@ async function start(): Promise<void> {
     if ((which === 'chart' && ui.tab === 'dash') || (which === 'sortable' && ui.tab === 'program'))
       rerenderKeepScroll();
   };
-  // The log in the database, which would not open this visit: what is shown is its older copy, and the next start reads it (logstore.ts notOpened).
-  if (device.away) toast('Your log could not be opened. Close the app and open it again.');
   trashTidy();
   // A workout set aside past its last day goes, said as it goes.
   parkTidy();

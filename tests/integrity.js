@@ -23,10 +23,18 @@ const CASES = [
   ['undo_kinds', [/"afterEraseUndo":"a,b"/, /"afterImportUndo":"a,b"/, /"afterDeleteUndo":"a,b","bwKept":true,"trashA":false/, /errors \[\]/], 'Undo reverses erase, import and delete, and nothing else'],
   ['quota_once', [/stored done sets: 2/], 'saving resumes after a storage error'],
   ['unreadable_full', [/stored unchanged: true/, /menu: .*Not saving/], 'an unreadable save whose copy aside fails is never written over (r64, the r63 audit A-2)'],
+  // The one review of 2.84 to 2.88 (REV49), its scripts (tests/repro/phone.js), each failing on the build it was found on.
+  ['db_noopen', [/ALL PASS/], "the log's database failing to open at a start: the app opens on the older copy and says so (REV49-4, NEW-301)", null, ['-', 'fail']],
+  ['db_noopen', [/ALL PASS/], "the same once the old save is let go: no Set Up screen as for a new phone (REV49-4)", null, ['-', 'fail-late']],
+  ['db_noopen', [/ALL PASS/], "the log's database never answering: the app still starts, and says so (REV49-4)", null, ['-', 'hang']],
+  ['ls_gone', [/ALL PASS/], 'localStorage cleared, the database kept: what is saved after is there after a reopen, twice (REV49-2)', null, ['-', 'twice']],
+  ['ls_gone_account', [/ALL PASS/], 'the same signed in: the account keeps it too (REV49-2)'],
+  ['tabs_dropped_write', [/ALL PASS/], "two tabs, one whose database write was dropped: the other tab's session stays (REV49-5)"],
+  ['errlog_start', [/ALL PASS/], 'an error while the start waits for the database keeps the error log as it was (REV49-9)'],
 ];
 
-function run(name) {
-  return new Promise(res => execFile('node', [path.join(__dirname, 'repro', name + '.js')], { timeout: 180000, cwd: path.join(__dirname, '..') },
+function run(name, args = []) {
+  return new Promise(res => execFile('node', [path.join(__dirname, 'repro', name + '.js'), ...args], { timeout: 180000, cwd: path.join(__dirname, '..') },
     (err, stdout, stderr) => res({ err, out: stdout + stderr })));
 }
 
@@ -36,12 +44,13 @@ function run(name) {
   // sync scenarios depend on.
   for (let i = 0; i < CASES.length; i += 2) {
     const batch = CASES.slice(i, i + 2);
-    const results = await Promise.all(batch.map(c => run(c[0])));
+    const results = await Promise.all(batch.map(c => run(c[0], c[4])));
     batch.forEach(([name, pats, what, extra], k) => {
       const { err, out } = results[k];
       const good = !err && pats.every(p => p.test(out)) && (!extra || extra(out));
       if (good) console.log('ok  ', name, '-', what);
-      else { fail++; console.log('FAIL', name, '-', what, '\n' + out.split('\n').slice(-12).join('\n')); }
+      // The script's last lines on the FAIL line itself, so the run's summary and GitHub's annotations carry them.
+      else { fail++; console.log('FAIL', name, '-', what, '::', out.split('\n').filter(Boolean).slice(-8).join(' | ')); }
     });
   }
   console.log(fail ? `${fail} FAILED` : 'ALL PASS');

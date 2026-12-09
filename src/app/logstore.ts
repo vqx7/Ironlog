@@ -256,28 +256,46 @@ interface Opened {
   older: { base: string; text: string } | null;
 }
 
-/** Opens the database: null where the browser refuses one. */
+/* An open the browser never answers (WebKit has left one pending on a page's first load, bug 226547) would hold the
+   start, which draws once the log is read, for good: past this long the database is read as not opened this visit,
+   and a connection that comes after is closed. An open takes milliseconds when it works. */
+const OPEN_WAIT_MS = 4000;
+/** Opens the database: null where the browser refuses one or does not answer in time (above). */
 function openDb(): Promise<IDBDatabase | null> {
   return new Promise(res => {
+    let done = false;
+    const end = (db: IDBDatabase | null): void => {
+      if (done) {
+        if (db) db.close();
+        return;
+      }
+      done = true;
+      clearTimeout(t);
+      res(db);
+    };
+    const t = setTimeout(() => {
+      log('storage', new Error('the database did not answer'));
+      end(null);
+    }, OPEN_WAIT_MS);
     try {
       const r = indexedDB.open(LOG_DB, 1);
       r.onupgradeneeded = () => {
         r.result.createObjectStore('docs');
         r.result.createObjectStore('meta');
       };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => end(r.result);
       r.onerror = () => {
         log('storage', r.error || new Error('the database did not open'));
-        res(null);
+        end(null);
       };
       r.onblocked = () => {
         log('storage', new Error('the database is held by an older page'));
-        res(null);
+        end(null);
       };
     } catch (e) {
       // No IndexedDB here: the log stays in localStorage, as before.
       log('storage', e);
-      res(null);
+      end(null);
     }
   });
 }
@@ -455,6 +473,14 @@ export async function openLog(): Promise<Opened | null> {
     kept.docs = out;
     kept.n = w ? w.n : 0;
     kept.b = w ? w.b : '';
+    /* The write's number goes on from the newest the database holds too: with the write-ahead copy gone or unreadable
+       (localStorage cleared, the database kept), writes numbered from the copy alone would be older than what the
+       database holds, and the next start would keep the database's older documents over them. */
+    for (const m of inDb.values())
+      if (after(m, { n: kept.n, b: kept.b })) {
+        kept.n = m.n;
+        kept.b = m.b;
+      }
     // Writes the database had not yet taken (the page closed or suspended first) are written now.
     dbWrite();
     const older = text != null && text !== kept.moved ? { base: kept.moved, text } : null;
@@ -753,11 +779,18 @@ export function logElsewhere(): OtherSave | 'behind' | null {
 /* Two tabs that wrote at the same moment, each before hearing the other, each wrote the write-ahead copy over the
    other's: the later one holds its own documents, not the other's. A document of this tab's write the copy no longer
    holds, and the database was not seen to take, is then not stored: it is taken out of what this tab counts as stored,
-   so the joining reads it as this tab's own and its next save writes it again. */
+   so the joining reads it as this tab's own and its next save writes it again. One the copy dropped because another
+   tab saw the database take it is stored: the copy then says so, its `from` at or past that write (tidyWal), and the
+   database holds it for this tab too. */
 /** Takes out of what this tab counts as stored each document of its own writes the write-ahead copy `w` lost (above). */
 function lostWrites(w: Wal): void {
   for (const [id, m] of mine) {
     const e = w.d[id];
+    if (!e && m.n <= w.from) {
+      if (!held(id, m)) inDb.set(id, m);
+      mine.delete(id);
+      continue;
+    }
     if (held(id, m) || (e && (e.n > m.n || (e.n === m.n && e.b === m.b)))) continue;
     kept.docs.delete(id);
     mine.delete(id);

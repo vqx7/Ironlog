@@ -2,12 +2,12 @@
    on the calendar or a length, the break set, ended or removed; an injury flagged and cleared, easing back in or picking
    up; a workout skipped; the deload ask put off. Every change to the log goes through act, with Undo. */
 
-import { addDays, today, uid, WEEK_DAYS } from './util';
+import { addDays, today, uid, weekPlace, WEEK_DAYS } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
 import { skipOf, spanDays, withEnded, withSkip, withSpan } from './breaks';
 import type { Ease } from './types';
-import { activeRoutine, cycleState, weekStart } from './live';
+import { activeRoutine, cycleState, weekFrom, weekStart } from './live';
 import { state, ui } from './store';
 import { act } from './act';
 import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';
@@ -234,7 +234,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const name = (R.schedule === 'weekly' ? dayWorkout(d0, part) : d0).name;
     // The card's day: a date past this week when one was opened from the calendar, else this week's.
     const ahead = R.schedule === 'weekly' ? aheadOn(di) : null;
-    const on = R.schedule === 'weekly' ? ahead || addDays(weekStart(today()), di) : today();
+    const on = R.schedule === 'weekly' ? ahead || addDays(weekStart(today()), weekPlace(di, weekFrom())) : today();
     if (ui.modal) closeModal();
     act(
       () => {
