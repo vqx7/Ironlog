@@ -271,7 +271,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const R = A.state.routines[0];
     const normal = A.planSetsPerWeek(R), deload = A.planSetsPerWeek(R, true);
     A.state.settings.rirMode = 'off'; const off = A.planSetsPerWeek(R); A.state.settings.rirMode = 'on';
-    A.state.deloadWeek = A.weekStart(A.today()); const ws = A.weekStats().tgt; A.state.deloadWeek = null;
+    const was = A.state.breaks; A.state.breaks = A.withSpan(A.state.breaks || [], { k: 'deload', from: A.weekStart(A.today()), to: A.addDays(A.weekStart(A.today()), 6) }); A.invalidate(); const ws = A.weekStats().tgt; A.state.breaks = was; A.invalidate();
     const ps = A.plannedSets(R);
     // The day's planned sets as Plan and Pick for me count them (sessionMuscleSets): the same hard sets as the week's.
     const day = A.sessionMuscleSets(R.days[0]);

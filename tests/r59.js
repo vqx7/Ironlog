@@ -541,7 +541,7 @@ const SCREENS = [
         R.days = [A, B, { id: 'rest59', name: 'Rest', rest: true, items: [] }]; R.schedule = 'cycle';
         const one = JSON.parse(JSON.stringify(L.state.sessions[L.state.sessions.length - 1]));
         Object.assign(one, { id: 'cyc59', date, routineId: R.id, dayId: R.days[di].id, dayIdx: di, dayName: R.days[di].name });
-        L.state.sessions = [one]; if (rest) L.state.settings.restWeeks = rest; else delete L.state.settings.restWeeks;
+        L.state.sessions = [one]; delete L.state.breaks; if (rest) L.state.settings.restWeeks = rest; else delete L.state.settings.restWeeks;
         L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
         L.ui.modal = null; L.ui.tab = 'history'; L.render(); await w(60);
         L.ACT.calOpen({ dataset: { ym: '2026-11' } }); await w(100);

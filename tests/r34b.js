@@ -23,7 +23,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // Seed sessions in lb: each is [date, exId, [[w, r, rir], ...], range].
     const seed = (o) => ev(o => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state;
-      s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; delete s.settings.gym; delete s.settings.rirScale; s.settings.restWeeks = o.rest || [];
+      s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; delete s.settings.gym; delete s.settings.rirScale; delete s.breaks; s.settings.restWeeks = o.rest || [];
       if (o.gym) s.settings.gym = o.gym;
       s.injuries = []; s.bodyweights = (o.bw || []).map(([date, w], i) => ({ id: 'bw' + i, date, kg: w * LB }));
       s.sessions = o.ss.map(([date, exId, sets, rr, extra], i) => ({ id: 's' + i, date, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ...(extra || {}), ex: [{ exId, rr: rr || null, sets: sets.map(([w, r, rir]) => ({ w: o.kg ? w : w * LB, r, rir: rir == null ? null : rir, done: true })) }] }));
