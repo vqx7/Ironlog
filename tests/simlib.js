@@ -83,7 +83,7 @@ const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop
 /* One history. o.switched: the account's rows decide from the start (the first phone switches it); o.switchable: a
    phone may switch it during the history (the action 'switch'); o.outside: the caller writes rows of the account itself; o.dirs: the build of each phone; o.tabs: { i: j }, phone i a tab of phone j (one storage and its locks); o.rows: the rows' database (rowsdb.js) or 'missing' or null;
    o.script: the actions to replay, or o.seed and o.steps to write them from; o.name: the account's name in the
-   rows' database. For the sweeps a review runs (rows.js, ROWS_PART=sweep): o.noswitch, no phone switches the account
+   rows' database; o.noDb: every phone without a database (sim.js), as a history found before 2.89 ran. For the sweeps a review runs (rows.js, ROWS_PART=sweep): o.noswitch, no phone switches the account
    by the action 'switch' (it may still switch by itself at its daily check); o.backs, **Switch back** is one of the
    actions written; o.wts, the weight of each action written ({ del: 18 }); o.notabbed, nothing two tabs did at once
    is counted apart, to see what that still covers. Answers { script, fails: [{ rule, id, said }], acts, C, phones, counts }. */
@@ -99,7 +99,7 @@ async function history(o) {
   for (const j of Object.values(o.tabs || {})) groups[j] = groups[j] || tabGroup();
   const groupOf = i => groups[i] || (o.tabs && o.tabs[i] !== undefined ? groups[o.tabs[i]] : undefined);
   // The first phone's log, read as the app reads any log (normalize), before it ever signs in.
-  const A = phoneOf(o.dirs[0], { name: 'A', clock, seed: 101, skew: skews[0], group: groupOf(0), env: o.env }).start(S => {
+  const A = await phoneOf(o.dirs[0], { name: 'A', clock, seed: 101, skew: skews[0], group: groupOf(0), env: o.env, noDb: o.noDb }).start(S => {
     S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s2', '2026-11-03'), mkSession('s3', '2026-10-27'), mkSession('s4', '2026-10-20'));
     S.bodyweights.push({ id: 'w1', date: '2026-11-01', kg: 80, demo: false });
     S.cardio.push({ id: 'c1', date: '2026-11-04', kind: 'run', min: 20, hr: null, when: 'solo', note: 'start', demo: false });
@@ -108,7 +108,7 @@ async function history(o) {
   clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); phones.push(A);
   // o.switched: the account switched to its rows by the first phone once it synced; the others then sign in to it.
   if (o.switched) { await A.settle(); if (!(await A.E.switchNow())) throw new Error('the account did not switch to its rows'); await A.sync(); }
-  for (let i = 1; i < o.dirs.length; i++) { const P = phoneOf(o.dirs[i], { name: 'ABC'[i], clock, seed: 101 + i, skew: skews[i], group: groupOf(i), env: o.env }).start(); P.signIn(C); await P.sync(); phones.push(P); }
+  for (let i = 1; i < o.dirs.length; i++) { const P = await phoneOf(o.dirs[i], { name: 'ABC'[i], clock, seed: 101 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start(); P.signIn(C); await P.sync(); phones.push(P); }
   // What the lifter did, by record: every action that changed a log, with the phone, its place in the history and the round (the stretch between two moments when every phone had synced).
   const starter = {};
   /* Two tabs of one phone hold one log, so one workout at a time: a second workout started in the other tab, or one
@@ -134,12 +134,12 @@ async function history(o) {
      (o.update, the source of this build) the lifter updates it before the rules are read, and it syncs again from what
      it kept, what it did while stopped included. */
   const dirs = [...o.dirs], updated = [];
-  const updateStopped = () => {
+  const updateStopped = async () => {
     if (!o.update) return;
     for (let i = 0; i < phones.length; i++) {
       const P = phones[i];
       if (dirs[i] === o.update || !/^Update the app/.test((P.E.cloud && P.E.cloud.err) || '')) continue;
-      const U = phoneOf(o.update, { name: P.name, clock, storage: P.ls, seed: 151 + i, skew: skews[i], group: groupOf(i), env: o.env }).start();
+      const U = await phoneOf(o.update, { name: P.name, clock, storage: P.ls, seed: 151 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start();
       U.signIn(C); phones[i] = U; dirs[i] = o.update; updated.push(P.name);
     }
   };
@@ -150,13 +150,13 @@ async function history(o) {
       const w = C.writes.length, r = pushes();
       clock.t += 61000;
       for (const P of phones) { await heardAll(); await P.tick(); await P.sync(); switchedNow(); }
-      updateStopped();
+      await updateStopped();
       if (i > 0 && C.writes.length === w && pushes() === r) return true;
     }
     return false;
   };
   const check = async () => {
-    updateStopped();
+    await updateStopped();
     const quiet = await settle();
     const fail = (rule, id, text) => { if (!fails.some(f => f.rule === rule && f.id === id)) fails.push({ rule, id, said: text, round }); };
     if (!quiet) fail('quiet', '', 'the phones never stopped writing');

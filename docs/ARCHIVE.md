@@ -382,7 +382,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   (fails on 2.86: 1.29 million characters on a log of 1.21 million), and a set ticked with the look after it (fails on
   2.86: 1.24 million), and holds the hidden page's whole save.
 
-### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker row NEW-215 in part)
+### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 
 - **A change to the workout alone (NEW-215):** on 2.85 a set ticked made every document of the log into text to find
   the one that changed (16 ms on three years of training, 71 ms with the CPU slowed four times). `act` knows a change to
@@ -410,8 +410,14 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   one, it offers none of this build's steps and deletes them at its next write, the log untouched.
 - **The suites:** tests/storage-sync.js S-36 times both on three years of training by what the page makes into text and
   what it writes to Undo's database (both fail on 2.85); the stored-step count of S-7 and tests/r57.js read either form.
+- **A record Recently deleted held around a step (NEW-300):** tests/rows.js, first run on 2.86 after it was pushed,
+  failed where 2.85 passed: a step that keeps documents read a record Recently deleted held before or after it as in its
+  list wherever the log holds it now, so a session restored on another phone after a Delete for good here read as in
+  the log right after the step, and its Undo put it back in Recently deleted over the restore. Such a record was in no
+  list on either side (a record is in one place, and the step did not change its date's document), and is read so
+  (`stepSides`).
 
-### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299)
+### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299, NEW-301, NEW-302)
 
 - **Where the log is kept (NEW-215; V, 2026-12-08 16:49 to 16:57: "So this can never be a real scalable app?", "Fix
   all the shit storage"):** measured first on a three-year log (624 sessions, 1.25 MB): a change took 34 to 41 ms, 149
@@ -467,6 +473,29 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   launch showed no bar and the worker's error was lost. They are set before the log is read.
 - **Suites brought to 2.85 (NEW-299):** tests/integrity.js's scripts read the log as stored, list sessions by date, and
   put a damaged save on a phone whose log is not moved yet; tests/seams.js holds 2.84 to writing every document back.
+- **The simulations run each phone's database (NEW-294):** tests/sim.js gives each simulated phone's storage a database
+  of its own (fake-indexeddb, an in-memory IndexedDB; one per storage, shared by a phone's tabs and kept across an update
+  or a restart) and starts a build as main.ts does (`openLog`, `storageStart`, `syncStart`, `takeOlder`), so the
+  multi-phone histories run the path the app runs; `SIM_NODB=1` runs them without, as before. Its first run found NEW-301
+  below, and NEW-300 in 2.86. Three checks rest on the one-text save or on interleavings found before: the unreadable
+  save's case runs on phones with no database (a browser without one; the database's documents are read one by one,
+  logstore.ts readDocs), and the Undo "unchanged" pin and the NEW-249 limit histories run as found, with no database;
+  with each phone's database each such history fails no rule beyond its row's.
+- **A start with the log's database refused (NEW-301):** where the log is in the database and the database will not open
+  or be read at a start (iOS losing its connection to it, a full disk), the start read the log's old text in
+  localStorage (as of the move, up to Undo's seven days old, or none once let go) beside this build's notes, which
+  describe the log in the database: the sync then read every record made since the move as deleted on the phone. With
+  the documents deciding the session logged since left the account for that visit; with the rows deciding it left the
+  phone's log for good. Such a visit (the database not used, the write-ahead copy present, so the log is in it:
+  `notOpened`) reads and writes the notes under the old keys (`notesKeys`, storage.ts), the pair an older build reads
+  with that text, so it takes in what is newer from the account and reads nothing it lacks as deleted; this build's
+  notes stay as they stood for the log in the database, which joins what the visit saved at the next start
+  (`takeOlder`), and Today says "Your log could not be opened. Close the app and open it again." tests/rows.js and
+  tests/storage-sync.js S-36 hold it.
+- **The log's database gone, localStorage kept (NEW-302):** the start moved the log's old text in again, with the
+  write-ahead copy laid on top, beside this build's notes for the log the database held, and the sync read what that
+  log lacks as deleted. A write-ahead copy with no log moved in says the log was in a database now gone; the move takes
+  the notes that pair with the old text (`notesBack`), as the first move does.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
