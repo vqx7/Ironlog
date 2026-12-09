@@ -66,10 +66,11 @@ import {
   asideOf,
   parkedRetag,
   dropAside,
-  load,
   undoForget
 } from './storage';
-import { storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { onBehind, savedBase, storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
+import type { OtherSave } from './logstore';
 import {
   draftOf,
   epOf,
@@ -87,6 +88,7 @@ import {
   saveMeta,
   sentIn,
   SYNC_KEY,
+  notesStored,
   timesIn
 } from './syncnotes';
 import { editsPending, laterThanSeen, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
@@ -150,6 +152,8 @@ export function saveNow(): void {
       queueMicrotask(() => {
         mergeDue = false;
         const cur = storedElsewhere();
+        // Its documents still being read from the database: the joining saves once they are (onBehind).
+        if (cur === 'reading') return;
         if (cur != null) mergeIn(cur, true);
         else saveNow();
       });
@@ -162,7 +166,7 @@ export function saveNow(): void {
      as one succeeds, rather than stopping for the rest of the visit. */
   if (device.boot) {
     try {
-      writeLocal(storedJson(state));
+      writeLocal();
       device.ok = true;
     } catch (e) {
       device.ok = false;
@@ -1566,7 +1570,7 @@ async function pullAll(said: number): Promise<void> {
      would be lost. Then what the other tab synced while this one waited for the account is read before this tab's
      notes are. */
   const other = storedElsewhere();
-  if (other != null) mergeIn(other, false);
+  if (other != null && other !== 'reading') mergeIn(other, false);
   notesCatchUp();
   writers = writersOf(snap.docs);
   // The profile photo, from the same listing: a document of its own, so nothing below reads it.
@@ -1819,7 +1823,7 @@ function readStored(): void {
   let m: Rec | null = null,
     text: string | null = null;
   try {
-    text = localStorage.getItem(SYNC_KEY);
+    text = notesStored();
     m = rec(parseJson(text || 'null'));
   } catch (e) {
     log('tabs', e);
@@ -1841,7 +1845,7 @@ function readStored(): void {
   cloud.recAt = n.recAt || {};
   cloud.last = n.last;
   cloud.acct = now;
-  setState(load());
+  setState(loadNow());
   invalidate();
   resyncLocalH();
   fx.render();
@@ -1959,6 +1963,8 @@ async function takeAccount(id: string): Promise<boolean> {
   if (next) {
     setState(next);
     commit();
+    // A log larger than localStorage takes goes to the database alone (logstore.ts): its notes wait until it is there.
+    await logWritten();
   }
   cloud.acct = id;
   newEp();
@@ -2094,7 +2100,7 @@ export function cloudStop(forget?: boolean): void {
    same data never keep rewriting it back and forth. */
 function onStorage(ev: StorageEvent): void {
   if (ev.storageArea && ev.storageArea !== localStorage) return;
-  if (ev.key === KEY || ev.key === SYNC_KEY) tabsHeard = true;
+  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === SYNC_KEY) tabsHeard = true;
   if (ev.key === SYNC_KEY && ev.newValue) {
     try {
       const m = rec(parseJson(ev.newValue));
@@ -2122,16 +2128,61 @@ function onStorage(ev: StorageEvent): void {
     }
     return;
   }
+  if (kept.db) {
+    if (ev.key === WAL_KEY) {
+      // Another tab's save, read from the write-ahead copy as stored now (a later write's own event follows).
+      const o = storedElsewhere();
+      if (o != null && o !== 'reading') mergeIn(o, false);
+    } else if (ev.key === KEY && ev.newValue != null && ev.newValue !== kept.moved)
+      // A tab still on an older build saved the whole log where it keeps it: joined against its save before.
+      takeOlder(ev.newValue, ev.oldValue ?? kept.moved);
+    return;
+  }
   if (ev.key !== KEY || ev.newValue == null || ev.newValue === device.lastSaved) return;
   /* A write since replaced: by this tab, which merged what was stored before
      it wrote (saveNow), or by another, whose own event follows. */
+  const text = ev.newValue;
   try {
-    if (localStorage.getItem(KEY) !== ev.newValue) return;
+    if (localStorage.getItem(KEY) !== text) return;
   } catch (e) {
     // Storage unreadable now: the write is read from the event, as before.
     log('tabs', e);
   }
-  mergeIn(ev.newValue, false);
+  mergeIn(
+    {
+      raw: textOf(text),
+      take: () => {
+        device.lastSaved = text;
+      }
+    },
+    false
+  );
+}
+/** A saved log's text read, or undefined when it cannot be (mergeIn then keeps this tab's save). */
+function textOf(t: string): unknown {
+  try {
+    return parseJson(t);
+  } catch (e) {
+    log('tabs', e);
+    return undefined;
+  }
+}
+/* An older build keeps the log as one text in localStorage, which this build moved into the database at its first start
+   and left there (logstore.ts). A save an older build writes there afterwards (a tab not yet updated, or an older build
+   opened later) is joined in as another tab's: against its own save before it, so what it changed is taken and nothing
+   it never had reads as deleted; with no save before it (the text was let go to make room), against an empty log, so
+   it only adds. */
+/** Joins in a save an older build wrote in localStorage after the log moved to the database, against `base`, the text it had before ('' none). */
+export function takeOlder(text: string, base: string): void {
+  let b: unknown;
+  try {
+    b = base ? parseJson(base) : normalize(null);
+  } catch (e) {
+    // Its save before cannot be read: joined against an empty log, so it only adds.
+    log('tabs', e);
+    b = normalize(null);
+  }
+  mergeIn({ raw: textOf(text), take: () => movedIs(text), base: b }, false);
 }
 /** Whether another tab has written the log or the notes while this one was open: then each save notes its records'
     times at once (saveNow), for the other tab to merge it by. */
@@ -2139,7 +2190,7 @@ let tabsHeard = false;
 /** The record times in the notes another tab last wrote, where they are its and not yet taken in here; else null. */
 function otherTabTimes(): Record<string, Record<string, number>> | null {
   try {
-    const text = localStorage.getItem(SYNC_KEY);
+    const text = notesStored();
     if (text == null || text === notesSeenNow()) return null;
     const m = rec(parseJson(text));
     if (!m || epOf(m) !== notesEpNow() || (typeof m.acct === 'string' ? m.acct : null) !== cloud.acct) return null;
@@ -2154,11 +2205,11 @@ function otherTabTimes(): Record<string, Record<string, number>> | null {
    has nothing unsaved, else three ways against this tab's last save; what
    was only here is saved back so the other tab has it too. own: the merge is
    this tab's own save's (saveNow), which then saves whatever it holds. */
-function mergeIn(text: string, own: boolean): void {
+function mergeIn(from: OtherSave & { base?: unknown }, own: boolean): void {
   let incoming: State,
     base: State | null = null;
   try {
-    const raw = parseJson(text);
+    const raw = from.raw;
     // A save is a record; anything else (null, a number) would read as an empty log, every record in it deleted.
     if (!rec(raw)) throw new Error('another tab saved something that is not a log');
     incoming = normalize(raw);
@@ -2166,13 +2217,14 @@ function mergeIn(text: string, own: boolean): void {
     log('tabs', e);
     // Not merged: what the other tab saved cannot be read, so this tab's own save goes ahead over it.
     if (own) {
-      device.lastSaved = text;
+      from.take();
       saveNow();
     }
     return;
   }
   try {
-    base = device.lastSaved ? normalize(parseJson(device.lastSaved)) : null;
+    const b = 'base' in from ? from.base : savedBase();
+    base = b == null ? null : normalize(b);
   } catch (e) {
     // This tab's own last save cannot be read back: the other tab's copy is taken whole, as with no base. Its reason is kept.
     log('tabs', e);
@@ -2241,7 +2293,7 @@ function mergeIn(text: string, own: boolean): void {
     if (changedSince(incoming.draft, agreed)) keepLost(incoming.draft, state.draft, agreed, true, true);
   }
   keepLastCopies(held, back);
-  device.lastSaved = text;
+  from.take();
   clearTimer(saveT);
   saveT = null;
   invalidate();
@@ -2316,7 +2368,7 @@ function onVisibility(): void {
     /* Shown again: what another tab saved meanwhile is taken in first, since a hidden page may hear none of it, so a
        change made here next is the later one and is kept (else it meets that save unheard, and loses to it). */
     const cur = storedElsewhere();
-    if (cur != null) mergeIn(cur, false);
+    if (cur != null && cur !== 'reading') mergeIn(cur, false);
     if (cloud.on && Date.now() - cloud.lastPull > SYNC_MS.pullAfter) cq(cloudPull);
   }
 }
@@ -2332,7 +2384,7 @@ function onPageHide(): void {
     from main.ts at start, after storageStart(). */
 export function syncStart(): void {
   try {
-    const text = localStorage.getItem(SYNC_KEY);
+    const text = notesStored();
     const m = rec(parseJson(text || 'null'));
     notesRead(text);
     if (m) {
@@ -2371,6 +2423,17 @@ export function syncStart(): void {
     writers: () => writers
   });
   rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), writeBack, crossBack });
+  // Another tab's save whose documents had to be read from the database: joined, and this tab's save made, once read.
+  onBehind(o => mergeIn(o, true));
+  // A large write of the log once it ends (logstore.ts bulkWrite): a save made meanwhile is made now, and the notes that
+  // waited for it are written once it is in.
+  onBulkDone((ok, again) => {
+    if (again) saveNow();
+    if (ok) {
+      saveMeta();
+      rowsSoon();
+    }
+  });
   window.addEventListener('storage', onStorage);
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onPageHide);

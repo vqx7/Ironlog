@@ -10,7 +10,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const P = await open('baselines/r18.html', { clock: '2026-09-20T10:00:00' });
   await P.page.evaluate(() => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; L.makeDemo();
     s.priors = [{ id: 'p1', exId: 'bench', w: 140, r: 5, note: '2021' }, { id: 'p2', exId: 'dbCurl', w: 20, r: 8, note: '' }]; L.saveNow(); });
-  const raw = await P.page.evaluate(() => localStorage.getItem('ironlog.v1')); await P.ctx.close(); await P.browser.close();
+  const raw = await P.page.evaluate(() => __stored()); await P.ctx.close(); await P.browser.close();
   const old = JSON.parse(raw);
   ok(old.priors.length === 2, 'the older save holds two former bests');
   const { browser, page, errors } = await open('index.html', { state: old, touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
@@ -29,7 +29,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(!/former best/i.test(await ev(() => document.getElementById('modal').innerText)), 'no Former best item in the exercise menu');
   await ev(() => document.querySelector('#modal [data-act="mClose"]').click());
   await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
-  const saved = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+  const saved = await ev(() => JSON.parse(__stored()));
   ok(!('priors' in saved), 'the next save no longer carries them');
   const backup = await ev(() => JSON.stringify(window.__ironlog.state));
   ok(!/"priors"/.test(backup), 'a backup no longer carries them');

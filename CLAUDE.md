@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r133, version 2.84, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r134, version 2.85, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -85,7 +85,8 @@ stand-in cloud.
   r56: `normalize.ts` (the log as every build reads it), `machines.ts` (the one writer of a machine's name, and how
   two copies read one the app kept), `storage.ts` (the keys, where the save stands (`device`),
   the error log (`log`), Undo's steps, a log kept aside for another account, in IndexedDB as Undo's copies are) and
-  `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
+  `logstore.ts` (where the log is kept on the phone, 2.85: the database, a document an entry, and the write-ahead copy in
+  localStorage), `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
   it that the account's rows share: `save.ts` (the save on the phone), `syncnotes.ts` (the sync notes), `edits.ts` (the
   lifter's edits noted), `twoplaces.ts` (one workout open on two phones) and `firstjoin.ts` (a first sign-in's join);
   they reach the screens only through `fx` in `store.ts`, which `main.ts`
@@ -113,7 +114,8 @@ stand-in cloud.
 - `index.html`: the whole app, built from `src/` by `npm run join` (`scripts/join.js`) and committed, because the
   build and every test use this one file. Never edit it by hand; read the source in `src/`.
 - `tests/`: Playwright suites that drive the real page. `tests/h.js` is the harness (serves the libraries from
-  `node_modules`, blocks every other network call, fakes the clock, seeds storage, injects a mock cloud);
+  `node_modules`, blocks every other network call, fakes the clock, seeds storage, injects a mock cloud, waits for the
+  app's start after each navigation, and gives every page `__stored()`, the log as stored);
   `IRONLOG_BROWSER=webkit` runs a suite in WebKit. `tests/run.js` runs them all.
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
   libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
@@ -155,6 +157,19 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   it never overwrites a value the lifter set. A new optional field stays absent when unset, so record hashes and
   sync are unchanged. A change to stored shape needs a `normalize()` default, a migration if it changes meaning,
   and cases in `tests/migration.js`.
+- **The log on the phone (2.85, NEW-215):** kept in the phone's database (`logstore.ts`), one entry a document as the
+  account's are split, a save writing the documents it changed and nothing else, with no size limit but the phone's.
+  Every save is first written at once to a write-ahead copy in localStorage (the documents written recently, each with
+  its write's number), so a tap is on the phone the moment it is made and another tab hears it at once; the log on the
+  phone is the database with that copy on top, and the database takes a document only from a newer write. The sync's
+  notes are written after it, never ahead of it; a write localStorage refuses goes to the database alone, and every notes
+  write waits for it (`logOnPhone`). The first start moves the old one-text save in and leaves it where it was for Undo's days
+  (`UNDO_DAYS`), so an older build still reads the log; what an older build saves there after is joined in against it (`takeOlder`), against nothing
+  once it was let go. The sync's notes (the documents', the rows' and the rows' small key) are kept under keys of
+  this build's own (`SYNC_KEY`, `ROWS_KEY`, `NOW_KEY`), read from the old ones (`NOTES_BEFORE`, storage.ts) until first
+  written: the old ones stay as they stood with the old save, a pair an older build (a merge reverted) reads as a log and
+  notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
+  preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.

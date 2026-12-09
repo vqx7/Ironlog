@@ -39,7 +39,7 @@ const FILE = 'index.html';
     const ui1 = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const b = document.querySelector('input[data-bind="rirHalf"]'); const a = document.querySelector('input[data-bind="rirAsk"]'); return b ? { checked: b.checked, label: b.closest('label').innerText.trim().replace(/\s*i$/, ''), h: b.closest('label').getBoundingClientRect().height, ask: a.closest('label').getBoundingClientRect().height } : null; });
     ok(ui1 && !ui1.checked && ui1.label === 'Count RIR 4 to 5 as Half a Set' && Math.abs(ui1.h - ui1.ask) < 1, 'Settings has Count RIR 4 to 5 as half a set, off, sized like the switch above it' + T, ui1);
     await ev(() => document.querySelector('input[data-bind="rirHalf"]').click()); await wait(120);
-    const onSt = await ev(() => ({ s: window.__ironlog.state.settings.rirHalf, toast: document.getElementById('toast').innerText, stored: JSON.parse(localStorage.getItem(window.__ironlog.KEY)).settings.rirHalf }));
+    const onSt = await ev(() => ({ s: window.__ironlog.state.settings.rirHalf, toast: document.getElementById('toast').innerText, stored: JSON.parse(__stored()).settings.rirHalf }));
     ok(onSt.s === true && onSt.stored === true && /half a set/.test(onSt.toast), 'ticked, it is saved and says so' + T, onSt);
 
     // ---------- 3. On: RIR 4 and 5 count half, toward the week only ----------

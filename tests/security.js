@@ -31,7 +31,7 @@ const ALL = P.join(' ');
     s.bodyweights.push({ id: 'xb', date: '2026-10-12', kg: 80, note: all });
     L.state = L.normalize(JSON.parse(JSON.stringify(s))); L.invalidate(); L.saveNow();
   }, P);
-  const state = JSON.parse(await S.page.evaluate(() => localStorage.getItem('ironlog.v1')));
+  const state = JSON.parse(await S.page.evaluate(() => __stored()));
   await S.ctx.close();
   ok(JSON.stringify(state).includes('pwn1') && state.settings.userName === P[0], 'the hostile text is stored as typed (nothing to find if it were dropped)');
 

@@ -357,6 +357,48 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-295)
+
+- **Where the log is kept (NEW-215; V, 2026-12-08 16:49 to 16:57: "So this can never be a real scalable app?", "Fix
+  all the shit storage"):** measured first on a three-year log (624 sessions, 1.25 MB): a change took 34 to 41 ms, 149
+  to 188 ms with the CPU slowed four times, of which 16 ms `act`'s copy of the log, 16 ms the whole log as text and 4 ms
+  writing 1.25 MB to localStorage; and the log stopped saving at about 2.5 million characters. The log is kept in the
+  phone's database now (`logstore.ts`), one entry a document as `chunksOf` splits the account's, and a field of the log
+  no document holds (a newer build's) in a document of its own, `more`. A save writes the documents whose text changed.
+  Every save is first written to a write-ahead copy in localStorage (`ironlog.v1.wal`: the documents written recently,
+  each with its write's number), at once, so a tap is on the phone the moment it is made: WebKit drops a database
+  transaction still running when it suspends a page (WebKit bug 202705). The database takes a document only over an
+  older write of it, so writes landing out of order never put an older copy back; the copy drops what the database holds
+  once past 256 KB. A write localStorage refuses (it is full, or the write is larger than it keeps: a backup restored or
+  a whole log taken in once the log outgrows it) first lets the old save go to make room, then goes to the database
+  alone; the sync's notes, the documents' and the rows', wait for it (`logOnPhone` in save.ts), and so does an account's
+  log taken in (`logWritten`), so they never run ahead of the log.
+- **Another tab:** hears a save as before, from the write-ahead copy's storage event, and joins it as before (`mergeIn`,
+  now given the other tab's log and how to take it as the last save both share, `OtherSave`), against the log as this tab
+  last knew it (`storedBase`). A tab that missed more writes than the copy keeps reads the database first (`logFromDb`;
+  its save waits, `onBehind`).
+- **Updating:** the first start of 2.85 moves the old save in, reads it back and compares, and leaves the text where it
+  was for Undo's 7 days (then it goes, unless an older build changed it, which is joined in first), so a tab or phone
+  on an older build still reads the log; a save an older build writes there later is joined in
+  against the text as moved, or against an empty log once that text was let go to make room (`takeOlder`). A browser
+  with no database keeps the log in localStorage as before; there alone Settings still says when it is near the limit.
+- **The way back (333):** a merge of 2.85 reverted republishes 2.84, which reads the log's old text. The sync's notes
+  are kept under keys of 2.85's own (`.notes`, `.rownotes`, `.rownow`), read from the old ones until first written, so
+  the old text and the old notes stay a pair as they stood at the move: 2.84 reads a log and notes that agree, syncs
+  from there and takes in what is newer from the account, never reading what it lacks as deleted (with the notes
+  written over the old keys, it would have sent the newer records as deletions). The old pair goes together after
+  Undo's 7 days or for room; an older build then starts as a new phone does, its first pull taking the account's copy.
+  The rows' lock keeps its name, so passes of two builds in two tabs still take turns. tests/wayback.js holds it.
+- **The preview's Copy My Log In** read the live log from its old key; it reads it where 2.85 keeps it, read only
+  (`liveStored`; the live database is opened only when it is there).
+- **Found while designing, not built:** the plan's first step, the copy `act` makes read back from the last save, is not
+  exact: the log in memory is not always in the form a reload reads (NEW-293).
+- **The suites:** the app starts once the log is read, so `tests/h.js` waits for `window.__ironlog` after every
+  navigation; `__stored()` reads the log as stored (`storedText`, or an older build's one text); `storedIs` says
+  whether what is stored is this log. tests/storage-sync.js S-36 holds the store (each case stops on r133);
+  tests/migration.js compares r118's save document by document and reads loads by session. The phone simulations run
+  without a database (NEW-294).
+
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
 - **Week Starts On (V, 2026-12-08 13:04: "i dont know why we are bound by the days of the week strictly"; 13:23, a

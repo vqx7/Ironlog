@@ -9,7 +9,7 @@ import { rec } from './records';
 import type { Rec } from './records';
 import { cloud, state } from './store';
 import type { CloudRows, RowIn } from './store';
-import { device } from './storage';
+import { logOnPhone } from './save';
 import {
   LEVEL,
   NO_TABLE,
@@ -135,7 +135,7 @@ export async function mirrorPass(): Promise<void> {
   const R = cloud.db && cloud.db.rows;
   const C = ctxNow();
   const acct = cloud.uid;
-  if (!R || !C || !acct || !cloud.on || offWhy() || blockedNow() || rowsDecide() || !device.ok) return;
+  if (!R || !C || !acct || !cloud.on || offWhy() || blockedNow() || rowsDecide() || !logOnPhone()) return;
   // Not in the stretch of work that ended the sync (this is called from there): the screen is drawn first.
   await pause();
   await warm();

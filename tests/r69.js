@@ -81,7 +81,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const s = await D.page.evaluate(() => ({ field: !!document.querySelector('#view [data-bind="userName"]'), units: !!document.querySelector('#view [data-bind="unit"]') }));
     ok(!s.field && s.units, '1. Settings, General has no Name field (Units still there)', s);
     await D.page.selectOption('#view [data-bind="theme"]', 'dark'); await wait(150);
-    const kept = await D.page.evaluate(() => { const L = window.__ironlog; L.saveNow(); const raw = JSON.parse(localStorage.getItem('ironlog.v1')); return { theme: raw.settings.theme, name: raw.settings.userName, norm: L.normalize(raw).settings.userName }; });
+    const kept = await D.page.evaluate(() => { const L = window.__ironlog; L.saveNow(); const raw = JSON.parse(__stored()); return { theme: raw.settings.theme, name: raw.settings.userName, norm: L.normalize(raw).settings.userName }; });
     ok(kept.theme === 'dark' && kept.name === 'V' && kept.norm === 'V', '1. a name an earlier build stored stays in the log through a change and a save', kept);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.ctx.close();

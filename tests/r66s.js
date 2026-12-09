@@ -63,7 +63,8 @@ const files = (req, res) => {
     await page.close();
     const store = async () => { const R = await ctx.newPage(); await R.goto(base + 'robots.txt'); const o = await R.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return o; }); await R.close(); return o; };
     const before = await store();
-    ok(Object.keys(before).some(k => k === 'ironlog.v1'), '(the case) the log is in this origin\'s storage');
+    // From 2.85 the log is in the phone's database, with its write-ahead copy in localStorage (logstore.ts).
+    ok(Object.keys(before).some(k => k === 'ironlog.v1' || k === 'ironlog.v1.wal'), '(the case) the log is in this origin\'s storage');
 
     for (const [where, url] of [['the app\'s own site', base + 'framer.html'], ['another site', otherUrl]]) {
       const P = await ctx.newPage(); const errs = []; P.on('pageerror', e => errs.push(e.message));

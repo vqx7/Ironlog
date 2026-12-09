@@ -5,7 +5,8 @@
    log, rows and documents were just proven equal, and takes its notes as agreed. */
 
 import { cloud, state } from './store';
-import { device, log } from './storage';
+import { log } from './storage';
+import { logOnPhone } from './save';
 import { canon } from './merge';
 import type { RowIn } from './store';
 import {
@@ -53,7 +54,7 @@ async function trySwitch(): Promise<boolean> {
   const R = cloud.db && cloud.db.rows;
   const C = ctxNow();
   const acct = cloud.uid;
-  if (!R || !C || !acct || !cloud.on || rowsDecide() || !device.ok) return false;
+  if (!R || !C || !acct || !cloud.on || rowsDecide() || !logOnPhone()) return false;
   if (cloud.status !== 'synced' || C.unsent()) return false;
   const { N } = notesFor(acct, C.ep());
   if (!N.made || !mirrorInStep(N)) return false;
@@ -137,7 +138,7 @@ async function tryBack(): Promise<'done' | 'unsent' | 'failed'> {
   const R = cloud.db && cloud.db.rows;
   const C = ctxNow();
   const acct = cloud.uid;
-  if (!R || !C || !acct || !cloud.on || !rowsDecide() || !device.ok) return 'failed';
+  if (!R || !C || !acct || !cloud.on || !rowsDecide() || !logOnPhone()) return 'failed';
   for (let n = 0; n < BACK_TRIES; n++) {
     await rowSync();
     if (!rowsDecide()) return 'done';

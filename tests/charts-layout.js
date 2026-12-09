@@ -75,7 +75,7 @@ await ctx.close();
 {
 const prev=await open('baselines/r11.html',{browser,clock:'2026-09-26T10:00:00'});
 await prev.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.priorities=['chest'];L.state.settings.heightCm=178;L.makeDemo();L.render();});
-const saved=await prev.page.evaluate(()=>localStorage.getItem('ironlog.v1'));
+const saved=await prev.page.evaluate(()=>__stored());
 await prev.ctx.close();
 const v4=JSON.parse(saved);
 ok(v4.version===4,'previous build saves v4');

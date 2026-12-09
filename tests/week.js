@@ -479,7 +479,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       // Wednesday evening, the plan cut to three days: Legs and Arms days made rest.
       L.act(() => { for (const i of [3, 4]) { const d = L.state.routines[0].days[i]; d.rest = true; d.items = []; } });
       const st = L.weekStreak();
-      return { need: L.weekNeed('2026-12-07'), weeks: st.weeks, done: st.done, saved: localStorage.getItem(L.KEY) };
+      return { need: L.weekNeed('2026-12-07'), weeks: st.weeks, done: st.done, saved: __stored() };
     }, [R5, sess]);
     ok(wed.need === 3 && wed.done && wed.weeks === 2, '10. Wednesday, the routine cut to three days after three done: this week asks three, is done, and joins the streak (Nov 30 and Dec 7)', { need: wed.need, weeks: wed.weeks, done: wed.done });
     await P.browser.close();
@@ -561,7 +561,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const lead = kids.slice(7).findIndex(x => x.textContent.trim() !== '');
       // Back to Monday: the plan kept on Sunday Nov 29 belongs to the week of Monday Nov 30.
       L.act(() => { delete L.state.settings.weekFrom; });
-      return { opts, set, bar, sub, ws, need, past, sub2, streak: st.weeks, head, lead, monday: L.weekNeed('2026-11-30'), saved: localStorage.getItem(L.KEY) };
+      return { opts, set, bar, sub, ws, need, past, sub2, streak: st.weeks, head, lead, monday: L.weekNeed('2026-11-30'), saved: __stored() };
     }, [R3, ses]);
     ok(r.opts.join() === 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday' && r.set === 6, '11. Settings > Your Training has Week Starts On, any day, and Sunday sets it', { opts: r.opts, set: r.set });
     ok(r.bar.join() === 'Su 6,Mo 7,Tu 8,We 9,Th 10,Fr 11,Sa 12', "11. Today's week bar starts on Sunday", r.bar);

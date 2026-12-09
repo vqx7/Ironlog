@@ -76,14 +76,14 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
   P.ev(() => { window.__ironlog.cloudInit(); }); await wait(1500);
   ok((await P.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'confirm', 'set up: signing in to B on a phone holding A\'s log asks first', { nA, nB });
   await P.page.click('#modal [data-act="mAlt"]'); await wait(2500);
-  const r1 = await P.ev(() => { const L = window.__ironlog; const saved = JSON.parse(localStorage.getItem('ironlog.v1') || '{}'); return { on: L.cloudState().acct, inUse: L.state.sessions.length, saved: (saved.sessions || []).length, aside: L.asideList() }; });
+  const r1 = await P.ev(() => { const L = window.__ironlog; const saved = JSON.parse(__stored() || '{}'); return { on: L.cloudState().acct, inUse: L.state.sessions.length, saved: (saved.sessions || []).length, aside: L.asideList() }; });
   ok(r1.on === 'acctB' && r1.inUse === nB && r1.aside.some(a => a.acct === 'acctA' && a.sessions === nA), 'Use this account\'s log: the phone is on B\'s log and A\'s is kept aside', r1);
   ok(r1.saved === nB, 'B\'s log is saved on the phone: the save does not fail for the log kept aside', r1);
   const h1 = await P.ev(held);
   ok(h1 < 0.75 * Q, 'localStorage holds the log in use and the notes, not the copy kept aside too', { held: h1, room: Q });
 
   // ---- (2) Every later save of B's log succeeds, and a reload opens on it.
-  const r2 = await P.ev(() => { const L = window.__ironlog; L.state.settings.userName = 'V'; L.saveNow(); const saved = JSON.parse(localStorage.getItem('ironlog.v1') || '{}'); return { name: saved.settings && saved.settings.userName, sessions: (saved.sessions || []).length }; });
+  const r2 = await P.ev(() => { const L = window.__ironlog; L.state.settings.userName = 'V'; L.saveNow(); const saved = JSON.parse(__stored() || '{}'); return { name: saved.settings && saved.settings.userName, sessions: (saved.sessions || []).length }; });
   ok(r2.name === 'V' && r2.sessions === nB, 'the next save of B\'s log succeeds', r2);
   await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(2000);
   const r3 = await P.ev(() => { const L = window.__ironlog; return { sessions: L.state.sessions.length, name: L.state.settings.userName, aside: L.asideList() }; });
@@ -94,7 +94,7 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
   P.ev(() => { window.__ironlog.cloudInit(); }); await wait(1500);
   if ((await P.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'confirm') { await P.page.click('#modal [data-act="mAlt"]'); }
   await wait(2500);
-  const r4 = await P.ev(() => { const L = window.__ironlog; const saved = JSON.parse(localStorage.getItem('ironlog.v1') || '{}'); return { on: L.cloudState().acct, inUse: L.state.sessions.length, saved: (saved.sessions || []).length, aside: L.asideList() }; });
+  const r4 = await P.ev(() => { const L = window.__ironlog; const saved = JSON.parse(__stored() || '{}'); return { on: L.cloudState().acct, inUse: L.state.sessions.length, saved: (saved.sessions || []).length, aside: L.asideList() }; });
   ok(r4.on === 'acctA' && r4.inUse === nA && r4.saved === nA && r4.aside.some(a => a.acct === 'acctB' && a.sessions === nB) && !r4.aside.some(a => a.acct === 'acctA'), 'signing in to A again: A\'s log is back and saved on the phone, B\'s kept aside in its turn', r4);
 
   const errors = pages.flatMap(X => X.errors).filter(e => !/exceeded the quota|QuotaExceeded/i.test(e));

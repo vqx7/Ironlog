@@ -122,12 +122,15 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   await wait(800);
   ok(since(n0).length === 0, 'signed out, nothing is sent', since(n0));
 
+  /* A damaged save, as the next start reads it: from 2.85 a document of the log in the phone's database that cannot be
+     read (logstore.ts), before it the log's one text in localStorage. */
+  const damage = (P, text) => P.ev(t => { const L = window.__ironlog; if (!L.LOG_DB) { localStorage.setItem('ironlog.v1', t); return null; } return new Promise(res => { const r = indexedDB.open(L.LOG_DB); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ t, n: 0, b: '' }, 's-2020-01-1'); tx.oncomplete = () => { r.result.close(); res(null); }; }; }); }, text);
   // ---- An error met as the app starts, before it knows the account: held, and sent once it does. A damaged save
   // quotes what was typed in it, an emoji at the cut: none of it is sent, and no half of a character either.
   await A.reload();
   n0 = fake.errors.length;
   const typed = 'my secret note 🏋️ squat day ' + '🏋️'.repeat(120);
-  await A.ev(t => { localStorage.setItem('ironlog.v1', '{"sessions":[{"id":"s1","notes":"' + t + '"'); }, typed);
+  await damage(A, '{"sessions":[{"id":"s1","notes":"' + typed + '"');
   await A.page.reload();
   await A.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
   await A.settled(); await wait(1500);
@@ -138,7 +141,7 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   // ---- An error met as the app starts on a phone that turns out to be signed out: dropped, and not sent once the
   // lifter signs in later in that visit.
   fake.addUser('err2@example.com', PW);
-  await B.ev(() => { localStorage.setItem('ironlog.v1', '{"sessions":[{"id":"s1","notes":"held at start"'); });
+  await damage(B, '{"sessions":[{"id":"s1","notes":"held at start"');
   await B.page.reload();
   await B.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
   await B.ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); });

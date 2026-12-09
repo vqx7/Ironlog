@@ -10,7 +10,8 @@
 import { CLEAN_DAYS } from './config';
 import { daysBetween, iso, today } from './util';
 import { cloud } from './store';
-import { ENV, device } from './storage';
+import { ENV } from './storage';
+import { logOnPhone } from './save';
 import { fmtDate } from './format';
 import { blockedNow, ctxNow, notesFor, notesOut, offWhy, placeOf, rowsDecide, rowsHeld, send } from './rowsnotes';
 import type { Day, Notes } from './rowsnotes';
@@ -125,7 +126,7 @@ export function gateNow(): Gate | null {
     (decision 4: by itself, no tap). */
 export async function gatePass(): Promise<boolean> {
   const C = ctxNow();
-  if (!C || !cloud.uid || !cloud.on || offWhy() || rowsDecide() || blockedNow() || rowsHeld() || !device.ok)
+  if (!C || !cloud.uid || !cloud.on || offWhy() || rowsDecide() || blockedNow() || rowsHeld() || !logOnPhone())
     return false;
   const { N } = notesFor(cloud.uid, C.ep());
   if (N.chk.day !== today()) return false;

@@ -81,7 +81,7 @@ const platesShown = D => D.page.evaluate(re => { const v = document.getElementBy
     ok(ui.gym && !/plates-per-side line/.test(ui.barTip), '2. the bar weight no longer says it is for the plates line', ui.barTip.slice(0, 400));
     // The saved setting is the lifter's: kept through a reload and a save.
     await D.page.reload(); await wait(600);
-    const kept = await D.page.evaluate(() => { const L = window.__ironlog; L.saveNow(); return { live: L.state.settings.smallPlates, saved: JSON.parse(localStorage.getItem(L.KEY)).settings.smallPlates }; });
+    const kept = await D.page.evaluate(() => { const L = window.__ironlog; L.saveNow(); return { live: L.state.settings.smallPlates, saved: JSON.parse(__stored()).settings.smallPlates }; });
     ok(kept.live === true && kept.saved === true, '2. a log with Small plates on keeps it through a reload and a save', kept);
     await D.browser.close();
   }

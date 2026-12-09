@@ -1,9 +1,13 @@
 /* The save of the log on this phone: its write, what runs after it, and whether another tab wrote first. Below
-   both ways the account is kept (the documents in sync.ts, the rows in rows.ts), which each call it. */
+   both ways the account is kept (the documents in sync.ts, the rows in rows.ts), which each call it. Where the log is
+   kept is logstore.ts's: a database, a document an entry, or without one the one text in localStorage. */
 
 import { storedJson } from './merge';
 import { fx, state } from './store';
 import { KEY, device, keepStorage, log } from './storage';
+import { kept, logBusy, logElsewhere, logFromDb, storedBase, writeLog } from './logstore';
+import type { OtherSave } from './logstore';
+import { parseJson } from './records';
 
 /** What runs after each write of the log to this device succeeds (onSaved). */
 const savedHooks: (() => void)[] = [];
@@ -13,10 +17,14 @@ const savedHooks: (() => void)[] = [];
 export function onSaved(f: () => void): void {
   savedHooks.push(f);
 }
-/** Writes the log's text to this device and notes it as the last saved, the base another tab's write is merged against (onStorage); throws as setItem does. */
-export function writeLocal(j: string): void {
-  localStorage.setItem(KEY, j);
-  device.lastSaved = j;
+/** Writes the log to this device: its documents that changed (logstore.ts), or without a database its whole text, noted as the last saved, the base another tab's write is merged against; throws as setItem does. */
+export function writeLocal(): void {
+  if (kept.db) writeLog(state);
+  else {
+    const j = storedJson(state);
+    localStorage.setItem(KEY, j);
+    device.lastSaved = j;
+  }
   keepStorage();
   for (const f of savedHooks)
     try {
@@ -26,18 +34,73 @@ export function writeLocal(j: string): void {
       log('storage', e);
     }
 }
+/* The sync's notes, the documents' and the rows', describe the log on this phone, so each is written only while the log
+   is saved there: not while a write of it fails, nor while a large write is still on its way to the database
+   (logstore.ts bulkWrite). */
+/** Whether the log as it is now is on the phone, so the notes that describe it may be written. */
+export const logOnPhone = (): boolean => device.ok && !logBusy();
+/** Another tab's save heard as this tab must take it in: the save itself, or 'reading' while its documents are read from the database (the joining waits for them, onBehind). */
+type Elsewhere = OtherSave | 'reading';
+let reading = false;
+let behind: ((o: OtherSave) => void) | null = null;
+/** What takes in another tab's save once its documents are read from the database (sync.ts, at start). */
+export function onBehind(f: (o: OtherSave) => void): void {
+  behind = f;
+}
 /* Whether another tab wrote the log since this one last saved or heard it:
    the save there is not yet heard here (a storage event comes a task later),
    so writing now would replace it (a tick in one tab and a load typed in
-   another, each tab saving what it had, lost one of them). A log never saved or read here has nothing to compare. */
-export function storedElsewhere(): string | null {
-  if (!device.boot || device.lastSaved == null) return null;
+   another, each tab saving what it had, lost one of them). A log never saved or read here has nothing to compare.
+   Where the write-ahead copy no longer holds every write since this tab's last (a tab hidden for long while the other
+   wrote), the other tab's documents are read from the database, and the save waits for them: 'reading'. */
+export function storedElsewhere(): Elsewhere | null {
+  if (!device.boot) return null;
+  if (kept.db) {
+    const o = logElsewhere();
+    if (o !== 'behind') return o;
+    if (!reading) {
+      reading = true;
+      void logFromDb().then(got => {
+        reading = false;
+        if (got && behind) behind(got);
+      });
+    }
+    return 'reading';
+  }
+  if (device.lastSaved == null) return null;
   try {
     const cur = localStorage.getItem(KEY);
-    return cur != null && cur !== device.lastSaved ? cur : null;
+    if (cur == null || cur === device.lastSaved) return null;
+    return {
+      raw: textRead(cur),
+      take: () => {
+        device.lastSaved = cur;
+      }
+    };
   } catch (e) {
     // Storage that cannot be read now cannot be written either; the save below says so.
     log('storage', e);
+    return null;
+  }
+}
+/** A saved log's text read, or undefined when it cannot be (the joining says so, sync.ts mergeIn). */
+function textRead(t: string): unknown {
+  try {
+    return parseJson(t);
+  } catch (e) {
+    // Read as no log: the joining keeps this tab's save, and the reason is kept.
+    log('tabs', e);
+    return undefined;
+  }
+}
+/** The save another tab's is joined against: the log this tab last saved or took in, as stored, or null when there is none. */
+export function savedBase(): unknown {
+  if (!kept.db) return device.lastSaved == null ? null : textRead(device.lastSaved);
+  try {
+    return storedBase();
+  } catch (e) {
+    // This tab's own documents cannot be read back: the other tab's copy is taken whole, as with no base.
+    log('tabs', e);
     return null;
   }
 }
@@ -54,7 +117,7 @@ export function storedElsewhere(): string | null {
 export function writeTakenIn(): boolean {
   if (!device.boot) return false;
   try {
-    writeLocal(storedJson(state));
+    writeLocal();
     device.ok = true;
   } catch (e) {
     device.ok = false;

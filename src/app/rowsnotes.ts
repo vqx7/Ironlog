@@ -10,16 +10,23 @@ import type { Rec } from './records';
 import { md5 } from './md5';
 import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
-import { KEY, device, log, prefDel, prefGet, prefSet } from './storage';
+import { KEY, NOTES_BEFORE, log, prefDel, prefGet, prefSet } from './storage';
+import { logOnPhone } from './save';
 
-/** The key the rows' notes are saved under, and the name of the lock one pass at a time across a phone's tabs holds. */
-export const ROWS_KEY = KEY + '.rows';
-/** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened. */
-const LAYOUT_KEY = ROWS_KEY + '.layout';
+/** The key the rows' notes are saved under; until this build first writes them, they are read from where an older build kept them (NOTES_BEFORE, storage.ts). */
+const ROWS_KEY = KEY + '.rownotes';
+/** The name of the lock one pass at a time across a phone's tabs holds, as older builds name it. */
+export const ROWS_LOCK = NOTES_BEFORE.rows;
+/** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened: the account's, read by every build. */
+const LAYOUT_KEY = NOTES_BEFORE.rows + '.layout';
 /** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
     the workout as agreed. Forgotten with the notes, here, by name: a forget at start runs before the module that
     keeps it has told this one what else to forget. */
-export const NOW_KEY = ROWS_KEY + '.now';
+export const NOW_KEY = KEY + '.rownow';
+/** The rows' notes as stored: this build's, else those an older build kept. */
+export const rowsStored = (): string | null => prefGet(ROWS_KEY) ?? prefGet(NOTES_BEFORE.rows);
+/** The rows' small key as stored: this build's, else the one an older build kept. */
+export const nowStored = (): string | null => prefGet(NOW_KEY) ?? prefGet(NOTES_BEFORE.now);
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
     which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's
@@ -358,7 +365,7 @@ export function dayNow(N: Notes, day: string): Day {
 }
 /** The notes as saved, when they are for this account and this log; else none. Notes for another account or an
     earlier log describe rows this phone must not act on: a record they hold that the log lacks would read as deleted. */
-function notesIn(acct: string, ep: number, text: string | null = prefGet(ROWS_KEY)): Notes | null {
+function notesIn(acct: string, ep: number, text: string | null = rowsStored()): Notes | null {
   let m: Rec | null = null;
   try {
     m = rec(parseJson(text || 'null'));
@@ -413,11 +420,11 @@ function notesIn(acct: string, ep: number, text: string | null = prefGet(ROWS_KE
 }
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
 export function notesOut(N: Notes, own = true): void {
-  if (!device.ok) return;
+  if (!logOnPhone()) return;
   /* The notes were written since this pass read them, by another tab of this phone or by this tab's own count of a
      record a sync removed (rowsRemoved; a pass never runs in two tabs at once, oneTab): what was recorded is kept,
      never written over. */
-  const stored = prefGet(ROWS_KEY);
+  const stored = rowsStored();
   if (stored !== null && stored !== written) {
     const other = notesIn(N.acct, N.ep, stored);
     if (other) {
@@ -670,7 +677,7 @@ export function notesDigest(N: Notes): { n: number; sum: string } {
 
 /** The notes for this account and log, as stored now: the notes are one phone's, shared by its tabs, and a tab acts on them as stored, not as it read them before another tab's pass. `read`: whether they were read again, so what a pass kept beside the notes it held is dropped with them. */
 export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } {
-  const stored = prefGet(ROWS_KEY);
+  const stored = rowsStored();
   let read = false;
   if (!notes || notes.acct !== acct || notes.ep !== ep || stored !== written) {
     notes = notesIn(acct, ep, stored) || fresh(acct, ep);
@@ -681,7 +688,7 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
 }
 /** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). `busy`: a pass is under way in this tab, and keeps them when it writes (notesOut). */
 export function notesRemoved(acct: string, ep: number, keys: readonly string[], busy: boolean): void {
-  const stored = prefGet(ROWS_KEY);
+  const stored = rowsStored();
   const N = notesIn(acct, ep, stored);
   if (!N || !N.n) return;
   N.chk.removed += keys.length;

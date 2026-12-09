@@ -64,7 +64,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await seed('live-1');
   await signIn();
   ok(await synced() && sessIn(rowsOf(fake.rows, 'v@example.com')).includes('live-1'), 'live: signed in and the log is in the live table');
-  const liveSaved = await ev(() => localStorage.getItem('ironlog.v1'));
+  const liveSaved = await ev(() => window.__ironlog.storedText());
   const liveAuth = await ev(() => localStorage.getItem('ironlog.auth'));
   ok(!!liveAuth, 'live: the sign-in is kept in its own slot');
 
@@ -84,7 +84,9 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   await ev(() => { const L = window.__ironlog; L.snapshot(); L.state.sessions[0].notes = 'undo me'; L.saveNow(); });
   await wait(300);
-  ok(await ev(() => localStorage.getItem('ironlog.v1')) === liveSaved, 'the live log in this browser is untouched by the preview');
+  // The live log read from the preview's page as the live app stores it (logstore.ts liveStored, read only).
+  const liveNow = () => ev(async () => JSON.stringify(await window.__ironlog.liveStored()));
+  ok(await liveNow() === liveSaved, 'the live log in this browser is untouched by the preview');
   ok(await ev(() => /pv-1/.test(localStorage.getItem('ironlog-preview.v1') || '')), 'the preview saves under its own key');
   ok(await ev(async () => { if (!indexedDB.databases) return true; const d = (await indexedDB.databases()).map(x => x.name); return d.includes('ironlog-preview-undo'); }), 'the preview keeps its own undo history');
 
@@ -98,7 +100,9 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   // iPhone keeps the home-screen apps' storage apart) it reads the account's
   // live rows, read-only; the live table is not written.
   const liveRowsBefore = JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data]));
-  const stash = await ev(() => { const v = localStorage.getItem('ironlog.v1'); localStorage.removeItem('ironlog.v1'); return v; });
+  // No live copy on this phone: the live app's log, its write-ahead copy and its database taken away, and put back after.
+  const stash = await liveNow();
+  await ev(() => new Promise(res => { localStorage.removeItem('ironlog.v1'); localStorage.removeItem('ironlog.v1.wal'); const r = indexedDB.deleteDatabase('ironlog-log'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await openData();
   ok(await ev(() => !!document.querySelector('#view [data-act="previewCopy"]')), 'Settings > Your data in the preview offers Copy my log from Ironlog');
   await ev(() => window.__ironlog.ACT.previewCopy()); await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }, null, { timeout: 10000 });
@@ -108,7 +112,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await page.evaluate(v => localStorage.setItem('ironlog.v1', v), stash);
   await ev(() => window.__ironlog.flush()); await wait(500);
   ok(await synced() && sessIn(rowsOf(fake.rowsPreview, 'v@example.com')).includes('live-1'), 'the copy syncs to the preview table', { pv: sessIn(rowsOf(fake.rowsPreview, 'v@example.com')), cs: await ev(() => window.__ironlog.cloudState()) });
-  ok(JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data])) === liveRowsBefore && await ev(() => localStorage.getItem('ironlog.v1')) === stash, 'the live table and the live log on the phone are unchanged');
+  ok(JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data])) === liveRowsBefore && await liveNow() === stash, 'the live table and the live log on the phone are unchanged');
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
   ok(await ev(() => !!document.getElementById('chRadar') && !/Nothing logged yet/.test(document.querySelector('#view [data-mkey="volume"]').innerText)), 'and the radar draws from it');
   await ev(() => window.__ironlog.ACT.undo()); await wait(400);

@@ -203,8 +203,9 @@ function phoneOf(dir, o = {}) {
   P.pull = async () => { await E.cq(E.cloudPull); await P.settle(); };
   P.sync = async () => { await P.flush(); await P.pull(); };
   P.state = () => E.state;
-  P.notes = () => JSON.parse(ls.get(E.KEY + '.sync') || 'null');
-  P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rows') || 'null');
+  // The notes under their own keys from 2.85 (syncnotes.ts, rowsnotes.ts), where builds before kept them before.
+  P.notes = () => JSON.parse(ls.get(E.KEY + '.notes') ?? ls.get(E.KEY + '.sync') ?? 'null');
+  P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rownotes') ?? ls.get(E.KEY + '.rows') ?? 'null');
   P.errors = () => E.logBuf.filter(x => !/^sync-(race|conflict)$/.test(x.a)).map(x => `${x.a}: ${x.m}`);
   if (G) G.tabs.push(P);
   return P;

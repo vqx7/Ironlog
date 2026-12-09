@@ -130,7 +130,7 @@ const SCREENS = [
     const okb = document.querySelector('#modal [data-act="mOk"]'); if (okb) { okb.click(); await new Promise(r => setTimeout(r, 80)); }
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { name, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, undo, prep || '']);
   const cases = [
     ['iUp', '#view .day:not(.rest) .dbody:not([hidden]) [data-act="iUp"]:not([disabled])', 0, OPEN],
@@ -169,7 +169,7 @@ const SCREENS = [
     el.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { name, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, undo, prep || '']);
   const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;';
   for (const [name, sel, value, undo, prep] of [
@@ -205,9 +205,9 @@ const SCREENS = [
       const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.bestsAll = false; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const el = document.querySelector('#view ' + sel); if (!el) return { name, missing: sel };
-      const s0 = JSON.stringify(L.state); const saved0 = localStorage.getItem(L.KEY);
+      const s0 = JSON.stringify(L.state); const saved0 = __stored();
       el.click(); await new Promise(r => setTimeout(r, 200));
-      return { name, same: JSON.stringify(L.state) === s0 && localStorage.getItem(L.KEY) === saved0 };
+      return { name, same: JSON.stringify(L.state) === s0 && __stored() === saved0 };
     }, [name, sel]);
     ok(r.same, `2. Stats' ${name}: changes what Stats shows and nothing in the log`, r);
   }
@@ -250,7 +250,7 @@ const SCREENS = [
     const read = () => q(() => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId);
       const d = R.days.find(x => x.id === document.querySelector('#view .day .dbody:not([hidden])').closest('.day').dataset.did);
-      const saved = JSON.parse(localStorage.getItem(L.KEY)); const sR = saved.routines.find(r => r.id === R.id);
+      const saved = JSON.parse(__stored()); const sR = saved.routines.find(r => r.id === R.id);
       return {
         dom: [...document.querySelectorAll('#view .dbody:not([hidden]) ul.items > li')].map(e => e.dataset.uid), log: d.items.map(i => i.uid), ex: d.items.map(i => i.exId),
         days: [...document.querySelectorAll('#view #dayList > section.day')].map(e => e.dataset.did), logDays: R.days.map(x => x.id),
@@ -414,7 +414,7 @@ const SCREENS = [
       const f = s.draft; const exId = it.exId; f.ex.push(L.newBlock(exId, L.planFor(exId, null, null, false, f.date), {})); Object.assign(f.ex[f.ex.length - 1].sets[0], { w: 20, r: 8, done: true });
       f._rampAsked = true; f._leftAsked = true; L.ACT.finishNow(); await new Promise(r => setTimeout(r, 300));
       const fs = s.sessions.find(x => x.id === f.id) || { ex: [] };
-      return { planned, edited, kept: [ed.ex[0].ps, was], free: { free: !!fs.free, ex: fs.ex.map(b => [b.exId, 'ps' in b]) }, saved: JSON.parse(localStorage.getItem(L.KEY)).sessions.find(x => x.id === sv.id).ex.map(b => b.ps) };
+      return { planned, edited, kept: [ed.ex[0].ps, was], free: { free: !!fs.free, ex: fs.ex.map(b => [b.exId, 'ps' in b]) }, saved: JSON.parse(__stored()).sessions.find(x => x.id === sv.id).ex.map(b => b.ps) };
     });
     ok(fin.planned.length > 0 && fin.planned.every(([a, b]) => a === b) && fin.saved.every(x => typeof x === 'number'), '7. Finish on a day of the routine saves, with each lift, the sets its plan gives it', fin);
     ok(fin.edited && fin.kept[0] === fin.kept[1], '7. an edit from History keeps the sets saved with the session, after the plan changed', fin);
@@ -520,7 +520,7 @@ const SCREENS = [
       const b0 = r0 && r0.querySelector('[data-act="tgtSet"]'); if (!b0) return out;
       b0.click(); await new Promise(r => setTimeout(r, 200));
       const r1 = rowOf('forearms');
-      out.after = { boxes: r1.querySelectorAll('input[data-band]').length, off: !!r1.querySelector('[data-act="tgtOff"]'), own: (L.state.settings.ownTargets || []).slice(), saved: (JSON.parse(localStorage.getItem(L.KEY)).settings.ownTargets || []).slice(), st: L.muscleStatus({ forearms: 0 })['forearms'].st };
+      out.after = { boxes: r1.querySelectorAll('input[data-band]').length, off: !!r1.querySelector('[data-act="tgtOff"]'), own: (L.state.settings.ownTargets || []).slice(), saved: (JSON.parse(__stored()).settings.ownTargets || []).slice(), st: L.muscleStatus({ forearms: 0 })['forearms'].st };
       const box = r1.querySelector('input[data-band][data-bi="0"]'); box.value = '9'; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true }));
       await new Promise(r => setTimeout(r, 200));
       out.typed = L.state.settings.bands.forearms.slice();

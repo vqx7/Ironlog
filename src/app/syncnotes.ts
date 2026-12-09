@@ -9,14 +9,19 @@ import { normalize } from './normalize';
 import type { DraftLike } from './session';
 import { cloud } from './store';
 import type { Base, CloudSent, SyncNote } from './store';
-import { KEY, device, log } from './storage';
-import { storedElsewhere } from './save';
+import { KEY, log, NOTES_BEFORE } from './storage';
+import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
 
 /* ---------- the sync notes ---------- */
 
-/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account. */
-export const SYNC_KEY = KEY + '.sync';
+/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account; until this build first writes them, they are read from where an older build kept them (NOTES_BEFORE, storage.ts). */
+export const SYNC_KEY = KEY + '.notes';
+/** The sync notes as stored now: this build's, else those an older build kept. */
+export function notesStored(): string | null {
+  const t = localStorage.getItem(SYNC_KEY);
+  return t != null ? t : localStorage.getItem(NOTES_BEFORE.sync);
+}
 /* The notes as they were saved, each entry checked field by field: a note that fails is dropped, with a line in the error log,
    so a damaged note never reads as agreement with the account (its document
    then merges as a first sync does, with nothing judged deleted); a damaged
@@ -241,7 +246,7 @@ export function notesCatchUp(): boolean {
   if (storedElsewhere() != null) return false;
   let text: string | null = null;
   try {
-    text = localStorage.getItem(SYNC_KEY);
+    text = notesStored();
   } catch (e) {
     // Storage unreadable now: this tab goes on with the notes it holds.
     log('tabs', e);
@@ -259,9 +264,9 @@ export function saveMeta(): boolean {
      it is saved: never while a write of it fails, and never over a save that
      could not be read at start (device.boot false: a blocked store, where a
      write fails anyway, or an unreadable save not kept aside). */
-  if (!device.ok) return false;
+  if (!logOnPhone()) return false;
   try {
-    if (epOf(rec(parseJson(localStorage.getItem(SYNC_KEY) || 'null'))) > notesEp) {
+    if (epOf(rec(parseJson(notesStored() || 'null'))) > notesEp) {
       log('tabs', new Error('newer sync notes from another tab; not written over'));
       return false;
     }

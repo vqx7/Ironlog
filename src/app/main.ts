@@ -267,7 +267,8 @@ import {
   storageStart,
   undoForget,
   undoRestore,
-  undoStack
+  undoStack,
+  saveStateNow
 } from './storage';
 import {
   assemble,
@@ -280,8 +281,11 @@ import {
   mergeChunk,
   saveNow,
   syncStart,
+  takeOlder,
   withTimeout
 } from './sync';
+import { LOG_DB, kept, liveStored, logBusy, openLog, storedIs, storedText, WAL_KEY } from './logstore';
+import { writeLocal } from './save';
 import { act, undoNext } from './act';
 import { fitTargets, oldFloors } from './targets';
 import { FB_CTX_MAX } from './feedback';
@@ -564,6 +568,17 @@ function exposeForTests(): void {
     trashTidy,
     ENV,
     KEY,
+    // Where the log is kept (logstore.ts): its text as a reload reads it, the write-ahead copy's key, the database.
+    storedText,
+    storedIs,
+    // The save on this phone alone, no edit noted (save.ts): how a suite puts a log on the phone as stored.
+    writeLocal,
+    WAL_KEY,
+    LOG_DB,
+    logKept: kept,
+    logBusy,
+    liveStored,
+    saveStateNow,
     COMMON,
     COMMON_TIP,
     isCommon,
@@ -966,7 +981,7 @@ function firstDraw(): void {
 }
 
 /** The page's start, in its order (above); run only when the page is not inside another page's frame. */
-function start(): void {
+async function start(): Promise<void> {
   /* The page (page.ts) draws the tabs and the sheets from these two tables,
      which know every screen and sheet; given first, before anything can
      draw. */
@@ -995,8 +1010,12 @@ function start(): void {
   });
   // The app's error log listens from the first error recorded (errlog.ts).
   errlogStart();
-  storageStart();
+  // The log is read from the database before anything reads it (logstore.ts); the page draws once it is.
+  const fromDb = await openLog();
+  storageStart(fromDb);
   syncStart();
+  // A save an older build wrote in localStorage after the log moved to the database, joined in now the sync is started.
+  if (fromDb && fromDb.older) takeOlder(fromDb.older.text, fromDb.older.base);
   // The screen frame's watch, which puts the document back wherever iOS leaves it moved.
   frameStart();
   // Fields typed in, and the update bar: started before the page's handlers are added below.
@@ -1039,4 +1058,8 @@ function start(): void {
   firstDraw();
 }
 if (framed()) refuseFramed();
-else start();
+else
+  start().catch((e: unknown) => {
+    // A start that failed part way is in the error log, which Settings shows once the page can draw.
+    log('start', e);
+  });

@@ -338,7 +338,7 @@ const CASES = {
     if (!other) return ['phone A holds no note of the other phone\'s device row'];
     delete N.rows[other];
     // The app closed and opened again on the changed notes, the next day.
-    const A2 = phoneOf(dir, { name: 'A', clock: r.clock, storage: new Map([...A.ls.entries()].map(([k, v]) => [k, k.endsWith('.rows') ? JSON.stringify(N) : v])), seed: 7 }).start();
+    const A2 = phoneOf(dir, { name: 'A', clock: r.clock, storage: new Map([...A.ls.entries()].map(([k, v]) => [k, k.endsWith('.rows') || k.endsWith('.rownotes') ? JSON.stringify(N) : v])), seed: 7 }).start();
     A.E.cloudStop();
     const before = JSON.stringify((await r.C.rows()).filter(x => x.kind !== 'device'));
     r.clock.t += 26 * 3600000; A2.signIn(r.C); await A2.sync(); await A2.sync();
@@ -1769,7 +1769,7 @@ function whereIn(St, id) {
     });
     clock.t += 2000; await A.tick(); A.signIn(C);
     const t0 = Date.now(); await A.sync(); const first = Date.now() - t0;
-    const rows = await C.rows(), notes = (A.ls.get(A.E.KEY + '.rows') || '').length, log = (A.ls.get(A.E.KEY) || '').length;
+    const rows = await C.rows(), notes = (A.ls.get(A.E.KEY + '.rownotes') ?? A.ls.get(A.E.KEY + '.rows') ?? '').length, log = (A.ls.get(A.E.KEY) || '').length;
     const pushes = C.calls.filter(c => c.name === 'push'), sent = rows.reduce((n, r) => n + (r.body ? r.body.length : 0), 0);
     ok(/Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete$/.test(diag(A).line), `three years of training (624 sessions, 1,000 weigh-ins, 150 cardio entries): ${rows.length} rows written in ${pushes.length} writes, ${Math.round(sent / 1024)} KB of copies, ${first} ms here; the first check is clean`, diag(A));
     ok(notes > 0 && notes <= 150000, `the notes the phone keeps of them are ${Math.round(notes / 1024)} KB (150 KB at most), beside a log of ${Math.round(log / 1024)} KB`, notes);
@@ -2383,7 +2383,8 @@ function whereIn(St, id) {
       if (!/^Saving by rows since \w+ \d+, 1 difference$/.test(d2.line)) out.push('a difference found after the switch not counted as the only one since it: ' + d2.line);
       /* Twenty more found since, as a pass writes them: only the newest are kept, so the list holds every one since
          the switch and the count can no longer say how many were dropped. The line says there may be more. */
-      const K = A.E.KEY + '.rows';
+      // The rows' notes under their own key from 2.85, where builds before kept them before.
+      const K = A.E.KEY + (A.ls.has(A.E.KEY + '.rownotes') ? '.rownotes' : '.rows');
       const N = JSON.parse(A.ls.get(K));
       const last = N.find[N.find.length - 1];
       const more = Array.from({ length: 20 }, (_, i) => ({ ...last, why: last.why + ' ' + i }));

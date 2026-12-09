@@ -18,7 +18,7 @@ import { log } from './storage';
 import { netFault } from './providers';
 import {
   NO_TABLE,
-  ROWS_KEY,
+  ROWS_LOCK,
   blockedNow,
   rowsDecide,
   ctxNow,
@@ -49,7 +49,7 @@ let again = false;
 async function oneTab(fn: () => Promise<void>): Promise<void> {
   const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   if (!L || typeof L.request !== 'function') return fn();
-  await L.request(ROWS_KEY, { ifAvailable: true }, async lock => {
+  await L.request(ROWS_LOCK, { ifAvailable: true }, async lock => {
     if (lock) await fn();
   });
 }

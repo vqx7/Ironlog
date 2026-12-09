@@ -21,10 +21,11 @@ import type { DraftLike } from './session';
 import { normalize } from './normalize';
 import { cloud, fx, setState, state } from './store';
 import type { CloudRows, CloudStatus, RowIn, State } from './store';
-import { device, log, prefGet, prefSet, undoKeeps } from './storage';
+import { log, prefSet, undoKeeps } from './storage';
 import { normChunk, timesIn } from './syncnotes';
 import { photoHeld, photoNote, photoPending, photoSent, photoTake } from './photo';
-import { storedElsewhere, writeTakenIn } from './save';
+import { storedElsewhere, writeTakenIn, logOnPhone } from './save';
+import type { OtherSave } from './logstore';
 import { editsPending, laterThanSeen, seenAsIs, trackEdits } from './edits';
 import { saveMeta } from './syncnotes';
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
@@ -37,7 +38,9 @@ import {
   MIRRORED,
   NO_TABLE,
   NOW_KEY,
-  ROWS_KEY,
+  ROWS_LOCK,
+  nowStored,
+  rowsStored,
   ansNum,
   ansText,
   ctxNow,
@@ -69,7 +72,7 @@ import type { Taken } from './rowsapply';
 interface SyncCtx {
   status(st: CloudStatus, err?: string): void;
   fail(e: unknown): void;
-  mergeStored(text: string): void;
+  mergeStored(o: OtherSave): void;
   /** Switch back: every document written over with the log, marked so the guard lets it through (sync.ts). */
   writeBack(): Promise<boolean>;
   /** Another phone switched the account back: the documents read into the log and taken as agreed, this phone's
@@ -144,7 +147,7 @@ const verOfRec = (R: Rec | null): Ver => ({
 });
 /** The small key as stored, for this account and log; a fresh one otherwise. */
 function nowIn(acct: string, ep: number): Now {
-  const text = prefGet(NOW_KEY);
+  const text = nowStored();
   let m: Rec | null = null;
   try {
     m = rec(parseJson(text || 'null'));
@@ -187,14 +190,14 @@ function nowIn(acct: string, ep: number): Now {
 }
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
 function nowOut(W: Now): void {
-  if (!device.ok) return;
+  if (!logOnPhone()) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
   if (prefSet(NOW_KEY, text)) nowText = text;
 }
 /** The small key for this account and log, as stored now (another tab may have written it since). */
 function nowFor(acct: string, ep: number): Now {
-  const stored = prefGet(NOW_KEY);
+  const stored = nowStored();
   if (now && now.acct === acct && now.ep === ep && stored === nowText) return now;
   const was = now && now.acct === acct && now.ep === ep ? now : null;
   now = nowIn(acct, ep);
@@ -664,7 +667,7 @@ async function oneTab(fn: () => Promise<void>): Promise<void> {
   }, LOCK_MS);
   let ran = false;
   try {
-    await L.request(ROWS_KEY + '.sync', { signal: stop.signal }, async () => {
+    await L.request(ROWS_LOCK + '.sync', { signal: stop.signal }, async () => {
       clearTimeout(t);
       ran = true;
       await fn();
@@ -682,7 +685,7 @@ async function oneTab(fn: () => Promise<void>): Promise<void> {
     before it writes (saveNow): a pass that decided without it only takes one more round to send it. */
 function otherTab(): void {
   const other = storedElsewhere();
-  if (other && ctx) ctx.mergeStored(other);
+  if (other && other !== 'reading' && ctx) ctx.mergeStored(other);
 }
 /** What the rows' sync did today on this phone, for "Copy Diagnostics" (V's numbers, the design's part 2, 11): its
     reads and writes and their sizes in characters, and how long its last pass took, in milliseconds. */
@@ -703,7 +706,7 @@ function counted(): Counted {
 }
 /** The rows' numbers for "Copy Diagnostics": today's tally and the sizes of the two keys the rows keep on the phone. */
 export function rowsNumbers(): Counted & { table: number; small: number } {
-  return { ...counted(), table: (prefGet(ROWS_KEY) || '').length, small: (prefGet(NOW_KEY) || '').length };
+  return { ...counted(), table: (rowsStored() || '').length, small: (nowStored() || '').length };
 }
 /** Switch back's write of the log over every document, through the document sync (writeBack, sync.ts): true once every one is written. */
 export async function writeDocsBack(): Promise<boolean> {
@@ -804,7 +807,7 @@ function releaseHeld(W: Now, sd: Said): void {
 }
 /** Writes the table, then the small key, only while the log's own save succeeds (the log is written before either). */
 function writeAll(N: Notes, W: Now): void {
-  if (!device.ok) return;
+  if (!logOnPhone()) return;
   notesOut(N);
   nowOut(W);
 }

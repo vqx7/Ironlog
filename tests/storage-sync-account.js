@@ -489,7 +489,7 @@ async function from_r56_1b() {
         const p2 = await ctx.newPage();
         p2.on('pageerror', e => errors.push('page error: ' + e.message));
         if (slow) await p2.addInitScript(() => {
-          const K = 'ironlog.v1.sync', get = Storage.prototype.getItem, set = Storage.prototype.setItem;
+          const K = 'ironlog.v1.notes', get = Storage.prototype.getItem, set = Storage.prototype.setItem;
           let seen;
           Storage.prototype.getItem = function (k) { return k === K && seen !== undefined ? seen : get.call(this, k); };
           Storage.prototype.setItem = function (k, v) { if (k === K) seen = String(v); return set.call(this, k, v); };
@@ -642,7 +642,7 @@ async function from_r56_1b() {
       await T.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).catch(() => {}); await wait(800);
       ok(sessIn('i@example.com').length === 3 && (await T.cloud()).on, 'set up: two tabs signed in to I, its three sessions in the account', { i: sessIn('i@example.com'), t: await T.cloud() });
       await P.signOutKeep('mOk'); await wait(3000);
-      const stored = await P.ev(() => { const n = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return { acct: n ? n.acct || null : null, docs: n ? Object.keys(n.meta || {}).length : 0 }; });
+      const stored = await P.ev(() => { const n = JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || 'null'); return { acct: n ? n.acct || null : null, docs: n ? Object.keys(n.meta || {}).length : 0 }; });
       ok(!stored.acct && !stored.docs, 'the menu\'s Sign Out in one tab: the notes stay forgotten; the slow tab\'s old notes, written before it heard, do not stand (d04ec3b: the notes named I again, with 3 documents)', stored);
       await T.page.close();
       await P.signIn('i@example.com');
@@ -733,7 +733,7 @@ async function from_r65b() {
       };
       // A weigh-in typed on this phone and saved as a tap saves it.
       D.weigh = id => page.evaluate(id => { const L = window.__ironlog; L.state.bodyweights.push({ id, date: L.today(), kg: 80 }); L.saveNow(); }, id);
-      D.has = id => page.evaluate(id => window.__ironlog.state.bodyweights.some(b => b.id === id) && (localStorage.getItem('ironlog.v1') || '').includes(id), id);
+      D.has = id => page.evaluate(id => window.__ironlog.state.bodyweights.some(b => b.id === id) && ((window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')) || '').includes(id), id);
       // The phone's sign-in as if it had sat closed past its expiry: the server's token expired, and the phone's record of it says so too.
       D.expire = async email => { fake.expireTokens(email); await page.evaluate(() => { const k = 'ironlog.auth'; const s = JSON.parse(localStorage.getItem(k)); s.expires_at = Math.floor(Date.now() / 1000) - 10; localStorage.setItem(k, JSON.stringify(s)); }); };
       D.reload = async () => { await page.reload(); await page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); };
@@ -1286,7 +1286,7 @@ async function rows_first_phase() {
   await B.signIn('rows@example.com');
   rows = await rowsOf();
   const bLog = await B.ev(() => window.__ironlog.state.sessions.map(s => s.id + ':' + s.notes).join());
-  ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse(localStorage.getItem('ironlog.v1.rows') || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
+  ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse((localStorage.getItem('ironlog.v1.rownotes') ?? localStorage.getItem('ironlog.v1.rows')) || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
 
   // ---- The account's layout asks for a build newer than this one: this build stops syncing and says to update; the log stays.
   const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
