@@ -60,7 +60,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       for (const tab of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = tab; L.render(); grab(); }
       L.ACT.guideOpen(); texts.push(document.getElementById('modal').textContent); L.ACT.mClose();
       // Pairs inside an item and phrases that only look like a list.
-      const fine = ['Epley at 11 and 12', 'counts as hard and as 0', 'errs low and never', 'Schedule and Weekly Volume', 'Rest Timer and Logging', 'W and D', 'rep range and rest', 'theme and accent', 'loads and targets'];
+      const fine = ['Epley at 11 and 12', 'counts as hard and as 0', 'errs low and never', 'Schedule and Weekly Volume', 'Rest Timer and Logging', 'W and D', 'rep range and rest', 'theme and accent', 'loads and targets', 'lighter and deload sessions', 'counting 1 and helper muscles'];
       const re = /(?:^|[^,\w])([A-Za-z][\w'-]*(?: [\w'()-]+){0,3}), ([\w'()-]+(?: [\w'()-]+){0,4}) and ([\w'-]+)/g; const out = new Set();
       for (const t of texts) for (const m of t.matchAll(re)) { const seg = t.slice(Math.max(0, m.index - 30), m.index + m[0].length + 10).replace(/\s+/g, ' '); if (!fine.some(f => seg.includes(f))) out.add(seg); }
       return [...out];

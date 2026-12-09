@@ -65,7 +65,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await openSet();
   const lay = await ev(() => { const g = [...document.querySelectorAll('#view > details.sec')].map(d => d.dataset.mkey);
     return { first: g[0], inProf: !!document.querySelector('[data-mkey="profile"] [data-bind="timeBudget"]'), inTimer: !!document.querySelector('[data-mkey="timer"] [data-bind="timeBudget"]'), sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent }; });
-  ok(lay.first === 'profile' && lay.inProf && !lay.inTimer && lay.sub === 'optional', 'Your Training is the first group in Settings, with the time budget moved into it, saying optional while empty', lay);
+  ok(lay.first === 'profile' && lay.inProf && !lay.inTimer && lay.sub === 'not set', 'Your Training is the first group in Settings, with the time budget moved into it, saying not set while empty (2.88)', lay);
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="days"][data-v="4"]');
   await P.page.fill('[data-mkey="profile"] [data-bind="timeBudget"]', '70'); await P.page.locator('[data-mkey="profile"] [data-bind="timeBudget"]').blur(); await wait(100);
