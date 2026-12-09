@@ -18652,20 +18652,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const held6 = /* @__PURE__ */ new Set();
     for (const side of [P2, Q])
       for (const id of days) for (const k2 of ["sessions", "cardio"]) for (const x2 of idsIn2(side[id]?.[k2])) held6.add(x2.id);
+    const trashOf = (side) => (arr(side["core"]?.["trash"]) || []).flatMap((x2) => {
+      const t4 = rec(x2);
+      return t4 && typeof t4["id"] === "string" && typeof t4["kind"] === "string" ? [{ id: t4["id"], kind: t4["kind"] }] : [];
+    });
+    const binned = new Set([...trashOf(P2), ...trashOf(Q)].map((t4) => t4.kind + " " + t4.id));
     const placed2 = (side) => {
       const dated = (k2) => [
         ...days.flatMap((id) => idsIn2(side[id]?.[k2])),
-        ...state[k2].filter((x2) => !days.includes(chunkOf(x2.date)) && !held6.has(x2.id))
+        ...state[k2].filter(
+          (x2) => !days.includes(chunkOf(x2.date)) && !held6.has(x2.id) && !binned.has((k2 === "sessions" ? "session" : "cardio") + " " + x2.id)
+        )
       ];
       const core = ids.includes("core") ? side["core"] || {} : null;
       return {
         sessions: dated("sessions"),
         cardio: dated("cardio"),
         routines: core ? idsIn2(core["routines"]) : state.routines,
-        trash: core ? (arr(core["trash"]) || []).flatMap((x2) => {
-          const t4 = rec(x2);
-          return t4 && typeof t4["id"] === "string" && typeof t4["kind"] === "string" ? [{ id: t4["id"], kind: t4["kind"] }] : [];
-        }) : state.trash
+        trash: core ? trashOf(side) : state.trash
       };
     };
     return { ids, P: P2, Q, pre: placed2(P2), post: placed2(Q) };

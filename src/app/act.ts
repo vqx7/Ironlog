@@ -413,7 +413,11 @@ function waitsForWorkout(e: UndoStep): boolean {
 /* A step that keeps the documents its change changed (storage.ts DocsStep) is read as the log before and after it with
    every other document as it is now: the change left them as they were, and the merge below then keeps them as they are,
    as it does every record the step did not change. A record one of the step's documents holds is read there alone, so
-   one moved since into a document the step did not change is not read twice. */
+   one moved since into a document the step did not change is not read twice. A record Recently deleted held before or
+   after the step was in no list then (a record is in one place), and the step did not change the document of its date,
+   so it was in no list on either side: read there from the log now, one restored since (on another phone, in another
+   tab) would read as in its list right after the step, and the step's own reversal would put it back in Recently
+   deleted over that restore. */
 /** A step's documents as Undo's merge reads them (`P` before, `Q` after; the workout's normalized, as the log's are),
     the documents' ids, and where each side keeps the records Recently deleted can hold (movedSince). */
 function stepSides(d: StepDocs): {
@@ -443,24 +447,31 @@ function stepSides(d: StepDocs): {
   const held = new Set<string>();
   for (const side of [P, Q])
     for (const id of days) for (const k of ['sessions', 'cardio']) for (const x of idsIn(side[id]?.[k])) held.add(x.id);
+  const trashOf = (side: Record<string, Rec | null>): { id: string; kind: string }[] =>
+    (arr(side['core']?.['trash']) || []).flatMap(x => {
+      const t = rec(x);
+      return t && typeof t['id'] === 'string' && typeof t['kind'] === 'string'
+        ? [{ id: t['id'], kind: t['kind'] }]
+        : [];
+    });
+  // Each record Recently deleted held on either side, by kind and id: in no list then (above).
+  const binned = new Set([...trashOf(P), ...trashOf(Q)].map(t => t.kind + ' ' + t.id));
   const placed = (side: Record<string, Rec | null>): Placed => {
     const dated = (k: 'sessions' | 'cardio'): { id: string }[] => [
       ...days.flatMap(id => idsIn(side[id]?.[k])),
-      ...state[k].filter(x => !days.includes(chunkOf(x.date)) && !held.has(x.id))
+      ...state[k].filter(
+        x =>
+          !days.includes(chunkOf(x.date)) &&
+          !held.has(x.id) &&
+          !binned.has((k === 'sessions' ? 'session' : 'cardio') + ' ' + x.id)
+      )
     ];
     const core = ids.includes('core') ? side['core'] || {} : null;
     return {
       sessions: dated('sessions'),
       cardio: dated('cardio'),
       routines: core ? idsIn(core['routines']) : state.routines,
-      trash: core
-        ? (arr(core['trash']) || []).flatMap(x => {
-            const t = rec(x);
-            return t && typeof t['id'] === 'string' && typeof t['kind'] === 'string'
-              ? [{ id: t['id'], kind: t['kind'] }]
-              : [];
-          })
-        : state.trash
+      trash: core ? trashOf(side) : state.trash
     };
   };
   return { ids, P, Q, pre: placed(P), post: placed(Q) };

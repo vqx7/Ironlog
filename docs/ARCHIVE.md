@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker row NEW-215 in part)
+### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 
 - **A change to the workout alone (NEW-215):** on 2.85 a set ticked made every document of the log into text to find
   the one that changed (16 ms on three years of training, 71 ms with the CPU slowed four times). `act` knows a change to
@@ -385,6 +385,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   one, it offers none of this build's steps and deletes them at its next write, the log untouched.
 - **The suites:** tests/storage-sync.js S-36 times both on three years of training by what the page makes into text and
   what it writes to Undo's database (both fail on 2.85); the stored-step count of S-7 and tests/r57.js read either form.
+- **A record Recently deleted held around a step (NEW-300):** tests/rows.js, first run on 2.86 after it was pushed,
+  failed where 2.85 passed: a step that keeps documents read a record Recently deleted held before or after it as in its
+  list wherever the log holds it now, so a session restored on another phone after a Delete for good here read as in
+  the log right after the step, and its Undo put it back in Recently deleted over the restore. Such a record was in no
+  list on either side (a record is in one place, and the step did not change its date's document), and is read so
+  (`stepSides`).
 
 ### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299, NEW-301, NEW-302)
 
