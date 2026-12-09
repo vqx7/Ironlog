@@ -1480,3 +1480,6 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 :root[data-style="sunset"] #timer.done .tv,:root[data-style="sunset"] #timer.done .tlb,:root[data-style="sunset"] #timer.done .tpill,:root[data-style="sunset"] #timer.done .tskip{color:var(--sun-on-done)}
 :root[data-style="sunset"] #timer.done .tpill{background:color-mix(in srgb,var(--sun-on-done) 12%,transparent)}
 :root[data-style="sunset"] #timer.done .tdial .trk{stroke:color-mix(in srgb,var(--sun-on-done) 22%,transparent)}
+
+/* A tab that cannot reach its log (page.ts lostShow): one line over everything, taking every tap. */
+.lost{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--ink);font:600 17px/1.4 var(--font);text-align:center}

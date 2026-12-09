@@ -1495,6 +1495,9 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 :root[data-style="sunset"] #timer.done .tv,:root[data-style="sunset"] #timer.done .tlb,:root[data-style="sunset"] #timer.done .tpill,:root[data-style="sunset"] #timer.done .tskip{color:var(--sun-on-done)}
 :root[data-style="sunset"] #timer.done .tpill{background:color-mix(in srgb,var(--sun-on-done) 12%,transparent)}
 :root[data-style="sunset"] #timer.done .tdial .trk{stroke:color-mix(in srgb,var(--sun-on-done) 22%,transparent)}
+
+/* A tab that cannot reach its log (page.ts lostShow): one line over everything, taking every tap. */
+.lost{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--ink);font:600 17px/1.4 var(--font);text-align:center}
 </style>
 </head>
 <body>
@@ -5878,6 +5881,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var DEMOSET_KEY = KEY + ".demoSettings";
   var ASIDE_KEY = KEY + ".aside.";
+  var LOST_LINE = "Your log did not open: close and reopen the app";
+  function logLost(e5) {
+    log("storage", e5);
+    device.away = true;
+    device.ok = device.boot = false;
+    fx.setSaveState();
+  }
   var device = {
     ok: true,
     boot: true,
@@ -6535,7 +6545,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let cls = "", txt = "Saved on this device";
     if (device.away) {
       cls = "bad";
-      txt = "Your log did not open: close and reopen the app";
+      txt = LOST_LINE;
     } else if (!device.ok) {
       cls = "bad";
       txt = "Not saving: export a backup";
@@ -6569,7 +6579,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     window.addEventListener("error", (e5) => log("uncaught", e5.error || e5.message));
     window.addEventListener("unhandledrejection", (e5) => log("promise", e5.reason));
     setState(fromDb ? opened(fromDb.log) : load());
-    if (device.away) device.ok = device.boot = false;
     asideStart().catch((e5) => {
       log("aside", e5);
     });
@@ -13075,7 +13084,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         reading = true;
         void logFromDb().then((got) => {
           reading = false;
-          if (got && behind) behind(got);
+          if (!got) logLost(new Error("the log could not be read from the database"));
+          else if (behind) behind(got);
         });
       }
       return "reading";
@@ -14394,7 +14404,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const k2 in times) if (!(k2 in after3)) delete times[k2];
   }
   var trackT = null;
-  var editsPending = () => !!trackT || !!cloud.pendAt;
+  var editsPending = () => !!trackT || !!cloud.pendAt || lookScope !== void 0;
   var seenText = {};
   var seenOnce = false;
   var lookScope;
@@ -17340,7 +17350,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return false;
   }
   async function cloudFlush() {
-    if (!cloud.on) return;
+    if (!cloud.on || !syncMayStart()) return;
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
@@ -17832,7 +17842,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return pullAll(0);
   }
   async function pullAll(said4) {
-    if (!cloud.on || !cloud.db) return;
+    if (!cloud.on || !cloud.db || !syncMayStart()) return;
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     if (editsPending()) trackEdits();
@@ -18482,7 +18492,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       log("sync-meta", e5);
     }
     if (!cloud.devId) cloud.devId = "dev-" + uid();
-    if (!device.hadLocal && !device.away) {
+    if (!device.hadLocal) {
       rowsForget();
       cloud.meta = {};
       cloud.sent = {};
@@ -20849,7 +20859,20 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       );
     });
   }
+  function lostShow() {
+    if (document.getElementById("lost")) return;
+    const el = document.createElement("div");
+    el.id = "lost";
+    el.className = "lost";
+    el.setAttribute("role", "alert");
+    el.textContent = LOST_LINE + ".";
+    document.body.appendChild(el);
+  }
   function setSaveState() {
+    if (device.away) {
+      lostShow();
+      return;
+    }
     const el = document.getElementById("saveState");
     if (!el) return;
     const { cls, txt } = saveStateNow();
@@ -28222,7 +28245,7 @@ ${detail}`
     prefDel(OB_OUT);
   }
   function obActive() {
-    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length && !device.away);
+    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length);
   }
   function obAcctOffered() {
     if (!AUTH() || window.claude || acct.user) return false;
@@ -38273,11 +38296,22 @@ Or skip the sets left.${repeats}`,
     updateStart(() => {
       if (drawn && ui.tab === "today") rerenderKeepScroll();
     });
+    let waitSaid = false;
     onSlowOpen(() => {
       const v3 = document.getElementById("view");
-      if (v3 && !drawn) v3.textContent = "Opening your log. If this stays, close and reopen the app.";
+      if (!v3 || drawn) return;
+      v3.textContent = "Opening your log. If this stays, close and reopen the app.";
+      waitSaid = true;
     });
     const fromDb = await openLog();
+    if (waitSaid) {
+      const v3 = document.getElementById("view");
+      if (v3) v3.textContent = "";
+    }
+    if (device.away) {
+      lostShow();
+      return;
+    }
     storageStart(fromDb);
     syncStart();
     if (fromDb && fromDb.older) takeOlder(fromDb.older.text, fromDb.older.base);
