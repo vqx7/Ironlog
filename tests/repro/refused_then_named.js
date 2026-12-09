@@ -134,8 +134,14 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
   }
   // The app ended with no hide (the page crashes; nothing runs), then opened again.
   await wait(1200);
-  const cdp = await ctx.newCDPSession(page);
-  await Promise.race([cdp.send('Page.crash').catch(() => {}), wait(2000)]);
+  /* What a crashed page writes is nothing: its writes are refused from here, then it goes, so its hide handlers write
+     nothing either (Chromium's Page.crash did this; WebKit has no such call). */
+  await page.evaluate(() => {
+    const no = () => { throw new DOMException('the page has ended', 'QuotaExceededError'); };
+    Storage.prototype.setItem = no; Storage.prototype.removeItem = no;
+    IDBObjectStore.prototype.put = no; IDBObjectStore.prototype.delete = no; IDBObjectStore.prototype.add = no;
+  });
+  await page.close();
   await wait(500);
   const N = await H.tab(P, FILE);
   await wait(600);

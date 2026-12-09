@@ -87,8 +87,14 @@ const { H, FILE, which, wait, ok, note, done, stored, cloudOf, synced } = requir
   ok(st.sessions.some(x => x.id === wid), 'the finished workout is on the phone once the menu says saved', { menu: await menu(), stored: st.sessions.map(x => x.id) });
 
   // The app ended with no hide, then opened again, signed in as before.
-  const cdp = await ctx.newCDPSession(page);
-  await Promise.race([cdp.send('Page.crash').catch(() => {}), wait(2000)]);
+  /* What a crashed page writes is nothing: its writes are refused from here, then it goes, so its hide handlers write
+     nothing either (Chromium's Page.crash did this; WebKit has no such call). */
+  await page.evaluate(() => {
+    const no = () => { throw new DOMException('the page has ended', 'QuotaExceededError'); };
+    Storage.prototype.setItem = no; Storage.prototype.removeItem = no;
+    IDBObjectStore.prototype.put = no; IDBObjectStore.prototype.delete = no; IDBObjectStore.prototype.add = no;
+  });
+  await page.close();
   await wait(500);
   const N = await H.tab(P, FILE, C.setup('u1'));
   await wait(500);
