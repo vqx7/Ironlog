@@ -38,6 +38,8 @@ function bundleOf(dir) {
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          // A build whose sign-in asks first whether the sync may start this visit (2.85): the phones' sign-in asks it too.
+          fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export const syncMayStart') ? "export { syncMayStart } from './sync';" : '',
           has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function rowsNumbers') ? "export { rowsNumbers } from './rowsync';" : ''
         ].join('\n'),
         resolveDir: app, loader: 'ts', sourcefile: 'sim-entry.ts'
@@ -203,8 +205,11 @@ function phoneOf(dir, o = {}) {
   };
   /** Whether this phone's build keeps the log in a database here. */
   P.inDb = () => !!(E.kept && E.kept.db);
-  /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it). */
-  P.signIn = (acct, uid = 'u') => { E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P; };
+  /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it), unless the build's cloudInit would not turn it on this visit (syncMayStart: a visit whose log's database did not open, 2.85). */
+  P.signIn = (acct, uid = 'u') => {
+    if (E.syncMayStart && !E.syncMayStart()) return P;
+    E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P;
+  };
   /** Waits for the rows' pass, which runs outside the sync's queue, to end. */
   P.settle = async () => {
     await E.cloud.chain;

@@ -88,11 +88,11 @@ import {
   notesSeenNow,
   saveMeta,
   sentIn,
-  syncKey,
+  SYNC_KEY,
   notesStored,
   timesIn
 } from './syncnotes';
-import { editsPending, laterThanSeen, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
+import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
 import type { Kept } from './twoplaces';
 import { firstJoin, joinLogs, madeHere } from './firstjoin';
@@ -144,8 +144,9 @@ let mergeDue = false;
    The saves waiting (typing, 400 ms) are written together, touching what each touched: undefined, none waiting; null,
    any document. */
 let saveScope: Set<string> | null | undefined;
-/** Adds to the saves waiting the documents one change touched (`only`; any, when not given). */
+/** Adds to the saves waiting, and to what the next look for edits reads, the documents one change touched (`only`; any, when not given). */
 function touching(only: ReadonlySet<string> | undefined): void {
+  lookAt(only ?? null);
   if (saveScope === undefined) saveScope = only ? new Set(only) : null;
   else if (saveScope !== null) {
     if (!only) saveScope = null;
@@ -2030,6 +2031,10 @@ async function takeAccount(id: string): Promise<boolean> {
   if (aside) await dropAside(id);
   return true;
 }
+/* A visit whose log is in a database that would not open syncs nothing: what it shows is an older copy, and its notes
+   describe the log in the database (logstore.ts notOpened). */
+/** Whether the sync may be turned on this visit (above): what cloudInit asks first, and the phones of tests/sim.js too. */
+export const syncMayStart = (): boolean => !device.away;
 /** Starts the sync for the account signed in, if there is one: the first pull, then every save flushes. */
 export async function cloudInit(): Promise<void> {
   /* A start under way is joined: this call waits for its answer, which is
@@ -2041,7 +2046,7 @@ export async function cloudInit(): Promise<void> {
     await starting;
     return;
   }
-  if (cloud.on) return;
+  if (cloud.on || !syncMayStart()) return;
   const run = ++starts;
   let decided = (): void => {};
   const mine = new Promise<void>(r => {
@@ -2130,8 +2135,8 @@ export function cloudStop(forget?: boolean): void {
    same data never keep rewriting it back and forth. */
 function onStorage(ev: StorageEvent): void {
   if (ev.storageArea && ev.storageArea !== localStorage) return;
-  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === syncKey()) tabsHeard = true;
-  if (ev.key === syncKey() && ev.newValue) {
+  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === SYNC_KEY) tabsHeard = true;
+  if (ev.key === SYNC_KEY && ev.newValue) {
     try {
       const m = rec(parseJson(ev.newValue));
       if (m && epOf(m) < notesEpNow()) {
@@ -2420,7 +2425,10 @@ function wholeOnHide(): void {
   try {
     writeLocal();
     namedSince = false;
+    // A save refused before is said as over once this write is in, as a later save says it.
+    const was = device.ok;
     device.ok = true;
+    if (!was) fx.setSaveState();
   } catch (e) {
     // Refused, as any save the phone refuses: Not saving until a write succeeds, and that one writes every document.
     device.ok = false;
@@ -2460,7 +2468,8 @@ export function syncStart(): void {
      the sync notes survived): the fresh state here is not an edit. Forget what
      was last agreed with the cloud, so the first pull adopts the cloud copy
      instead of the first flush writing an empty state over it. */
-  if (!device.hadLocal) {
+  // A visit whose log did not open forgets nothing: its notes describe the log in the database, read at the next start.
+  if (!device.hadLocal && !device.away) {
     // Writes sent from a log no longer here are not this log's: forgotten with the notes, and the rows' notes with them.
     rowsForget();
     cloud.meta = {};

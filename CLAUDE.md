@@ -171,15 +171,18 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   written: the old ones stay as they stood with the old save, a pair an older build (a merge reverted) reads as a log and
   notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
   preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
-  A visit on which the log is in the database and the database will not open reads that old text with the notes that
-  pair with it (`notesKeys`, storage.ts), as an older build does, and says so; the next start joins what it saved
-  (`takeOlder`; NEW-301); an open not answered in 4 s is one that would not open (REV49-4). A database gone with
-  localStorage kept: the old text moves in again with those notes (`notesBack`; NEW-302). A write's number goes on from
-  the newest the database or the copy holds (REV49-2).
+  A visit on which the log is in the database (`inDbHere`) and the database will not open shows that old text, writes
+  nothing, never turns the sync on (`syncMayStart`) and says "Your log did not open: close and reopen the app"; what is
+  done there is not kept, a known limit (NEW-301, RC50-1, RC50-2). An open slow to answer is waited for, the page saying
+  so after 4 s. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
+  (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
+  write that neither the database nor the copy holds is joined against its document as it stood before it, and written
+  again (`lose`, logstore.ts; RC50-3).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
-  record; its save makes only those into text (`docsIn`), as does the look for edits after it (`markEdit`), its failure
-  copy covers only them, and the suites check every
+  record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
+  last look, each added as the change is made (`lookAt`, before its save), its failure copy covers only them, and the
+  suites check every
   such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). As the page is hidden after
   such a save the log is written whole once more (`wholeOnHide`). An Undo step keeps the documents its change changed,
   before and after it: those before made from the log as the change begins (only those it names, where it names them),
