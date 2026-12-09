@@ -338,9 +338,10 @@ const CASES = {
     const N = A.rowNotes(), other = Object.keys(N.rows).find(k => k.startsWith('device/') && !k.endsWith(A.E.cloud.devId));
     if (!other) return ['phone A holds no note of the other phone\'s device row'];
     delete N.rows[other];
-    // The app closed and opened again on the changed notes, the next day.
-    const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, storage: new Map([...A.ls.entries()].map(([k, v]) => [k, k.endsWith('.rows') || k.endsWith('.rownotes') ? JSON.stringify(N) : v])), seed: 7 }).start();
+    // The app closed and opened again on the changed notes, the next day: the same storage and database.
     A.E.cloudStop();
+    for (const k of [...A.ls.keys()]) if (k.endsWith('.rows') || k.endsWith('.rownotes')) A.ls.set(k, JSON.stringify(N));
+    const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 7 }).start();
     const before = JSON.stringify((await r.C.rows()).filter(x => x.kind !== 'device'));
     r.clock.t += 26 * 3600000; A2.signIn(r.C); await A2.sync(); await A2.sync();
     const d = diag(A2);
