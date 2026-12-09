@@ -17,6 +17,7 @@ import { cloud } from './store';
 import { log } from './storage';
 import { netFault } from './providers';
 import {
+  LAYOUT_ROW,
   NO_TABLE,
   ROWS_LOCK,
   blockedNow,
@@ -112,7 +113,7 @@ export function rowsDiag(): { line: string; findings: Finding[]; hold?: RowsHold
   const n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`;
   const waiting = Object.keys(notes.wait).length ? `, ${Object.keys(notes.wait).length} waiting` : '';
   if (rowsDecide()) {
-    const L = notes.rows['meta/layout'];
+    const L = notes.rows[LAYOUT_ROW];
     const since = L && L.t ? L.t : 0;
     /* The line says since when the rows decide, so it counts what was found from then: a difference found before the
        switch stays listed with its time but is none since. Only the newest findings are kept, so where every one kept

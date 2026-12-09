@@ -19,7 +19,7 @@ await add(A,'s2');// logged while the read is in flight
 console.log('A during flight:',await A.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id).sort()));
 await wait(2500);delay.get=0;
 console.log('A after flush:',await A.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id).sort()));
-console.log('A localStorage:',await A.page.evaluate(()=>JSON.parse(localStorage.getItem('ironlog.v1')).sessions.map(s=>s.id).sort()));
+console.log('A localStorage:',await A.page.evaluate(()=>JSON.parse(__stored()).sessions.map(s=>s.id).sort()));
 await wait(3000);
 const doc=JSON.parse(JSON.parse(require('./cloud.js').store.get('data/users/u1/s-2026-09-2')).json);
 console.log('cloud chunk:',doc.sessions.map(s=>s.id).sort());

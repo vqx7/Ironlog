@@ -29,7 +29,8 @@
 //      failures are saved, a temporary folder by default), ROWS_SHRINK=1 (each failure shrunk to its shortest),
 //      ROWS_REPLAY=<file.json> (one saved history, its configuration its own) and ROWS_TRACE=s4,k2 (where each phone
 //      and the account hold those records after each action of a replay).
-//   ROWS_PART=mirror ROWS_CASE=workout node tests/rows.js         the mirror's cases whose name holds the text
+//   ROWS_PART=mirror ROWS_CASE=workout node tests/rows.js         the mirror's cases whose name holds the text (the switch's
+//      cases too, with ROWS_PART=gate)
 //   ROWS_PART=decide ROWS_SRC=<dir> node tests/rows.js        the edges of the rows deciding on another source (src/app
 //      under <dir>): the build before, to show a new case fails there
 const fs = require('fs');
@@ -923,7 +924,7 @@ const EDGE = {
     const [A, B] = r.phones;
     B.ls.set(B.E.KEY, '{"sessions": [ this is not a log');
     const B2 = phoneOf(dir, { name: 'B', storage: B.ls, clock: r.clock, seed: 202 }).start();
-    if (B2.ls.has(B2.E.KEY + '.rows.now')) return ['the small key of the old log was kept'];
+    if (B2.ls.has(B2.E.KEY + '.rownow') || B2.ls.has(B2.E.KEY + '.rows.now')) return ['the small key of the old log was kept'];
     B2.signIn(r.C);
     await B2.sync();
     await rounds(r, 3, [A, B2]);
@@ -1007,15 +1008,17 @@ const EDGE = {
   /* A write the account takes over a copy the phone had not seen (an edit landing between the phone's read and its
      write) is decided by the one rule, as a row read in is: the session one workout became, a set ticked late on B and
      a note typed on A inside B's write, keeps both on both phones; a note typed on A inside B's write of a deletion
-     brings the session back with the note (an edit beats a deletion), and nothing typed is lost (REV38-5). */
+     brings the session back with the note (an edit beats a deletion), and nothing typed is lost (REV38-5). B's clock
+     runs a second ahead, so the account takes B's write over A's note whatever the order of the two phones' device
+     names: of two writes in one moment, the account keeps the device named later. */
   async 'a write taken over a copy the phone had not seen is decided by the one rule'(dir, R) {
     const out = [];
     {
-      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check'), S6(1, 'off'), S6(1, 'tick', { i: 2 }), S6(0, 'finish'), S6(0, 'sync'), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 'k1', v: 'typed on A during B write' } }), S6(0, 'check')] });
+      const r = await history({ dirs: [dir, dir], skews: [0, 1000], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check'), S6(1, 'off'), S6(1, 'tick', { i: 2 }), S6(0, 'finish'), S6(0, 'sync'), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 'k1', v: 'typed on A during B write' } }), S6(0, 'check')] });
       out.push(...[...said(r), ...holds(r, 'k1', 'log', 'typed on A during B write'), ...r.phones.flatMap(P => (JSON.stringify(repsOf(P, 'k1')) === '[11,13]' ? [] : [`k1 on ${P.name} holds reps ${JSON.stringify(repsOf(P, 'k1'))}, not [11,13]`]))].map(x => 'a late set and a note: ' + x));
     }
     {
-      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check'), S6(1, 'off'), S6(1, 'del', { id: 's1' }), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 's1', v: 'typed on A during B write' } }), S6(0, 'check')] });
+      const r = await history({ dirs: [dir, dir], skews: [0, 1000], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check'), S6(1, 'off'), S6(1, 'del', { id: 's1' }), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 's1', v: 'typed on A during B write' } }), S6(0, 'check')] });
       out.push(...[...said(r), ...holds(r, 's1', 'log', 'typed on A during B write')].map(x => 'a deletion and a note: ' + x));
     }
     return out;
@@ -1113,7 +1116,7 @@ const EDGE = {
     const out = [];
     const docNote = (r, id) => { const D = r.C.all('u'); for (const d of Object.values(D)) for (const x of (d && d.sessions) || []) if (x.id === id) return x.notes; return null; };
     const rowNote = async (r, id) => { const x = (await r.C.rows()).find(y => y.kind === 'session' && y.id === id); return x ? JSON.parse(x.body).notes : null; };
-    const crossed = P => { try { return !!(JSON.parse(P.ls.get(P.E.KEY + '.rows.now') || 'null') || {}).crossed; } catch (e) { return 'unreadable'; } };
+    const crossed = P => { try { return !!(P.rowNow() || {}).crossed; } catch (e) { return 'unreadable'; } };
     const noAnswer = () => Object.assign(new Error('offline'), { code: 'unavailable' });
     {
       const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
@@ -2048,7 +2051,7 @@ function whereIn(St, id) {
     {
       // A workout kept on this phone while the account holds another counts as not yet saved: "Sign out" and the rest send it first.
       const r = await history({ dirs: [ROOT, ROOT], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(1, 'start', { id: 'k2', v: '2026-11-20' }), S6(1, 'tick', { i: 0 }), S6(0, 'check')] });
-      const held = r.phones.filter(P => (JSON.parse(P.ls.get(P.E.KEY + '.rows.now') || '{}').held || null) !== null);
+      const held = r.phones.filter(P => ((P.rowNow() || {}).held || null) !== null);
       ok(held.length === 1 && held[0].E.hasUnsent() === true, 'a workout kept on its own phone counts as not yet saved there', held.map(P => P.name));
     }
     {
@@ -2285,6 +2288,32 @@ function whereIn(St, id) {
         out.push(...said(r));
         return out;
       },
+      /* The account keeps the later of two versions of a row by its time, then its device, so a write of the layout
+         timed by a clock behind the time the row holds was not taken, and nothing said so (NEW-296). A phone on this
+         build whose clock runs a minute behind the phone on 2.78.2 that wrote the account's first layout still raises
+         the account's level as it signs in: the older phone stops and writes nothing more. */
+      async 'a phone whose clock runs behind raises the level, and a phone on 2.78.2 stops'(dir) {
+        const r = await history({ dirs: [sourceAt(DOCS_DECIDE), dir], skews: [0, -60000], rows: R, name: acct(), script: [] });
+        const out = [], O = r.phones[0];
+        const level = ((await layoutOf(r)) || {}).level;
+        if (level !== LEVEL) out.push(`the account's level is ${level}, not this build's ${LEVEL}`);
+        const byOld = () => r.C.writes.filter(x => x.who === 'A').length + r.C.calls.filter(c => c.who === 'A' && c.name === 'push').length;
+        const was = byOld();
+        await r.run(S6(1, 'del', { id: 's2' })); await r.run(S6(0, 'del', { id: 's1' })); await rounds(r, 2);
+        if (!/^Update the app/.test(O.E.cloud.err || '')) out.push(`the phone on 2.78.2 reads "${O.E.cloud.status}: ${O.E.cloud.err}", not that it must be updated`);
+        if (byOld() !== was) out.push(`the phone on 2.78.2 wrote to the account ${byOld() - was} times once this build had signed in`);
+        return out;
+      },
+      // The same for Switch back made on a phone whose clock runs an hour behind the phone that switched the account.
+      async 'Switch back on a phone whose clock runs behind the switch is made'(dir) {
+        const r = await history({ dirs: [dir, dir], skews: [0, -3600000], rows: R, name: acct(), strict: true, switched: true, script: [S6(1, 'check')] });
+        const got = await r.phones[1].E.switchBack();
+        await r.check();
+        const out = [];
+        if (got !== 'done' || (await decides(r)) !== 'docs') out.push(`Switch back said ${got}, and the account's layout says ${await decides(r)} decide`);
+        out.push(...said(r));
+        return out;
+      },
       /* A phone on 2.78.2 that synced the account (its own row at level 1) holds the switch as a device on an older
          version, though it stops syncing once a phone updated to this build raises the account's level: until it is
          updated, or forgotten. */
@@ -2437,7 +2466,7 @@ function whereIn(St, id) {
       return /1 difference, 1 removed with no delete/.test(line(A)) ? [] : ['not a difference: ' + line(A)];
     };
     const gateRun = async (dir, only) => { const out = []; for (const [n, f] of Object.entries(gateCases)) { if (only && !only.includes(n)) continue; for (const x of await f(dir)) out.push(n + ': ' + x); } return out; };
-    for (const n of Object.keys(gateCases)) { const out = await gateRun(ROOT, [n]); ok(out.length === 0, `the switch: ${n}`, out.slice(0, 3)); }
+    for (const n of Object.keys(gateCases).filter(n => n.includes(process.env.ROWS_CASE || ''))) { const out = await gateRun(ROOT, [n]); ok(out.length === 0, `the switch: ${n}`, out.slice(0, 3)); }
     {
       // On 2.78.2 an account never switches by itself.
       const out = await gateRun(sourceAt(DOCS_DECIDE), ['one phone switches by itself at its third clean day']);

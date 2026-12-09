@@ -357,7 +357,7 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
-### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-295)
+### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299)
 
 - **Where the log is kept (NEW-215; V, 2026-12-08 16:49 to 16:57: "So this can never be a real scalable app?", "Fix
   all the shit storage"):** measured first on a three-year log (624 sessions, 1.25 MB): a change took 34 to 41 ms, 149
@@ -398,6 +398,21 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   whether what is stored is this log. tests/storage-sync.js S-36 holds the store (each case stops on r133);
   tests/migration.js compares r118's save document by document and reads loads by session. The phone simulations run
   without a database (NEW-294).
+- **The account's layout timed past what the phone knows (NEW-296):** tests/rows.js failed on 2.85 where 2.84 passed. A
+  write of the layout (the level a phone asks for as it signs in, the switch to the rows, Switch back) was timed by the
+  phone's clock, and the account keeps the later of two versions of a row, by its time and then its device: a phone
+  whose clock ran behind the one that wrote the layout had its write kept out, and nothing said so, so the level was
+  not raised and a phone on 2.78.2 went on writing beside this build, or a switch read as failed. 2.85 draws one more
+  random number at start (the tab's name), which gave the simulated phones other device names, and cases written in
+  one moment fell the other way. The layout and the documents frozen at the switch are timed past each as the notes
+  hold it (`pastKnown`, rowsnotes.ts), and the level is asked for again just past a later copy the account kept.
+  tests/rows.js's case of a write landing over a note typed in the same moment had turned on the same order of names
+  (NEW-297): its second phone's clock runs a second ahead now, so the case reaches the branch it is for.
+- **The start script's calls (NEW-298):** the installed app's start script tells the page of an update waiting and of
+  the service worker's own error. 2.85's start reads the log first, and set those calls after, so an update found at
+  launch showed no bar and the worker's error was lost. They are set before the log is read.
+- **Suites brought to 2.85 (NEW-299):** tests/integrity.js's scripts read the log as stored, list sessions by date, and
+  put a damaged save on a phone whose log is not moved yet; tests/seams.js holds 2.84 to writing every document back.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

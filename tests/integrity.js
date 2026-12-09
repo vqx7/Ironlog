@@ -8,7 +8,7 @@ const CASES = [
   ['flush_race', [/A after flush: \[ 's0', 's1', 's2', 'sB' \]/, /cloud chunk: \[ 's0', 's1', 's2', 'sB' \]/], 'edit logged during a sync read survives'],
   ['skew', [/A after pull: \[ 'sA', 'sB' \]/, /B after pull: \[ 'sA', 'sA2', 'sB' \]/], 'a device with a slow clock does not lose sessions'],
   ['unreadable_wipe', [/cloud after: \{"sessions":\["s1","s2"\],"routine":"My routine"\}/], 'unreadable local save never wipes the cloud copy'],
-  ['undo_stale', [/after reload: \[ '[^']+@2026-09-20', 'old@2026-09-18' \]/], 'Undo keeps sessions logged after the delete'],
+  ['undo_stale', [/after reload: \[ 'old@2026-09-18', '[^']+@2026-09-20' \]/], 'Undo keeps sessions logged after the delete'],
   ['multitab', [/after B edit: \[ 'sA' \]/, /fresh tab after A closed, sessions: \[ 'sA' \]/], 'two tabs merge instead of overwriting'],
   ['edit_deleted_local', [/after reload: \[ 'S:edited' \]/], 'saving an edit of a deleted session keeps it'],
   ['edit_vs_delete', [/"sessions":\["S:edited on B"\]/], 'edit on one device beats delete on another'],

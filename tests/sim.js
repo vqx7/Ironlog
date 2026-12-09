@@ -206,6 +206,9 @@ function phoneOf(dir, o = {}) {
   // The notes under their own keys from 2.85 (syncnotes.ts, rowsnotes.ts), where builds before kept them before.
   P.notes = () => JSON.parse(ls.get(E.KEY + '.notes') ?? ls.get(E.KEY + '.sync') ?? 'null');
   P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rownotes') ?? ls.get(E.KEY + '.rows') ?? 'null');
+  /** The rows' small key's name as this phone's build keeps it (rowsnotes.ts NOW_KEY), and the small key as stored. */
+  P.nowKey = () => (ls.has(E.KEY + '.rownow') || !ls.has(E.KEY + '.rows.now') ? E.KEY + '.rownow' : E.KEY + '.rows.now');
+  P.rowNow = () => JSON.parse(ls.get(P.nowKey()) ?? 'null');
   P.errors = () => E.logBuf.filter(x => !/^sync-(race|conflict)$/.test(x.a)).map(x => `${x.a}: ${x.m}`);
   if (G) G.tabs.push(P);
   return P;

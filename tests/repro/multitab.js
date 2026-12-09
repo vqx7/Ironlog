@@ -8,10 +8,10 @@ await A.page.evaluate(()=>{const L=window.__ironlog;const R=L.state.routines[0];
 await A.page.evaluate(()=>{window.__ironlog.invalidate();});
 // commit through act, the one way the app changes the log: the deload week mark set and taken off again
 await A.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});});
-console.log('A sessions in localStorage after A save:',await A.page.evaluate(()=>JSON.parse(localStorage.getItem('ironlog.v1')).sessions.map(s=>s.id)));
+console.log('A sessions in localStorage after A save:',await A.page.evaluate(()=>JSON.parse(__stored()).sessions.map(s=>s.id)));
 // Tab B does an ordinary edit through act (the deload week mark set, a commit)
 await B.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});});
-console.log('localStorage after B edit:',await B.evaluate(()=>JSON.parse(localStorage.getItem('ironlog.v1')).sessions.map(s=>s.id)));
+console.log('localStorage after B edit:',await B.evaluate(()=>JSON.parse(__stored()).sessions.map(s=>s.id)));
 await A.page.close();
 const C=await A.ctx.newPage();await C.goto('file://'+path);await C.waitForFunction(()=>window.__ironlog);
 console.log('fresh tab after A closed, sessions:',await C.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id)));

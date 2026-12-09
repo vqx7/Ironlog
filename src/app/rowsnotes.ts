@@ -192,6 +192,21 @@ export const said = (e: unknown): string => {
 };
 /** A row's key in the notes: its kind and id. */
 export const keyOf = (kind: string, id: string): string => kind + '/' + id;
+/** The layout row's key in the notes. */
+export const LAYOUT_ROW = 'meta/layout';
+/* The account keeps the later of two versions of a row, by its time and then its device (SUPABASE.md Part 8), so a
+   write timed by a phone's clock that has not reached the time the row holds (a clock behind another phone's) is not
+   taken. The app's own rows (the layout, the documents as frozen at the switch) are timed past each as this phone knows
+   it, as every time a phone writes is past every time it has seen. */
+/** A time for a write of rows `keys` past each as the notes `N` hold it, and not before now. */
+export function pastKnown(N: Notes | null, keys: readonly string[]): number {
+  let t = Date.now();
+  for (const k of keys) {
+    const h = N ? N.rows[k] : undefined;
+    if (h && h.t >= t) t = h.t + 1;
+  }
+  return t;
+}
 /** A request that gives up after the sync's wait for an answer. */
 export function soon<T>(p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -774,16 +789,23 @@ async function gate(): Promise<boolean> {
    read again and the level asked for again, a few times, and else at the next sync. */
 /** Asks the account to have phones on a build of this level or later, from the change number `top` it was read at. */
 async function raiseLevel(R: CloudRows, top: number): Promise<void> {
+  // Timed past the layout as the notes for this account hold it (pastKnown); asked again past one they did not hold.
+  let at = pastKnown(notes && notes.acct === cloud.uid ? notes : null, [LAYOUT_ROW]);
   for (let i = 0; i < RAISE_TRIES; i++) {
     const L = layoutNow();
     if (!L) return;
     const body = JSON.stringify({ ...L, level: LEVEL });
     try {
       const A = rec(
-        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: Date.now(), dev: cloud.devId || '', a: 0 }], top))
+        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: at, dev: cloud.devId || '', a: 0 }], top))
       );
-      if (A) heed(layoutOf(A['layout']));
-      return;
+      if (!A) return;
+      const L2 = layoutOf(A['layout']);
+      heed(L2);
+      const X = rec(arr(A['rows'])?.[0]);
+      if (!X || X['took'] !== false || blocked || !L2 || L2.level >= LEVEL) return;
+      at = Math.max(Date.now(), ansNum(X['t']) + 1);
+      top = ansNum(A['top']);
     } catch (e) {
       // Another phone wrote a row since this one read the account: read again, and ask again from there.
       if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) throw e;

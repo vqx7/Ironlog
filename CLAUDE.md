@@ -202,7 +202,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   build it asks for: a build that does not know it stops syncing and says to update (`rowsGate`, read whatever
   else failed; kept on the phone so the next app open knows before its first request; what cannot be read in it is
   read as more than the build knows). An account a phone syncs asks for that phone's level before anything is written
-  (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept), so a phone on a
+  (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept, timed past the
+  layout as the phone knows it, as every write of the layout is: `pastKnown`), so a phone on a
   build that would drop what a newer one keeps as records stops and says to update, its log kept, and syncs once
   updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"; 2.84, level 4: a week's plan kept on any weekday); a new account's first layout and **Switch
   back** write this build's level. The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);

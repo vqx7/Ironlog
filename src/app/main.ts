@@ -981,6 +981,8 @@ function firstDraw(): void {
 }
 
 /** The page's start, in its order (above); run only when the page is not inside another page's frame. */
+/** Whether the page has been drawn once (start): Today's line waits while the update bar shows, so the bar coming or going draws Today again from then. */
+let drawn = false;
 async function start(): Promise<void> {
   /* The page (page.ts) draws the tabs and the sheets from these two tables,
      which know every screen and sheet; given first, before anything can
@@ -1010,6 +1012,13 @@ async function start(): Promise<void> {
   });
   // The app's error log listens from the first error recorded (errlog.ts).
   errlogStart();
+  /* What the installed app's start script calls, given before the log is read below: the service worker can answer
+     while the database is still opening, and its news (an update waiting, its own error) would be lost. Today is drawn
+     again for the bar only once it has been drawn. */
+  window.ironlogLog = (area, e) => log(area, e);
+  updateStart(() => {
+    if (drawn && ui.tab === 'today') rerenderKeepScroll();
+  });
   // The log is read from the database before anything reads it (logstore.ts); the page draws once it is.
   const fromDb = await openLog();
   storageStart(fromDb);
@@ -1018,12 +1027,8 @@ async function start(): Promise<void> {
   if (fromDb && fromDb.older) takeOlder(fromDb.older.text, fromDb.older.base);
   // The screen frame's watch, which puts the document back wherever iOS leaves it moved.
   frameStart();
-  // Fields typed in, and the update bar: started before the page's handlers are added below.
+  // Fields typed in: started before the page's handlers are added below.
   viewStart();
-  // Today's line waits while the update bar shows, so the bar coming or going draws Today again.
-  updateStart(() => {
-    if (ui.tab === 'today') rerenderKeepScroll();
-  });
   /* The account's listeners (a return to the front or online tries the wait
      for a new account's email, or the sync, again), before the page's own. */
   accountStart();
@@ -1036,8 +1041,6 @@ async function start(): Promise<void> {
   window.addEventListener('appinstalled', () => {
     prefSet(APP_INSTALLED, '1');
   });
-  // The installed app's start script keeps its errors in the error log, never dropping them.
-  window.ironlogLog = (area, e) => log(area, e);
   // The tips' listeners, before the page's own.
   tipsStart();
   eventListeners();
@@ -1055,6 +1058,7 @@ async function start(): Promise<void> {
   parkTidy();
   oldLogFixes();
   exposeForTests();
+  drawn = true;
   firstDraw();
 }
 if (framed()) refuseFramed();

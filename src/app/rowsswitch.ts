@@ -10,6 +10,7 @@ import { logOnPhone } from './save';
 import { canon } from './merge';
 import type { RowIn } from './store';
 import {
+  LAYOUT_ROW,
   LEVEL,
   ORDER_ROW,
   ansNum,
@@ -21,6 +22,7 @@ import {
   notesDigest,
   notesFor,
   notesOut,
+  pastKnown,
   placeOf,
   rowsDecide,
   rowsHeld,
@@ -73,7 +75,8 @@ async function trySwitch(): Promise<boolean> {
   if (!d || ansNum(d['top']) !== N.n || ansNum(d['n']) !== mine.n || d['sum'] !== mine.sum) return false;
   const L = layoutNow() || {};
   const top = N.n;
-  const at = Date.now();
+  // Past the layout and each document as frozen, as the notes hold them (pastKnown).
+  const at = pastKnown(N, [LAYOUT_ROW, ...Object.keys(cloud.meta).map(id => keyOf('frozen', id))]);
   const layout = JSON.stringify({
     ...L,
     made: typeof L['made'] === 'string' ? L['made'] : N.made,
@@ -159,7 +162,8 @@ async function tryBack(): Promise<'done' | 'unsent' | 'failed'> {
       at: top,
       hold: true
     });
-    const now = Date.now();
+    // Past the layout as the notes hold it (pastKnown): the switch's own time, from another phone's clock, may be ahead.
+    const now = pastKnown(N, [LAYOUT_ROW]);
     const rows: RowIn[] = [{ kind: 'meta', id: 'layout', body: layout, t: now, dev: cloud.devId || '', a: 0 }];
     // The row of the lists' order goes with it, deleted for good: only the rows deciding write it, and a phone on the documents reads it as a record of its log.
     const o = N.rows[ORDER_ROW];

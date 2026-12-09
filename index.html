@@ -13013,6 +13013,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return typeof m3 === "string" ? m3 : String(e5);
   };
   var keyOf = (kind, id) => kind + "/" + id;
+  var LAYOUT_ROW = "meta/layout";
+  function pastKnown(N2, keys) {
+    let t4 = Date.now();
+    for (const k2 of keys) {
+      const h3 = N2 ? N2.rows[k2] : void 0;
+      if (h3 && h3.t >= t4) t4 = h3.t + 1;
+    }
+    return t4;
+  }
   function soon(p3) {
     let t4;
     return Promise.race([
@@ -13484,16 +13493,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return blocked;
   }
   async function raiseLevel(R2, top) {
+    let at2 = pastKnown(notes && notes.acct === cloud.uid ? notes : null, [LAYOUT_ROW]);
     for (let i5 = 0; i5 < RAISE_TRIES; i5++) {
       const L2 = layoutNow();
       if (!L2) return;
       const body = JSON.stringify({ ...L2, level: LEVEL });
       try {
         const A2 = rec(
-          await soon(R2.push([{ kind: "meta", id: "layout", body, t: Date.now(), dev: cloud.devId || "", a: 0 }], top))
+          await soon(R2.push([{ kind: "meta", id: "layout", body, t: at2, dev: cloud.devId || "", a: 0 }], top))
         );
-        if (A2) heed(layoutOf(A2["layout"]));
-        return;
+        if (!A2) return;
+        const L22 = layoutOf(A2["layout"]);
+        heed(L22);
+        const X = rec(arr(A2["rows"])?.[0]);
+        if (!X || X["took"] !== false || blocked || !L22 || L22.level >= LEVEL) return;
+        at2 = Math.max(Date.now(), ansNum(X["t"]) + 1);
+        top = ansNum(A2["top"]);
       } catch (e5) {
         if (!/rows_moved/.test(String(rec(e5)?.["message"] || e5))) throw e5;
         const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
@@ -16209,7 +16224,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!d3 || ansNum(d3["top"]) !== N2.n || ansNum(d3["n"]) !== mine2.n || d3["sum"] !== mine2.sum) return false;
     const L2 = layoutNow() || {};
     const top = N2.n;
-    const at2 = Date.now();
+    const at2 = pastKnown(N2, [LAYOUT_ROW, ...Object.keys(cloud.meta).map((id) => keyOf("frozen", id))]);
     const layout = JSON.stringify({
       ...L2,
       made: typeof L2["made"] === "string" ? L2["made"] : N2.made,
@@ -16280,7 +16295,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         at: top,
         hold: true
       });
-      const now3 = Date.now();
+      const now3 = pastKnown(N2, [LAYOUT_ROW]);
       const rows2 = [{ kind: "meta", id: "layout", body: layout, t: now3, dev: cloud.devId || "", a: 0 }];
       const o3 = N2.rows[ORDER_ROW];
       if (o3 && placeOf2(o3) !== "good")
@@ -16459,7 +16474,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const n3 = (k2, one, many) => `${k2} ${k2 === 1 ? one : many}`;
     const waiting5 = Object.keys(notes2.wait).length ? `, ${Object.keys(notes2.wait).length} waiting` : "";
     if (rowsDecide()) {
-      const L2 = notes2.rows["meta/layout"];
+      const L2 = notes2.rows[LAYOUT_ROW];
       const since = L2 && L2.t ? L2.t : 0;
       const diffs2 = notes2.find.filter((f3) => Date.parse(f3.at) >= since).length;
       const more = diffs2 === notes2.find.length && notes2.chk.diffs > notes2.find.length;
@@ -20795,10 +20810,10 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         const size = CS.tickFont;
         g2.save();
         g2.font = `${size}px ${window.Chart?.defaults.font.family ?? "sans-serif"}`;
-        const drawn = chart.data.datasets.map((_2, i5) => i5).filter((i5) => chart.isDatasetVisible(i5)).map((i5) => chart.getDatasetMeta(i5).data.map((p3) => ({ x: p3.x, y: p3.y, r: p3.options?.radius ?? 0 })));
-        const n3 = drawn[0]?.length ?? 0;
+        const drawn2 = chart.data.datasets.map((_2, i5) => i5).filter((i5) => chart.isDatasetVisible(i5)).map((i5) => chart.getDatasetMeta(i5).data.map((p3) => ({ x: p3.x, y: p3.y, r: p3.options?.radius ?? 0 })));
+        const n3 = drawn2[0]?.length ?? 0;
         const o3 = sc.getPointPosition(0, 0);
-        const meets = (q) => drawn.some(
+        const meets = (q) => drawn2.some(
           (pts) => pts.some((p3, i5) => {
             const nx = pts[(i5 + 1) % pts.length] ?? p3;
             return p3.r > 0 && dotHits(p3.x, p3.y, p3.r + CS.tickPad, q) || segHits(p3.x, p3.y, nx.x, nx.y, q);
@@ -37735,6 +37750,7 @@ Or skip the sets left.${repeats}`,
       }
     );
   }
+  var drawn = false;
   async function start() {
     setRoot(renderInner);
     setSheets(SHEETS, afterSheet2);
@@ -37752,15 +37768,16 @@ Or skip the sets left.${repeats}`,
       draftBack
     });
     errlogStart();
+    window.ironlogLog = (area, e5) => log(area, e5);
+    updateStart(() => {
+      if (drawn && ui.tab === "today") rerenderKeepScroll();
+    });
     const fromDb = await openLog();
     storageStart(fromDb);
     syncStart();
     if (fromDb && fromDb.older) takeOlder(fromDb.older.text, fromDb.older.base);
     frameStart();
     viewStart();
-    updateStart(() => {
-      if (ui.tab === "today") rerenderKeepScroll();
-    });
     accountStart();
     pageListeners();
     window.ironlogInstallReady = () => {
@@ -37769,7 +37786,6 @@ Or skip the sets left.${repeats}`,
     window.addEventListener("appinstalled", () => {
       prefSet(APP_INSTALLED, "1");
     });
-    window.ironlogLog = (area, e5) => log(area, e5);
     tipsStart();
     eventListeners();
     workoutStart();
@@ -37783,6 +37799,7 @@ Or skip the sets left.${repeats}`,
     parkTidy();
     oldLogFixes();
     exposeForTests();
+    drawn = true;
     firstDraw();
   }
   if (framed()) refuseFramed();
