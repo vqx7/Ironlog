@@ -220,7 +220,7 @@ function quietWeekIn(M: Model): CoachLine | null {
     return {
       tone: 'blue',
       text: sp.to === M.today() ? 'Deload today.' : `Deload through ${through}.`,
-      why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
+      why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
       act: null
     };
   return null;
@@ -363,7 +363,7 @@ export function coachIn(M: Model): CoachLine {
         big.map(id => exNameIn(M, id)),
         FATIGUE_STALLS
       )}. A deload week may help.`,
-      why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. Isolation and core lifts are not counted.`,
+      why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts are not counted.`,
       act: { label: 'Plan a Deload', deload: true }
     };
   const inj = injuredSetIn(M);

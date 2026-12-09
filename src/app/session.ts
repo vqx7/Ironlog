@@ -534,10 +534,10 @@ export const effLeastShort = (scale: EffScale, rir: number): string =>
    reserve in the scale the lifter says effort in. */
 /** A deload session's opening note, its effort in the scale given. */
 export const deloadNote = (sc: EffScale): string =>
-  `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 /** A lighter session's opening note, its effort in the scale given. */
 export const lighterNote = (sc: EffScale): string =>
-  `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 
 /* RIR is picked from a strip of 0 to RIR_CALL_TOP instead of the phone's
    dropdown wheel (open, spin, confirm on every set). The cell shows the

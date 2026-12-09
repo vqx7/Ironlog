@@ -207,7 +207,7 @@ async function engineRun(page, cases, gym) {
     // Settings > Your gym, as typed.
     await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; delete L.state.settings.gym; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }); });
     const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; })); };
-    ok(await ev(() => /usual steps/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent) && !!document.querySelector('[data-bind="barKg"]')), 'Your Gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
+    ok(await ev(() => /not set/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent) && !!document.querySelector('[data-bind="barKg"]')), 'Your Gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
     const help = await ev(() => { const b = document.querySelector('[data-sk="settings:gym"] .sec-b [data-act="help"]'); if (!b) return null; b.click(); const h = document.getElementById('help-gym'); return h && !h.hidden ? h.textContent : null; });
     ok(help && /What your gym has/.test(help), 'Your Gym has its How this works line', help);
     await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }));
@@ -258,7 +258,7 @@ async function engineRun(page, cases, gym) {
     }
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(x => { x.open = true; }); });
     await ev(() => document.querySelector('[data-act="gymClear"]').click()); await wait(80);
-    ok(await ev(() => window.__ironlog.state.settings.gym === undefined && /usual steps/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent)), 'Clear my gym goes back to the usual steps');
+    ok(await ev(() => window.__ironlog.state.settings.gym === undefined && /not set/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent)), 'Clear my gym goes back to the usual steps');
     await ev(() => window.__ironlog.ACT.undo()); await wait(300);
     ok(await ev(() => !!window.__ironlog.state.settings.gym && window.__ironlog.state.settings.gym.db.hi === 50), 'and Undo brings the gym back');
     const wide = await ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth + 1);

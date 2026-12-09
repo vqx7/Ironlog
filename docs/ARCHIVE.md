@@ -357,6 +357,26 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r137 (2026-12-08, version 2.88; plain words; tracker item 1e)
+
+- **Said once (V, 2026-12-08 16:02, "Yes rewrite per your rec"):** Stats' row of buttons over its sections, each named
+  as the section below it, is gone with its handler and styles; a Stats section opened from Today lands 12 px under the
+  status bar as other sections do, where 56 px made room for that row. Plan's header named the routine, whose
+  ready-made names say their days ("Upper / lower, 4 days"), then its training days, and its Routine section named it
+  again: the header says the days once ("a 4-day cycle" where every day trains), the name is left to its section, and
+  the Days section's line no longer counts the days.
+- **Jargon in plain words:** Muscles' pill "N flagged" or "none flagged" reads "N to watch" or "all good", its empty line
+  "Nothing to watch."; Today's Injuries counts areas; Your Gym and Your Training read "not set" (were "usual steps" and
+  "optional"), and clearing Your Gym says the step it falls back to. The deload's 90% is said of the weight wherever it
+  is said (Take a Break's Deload, the coach, the workout's lighter lines, the check-in's note), as a deload is easier
+  training, a rest none, and a taper is not offered (V, 17:05).
+- **Help in plain words:** the tabs' and sections' How This Works texts (Stats and its sections, Plan, Today's start and
+  its rising lifts, the week bar, the workout's ?, Settings' Your Gym, Priorities and weekly targets) rewritten with
+  contractions and one point a sentence, every fact, number and condition kept. The Guide, read on purpose, and the tips
+  behind each i are as they were.
+- **The suites:** tests/wording.js section 9 holds each (fails on 2.87); frame.js, personas.js, r28, r33, r58 and
+  session.js read the new words and paths.
+
 ### r136 (2026-12-08, version 2.87; a change to settings, lifts or routines at any length of log; tracker row NEW-215 in part)
 
 - **A change to the log's core (NEW-215):** on 2.86 a setting changed, a lift edited or a routine's day moved still
