@@ -52,6 +52,14 @@ const CASES = [
   ['menu_after_hide', [/ALL PASS/], 'a refused save written whole as the page is hidden: the menu no longer says Not saving (RC50-5)'],
   ['lookscope', [/ALL PASS/], "a correction made as another tab's save is joined, after a change that named its documents: it keeps its own edit time and beats an earlier edit on another phone (RC50-6)", null, ['-', 'named', 'documents', 'unheard']],
   ['lookscope', [/ALL PASS/], 'the same, the rows deciding (RC50-6)', null, ['-', 'named', 'rows', 'unheard']],
+  ['rows_typed', [/ALL PASS/], 'the rows deciding, a number typed as the rows are read keeps its own edit time and beats an earlier edit on another phone (RC51-4)', null, ['-', 'typed', 'rows']],
+  // The last recheck (RC51), its scripts, each failing on 9f6e948 (the stack it checked).
+  ['away_park', [/ALL PASS/], 'updated mid-workout, a visit whose log did not open: nothing can be set aside there, and the workout finished later keeps its sets (RC51-1)', null, ['-', 'finish2']],
+  ['slow_text', [/ALL PASS/], "a slow open that then works: the waiting line goes once the page is drawn (RC51-2)", null, ['-', '6000']],
+  ['tab_dbgone', [/ALL PASS/], "two tabs, one whose database connection is lost: it says its log did not open, and the phone keeps what was saved (RC51-3)"],
+  ['tab_dbgone_acct', [/ALL PASS/], 'the same signed in: the log and the account agree, no older copy sent over a newer one (RC51-3)'],
+  ['away_undo', [/ALL PASS/], "a visit whose log did not open takes no Undo: the next start still offers the step made before it (RC51-5)"],
+  ['away_words', [/ALL PASS/], 'a visit whose log did not open says so, with no screen saying it is saved and no backup of an older copy (RC51-6)', null, ['-', 'acct']],
 ];
 
 function run(name, args = []) {

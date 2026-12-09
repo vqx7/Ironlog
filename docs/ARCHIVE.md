@@ -411,6 +411,11 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   own: a correction then lost to an earlier edit of the same session on another phone (RC50-6, REV49's suspicion). Each
   change now adds its documents to the next look as it is made (`lookAt`, from `touching`). tests/integrity.js
   menu_after_hide and lookscope (documents and rows) fail on f98d0f5.
+- **The last recheck (RC51), its finding for the rows (RC51-4, since 2.79):** with the rows deciding, a number typed in
+  Plan or Settings (its save waits for the taps to pause) while the rows were read lost to an earlier edit of the same
+  setting on another phone, with no message: the rows' read looked for edits only where one was due or saved
+  (`editsPending`), then took the log as seen. A change still to be saved counts as an edit pending now (its documents
+  are in the next look, `lookAt`). tests/integrity.js rows_typed fails on 9f6e948 and on 2.81's source.
 
 ### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 
@@ -563,6 +568,21 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   the tab's own), so the other tabs' changes stay theirs and the next save writes it again. The recheck's scripts are
   tests/repro's (`fault.js` and tests/sim.js the phones they drive), run by tests/integrity.js; tests/rows.js "a start
   with the log's database refused writes nothing and loses nothing" and S-36 hold the visit.
+- **The last recheck (RC51, 2026-12-09), and the third round V asked for ("fix them stop stopping", 07:20):** the
+  visit that showed the old copy and wrote "nothing" still wrote what was kept beside the log: a workout set aside
+  there came back after the real one was finished and Finish put its one set over the saved session (RC51-1); an
+  Undo there took a real step out of Undo's store (RC51-5); Settings said the log was saved and to sign in (RC51-6),
+  and its backup was the old copy. A slow open that then worked left its waiting line above every screen, the page's
+  drawing adding after it (RC51-2). And a tab whose database connection was lost while another tab tidied the
+  write-ahead copy (WebKit's "Connection to Indexed Database server lost") saved nothing more while its menu said
+  saved, and signed in it noted the account agreed with a change the phone never held, so the next start sent the
+  older copy over it (RC51-3, since 2.85's first build). One rule now: a tab that cannot reach its log runs no
+  further. At the start (`inDbHere`) the page shows one line over everything, "Your log did not open: close and reopen
+  the app" (`LOST_LINE`, page.ts `lostShow`), and starts nothing else; a tab whose read of the other tab's documents
+  fails (`logFromDb`) is marked the same (storage.ts `logLost`), its saves and the sync's sends and reads stopped
+  (`syncMayStart`), and the same line covers its page. The waiting line is taken away once the log is read, before
+  the first draw. The scripts are tests/repro's (away_park, slow_text, tab_dbgone, tab_dbgone_acct, away_undo,
+  away_words), each failing on 9f6e948, in tests/integrity.js.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

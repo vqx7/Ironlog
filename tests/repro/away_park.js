@@ -15,7 +15,7 @@ const FILE = FILE0;
 const MORE = process.argv[3] || 'finish2';
 const tickedOf = pg => pg.evaluate(() => { const d = window.__ironlog.state.draft; return d ? { id: d.id, editing: d.editingId || null, ticked: d.ex[0].sets.map((x, i) => (x.done ? i + 1 : 0)).filter(Boolean) } : null; });
 const lsKeys = pg => pg.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = (localStorage.getItem(k) || '').length; } return o; });
-const undoKeys = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open(window.__ironlog.KEY.replace(/\.v1$/, '') + '-undo'); r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.map(String).sort()); }; } catch (e) { res('none: ' + e.message); } }; r.onerror = () => res('err'); }));
+const undoKeys = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open('ironlog-undo'); r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.map(String).sort()); }; } catch (e) { res('none: ' + e.message); } }; r.onerror = () => res('err'); }));
 const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s => !/^m\d$/.test(s.id)).map(s => ({ id: s.id, sets: s.ex.reduce((a, b) => a + b.sets.filter(x => x.done !== false).length, 0) })));
 (async () => {
   const P = await H.open(FILES.before, { clock: '2026-12-08T10:00:00', check: false, setup: async ctx => { await dbFault(ctx); } });
@@ -58,8 +58,14 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
   await page.evaluate(() => localStorage.setItem('rc50.logdb', 'fail'));
   await page.close();
   page = (await H.tab(P, FILE)).page;
-  await page.waitForFunction(() => !!window.__ironlog, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => !!window.__ironlog || !!document.getElementById('lost'), null, { timeout: 20000 }).catch(() => {});
   await wait(900);
+  // A build that stops where its log cannot be reached shows one line over the page and starts no app: nothing to tap.
+  if (!(await page.evaluate(() => !!window.__ironlog))) {
+    const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    note('the visit whose log did not open shows only:', JSON.stringify(lost));
+    ok(/did not open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
+  } else {
   await closeSheets(page);
   note('the visit whose log did not open:', JSON.stringify({ menu: await menuOf(page), workout: await tickedOf(page) }));
   // History > m1 > Edit: the open workout is set aside; then Cancel Edit.
@@ -72,6 +78,7 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
   await wait(600);
   await closeSheets(page);
   note('Cancel Edit:', JSON.stringify({ open: await tickedOf(page) }));
+  }
   const ls1 = await lsKeys(page), u1 = await undoKeys(page);
   const changed = Object.keys({ ...ls0, ...ls1 }).filter(k => ls0[k] !== ls1[k] && k !== 'rc50.logdb');
   note('localStorage keys the visit wrote or removed:', JSON.stringify(changed));

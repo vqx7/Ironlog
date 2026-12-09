@@ -120,21 +120,21 @@ const sess = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Sessio
     await done(browser);
     return;
   }
-  ok(seen.started && seen.drawn, 'the app starts and draws');
-  // Said as a message as the start ends, and on the menu's save state for as long as the visit lasts.
-  ok(seen.sessions === 4 || /could not be (opened|read)|not opened|did not open/i.test(seen.said + ' ' + seen.menu), 'and shows the four sessions, or says that it cannot read its log', { sessions: seen.sessions, firstRun: seen.firstRun, said: seen.said, menu: seen.menu });
-  if (seen.started && seen.sessions !== 4) ok(!seen.firstRun, 'and where it cannot, it does not open on the first-run Set up screen as if the phone were new', { firstRun: seen.firstRun, sessions: seen.sessions });
-  if (LATE && seen.started) {
-    // What the lifter sees, and the visit after, with the database opening again.
-    note('the screen in that visit:', JSON.stringify(await N.evaluate(() => document.getElementById('view').innerText.replace(/\s+/g, ' ').trim().slice(0, 160))));
-    await N.evaluate(() => localStorage.removeItem('rev49.logdb'));
-    await N.close();
-    const T2 = await H.tab(P, FILE);
-    await wait(900);
-    const back = await T2.page.evaluate(() => ({ sessions: window.__ironlog.state.sessions.length, firstRun: !window.__ironlog.state.settings.onboarded }));
-    note('the visit after, the database opening again:', JSON.stringify(back));
-    ok(back.sessions === 4 && !back.firstRun, 'the visit after: the four sessions are back', back);
-  }
+  /* A log in a database that would not open is not read on that visit: the page says so in one line over everything
+     and takes no taps (page.ts lostShow), or, on a build that showed an older copy, said so on its menu. Either way it
+     is no new phone, and the next visit, the database opening again, has the log. */
+  const lost = await N.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  note('the line over the page:', JSON.stringify(lost));
+  ok(seen.drawn || !!lost, 'the page shows something');
+  ok(seen.sessions === 4 || /could not be (opened|read)|not opened|did not open/i.test(lost + ' ' + seen.said + ' ' + seen.menu), 'and shows the four sessions, or says that it cannot read its log', { sessions: seen.sessions, lost, said: seen.said, menu: seen.menu });
+  ok(!seen.firstRun, 'and it does not open on the first-run Set up screen as if the phone were new', { firstRun: seen.firstRun, sessions: seen.sessions });
+  await N.evaluate(() => localStorage.removeItem('rev49.logdb'));
+  await N.close();
+  const T2 = await H.tab(P, FILE);
+  await wait(900);
+  const back = await T2.page.evaluate(() => ({ sessions: window.__ironlog.state.sessions.length, firstRun: window.__ironlog.obActive() }));
+  note('the visit after, the database opening again:', JSON.stringify(back));
+  ok(back.sessions === 4 && !back.firstRun, 'the visit after: the four sessions are back', back);
   await done(browser);
 })().catch(e => {
   console.log('FAIL script error', e);
