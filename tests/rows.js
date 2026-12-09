@@ -918,13 +918,14 @@ const EDGE = {
     return [...said(r), ...(order(r.phones[0]) === order(r.phones[1]) ? [] : [`the tabs hold Recently deleted as ${order(r.phones[0])} and ${order(r.phones[1])}`])];
   },
   /* The log moved into the phone's database, a session logged and saved to the account since; at the next start the
-     database will not open (iOS losing its connection to it, a full disk). That visit reads the log's older copy in
-     localStorage with the notes that pair with it, as an older build would: it takes in what is newer from the
-     account and sends nothing of the log it lacks as deleted. A session added and one deleted in that visit are in the
-     log at the start after, the database open again, with every session before; the same with no account, and with
-     the documents deciding and with the rows (NEW-301: the notes of the log in the database read beside the older
-     copy took the session out of the account, and with the rows deciding out of the phone's log for good). */
-  async 'a start with the log\'s database refused reads its older copy and loses nothing'(dir, R) {
+     database will not open (iOS losing its connection to it, a full disk). That visit shows the log's older copy in
+     localStorage and says the log did not open: it writes nothing on the phone and never turns the sync on, so nothing
+     it holds stands for the log in the database, here or in the account. A session added and one deleted there are not
+     kept (the visit said so); the start after, the database open again, holds every session the database held and the
+     account every one it held, with no account, the documents deciding and the rows (NEW-301: the notes of the log in
+     the database read beside the older copy took the session out of the account, and with the rows deciding out of
+     the phone's log for good; RC50: a visit that saved took its older copy's records over the log's). */
+  async 'a start with the log\'s database refused writes nothing and loses nothing'(dir, R) {
     const out = [];
     for (const mode of ['no account', 'documents', 'rows']) {
       const C = mode === 'no account' ? null : accountOf(mode === 'rows' ? { rows: { R, name: acct() } } : {});
@@ -937,22 +938,27 @@ const EDGE = {
       if (!A.inDb()) out.push(`${mode}: the log is not in the database`);
       A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); });
       await sync(A);
+      const held = [...A.ls.entries()].filter(([k]) => !/\.log$/.test(k)).sort().map(([k, v]) => k + '=' + v).join('\n');
+      const sent = C ? C.writes.length + C.calls.filter(c => c.name === 'push').length : 0;
       const B = await phoneOf(dir, { name: 'A', clock, seed: 2, storage: A.ls, dbFails: true }).start();
+      if (!B.E.device.away) out.push(`${mode}: the visit with the database refused is not marked as one whose log did not open`);
       if (C) B.signIn(C);
       await sync(B);
-      if (C && !B.state().sessions.some(x => x.id === 's9')) out.push(`${mode}: the visit with the database refused does not show s9, saved to the account`);
       B.edit(S => { S.sessions.push(mkSession('s10', '2026-12-02')); });
       await sync(B);
-      B.E.act(() => { const S = B.state(); B.E.toTrash('session', S.sessions.find(x => x.id === 's1')); S.sessions = S.sessions.filter(x => x.id !== 's1'); }, { undo: true });
+      B.E.act(() => { const S = B.state(); const x = S.sessions.find(y => y.id === 's1'); if (x) { B.E.toTrash('session', x); S.sessions = S.sessions.filter(y => y.id !== 's1'); } }, { undo: true });
       await sync(B);
+      const now = [...A.ls.entries()].filter(([k]) => !/\.log$/.test(k)).sort().map(([k, v]) => k + '=' + v).join('\n');
+      if (now !== held) out.push(`${mode}: the visit with the database refused wrote on the phone`);
+      if (C && C.writes.length + C.calls.filter(c => c.name === 'push').length !== sent) out.push(`${mode}: the visit with the database refused wrote to the account`);
       const A2 = await phoneOf(dir, { name: 'A', clock, seed: 3, storage: A.ls }).start();
       if (C) A2.signIn(C);
       await sync(A2);
       const ids = A2.state().sessions.map(x => x.id).sort().join(), bin = A2.state().trash.map(x => x.id).join();
-      if (ids !== 's10,s2,s9' || bin !== 's1') out.push(`${mode}: the next start holds ${ids} and ${bin || 'nothing'} in Recently deleted, not s10, s2 and s9, and s1`);
+      if (ids !== 's1,s2,s9' || bin) out.push(`${mode}: the next start holds ${ids} and ${bin || 'nothing'} in Recently deleted, not s1, s2 and s9, and nothing`);
       if (C) {
         const has = mode === 'rows' ? new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id)) : new Set(Object.values(C.all('u')).flatMap(d => (d.sessions || []).map(x => x.id)));
-        for (const id of ['s2', 's9', 's10']) if (!has.has(id)) out.push(`${mode}: the account lost ${id}`);
+        for (const id of ['s1', 's2', 's9']) if (!has.has(id)) out.push(`${mode}: the account lost ${id}`);
       }
     }
     return out;
@@ -2041,7 +2047,7 @@ function whereIn(St, id) {
       ['a copy in Recently deleted read as live at a crossing', `  const mineLive = x.mine === 'log',\n    theirsLive = x.theirs === 'log';`, `  const mineLive = x.mine !== 'good',\n    theirsLive = x.theirs !== 'good';`, ['an edit made elsewhere beats a delete made before a phone crossed']],
       ['a copy the documents hold read at a crossing as this phone\'s change', `      mineAsAgreed: sameSide(c, b) || asDocs(c, docs.copies.get(k), docs.unread),`, `      mineAsAgreed: sameSide(c, b),`, ['a copy taken in from the documents as a phone comes back after the switch is no change of its own']],
       ['a join on the documents read against a copy the finishing phone may not have held', `    const base = agreedSession && !agreedThere ? heldBoth(agreedSession, have) : agreedSession;`, `    const base = agreedSession;`, ['a set the finishing phone had not seen stays when the documents join the other phone\'s copy']],
-      ['the small key forgotten only through what the rows\' sync registered', `  prefDel(rowsKey());\n  prefDel(nowKey());\n`, `  prefDel(rowsKey());\n`, ['a phone opened with its save unreadable leaves the other phone\'s workout open']],
+      ['the small key forgotten only through what the rows\' sync registered', `  prefDel(ROWS_KEY);\n  prefDel(NOW_KEY);\n`, `  prefDel(ROWS_KEY);\n`, ['a phone opened with its save unreadable leaves the other phone\'s workout open']],
       ['a workout kept apart crossing back read as an edit of the other phone\'s', `agreed: W.held ? null : W.draft ? W.draft.copy : null };`, `agreed: W.draft ? W.draft.copy : null };`, ['two different workouts at Switch back keep every set']],
       ['Switch back\'s documents read by the look as changes made before the switch', `    if (b['back'] === true) {\n      out.unread = true;\n      continue;\n    }\n`, ``, ['a Switch back stopped half way brings back nothing deleted since']],
       ['a copy kept or joined timed as now', `  const at = over + 1;\n`, `  const at = Math.max(laterThanSeen(Date.now()), over + 1);\n`, ['a copy kept over a later one never beats an edit made after it elsewhere']],
@@ -2053,7 +2059,7 @@ function whereIn(St, id) {
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
       ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside another phone stop writing once every copy agrees']],
-      ['a start with the log\'s database refused reading the notes of the log in it', `    device.away = localStorage.getItem(WAL_KEY) != null;`, `    device.away = false;`, ['a start with the log\'s database refused reads its older copy and loses nothing']],
+      ['a start with the log\'s database refused read as any other start', `    device.away = inDbHere();`, `    device.away = false;`, ['a start with the log\'s database refused writes nothing and loses nothing']],
       ['the log moved in again after its database was gone, with the notes of the log it held', `        notesBack();\n`, ``, ['a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds']],
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
       ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
@@ -2654,10 +2660,10 @@ function whereIn(St, id) {
       ['a count written during a pass is written over by the pass', `    if (own) written = text;
     return;
   }
-  if (prefSet(rowsKey(), text) && own) written = text;`, `    written = text;
+  if (prefSet(ROWS_KEY, text) && own) written = text;`, `    written = text;
     return;
   }
-  if (prefSet(rowsKey(), text)) written = text;`, ['a record a sync removed while a pass was under way is still counted']],
+  if (prefSet(ROWS_KEY, text)) written = text;`, ['a record a sync removed while a pass was under way is still counted']],
       ['the layout is forgotten when the app is closed', `  const mine = !!L && L['acct'] === cloud.uid;`, `  const mine = false && !!L;`, ['an account that asks for a newer build: the phone stops syncing and says to update']],
       ['a level that is not a number is read as the first', `typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : Infinity`, `typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : 1`, ['an account that asks for a newer build: the phone stops syncing and says to update']],
       ['a record gone from the log is not marked in its row', `    if (!h) return null;
@@ -2683,7 +2689,7 @@ function whereIn(St, id) {
     }`, `    }`, ['a phone still mirroring never writes the workout over the account\'s once the rows decide']],
       ['the first layout written at level 1', `level: LEVEL, gen: 1`, `level: 1, gen: 1`, ['the first layout says the level of the build that writes it']],
       ['the rows\' notes are kept at "Sign out"', `  // Notes storage would not forget name the log they were for, and are not read for another.
-  prefDel(rowsKey());`, ``, ['"Sign out" then signed in again changes nothing in the account']]
+  prefDel(ROWS_KEY);`, ``, ['"Sign out" then signed in again changes nothing in the account']]
     ];
     for (const [name, from, to, which] of BROKEN) {
       const dir = brokenCopy(name, from, to);

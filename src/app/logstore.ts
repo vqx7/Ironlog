@@ -32,6 +32,8 @@ import type { State } from './store';
 export const LOG_DB = ENV === 'preview' ? `${STORAGE_ID}-preview-log` : `${STORAGE_ID}-log`;
 /** The write-ahead copy of the documents written recently (above), in localStorage. */
 export const WAL_KEY = KEY + '.wal';
+/** The mark that this phone's log is in its database (set once it is read from there), so a start whose database will not open knows its log is there and not in localStorage. */
+const IN_DB_KEY = KEY + '.inDb';
 /* The write-ahead copy is rewritten whole at every save, so it is kept to recent documents: past this many characters,
    the entries the database has taken are dropped. A workout's saves rewrite the workout's document and a session's;
    a few dozen documents fit. */
@@ -102,8 +104,24 @@ let walNow: Wal = { n: 0, b: '', from: 0, d: {} };
 const inDb = new Map<string, Mark>();
 /** Whether the database holds write `m` of document `id`, or a later one. */
 const held = (id: string, m: Mark): boolean => !after(m, inDb.get(id));
+/** A write of this tab's the database has not yet been seen to hold, and the document's stored text before this tab's first such write (undefined when it had none): what the document is joined against should the write be lost (lose). */
+interface Own extends Mark {
+  was: string | undefined;
+}
 /** This tab's writes of each document the database has not yet been seen to hold: one another tab's write took out of the write-ahead copy is written again (logElsewhere). */
-const mine = new Map<string, Mark>();
+const mine = new Map<string, Own>();
+/* A write of this tab's that is lost (the database refused it, and another tab's write took it out of the write-ahead
+   copy) leaves the document as stored before it. What this tab counts as stored of that document goes back to its text
+   before the write, the save the other tabs shared, so the joining reads this tab's change as its own against it, the
+   other tabs' changes as theirs, and the next save writes it again. With no copy of what was before, a change of a
+   record both hold would read as a clash, which keeps the other tab's copy where its times are unknown, losing the
+   change. Taken as lost when it is not, the same base reads the later copy's changes as the other tab's: nothing lost. */
+/** Counts write `m` of document `id` as lost (above). */
+function lose(id: string, m: Own): void {
+  if (m.was == null) kept.docs.delete(id);
+  else kept.docs.set(id, m.was);
+  mine.delete(id);
+}
 let writing = false,
   again = false;
 let retryT: ReturnType<typeof setTimeout> | null = null;
@@ -217,26 +235,30 @@ interface Opened {
   older: { base: string; text: string } | null;
 }
 
-/* An open the browser never answers (WebKit has left one pending on a page's first load, bug 226547) would hold the
-   start, which draws once the log is read, for good: past this long the database is read as not opened this visit,
-   and a connection that comes after is closed. An open takes milliseconds when it works. */
+/* The start draws once the log is read. An open the browser has not answered past this long (WebKit has left one
+   pending on a page's first load, bug 226547; a phone under load can be slow) is said on the page, and the start goes
+   on waiting: read as not opened, a slow open that then worked would leave a visit apart from the log, and reading it
+   so cost what was not yet sent (the recheck of the review's fixes, its first finding). An open takes milliseconds. */
 const OPEN_WAIT_MS = 4000;
-/** Opens the database: null where the browser refuses one or does not answer in time (above). */
+/** What the page shows while the open has not answered past OPEN_WAIT_MS (main.ts). */
+let slowSaid: () => void = () => {};
+/** Sets what the page shows while the log's database is slow to open (above). */
+export function onSlowOpen(f: () => void): void {
+  slowSaid = f;
+}
+/** Opens the database: null where the browser refuses one (above). */
 function openDb(): Promise<IDBDatabase | null> {
   return new Promise(res => {
     let done = false;
     const end = (db: IDBDatabase | null): void => {
-      if (done) {
-        if (db) db.close();
-        return;
-      }
+      if (done) return;
       done = true;
       clearTimeout(t);
       res(db);
     };
     const t = setTimeout(() => {
       log('storage', new Error('the database did not answer'));
-      end(null);
+      slowSaid();
     }, OPEN_WAIT_MS);
     try {
       const r = indexedDB.open(LOG_DB, 1);
@@ -349,14 +371,18 @@ function readable(text: string): boolean {
     return false;
   }
 }
-/* The database not opened or not read: where the log is in it (a save was written there since it moved in, as the
-   write-ahead copy shows; until then the old text is the log as the database holds it), the visit reads the log's old
-   text with the notes that pair with it (storage.ts notesKeys); where it never moved in, the log in localStorage is the
-   log, as on a phone with no database. */
+/* Whether this phone's log is in its database, read from localStorage alone: the mark set once it is read from there,
+   or a write-ahead copy (written by every save to it). */
+const inDbHere = (): boolean => localStorage.getItem(IN_DB_KEY) != null || localStorage.getItem(WAL_KEY) != null;
+/* The database refused or not read where the log is in it: what localStorage holds is an older copy, which this visit
+   shows and nothing more. It writes nothing and the account is not synced (storage.ts storageStart, sync.ts cloudInit):
+   a visit that saved what it showed, or synced it, has a later start join it with the log in the database, and the
+   join took the older copy over changes not yet sent (the recheck's first finding). The menu says so; the next start
+   reads the log. Where the log never moved in, the log in localStorage is the log, as on a phone with no database. */
 /** Notes, where the database could not be used, whether the log is in it (above): null, the log read from localStorage. */
 function notOpened(): null {
   try {
-    device.away = localStorage.getItem(WAL_KEY) != null;
+    device.away = inDbHere();
   } catch (e) {
     // localStorage refused too: nothing is read or written this visit (storage.ts load says Not saving).
     log('storage', e);
@@ -382,8 +408,8 @@ export async function openLog(): Promise<Opened | null> {
         db.close();
         return null;
       }
-      // A write-ahead copy with no log moved in: the log was in a database that is gone (storage.ts notesBack).
-      if (localStorage.getItem(WAL_KEY) != null) {
+      // The log in a database (the mark, or a write-ahead copy) with no log moved in: that database is gone (storage.ts notesBack).
+      if (inDbHere()) {
         log('storage', new Error("the log's database was gone: moved in again from its older copy"));
         notesBack();
       }
@@ -397,6 +423,12 @@ export async function openLog(): Promise<Opened | null> {
       at = meta.get('movedAt');
     kept.moved = typeof movedV === 'string' ? movedV : '';
     kept.db = db;
+    try {
+      if (localStorage.getItem(IN_DB_KEY) == null) localStorage.setItem(IN_DB_KEY, '1');
+    } catch (e) {
+      // localStorage refused: the write-ahead copy written by the next save says the same.
+      log('storage', e);
+    }
     /* The old save is kept for a tab or phone on an older build while one can still be open: as long as Undo keeps a
        step. After that it is a second copy of the log no build here reads, even after the log is erased, so it goes;
        one an older build changed since is joined in first (below), and goes at a later start. */
@@ -502,9 +534,10 @@ export function writeLog(st: State): boolean {
   }
   for (const id of ids) {
     const t = changed[id];
+    const prior = mine.get(id);
+    mine.set(id, { n, b: TAB, was: prior ? prior.was : kept.docs.get(id) });
     if (t == null) kept.docs.delete(id);
     else kept.docs.set(id, t);
-    mine.set(id, { n, b: TAB });
   }
   kept.n = n;
   kept.b = TAB;
@@ -714,7 +747,15 @@ export function logElsewhere(): OtherSave | 'behind' | null {
     return null;
   }
   lostWrites(w);
-  if (kept.n < w.from) return 'behind';
+  /* Behind: the copy dropped writes this tab has not read (its `from` past this tab's newest, or moved up to it since
+     this tab last read the copy, by another tab's write at the same number), or one of this tab's own the database
+     alone can say was taken (lostWrites). */
+  if (
+    kept.n < w.from ||
+    (kept.n === w.from && w.from > walNow.from) ||
+    [...mine].some(([id, m]) => !w.d[id] && m.n <= w.from)
+  )
+    return 'behind';
   const docs = overlaid(kept.docs, w);
   const wn = w,
     wt = text;
@@ -731,22 +772,17 @@ export function logElsewhere(): OtherSave | 'behind' | null {
 }
 /* Two tabs that wrote at the same moment, each before hearing the other, each wrote the write-ahead copy over the
    other's: the later one holds its own documents, not the other's. A document of this tab's write the copy no longer
-   holds, and the database was not seen to take, is then not stored: it is taken out of what this tab counts as stored,
-   so the joining reads it as this tab's own and its next save writes it again. One the copy dropped because another
-   tab saw the database take it is stored: the copy then says so, its `from` at or past that write (tidyWal), and the
-   database holds it for this tab too. */
-/** Takes out of what this tab counts as stored each document of its own writes the write-ahead copy `w` lost (above). */
+   holds, and the database was not seen to take, is then not stored: it is counted as lost (lose), so the joining reads
+   it as this tab's own and its next save writes it again. One the copy dropped at or below its
+   `from` may also be one another tab saw the database take (tidyWal): the copy cannot tell which, so it is left as it
+   is and the tab reads the database (logElsewhere's 'behind', logFromDb), which says. */
+/** Counts as lost each document of this tab's writes the write-ahead copy `w` lost (above). */
 function lostWrites(w: Wal): void {
   for (const [id, m] of mine) {
     const e = w.d[id];
-    if (!e && m.n <= w.from) {
-      if (!held(id, m)) inDb.set(id, m);
-      mine.delete(id);
-      continue;
-    }
+    if (!e && m.n <= w.from) continue;
     if (held(id, m) || (e && (e.n > m.n || (e.n === m.n && e.b === m.b)))) continue;
-    kept.docs.delete(id);
-    mine.delete(id);
+    lose(id, m);
   }
 }
 /** Documents `docs` with the write-ahead copy's writes this tab has not had on top: every write after its newest, and one made at the same number by another tab. */
@@ -780,6 +816,11 @@ export async function logFromDb(): Promise<OtherSave | null> {
       if (e.t == null) out.delete(id);
       else out.set(id, e.t);
     }
+    /* A write of this tab's that neither the database nor the copy holds as it was written is counted as lost (lose):
+       one a later write of its document holds too is joined against the same base without loss, so the later write is
+       no proof the database took this one (a write at the same number by another tab may have taken its place). */
+    const has = (x: Mark | undefined, m: Mark): boolean => !!x && x.n === m.n && x.b === m.b;
+    for (const [id, m] of mine) if (!has(docs.get(id), m) && !has(w.d[id], m)) lose(id, m);
     return {
       raw: logOf(out),
       take: () => {
