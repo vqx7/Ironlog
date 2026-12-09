@@ -576,7 +576,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const path = require('path');
       const { phoneOf, accountOf, sourceAt } = require('./sim');
       const { rowsDb } = require('./rowsdb');
-      const OLD = sourceAt('c8afa07');
+      const OLD = sourceAt('c8afa07679a1318d4e4539d35502d6d33be2de46');
       const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-week11' } }); const clock = { t: Date.UTC(2026, 11, 8, 10) };
       const mk = (id, date) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] });
       const B = phoneOf(OLD, { name: 'B', clock, seed: 41 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
