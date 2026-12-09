@@ -357,6 +357,35 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker row NEW-215 in part)
+
+- **A change to the workout alone (NEW-215):** on 2.85 a set ticked made every document of the log into text to find
+  the one that changed (16 ms on three years of training, 71 ms with the CPU slowed four times). `act` knows a change to
+  the workout alone (`inProgress`, with no whole-log change inside it and no session named to stay on its machine) and
+  names its one document; its save makes that one into text (`docsIn`), 0.5 ms and 2.1 ms. The saves waiting while the
+  lifter types are written together, touching what each touched (`touching`, sync.ts). The suites run with every change
+  so named checked against the whole log as it was just before it (`IRONLOG_CHECK`, set by tests/h.js; `checkFrom` and
+  `checkTouched`, logstore.ts): a document it did not name that changed is said as a page error, which fails the suite. A
+  phone never pays for the check. A log none of whose documents is written yet (a new install's, saved only once it
+  changes) is written whole whatever its change named.
+- **Undo's steps (NEW-215):** a step kept two copies of the log, the log before the change and right after it, made into
+  text at the change and at its save and written to Undo's database (on three years of training a delete wrote 2.7 times
+  the log). A step keeps the documents its change changed now, before and after it (`DocsStep`): those before are made
+  from the log as the change begins (the workout's alone for a change to the workout alone; for one that changed the
+  whole log inside it, the log as it stood before that inner change), and as it ends those it left are compared with
+  them (`stepDocs`) and handed to its save, so they are made into text once. Made from the log in memory, not read from
+  what is stored: a log not yet saved (a new install's) or changed without a save (a suite seeding one) is taken back
+  to exactly what it was. A first design took the documents as stored and wrote a save waiting first; the suites showed
+  a step then took back changes made before it that were not saved yet. Undo merges the step's documents three ways as
+  before, every other document left as it is now, which is what the merge gave them; where Recently deleted's records
+  are, it reads from the step's documents and, for the rest, from the log now, a record held by one of the step's
+  documents read there alone. A merge that keeps one phone's copy over another's still gives the step that changed it the
+  copy it replaced (`keepLookDocs`), and a step that took a workout away still waits for the one open now. Steps of
+  either form are read back after a reload. A build before 2.86 reads only steps of the whole form: put back over this
+  one, it offers none of this build's steps and deletes them at its next write, the log untouched.
+- **The suites:** tests/storage-sync.js S-36 times both on three years of training by what the page makes into text and
+  what it writes to Undo's database (both fail on 2.85); the stored-step count of S-7 and tests/r57.js read either form.
+
 ### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299)
 
 - **Where the log is kept (NEW-215; V, 2026-12-08 16:49 to 16:57: "So this can never be a real scalable app?", "Fix

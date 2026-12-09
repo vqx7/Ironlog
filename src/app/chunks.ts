@@ -56,6 +56,8 @@ type Doc = {
   [field: string]: unknown;
 };
 
+/** The workout in progress's document: what a change to the workout alone touches (logstore.ts writes it alone). */
+export const draftDoc = (st: Save): Doc => ({ draft: st.draft || null });
 /** Every document of a save, by id, with the dated records in each kept in
     the one session order (bySess). A session or body document exists only
     when it has something in it. */
@@ -78,7 +80,7 @@ export function chunksOf(st: Save): Record<string, Doc> {
       // Lists of records a newer build added, each only when it holds one, so a core of a log with none is as before.
       ...Object.fromEntries(CORE_LATER.flatMap(k => ((st[k] || []).length ? [[k, st[k]]] : [])))
     },
-    draft: { draft: st.draft || null }
+    draft: draftDoc(st)
   };
   for (const k of ['bodyweights', 'measurements'] as const)
     for (const x of st[k] || []) {

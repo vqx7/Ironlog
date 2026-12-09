@@ -166,7 +166,8 @@ async function phone(o = {}) {
     if (o.cloud) await o.cloud.setup(o.uid === undefined ? 'u1' : o.uid, o.who)(ctx, page);
     if (o.setup) await o.setup(ctx, page);
   };
-  const P = await open(FILE, { browser: o.browser, clock: o.clock || CLOCK, w: o.w, tz: o.tz, locale: o.locale, dark: o.dark, setup });
+  // o.check false: the app's own check of the saves made for the workout alone off (tests/h.js), to count a save as a phone makes it.
+  const P = await open(FILE, { browser: o.browser, clock: o.clock || CLOCK, w: o.w, tz: o.tz, locale: o.locale, dark: o.dark, check: o.check, setup });
   P.ev = (f, a) => P.page.evaluate(f, a);
   await P.ev(([seed, arg, fresh]) => {
     const L = window.__ironlog; const S = L.state;
@@ -1116,7 +1117,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         await new Promise(r => setTimeout(r, 0));
         const db = await new Promise(r => { const q = indexedDB.open('ironlog-undo'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); });
         const all = db && db.objectStoreNames.contains('kv') ? await new Promise(r => { const q = db.transaction('kv').objectStore('kv').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); }) : [];
-        const steps = all.flatMap(v => (Array.isArray(v) ? v : [v])).filter(v => v && typeof v.pre === 'string');
+        // A step as stored: the documents its change changed (`d`), or, as builds before 2.86 kept it, the whole log before.
+        const steps = all.flatMap(v => (Array.isArray(v) ? v : [v])).filter(v => v && (typeof v.pre === 'string' || (v.d && typeof v.d === 'object')));
         return { mem: L.undoStack.length, stored: steps.length };
       });
       ok(got.mem === 1 && got.stored === 1, 'S-7: a change\'s Undo step is stored as its tap ends (NEW-139)', got);
@@ -3191,6 +3193,31 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const a = await A.ev(() => window.__ironlog.state.sessions.filter(x => /^g|^t2$/.test(x.id)).length);
       ok(walLen < 300000 && b === 1100 && a === 1101, 'S-36: a write too large for the write-ahead copy goes to the database alone, and the other tab takes it in whole', { walLen, B: b, A: a });
       await A.close();
+    }
+
+    /* On a long log a tap costs what the workout costs (2.86): a set ticked makes the workout's document alone into
+       text, not the log, and the Undo step a delete keeps holds the documents the delete changed, not two copies of the
+       log. Three years of training, 600 sessions of six lifts. Counted as the page makes text (JSON.stringify) and as
+       it writes Undo's database. */
+    {
+      const P = await phone({ browser, check: false, seed: function (S) { const lifts = ['bench', 'backSquat', 'bbRow', 'ohp', 'dbCurl', 'rdl']; for (let i = 0; i < 600; i++) { const date = new Date(Date.UTC(2023, 11, 1) + i * 1.75 * 864e5).toISOString().slice(0, 10); S.sessions.push({ id: 'y' + i, date, dayIdx: 0, dayName: 'Day 1', notes: '', free: true, routineId: '', ex: lifts.map(exId => ({ exId, sets: [1, 2, 3, 4].map(() => ({ w: 60, r: 8, rir: 2, done: true })) })) }); } } });
+      await start(P); await tick(P, 0, 0); await tick(P, 0, 1);
+      const f = k => `#view input[data-f="${k}"][data-b="0"][data-s="2"]`;
+      await P.page.fill(f('w'), '100'); await P.page.fill(f('r'), '8'); await wait(900);
+      const logLen = await P.ev(() => __stored().length);
+      const made = await P.ev(sel => { let n = 0; const J = JSON.stringify; JSON.stringify = function (...a) { const t = J.apply(this, a); n += typeof t === 'string' ? t.length : 0; return t; }; try { document.querySelector(sel).click(); } finally { JSON.stringify = J; } return n; }, tickBtn(0, 2));
+      const ticked = await P.ev(() => window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length);
+      ok(logLen > 1000000 && ticked === 3 && made < logLen / 4, 'S-36: on three years of training, a set ticked makes the workout into text, not the log (under a quarter of it, the write-ahead copy included)', { logLen, made, ticked });
+      await P.ev(() => { window.__undoPut = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (/-undo$/.test(this.transaction.db.name)) window.__undoPut.push(JSON.stringify(v).length); return put.call(this, v, k); }; });
+      await P.tabTo('history');
+      await P.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 'y300' } }); }); await wait(80); await confirmOk(P); await wait(600);
+      const put = await P.ev(() => window.__undoPut.reduce((a, b) => a + b, 0));
+      const gone = await P.ev(() => !window.__ironlog.state.sessions.some(x => x.id === 'y300'));
+      await settingsOpen(P, 'dataSec');
+      await P.page.click('#dataSec [data-act="undo"]'); await wait(300);
+      const back = await P.ev(() => window.__ironlog.state.sessions.some(x => x.id === 'y300') && window.__ironlog.state.draft && window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length === 3);
+      ok(gone && put > 0 && put < logLen / 4 && back, 'S-36: on three years of training, a delete keeps an Undo step of the documents it changed (under a quarter of the log, where whole copies were two logs), and Undo puts the session back with the workout as it was', { put, logLen, ratio: +(put / logLen).toFixed(3), gone, back });
+      await P.close();
     }
     await browser.close();
   }
