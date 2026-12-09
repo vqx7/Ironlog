@@ -11,7 +11,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MEAS, MK, ML, MUSCLES, injLabel, isCompound, loadMode, noE1, BWF } from './library';
-import { DAYS, trainDaysOf, weekFactor } from './routines';
+import { daysFrom, trainDaysOf, weekFactor } from './routines';
 import {
   GROW_PCT,
   TREND_MIN,
@@ -116,6 +116,7 @@ import {
   verdict,
   weekNeed,
   weekSessions,
+  weekFrom,
   weekStart,
   weekStats,
   weekStreak
@@ -942,7 +943,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
     : nothing;
   // Only once a check-in has been answered: for anyone who skips it, the fold only said it needs 6.
   const ready = readiness().n ? dashSub('ready', 'Readiness and performance', readinessBody()) : nothing;
-  const heat = html`<div class="card">${rangeChips('heat', hN, HEAT_WEEKS)}<div class="heat-h">${DAYS.map(d => html`<span>${d[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready}`;
+  const heat = html`<div class="card">${rangeChips('heat', hN, HEAT_WEEKS)}<div class="heat-h">${daysFrom(weekFrom()).map(d => html`<span>${d[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready}`;
   const sk = weekStreak();
   const adhLine = html`<p class="small muted u-m0-0-8" id="adhLine">${
     freeMode()
