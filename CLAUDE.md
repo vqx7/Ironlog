@@ -172,9 +172,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
   preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
   A tab that cannot reach its log, its database not opening at the start (`inDbHere`) or not read since (`logLost`),
-  runs no further: one line over its page, "Your log did not open: close and reopen the app" (`LOST_LINE`, page.ts
-  `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log (NEW-301, RC50, RC51); a
-  change made as that read fails is not kept, and the line says so at once (NEW-303). An open slow to answer is waited
+  runs no further: one line over its page, the rest of it inert, "Your log did not open: close and reopen the app"
+  (`LOST_LINE`, page.ts `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log
+  (NEW-301, RC50, RC51); a change made as that read fails is not kept, and the line says so at once (NEW-303). A rows
+  pass decides and sends only on the log as stored: while another tab's documents are still being read, or where its
+  tab cannot reach its log, it stops (`otherTab`, rowsync.ts; RC52-1). An open slow to answer is waited
   for, the page saying so after 4 s and taking the line away once the log is read. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
   (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
   write that neither the database nor the copy holds is joined against its document as it stood before it, and written
