@@ -68,7 +68,7 @@ import {
   dropAside,
   undoForget
 } from './storage';
-import { onBehind, savedBase, storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { onBehind, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
 import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
 import type { OtherSave } from './logstore';
 import {
@@ -2428,11 +2428,12 @@ export function syncStart(): void {
   // A large write of the log once it ends (logstore.ts bulkWrite): a save made meanwhile is made now, and the notes that
   // waited for it are written once it is in.
   onBulkDone((ok, again) => {
-    if (again) saveNow();
     if (ok) {
+      savedNow();
       saveMeta();
       rowsSoon();
     }
+    if (again) saveNow();
   });
   window.addEventListener('storage', onStorage);
   document.addEventListener('visibilitychange', onVisibility);

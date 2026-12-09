@@ -19,12 +19,18 @@ export function onSaved(f: () => void): void {
 }
 /** Writes the log to this device: its documents that changed (logstore.ts), or without a database its whole text, noted as the last saved, the base another tab's write is merged against; throws as setItem does. */
 export function writeLocal(): void {
-  if (kept.db) writeLog(state);
-  else {
+  if (kept.db) {
+    // A write to the database alone (logstore.ts bulkWrite) runs what follows a save once it is in (savedNow, below).
+    if (!writeLog(state)) return;
+  } else {
     const j = storedJson(state);
     localStorage.setItem(KEY, j);
     device.lastSaved = j;
   }
+  savedNow();
+}
+/** What follows each write of the log that is on the phone: the browser asked to keep it, then the hooks (run by sync.ts once a large write is in). */
+export function savedNow(): void {
   keepStorage();
   for (const f of savedHooks)
     try {
@@ -34,6 +40,7 @@ export function writeLocal(): void {
       log('storage', e);
     }
 }
+
 /* The sync's notes, the documents' and the rows', describe the log on this phone, so each is written only while the log
    is saved there: not while a write of it fails, nor while a large write is still on its way to the database
    (logstore.ts bulkWrite). */

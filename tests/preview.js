@@ -87,7 +87,8 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   // The live log read from the preview's page as the live app stores it (logstore.ts liveStored, read only).
   const liveNow = () => ev(async () => JSON.stringify(await window.__ironlog.liveStored()));
   ok(await liveNow() === liveSaved, 'the live log in this browser is untouched by the preview');
-  ok(await ev(() => /pv-1/.test(localStorage.getItem('ironlog-preview.v1') || '')), 'the preview saves under its own key');
+  // From 2.85 a log is kept in a database of its own build's name, its write-ahead copy under its own key (logstore.ts).
+  ok(await ev(async () => { const L = window.__ironlog; const own = L.logKept && L.logKept.db ? L.LOG_DB === 'ironlog-preview-log' && (await indexedDB.databases()).some(d => d.name === 'ironlog-preview-log') && /pv-1/.test(localStorage.getItem('ironlog-preview.v1.wal') || '') : /pv-1/.test(localStorage.getItem('ironlog-preview.v1') || ''); return own && /pv-1/.test(L.storedText() || ''); }), 'the preview saves under its own key');
   ok(await ev(async () => { if (!indexedDB.databases) return true; const d = (await indexedDB.databases()).map(x => x.name); return d.includes('ironlog-preview-undo'); }), 'the preview keeps its own undo history');
 
   // Same account, own table.

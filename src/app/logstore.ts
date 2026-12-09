@@ -112,10 +112,10 @@ let bulk: Map<string, string | undefined> | null = null;
 /** Whether a save came while a large write was on its way: made once it is in. */
 let bulkAgain = false;
 /** What runs once a large write ends (sync.ts): `again`, a save came meanwhile, to be made now; `ok`, the write is in and the sync's notes that waited can be written. */
-let afterBulk: ((ok: boolean, again: boolean) => void) | null = null;
+const afterBulk: ((ok: boolean, again: boolean) => void)[] = [];
 /** Sets what runs once a large write ends (above). */
 export function onBulkDone(f: (ok: boolean, again: boolean) => void): void {
-  afterBulk = f;
+  afterBulk.push(f);
 }
 /** Whether a large write is on its way to the database: the sync's notes wait for it, as they wait for every save (save.ts logOnPhone). */
 export const logBusy = (): boolean => bulk != null;
@@ -411,18 +411,18 @@ export async function openLog(): Promise<Opened | null> {
 
 /* ---------- writing ---------- */
 
-/** Writes a log's documents that changed since the last save on this phone: at once in the write-ahead copy, then in the database. Throws as setItem does when the copy cannot be written. */
-export function writeLog(st: State): void {
+/** Writes a log's documents that changed since the last save on this phone: at once in the write-ahead copy, then in the database; false when the write went to the database alone and is not yet on the phone (bulkWrite). Throws as setItem does when the copy cannot be written. */
+export function writeLog(st: State): boolean {
   const next = docsOf(st);
   const changed: Record<string, string | null> = {};
   for (const id in next) if (kept.docs.get(id) !== next[id]) changed[id] = next[id] ?? null;
   for (const id of kept.docs.keys()) if (!(id in next)) changed[id] = null;
   const ids = Object.keys(changed);
-  if (!ids.length) return;
+  if (!ids.length) return !bulk;
   if (bulk) {
     // Made once the large write before it is in the database (bulkWrite), on the log as it is then.
     bulkAgain = true;
-    return;
+    return false;
   }
   const w = walRead();
   const n = Math.max(w.n, kept.n) + 1;
@@ -436,8 +436,9 @@ export function writeLog(st: State): void {
     /* localStorage refused the write: it is full (about 2.5 million characters a site), or the write is larger than
        it keeps (a backup restored or a whole log taken in, once the log outgrows it). The log's old text, kept there
        for an older build, is let go to make room: an older build then reads no log and starts empty, and what it
-       saves is joined in against nothing, so nothing of this log is read as deleted (sync.ts takeOlder). Still
-       refused, the write goes to the database alone (bulkWrite). */
+       saves is joined in against nothing, so nothing of this log is read as deleted (sync.ts takeOlder). A large write
+       still refused goes to the database alone (bulkWrite); a small one refused means the phone has no room, and the
+       save fails (Not saving), as a full phone's always has. */
     let room = false;
     if (dropOld())
       try {
@@ -448,9 +449,10 @@ export function writeLog(st: State): void {
         log('storage', e2);
       }
     if (!room) {
+      if (text.length <= WAL_CAP) throw e;
       log('storage', e);
       bulkWrite(changed, n);
-      return;
+      return false;
     }
   }
   for (const id of ids) {
@@ -462,6 +464,7 @@ export function writeLog(st: State): void {
   kept.n = n;
   kept.b = TAB;
   dbWrite();
+  return true;
 }
 /* A write localStorage cannot take goes to the database alone, in one transaction. Until it is in, the save is
    not on the phone: the sync's notes wait (logBusy), so they never say the account agrees with a log the phone does
@@ -526,7 +529,7 @@ function bulkDone(ok: boolean, n = 0): void {
   const ws = waiting;
   waiting = [];
   for (const f of ws) f(ok);
-  if (afterBulk) afterBulk(ok, again);
+  for (const f of afterBulk) f(ok, again);
 }
 /** Lets go of the log's old text in localStorage to make room (writeLog): true when there was one. */
 function dropOld(): boolean {
