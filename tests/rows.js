@@ -2104,7 +2104,8 @@ function whereIn(St, id) {
       ['a refused request\'s rows taken off the writes waiting for an answer', `      for (const [k, o] of was)\n        if (o) W.out[k] = o;\n        else delete W.out[k];\n`, `      for (const [k] of was) delete W.out[k];\n`, ['a write that lands late after a refused request never undoes the lifter\'s Undo']],
       ['a write\'s answer that names a copy replaced decided by its own branch', `    const d = rule(m, was, prev, W);\n`, `    const d = putBack(m, was) ? ({ v: 'take', clash: false } as const) : ({ v: 'keep', clash: true } as const);\n`, ['a write taken over a copy the phone had not seen is decided by the one rule']],
       ['a copy Undo\'s own reading put aside of a record it places left in Recently deleted', `(t.id === id || aside(t))`, `(t.id === id)`, ['Undo of a delete after a move elsewhere leaves no copy in Recently deleted']],
-      ['a pull in one tab written over the other tab\'s save not yet heard', `  const other = storedElsewhere();\n  if (other != null && other !== 'reading') mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`, ['a pull in one tab keeps what the other tab saved before it was heard']],
+      // Kept in two places: the pull joins the other tab's save before it reads, and what it took in is written with that save joined (save.ts writeTakenIn).
+      ['a pull in one tab written over the other tab\'s save not yet heard', [[`  const other = storedElsewhere();\n  if (other != null && other !== 'reading') mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`], [`  if (o && join) join(o);\n`, ``]], null, ['a pull in one tab keeps what the other tab saved before it was heard']],
       ['a copy put aside that the step itself moved read as Undo\'s own', `asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));`, `asideOf(t, id) && !state.trash.some(x => x.id === t.id);`, ['Undo of an action on a copy put aside brings it back after the session changed elsewhere']],
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
@@ -2788,7 +2789,15 @@ function whereIn(St, id) {
     for (const c of H) {
       const r = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script });
       if (/^(midst-)?mix/.test(c.cfg)) ok(r.errors.length === 0 && r.updated.length > 0 && rulesOf(r).every(x => c.rules.includes(x)), `${c.name} (${c.from}; ${rowName(c.row)}): the phone on 2.78.2 stops and says to update; updated, it fails no rule beyond its row's (${c.rules.join(', ') || 'no rule'})`, { said: said(r), updated: r.updated });
-      else if (!c.rules.length) { ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r)); continue; }
+      else if (!c.rules.length) {
+        ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r));
+        // A limit that no longer holds is held to the rules on phones with no database too, as it was found (asFound).
+        if (c.asFound) {
+          const r0 = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script, noDb: true });
+          ok(r0.errors.length === 0 && said(r0).length === 0, `${c.name} (${c.from}), no database as found: the strict rules hold`, { said: said(r0), errors: r0.errors.slice(0, 2) });
+        }
+        continue;
+      }
       else {
         /* A limit pinned by the history that found it, on phones with no database as it was found (before 2.89): what
            each tab read of another then is what reaches it. With each phone's database, it fails no rule beyond its row's. */

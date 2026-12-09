@@ -527,7 +527,7 @@ export function writeLog(st: State): boolean {
     if (!room) {
       if (text.length <= WAL_CAP) throw e;
       log('storage', e);
-      bulkWrite(changed, n);
+      bulkWrite(changed, n, w);
       return false;
     }
   }
@@ -545,12 +545,16 @@ export function writeLog(st: State): boolean {
 }
 /* A write localStorage cannot take goes to the database alone, in one transaction. Until it is in, the save is
    not on the phone: the sync's notes wait (logBusy), so they never say the account agrees with a log the phone does
-   not hold, and no other tab hears of it, so none reads the database before it is there; a save made meanwhile waits
-   too, and is made on the log as it is once the write is in. Then the write-ahead copy says a write was made whose
-   documents another tab must read from the database (its number is past `from`). A write the database refuses leaves
-   the log as stored before it: its documents are put back as this tab knows them, the save says Not saving, and the
-   next save makes it again. */
-function bulkWrite(changed: Record<string, string | null>, n: number): void {
+   not hold; a save made meanwhile in this tab waits too, and is made on the log as it is once the write is in.
+   The write is published in the write-ahead copy as its transaction begins, before the database can take it: the copy
+   says write `n` was made, its documents in the database alone (its `from` is `n`), and keeps only the entries the
+   database does not yet hold, so it takes less room than the copy before it. Another tab then numbers its writes after
+   this one, never at its number, and reads this one's documents from the database, whose read waits for a write
+   begun before it. Published only at its end, a write another tab made meanwhile had the same number, and one of the
+   two was lost. With no room even for that copy, the save fails (Not saving), as a full phone's always has. A write
+   the database refuses leaves the log as stored before it: its documents are put back as this tab knows them, the save
+   says Not saving, and the next save makes it again. */
+function bulkWrite(changed: Record<string, string | null>, n: number, w: Wal): void {
   const db = kept.db;
   if (!db) throw new Error('no database for a write too large for localStorage');
   const prev = new Map<string, string | undefined>();
@@ -573,26 +577,29 @@ function bulkWrite(changed: Record<string, string | null>, n: number): void {
   for (const id in changed) putOver(docs, id, { t: changed[id] ?? null, ...m });
   void ended(tx).then(ok => {
     if (ok) for (const id in changed) if (!held(id, m)) inDb.set(id, m);
-    bulkDone(ok, n);
+    bulkDone(ok);
   });
+  const d: Record<string, Entry> = {};
+  for (const id in w.d) {
+    const e = w.d[id];
+    if (e && !held(id, e) && !(id in changed)) d[id] = e;
+  }
+  try {
+    walWrite({ n, b: TAB, from: n, d });
+  } catch (e) {
+    // No room even for the smaller copy: the write is not made (its transaction ends refused, putting its documents back), and the save fails.
+    tx.abort();
+    throw e;
+  }
+  kept.n = n;
+  kept.b = TAB;
 }
-/** A large write's end (bulkWrite): published to the other tabs when it is in, its documents put back when it is not. */
-function bulkDone(ok: boolean, n = 0): void {
+/** A large write's end (bulkWrite): its documents put back when the database did not take it. */
+function bulkDone(ok: boolean): void {
   const prev = bulk;
   bulk = null;
-  if (ok) {
-    const w = walRead();
-    const top = Math.max(w.n, kept.n, n) + 1;
-    try {
-      walWrite({ n: top, b: TAB, from: top, d: w.d });
-      kept.n = top;
-      kept.b = TAB;
-    } catch (e) {
-      // The other tabs then hear of the write at the next save here; the write itself is in the database.
-      log('storage', e);
-    }
-    device.ok = true;
-  } else {
+  if (ok) device.ok = true;
+  else {
     if (prev)
       for (const [id, t] of prev) {
         if (t == null) kept.docs.delete(id);
@@ -691,11 +698,14 @@ function putOver(docs: IDBObjectStore, id: string, e: Entry): void {
   };
   g.onsuccess = () => put(g.result);
 }
+/* The copy is tidied only as this tab last read or wrote it. One holding another tab's write this tab has not yet
+   taken in, written back from here, would read as taken in here (logElsewhere), so this tab's next save would go over
+   that write instead of joining it. It is tidied at the end of a later write, by a tab that has taken it in. */
 /** Drops from the write-ahead copy, once it is past WAL_CAP, the documents the database holds as new as they are there. */
 function tidyWal(): void {
   const text = localStorage.getItem(WAL_KEY);
-  if (text == null || text.length <= WAL_CAP) return;
-  const w = walRead();
+  if (text == null || text.length <= WAL_CAP || text !== walSeen) return;
+  const w = walNow;
   const d: Record<string, Entry> = {};
   let from = w.from;
   for (const id in w.d) {
@@ -849,7 +859,7 @@ export function loadNow(): State {
       o.take();
       return normalize(o.raw);
     }
-    // Writes since this tab's last that the copy no longer holds are joined in by the next save (save.ts onBehind).
+    // Writes since this tab's last that the copy no longer holds are joined in by the next save (save.ts onOtherSave).
     return normalize(logOf(kept.docs));
   } catch (e) {
     log('load', e);
