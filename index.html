@@ -12709,7 +12709,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!room) {
         if (text.length <= WAL_CAP) throw e5;
         log("storage", e5);
-        bulkWrite(changed, n3);
+        bulkWrite(changed, n3, w2);
         return false;
       }
     }
@@ -12725,7 +12725,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     dbWrite();
     return true;
   }
-  function bulkWrite(changed, n3) {
+  function bulkWrite(changed, n3, w2) {
     const db = kept.db;
     if (!db) throw new Error("no database for a write too large for localStorage");
     const prev = /* @__PURE__ */ new Map();
@@ -12750,24 +12750,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (ok) {
         for (const id in changed) if (!held2(id, m3)) inDb.set(id, m3);
       }
-      bulkDone(ok, n3);
+      bulkDone(ok);
     });
+    const d3 = {};
+    for (const id in w2.d) {
+      const e5 = w2.d[id];
+      if (e5 && !held2(id, e5) && !(id in changed)) d3[id] = e5;
+    }
+    try {
+      walWrite({ n: n3, b: TAB, from: n3, d: d3 });
+    } catch (e5) {
+      tx.abort();
+      throw e5;
+    }
+    kept.n = n3;
+    kept.b = TAB;
   }
-  function bulkDone(ok, n3 = 0) {
+  function bulkDone(ok) {
     const prev = bulk;
     bulk = null;
-    if (ok) {
-      const w2 = walRead();
-      const top = Math.max(w2.n, kept.n, n3) + 1;
-      try {
-        walWrite({ n: top, b: TAB, from: top, d: w2.d });
-        kept.n = top;
-        kept.b = TAB;
-      } catch (e5) {
-        log("storage", e5);
-      }
-      device.ok = true;
-    } else {
+    if (ok) device.ok = true;
+    else {
       if (prev)
         for (const [id, t4] of prev) {
           if (t4 == null) kept.docs.delete(id);
@@ -12858,8 +12861,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function tidyWal() {
     const text = localStorage.getItem(WAL_KEY);
-    if (text == null || text.length <= WAL_CAP) return;
-    const w2 = walRead();
+    if (text == null || text.length <= WAL_CAP || text !== walSeen) return;
+    const w2 = walNow;
     const d3 = {};
     let from = w2.from;
     for (const id in w2.d) {
@@ -12985,27 +12988,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function liveStored() {
     const key = `${STORAGE_ID}.v1`;
     const docs = await liveDocs(`${STORAGE_ID}-log`);
-    if (docs && docs.size) {
-      let w2 = null;
-      try {
-        w2 = walOf(localStorage.getItem(key + ".wal"));
-      } catch (e5) {
-        log("preview-copy", e5);
-      }
-      const out = /* @__PURE__ */ new Map();
-      for (const [id, e5] of docs) if (e5.t != null) out.set(id, e5.t);
-      if (w2)
-        for (const id in w2.d) {
-          const e5 = w2.d[id];
-          const had = docs.get(id);
-          if (!e5 || had && after(had, e5)) continue;
-          if (e5.t == null) out.delete(id);
-          else out.set(id, e5.t);
-        }
-      return logOf(out);
-    }
     const raw = localStorage.getItem(key);
-    return raw == null ? null : parseJson(raw);
+    let w2 = null;
+    try {
+      w2 = walOf(localStorage.getItem(key + ".wal"));
+    } catch (e5) {
+      log("preview-copy", e5);
+    }
+    if (!(docs && docs.size) && !w2) return raw == null ? null : parseJson(raw);
+    const out = /* @__PURE__ */ new Map();
+    if (docs && docs.size) {
+      for (const [id, e5] of docs) if (e5.t != null) out.set(id, e5.t);
+    } else if (raw != null) {
+      const old = docsOf(normalize(parseJson(raw)));
+      for (const id in old) {
+        const t4 = old[id];
+        if (t4 != null) out.set(id, t4);
+      }
+    }
+    if (w2)
+      for (const id in w2.d) {
+        const e5 = w2.d[id];
+        const had = docs ? docs.get(id) : void 0;
+        if (!e5 || had && after(had, e5)) continue;
+        if (e5.t == null) out.delete(id);
+        else out.set(id, e5.t);
+      }
+    return out.size ? logOf(out) : null;
   }
   async function liveDocs(name) {
     if (typeof indexedDB === "undefined" || typeof indexedDB.databases !== "function") return null;
@@ -13067,11 +13076,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         log("storage", e5);
       }
   }
-  var logOnPhone = () => device.ok && !logBusy();
   var reading = false;
-  var behind = null;
-  function onBehind(f3) {
-    behind = f3;
+  var logOnPhone = () => device.ok && !logBusy() && !reading;
+  var join = null;
+  function onOtherSave(f3) {
+    join = f3;
   }
   function storedElsewhere() {
     if (!device.boot) return null;
@@ -13083,7 +13092,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         void logFromDb().then((got) => {
           reading = false;
           if (!got) logLost(new Error("the log could not be read from the database"));
-          else if (behind) behind(got);
+          else if (join) join(got);
         });
       }
       return "reading";
@@ -13122,6 +13131,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function writeTakenIn() {
     if (!device.boot) return false;
+    const o3 = storedElsewhere();
+    if (o3 === "reading") return false;
+    if (o3 && join) join(o3);
     try {
       writeLocal();
       device.ok = true;
@@ -16839,6 +16851,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     saveT = null;
     capturePost();
     if (storedElsewhere() != null) {
+      markEdit(saveScope ?? null);
       if (!mergeDue) {
         mergeDue = true;
         queueMicrotask(() => {
@@ -18265,7 +18278,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           log("tabs", new Error("older sync notes from another tab; this tab wrote its own back"));
           saveMeta();
         } else if (m3 && epOf(m3) === notesEpNow() && (typeof m3.acct === "string" ? m3.acct : null) === cloud.acct) {
-          if (joinNotes(m3, ev.newValue)) saveMeta();
+          if (storedElsewhere() == null && joinNotes(m3, ev.newValue)) saveMeta();
         } else if (m3) {
           const { meta, editAt, recAt, last } = notesIn2(m3, "tabs");
           if (meta) cloud.meta = meta;
@@ -18511,7 +18524,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       writers: () => writers
     });
     rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: (t4) => mergeIn(t4, false), writeBack, crossBack });
-    onBehind((o3) => mergeIn(o3, true));
+    onOtherSave((o3) => mergeIn(o3, true));
     onBulkDone((ok, again3) => {
       if (ok) {
         savedNow();
@@ -19309,8 +19322,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const slots = weekSlots(R2);
     const todo = slots.filter((x2) => !x2.doneOn);
     const from = weekFrom(), at2 = (di) => weekPlace(di, from);
-    const behind2 = todo.find((x2) => at2(x2.di) < at2(wd));
-    if (behind2) return { di: behind2.di, part: behind2.part, kind: "behind" };
+    const behind = todo.find((x2) => at2(x2.di) < at2(wd));
+    if (behind) return { di: behind.di, part: behind.part, kind: "behind" };
     const mine2 = todo.find((x2) => x2.di === wd);
     if (mine2) return { di: wd, part: mine2.part, kind: "today" };
     const skippedToday = [...weekSkipped(R2)].some((k2) => k2.startsWith(`${wd}:`));
@@ -19630,7 +19643,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       acceptNode: (n3) => n3.parentElement && n3.parentElement.closest("textarea, [contenteditable]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     let run2 = [];
-    const join = () => {
+    const join2 = () => {
       const all = run2.map((t4) => t4.data).join("");
       if (all.length > 2 && / (lb|kg|km|mi|cm|min|sec)\b/.test(all))
         for (const m3 of all.matchAll(NUMBER_UNIT)) {
@@ -19650,10 +19663,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const last = run2[run2.length - 1];
       let next2 = last ? last.nextSibling : null;
       while (next2 && next2.nodeType === Node.COMMENT_NODE) next2 = next2.nextSibling;
-      if (last && next2 !== n3) join();
+      if (last && next2 !== n3) join2();
       run2.push(n3);
     }
-    join();
+    join2();
   }
   var LINE_SLOP_PX = 6;
   var FIT_STEPS = ["fit1", "fit2", "fit3"];

@@ -180,7 +180,13 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   for, the page saying so after 4 s and taking the line away once the log is read. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
   (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
   write that neither the database nor the copy holds is joined against its document as it stood before it, and written
-  again (`lose`, logstore.ts; RC50-3).
+  again (`lose`, logstore.ts; RC50-3). A tab tidies the copy only as it last read or wrote it, and a write too large
+  for localStorage is published in the copy as its transaction begins (its documents in the database alone), so no
+  write is taken as heard where it was not and no two writes share a number (`tidyWal`, `bulkWrite`; RC53-1, NEW-305).
+  The log taken in from the account is written with another tab's unheard save joined first (`writeTakenIn`, save.ts;
+  NEW-306), and while another tab's documents are read, no save and no note is written (`logOnPhone`) and that tab's
+  notes are not taken in (`onStorage`, as `notesCatchUp`; NEW-307), while an edit made meanwhile keeps the moment it
+  was made (`markEdit` in `saveNow`'s wait; NEW-308).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
   record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
