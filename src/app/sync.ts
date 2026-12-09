@@ -69,7 +69,7 @@ import {
   undoForget,
   notesTakenOver
 } from './storage';
-import { onOtherSave, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { onOtherSave, saveWaits, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
 import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
 import type { OtherSave } from './logstore';
 import {
@@ -151,8 +151,10 @@ export function saveNow(): void {
      still being read from the database, the merge comes only once they are,
      and an edit first noted then took that later moment as its own, so it beat
      an edit the other tab made after it. */
-  if (storedElsewhere() != null) {
+  const other = storedElsewhere();
+  if (other != null) {
     markEdit();
+    if (other === 'reading') saveWaits();
     if (!mergeDue) {
       mergeDue = true;
       queueMicrotask(() => {
@@ -1530,7 +1532,16 @@ export async function cloudPull(): Promise<void> {
   return pullAll(0);
 }
 /** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own. */
-async function pullAll(said: number): Promise<void> {
+/** How many times a pull reads the account again when the other tab synced while its read was on its way (pullAll). */
+const PULL_AGAIN = 2;
+/** What the notes say the account holds, by document, to tell whether another tab synced meanwhile (pullAll). */
+const agreedNow = (): string =>
+  JSON.stringify(
+    Object.keys(cloud.meta)
+      .sort()
+      .map(k => [k, cloud.meta[k]?.h])
+  );
+async function pullAll(said: number, again = 0): Promise<void> {
   if (!cloud.on || !cloud.db || !syncMayStart()) return;
   if (rowsDecideHere()) return rowSync();
   if (rowsBackDue()) return crossBackOrSync();
@@ -1552,6 +1563,7 @@ async function pullAll(said: number): Promise<void> {
     if (rowsDecideHere()) return rowSync();
   }
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
+  const knew = agreedNow();
   try {
     snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
   } catch (e) {
@@ -1578,6 +1590,10 @@ async function pullAll(said: number): Promise<void> {
   const other = storedElsewhere();
   if (other != null && other !== 'reading') mergeIn(other, false);
   notesCatchUp();
+  /* The other tab synced while this read was on its way: the account holds what it saved there, which this read may not,
+     and read against the other tab's notes that read's older copies looked changed in the account and were taken in,
+     undoing that tab's saves in both tabs and, sent back, in the account. The account is read again. */
+  if (again < PULL_AGAIN && agreedNow() !== knew) return pullAll(said, again + 1);
   writers = writersOf(snap.docs);
   // The profile photo, from the same listing: a document of its own, so nothing below reads it.
   const ph = snap.docs.find(x => x.id === PHOTO_DOC && x.exists);
@@ -2308,17 +2324,36 @@ function mergeIn(from: OtherSave & { base?: unknown }, own: boolean): void {
   }
   keepLastCopies(held, back);
   from.take();
+  /* The other tab's notes describe the log just taken in, so they are joined now, and their record times decide what
+     the account is sent next. Their own storage event may have come while that log was still being read, when they
+     were not taken in (onStorage), and a tab frozen in the background may hear none: a pass deciding on the log alone
+     read the other tab's last edit, not yet sent, as no edit, and took the account's older copy over it. */
+  notesCatchUp();
   clearTimer(saveT);
   saveT = null;
   invalidate();
   resyncLocalH();
-  // Anything that was only here goes back out, so the other tab has it too (and this tab's own save, made, is noted for the sync).
-  if (own || canon(state) !== canon(incoming)) saveNow();
+  /* Anything that was only here goes back out, so the other tab has it too (and this tab's own save, made, is noted for
+     the sync). Two logs holding the same records in another order hold nothing only here: saved for that, each tab's
+     save made the other's join save its own order back, without end, and nothing reached the account meanwhile. */
+  if (own || canon(inIdOrder(state)) !== canon(inIdOrder(incoming))) saveNow();
   if (!ui.modal) fx.rerenderKeepScroll();
   else fx.render();
   conflictNote(stat, true);
   // What became of what was done here, when the workout it was done in was closed in the other tab.
   if (kept) draftNote(dr0, kept, 'in another tab');
+}
+/** A log with its dated records in the order of their ids, so two logs that hold the same records in another order compare equal (mergeIn). */
+function inIdOrder(S: State): State {
+  const byId = <T extends { id: string }>(L: T[]): T[] =>
+    [...L].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return {
+    ...S,
+    sessions: byId(S.sessions),
+    cardio: byId(S.cardio),
+    bodyweights: byId(S.bodyweights),
+    measurements: byId(S.measurements)
+  };
 }
 /* Two tabs that change one session before either has heard the other's save hold two copies of it. Where the two hold
    different sets (one ticked a set the other's copy lacks), the later copy kept whole would drop a set, so the two are
@@ -2439,8 +2474,14 @@ export function syncStart(): void {
     writers: () => writers
   });
   rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), writeBack, crossBack });
-  // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written.
-  onOtherSave(o => mergeIn(o, true));
+  // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written, that log first taken as seen.
+  onOtherSave(
+    o => mergeIn(o, true),
+    o => {
+      resyncLocalH();
+      mergeIn(o, true);
+    }
+  );
   // A large write of the log once it ends (logstore.ts bulkWrite): a save made meanwhile is made now, and the notes that
   // waited for it are written once it is in.
   onBulkDone((ok, again) => {

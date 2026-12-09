@@ -579,10 +579,11 @@ function bulkWrite(changed: Record<string, string | null>, n: number, w: Wal): v
     if (ok) for (const id in changed) if (!held(id, m)) inDb.set(id, m);
     bulkDone(ok);
   });
+  // Every entry the database does not yet hold stays: should this write fail, they are the saves before it.
   const d: Record<string, Entry> = {};
   for (const id in w.d) {
     const e = w.d[id];
-    if (e && !held(id, e) && !(id in changed)) d[id] = e;
+    if (e && !held(id, e)) d[id] = e;
   }
   try {
     walWrite({ n, b: TAB, from: n, d });
@@ -594,12 +595,14 @@ function bulkWrite(changed: Record<string, string | null>, n: number, w: Wal): v
   kept.n = n;
   kept.b = TAB;
 }
-/** A large write's end (bulkWrite): its documents put back when the database did not take it. */
+/** A large write's end (bulkWrite): published again once it is in (publishAgain), its documents put back when the database did not take it. */
 function bulkDone(ok: boolean): void {
   const prev = bulk;
   bulk = null;
-  if (ok) device.ok = true;
-  else {
+  if (ok) {
+    device.ok = true;
+    publishAgain();
+  } else {
     if (prev)
       for (const [id, t] of prev) {
         if (t == null) kept.docs.delete(id);
@@ -614,6 +617,28 @@ function bulkDone(ok: boolean): void {
   waiting = [];
   for (const f of ws) f(ok);
   for (const f of afterBulk) f(ok, again);
+}
+/* A read of the database another tab began before a large write's transaction did not wait for it, yet took the copy
+   published as that write began as read, so it lacked the write for good. Once the write is in, the copy says so again,
+   one number on: every tab whose newest write is older reads the database again, which holds it now. It is written as
+   this tab's own read only where the copy is the one this tab last read or wrote; else this tab reads it too. */
+/** Publishes a large write again once the database holds it (above). */
+function publishAgain(): void {
+  try {
+    const heard = localStorage.getItem(WAL_KEY) === walSeen;
+    const w = walRead();
+    const top = Math.max(w.n, kept.n) + 1;
+    const nw: Wal = { n: top, b: TAB, from: top, d: w.d };
+    if (!heard) localStorage.setItem(WAL_KEY, JSON.stringify(nw));
+    else {
+      walWrite(nw);
+      kept.n = top;
+      kept.b = TAB;
+    }
+  } catch (e) {
+    // The other tabs then hear of the write at the next save here; the write itself is in the database.
+    log('storage', e);
+  }
 }
 /** Lets go of the log's old text in localStorage to make room (writeLog): true when there was one. */
 function dropOld(): boolean {

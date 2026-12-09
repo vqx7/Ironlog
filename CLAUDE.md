@@ -183,9 +183,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   for localStorage is published in the copy as its transaction begins (its documents in the database alone), so no
   write is taken as heard where it was not and no two writes share a number (`tidyWal`, `bulkWrite`; RC53-1, NEW-305).
   The log taken in from the account is written with another tab's unheard save joined first (`writeTakenIn`, save.ts;
-  NEW-306), and while another tab's documents are read, no save and no note is written (`logOnPhone`) and that tab's
-  notes are not taken in (`onStorage`, as `notesCatchUp`; NEW-307), while an edit made meanwhile keeps the moment it
-  was made (`markEdit` in `saveNow`'s wait; NEW-308).
+  NEW-306). While another tab's documents are read, a save waits and no note is written while it does (`logOnPhone`,
+  `saveWaits`; RC54-6), an edit made meanwhile keeps the moment it was made (`markEdit` in `saveNow`'s wait; NEW-308),
+  and that tab's notes are taken in with its log (`mergeIn`), not before (`onStorage`, as `notesCatchUp`; NEW-307,
+  RC54-1). A large write keeps in the copy what the database lacks, and is published again once in (`publishAgain`;
+  RC54-2, RC54-3).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.

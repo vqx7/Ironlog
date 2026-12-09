@@ -27,6 +27,7 @@ export function writeLocal(): void {
     localStorage.setItem(KEY, j);
     device.lastSaved = j;
   }
+  waits = false;
   savedNow();
 }
 /** What follows each write of the log that is on the phone: the browser asked to keep it, then the hooks (run by sync.ts once a large write is in). */
@@ -44,16 +45,24 @@ export function savedNow(): void {
 /** Another tab's save heard as this tab must take it in: the save itself, or 'reading' while its documents are read from the database (the joining waits for them, onOtherSave). */
 type Elsewhere = OtherSave | 'reading';
 let reading = false;
+/** Whether a save waits for another tab's documents to be read, the log in memory holding what is not yet on the phone. */
+let waits = false;
+/** Notes that a save waits for another tab's documents to be read (sync.ts saveNow, writeTakenIn): the log as it is is not on the phone until the next write. */
+export function saveWaits(): void {
+  waits = true;
+}
 /* The sync's notes, the documents' and the rows', describe the log on this phone, so each is written only while the log
    is saved there: not while a write of it fails, nor while a large write is still on its way to the database
-   (logstore.ts bulkWrite), nor while another tab's documents are being read, when no save of this tab's is written
-   (storedElsewhere's 'reading'). */
+   (logstore.ts bulkWrite), nor while a save waits for another tab's documents to be read (storedElsewhere's
+   'reading'). A save written while that read is under way is on the phone, so its notes are written. */
 /** Whether the log as it is now is on the phone, so the notes that describe it may be written. */
-export const logOnPhone = (): boolean => device.ok && !logBusy() && !reading;
+export const logOnPhone = (): boolean => device.ok && !logBusy() && !waits;
 let join: ((o: OtherSave) => void) | null = null;
-/** What takes in another tab's save and saves the log joined (sync.ts mergeIn, set at start): once its documents are read from the database, and before the log taken in from the account is written (writeTakenIn). */
-export function onOtherSave(f: (o: OtherSave) => void): void {
+let joinTaken: ((o: OtherSave) => void) | null = null;
+/** What takes in another tab's save and saves the log joined (sync.ts mergeIn, set at start): `f` once its documents are read from the database; `taken` before the log taken in from the account is written (writeTakenIn), that log first taken as seen. */
+export function onOtherSave(f: (o: OtherSave) => void, taken: (o: OtherSave) => void): void {
   join = f;
+  joinTaken = taken;
 }
 /* Whether another tab wrote the log since this one last saved or heard it:
    the save there is not yet heard here (a storage event comes a task later),
@@ -126,14 +135,18 @@ export function savedBase(): unknown {
 /* What was taken in is written over the log as stored. A save another tab made that this tab has not yet heard (its
    storage event comes a task later, and a tab iOS froze hears it once thawed, after a request that answered meanwhile)
    would be replaced by it: a session logged there was lost from both tabs and the account. That save is joined in
-   first, as every save of this tab's own joins it (sync.ts saveNow); while its documents are being read from the
-   database, nothing is written, and the join once they are saves. */
+   first, as every save of this tab's own joins it (sync.ts saveNow), with what was taken in first taken as seen, so the
+   join notes none of it as an edit made here now, which would beat a later edit in the other tab; while its documents
+   are being read from the database, nothing is written, and the join once they are saves. */
 /** Writes the log just taken in from the account to this device, another tab's save not yet heard joined in first (above), and says whether it is saved. */
 export function writeTakenIn(): boolean {
   if (!device.boot) return false;
   const o = storedElsewhere();
-  if (o === 'reading') return false;
-  if (o && join) join(o);
+  if (o === 'reading') {
+    waits = true;
+    return false;
+  }
+  if (o && joinTaken) joinTaken(o);
   try {
     writeLocal();
     device.ok = true;
