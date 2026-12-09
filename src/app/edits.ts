@@ -66,8 +66,8 @@ function noteRecords(id: string, was: string | undefined, now: unknown, at: numb
 /* Called on every save, so it only notes the time; the hashing runs once the
    taps pause, and again before any sync, so logging a set stays instant. */
 let trackT: number | null = null;
-/** Whether edits are waiting to be noted: the look is due, or a change was saved since the last one. */
-export const editsPending = (): boolean => !!trackT || !!cloud.pendAt;
+/** Whether edits are waiting to be noted: the look is due, a change was saved since the last one, or one made is still to be saved (lookAt): a read that takes the log as seen after it notes them first. */
+export const editsPending = (): boolean => !!trackT || !!cloud.pendAt || lookScope !== undefined;
 /** Each document's text as saved when this device last looked (trackEdits, resyncLocalH): what its records are read against. */
 let seenText: Record<string, string> = {};
 /** Whether the log has been taken as seen on this page yet (resyncLocalH): a document the look finds no hash for is then new since. */

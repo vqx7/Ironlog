@@ -391,6 +391,11 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   own: a correction then lost to an earlier edit of the same session on another phone (RC50-6, REV49's suspicion). Each
   change now adds its documents to the next look as it is made (`lookAt`, from `touching`). tests/integrity.js
   menu_after_hide and lookscope (documents and rows) fail on f98d0f5.
+- **The last recheck (RC51), its finding for the rows (RC51-4, since 2.79):** with the rows deciding, a number typed in
+  Plan or Settings (its save waits for the taps to pause) while the rows were read lost to an earlier edit of the same
+  setting on another phone, with no message: the rows' read looked for edits only where one was due or saved
+  (`editsPending`), then took the log as seen. A change still to be saved counts as an edit pending now (its documents
+  are in the next look, `lookAt`). tests/integrity.js rows_typed fails on 9f6e948 and on 2.81's source.
 
 ### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 

@@ -14394,7 +14394,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const k2 in times) if (!(k2 in after3)) delete times[k2];
   }
   var trackT = null;
-  var editsPending = () => !!trackT || !!cloud.pendAt;
+  var editsPending = () => !!trackT || !!cloud.pendAt || lookScope !== void 0;
   var seenText = {};
   var seenOnce = false;
   var lookScope;

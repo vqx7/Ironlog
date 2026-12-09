@@ -52,6 +52,7 @@ const CASES = [
   ['menu_after_hide', [/ALL PASS/], 'a refused save written whole as the page is hidden: the menu no longer says Not saving (RC50-5)'],
   ['lookscope', [/ALL PASS/], "a correction made as another tab's save is joined, after a change that named its documents: it keeps its own edit time and beats an earlier edit on another phone (RC50-6)", null, ['-', 'named', 'documents', 'unheard']],
   ['lookscope', [/ALL PASS/], 'the same, the rows deciding (RC50-6)', null, ['-', 'named', 'rows', 'unheard']],
+  ['rows_typed', [/ALL PASS/], 'the rows deciding, a number typed as the rows are read keeps its own edit time and beats an earlier edit on another phone (RC51-4)', null, ['-', 'typed', 'rows']],
 ];
 
 function run(name, args = []) {
