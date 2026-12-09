@@ -1290,7 +1290,7 @@ async function rows_first_phase() {
 
   // ---- The account's layout asks for a build newer than this one: this build stops syncing and says to update; the log stays.
   const layout = JSON.parse(rows.find(r => r.kind === 'meta' && r.id === 'layout').body);
-  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, decides: 'rows', level: 3 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
+  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, decides: 'rows', level: 4 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
   const docsBefore = JSON.stringify([...fake.rows.values()].filter(r => r.user_id === U.id).map(r => r.data.json));
   await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'typed after the switch'; }); });
   await wait(2500); await A.pull(); await A.pull();
@@ -1367,7 +1367,7 @@ async function rows_switch() {
   ok(/^Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete/.test(days[0]) && /^Rows check: 2 of 3 clean days/.test(days[1]) && (await layout()).decides === 'docs', 'Settings > "More" counts the clean days toward the switch, and the account does not switch before the third', days);
   await A.nextDay();
   const L3 = await layout(), m3 = await A.more();
-  ok(L3.decides === 'rows' && L3.level === 2 && /^Saving by rows since /.test(m3.line) && m3.back, 'on the third clean day the account switches by itself, and Settings says so with **Switch back**', { L3, m3 });
+  ok(L3.decides === 'rows' && L3.level === 3 && /^Saving by rows since /.test(m3.line) && m3.back, 'on the third clean day the account switches by itself, and Settings says so with **Switch back**', { L3, m3 });
   await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q1').notes = 'edited once the rows decide'; }); });
   await wait(1500); await A.settled();
   const row = (await R.rows(U.id, 'records')).find(r => r.kind === 'session' && r.id === 'q1');
@@ -1380,7 +1380,7 @@ async function rows_switch() {
   await A.page.waitForFunction(() => (document.querySelector('#toast') || {}).textContent && /Switched back/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 }).catch(() => {});
   await A.settled();
   const Lb = await layout();
-  ok(Lb.decides === 'docs' && Lb.level === 1 && Lb.hold === true && Lb.made === L3.made && docNote('q1') === 'edited once the rows decide', 'Switch back by taps: the documents hold the log again, the layout says the documents decide, with hold and the same made', { Lb, doc: docNote('q1') });
+  ok(Lb.decides === 'docs' && Lb.level === 3 && Lb.hold === true && Lb.made === L3.made && docNote('q1') === 'edited once the rows decide', 'Switch back by taps: the documents hold the log again, the layout says the documents decide, at this build\'s level (no phone on a build that drops its records writes them), with hold and the same made', { Lb, doc: docNote('q1') });
   await B.ev(() => window.__ironlog.sync()); await wait(1500); await B.settled();
   await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q2').notes = 'typed on B after Switch back'; }); });
   await wait(2000); await B.settled();

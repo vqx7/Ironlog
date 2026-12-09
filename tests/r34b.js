@@ -23,7 +23,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // Seed sessions in lb: each is [date, exId, [[w, r, rir], ...], range].
     const seed = (o) => ev(o => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state;
-      s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; delete s.settings.gym; delete s.settings.rirScale; s.settings.restWeeks = o.rest || [];
+      s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; delete s.settings.gym; delete s.settings.rirScale; delete s.breaks; s.settings.restWeeks = o.rest || [];
       if (o.gym) s.settings.gym = o.gym;
       s.injuries = []; s.bodyweights = (o.bw || []).map(([date, w], i) => ({ id: 'bw' + i, date, kg: w * LB }));
       s.sessions = o.ss.map(([date, exId, sets, rr, extra], i) => ({ id: 's' + i, date, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ...(extra || {}), ex: [{ exId, rr: rr || null, sets: sets.map(([w, r, rir]) => ({ w: o.kg ? w : w * LB, r, rir: rir == null ? null : rir, done: true })) }] }));
@@ -352,11 +352,12 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // lift in kg); everything else follows the switch.
     ok(/kg/.test(kgTxt) && /at [\d.]+\slb/.test(lbTxt) && !/\bkg\b/.test(lbTxt.replace(/[\d.]+\skg×\d+/g, '')), 'C-F11: the target and Last line follow a switch from kg to lb mid-session, a set from before it quoted as typed', { kgTxt, lbTxt });
 
-    // C-F2: Today in freestyle mode has More options, with Rest week.
-    await ev(() => { const L = window.__ironlog; const s = L.state; s.draft = null; s.settings.unit = 'lb'; s.settings.todayStart = 'free'; L.state = L.normalize(s); L.invalidate(); L.ui.heroMore = false; L.ui.tab = 'today'; L.render(); });
-    const more1 = await click('[data-act="heroMore"]');
-    const more = await ev(() => ({ rest: !!document.querySelector('[data-act="restWkOpen"]'), cardio: /cardio/i.test(document.querySelector('#view').innerText) }));
-    ok(more1 && more.rest, 'C-F2: a blank-session Today has More options, with Rest Week', more);
+    // C-F2: Today in freestyle mode has Take a Break, with Rest, as a plan's card does (2.83; More options before).
+    await ev(() => { const L = window.__ironlog; const s = L.state; s.draft = null; s.settings.unit = 'lb'; s.settings.todayStart = 'free'; L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'today'; L.render(); });
+    const more1 = await click('[data-act="brkOpen"]');
+    const more = await ev(() => ({ rest: !!document.querySelector('#modal [data-act="brkKind"][data-k="rest"]'), cardio: true }));
+    ok(more1 && more.rest, 'C-F2: a blank-session Today has Take a Break, with Rest', more);
+    await ev(() => window.__ironlog.ACT.mClose());
 
     // A2 and B-F14: after 6 weeks off, the coach is not "On track", and no muscle reads "rising" on 0 sets.
     const st = await ev(() => {
@@ -464,8 +465,8 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });
-    const need = ['Rest Week', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '15%'];
-    ok(need.every(w => guide.includes(w)), 'the Guide covers rest weeks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 15% cap on light isolation lifts', need.filter(w => !guide.includes(w)));
+    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '15%'];
+    ok(need.every(w => guide.includes(w)), 'the Guide covers breaks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 15% cap on light isolation lifts', need.filter(w => !guide.includes(w)));
 
     // A16: wording found repeated or odd.
     const a16 = await ev(() => {

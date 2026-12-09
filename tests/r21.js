@@ -113,12 +113,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(await ev(() => window.__ironlog.state.draft === null && !window.__ironlog.ui.modal), 'a blank session is discarded without asking');
   ok(/Session discarded/.test(await ev(() => document.getElementById('toast').innerText)), 'and says so');
 
-  // A lighter day (with the note the app wrote) is still blank; cardio minutes are not.
+  // A one-day deload (Lighter Day until 2.83; with the note the app wrote) is still blank; cardio minutes are not.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
-  await page.click('.hero [data-act="startAltOpen"]'); await page.waitForTimeout(80);
-  await page.click('#modal [data-go="startSession"][data-light="1"]'); await page.waitForTimeout(120);
+  await page.click('.hero [data-act="brkOpen"]'); await page.waitForTimeout(80);
+  await page.click('#modal [data-act="brkLen"][data-n="1"]'); await page.waitForTimeout(60);
+  await page.click('#modal [data-act="brkGo"]'); await page.waitForTimeout(120);
+  await page.click('.hero [data-act="startSession"]'); await page.waitForTimeout(120);
+  const dl = await ev(() => !!window.__ironlog.state.draft.deload && !!window.__ironlog.state.draft.notes);
   await topDiscard();
-  ok(await ev(() => window.__ironlog.state.draft === null), 'the app\'s own note on a lighter day does not count as entered');
+  ok(dl && await ev(() => window.__ironlog.state.draft === null), 'the app\'s own note on a one-day deload does not count as entered');
+  await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.invalidate(); L.saveNow(); L.render(); });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120);
   await ev(() => { const d = window.__ironlog.state.draft; d.cardio.push({ id: 'c1', kind: 'bike', min: 10, hr: null, when: 'pre' }); });
   await topDiscard();

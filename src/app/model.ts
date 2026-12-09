@@ -4,8 +4,9 @@
    else: a test hands it a log and a date, and the app hands it the one live
    model (live.ts). */
 
-import type { DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
-import { EPS_SAME, weekStart } from './util';
+import type { BreakSpan, DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
+import { EPS_SAME, WEEK_DAYS, addDays } from './util';
+import { spanOn, spansOf } from './breaks';
 import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
 
 import { sameExOnce } from './machines';
@@ -396,9 +397,31 @@ export function modelOf(s: EngineState, today: () => string): Model {
   return { s, today, c: freshCaches() };
 }
 
-/** Whether the deload marked on Today is this week's. */
-export function isDeloadWeekIn(M: Model): boolean {
-  return !!M.s.deloadWeek && M.s.deloadWeek === weekStart(M.today());
+/** Every deload and rest span of the log, in date order (breaks.ts). */
+export function spansIn(M: Model): BreakSpan[] {
+  return spansOf(M.s.breaks);
+}
+
+/** The deload or rest span a date is in, or null. */
+export function breakOnIn(M: Model, d: string): BreakSpan | null {
+  return spanOn(spansIn(M), d);
+}
+
+/** Whether a date is a deload day: its sessions are deloads, done or not as one (analytics), and Today starts one. */
+export function deloadDayIn(M: Model, d: string): boolean {
+  const b = breakOnIn(M, d);
+  return !!b && b.k === 'deload';
+}
+
+/** Whether today is a deload day. */
+export function deloadTodayIn(M: Model): boolean {
+  return deloadDayIn(M, M.today());
+}
+
+/** Whether a date is a rest day: nothing is planned or missed on it, and its week asks that much less. */
+export function restDayIn(M: Model, d: string): boolean {
+  const b = breakOnIn(M, d);
+  return !!b && b.k === 'rest';
 }
 
 /* Freestyle mode: Today starts blank, so no routine is being
@@ -410,14 +433,23 @@ export function freeModeIn(M: Model): boolean {
   return M.s.settings.todayStart === 'free';
 }
 
-/* Rest weeks (V): a week off on purpose (a holiday, a break) is marked,
-   this week or last, from More options on Today. It is not a missed week:
-   the weekly average reaches past it (like a lighter week), the streak and
-   adherence skip it, and the coach reads it as recovery. Kept in settings,
-   so it syncs, as week-start dates. */
+/* A rest week (V): a week off on purpose (a holiday, a break), every day of it a rest day, marked ahead or after. It is
+   not a missed week: the weekly average reaches past it (like a lighter week), the streak and adherence skip it, and the
+   coach reads it as recovery. A week with some rest days asks for less instead (weekNeedIn). */
+/** Whether every day of the week starting `ws` is a rest day. */
 export function isRestWeekIn(M: Model, ws: string): boolean {
-  const r = M.s.settings.restWeeks;
-  return Array.isArray(r) && r.includes(ws);
+  return restDaysOfWeekIn(M, ws) === WEEK_DAYS;
+}
+
+/** How many days of the week starting `ws` are rest days. */
+export function restDaysOfWeekIn(M: Model, ws: string): number {
+  const sp = spansIn(M);
+  let n = 0;
+  for (let i = 0; i < WEEK_DAYS; i++) {
+    const b = spanOn(sp, addDays(ws, i));
+    if (b && b.k === 'rest') n++;
+  }
+  return n;
 }
 
 /** The muscles and joints the lifter has flagged as injured. */
@@ -427,11 +459,36 @@ export function injuredSetIn(M: Model): Set<string> {
 
 /** The flagged injury an exercise loads (its main muscle, a helper or a joint), or null. */
 export function exInjuryIn(M: Model, ex: Pick<Exercise, 'name' | 'primary' | 'secondary' | 'equip'>): string | null {
-  const s = injuredSetIn(M);
+  return loadsArea(ex, injuredSetIn(M));
+}
+
+/** The area of `areas` an exercise loads (its main muscle, a helper or a joint), or null. */
+function loadsArea(
+  ex: Pick<Exercise, 'name' | 'primary' | 'secondary' | 'equip'>,
+  s: ReadonlySet<string>
+): string | null {
   if (!s.size) return null;
   if (s.has(ex.primary)) return ex.primary;
   for (const m of ex.secondary) if (s.has(m)) return m;
   for (const j of exJoints(ex)) if (s.has(j)) return j;
+  return null;
+}
+
+/* Back from an injury with Ease Back In (V to a lifter, 2026-12-07: back from an injury "it asks you if you want
+   to go lighter anywhere or pickup where u left off"): a lift that loads the area does its first session from that day
+   lighter, as a Lighter day does, and the session after picks up its targets from before. */
+/** The area an exercise eases back from on date `d`: one cleared with Ease Back In that it has not been done since. */
+export function easingIn(
+  M: Model,
+  ex: Pick<Exercise, 'id' | 'name' | 'primary' | 'secondary' | 'equip'>,
+  d: string
+): string | null {
+  for (const e of M.s.ease || []) {
+    if (e.on > d || !loadsArea(ex, new Set([e.id]))) continue;
+    // Done since, not held by the injury (a session earlier the day it was cleared was still held).
+    if (!M.s.sessions.some(x => x.date >= e.on && x.date <= d && x.ex.some(b => b.exId === ex.id && !b.inj)))
+      return e.id;
+  }
   return null;
 }
 
@@ -620,7 +677,11 @@ export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name
 
 /** The routine in use: the one chosen, else the first. */
 export function activeRoutineIn(M: Model): Routine {
-  return M.s.routines.find(r => r.id === M.s.activeRoutineId) || M.s.routines[0];
+  return activeOf(M.s.routines, M.s.activeRoutineId);
+}
+/** The routine in use among `routines`: the one with id `id`, else the first. */
+export function activeOf<R extends { id: string }>(routines: readonly R[], id: string): R {
+  return routines.find(r => r.id === id) || routines[0];
 }
 
 /** Clears every value built from the log, so the next read builds it again. */

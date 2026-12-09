@@ -11,7 +11,7 @@ import {
   exNameIn,
   freeModeIn,
   injuredSetIn,
-  isDeloadWeekIn,
+  breakOnIn,
   isRestWeekIn,
   sortedSessionsIn,
   unitAt
@@ -30,8 +30,8 @@ import {
   TREND_WEEKS
 } from './formulas';
 import { MK, ML, isCompound, noE1 } from './library';
-import { andList, r1, weekStart, PERCENT, pctOf, shareWords, WEEK_DAYS } from './util';
-import { effLeast, effScaleOf, LIGHT_RIR } from './format';
+import { andList, r1, weekStart, PERCENT, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
+import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
 import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
@@ -200,22 +200,26 @@ export function atRangeTopIn(M: Model, id: string): boolean {
   return lw.length > 0 && lw.every(q => q.r >= top);
 }
 
-/** Before any advice: no sessions yet, a rest week or a deload week, each said with nothing to do; null otherwise. */
+/** Before any advice: no sessions yet, a rest or a deload, each said with nothing to do; null otherwise. */
 function quietWeekIn(M: Model): CoachLine | null {
   if (!M.s.sessions.length)
     return { tone: 'blue', text: 'Log your first session. Advice starts after a few sessions.', act: null };
-  if (isRestWeekIn(M, weekStart(M.today())))
+  const sp = breakOnIn(M, M.today());
+  const through = sp ? fmtDateFrom(sp.to, M.today()) : '';
+  if (sp && sp.k === 'rest')
     return {
       tone: 'blue',
-      text: 'Rest week. Nothing to hit this week.',
+      text: isRestWeekIn(M, weekStart(M.today()))
+        ? 'Rest week. Nothing to hit this week.'
+        : `Resting through ${through}.`,
       why: 'It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.',
       act: null
     };
-  if (isDeloadWeekIn(M))
+  if (sp && sp.k === 'deload')
     return {
       tone: 'blue',
-      text: `Deload week. It ends Sunday.`,
-      why: `Half the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
+      text: sp.to === M.today() ? 'Deload today.' : `Deload through ${through}.`,
+      why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
       act: null
     };
   return null;
@@ -359,7 +363,7 @@ export function coachIn(M: Model): CoachLine {
         FATIGUE_STALLS
       )}. A deload week may help.`,
       why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. Isolation and core lifts are not counted.`,
-      act: { label: 'Start a Deload Week', deload: true }
+      act: { label: 'Plan a Deload', deload: true }
     };
   const inj = injuredSetIn(M);
   const avg = actualAvg4In(M);

@@ -20,6 +20,9 @@ type Save = {
   deloadWeek?: unknown;
   injuries?: unknown[];
   trash?: unknown[];
+  breaks?: unknown[] | undefined;
+  ease?: unknown[] | undefined;
+  weekPlans?: unknown[] | undefined;
   draft?: unknown;
   sessions: Dated[];
   cardio?: Dated[];
@@ -71,7 +74,9 @@ export function chunksOf(st: Save): Record<string, Doc> {
       measurements: [],
       deloadWeek: st.deloadWeek || null,
       injuries: st.injuries || [],
-      trash: st.trash || []
+      trash: st.trash || [],
+      // Lists of records a newer build added, each only when it holds one, so a core of a log with none is as before.
+      ...Object.fromEntries(CORE_LATER.flatMap(k => ((st[k] || []).length ? [[k, st[k]]] : [])))
     },
     draft: { draft: st.draft || null }
   };
@@ -163,8 +168,10 @@ export const hasDemo = (s: {
   cardio?: { demo?: boolean }[] | undefined;
 }): boolean => [s.sessions, s.bodyweights, s.measurements, s.cardio || []].some(a => a.some(x => x.demo));
 
+/** Core's lists a newer build added, each absent when empty: breaks, areas eased back in and the plans weeks ended with. */
+export const CORE_LATER = ['breaks', 'ease', 'weekPlans'] as const;
 /** Core's list fields and single fields, merged record by record or value by value. */
-export const CORE_ARR: readonly string[] = ['routines', 'exercises', 'injuries', 'trash'];
+export const CORE_ARR: readonly string[] = ['routines', 'exercises', 'injuries', 'trash', ...CORE_LATER];
 export const CORE_FIELDS: readonly string[] = ['version', 'activeRoutineId', 'deloadWeek'];
 
 /** The account's profile photo's document (photo.ts): written beside the log's, never one of them (isChunkId). */

@@ -120,7 +120,7 @@ const PLAN = [
         await P.ctx.close(); continue;
       }
       const step = PLAN[wk - 1]; const W = `week ${wk}${step.trim ? ' (trimmed)' : step.deload ? ' (deload)' : ''}: `;
-      if (step.deload) await ev(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); });
+      if (step.deload) await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); });
       await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); });
       await P.page.waitForTimeout(150);
       // What each lift shows before anything is typed.
@@ -212,7 +212,7 @@ const PLAN = [
         hist[b.id].push(h);
       }
       ok(await ev(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); const t = document.body.innerText; return !/NaN|undefined|Infinity/.test(t); }), T + W + 'nothing shown reads NaN, undefined or Infinity');
-      if (step.deload) await ev(() => { const L = window.__ironlog; L.state.deloadWeek = null; L.saveNow(); });
+      if (step.deload) await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.saveNow(); });
       state = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
       allErrors.push(...P.errors);
       await P.ctx.close();

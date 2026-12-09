@@ -82,10 +82,13 @@ async function startOn(P, dayIdx) {
 }
 // The Guide's How targets are set, as its text reads.
 const guideRules = P => P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); const t = (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); window.__ironlog.ACT.mClose(); return t; });
-// A Lighter day started as a lifter starts one: Change on Today's card, then Lighter day.
+// A one-day deload (Lighter Day until 2.83) started as a lifter starts one: Take a Break on Today's card, 1 Day, Start,
+// then the card's start, which reads Start Deload Session.
 async function startLighter(P) {
-  await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(200);
-  await P.page.click('#modal [data-act="altGo"][data-light="1"]'); await wait(250);
+  await P.page.click('#view .hero [data-act="brkOpen"]'); await wait(200);
+  await P.page.click('#modal [data-act="brkLen"][data-n="1"]'); await wait(100);
+  await P.page.click('#modal [data-act="brkGo"]'); await wait(200);
+  await P.page.click('#view .hero [data-act="startSession"]'); await wait(250);
 }
 const shows = (P, exId) => P.page.evaluate(exId => {
   const L = window.__ironlog; const d = L.state.draft; const b = d.ex.findIndex(x => x.exId === exId); const blk = d.ex[b];
@@ -781,7 +784,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     /* A deload week: half the sets rounded up, about 90% of what the normal day would ask in whole steps down, the bottom
        of the range. After 200 x 8 x 3: 2 sets of 180 lb for 6. */
     const P = await lifter(DAY_BENCH, weeks('A', USUAL8));
-    await P.page.evaluate(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); L.invalidate(); L.render(); }); await wait(100);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); L.invalidate(); L.render(); }); await wait(100);
     await startOn(P, 0);
     const s = await shows(P, 'bench');
     ok(s.rows.length === Math.ceil(3 / 2) && s.rows.every(r => r.w === 200 - Math.ceil((200 - 200 * 0.9) / BAR_STEP_LB) * BAR_STEP_LB && r.r === 6) && !s.tgt, 'P-36 a deload week after 200 x 8 x 3 on 6-10: 2 sets of 180 lb for 6, nothing to beat', s);
@@ -1237,7 +1240,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     for (const how of ['a Lighter Day', 'a deload week', 'back after 7 weeks']) {
       const log = how === 'back after 7 weeks' ? weeks('A', B185).map(([x, k, e]) => [addD(x, -42), k, e]) : weeks('A', B185);
       const P = await lifter(DAY_BENCH, log, { unit: 'kg', logUnit: 'lb' });
-      if (how === 'a deload week') await P.page.evaluate(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); L.invalidate(); L.render(); });
+      if (how === 'a deload week') await P.page.evaluate(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); L.invalidate(); L.render(); });
       if (how === 'a Lighter Day') await startLighter(P); else await startOn(P, 0);
       const s = await shows(P, 'bench');
       ok(s.rows.length > 0 && s.rows.every(r => r.w === 75), `P-45 ${how} after 185 x 8 x 3 typed in lb, the app in kg: 75 kg, the heaviest kg load at or under 90% (never 72.5)`, s.rows);

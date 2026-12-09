@@ -3,13 +3,21 @@
    bookkeeping around it is the sync's (sync.ts). */
 
 import { arr, sessCmp } from './records';
-import type { Trashed } from './records';
-import { realCount, stripDemo, unionById } from './chunks';
+import type { Rec, Trashed } from './records';
+import { CORE_ARR, realCount, stripDemo, unionById } from './chunks';
 import { sameRecord } from './merge';
 import { keptOnSession, unname } from './machines';
 import { draftCardio, draftSession } from './session';
 import type { Session } from './types';
-import { joinExercises, machineReadings, nameSessions, normalize, plainTemplate, putAside } from './normalize';
+import {
+  OPTIONAL_SETTINGS,
+  joinExercises,
+  machineReadings,
+  nameSessions,
+  normalize,
+  plainTemplate,
+  putAside
+} from './normalize';
 import { routineEmpty } from './routines';
 import { FIRST_MACHINE } from './model';
 import { state } from './store';
@@ -82,8 +90,9 @@ function nameJoined(st: State, unnamed: ReadonlyMap<string, ReadonlySet<string>>
 /** A first sign-in on a phone that holds a log of its own: the two combined (below), the account's copy made the agreed base; true when the other phone's workout in progress was saved as a session. */
 
 /** Whether log `S` holds anything the lifter made, as a first sign-in reads it, whichever layer decides the account:
-    never demo data; a session, a weigh-in, a measurement, cardio, a workout, a routine the lifter built or a custom
-    exercise. With none, the account's log is taken as it is. */
+    never demo data; a session, a weigh-in, a measurement, cardio, a workout, a routine the lifter built, a custom
+    exercise, an injury flagged, a break or an area eased back in. With none, the account's log is taken as it is. A
+    week's plan is not one: the plan is the routine's, which the routines read. */
 export function madeHere(S: State): boolean {
   const mine = { ...S };
   stripDemo(mine);
@@ -94,8 +103,31 @@ export function madeHere(S: State): boolean {
     S.draft ||
     mine.cardio.length ||
     mine.routines.some(r => !plainTemplate(r) && !routineEmpty(r)) ||
-    mine.exercises.some(e => e.custom)
+    mine.exercises.some(e => e.custom) ||
+    S.injuries.length ||
+    S.breaks?.length ||
+    S.ease?.length
   );
+}
+
+/* Core's lists joined in a way of their own (routines, lifts and Recently deleted, below); every other list of records
+   core holds, now and as builds add them (CORE_ARR), is joined record by record, so nothing the lifter made on either
+   side is left out because no line here names its list. */
+const JOINED_APART: ReadonlySet<string> = new Set(['routines', 'exercises', 'trash']);
+/* A setting is one choice, which the log the join is based on decides; one that is absent unless set (Your gym, the
+   profile, a name) and set only on the other side is a choice made there alone, and kept, as a lift's setting made on
+   one side only is (joinExercises). */
+/** The settings of `base` with each one set only in `other` taken from there. */
+function joinSettings(base: State, other: State): Rec {
+  const out: Rec = { ...base.settings };
+  for (const k of OPTIONAL_SETTINGS) if (!(k in out) && other.settings[k] !== undefined) out[k] = other.settings[k];
+  return out;
+}
+/** Core's other lists of logs `first` and `second` joined by id, `first`'s copy kept where both hold a record. */
+function coreLists(first: State, second: State): Rec {
+  const a: Rec = first,
+    b: Rec = second;
+  return Object.fromEntries(CORE_ARR.filter(k => !JOINED_APART.has(k)).map(k => [k, unionById(arr(a[k]), arr(b[k]))]));
 }
 /** A first sign-in's join of the phone's log `mine` with the account's `rState`, as `mergeFirstLink` in sync.ts makes it and a log kept aside is joined (joinLogs): the joined log, its machines named, and whether the other phone's workout in progress was saved as a session. */
 export function firstJoin(mine: State, rState: State): { joined: State; keptDraft: boolean } {
@@ -141,6 +173,9 @@ export function firstJoin(mine: State, rState: State): { joined: State; keptDraf
     acctCardio = acct(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine.cardio, 'cardio', y => y);
   const joined = normalize({
     ...base,
+    // Injuries, breaks and the like: the account's copy kept where both hold one, as a session's is.
+    ...coreLists(rState, mine),
+    settings: joinSettings(base, other),
     exercises: joinExercises(base.exercises, other.exercises),
     routines: unionById(base.routines, other.routines),
     sessions: unionById(acctSessions, own.sessions),
@@ -160,6 +195,8 @@ export function joinLogs(base: State, here: State): State {
   const own = firstUnnamed(kept ? [...here.sessions, kept] : here.sessions, base.sessions);
   const joined = normalize({
     ...base,
+    ...coreLists(base, here),
+    settings: joinSettings(base, here),
     exercises: joinExercises(base.exercises, here.exercises),
     routines: unionById(base.routines, here.routines),
     sessions: unionById(base.sessions, own.sessions),

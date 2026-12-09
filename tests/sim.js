@@ -211,4 +211,17 @@ function phoneOf(dir, o = {}) {
 }
 /** The tabs of one phone: one storage and one set of locks (phoneOf's `o.group`). */
 const tabGroup = (ls = new Map()) => ({ ls, tabs: [], locks: new Map() });
-module.exports = { phoneOf, accountOf, bundleOf, rng, tabGroup };
+const ROOT = path.join(__dirname, '..');
+/** The app's source at commit `sha`, unpacked once into the temporary directory, for a phone on an older build; fetched when this clone does not hold the commit. */
+function sourceAt(sha) {
+  const { execFileSync } = require('child_process');
+  const dir = path.join(require('os').tmpdir(), 'ironlog-src-' + sha.slice(0, 10));
+  if (fs.existsSync(path.join(dir, 'src', 'app', 'sync.ts'))) return dir;
+  // GitHub's WebKit and Chromium jobs run in a container as another user than the checkout's owner, and git then refuses the repository unless told it is safe.
+  const git = a => execFileSync('git', ['-c', 'safe.directory=' + ROOT, '-c', 'safe.directory=*', ...a], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
+  try { git(['cat-file', '-e', sha + '^{commit}']); } catch (e) { git(['fetch', '--quiet', '--depth', '1', 'origin', sha]); }
+  fs.mkdirSync(dir, { recursive: true });
+  execFileSync('tar', ['-x', '-C', dir], { input: git(['archive', sha, 'src/app']) });
+  return dir;
+}
+module.exports = { phoneOf, accountOf, bundleOf, rng, tabGroup, sourceAt };

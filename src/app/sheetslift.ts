@@ -9,7 +9,7 @@ import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { JOINTS, MUSCLES, onMachines, rackKind } from './library';
+import { onMachines, rackKind } from './library';
 import { kindOf, kindable } from './library';
 import {
   draftMachine,
@@ -75,16 +75,6 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b.exId)}</h3>${closeX()}</div>
     ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${onMachines(e) ? op('machineOpen', 'Machine') : op('bNew', markedNew(d, b.exId) ? 'Same Machine as Before' : 'New Machine or Gym')}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
-}
-
-/** Flag an injury: a joint or a muscle, and a note. */
-export function injurySheet(): TemplateResult {
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Flag an Injury</h3>${closeX()}</div>
-    <p class="small muted hastip" data-tip="Every exercise that loads this muscle (directly or as a helper) or this joint is marked in your sessions: its target pauses, loads cap at last time, and it is left out of below-target advice until cleared.">Not medical advice. Sharp or lasting pain: see a clinician.</p>
-    <div class="stack"><label class="field">Area<select id="injM"><optgroup label="Joints">${JOINTS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</optgroup><optgroup label="Muscles">${MUSCLES.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</optgroup></select></label>
-    <p class="small muted hastip u-m0" data-tip="Knee: squats, lunges, leg press, leg extensions, and curls. Hip: squats, hinges, hip thrusts, adductors, and abductors. Shoulder: presses, flyes, raises, pull-downs, pull-ups, dips. Elbow: curls, extensions, rows, pull-downs, dips. Wrist: curls, barbell and dumbbell presses, push-ups, front squats. A judgment from the movement, not a measurement.">Which Exercises a Joint Flag Marks</p>
-    <label class="field">Note (Optional)<input type="text" id="injNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only"></label>
-    <div class="row"><button class="btn primary" data-act="injSave">Flag It</button><button class="btn" data-act="mClose">Cancel</button></div></div></div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */

@@ -92,7 +92,7 @@ const SCREENS = [
   ['the check-in answered low', DEMO + START() + TAP('chk', { k: 'sleep', v: '1' }) + TAP('chk', { k: 'energy', v: '1' })],
   ['made lighter after the check-in', DEMO + START() + TAP('chk', { k: 'sleep', v: '1' }) + TAP('chk', { k: 'energy', v: '1' }) + TAP('makeLight', {}), null, /Made lighter/],
   ['a lighter day', DEMO + START(",light:'1'")],
-  ['a deload week', DEMO + "L.state.deloadWeek=L.weekStart(L.today());L.saveNow();" + START()],
+  ['a deload week', DEMO + "L.state.breaks=L.withSpan(L.state.breaks||[],{k:'deload',from:L.weekStart(L.today()),to:L.addDays(L.weekStart(L.today()),6)});L.saveNow();" + START()],
   ['a calibration set due', DEMO + REAL + FREE(['machPress', 'cableFly']), null, /Calibration Set/],
   ['warm-ups and a drop set', DEMO + START() + TAP('wAdd', { b: '0' }) + TAP('wAdd', { b: '0' }) + TICK(0, 2, null, 8, 2) + TAP('dropAdd', { b: '0' }), null, /drop/],
   ['a superset', DEMO + START() + TAP('bMenuDo', { op: 'bSs', b: '0' }), null, /Superset A/],

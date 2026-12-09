@@ -10,10 +10,11 @@ const ev=(f,a)=>page.evaluate(f,a);
 await ev(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.ui.tab='today';L.render();});
 await page.waitForTimeout(100);
 // hero
-// r35: one Start on the card; the 4 other ways to start are in Change, with the plan's days.
+// r35: one Start on the card; the other ways to start are in Change, with the plan's days (2.83: Lighter Day became
+// Take a Break's 1-day deload; Limited Equipment, Skip It and Log Cardio came in from More Options, V 2026-12-07).
 await page.click('.hero [data-act="startAltOpen"]');await page.waitForTimeout(80);
 const hero=await ev(()=>({opts:[...document.querySelectorAll('#modal .ob-opt')].map(b=>b.innerText.replace(/\n/g,' | ')),days:document.querySelectorAll('#modal [data-act="dayPick"]').length,card:document.querySelectorAll('.hero .btn').length}));
-ok(hero.opts.length===4&&hero.days>=3,'Change has 4 ways to start and the plan\'s days: '+hero.opts.join(' ; '));
+ok(JSON.stringify(hero.opts.map(o=>o.split(' | ')[0]))===JSON.stringify(['Short on Time','Limited Equipment','Pick for Me','Blank Session','Skip It','Log Cardio'])&&hero.days>=3,'Change has its 6 ways and the plan\'s days: '+hero.opts.join(' ; '));
 await ev(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(60);
 // start session
 await page.click('.hero [data-act="startSession"]:not([data-light])');
@@ -109,7 +110,7 @@ await page.click('.pcard [data-act="startSession"]');await page.waitForTimeout(8
 ok(await ev(()=>window.__ironlog.state.draft&&window.__ironlog.state.draft.dayIdx)===di&&await ev(()=>document.getElementById('modal').hidden),'start from pick works and closes sheet');
 await ev(()=>{window.__ironlog.state.draft=null;window.__ironlog.render();});
 // limited equipment
-await page.click('[data-act="heroMore"]');await page.click('[data-act="eqOpen"]');await page.waitForTimeout(50);
+await page.click('.hero [data-act="startAltOpen"]');await page.waitForTimeout(80);await page.click('#modal .ob-opt[data-go="eqOpen"]');await page.waitForTimeout(50);
 for(const k of ['machine','cable','smith'])await page.click(`[data-act="eqToggle"][data-k="${k}"]`);
 const eqp=await ev(()=>[...document.querySelectorAll('.eqsw li')].map(l=>l.innerText));console.log(eqp);
 ok(eqp.length>0,'limited equipment previews swaps');

@@ -262,6 +262,49 @@ export interface Injury {
   m: string;
   note: string;
   date: string;
+  /** The day Today asks how to come back, after a length picked when it was flagged; absent until cleared. */
+  ask?: string | undefined;
+}
+
+/** Days off the plan or done lighter, from `from` to `to`, both included (breaks.ts). Its id is its first day, as a day
+    is in one span at most. */
+export interface BreakSpan {
+  id: string;
+  k: 'deload' | 'rest';
+  from: string;
+  to: string;
+}
+
+/** A workout of the routine `r` skipped: its day `day` (and its second workout, `part` 2) on a fixed-weekday routine's
+    week of `on`, or done on a cycle's turn on `on` (breaks.ts). Its id names the day, the routine and the workout, so
+    one workout skipped is one record on every phone. */
+export interface BreakSkip {
+  id: string;
+  k: 'skip';
+  on: string;
+  r: string;
+  day: string;
+  part?: 2 | undefined;
+  /** When it was skipped (ms), so a cycle orders it among the day's sessions. */
+  t: number;
+}
+
+/** A break the lifter set: a span of days, or a workout skipped. */
+export type Break = BreakSpan | BreakSkip;
+
+/** An area cleared with Ease Back In: the lifts that load it (its id, a muscle or a joint, one record an area) do their
+    first session from `on` lighter. */
+export interface Ease {
+  id: string;
+  on: string;
+}
+
+/** The plan a week ended with, kept when the lifter changes the plan during it (its id is the week's Monday): the routine
+    in use (`r`, '' in Freestyle) and the workouts it planned a week (`n`). */
+export interface WeekPlan {
+  id: string;
+  r: string;
+  n: number;
 }
 
 /** A dumbbell rack as typed in Settings, in the gym's unit. */
@@ -311,7 +354,6 @@ interface EngineSettings {
   // The unit the lifter's scale is marked in, when set apart from the app's (390's Release B); absent, the app's.
   bwUnit?: 'kg' | 'lb' | undefined;
   priorities: MuscleKey[];
-  restWeeks?: string[] | undefined;
   todayStart?: 'free' | undefined;
   /** Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. */
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
@@ -365,6 +407,12 @@ export interface EngineState {
   bodyweights: Bodyweight[];
   cardio: CardioEntry[];
   injuries: Injury[];
+  /** Rest and deload days, and workouts skipped; absent when none. */
+  breaks?: Break[] | undefined;
+  /** Areas cleared with Ease Back In, each read until the lifts that load it are done again; absent when none. */
+  ease?: Ease[] | undefined;
+  /** The plans weeks ended with, where the lifter changed it during the week; absent when none. */
+  weekPlans?: WeekPlan[] | undefined;
   deloadWeek: string | null;
   settings: EngineSettings;
   /** The session in progress as the rules read it (OpenWorkout); absent or null with none. */

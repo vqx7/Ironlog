@@ -11,10 +11,12 @@
 import type {
   Asked,
   Bodyweight,
+  Break,
   CardioEntry,
   Day,
   DraftBlock,
   DraftSet,
+  Ease,
   Exercise,
   Injury,
   LoggedSet,
@@ -27,13 +29,27 @@ import type {
   Session,
   SessionEx,
   Settings,
-  Unit
+  Unit,
+  WeekPlan
 } from './types';
 import type { DraftLike } from './session';
 
 import { machineKeys } from './model';
 import type { State } from './store';
-import { clampN, hashStr, isDate, isNum, numOr, r1, r3, HUNDREDTHS, WEEK_DAYS, SUNDAY } from './util';
+import {
+  addDays,
+  clampN,
+  hashStr,
+  isDate,
+  isNum,
+  numOr,
+  r1,
+  r3,
+  weekStart,
+  HUNDREDTHS,
+  WEEK_DAYS,
+  SUNDAY
+} from './util';
 import { LB, unitOnGrid } from './units';
 import {
   BANDS,
@@ -101,6 +117,7 @@ import {
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
+import { skipOf, sortedBreaks, spanOf, withGaps, withSpan } from './breaks';
 import { profClean } from './profile';
 import { canon, oneSession, sameRecord } from './merge';
 import { cleanName, keptName, sameExOnce } from './machines';
@@ -655,10 +672,6 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   );
   const bwEvery = bwEveryKept(st.bwEvery);
   const blockWeeks = blockWeeksKept(st.blockWeeks);
-  const restWeeks = (() => {
-    const rw = arr(st.restWeeks);
-    return rw ? [...new Set(strings(rw, isDate))].sort().slice(-LIMITS.restWeeks) : [];
-  })();
   const rirScale = pick(st.rirScale, ['half', 'rpe'] as const);
   const userName = typeof st.userName === 'string' ? st.userName.replace(/\s+/g, ' ').trim().slice(0, LIMITS.name) : '';
   const secOrder = (() => {
@@ -742,8 +755,6 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(blockWeeks !== undefined ? { blockWeeks } : {}),
     // Today opens on a blank session; absent is the plan's day.
     ...(st.todayStart === 'free' ? { todayStart: 'free' } : {}),
-    // Rest weeks, week-start dates; the last two years kept.
-    ...(restWeeks.length ? { restWeeks } : {}),
     // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
     ...(rirScale ? { rirScale } : {}),
     // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -786,10 +797,14 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     bands
   };
   for (const k of OPTIONAL_SETTINGS) if (!(k in vals)) delete st[k];
+  for (const k of READ_ELSEWHERE) delete st[k];
   return Object.assign(st, vals);
 }
-/** The settings absent unless set: each is taken out of the merged copy when it is not (cleanSettings). */
-const OPTIONAL_SETTINGS = [
+/** The settings older builds kept that this one reads into records of the log's own (normalize): kept nowhere else. */
+const READ_ELSEWHERE = ['restWeeks'] as const;
+/** The settings absent unless set: each is taken out of the merged copy when it is not (cleanSettings), and one set on
+    one side alone is kept when two logs are joined (firstjoin.ts). */
+export const OPTIONAL_SETTINGS = [
   'accent',
   'style',
   'rirAsk',
@@ -799,7 +814,6 @@ const OPTIONAL_SETTINGS = [
   'bwEvery',
   'blockWeeks',
   'todayStart',
-  'restWeeks',
   'rirScale',
   'loadFill',
   'userName',
@@ -1569,28 +1583,127 @@ function cleanMeasurements(listed: unknown[]): Measurement[] {
     });
 }
 
+/* Breaks as stored (breaks.ts): a span with a kind and two dates, its start not after its end, or a skip of a routine's
+   day on a date with the moment it was made (every skip the app makes has it; one without is not the app's); anything
+   else is dropped. Each record's id is made from its own fields (spanOf, skipOf), never read, so two phones name one
+   break the same way and a damaged id cannot split it; of two with one id the first in the stored order is kept. Kept
+   in one order on every phone and in one key order, the newest LIMITS.breaks. */
+/** The breaks a save holds, each checked. */
+function cleanBreaks(listed: unknown[]): Break[] {
+  const out: Break[] = [];
+  for (const x0 of listed) {
+    const x = rec(x0);
+    if (!x) continue;
+    if ((x.k === 'rest' || x.k === 'deload') && isDate(x.from) && isDate(x.to) && String(x.from) <= String(x.to))
+      out.push(spanOf(x.k, String(x.from), String(x.to)));
+    else if (
+      x.k === 'skip' &&
+      isDate(x.on) &&
+      typeof x.r === 'string' &&
+      typeof x.day === 'string' &&
+      x.day &&
+      typeof x.t === 'number' &&
+      Number.isInteger(x.t) &&
+      x.t > 0
+    )
+      out.push(skipOf(String(x.on), fixId(x.r), x.day, x.part === 2 ? 2 : undefined, x.t));
+  }
+  /* A day is in one break at most: spans from two tabs, two phones or a first sign-in that cross are read in date
+     order, each later one taking its days from those before it, as setting it would have (withSpan). */
+  const once = firstOfEach(sortedBreaks(out));
+  let kept: Break[] = once.filter(b => b.k === 'skip');
+  for (const b of once) if (b.k !== 'skip') kept = withSpan(kept, b);
+  return kept.slice(-LIMITS.breaks);
+}
+/** A list with one record an id, the first of each. */
+function firstOfEach<X extends { id: string }>(list: readonly X[]): X[] {
+  const seen = new Set<string>();
+  return list.filter(x => !seen.has(x.id) && !!seen.add(x.id));
+}
+/** The areas cleared with Ease Back In a save holds: an area (the id) and a date each, one an area, the newest LIMITS.ease. */
+function cleanEase(listed: unknown[]): Ease[] {
+  const out: Ease[] = [];
+  for (const x0 of listed) {
+    const x = rec(x0);
+    if (x && isMuscleOrJoint(x.id) && isDate(x.on)) out.push({ id: String(x.id), on: String(x.on) });
+  }
+  out.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return firstOfEach(out).slice(-LIMITS.ease);
+}
+/** The plans weeks ended with a save holds: a Monday (the id), the routine in use ('' in Freestyle, which plans one) and
+    a whole number of workouts each, one a week, in date order, the newest LIMITS.weekPlans. */
+function cleanWeekPlans(listed: unknown[]): WeekPlan[] {
+  const out: WeekPlan[] = [];
+  for (const x0 of listed) {
+    const x = rec(x0);
+    const n = x ? x.n : null;
+    const r = x && typeof x.r === 'string' ? (x.r ? fixId(x.r) : '') : null;
+    if (!x || r === null || !isDate(x.id) || weekStart(String(x.id)) !== x.id) continue;
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= LIMITS.weekPlan && (r || n === 1))
+      out.push({ id: String(x.id), r, n });
+  }
+  out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return firstOfEach(out).slice(-LIMITS.weekPlans);
+}
+
+/** An injury's fields this build knows that may be absent: one that is not a date is dropped, not kept as unknown. */
+const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask']);
 /** The injuries a save holds, each checked. */
 function cleanInjuries(listed: unknown[]): Injury[] {
   /* As the weigh-ins: numbered among those kept, each a muscle or a joint (the filter), the '' never reached. Every
      build dates an injury as it is flagged; one with no valid date (a damaged save) keeps its flag, which holds the
      lifts that load it, with no date ('', Today then says no "since"), never the date of the phone reading it: two
      phones would read one log two ways (normalize also runs in the sync's comparison). */
-  return listed
+  const all = listed
     .filter(x0 => {
       const x = rec(x0);
       return !!x && isMuscleOrJoint(x.m);
     })
     .map((x0, xi) => {
       const x = rec(x0) || {};
-      return keepExtra(x0, {
-        id: typeof x.id === 'string' ? fixId(x.id) : did('j', x0, xi),
-        m: typeof x.m === 'string' ? x.m : '',
-        note: typeof x.note === 'string' ? x.note : '',
-        date: typeof x.date === 'string' && isDate(x.date) ? x.date : ''
-      });
+      return keepExtra(
+        x0,
+        {
+          id: typeof x.id === 'string' ? fixId(x.id) : did('j', x0, xi),
+          m: typeof x.m === 'string' ? x.m : '',
+          note: typeof x.note === 'string' ? x.note : '',
+          date: typeof x.date === 'string' && isDate(x.date) ? x.date : '',
+          // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
+          ...(isDate(x.ask) ? { ask: String(x.ask) } : {})
+        },
+        INJURY_KNOWN
+      );
     });
+  /* One injury an area, as flagging an area again keeps it (actsbreak.ts): two that two phones, two tabs or a first
+     sign-in flagged on one area are one, with the first day and the note of the one flagged first (the earlier date,
+     then the earlier id), the other's note where its own is empty, and the ask of the one flagged later, so nothing
+     typed is lost. */
+  const first = (a: Injury, b: Injury): boolean => a.date < b.date || (a.date === b.date && a.id < b.id);
+  const byArea = new Map<string, Injury>();
+  for (const j of all) {
+    const was = byArea.get(j.m);
+    if (!was) {
+      byArea.set(j.m, j);
+      continue;
+    }
+    const keep = first(j, was) ? j : was,
+      then = keep === j ? was : j;
+    const joined: Injury = { ...keep, note: keep.note || then.note };
+    const ask = then.ask !== undefined ? then.ask : keep.ask;
+    if (ask !== undefined) joined.ask = ask;
+    byArea.set(j.m, joined);
+  }
+  // Each area once, where it first stood in the list.
+  const out: Injury[] = [];
+  for (const j of all) {
+    const k = byArea.get(j.m);
+    if (k && !out.includes(k)) out.push(k);
+  }
+  return out;
 }
 
+/** The log's lists absent when empty, which a fresh log does not hold. */
+const OPTIONAL_LISTS = ['breaks', 'ease', 'weekPlans'] as const;
 /** The fields of a save this build does not know, within the limits a record's unknown fields have. */
 function unknownFields(s: Rec, f: Fresh): Rec {
   /* The fields this build does not know, kept as they came and after its own,
@@ -1601,6 +1714,7 @@ function unknownFields(s: Rec, f: Fresh): Rec {
      merge. */
   const rest: Rec = { ...s };
   for (const k of Object.keys(f)) delete rest[k];
+  for (const k of OPTIONAL_LISTS) delete rest[k];
   delete rest.priors;
   // Kept within the limits a record's unknown fields have.
   const extra: Rec = {};
@@ -1678,8 +1792,21 @@ export function normalize(input: unknown): State {
      writes, too). */
   const d = rec(raw.draft);
   const draft = d && Array.isArray(d.ex) && typeof d.date === 'string' && isDate(d.date) ? cleanDraft(d, d.date) : null;
-  const dw = raw.deloadWeek;
   const injuries = cleanInjuries(arr(raw.injuries) || []);
+  /* The rest weeks and the deload week older builds marked are breaks like any other: read into the log's own list, as
+     spans of their week on the days no break of the lifter's own holds (as the lifter's were read before theirs), and
+     kept nowhere else, so a break has one home and every phone and tab joins it as the record it is. */
+  const settingsIn = rec(s.settings);
+  const restWeeks = settingsIn
+    ? [...new Set(strings(arr(settingsIn.restWeeks) || [], isDate))].sort().slice(-LIMITS.restWeeks)
+    : [];
+  const dw = raw.deloadWeek;
+  let breaks = cleanBreaks(list('breaks'));
+  for (const w of restWeeks) breaks = withGaps(breaks, spanOf('rest', w, addDays(w, WEEK_DAYS - 1)));
+  if (typeof dw === 'string' && isDate(dw)) breaks = withGaps(breaks, spanOf('deload', dw, addDays(dw, WEEK_DAYS - 1)));
+  breaks = breaks.slice(-LIMITS.breaks);
+  const ease = cleanEase(list('ease'));
+  const weekPlans = cleanWeekPlans(list('weekPlans'));
   const ar = raw.activeRoutineId;
   const want = typeof ar === 'string' ? fixId(ar) : null;
   const activeRoutineId = want != null && routines.some(r => r.id === want) ? want : routines[0].id;
@@ -1694,10 +1821,16 @@ export function normalize(input: unknown): State {
     bodyweights,
     measurements,
     draft,
-    deloadWeek: typeof dw === 'string' && isDate(dw) ? dw : null,
+    // Read into the breaks above; the field stays for the documents older builds read.
+    deloadWeek: null,
     injuries,
     cardio,
     trash,
+    // Rest and deload days and workouts skipped (breaks.ts), areas cleared with Ease Back In, and the plans weeks ended
+    // with where it changed during them: each a list of records, absent when empty, so a log with none is as before.
+    ...(breaks.length ? { breaks } : {}),
+    ...(ease.length ? { ease } : {}),
+    ...(weekPlans.length ? { weekPlans } : {}),
     ...extra
   };
 }

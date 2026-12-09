@@ -565,14 +565,15 @@ const LB = 0.45359237;
     ok(c1n && c1n === c1t && /3 sessions a week from its 2 training days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header plans ' + c1n + ' sets a week, as Today\'s This week does (' + c1t + '), and Weekly Volume says it counts 3 sessions a week from its 2 training days (r54: 46 beside 39, "scaled from a 4-day cycle to 7 days")', c1);
     await back();
 
-    // C2 and C4: a rest week marked under More options on Today.
+    // C2 and C4: a rest week set with Take a Break on Today (More options before 2.83).
     await log([]);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.heroMore = false; L.render(); });
-    await page.click('[data-act="heroMore"]'); await wait(150); await page.click('[data-act="restWkOpen"]'); await wait(150);
-    await page.click('#modal [data-act="restWk"]'); await wait(150); await ev(() => window.__ironlog.ACT.mClose());
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await page.click('#view [data-act="brkOpen"]'); await wait(150); await page.click('#modal [data-act="brkKind"][data-k="rest"]'); await wait(80);
+    await page.click('#modal [data-act="brkDay"][data-d="2026-10-12"]'); await wait(60); await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(60);
+    await page.click('#modal [data-act="brkGo"]'); await wait(150); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     await openAll();
     const rw = await ev(() => { const L = window.__ironlog; const h = document.getElementById('help-wk'); return { rest: L.isRestWeek('2026-10-12'), help: h ? h.textContent : '', bar: [...document.querySelectorAll('#wkbar button')].map(b => b.getAttribute('aria-label')) }; });
-    ok(rw.rest && /marked under More Options on Today/.test(rw.help), 'a rest week marked under More options on Today: This week\'s help says so (r54 said "marked in Settings", which has no such control)', rw.help);
+    ok(rw.rest && /set with Take a Break on Today/.test(rw.help), 'a rest week set with Take a Break on Today: This week\'s help says so (r54 said "marked in Settings", which has no such control)', rw.help);
     ok(rw.bar.length === 7 && rw.bar.every(t => !/planned|missed/.test(t)) && /Mon Oct 12: rest week/.test(rw.bar[0]), 'and the week bar plans nothing in it: no day reads planned or missed, Monday reads rest week (r54: Upper A, planned, under "Rest Week. Nothing planned.")', rw.bar);
     await back();
 

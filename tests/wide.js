@@ -153,7 +153,36 @@ function wide(seed, LIB) {
   const raw = { version: 5, exercises, routines, activeRoutineId: 'r1', sessions, bodyweights, measurements: [], cardio, injuries, draft: null, deloadWeek: chance(0.12) ? 'THIS_WEEK' : null, trash: [], settings };
   // A close variation never done (same equipment and main muscle as a lift that was), for a first session borrowed from it (r32.1).
   const kin = LIB.filter(e => !seen.has(e.id) && !e.bw && lifts.some(L => !L.e.custom && L.e.equip === e.equip && L.e.primary === e.primary && ['barbell', 'dumbbell', 'landmine'].includes(e.equip)));
-  return { raw, today, ids: [...lifts.map(L => L.e.id), ...(gone ? [gone] : []), 'constructor', pick(LIB).id, ...(kin.length ? [pick(kin).id] : [])] };
+  const ids = [...lifts.map(L => L.e.id), ...(gone ? [gone] : []), 'constructor', pick(LIB).id, ...(kin.length ? [pick(kin).id] : [])];
+  // Breaks set with Take a Break (2.83): deload and rest days, before, around and after today, a workout skipped, a lift
+  // eased back in after an injury cleared, an injury that asks how it is, and a week whose plan changed during it. From a stream of their own, and only in
+  // half the ordinary histories, so every other history stays the one it was and still reaches the coach's rarer lines
+  // (a break on today or just behind says the break first and holds a deload suggestion back).
+  if (mode !== 'normal' || seed % 2) return { raw, today, ids };
+  const b = rng(seed ^ 0x2c1b3c6d); const bPick = a => a[Math.floor(b() * a.length)]; const bChance = p => b() < p; const bInt = (lo, hi) => lo + Math.floor(b() * (hi - lo + 1));
+  const breaks = [];
+  const wsOf = d => { const t = new Date(d + 'T12:00:00'); return dayAt(d, -((t.getDay() + 6) % 7)); };
+  if (bChance(0.25) && sessions.length) { const d = sessions[bInt(0, sessions.length - 1)].date; const n = bPick([1, 1, 7]); breaks.push({ k: 'deload', from: n === 7 ? wsOf(d) : d, to: dayAt(n === 7 ? wsOf(d) : d, n - 1) }); }
+  if (bChance(0.2)) { const from = dayAt(today, -bInt(0, 4)); breaks.push({ k: bPick(['rest', 'deload']), from, to: dayAt(from, bInt(0, 13)) }); }
+  if (bChance(0.15)) { const from = dayAt(today, bInt(1, 20)); breaks.push({ k: bPick(['rest', 'deload']), from, to: dayAt(from, bPick([0, 6, 13])) }); }
+  if (bChance(0.12)) { const from = dayAt(wsOf(today), -7 * bInt(1, 6)); breaks.push({ k: 'rest', from, to: dayAt(from, 6) }); }
+  const trainDays = R1.days.map((d, i) => [d, i]).filter(([d]) => !d.rest);
+  if (bChance(0.25) && trainDays.length) {
+    for (let i = bInt(1, 2); i > 0; i--) {
+      const [d, di] = bPick(trainDays);
+      const on = weekly ? dayAt(wsOf(today), di - 7 * bInt(0, 2)) : dayAt(today, -bInt(0, 9));
+      breaks.push({ k: 'skip', on, r: R1.id, day: d.id, ...(bChance(0.1) ? { part: 2 } : {}), t: new Date(on + 'T12:00:00').getTime() });
+    }
+  }
+  // In the order the app stores them (breaks.ts sortedBreaks): by day, a span's first or a skip's, then kind.
+  const at = x => (x.k === 'skip' ? x.on : x.from);
+  breaks.sort((x, y) => (at(x) < at(y) ? -1 : at(x) > at(y) ? 1 : x.k < y.k ? -1 : x.k > y.k ? 1 : 0));
+  if (breaks.length) raw.breaks = breaks;
+  if (bChance(0.15)) raw.ease = [{ id: bChance(0.6) ? bPick(lifts).e.primary : bPick(JOINTS), on: dayAt(today, -bInt(0, 20)) }];
+  if (injuries.length && bChance(0.5)) injuries[0].ask = dayAt(today, bInt(-3, 7));
+  // The plan changed during a week (act.ts keeps it with the week): a routine's own count, or Freestyle's one.
+  if (bChance(0.3)) raw.weekPlans = [{ id: dayAt(wsOf(today), -7 * bInt(1, 8)), r: R1.id, n: bInt(1, 6) }, ...(bChance(0.4) ? [{ id: wsOf(today), r: '', n: 1 }] : [])];
+  return { raw, today, ids };
 }
 
 // Everything the 74 say about one history, in each page: called in one fixed
@@ -182,7 +211,7 @@ function digest(spec) {
   const ws0 = (() => { const t = new Date(today + 'T12:00:00'); const g = (t.getDay() + 6) % 7; return add(today, -g); })();
   const weeks = [...new Set([...Array.from({ length: 10 }, (_, i) => add(ws0, -7 * i)), ...((s.settings.restWeeks) || []), add(ws0, 7)])];
   // The accessors and readers with no arguments.
-  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'isDeloadWeek', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach', 'movers', 'readiness', 'stalledIds']) call(n);
+  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'deloadToday', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach', 'movers', 'readiness', 'stalledIds']) call(n);
   // Identity, which values cannot show.
   const idn = [];
   for (const id of ids) { const rec = s.exercises.find(e => e.id === id); if (rec) idn.push(['EX is the record', id, L.EX(id) === rec]); }
@@ -269,7 +298,7 @@ function digest(spec) {
 // A page left open past midnight (r52), run in one page P (tests/r64.js): midnightRun reads it from Sunday into Monday,
 // before, after with Sunday's caches, and after invalidate; `after(P, j)`, when given, is run in the same moment after
 // each read j (0, 1 and 2) and its answer kept beside it.
-const MIDNIGHT_KEYS = ['isDeloadWeek', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace', 'movers', 'stalledIds', 'readiness'];
+const MIDNIGHT_KEYS = ['deloadToday', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace', 'movers', 'stalledIds', 'readiness'];
 // Each read whole in the digest's encoding (the second r52 review hid a change in avgWeeks's notes from JSON), and the log after it; each lift's plan beside its suggestion.
 function midnightRead([ids, keys, S, E]) { const L = window.__ironlog; const ser = new Function(`return (${S})`)(), err = new Function(`return (${E})`)(); const o = {}; for (const k of keys) { try { o[k] = ser(k === 'recentLighter' ? L[k](28) : L[k]()); } catch (e) { o[k] = err(e); } } for (const id of ids) { try { o['p ' + id] = ser(L.planFor(id)); o['s ' + id] = ser(L.suggest(id, L.planFor(id), {})); o['d ' + id] = ser(L.daysOff(id)); } catch (e) { o['s ' + id] = err(e); } } o.idx = ser(L.IDX()); o.dix = ser(L.dateIndex()); o.log = ser(L.state); return JSON.stringify(o); }
 async function midnightRun(P, h, after) {

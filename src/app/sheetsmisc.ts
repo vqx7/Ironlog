@@ -1,15 +1,14 @@
 /* The sheets that ask one thing: a question with its
-   answers, a block of text to copy or paste, a rest week, the sessions of a
+   answers, a block of text to copy or paste, the sessions of a
    day with two, and cardio logged on its own. Each is drawn by lit-html, and opened and
    answered by the actions by their data-act, through events.ts's table. */
 
 import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { addDays, today, weekStart, WEEK_DAYS } from './util';
+import { today } from './util';
 import { fmtDate, sessTm } from './format';
 import { CARDIO } from './library';
-import { isRestWeek } from './live';
 import { distU, sessionsOn } from './display';
 import { marked } from './marks';
 import type { ConfirmSheet, TextSheet } from './modals';
@@ -31,21 +30,6 @@ export function textSheet(m: TextSheet): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>
     <p class="small muted">${marked(m.help)}</p><textarea id="mText" aria-label=${m.title || 'Text'} class="u-minh220_fs13" ?readonly=${!!m.readonly}>${m.text || ''}</textarea>
     <div class="row u-mt10">${m.readonly ? html`<button class="btn primary" data-act="copyText">Copy</button>` : html`<button class="btn primary" data-act="importText">Import</button>`}<button class="btn" data-act="mClose">Close</button></div></div>`;
-}
-
-/** The rest week sheet: this week or last marked as a week off on purpose, or taken off again. */
-export function restWeekSheet(): TemplateResult {
-  const cur = weekStart(today());
-  const weeks: [string, string][] = [
-    [cur, 'This Week'],
-    [addDays(cur, -WEEK_DAYS), 'Last Week']
-  ];
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rwH"><div class="sheet-h"><h3 id="rwH">Rest Week</h3>${closeX()}</div>
-    <p class="small muted u-m0-0n10">A planned week off. Not counted as missed.</p>
-    <div class="stack">${weeks.map(([w, l]) => {
-      const on = isRestWeek(w);
-      return html`<button class=${'btn fullw ' + (on ? 'primary' : '')} data-act="restWk" data-w=${w} aria-pressed=${String(on)}>${l}, ${fmtDate(w)} to ${fmtDate(addDays(w, WEEK_DAYS - 1))}${on ? ': rest week' : ''}</button>`;
-    })}</div></div>`;
 }
 
 /** The sheet of a day with more than one session: each opens in History. */

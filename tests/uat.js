@@ -108,12 +108,13 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   const keptC = sp.compounds.filter(n => !sp.skipped.includes('Skip ' + n));
   ok(keptC.length >= 1 && sp.skipped.some(x => /Pec Deck|Push-up/.test(x)), 'Short on Time keeps a main lift and drops isolation work first (kept ' + keptC.join(', ') + '; ' + sp.skipped.join('; ') + ')');
 
-  // Deload count on Today matches the session.
+  // Deload count on Today matches the session: a week of deload days set as Take a Break sets them (2.83, NEW-283), the
+  // card's pill saying so where its date line was.
   await fresh();
-  const dl = await ev(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.ui.todayDay = 2; L.render(); const m = document.querySelector('.hero .muted').textContent.match(/(\d+) sets \(deload\)/); return m && +m[1]; });
+  const dl = await ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); L.state.breaks = [{ k: 'deload', from: ws, to: L.addDays(ws, 6) }]; L.invalidate(); L.ui.todayDay = 2; L.render(); const pill = document.querySelector('.hero .kpill'); const m = document.querySelector('.hero h2 + p').textContent.match(/(\d+) sets/); return { pill: pill ? pill.textContent.trim() : '', n: m && +m[1] }; });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(100);
-  const dn = await ev(() => { const d = window.__ironlog.state.draft; const n = d.ex.reduce((a, b) => a + b.sets.length, 0); window.__ironlog.state.deloadWeek = null; return n; });
-  ok(dl === dn, `deload sets on Today match the session (${dl} vs ${dn})`);
+  const dn = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const n = d.ex.reduce((a, b) => a + b.sets.length, 0); delete L.state.breaks; L.invalidate(); return n; });
+  ok(/^Deload · Day \d\/7$/.test(dl.pill) && dl.n === dn, `deload sets on Today match the session (${dl.n} vs ${dn}), the card saying Deload (${dl.pill})`);
 
   // Editing a saved session: re-ticking a set does not start the rest timer.
   await fresh();

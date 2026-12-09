@@ -357,6 +357,118 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-291, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1, REV46-2 and REV47-1)
+
+- **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
+  19:50: "user must have easily optionality to carry over or skip a day in a plan if they miss/skip/sit out a workout.
+  No convolution"):** one button beside **Change** on Today's card, with a dropdown triangle, opening one sheet for a
+  Deload, Rest or Injury. A deload or rest is dated days (`settings.breaks`, breaks.ts), picked on a two-week
+  calendar (back 4 weeks to mark one after it happened, ahead a year) or as 1 Day, 1 Week or 2 Weeks, and it ends by
+  itself; one span set over another takes its days, End keeps the days before today, Remove takes it out. Older
+  builds' marks (`restWeeks`, `deloadWeek`) are read as spans and kept as they are, so no log is rewritten. A rest day
+  asks for nothing: its week asks that many sessions less (`weekNeedIn`, `weekOffIn`), so the ring, This week, the week
+  bar, the streak and adherence all read one count; a week all rest neither joins nor breaks the streak, adherence and
+  the weekly averages pass it, and a cycle holds through rest days. A session on a deload day is a deload by its date
+  (analytics' index), marked before or after it was saved, so it sets no target and the line skips it. **Skip It**
+  (Change, and the carried-over banner) lets one workout go: on fixed weekdays it is not owed that week; on a cycle the
+  next one is ready now (`skip` entries in `breaks`). A workout missed earlier in the week is offered as carried over,
+  with **Skip It** and **Do X Instead**. Lighter Day moved into it as a one-day deload (V's call), and More Options with
+  Deload Week, Rest Week and Flag an Injury went (restWeekSheet, injurySheet and their actions removed). An injury is
+  flagged by a tap on the body or a muscle picked, Until Cleared, 1 Week or 2 Weeks (`ask`, the date the card asks
+  "Ready to come back?"); cleared, **Ease Back In** (`settings.ease`: each lift that loads the area does its next
+  session lighter, once) or **Pick Up Where I Left Off**. After `DELOAD_ASK_WEEKS` (6) straight weeks of training with
+  no lighter, rest or empty week, the card asks once (**Plan**, or put off on that phone, `DELOAD_ASK_KEY`). Charts: a
+  lift's deload or lighter sessions are a second series off the line, a session held for an injury stays on it ringed
+  in red, and weekly sets stripe and name a deload or rest week. The card says a break on today as a pill where its
+  date line was, and on a rest day its start is **Train Anyway**, not the orange one. Each choice has its own icon and
+  colour (V, 2026-12-07 19:31, on the first draft: no wording like "hard week", messages that stand out, no plain
+  white pills). Kept from the existing rules: a deload is half the sets at about 90% in whole steps; a lighter
+  session sets no target. A trend that left held sessions out was tried and reverted: it broke r54b's stall ruling
+  (a lift held, then cleared, reads its stall over every week it was flat). tests/breaks.js (every section fails on
+  2.82), tests/personas.js 23 (a lifter's weeks of breaks by taps), tests/coherence.js (a week with breaks, one count
+  everywhere), tests/migration.js (2.81's marks byte for byte; breaks, ease and ask kept and checked; 2.81 keeps them),
+  and the wide histories (tests/wide.js) carry breaks from a random stream of their own, so tests/engine.js reads
+  breaks.ts and every new branch of weeks.ts, model.ts, pick.ts and coach.ts.
+- **NEW-284, Sunset Coast's sun behind the new button:** **Take a Break** is wider than More Options was, and covered
+  most of the sun (tests/personas.js 21 failed: the top of the sun drew the same with the art hidden). The sun is set
+  further right, beside the **?** behind the right palm (`SUN_ART`, cx 118 to 176), and in Sunset Coast the card's
+  **?** sits on the buttons' plate so it stays readable over the sun. Paint only; every box as in Standard.
+- **NEW-285, a deload day's card counted its own sets:** the card halved each lift's sets itself where the session uses
+  `lighterSets`, the same today at half, apart with any other share (the card said 14 where the session held 10 at a
+  third, tests/coherence.js). One function now.
+- **Found by GitHub's first run (42e29f7):** NEW-286, the card's row had a fraction of a pixel to spare at 320 px
+  (3 at 375), so GitHub's Chromium put the **?** on its own line; below 390 px the two buttons are narrower, and
+  tests/breaks.js 12 wants 12 px to spare at 390, 375 and 320. NEW-287, the injury part had lost 2.82's optional
+  note; it is back, kept while the sheet redraws and shown in **On and Planned**. Eleven suites still drove the
+  controls 2.83 took away (Lighter Day in Change, More Options' Deload Week, the injury sheet) or read the
+  carried-over note as words, and the wide histories' breaks were not in stored order; each now goes through
+  Take a Break or reads the banner.
+- **The independent review of 2.82 and 2.83 (REV44, report only; claude/ironlog-rev44-review-report.md):** 18
+  findings, each rerun on a422d6a before acting. Fixed, each with a check in tests/breaks.js 13 or tests/session.js L-56
+  that fails on a422d6a: 2.82's `keepUnits` wrote no-break spaces into textareas read back (notes, the backup text,
+  Notes and Cues; it now leaves a field's text alone); **End** on an older build's mark wrote over the lifter's own
+  breaks inside it (`withGaps`); a cycle's skip ordered after the day's sessions (a skip keeps when it was made, `t`)
+  and said as done; **Skip It** on a day opened ahead skipped this week's; easing back owed after **Pick Up Where I Left
+  Off** or a new flag; a lift added while easing back saved to the routine at half its sets; This Week's planned sets
+  as a fraction and halved for the whole week on a one-day deload (counted day by day); the Freestyle card carrying the
+  routine's workouts over; the card and Workout preview not saying an eased lift's sets (`easesBack`, one rule); a past
+  week's title and this week's streak reading another count than the ring (`weekNowNeedIn`); today's skipped workout
+  still offered; a week with rest only on days with nothing planned left out of the averages; "Freestyle (Deload)"; an
+  area flagged again losing its note and first day; an ended break that could not be taken off (the **Ended** list).
+  Left for V (PENDING.md): a lift renamed on 2.81 to its new name reading lower case on a phone not yet updated
+  (REV44-3), and a first sign-in keeping only one side's breaks and injuries (REV44-5). Two tabs each adding a break
+  before hearing the other keep the later list, as every setting changed in two places keeps the later edit
+  (REV44-4): this entry said at first that both are kept, from a hand check whose second tab was not deaf, and that
+  was wrong.
+- **The recheck of those fixes (REV45, by someone who did not write them):** four of them had edges, each fixed with a
+  check in tests/breaks.js 13 that fails on e288e90: a cycle's deload midweek now lowers the week's planned sets by its
+  days; End or Remove does what its row said when drawn, not what the clock reads at the tap; a workout skipped and then
+  done anyway is said as done; a skip with no time goes before the day's sessions. One is V's (REV45-2): a routine cut
+  midweek counts against the plan its sessions recorded once the week is past.
+- **The final recheck (REV46, on 16d2583):** the four fixes hold, and it found two edges left by patches. V (2026-12-08
+  09:31): "Redo it I'm not settling for any Band-Aids". End had been patched twice in its tap (REV44-2, REV45-3) and was
+  still wrong on a row left open days past a rest week an older build set (REV46-2); it is now one rule, `withEnded`
+  (breaks.ts): only the break's own days change, End its days from today on, Remove all. REV45-5 had given a skip with
+  no time a place among the day's sessions, a guess either way (REV46-1); a skip is now kept only with its time, which
+  every skip the app makes has.
+- **One account on every device (V, 2026-12-08 11:54: "why is it not functioning like any other app where its just one
+  account regardless of how many devices ... Are we not using objects classes ... that would make this proper?"):**
+  breaks and eased areas had been kept as one value inside the settings, so they behaved as a setting (the later save
+  whole) where the lifter expects records: two tabs or two phones each adding a break kept one (REV44-4), and a first
+  sign-in kept the account's settings and so dropped the phone's breaks, eased areas and, listed by hand, its injuries
+  (REV44-5). Each is now a record of the log's own list, named by its natural key (a span's first day, a skip's day
+  and workout, an eased area's area), a row of its own kind on the account's rows and a record of core in the
+  documents; a first sign-in joins every list core holds record by record (`coreLists` over `CORE_ARR`), so a list
+  added later is joined with no line naming it. tests/breaks.js 14 runs it on phones in Node and fails on b605018.
+- **A week is read against the plan it ended with (V, 2026-12-08: "Obviously do the right thing no fucking quirks"):**
+  a change that moves the plan (another routine, days added or taken off, Freestyle on or off) keeps the new plan with
+  that week as part of the change (`keepWeekPlan`, act.ts, the log's `weekPlans`), and a past week reads it, else what
+  its sessions recorded, so a routine cut after the week's last workout reads the same on the Sunday and the Monday
+  after (REV45-2). Building it found that every past week read as one a week while Freestyle was on, and a week of
+  Freestyle sessions alone against the routine (NEW-288). tests/week.js 10 fails on b605018.
+- **No phone drops what a newer one keeps (NEW-289; V, 2026-12-08 13:04: "fix everything i called you out on especially
+  2"):** a phone on 2.82 writes the account's core without the lists it does not know, so on an account its documents
+  decide it erased a break set on 2.83. An account a phone on 2.83 syncs now asks for its level (3) before anything is
+  written (`raiseLevel`), and a phone on an older build stops, says to update and writes nothing, its log kept. A rule
+  reading an older build's core as silent on the lists was tried and taken out: it needed every core to carry the
+  lists even when empty, and in Node a 2.82 phone and a 2.83 phone then wrote core in turn on every sync with nothing
+  changed (12 writes in 6 rounds). tests/breaks.js 14 runs a phone on 2.82's source beside this build.
+- **Every list of things the lifter makes is records (NEW-290; V, 2026-12-08 13:05: "all such patterns must be
+  rectified properly"):** an audit of the settings found one more: the rest weeks older builds kept inside the settings
+  and their deload week beside them, now read into the log's breaks and kept nowhere else. Every other setting is one
+  choice whose later change is the right one.
+- **A first sign-in keeps a setting made on the phone alone (NEW-291):** the settings came whole from the side with more
+  sessions; a setting absent unless set and set only on the phone (Small plates, Your gym, a name, the profile) is now
+  kept, as a lift's setting made on one side only is (`joinSettings`, firstjoin.ts).
+- **The suites on the rule:** an account's first layout and **Switch back** write this build's level; tests/rows.js
+  reads a phone on 2.78.2 beside this build as stopped and saying to update, and updates it (the same phone, from what
+  it kept) before the rules are read (tests/simlib.js `update`): the mixed cases, the probes and the stored histories
+  beside 2.78.2 hold every rule but their row's (the probe mixr-n241 reaches NEW-241's outcome through the base the older
+  phone wrote before it stopped), and the switch is held by a device on 2.78 a phone updated from 2.82 knew.
+- **A known limit, written in PENDING.md (337, devices several builds apart):** a phone on a build before 2.78 reads no
+  level, so on an account its documents decide it keeps syncing and erases the lists it does not know (NEW-292); on an
+  account its rows decide its document writes are refused.
+
 ### r131 (2026-12-03, version 2.82; every name in title style, and the items left from 2.81's screen and the backlog; tracker rows NEW-279, NEW-274, NEW-273 and NEW-260)
 
 - **NEW-279, every name in Apple's title style (V, 2026-12-03 19:31: "not have the horrible AI tendency of only

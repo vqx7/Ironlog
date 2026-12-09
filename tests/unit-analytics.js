@@ -202,7 +202,7 @@ const res=await page.evaluate(()=>{
    const verdictOf=()=>L.verdict?L.verdict():{word:'none on this build',tone:'',rising:[],stalled:[],falling:[]};
    const lift=(id,f)=>wk6.map((k,i)=>S(addDays(T,k),id,[[f(i),8,2],[f(i),8,2]]));
    const up={bench:i=>100+1.2*i,ohp:i=>40+0.6*i},flat={bbRow:()=>80,backSquat:()=>120},down={rdl:i=>110-2*i,dbRdl:i=>60-1.2*i};
-   const log=ids=>{const all=ids.flatMap(id=>lift(id,up[id]||flat[id]||down[id]));all.sort((a,b)=>a.date.localeCompare(b.date));L.state.deloadWeek=null;L.state.settings.restWeeks=[];reset(all);return verdictOf();};
+   const log=ids=>{const all=ids.flatMap(id=>lift(id,up[id]||flat[id]||down[id]));all.sort((a,b)=>a.date.localeCompare(b.date));L.state.deloadWeek=null;delete L.state.breaks;reset(all);return verdictOf();};
    const same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
    let v=log(['bench','ohp','bbRow']);
    ok(v.word==='Progressing'&&v.tone==='green'&&same(v.rising,['bench','ohp'])&&same(v.stalled,['bbRow'])&&!v.falling.length,'NEW-156: two lifts rising, one stalled: Progressing',v);
@@ -216,8 +216,8 @@ const res=await page.evaluate(()=>{
    ok(v.word==='Stalled','NEW-156: one rising, one falling: Stalled',v);
    v=log(['bench','rdl','dbRdl']);
    ok(v.word==='Regressing','NEW-156: one rising, two falling: Regressing',v);
-   v=log(['bench','ohp','bbRow']);L.state.deloadWeek=L.weekStart(T);L.invalidate();
-   const dl=verdictOf();L.state.deloadWeek=null;L.state.settings.restWeeks=[L.weekStart(T)];L.invalidate();const rw=verdictOf();L.state.settings.restWeeks=[];
+   v=log(['bench','ohp','bbRow']);L.state.breaks=L.withSpan(L.state.breaks||[],{k:'deload',from:L.weekStart(T),to:L.addDays(L.weekStart(T),6)});L.invalidate();
+   const dl=verdictOf();L.state.breaks=L.withSpan([],{k:'rest',from:L.weekStart(T),to:L.addDays(L.weekStart(T),6)});L.invalidate();const rw=verdictOf();delete L.state.breaks;
    ok(dl.word===null&&rw.word===null,'NEW-156: the same log in a deload week, and in a rest week: no word',{deload:dl.word,rest:rw.word});
    I=reset([0,7,14].map((k,i)=>S(addDays(T,-14+k),'bench',[[100+i,8,2]])));v=verdictOf();
    ok(I.exStats.bench.pct!=null&&!I.exStats.bench.moving&&!I.exStats.bench.stalled&&v.word===null,'NEW-156: a lift with a trend inside day-to-day noise, too new to stall: in no group, so no word',{pct:I.exStats.bench.pct,v});

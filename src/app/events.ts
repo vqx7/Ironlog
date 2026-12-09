@@ -25,6 +25,7 @@ import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from '
 import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
 import { DASH_ACTS, DASH_BINDS } from './stats';
 import { TODAY_ACTS, TODAY_BINDS, todayChange } from './today';
+import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
 import { MAP_ACTS } from './map';
 import { workoutChange, workoutInput, workoutKey } from './workfields';
 import { UPDATE_ACTS } from './update';
@@ -70,6 +71,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...LIFT_ACTS,
   ...PIC_ACTS,
   ...BW_ACTS,
+  ...BREAK_ACTS,
   // A choice in the exercise menu: the sheet closes, then the session screen's action it names runs (workout.ts).
   bMenuDo(t) {
     const f = ACT[t.dataset.op || ''];
@@ -310,7 +312,8 @@ function onChange(e: Event): void {
   const b = t.dataset.bind;
   if (!b) return;
   // The moved screens' fields (History and Settings; Plan and Stats; Today): each change through act.
-  const own = HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || TODAY_BINDS[b];
+  const own =
+    HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || TODAY_BINDS[b] || BREAK_BINDS[b];
   if (own) {
     own(t);
     return;
