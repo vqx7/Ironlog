@@ -38,7 +38,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { history, told, mkSession } = require('./simlib');
-const { phoneOf, accountOf, sourceAt } = require('./sim');
+const { phoneOf, accountOf, sourceAt, tabGroup } = require('./sim');
 const { rowsDb, LIST } = require('./rowsdb');
 const ROOT = path.join(__dirname, '..');
 const PART = process.env.ROWS_PART || '';
@@ -916,6 +916,55 @@ const EDGE = {
     const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switchable: true, script: [S6(2, 'del', { id: 's1' }), S6(0, 'check'), S6(0, 'del', { id: 's4' }), S6(0, 'check')] });
     const order = P => P.state().trash.map(t => t.id).join(',');
     return [...said(r), ...(order(r.phones[0]) === order(r.phones[1]) ? [] : [`the tabs hold Recently deleted as ${order(r.phones[0])} and ${order(r.phones[1])}`])];
+  },
+  /* Two tabs of one phone, the rows deciding, the write-ahead copy near its size. Tab A sits in the background; in tab B
+     the lifter corrects a note and logs a session, whose write tidies the copy, so tab A is behind; tab B syncs. Tab A
+     comes back to the front 30 s later: it reads the other tab's documents from the database and, its last pull over
+     20 s old, starts a pull. Its rows' pass must decide and send nothing until that read is in: deciding on its own
+     log, which lacks tab B's saves, it sent tab B's session as deleted for good and the note's older copy, everywhere
+     (RC52-1, the read failing as the database connection was lost; RC52-3, the read succeeding a moment later). */
+  async 'a tab behind as it comes back decides and sends nothing on its older log'(dir, R) {
+    const out = [];
+    const turn = () => new Promise(r => setImmediate(r));
+    for (const how of ['lost', 'control']) {
+      const C = accountOf({ rows: { R, name: acct() } });
+      const clock = { t: Date.UTC(2026, 11, 8, 10) };
+      const G = tabGroup();
+      const A = await phoneOf(dir, { name: 'A', clock, seed: 311, group: G }).start(S => { S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s2', '2026-11-03')); S.settings.onboarded = true; });
+      clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
+      await A.settle(); if (!(await A.E.switchNow())) { out.push(`${how}: the account did not switch`); continue; } await A.sync();
+      const walLen = () => (G.ls.get(A.E.KEY + '.wal') || '').length;
+      for (let i = 0; i < 40 && walLen() <= 236000; i++) {
+        A.E.act(() => { const S = A.state(); A.E.setState(A.E.normalize({ ...S, sessions: [...S.sessions, mkSession('h' + i, new Date(Date.UTC(2025, 0, 3) + i * 16 * 864e5).toISOString().slice(0, 10), 'n'.repeat(12000))] })); });
+        for (let k = 0; k < 5; k++) await turn();
+      }
+      clock.t += 5000; await A.tick(); await A.sync(); await A.settle();
+      const B = await phoneOf(dir, { name: 'B', clock, seed: 312, group: G }).start(); B.signIn(C); await B.sync();
+      for (let i = 0; i < 2; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } await turn(); }
+      const row = async id => { const r = (await C.rows()).find(x => x.kind === 'session' && x.id === id); return r ? (r.body == null ? 'deleted' : (JSON.parse(r.body).notes || '').slice(0, 24)) : 'none'; };
+      A.freeze();
+      if (how === 'lost') A.E.kept.db.transaction = () => { throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError'); };
+      clock.t += 5000;
+      B.edit(S => { S.sessions.find(x => x.id === 's1').notes = 'corrected in tab B'; });
+      for (let k = 0; k < 5; k++) await turn();
+      B.E.act(() => { const S = B.state(); B.E.setState(B.E.normalize({ ...S, sessions: [...S.sessions, mkSession('b1', '2026-12-08', 'logged in tab B ' + 'n'.repeat(30000))] })); });
+      for (let k = 0; k < 20; k++) await turn();
+      clock.t += 5000; await B.tick(); await B.sync(); await B.settle();
+      if ((await row('s1')) !== 'corrected in tab B' || (await row('b1')) === 'none') { out.push(`${how}: (setup) tab B's changes did not reach the account`); continue; }
+      clock.t += 30000;
+      A.thaw(); A.vis('visible');
+      for (let k = 0; k < 50; k++) await turn();
+      await A.settle();
+      for (let k = 0; k < 50; k++) await turn();
+      const now = { s1: await row('s1'), b1: await row('b1') };
+      if (now.s1 !== 'corrected in tab B' || now.b1 === 'deleted') out.push(`${how}: right after tab A came back the account holds ${JSON.stringify(now)}`);
+      for (let i = 0; i < 2; i++) { clock.t += 61000; await B.tick(); await B.sync(); await turn(); }
+      const s1B = (B.state().sessions.find(x => x.id === 's1') || {}).notes;
+      if (s1B !== 'corrected in tab B' || !B.state().sessions.some(x => x.id === 'b1')) out.push(`${how}: tab B holds s1 ${s1B} and ${B.state().sessions.some(x => x.id === 'b1') ? '' : 'no '}b1`);
+      const end = { s1: await row('s1'), b1: await row('b1') };
+      if (end.s1 !== 'corrected in tab B' || end.b1 === 'deleted') out.push(`${how}: the account holds ${JSON.stringify(end)}`);
+    }
+    return out;
   },
   /* The log moved into the phone's database, a session logged and saved to the account since; at the next start the
      database will not open (iOS losing its connection to it, a full disk). That visit starts no further than one line
@@ -2060,6 +2109,7 @@ function whereIn(St, id) {
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
       ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside another phone stop writing once every copy agrees']],
+      ['a rows pass that decides while the other tab\'s documents are being read', `  if (other === 'reading') return false;`, `  if (other === 'reading') return true;`, ['a tab behind as it comes back decides and sends nothing on its older log']],
       ['a start with the log\'s database refused read as any other start', `    device.away = inDbHere();`, `    device.away = false;`, ['a start with the log\'s database refused writes nothing and loses nothing']],
       ['the log moved in again after its database was gone, with the notes of the log it held', `        notesBack();\n`, ``, ['a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds']],
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],

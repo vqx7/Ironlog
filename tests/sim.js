@@ -235,6 +235,8 @@ function phoneOf(dir, o = {}) {
     await P.settle();
   };
   P.edit = change => { if (!P.lost) E.act(() => change(E.state)); };
+  /** The page shown or hidden, as the browser says it: visibilityState set and the page's listeners told (a tab coming back to the front, RC52). */
+  P.vis = state => { document.visibilityState = state; for (const fn of listeners.visibilitychange) fn(); if (state === 'hidden') for (const fn of listeners.pagehide) fn(); };
   /** The timers due by the phone's clock run now, without waiting for the sync's queue: a wait the queue itself is in (a lock's) gives up as its timer says. */
   P.fire = () => { for (const [id, x] of [...timers.entries()].filter(([, x]) => x.at <= now()).sort((a, b) => a[1].at - b[1].at)) { timers.delete(id); x.fn(); } };
   P.flush = async () => { await E.cq(E.cloudFlush); await P.settle(); };

@@ -15289,8 +15289,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   function otherTab() {
+    if (device.away) return false;
     const other = storedElsewhere();
-    if (other && other !== "reading" && ctx2) ctx2.mergeStored(other);
+    if (other === "reading") return false;
+    if (other && ctx2) ctx2.mergeStored(other);
+    return true;
   }
   var tally = null;
   function counted() {
@@ -15315,7 +15318,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   async function passOnce(R2, acct2, ep, S4, sd) {
-    otherTab();
+    if (!otherTab()) return;
     const { N: N2 } = notesFor(acct2, ep);
     const W2 = nowFor(acct2, ep);
     if (W2.n < N2.n) N2.n = W2.n;
@@ -15329,6 +15332,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       if (blockedNow()) return;
       if (editsPending()) trackEdits();
+      if (!otherTab()) return;
       const from = N2.n;
       takeRows(N2, W2, got.rows, sd);
       for (const k2 in W2.out) {
@@ -15345,6 +15349,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return;
       }
       writeAll(N2, W2);
+      if (!otherTab()) return;
       const again3 = await sendOut(R2, N2, W2, sd);
       writeAll(N2, W2);
       if (!again3) break;
@@ -15794,7 +15799,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
     if (editsPending()) trackEdits();
-    otherTab();
+    if (!otherTab()) return false;
     const seen = N2.rows;
     N2.rows = {};
     N2.wait = {};
@@ -16334,7 +16339,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const W2 = nowFor(acct2, C2.ep());
     if (!W2.crossed) return;
     if (editsPending()) trackEdits();
-    otherTab();
+    if (!otherTab()) return;
     if (!await S4.crossBack()) return;
     W2.crossed = false;
     W2.out = {};
@@ -20859,6 +20864,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function lostShow() {
     if (document.getElementById("lost")) return;
+    for (const c4 of Array.from(document.body.children)) c4.setAttribute("inert", "");
+    const a2 = document.activeElement;
+    if (a2 instanceof HTMLElement) a2.blur();
     const el = document.createElement("div");
     el.id = "lost";
     el.className = "lost";
