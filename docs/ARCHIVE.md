@@ -451,6 +451,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   this build asks for level 4 (rowsnotes.ts LEVEL): a 2.83 phone stops and says to update. tests/week.js 11 fails on
   c8afa07; tests/seams.js reads 2.83 dropping just those plans; tests/wide.js gives a quarter of its histories a start
   day, so tests/engine.js compares every function of the model with the page's on them.
+- **The week read by place (REV49-6 to REV49-8; the one review of the stack, 2026-12-09):** with the week starting on
+  another day than Monday, Today's card read "earlier in the week" by the weekday's number (Monday 0), so on a Sunday
+  week's Sunday it carried Monday's workout over and on its Monday it passed Sunday's by; Next Session took the same
+  order, Skip It dated the skip by the week's first day plus that number, and Consistency's and Take a Break's letters
+  stayed Monday first. Each reads a weekday's place in the lifter's week now (`weekPlace`, util.ts; `daysFrom`,
+  routines.ts). tests/week.js 12 fails on 4e67cbf.
 
 ### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-291, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1, REV46-2 and REV47-1)
 

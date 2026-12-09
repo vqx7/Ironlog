@@ -21,7 +21,8 @@ import {
   PERCENT,
   WEEK_DAYS,
   SUNDAY,
-  dayOfWeek
+  dayOfWeek,
+  weekPlace
 } from './util';
 import { loadNote } from './loads';
 import { goalOk } from './goals';
@@ -61,6 +62,7 @@ import {
   toDBody,
   toDOf,
   weeksAvg,
+  weekFrom,
   weekStart
 } from './live';
 import { state, ui } from './store';
@@ -835,14 +837,17 @@ export function weekSkipped(R: Routine): Set<string> {
 function weekOffer(R: Routine, wd: number): { di: number; part: 1 | 2; kind: 'behind' | 'today' | 'ahead' } | null {
   const slots = weekSlots(R);
   const todo = slots.filter(x => !x.doneOn);
-  const behind = todo.find(x => x.di < wd);
+  // Earlier and later in the lifter's week, which can start on any day.
+  const from = weekFrom(),
+    at = (di: number): number => weekPlace(di, from);
+  const behind = todo.find(x => at(x.di) < at(wd));
   if (behind) return { di: behind.di, part: behind.part, kind: 'behind' };
   const mine = todo.find(x => x.di === wd);
   if (mine) return { di: wd, part: mine.part, kind: 'today' };
   // A rest day with nothing behind keeps its card; today's workout skipped moves on as one done would.
   const skippedToday = [...weekSkipped(R)].some(k => k.startsWith(`${wd}:`));
   if (!slots.some(x => x.di === wd) && !skippedToday) return null;
-  const next = todo.find(x => x.di > wd);
+  const next = todo.find(x => at(x.di) > at(wd));
   return next ? { di: next.di, part: next.part, kind: 'ahead' } : null;
 }
 /* The workout Today offers with none picked, one rule for every screen that names it: the card, the line under Today
@@ -858,23 +863,29 @@ export function offeredDay(R: Routine): { di: number; part: 1 | 2; offer: Return
 }
 
 /** The next day due that holds lift `exId`, in the order Today offers the days (offeredDay): on a fixed-weekday routine
-    outside a rest week, this week's workouts still to do, earliest first, then next week's from Monday; else from the
-    day Today offers, round the routine. */
+    outside a rest week, this week's workouts still to do, earliest first, then next week's from its first day; else from
+    the day Today offers, round the routine. */
 export function nextDueWith(R: Routine, exId: string): Routine['days'][number] | null {
   const has = (d: Routine['days'][number] | undefined): boolean =>
     !!d && !d.rest && d.items.some(it => it.exId === exId);
   const n = R.days.length;
   if (!n) return null;
   if (R.schedule === 'weekly' && !isRestWeek(weekStart(today()))) {
+    const from = weekFrom(),
+      at = (di: number): number => weekPlace(di, from);
     const todo = [
       ...new Set(
         weekSlots(R)
           .filter(x => !x.doneOn)
           .map(x => x.di)
       )
-    ].sort((a, b) => a - b);
+    ].sort((a, b) => at(a) - at(b));
     const due = todo.map(di => R.days[di]).find(has);
-    return due || R.days.find(has) || null;
+    const first = R.days
+      .map((d, di) => ({ d, di }))
+      .sort((a, b) => at(a.di) - at(b.di))
+      .find(x => has(x.d));
+    return due || (first ? first.d : null);
   }
   const start = offeredDay(R).di;
   for (let k = 0; k < n; k++) {
