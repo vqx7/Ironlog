@@ -43,7 +43,7 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
   await page.close();
   // localStorage cleared, IndexedDB kept.
   const B = await ctx.newPage();
-  await B.goto('file:///home/claude/rev49/blank.html');
+  await B.goto('file://' + require('path').join(__dirname, 'blank.html'));
   note('cleared localStorage keys:', await B.evaluate(() => { const n = localStorage.length; localStorage.clear(); return n; }), '; databases kept:', JSON.stringify(await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name).sort())));
   await B.close();
   let T = await H.tab(P, FILE);
