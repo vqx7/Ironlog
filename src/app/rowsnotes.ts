@@ -10,11 +10,11 @@ import type { Rec } from './records';
 import { md5 } from './md5';
 import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
-import { KEY, NOTES_BEFORE, log, prefDel, prefGet, prefSet } from './storage';
+import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
 import { logOnPhone } from './save';
 
-/** The key the rows' notes are saved under; until this build first writes them, they are read from where an older build kept them (NOTES_BEFORE, storage.ts). */
-const ROWS_KEY = KEY + '.rownotes';
+/** The key the rows' notes are saved under (taken over once from where an older build kept them, storage.ts notesTakenOver). */
+const ROWS_KEY = NOTES_NOW.rows;
 /** The name of the lock one pass at a time across a phone's tabs holds, as older builds name it. */
 export const ROWS_LOCK = NOTES_BEFORE.rows;
 /** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened: the account's, read by every build. */
@@ -22,11 +22,11 @@ const LAYOUT_KEY = NOTES_BEFORE.rows + '.layout';
 /** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
     the workout as agreed. Forgotten with the notes, here, by name: a forget at start runs before the module that
     keeps it has told this one what else to forget. */
-export const NOW_KEY = KEY + '.rownow';
-/** The rows' notes as stored: this build's, else those an older build kept. */
-export const rowsStored = (): string | null => prefGet(ROWS_KEY) ?? prefGet(NOTES_BEFORE.rows);
-/** The rows' small key as stored: this build's, else the one an older build kept. */
-export const nowStored = (): string | null => prefGet(NOW_KEY) ?? prefGet(NOTES_BEFORE.now);
+export const NOW_KEY = NOTES_NOW.now;
+/** The rows' notes as stored. */
+export const rowsStored = (): string | null => prefGet(ROWS_KEY);
+/** The rows' small key as stored. */
+export const nowStored = (): string | null => prefGet(NOW_KEY);
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
     which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's

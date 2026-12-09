@@ -41,6 +41,26 @@ export const KEY = ENV === 'preview' ? `${STORAGE_ID}-preview.v1` : `${STORAGE_I
    together with that text (logstore.ts dropOld). */
 /** The document sync's notes, the rows' notes and the rows' small key, as an older build kept them (above). */
 export const NOTES_BEFORE = { sync: KEY + '.sync', rows: KEY + '.rows', now: KEY + '.rows.now' } as const;
+/** The keys this build keeps the same notes under (syncnotes.ts SYNC_KEY, rowsnotes.ts ROWS_KEY and NOW_KEY). */
+export const NOTES_NOW = { sync: KEY + '.notes', rows: KEY + '.rownotes', now: KEY + '.rownow' } as const;
+/** The mark that this phone's notes were taken over from the old keys (notesTakenOver). */
+const NOTES_TAKEN = KEY + '.notesTaken';
+/* The notes are copied to this build's keys once, at the first start, and read only there from then: notes forgotten
+   (a sign-out, a log replaced) stay forgotten, never read back from the old keys, which stay as they stood. */
+/** Copies the notes an older build kept to this build's keys, once a phone (sync.ts syncStart, before they are read). */
+export function notesTakenOver(): void {
+  try {
+    if (localStorage.getItem(NOTES_TAKEN) != null) return;
+    for (const k of ['sync', 'rows', 'now'] as const) {
+      const old = localStorage.getItem(NOTES_BEFORE[k]);
+      if (old != null && localStorage.getItem(NOTES_NOW[k]) == null) localStorage.setItem(NOTES_NOW[k], old);
+    }
+    localStorage.setItem(NOTES_TAKEN, '1');
+  } catch (e) {
+    // Storage refused (blocked or full): tried again at the next start, the notes read from this build's keys meanwhile.
+    log('storage', e);
+  }
+}
 /** The error log's key. */
 const LOGK = KEY + '.log';
 /** Week or Month in This week on Today, per device. */

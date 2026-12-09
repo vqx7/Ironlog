@@ -66,7 +66,8 @@ import {
   asideOf,
   parkedRetag,
   dropAside,
-  undoForget
+  undoForget,
+  notesTakenOver
 } from './storage';
 import { onBehind, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
 import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
@@ -2383,6 +2384,8 @@ function onPageHide(): void {
     another tab's save and for the page being hidden or left. Called once,
     from main.ts at start, after storageStart(). */
 export function syncStart(): void {
+  // Notes an older build kept are this build's from its first start (storage.ts).
+  notesTakenOver();
   try {
     const text = notesStored();
     const m = rec(parseJson(text || 'null'));

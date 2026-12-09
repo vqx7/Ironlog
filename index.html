@@ -5830,6 +5830,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var ENV = typeof window !== "undefined" && window.IRONLOG_ENV === "preview" ? "preview" : "live";
   var KEY = ENV === "preview" ? `${STORAGE_ID}-preview.v1` : `${STORAGE_ID}.v1`;
   var NOTES_BEFORE = { sync: KEY + ".sync", rows: KEY + ".rows", now: KEY + ".rows.now" };
+  var NOTES_NOW = { sync: KEY + ".notes", rows: KEY + ".rownotes", now: KEY + ".rownow" };
+  var NOTES_TAKEN = KEY + ".notesTaken";
+  function notesTakenOver() {
+    try {
+      if (localStorage.getItem(NOTES_TAKEN) != null) return;
+      for (const k2 of ["sync", "rows", "now"]) {
+        const old = localStorage.getItem(NOTES_BEFORE[k2]);
+        if (old != null && localStorage.getItem(NOTES_NOW[k2]) == null) localStorage.setItem(NOTES_NOW[k2], old);
+      }
+      localStorage.setItem(NOTES_TAKEN, "1");
+    } catch (e5) {
+      log("storage", e5);
+    }
+  }
   var LOGK = KEY + ".log";
   var WKVIEW_KEY = KEY + ".wkView";
   var REGION_KEY = KEY + ".regionWk";
@@ -12933,12 +12947,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/rowsnotes.ts
-  var ROWS_KEY = KEY + ".rownotes";
+  var ROWS_KEY = NOTES_NOW.rows;
   var ROWS_LOCK = NOTES_BEFORE.rows;
   var LAYOUT_KEY = NOTES_BEFORE.rows + ".layout";
-  var NOW_KEY = KEY + ".rownow";
-  var rowsStored = () => prefGet(ROWS_KEY) ?? prefGet(NOTES_BEFORE.rows);
-  var nowStored = () => prefGet(NOW_KEY) ?? prefGet(NOTES_BEFORE.now);
+  var NOW_KEY = NOTES_NOW.now;
+  var rowsStored = () => prefGet(ROWS_KEY);
+  var nowStored = () => prefGet(NOW_KEY);
   var LEVEL = 4;
   var RAISE_TRIES = 3;
   var SUM_LEN = 12;
@@ -13936,10 +13950,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/syncnotes.ts
-  var SYNC_KEY = KEY + ".notes";
+  var SYNC_KEY = NOTES_NOW.sync;
   function notesStored() {
-    const t4 = localStorage.getItem(SYNC_KEY);
-    return t4 != null ? t4 : localStorage.getItem(NOTES_BEFORE.sync);
+    return localStorage.getItem(SYNC_KEY);
   }
   var stringsIn = (v3) => {
     const R2 = rec(v3);
@@ -18209,6 +18222,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (editsPending()) trackEdits();
   }
   function syncStart() {
+    notesTakenOver();
     try {
       const text = notesStored();
       const m3 = rec(parseJson(text || "null"));
