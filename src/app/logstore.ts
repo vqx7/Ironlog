@@ -413,11 +413,10 @@ function readable(text: string): boolean {
 /* Whether this phone's log is in its database, read from localStorage alone: the mark set once it is read from there,
    or a write-ahead copy (written by every save to it). */
 const inDbHere = (): boolean => localStorage.getItem(IN_DB_KEY) != null || localStorage.getItem(WAL_KEY) != null;
-/* The database refused or not read where the log is in it: what localStorage holds is an older copy, which this visit
-   shows and nothing more. It writes nothing and the account is not synced (storage.ts storageStart, sync.ts cloudInit):
-   a visit that saved what it showed, or synced it, has a later start join it with the log in the database, and the
-   join took the older copy over changes not yet sent (the recheck's first finding). The menu says so; the next start
-   reads the log. Where the log never moved in, the log in localStorage is the log, as on a phone with no database. */
+/* The database refused or not read where the log is in it: what localStorage holds is an older copy, and a visit that
+   saved what it showed, or synced it, had a later start join it with the log in the database over changes not yet
+   sent. That visit runs no further (main.ts, page.ts lostShow), and the next start reads the log. Where the log never
+   moved in, the log in localStorage is the log, as on a phone with no database. */
 /** Notes, where the database could not be used, whether the log is in it (above): null, the log read from localStorage. */
 function notOpened(): null {
   try {
@@ -575,7 +574,7 @@ export function writeLog(
     if (!room) {
       if (text.length <= WAL_CAP) throw e;
       log('storage', e);
-      bulkWrite(changed, n);
+      bulkWrite(changed, n, w);
       return false;
     }
   }
@@ -593,12 +592,16 @@ export function writeLog(
 }
 /* A write localStorage cannot take goes to the database alone, in one transaction. Until it is in, the save is
    not on the phone: the sync's notes wait (logBusy), so they never say the account agrees with a log the phone does
-   not hold, and no other tab hears of it, so none reads the database before it is there; a save made meanwhile waits
-   too, and is made on the log as it is once the write is in. Then the write-ahead copy says a write was made whose
-   documents another tab must read from the database (its number is past `from`). A write the database refuses leaves
-   the log as stored before it: its documents are put back as this tab knows them, the save says Not saving, and the
-   next save makes it again. */
-function bulkWrite(changed: Record<string, string | null>, n: number): void {
+   not hold; a save made meanwhile in this tab waits too, and is made on the log as it is once the write is in.
+   The write is published in the write-ahead copy as its transaction begins, before the database can take it: the copy
+   says write `n` was made, its documents in the database alone (its `from` is `n`), and keeps only the entries the
+   database does not yet hold, so it takes less room than the copy before it. Another tab then numbers its writes after
+   this one, never at its number, and reads this one's documents from the database, whose read waits for a write
+   begun before it. Published only at its end, a write another tab made meanwhile had the same number, and one of the
+   two was lost. With no room even for that copy, the save fails (Not saving), as a full phone's always has. A write
+   the database refuses leaves the log as stored before it: its documents are put back as this tab knows them, the save
+   says Not saving, and the next save makes it again. */
+function bulkWrite(changed: Record<string, string | null>, n: number, w: Wal): void {
   const db = kept.db;
   if (!db) throw new Error('no database for a write too large for localStorage');
   const prev = new Map<string, string | undefined>();
@@ -621,26 +624,29 @@ function bulkWrite(changed: Record<string, string | null>, n: number): void {
   for (const id in changed) putOver(docs, id, { t: changed[id] ?? null, ...m });
   void ended(tx).then(ok => {
     if (ok) for (const id in changed) if (!held(id, m)) inDb.set(id, m);
-    bulkDone(ok, n);
+    bulkDone(ok);
   });
+  const d: Record<string, Entry> = {};
+  for (const id in w.d) {
+    const e = w.d[id];
+    if (e && !held(id, e) && !(id in changed)) d[id] = e;
+  }
+  try {
+    walWrite({ n, b: TAB, from: n, d });
+  } catch (e) {
+    // No room even for the smaller copy: the write is not made (its transaction ends refused, putting its documents back), and the save fails.
+    tx.abort();
+    throw e;
+  }
+  kept.n = n;
+  kept.b = TAB;
 }
-/** A large write's end (bulkWrite): published to the other tabs when it is in, its documents put back when it is not. */
-function bulkDone(ok: boolean, n = 0): void {
+/** A large write's end (bulkWrite): its documents put back when the database did not take it. */
+function bulkDone(ok: boolean): void {
   const prev = bulk;
   bulk = null;
-  if (ok) {
-    const w = walRead();
-    const top = Math.max(w.n, kept.n, n) + 1;
-    try {
-      walWrite({ n: top, b: TAB, from: top, d: w.d });
-      kept.n = top;
-      kept.b = TAB;
-    } catch (e) {
-      // The other tabs then hear of the write at the next save here; the write itself is in the database.
-      log('storage', e);
-    }
-    device.ok = true;
-  } else {
+  if (ok) device.ok = true;
+  else {
     if (prev)
       for (const [id, t] of prev) {
         if (t == null) kept.docs.delete(id);
@@ -739,11 +745,14 @@ function putOver(docs: IDBObjectStore, id: string, e: Entry): void {
   };
   g.onsuccess = () => put(g.result);
 }
+/* The copy is tidied only as this tab last read or wrote it. One holding another tab's write this tab has not yet
+   taken in, written back from here, would read as taken in here (logElsewhere), so this tab's next save would go over
+   that write instead of joining it. It is tidied at the end of a later write, by a tab that has taken it in. */
 /** Drops from the write-ahead copy, once it is past WAL_CAP, the documents the database holds as new as they are there. */
 function tidyWal(): void {
   const text = localStorage.getItem(WAL_KEY);
-  if (text == null || text.length <= WAL_CAP) return;
-  const w = walRead();
+  if (text == null || text.length <= WAL_CAP || text !== walSeen) return;
+  const w = walNow;
   const d: Record<string, Entry> = {};
   let from = w.from;
   for (const id in w.d) {
@@ -897,7 +906,7 @@ export function loadNow(): State {
       o.take();
       return normalize(o.raw);
     }
-    // Writes since this tab's last that the copy no longer holds are joined in by the next save (save.ts onBehind).
+    // Writes since this tab's last that the copy no longer holds are joined in by the next save (save.ts onOtherSave).
     return normalize(logOf(kept.docs));
   } catch (e) {
     log('load', e);
@@ -913,28 +922,37 @@ export function loadNow(): State {
 export async function liveStored(): Promise<unknown> {
   const key = `${STORAGE_ID}.v1`;
   const docs = await liveDocs(`${STORAGE_ID}-log`);
-  if (docs && docs.size) {
-    let w: Wal | null = null;
-    try {
-      w = walOf(localStorage.getItem(key + '.wal'));
-    } catch (e) {
-      // The live app's write-ahead copy cannot be read: its database's documents stand.
-      log('preview-copy', e);
-    }
-    const out = new Map<string, string>();
-    for (const [id, e] of docs) if (e.t != null) out.set(id, e.t);
-    if (w)
-      for (const id in w.d) {
-        const e = w.d[id];
-        const had = docs.get(id);
-        if (!e || (had && after(had, e))) continue;
-        if (e.t == null) out.delete(id);
-        else out.set(id, e.t);
-      }
-    return logOf(out);
-  }
   const raw = localStorage.getItem(key);
-  return raw == null ? null : parseJson(raw);
+  let w: Wal | null = null;
+  try {
+    w = walOf(localStorage.getItem(key + '.wal'));
+  } catch (e) {
+    // The live app's write-ahead copy cannot be read: its database's documents, or its old save, stand.
+    log('preview-copy', e);
+  }
+  if (!(docs && docs.size) && !w) return raw == null ? null : parseJson(raw);
+  /* Read as the live app's own start reads it (openLog): its database's documents, or where the database holds none
+     (its writes still on their way when the app was closed, or the database gone) its old save's, with the
+     write-ahead copy on top. */
+  const out = new Map<string, string>();
+  if (docs && docs.size) {
+    for (const [id, e] of docs) if (e.t != null) out.set(id, e.t);
+  } else if (raw != null) {
+    const old = docsOf(normalize(parseJson(raw)));
+    for (const id in old) {
+      const t = old[id];
+      if (t != null) out.set(id, t);
+    }
+  }
+  if (w)
+    for (const id in w.d) {
+      const e = w.d[id];
+      const had = docs ? docs.get(id) : undefined;
+      if (!e || (had && after(had, e))) continue;
+      if (e.t == null) out.delete(id);
+      else out.set(id, e.t);
+    }
+  return out.size ? logOf(out) : null;
 }
 /** The documents of the live app's database, read only, or null when this phone has none (or cannot say). */
 async function liveDocs(name: string): Promise<Map<string, Entry> | null> {

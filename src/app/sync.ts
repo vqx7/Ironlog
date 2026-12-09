@@ -69,7 +69,7 @@ import {
   undoForget,
   notesTakenOver
 } from './storage';
-import { onBehind, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { onOtherSave, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
 import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
 import type { OtherSave } from './logstore';
 import {
@@ -166,14 +166,19 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
   capturePost();
   /* Another tab's save not yet heard here is merged in first, once the
      change being made has run to its end (a microtask: the change may go on
-     with the records it holds after this save), and the merge then saves. */
+     with the records it holds after this save), and the merge then saves. The
+     change's moment is noted now (markEdit): where that tab's documents are
+     still being read from the database, the merge comes only once they are,
+     and an edit first noted then took that later moment as its own, so it beat
+     an edit the other tab made after it. */
   if (storedElsewhere() != null) {
+    markEdit();
     if (!mergeDue) {
       mergeDue = true;
       queueMicrotask(() => {
         mergeDue = false;
         const cur = storedElsewhere();
-        // Its documents still being read from the database: the joining saves once they are (onBehind).
+        // Its documents still being read from the database: the joining saves once they are (onOtherSave).
         if (cur === 'reading') return;
         if (cur != null) mergeIn(cur, true);
         else saveNow();
@@ -2139,8 +2144,12 @@ function onStorage(ev: StorageEvent): void {
         log('tabs', new Error('older sync notes from another tab; this tab wrote its own back'));
         saveMeta();
       } else if (m && epOf(m) === notesEpNow() && (typeof m.acct === 'string' ? m.acct : null) === cloud.acct) {
-        // The same log and account: joined (joinNotes), and written back when this tab held something they lacked.
-        if (joinNotes(m, ev.newValue)) saveMeta();
+        /* The same log and account: joined (joinNotes), and written back when this tab held something they lacked, once
+           this tab has taken in the log they describe, as notesCatchUp waits for it. Joined while that log was still being
+           read, the other tab's record times read as this tab's own when the log was joined after, so a record both tabs
+           changed was decided as with no times: the other tab's copy was kept over a later edit made here. Not yet
+           joined, they are when this tab next writes its notes (saveMeta). */
+        if (storedElsewhere() == null && joinNotes(m, ev.newValue)) saveMeta();
       } else if (m) {
         const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
         if (meta) cloud.meta = meta;
@@ -2455,8 +2464,8 @@ export function syncStart(): void {
     writers: () => writers
   });
   rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), writeBack, crossBack });
-  // Another tab's save whose documents had to be read from the database: joined, and this tab's save made, once read.
-  onBehind(o => mergeIn(o, true));
+  // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written.
+  onOtherSave(o => mergeIn(o, true));
   // A large write of the log once it ends (logstore.ts bulkWrite): a save made meanwhile is made now, and the notes that
   // waited for it are written once it is in.
   onBulkDone((ok, again) => {

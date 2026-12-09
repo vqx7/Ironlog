@@ -61,6 +61,29 @@ const CASES = [
   ['lost_inflight', [/ALL PASS/], 'the same with 30 sessions logged in the other tab: none deleted (RC52-1)', null, ['-', 'lost']],
   ['lost_pass_read', [/ALL PASS/], "a tab coming back whose read of the other tab's documents succeeds sends nothing decided before it is in (RC52-3)", null, ['-', 'control']],
   ['lost_keys', [/ALL PASS/], 'under the line, the keyboard reaches nothing: no workout is set aside there (RC52-2)'],
+  // The recheck of RC52's fixes (RC53), its script, failing on 82f107b (the stack it checked).
+  ['tidy_consumes', [/ALL PASS/], "two tabs, one tidying the write-ahead copy before it hears the other's save: the session logged there stays in both tabs and on the phone (RC53-1)", null, ['-', 'local']],
+  ['tidy_consumes', [/ALL PASS/], 'the same with the rows deciding: the account keeps it too (RC53-1)', null, ['-', 'rows']],
+  ['tidy_consumes', [/ALL PASS/], 'the same with the documents deciding (RC53-1)', null, ['-', 'docs']],
+  ['tidy_consumes', [/ALL PASS/], 'the same with the session already in the account: never deleted there (RC53-1)', null, ['-', 'rows', 'sent']],
+  // Found building RC53-1's fix (NEW-305), failing on 8ccd38a.
+  ['bulk_consumes', [/ALL PASS/], "two tabs, one's write too long for localStorage going to the database alone while the other logs a session: both kept (NEW-305)", null, ['-', 'local']],
+  ['bulk_consumes', [/ALL PASS/], 'the same with the rows deciding: the account keeps both (NEW-305)', null, ['-', 'rows']],
+  ['bulk_consumes', [/ALL PASS/], 'the same with the documents deciding (NEW-305)', null, ['-', 'docs']],
+  ['bulk_consumes', [/ALL PASS/], 'with no room even for the smaller copy: the save says it is not saving, and nothing is lost (NEW-305)', null, ['-', 'local', 'noroom']],
+  // Found reading RC53's report (NEW-306), failing on 8ccd38a and on the live app's build, r130.
+  ['flush_unheard', [/ALL PASS/], "two tabs, the documents deciding: what a send took in from the account is written with the other tab's session joined, never over it (NEW-306)", null, ['-', 'docs']],
+  ['flush_unheard', [/ALL PASS/], 'the same with the log one text in localStorage, as the live app keeps it (NEW-306)', null, ['-', 'docs', 'nodb']],
+  ['flush_unheard', [/ALL PASS/], "the same with the rows deciding, the account answering the send with another phone's later copy (NEW-306, a control: it held before)", null, ['-', 'rows']],
+  // Found by the recheck's walk, seed 30 (NEW-307), failing on 8ccd38a with the rows deciding.
+  ['notes_before_log', [/ALL PASS/], "a tab coming back behind the other tab's saves, corrected there before its read is in: the later correction is kept, and the other tab's session (NEW-307)", null, ['-', 'rows']],
+  ['notes_before_log', [/ALL PASS/], "the same with the documents deciding (NEW-307; held on 8ccd38a, failed with NEW-306's join alone)", null, ['-', 'docs']],
+  // Found by the same walks once NEW-307 was fixed (NEW-308), failing on 8ccd38a and with markEdit taken out of saveNow's wait.
+  ['notes_before_log', [/ALL PASS/], 'the same, tab A hidden again before its read is in and s1 corrected after in tab B: the later correction is kept (NEW-308)', null, ['-', 'rows', 'hide']],
+  ['notes_before_log', [/ALL PASS/], 'the same with the documents deciding (NEW-308)', null, ['-', 'docs', 'hide']],
+  // The recheck's walks of two tabs, one going to the background and back, the write-ahead copy small (RC53-2): 9 of seeds 1 to 60 fail on 8ccd38a, and seeds 135, 136, 161 and 167 before NEW-308.
+  ['tabs_walk', [/ALL PASS/], 'sixty walks of two tabs, one hidden and shown, the copy tidied often: every session and the last note typed kept (RC53-2)', null, ['-', '1', '60']],
+  ['tabs_walk', [/ALL PASS/], 'forty more, seeds 130 to 169 (RC53-2, NEW-308)', null, ['-', '130', '40']],
 ];
 
 function run(name, args = []) {
