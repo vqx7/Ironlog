@@ -583,6 +583,18 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   (`syncMayStart`), and the same line covers its page. The waiting line is taken away once the log is read, before
   the first draw. The scripts are tests/repro's (away_park, slow_text, tab_dbgone, tab_dbgone_acct, away_undo,
   away_words), each failing on 9f6e948, in tests/integrity.js.
+- **The recheck of the third round (RC52, 2026-12-09):** with the rows deciding, a tab coming back to the front behind
+  another tab's saves (its write-ahead copy tidied) reads the other tab's documents from the database and starts a
+  pull; the rows' pass ran before that read was in, decided on the tab's own log, which lacked the other tab's saves,
+  and sent the other tab's new sessions as deleted for good and its corrections as older copies. From 7e5777c, where
+  the read then failed (the database connection lost), the pass's notes were not written, so the other tab took those
+  rows as the account's later edits: lost everywhere (RC52-1); where the read succeeded, the account held them for a
+  moment (RC52-3, older). A pass now decides and sends nothing while the other tab's documents are being read or its
+  tab cannot reach its log (`otherTab` returns false: at the pass's start, before it takes what it read, and before
+  it sends), and runs again once the read is in. The page under the line was inert to taps only: Tab and Enter, or a
+  screen reader, still pressed its buttons and could set a workout aside (RC52-2); everything under it is `inert` now.
+  tests/rows.js "a tab behind as it comes back decides and sends nothing on its older log" with its broken copy, and
+  tests/repro's lost_pass, lost_workout, lost_inflight, lost_pass_read and lost_keys, each failing on 260d313.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

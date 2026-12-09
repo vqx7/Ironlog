@@ -472,9 +472,12 @@ function photoTip(ph: string): void {
   });
 }
 
-/** Covers the page with the line a tab that cannot reach its log says (storage.ts LOST_LINE), once: it takes every tap, so nothing is done there that would not be kept. */
+/** Covers the page with the line a tab that cannot reach its log says (storage.ts LOST_LINE), once: everything else is made inert, so no tap, key or screen reader reaches it, and nothing is done there that would not be kept. */
 export function lostShow(): void {
   if (document.getElementById('lost')) return;
+  for (const c of Array.from(document.body.children)) c.setAttribute('inert', '');
+  const a = document.activeElement;
+  if (a instanceof HTMLElement) a.blur();
   const el = document.createElement('div');
   el.id = 'lost';
   el.className = 'lost';
