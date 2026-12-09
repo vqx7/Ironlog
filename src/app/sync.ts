@@ -186,12 +186,15 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
      (storage full) is tried again on every save, and saving resumes as soon
      as one succeeds, rather than stopping for the rest of the visit. */
   // The documents this save's changes named as all they touched, read by the edit tracker's look too (markEdit).
-  const named = device.boot ? saveScope : null;
+  // After a refused write every document is written (below), and the look reads them all.
+  const named = device.boot && device.ok ? saveScope : null;
   if (device.boot) {
-    const only = saveScope;
+    /* After a write the phone refused, the next one writes every document that changed: a save that names its own
+       would write those alone and say saved while the refused one's are still not on the phone. */
+    const only = device.ok ? saveScope : null;
     saveScope = undefined;
     try {
-      writeLocal(only, made);
+      writeLocal(only, only ? made : undefined);
       device.ok = true;
       namedSince = !!only;
     } catch (e) {
@@ -2417,8 +2420,12 @@ function wholeOnHide(): void {
   try {
     writeLocal();
     namedSince = false;
+    device.ok = true;
   } catch (e) {
+    // Refused, as any save the phone refuses: Not saving until a write succeeds, and that one writes every document.
+    device.ok = false;
     log('storage', e);
+    fx.setSaveState();
   }
 }
 
