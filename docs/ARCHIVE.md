@@ -516,6 +516,26 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   dropped as stored. An error recorded while the start waited for the database wrote the error log from this page's
   entries alone (REV49-9): the saved log is read in first. The review's scripts are tests/repro's (`phone.js` the phone
   they drive), run by tests/integrity.js.
+- **The recheck of the fixes (RC50, 2026-12-09), its 2.85 findings, and the second round:** the visit NEW-301's fix
+  made (the old text read and written with the notes that pair with it, and the account synced) was not safe. An open
+  slow to answer, read as one that would not open after 4 s, gave a visit on the old text whose pull took the account's
+  copies over what the phone had not yet sent: sets ticked and a workout finished with no signal, a session deleted, a
+  setting or a routine changed, all lost at the next start (RC50-1). With the old text let go, that visit opened on an
+  empty log with the app's starter routine, and what it saved was joined in at the next start as an older build's save
+  against nothing: the lifter's routine in use replaced (RC50-2; in a second tab beside one whose log opened, at once).
+  Two tabs writing at one number, the first tab's database write dropped and its write tidied out of the copy by the
+  second's: the first tab, once back, took the database's copy of its document as the other tab's change and lost its
+  correction (RC50-3). That visit also signed in as a device of its own (its notes went with the old save), a device
+  row the account then waited on before it switched to its rows; and with no write-ahead copy yet it was not read as
+  such a visit at all (RC50-4). The second round: a slow open is waited for, the page saying so after 4 s; a visit on
+  which the log is in the database (`inDbHere`: the mark written once it moved in, or the write-ahead copy) and the
+  database will not open shows the old text, writes nothing, never turns the sync on (`syncMayStart`) and forgets no
+  notes, and says "Your log did not open: close and reopen the app" (the old keys' notes, `notesKeys`, gone); what is
+  done there is not kept, the known limit of such a visit. A write of a tab's own that neither the database nor the
+  copy holds, as written, is joined against its document as it stood before the write (`lose`, kept with each write of
+  the tab's own), so the other tabs' changes stay theirs and the next save writes it again. The recheck's scripts are
+  tests/repro's (`fault.js` and tests/sim.js the phones they drive), run by tests/integrity.js; tests/rows.js "a start
+  with the log's database refused writes nothing and loses nothing" and S-36 hold the visit.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

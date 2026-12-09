@@ -284,7 +284,7 @@ import {
   takeOlder,
   withTimeout
 } from './sync';
-import { LOG_DB, kept, liveStored, logBusy, openLog, storedIs, storedText, WAL_KEY } from './logstore';
+import { LOG_DB, kept, liveStored, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
 import { writeLocal } from './save';
 import { act, undoNext } from './act';
 import { fitTargets, oldFloors } from './targets';
@@ -1019,7 +1019,11 @@ async function start(): Promise<void> {
   updateStart(() => {
     if (drawn && ui.tab === 'today') rerenderKeepScroll();
   });
-  // The log is read from the database before anything reads it (logstore.ts); the page draws once it is.
+  // The log is read from the database before anything reads it (logstore.ts); the page draws once it is, and says so if that is slow.
+  onSlowOpen(() => {
+    const v = document.getElementById('view');
+    if (v && !drawn) v.textContent = 'Opening your log. If this stays, close and reopen the app.';
+  });
   const fromDb = await openLog();
   storageStart(fromDb);
   syncStart();

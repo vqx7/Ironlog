@@ -88,7 +88,7 @@ import {
   notesSeenNow,
   saveMeta,
   sentIn,
-  syncKey,
+  SYNC_KEY,
   notesStored,
   timesIn
 } from './syncnotes';
@@ -2030,6 +2030,10 @@ async function takeAccount(id: string): Promise<boolean> {
   if (aside) await dropAside(id);
   return true;
 }
+/* A visit whose log is in a database that would not open syncs nothing: what it shows is an older copy, and its notes
+   describe the log in the database (logstore.ts notOpened). */
+/** Whether the sync may be turned on this visit (above): what cloudInit asks first, and the phones of tests/sim.js too. */
+export const syncMayStart = (): boolean => !device.away;
 /** Starts the sync for the account signed in, if there is one: the first pull, then every save flushes. */
 export async function cloudInit(): Promise<void> {
   /* A start under way is joined: this call waits for its answer, which is
@@ -2041,7 +2045,7 @@ export async function cloudInit(): Promise<void> {
     await starting;
     return;
   }
-  if (cloud.on) return;
+  if (cloud.on || !syncMayStart()) return;
   const run = ++starts;
   let decided = (): void => {};
   const mine = new Promise<void>(r => {
@@ -2130,8 +2134,8 @@ export function cloudStop(forget?: boolean): void {
    same data never keep rewriting it back and forth. */
 function onStorage(ev: StorageEvent): void {
   if (ev.storageArea && ev.storageArea !== localStorage) return;
-  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === syncKey()) tabsHeard = true;
-  if (ev.key === syncKey() && ev.newValue) {
+  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === SYNC_KEY) tabsHeard = true;
+  if (ev.key === SYNC_KEY && ev.newValue) {
     try {
       const m = rec(parseJson(ev.newValue));
       if (m && epOf(m) < notesEpNow()) {
@@ -2460,7 +2464,8 @@ export function syncStart(): void {
      the sync notes survived): the fresh state here is not an edit. Forget what
      was last agreed with the cloud, so the first pull adopts the cloud copy
      instead of the first flush writing an empty state over it. */
-  if (!device.hadLocal) {
+  // A visit whose log did not open forgets nothing: its notes describe the log in the database, read at the next start.
+  if (!device.hadLocal && !device.away) {
     // Writes sent from a log no longer here are not this log's: forgotten with the notes, and the rows' notes with them.
     rowsForget();
     cloud.meta = {};
