@@ -127,9 +127,11 @@ function phoneOf(dir, o = {}) {
     if (!G) return;
     for (const T of G.tabs) if (T !== P) { T.heard.push({ key, oldValue, newValue }); setImmediate(() => T.hear()); }
   };
+  /* localStorage, shared by the tabs of one phone. `P.full`: true refuses every write of this tab, a number every value
+     longer than it (a write larger than the storage keeps). */
   const localStorage = {
     getItem: k => (ls.has(k) ? ls.get(k) : null),
-    setItem: (k, v) => { if (P.full) throw new Error('QuotaExceededError'); const was = ls.has(k) ? ls.get(k) : null; ls.set(k, String(v)); if (was !== String(v)) told(k, was, String(v)); },
+    setItem: (k, v) => { if (P.full === true || (typeof P.full === 'number' && String(v).length > P.full)) throw new Error('QuotaExceededError'); const was = ls.has(k) ? ls.get(k) : null; ls.set(k, String(v)); if (was !== String(v)) told(k, was, String(v)); },
     removeItem: k => { const was = ls.has(k) ? ls.get(k) : null; ls.delete(k); if (was !== null) told(k, was, null); },
     key: i => [...ls.keys()][i] ?? null, get length() { return ls.size; }
   };
