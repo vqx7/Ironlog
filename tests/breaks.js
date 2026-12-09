@@ -554,6 +554,34 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
       const want = ['deload 2027-01-04 2027-01-10', 'rest 2026-12-21 2026-12-27'];
       ok(JSON.stringify(spans(A.E)) === JSON.stringify(want) && JSON.stringify(spans(B.E)) === JSON.stringify(want), '14. two tabs each adding a break in the same moment keep both, in each tab', { A: spans(A.E), B: spans(B.E) });
     }
+    // REV48-3: two tabs, each setting a break over days of the other's in the same moment. A day is in one break at
+    // most: the later start takes its days, as setting it in one tab would have, in both tabs alike; removing it then
+    // leaves the rest's own days.
+    {
+      const G = tabGroup(); const clock = { t: T0 };
+      const A = phoneOf(SRC, { name: 'tabA', clock, seed: 11, group: G }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      const B = phoneOf(SRC, { name: 'tabB', clock, seed: 12, group: G }).start();
+      await turn(); await turn(); clock.t += 5000;
+      addSpan(A, 'rest', '2026-12-21', '2026-12-27'); clock.t += 1000; addSpan(B, 'deload', '2026-12-23', '2026-12-24');
+      for (let i = 0; i < 6; i++) { await turn(); clock.t += 1000; await A.tick(); await B.tick(); }
+      const want = ['deload 2026-12-23 2026-12-24', 'rest 2026-12-21 2026-12-22', 'rest 2026-12-25 2026-12-27'];
+      ok(JSON.stringify(spans(A.E)) === JSON.stringify(want) && JSON.stringify(spans(B.E)) === JSON.stringify(want), '14. REV48-3: two tabs setting breaks that cross in the same moment keep each day in one break, the later start taking its days, in each tab', { A: spans(A.E), B: spans(B.E) });
+      const norm = A.E.normalize({ breaks: [{ id: '2026-12-21', k: 'rest', from: '2026-12-21', to: '2026-12-27' }, { id: '2026-12-23', k: 'deload', from: '2026-12-23', to: '2026-12-24' }] }).breaks;
+      ok(JSON.stringify((norm || []).map(b => `${b.k} ${b.from} ${b.to}`).sort()) === JSON.stringify(want), '14. REV48-3: a log holding two breaks that cross reads as the same three, each day in one', norm);
+    }
+    // REV48-5: the same area flagged on the phone and in the account before a first sign-in is one injury: the first
+    // day and note of the one flagged first, the other's note where it has none, the ask of the one flagged later.
+    {
+      const C = accountOf({}); const clock = { t: T0 };
+      const A = phoneOf(SRC, { name: 'A', clock, seed: 111 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; S.injuries = [{ id: 'ia', m: 'j_knee', note: '', date: '2026-11-20' }]; });
+      clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
+      const B = phoneOf(SRC, { name: 'B', clock, seed: 112 }).start(S => { S.sessions.push(mk('b1', '2026-12-01')); S.settings.onboarded = true; S.injuries = [{ id: 'ib', m: 'j_knee', note: 'left, squats only', date: '2026-11-25', ask: '2026-12-16' }]; });
+      clock.t += 2000; await B.tick(); B.signIn(C); await B.sync();
+      for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } }
+      const inj = P => P.E.state.injuries.map(i => `${i.m} ${i.date} ${i.note} ${i.ask || '-'}`);
+      const want = ['j_knee 2026-11-20 left, squats only 2026-12-16'];
+      ok(JSON.stringify(inj(A)) === JSON.stringify(want) && JSON.stringify(inj(B)) === JSON.stringify(want), '14. REV48-5: the knee flagged on the phone and in the account is one injury after a first sign-in, on both phones', { A: inj(A), B: inj(B) });
+    }
     // A first sign-in: a phone with a log of its own, a rest planned, an area eased back in and an injury flagged,
     // signing in to an account that holds more sessions.
     {

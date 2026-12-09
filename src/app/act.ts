@@ -167,19 +167,29 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   return true;
 }
 
-/* A week is read against the plan it ended with (weeks.ts weekPlanIn): a change that moves the plan (another routine,
-   days added or taken off, Freestyle on or off) in a week already trained in keeps the new plan with that week, as part
-   of that change, so the week reads the same on the Sunday it ends and the Monday after, and on every phone. A week
-   not yet trained in needs none: its sessions record the plan they were logged on (`pw`). */
-/** Keeps the plan in use with this week when the change just made moved it from `was` after a session this week. */
+/* A week is read against the plan it ended with (weeks.ts weekPlanIn), as part of the change that moves the plan
+   (another routine, days added or taken off, Freestyle on or off), so a week reads the same on the Sunday it ends, the
+   Monday after and every day since, on every phone. This week, once trained in, keeps the new plan. Each past week that
+   recorded no plan of its own (no workout of a routine in it: Blank Sessions alone, or nothing) was read against the plan
+   in use until now, so it keeps that one; a week of a routine's workouts keeps the plan they recorded (`pw`). */
+/** Keeps the plans weeks ended with when the change just made moved the plan in use from `was`. */
 function keepWeekPlan(was: Omit<WeekPlan, 'id'>): void {
   const now = planOf(state);
-  if (now.r === was.r && now.n === was.n) return;
-  const id = weekStart(today());
-  const end = addDays(id, WEEK_DAYS - 1);
-  if (!state.sessions.some(x => x.date >= id && x.date <= end)) return;
-  const kept = (state.weekPlans || []).filter(p => p.id !== id);
-  state.weekPlans = [...kept, { id, r: now.r, n: now.n }].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if ((now.r === was.r && now.n === was.n) || !state.sessions.length) return;
+  const cur = weekStart(today());
+  const kept = new Map((state.weekPlans || []).map(p => [p.id, p]));
+  const routine = new Set<string>();
+  let first = cur;
+  for (const s of state.sessions) {
+    const w = weekStart(s.date);
+    if (w < first) first = w;
+    if (s.routineId && !s.free) routine.add(w);
+  }
+  for (let w = first; w < cur; w = addDays(w, WEEK_DAYS))
+    if (!routine.has(w) && !kept.has(w)) kept.set(w, { id: w, r: was.r, n: was.n });
+  const end = addDays(cur, WEEK_DAYS - 1);
+  if (state.sessions.some(x => x.date >= cur && x.date <= end)) kept.set(cur, { id: cur, r: now.r, n: now.n });
+  state.weekPlans = [...kept.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /* The workout in progress before a change, for its clock after it (session.ts clockStart): which workout, and whether

@@ -5563,7 +5563,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       else if (x2.k === "skip" && isDate(x2.on) && typeof x2.r === "string" && typeof x2.day === "string" && x2.day && typeof x2.t === "number" && Number.isInteger(x2.t) && x2.t > 0)
         out.push(skipOf(String(x2.on), fixId(x2.r), x2.day, x2.part === 2 ? 2 : void 0, x2.t));
     }
-    return firstOfEach(sortedBreaks(out)).slice(-LIMITS.breaks);
+    const once = firstOfEach(sortedBreaks(out));
+    let kept = once.filter((b2) => b2.k === "skip");
+    for (const b2 of once) if (b2.k !== "skip") kept = withSpan(kept, b2);
+    return kept.slice(-LIMITS.breaks);
   }
   function firstOfEach(list) {
     const seen = /* @__PURE__ */ new Set();
@@ -5593,7 +5596,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var INJURY_KNOWN = /* @__PURE__ */ new Set(["ask"]);
   function cleanInjuries(listed) {
-    return listed.filter((x0) => {
+    const all = listed.filter((x0) => {
       const x2 = rec(x0);
       return !!x2 && isMuscleOrJoint(x2.m);
     }).map((x0, xi) => {
@@ -5611,6 +5614,26 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         INJURY_KNOWN
       );
     });
+    const first = (a2, b2) => a2.date < b2.date || a2.date === b2.date && a2.id < b2.id;
+    const byArea = /* @__PURE__ */ new Map();
+    for (const j3 of all) {
+      const was = byArea.get(j3.m);
+      if (!was) {
+        byArea.set(j3.m, j3);
+        continue;
+      }
+      const keep = first(j3, was) ? j3 : was, then = keep === j3 ? was : j3;
+      const joined2 = { ...keep, note: keep.note || then.note };
+      const ask2 = then.ask !== void 0 ? then.ask : keep.ask;
+      if (ask2 !== void 0) joined2.ask = ask2;
+      byArea.set(j3.m, joined2);
+    }
+    const out = [];
+    for (const j3 of all) {
+      const k2 = byArea.get(j3.m);
+      if (k2 && !out.includes(k2)) out.push(k2);
+    }
+    return out;
   }
   var OPTIONAL_LISTS = ["breaks", "ease", "weekPlans"];
   function unknownFields(s3, f3) {
@@ -10934,9 +10957,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const I2 = IDXIn(M3);
     const pw = I2.weekRid && I2.weekRid[ws] && I2.weekPw ? I2.weekPw[ws] : void 0;
     if (pw) return { r: R2.id, n: pw };
-    const end = addDays(ws, SUNDAY);
-    if (!(I2.weekRid && I2.weekRid[ws]) && M3.s.sessions.some((x2) => x2.free && x2.date >= ws && x2.date <= end))
-      return { r: "", n: 1 };
     return null;
   }
   function weekPlanIn(M3, ws) {
@@ -17542,12 +17562,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function keepWeekPlan(was) {
     const now3 = planOf(state);
-    if (now3.r === was.r && now3.n === was.n) return;
-    const id = weekStart(today());
-    const end = addDays(id, WEEK_DAYS - 1);
-    if (!state.sessions.some((x2) => x2.date >= id && x2.date <= end)) return;
-    const kept = (state.weekPlans || []).filter((p3) => p3.id !== id);
-    state.weekPlans = [...kept, { id, r: now3.r, n: now3.n }].sort((a2, b2) => a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
+    if (now3.r === was.r && now3.n === was.n || !state.sessions.length) return;
+    const cur2 = weekStart(today());
+    const kept = new Map((state.weekPlans || []).map((p3) => [p3.id, p3]));
+    const routine = /* @__PURE__ */ new Set();
+    let first = cur2;
+    for (const s3 of state.sessions) {
+      const w2 = weekStart(s3.date);
+      if (w2 < first) first = w2;
+      if (s3.routineId && !s3.free) routine.add(w2);
+    }
+    for (let w2 = first; w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
+      if (!routine.has(w2) && !kept.has(w2)) kept.set(w2, { id: w2, r: was.r, n: was.n });
+    const end = addDays(cur2, WEEK_DAYS - 1);
+    if (state.sessions.some((x2) => x2.date >= cur2 && x2.date <= end)) kept.set(cur2, { id: cur2, r: now3.r, n: now3.n });
+    state.weekPlans = [...kept.values()].sort((a2, b2) => a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
   }
   function begunBefore() {
     const d3 = state.draft;

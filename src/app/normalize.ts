@@ -117,7 +117,7 @@ import {
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
-import { skipOf, sortedBreaks, spanOf, withGaps } from './breaks';
+import { skipOf, sortedBreaks, spanOf, withGaps, withSpan } from './breaks';
 import { profClean } from './profile';
 import { canon, oneSession, sameRecord } from './merge';
 import { cleanName, keptName, sameExOnce } from './machines';
@@ -1608,7 +1608,12 @@ function cleanBreaks(listed: unknown[]): Break[] {
     )
       out.push(skipOf(String(x.on), fixId(x.r), x.day, x.part === 2 ? 2 : undefined, x.t));
   }
-  return firstOfEach(sortedBreaks(out)).slice(-LIMITS.breaks);
+  /* A day is in one break at most: spans from two tabs, two phones or a first sign-in that cross are read in date
+     order, each later one taking its days from those before it, as setting it would have (withSpan). */
+  const once = firstOfEach(sortedBreaks(out));
+  let kept: Break[] = once.filter(b => b.k === 'skip');
+  for (const b of once) if (b.k !== 'skip') kept = withSpan(kept, b);
+  return kept.slice(-LIMITS.breaks);
 }
 /** A list with one record an id, the first of each. */
 function firstOfEach<X extends { id: string }>(list: readonly X[]): X[] {
@@ -1649,7 +1654,7 @@ function cleanInjuries(listed: unknown[]): Injury[] {
      build dates an injury as it is flagged; one with no valid date (a damaged save) keeps its flag, which holds the
      lifts that load it, with no date ('', Today then says no "since"), never the date of the phone reading it: two
      phones would read one log two ways (normalize also runs in the sync's comparison). */
-  return listed
+  const all = listed
     .filter(x0 => {
       const x = rec(x0);
       return !!x && isMuscleOrJoint(x.m);
@@ -1669,11 +1674,37 @@ function cleanInjuries(listed: unknown[]): Injury[] {
         INJURY_KNOWN
       );
     });
+  /* One injury an area, as flagging an area again keeps it (actsbreak.ts): two that two phones, two tabs or a first
+     sign-in flagged on one area are one, with the first day and the note of the one flagged first (the earlier date,
+     then the earlier id), the other's note where its own is empty, and the ask of the one flagged later, so nothing
+     typed is lost. */
+  const first = (a: Injury, b: Injury): boolean => a.date < b.date || (a.date === b.date && a.id < b.id);
+  const byArea = new Map<string, Injury>();
+  for (const j of all) {
+    const was = byArea.get(j.m);
+    if (!was) {
+      byArea.set(j.m, j);
+      continue;
+    }
+    const keep = first(j, was) ? j : was,
+      then = keep === j ? was : j;
+    const joined: Injury = { ...keep, note: keep.note || then.note };
+    const ask = then.ask !== undefined ? then.ask : keep.ask;
+    if (ask !== undefined) joined.ask = ask;
+    byArea.set(j.m, joined);
+  }
+  // Each area once, where it first stood in the list.
+  const out: Injury[] = [];
+  for (const j of all) {
+    const k = byArea.get(j.m);
+    if (k && !out.includes(k)) out.push(k);
+  }
+  return out;
 }
 
-/** The fields of a save this build does not know, within the limits a record's unknown fields have. */
 /** The log's lists absent when empty, which a fresh log does not hold. */
 const OPTIONAL_LISTS = ['breaks', 'ease', 'weekPlans'] as const;
+/** The fields of a save this build does not know, within the limits a record's unknown fields have. */
 function unknownFields(s: Rec, f: Fresh): Rec {
   /* The fields this build does not know, kept as they came and after its own,
      as a spread of the save over the fresh log puts them. Former bests

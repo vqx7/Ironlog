@@ -468,6 +468,8 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     const wed = await P.page.evaluate(([R5, sess]) => {
       const L = window.__ironlog; const S = L.state;
       S.settings.onboarded = true; S.settings.unit = 'lb'; S.routines = [R5]; S.activeRoutineId = 'R5'; S.sessions = sess;
+      // The week of Nov 30 was trained in Freestyle: kept with it, as turning Freestyle on and off then would have.
+      S.weekPlans = [{ id: '2026-11-30', r: '', n: 1 }];
       L.state = L.normalize(S); L.invalidate(); L.saveNow();
       // Wednesday evening, the plan cut to three days: Legs and Arms days made rest.
       L.act(() => { for (const i of [3, 4]) { const d = L.state.routines[0].days[i]; d.rest = true; d.items = []; } });
@@ -485,14 +487,36 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       return { last: L.weekNeed('2026-12-07'), free: L.weekNeed('2026-11-30'), part: L.weekNeed('2026-11-23'), weeks: st.weeks, sub };
     });
     ok(mon.last === 3 && mon.weeks === 2 && mon.sub === '3 of 3 sessions', '10. the Monday after, that week reads 3 of 3 as it did on Sunday, and the streak keeps it', mon);
-    ok(mon.free === 1, '10. a week of Freestyle sessions alone asked one session', mon);
+    ok(mon.free === 1, '10. a week trained in Freestyle asked one session', mon);
     const fr = await Q.page.evaluate(() => {
       const L = window.__ironlog; L.act(() => { L.state.settings.todayStart = 'free'; });
       return { part: L.weekNeed('2026-11-23'), last: L.weekNeed('2026-12-07'), now: L.weekNeed('2026-12-14'), plans: JSON.stringify(L.state.weekPlans) };
     });
-    ok(fr.part === 5 && fr.last === 3 && fr.now === 1 && fr.plans === JSON.stringify([{ id: '2026-12-07', r: 'R5', n: 3 }]), '10. Freestyle turned on: this week asks one, and every week before it reads the plan it ended with; a week not yet trained in keeps no plan of its own (its sessions will say it)', fr);
+    ok(fr.part === 5 && fr.last === 3 && fr.now === 1 && fr.plans === JSON.stringify([{ id: '2026-11-30', r: '', n: 1 }, { id: '2026-12-07', r: 'R5', n: 3 }]), '10. Freestyle turned on: this week asks one, and every week before it reads the plan it ended with; a week not yet trained in keeps no plan of its own (its sessions will say it)', fr);
     ok(!Q.errors.length, '10. no page error', Q.errors);
     await Q.browser.close();
+    /* REV48-4: on a routine, a week with one Blank Session and nothing else is read against the routine on the Monday
+       after, as it was on its Sunday: not met, so the streak stops there. A change of routine then keeps that week's
+       plan with it (weekPlans), so it is not read against the new one. Both fail on 1dc0bce, which read a week of Blank
+       Sessions alone as asking one. */
+    const sess2 = [];
+    const add2 = (date, di, free) => sess2.push({ id: 'b' + sess2.length, date, t: Date.parse(date + 'T09:00:00Z'), dayIdx: di, dayName: free ? 'Blank Session' : R5.days[di].name, notes: '', ...(free ? { free: true, routineId: '' } : { routineId: 'R5', dayId: R5.days[di].id, pw: 5 }), ex: [{ exId: 'bench', sets: [{ w: 135, r: 8, done: true }] }] });
+    for (let k = 0; k < 5; k++) add2(addD('2026-11-16', k), k);
+    for (let k = 0; k < 5; k++) add2(addD('2026-11-23', k), k);
+    add2('2026-12-01', 0, true);
+    const B4 = await open(FILE, { w: 390, h: 844, clock: '2026-12-07T10:00:00' });
+    const b4 = await B4.page.evaluate(([R5, sess2]) => {
+      const L = window.__ironlog; const S = L.state;
+      S.settings.onboarded = true; S.settings.unit = 'lb'; S.routines = [R5, { ...R5, id: 'R3', name: 'Three Days', days: R5.days.map((d, i) => (i < 3 ? d : { ...d, rest: true, items: [] })) }]; S.activeRoutineId = 'R5'; S.sessions = sess2;
+      L.state = L.normalize(S); L.invalidate(); L.saveNow();
+      const st = L.weekStreak(), before = { need: L.weekNeed('2026-11-30'), weeks: st.weeks, best: st.best };
+      L.act(() => { L.state.activeRoutineId = 'R3'; });
+      return { ...before, after: L.weekNeed('2026-11-30'), plans: JSON.stringify(L.state.weekPlans || []) };
+    }, [R5, sess2]);
+    ok(b4.need === 5 && b4.weeks === 0 && b4.best === 2, '10. REV48-4: on a routine, a week of one Blank Session reads 1 of 5 on the Monday after, so the streak ends there (best 2, Nov 16 and Nov 23)', b4);
+    ok(b4.after === 5 && b4.plans === JSON.stringify([{ id: '2026-11-30', r: 'R5', n: 5 }]), '10. REV48-4: a change of routine keeps that week read against the routine it ended with', b4);
+    ok(!B4.errors.length, '10. no page error', B4.errors);
+    await B4.browser.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

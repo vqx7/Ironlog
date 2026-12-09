@@ -477,9 +477,10 @@ export function weekRoutineIn(M: Model, ws: string): Routine {
 
 /* The plan a week is read against (V, 2026-12-08: a week is judged against the plan you ended it with, whatever the
    plan is now): this week's is the plan in use now; a past week's the one it is known to have ended with
-   (weekPlanKnownIn), else the routine its sessions were logged against as it is now, else the plan in use now. */
-/** The plan a past week starting `ws` is known to have ended with: the one the lifter set during it after training in it
-    (the week plans act.ts keeps), else as its sessions recorded it (a week of Freestyle sessions alone, one a week), or null. */
+   (weekPlanKnownIn), else the routine its sessions were logged against as it is now, else the plan in use now, which
+   it was read against while it ran: a change of plan keeps that one with it (act.ts keepWeekPlan). */
+/** The plan a past week starting `ws` is known to have ended with: the one kept with it (the week plans act.ts keeps),
+    else as its routine's workouts recorded it, or null. */
 function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
   const kept = (M.s.weekPlans || []).find(p => p.id === ws);
   if (kept) return kept;
@@ -488,9 +489,6 @@ function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
   const I = IDXIn(M);
   const pw = I.weekRid && I.weekRid[ws] && I.weekPw ? I.weekPw[ws] : undefined;
   if (pw) return { r: R.id, n: pw };
-  const end = addDays(ws, SUNDAY);
-  if (!(I.weekRid && I.weekRid[ws]) && M.s.sessions.some(x => x.free && x.date >= ws && x.date <= end))
-    return { r: '', n: 1 };
   return null;
 }
 /** The plan the week starting `ws` is read against. */
