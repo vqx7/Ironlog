@@ -384,6 +384,13 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **The save at the hide refused (REV49-1, 2.87's part):** the whole write as the page is hidden logged a refusal and
   left the save state as it was, so the menu said saved over a workout not on the phone. It says Not saving now, as any
   refused save does, and the next save writes every document (2.86's part); the look reads them all after it.
+- **The recheck (RC50, 2026-12-09), its 2.87 findings:** once the hide's whole write was in after a refused save, the
+  menu still said Not saving until the next save (RC50-5): it is drawn again as the write succeeds. The look read only
+  the documents named by the saves since it last ran, so a change whose save was put off (another tab's save joined
+  first, or a sync while the taps went on) was taken as seen by the merge that followed and kept no edit time of its
+  own: a correction then lost to an earlier edit of the same session on another phone (RC50-6, REV49's suspicion). Each
+  change now adds its documents to the next look as it is made (`lookAt`, from `touching`). tests/integrity.js
+  menu_after_hide and lookscope (documents and rows) fail on f98d0f5.
 
 ### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker rows NEW-215 in part, NEW-300)
 

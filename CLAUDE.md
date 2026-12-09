@@ -180,8 +180,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   again (`lose`, logstore.ts; RC50-3).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
-  record; its save makes only those into text (`docsIn`), as does the look for edits after it (`markEdit`), its failure
-  copy covers only them, and the suites check every
+  record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
+  last look, each added as the change is made (`lookAt`, before its save), its failure copy covers only them, and the
+  suites check every
   such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). As the page is hidden after
   such a save the log is written whole once more (`wholeOnHide`). An Undo step keeps the documents its change changed,
   before and after it: those before made from the log as the change begins (only those it names, where it names them),

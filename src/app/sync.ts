@@ -92,7 +92,7 @@ import {
   notesStored,
   timesIn
 } from './syncnotes';
-import { editsPending, laterThanSeen, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
+import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
 import type { Kept } from './twoplaces';
 import { firstJoin, joinLogs, madeHere } from './firstjoin';
@@ -144,8 +144,9 @@ let mergeDue = false;
    The saves waiting (typing, 400 ms) are written together, touching what each touched: undefined, none waiting; null,
    any document. */
 let saveScope: Set<string> | null | undefined;
-/** Adds to the saves waiting the documents one change touched (`only`; any, when not given). */
+/** Adds to the saves waiting, and to what the next look for edits reads, the documents one change touched (`only`; any, when not given). */
 function touching(only: ReadonlySet<string> | undefined): void {
+  lookAt(only ?? null);
   if (saveScope === undefined) saveScope = only ? new Set(only) : null;
   else if (saveScope !== null) {
     if (!only) saveScope = null;
@@ -2424,7 +2425,10 @@ function wholeOnHide(): void {
   try {
     writeLocal();
     namedSince = false;
+    // A save refused before is said as over once this write is in, as a later save says it.
+    const was = device.ok;
     device.ok = true;
+    if (!was) fx.setSaveState();
   } catch (e) {
     // Refused, as any save the phone refuses: Not saving until a write succeeds, and that one writes every document.
     device.ok = false;

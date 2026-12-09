@@ -72,15 +72,21 @@ export const editsPending = (): boolean => !!trackT || !!cloud.pendAt;
 let seenText: Record<string, string> = {};
 /** Whether the log has been taken as seen on this page yet (resyncLocalH): a document the look finds no hash for is then new since. */
 let seenOnce = false;
-/* A save names the documents its changes touched where they named them (act's core and workout), and the look reads
-   only those: a document none of them touched reads as it did at the last look, as the suites check of every change so
-   named. undefined: no save since the last look; null: one touched any document. */
+/* A change names the documents it touched where it names them (act's core and workout), and the look reads only those:
+   a document none of them touched reads as it did at the last look, as the suites check of every change so named. Each
+   change adds its documents as it is made, not as it is saved: a look before its save (another tab's save joined first,
+   a sync while the taps go on) still reads it. undefined: no change since the last look; null: one touched any
+   document. */
 let lookScope: Set<string> | null | undefined;
-/** Notes that the log changed now (in documents `only`, where the save names them), and looks for the lifter's edits once the taps pause. */
-export function markEdit(only?: ReadonlySet<string> | null): void {
+/** Adds documents `only` (any, when null) to those the next look reads (above): for each change as it is made (sync.ts touching), and each save. */
+export function lookAt(only: ReadonlySet<string> | null): void {
   if (lookScope === undefined) lookScope = only ? new Set(only) : null;
   else if (lookScope && only) for (const id of only) lookScope.add(id);
   else lookScope = null;
+}
+/** Notes that the log changed now (in documents `only`, where the save names them), and looks for the lifter's edits once the taps pause. */
+export function markEdit(only?: ReadonlySet<string> | null): void {
+  lookAt(only ?? null);
   if (!cloud.pendAt) cloud.pendAt = Date.now();
   clearTimer(trackT);
   trackT = setTimeout(trackEdits, TRACK_MS);

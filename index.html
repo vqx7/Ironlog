@@ -14398,10 +14398,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var seenText = {};
   var seenOnce = false;
   var lookScope;
-  function markEdit(only) {
+  function lookAt(only) {
     if (lookScope === void 0) lookScope = only ? new Set(only) : null;
     else if (lookScope && only) for (const id of only) lookScope.add(id);
     else lookScope = null;
+  }
+  function markEdit(only) {
+    lookAt(only ?? null);
     if (!cloud.pendAt) cloud.pendAt = Date.now();
     clearTimer(trackT);
     trackT = setTimeout(trackEdits, TRACK_MS);
@@ -16806,6 +16809,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var mergeDue = false;
   var saveScope;
   function touching(only) {
+    lookAt(only ?? null);
     if (saveScope === void 0) saveScope = only ? new Set(only) : null;
     else if (saveScope !== null) {
       if (!only) saveScope = null;
@@ -18448,7 +18452,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     try {
       writeLocal();
       namedSince = false;
+      const was = device.ok;
       device.ok = true;
+      if (!was) fx.setSaveState();
     } catch (e5) {
       device.ok = false;
       log("storage", e5);

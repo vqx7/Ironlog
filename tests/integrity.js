@@ -49,6 +49,9 @@ const CASES = [
   ['away_workout', [/ALL PASS/], 'sets ticked with no signal, then a visit whose log did not open: the sets are in the workout at the next start (RC50-1)', null, ['-', 'documents', 'week1', 'none']],
   ['away_finished', [/ALL PASS/], 'a workout finished with no signal, then a visit whose log did not open: the session is kept, the rows deciding (RC50-1)', null, ['-', 'rows', 'later']],
   ['away_phantom_device', [/ALL PASS/], 'a visit whose log did not open adds no device to the account (RC50-4)', null, ['-', 'away']],
+  ['menu_after_hide', [/ALL PASS/], 'a refused save written whole as the page is hidden: the menu no longer says Not saving (RC50-5)'],
+  ['lookscope', [/ALL PASS/], "a correction made as another tab's save is joined, after a change that named its documents: it keeps its own edit time and beats an earlier edit on another phone (RC50-6)", null, ['-', 'named', 'documents', 'unheard']],
+  ['lookscope', [/ALL PASS/], 'the same, the rows deciding (RC50-6)', null, ['-', 'named', 'rows', 'unheard']],
 ];
 
 function run(name, args = []) {
