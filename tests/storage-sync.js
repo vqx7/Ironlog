@@ -3196,9 +3196,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     }
 
     // The database refusing to open at a start after the log moved in (iOS losing its connection to it, a full disk):
-    // the visit reads the log's older copy and says the log could not be opened, and what it saves is in the log at the
-    // start after, the database open again, with everything the database held (NEW-301; with an account, the notes that
-    // pair with the older copy keep the account whole: tests/rows.js).
+    // the visit shows the log's older copy, says the log did not open and to close and reopen the app, and writes
+    // nothing, so nothing it holds can stand for the log in the database; the start after, the database open again,
+    // reads everything the database held (NEW-301; with an account, the sync stays off for that visit: tests/rows.js).
     {
       const refuse = () => {
         const open = IDBFactory.prototype.open;
@@ -3214,12 +3214,17 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => localStorage.setItem('__dbRefused', '1'));
       await P.page.reload(); await wait(600);
       // The message as the log of messages heard it, or as it shows now (it can show before that log starts listening).
-      const away = await P.ev(() => { const el = document.getElementById('toast'); const now = el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; return { db: !!window.__ironlog.logKept.db, said: [...(window.__toasts || []).map(x => x.text), now] }; });
+      const away = await P.ev(() => { const el = document.getElementById('toast'); const now = el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; return { db: !!window.__ironlog.logKept.db, said: [...(window.__toasts || []).map(x => x.text), now], menu: document.getElementById('saveState').getAttribute('aria-label') }; });
+      // The log's keys in localStorage (its older copy, the write-ahead copy and the sync's notes), before and after a change made on that visit.
+      const shot = () => P.ev(() => { const L = window.__ironlog; return JSON.stringify([L.KEY, L.WAL_KEY, L.KEY + '.notes', L.KEY + '.rownotes', L.KEY + '.rownow', L.KEY + '.sync', L.KEY + '.rows'].map(k => [k, localStorage.getItem(k)])); });
+      const before = await shot();
       await add(P.page, sess('d2', '2026-11-21'));
+      await wait(1500);
+      const unchanged = (await shot()) === before;
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
       const back = await ids(P.page);
-      ok(!away.db && away.said.some(x => /Your log did not open: close and reopen the app/.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
+      ok(!away.db && away.said.some(x => /Your log did not open: close and reopen the app/.test(x)) && /Your log did not open: close and reopen the app/.test(away.menu) && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
       await P.close();
     }
 

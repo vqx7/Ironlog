@@ -37,7 +37,7 @@ import {
   KIND,
   MIRRORED,
   NO_TABLE,
-  nowKey,
+  NOW_KEY,
   ROWS_LOCK,
   nowStored,
   rowsStored,
@@ -193,7 +193,7 @@ function nowOut(W: Now): void {
   if (!logOnPhone()) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
-  if (prefSet(nowKey(), text)) nowText = text;
+  if (prefSet(NOW_KEY, text)) nowText = text;
 }
 /** The small key for this account and log, as stored now (another tab may have written it since). */
 function nowFor(acct: string, ep: number): Now {

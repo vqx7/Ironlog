@@ -1,7 +1,7 @@
 // REV49-4 (in part the build chat's NEW-301): the log's database fails to open for one visit, or never answers (a browser fault, made here
 // by an init script: indexedDB.open of the log's database throws, or returns a request that never fires).
 //   node db-noopen.js stack|before fail     the open fails: what log does the app start from, and does it say so?
-//   node db-noopen.js stack|before hang     the open never answers: does the app start at all?
+//   node db-noopen.js stack|before hang     the open never answers: does the page say so, and does the next visit open?
 // The lifter: three sessions on 2.83; the phone updates (stack only); a workout done since.
 const { H, FILE, FILES, which, wait, ok, note, done } = require('./phone.js');
 const OLD = FILES.before;
@@ -95,6 +95,7 @@ const sess = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Sessio
     return {
       started: !!L,
       drawn: !!view && view.innerText.trim().length > 0,
+      text: view ? view.innerText.replace(/\s+/g, ' ').trim().slice(0, 120) : '',
       sessions: L ? L.state.sessions.length : null,
       // The first pages a new install sees (Today's Set Up), not the setting a log with none reads as unset.
       firstRun: L ? L.obActive() : null,
@@ -104,6 +105,21 @@ const sess = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Sessio
     };
   });
   note(`the visit with the database ${mode === 'hang' ? 'never answering' : 'failing to open'}:`, JSON.stringify(seen));
+  if (mode === 'hang') {
+    /* An open that does not answer may still answer (a slow phone): the page waits for it, says so after a few seconds,
+       and starts on the log once it answers (tests/repro/slow_open_workout.js). One that never answers leaves that
+       line, and nothing is shown or saved that the log in the database does not hold; the next visit opens it. */
+    ok(seen.drawn && /Opening your log/.test(seen.text) && /close and reopen the app/.test(seen.text), 'the page says the log is opening, and to close and reopen the app if that stays', seen.text);
+    await N.evaluate(() => localStorage.removeItem('rev49.logdb'));
+    await N.close();
+    const T2 = await H.tab(P, FILE);
+    await wait(900);
+    const back = await T2.page.evaluate(() => ({ sessions: window.__ironlog.state.sessions.length, firstRun: window.__ironlog.obActive() }));
+    note('the visit after, the database opening again:', JSON.stringify(back));
+    ok(back.sessions === 4 && !back.firstRun, 'closed and reopened: the four sessions are there', back);
+    await done(browser);
+    return;
+  }
   ok(seen.started && seen.drawn, 'the app starts and draws');
   // Said as a message as the start ends, and on the menu's save state for as long as the visit lasts.
   ok(seen.sessions === 4 || /could not be (opened|read)|not opened|did not open/i.test(seen.said + ' ' + seen.menu), 'and shows the four sessions, or says that it cannot read its log', { sessions: seen.sessions, firstRun: seen.firstRun, said: seen.said, menu: seen.menu });

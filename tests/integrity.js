@@ -26,7 +26,7 @@ const CASES = [
   // The one review of 2.84 to 2.88 (REV49), its scripts (tests/repro/phone.js), each failing on the build it was found on.
   ['db_noopen', [/ALL PASS/], "the log's database failing to open at a start: the app opens on the older copy and says so (REV49-4, NEW-301)", null, ['-', 'fail']],
   ['db_noopen', [/ALL PASS/], "the same once the old save is let go: no Set Up screen as for a new phone (REV49-4)", null, ['-', 'fail-late']],
-  ['db_noopen', [/ALL PASS/], "the log's database never answering: the app still starts, and says so (REV49-4)", null, ['-', 'hang']],
+  ['db_noopen', [/ALL PASS/], "the log's database never answering: the page says the log is opening, and to close and reopen the app if that stays; the next visit opens it (REV49-4, RC50-1)", null, ['-', 'hang']],
   ['ls_gone', [/ALL PASS/], 'localStorage cleared, the database kept: what is saved after is there after a reopen, twice (REV49-2)', null, ['-', 'twice']],
   ['ls_gone_account', [/ALL PASS/], 'the same signed in: the account keeps it too (REV49-2)'],
   ['tabs_dropped_write', [/ALL PASS/], "two tabs, one whose database write was dropped: the other tab's session stays (REV49-5)"],
@@ -35,6 +35,19 @@ const CASES = [
   ['refused_then_named', [/ALL PASS/], 'the same with the next workout started and a set ticked (REV49-1)', null, ['-', 'workout']],
   ['refused_then_named_account', [/ALL PASS/], 'the same signed in: the account keeps the workout (REV49-1)'],
   ['check_says', [/ALL PASS/], 'a change that touches a document it did not name fails a suite that reads no page errors (REV49-10)'],
+  // The recheck of the fixes (RC50), its scripts (tests/repro/fault.js, tests/sim.js), each failing on the build it was found on.
+  ['slow_open_workout', [/ALL PASS/], "the log's database slow to open with a workout in progress: the page waits for it, and the workout is whole (RC50-1)", null, ['-', '6000', 'later']],
+  ['slow_open_workout', [/ALL PASS/], "the log's database never answering with a workout in progress: closed and reopened, the workout is whole (RC50-1)", null, ['-', 'hang', 'week1']],
+  ['slow_open_finished', [/ALL PASS/], "the database not opening after a workout was finished: the session is in History at the next start (RC50-1)", null, ['-', 'fail', 'later']],
+  ['away_empty_start', [/ALL PASS/], 'a visit whose log did not open, a workout begun there: nothing of it stands for the log at the next start (RC50-2)', null, ['-', 'fail', 'workout']],
+  ['away_two_tabs', [/ALL PASS/], 'a visit whose log did not open beside a tab whose log did: the other tab loses nothing (RC50-2)', null, ['-', 'fail']],
+  ['tabs_same_number', [/ALL PASS/], "two tabs writing at one moment, one's database write dropped: its corrections are written again and kept (RC50-3)", null, ['-', 'edit']],
+  ['away_no_wal', [/ALL PASS/], 'a visit whose log did not open, with no write-ahead copy: it is read as one, and writes nothing (RC50-4)'],
+  ['away_unsent', [/ALL PASS/], 'changes made with no signal, then a visit whose log did not open: kept, and sent once the log opens, the rows deciding (RC50-1)', null, ['-', 'rows', 'later']],
+  ['away_unsent2', [/ALL PASS/], 'a session deleted, a setting and a routine changed with no signal, then a visit whose log did not open: all kept (RC50-1)', null, ['-', 'documents', 'later']],
+  ['away_workout', [/ALL PASS/], 'sets ticked with no signal, then a visit whose log did not open: the sets are in the workout at the next start (RC50-1)', null, ['-', 'documents', 'week1', 'none']],
+  ['away_finished', [/ALL PASS/], 'a workout finished with no signal, then a visit whose log did not open: the session is kept, the rows deciding (RC50-1)', null, ['-', 'rows', 'later']],
+  ['away_phantom_device', [/ALL PASS/], 'a visit whose log did not open adds no device to the account (RC50-4)', null, ['-', 'away']],
 ];
 
 function run(name, args = []) {
