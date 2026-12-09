@@ -350,7 +350,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     });
     ok(r.b === JSON.stringify([{ id: '2026-12-07', k: 'deload', from: '2026-12-07', to: '2026-12-13' }, { id: '2026-12-08:R1:d2:2', k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2', part: 2, t: 1765220000000 }]), "11. breaks kept checked, sorted, in one key order and each named by its own fields (a span by its first day, so of two starting one day the first kept); a span ending before it starts, a skip without the moment it was made (every skip the app makes has it) and an unknown kind dropped", r.b);
     ok(r.ease === JSON.stringify([{ id: 'j_knee', on: '2026-11-01' }]), '11. ease kept for a muscle or a joint only, one record an area', r.ease);
-    ok(r.plans === JSON.stringify([{ id: '2026-11-23', r: '', n: 1 }, { id: '2026-12-07', r: 'R1', n: 3 }]), "11. a week's plan kept on a Monday with a routine and 1 to 14 workouts, or Freestyle's one; in date order", r.plans);
+    ok(r.plans === JSON.stringify([{ id: '2026-11-23', r: '', n: 1 }, { id: '2026-12-07', r: 'R1', n: 3 }, { id: '2026-12-08', r: 'R1', n: 3 }]), "11. a week's plan kept on the day its week began (any weekday since 2.84) with a routine and 1 to 14 workouts, or Freestyle's one; in date order", r.plans);
     ok(JSON.stringify(r.inj) === JSON.stringify(['2026-12-08', null]) && r.none === false, "11. an injury's ask kept as a date, else absent; a log with no breaks has none of the lists, in its settings or beside them", r);
     await P.ctx.close();
   }

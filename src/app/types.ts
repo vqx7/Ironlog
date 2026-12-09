@@ -299,8 +299,9 @@ export interface Ease {
   on: string;
 }
 
-/** The plan a week ended with, kept when the lifter changes the plan during it (its id is the week's Monday): the routine
-    in use (`r`, '' in Freestyle) and the workouts it planned a week (`n`). */
+/** The plan a week ended with, kept when the lifter changes the plan during it (its id is the week's first day as the
+    lifter's week then began; a week reads the record whose middle day it holds, weeks.ts): the routine in use (`r`, ''
+    in Freestyle) and the workouts it planned a week (`n`). */
 export interface WeekPlan {
   id: string;
   r: string;
@@ -355,6 +356,8 @@ interface EngineSettings {
   bwUnit?: 'kg' | 'lb' | undefined;
   priorities: MuscleKey[];
   todayStart?: 'free' | undefined;
+  /** The weekday the lifter's week starts on, 1 Tuesday to 6 Sunday; absent is Monday (model.ts weekFromIn). */
+  weekFrom?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
   /** Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. */
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
 }

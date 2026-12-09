@@ -53,7 +53,7 @@ const PREV = '49e6708c6dcc120a8dde94f1b86f20f888e00984';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
 // The level this build asks an account for (rowsnotes.ts LEVEL): a build below it stops and says to update.
-const LEVEL = 3;
+const LEVEL = 4;
 /** A copy of this checkout's source with `from` replaced by `to` wherever a module of src/app/ holds it: the rows with one rule broken. A rule kept in two places is broken in both (`from` a list of pairs). */
 function brokenCopy(name, from, to) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-broken-'));

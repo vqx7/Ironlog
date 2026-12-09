@@ -12,7 +12,7 @@
    around is put back once the demo is cleared (storage.ts, demoKeep and
    demoRestore), so a real start begins on the default layout. */
 
-import { addDays, isNum, mulberry, today, uid, weekStart, WEEK_DAYS } from './util';
+import { addDays, isNum, mulberry, today, uid, WEEK_DAYS } from './util';
 import { IN, LB } from './units';
 import { isCompound, loadMode } from './library';
 import { platesMode } from './library';
@@ -21,7 +21,7 @@ import { deloadNote } from './session';
 import { cleanSess } from './normalize';
 import { demoFirstRun, demoKeep } from './storage';
 import { cloudStop } from './sync';
-import { EX, activeRoutine, exBarKg, lighterLoad, progStep } from './live';
+import { activeRoutine, EX, exBarKg, lighterLoad, progStep, weekStart } from './live';
 import { acct, cloud, state, ui } from './store';
 import type { PlanItem, Routine } from './types';
 import { act } from './act';

@@ -8,7 +8,7 @@ import { html, nothing, render } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { DAYS, dayLabel, dayParts, weekFactor } from './routines';
 import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
-import { addDays, r1, today, weekStart, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
+import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
 import { firstDate } from './charts';
 import {
   activeRoutine,
@@ -22,6 +22,7 @@ import {
   weekNeed,
   weekRecorded,
   weekSessions,
+  weekStart,
   weekStats
 } from './live';
 import { state, ui } from './store';
@@ -75,7 +76,9 @@ function weekBar(): TemplateResult[] {
   const hasLog = state.sessions.length > 0;
   const out: TemplateResult[] = [];
   for (let i = 0; i < WEEK_DAYS; i++) {
+    // A day's weekday, which names it and, on a fixed-weekday routine, is its day of the routine.
     const d = addDays(cur, i),
+      wd = dayOfWeek(d),
       ss = sessionsOn(d),
       trained = ss.length > 0,
       cd = cByDate[d] || [];
@@ -84,14 +87,14 @@ function weekBar(): TemplateResult[] {
     // A rest day taken (Take a Break) and a workout skipped read as rest: not planned, not missed.
     const off = !rw && restDay(d);
     const skipped =
-      weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every(pt => skips.has(`${i}:${pt}`));
+      weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every(pt => skips.has(`${wd}:${pt}`));
     const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
     const isRest = (!!pd && pd.rest) || off || skipped;
     // The session in progress sits on its own date, which for a past workout is not today.
     const live = !!state.draft && !state.draft.editingId && d === state.draft.date;
     /* A planned day whose every workout was done on another day this week: not missed, nor still planned when it
        was done early (Tuesday's Pull done Monday is not planned on Tuesday). */
-    const mine = slots.filter(x => x.di === i);
+    const mine = slots.filter(x => x.di === wd);
     const movedTo = !trained && weekly && isPlan && mine.length && mine.every(x => x.doneOn) ? mine : null;
     const cls = [
       'w',
@@ -150,8 +153,8 @@ function weekBar(): TemplateResult[] {
                   : rw
                     ? 'rest week'
                     : 'nothing logged';
-    const label = `${DAYS[i]} ${fmtDate(d)}: ${what}${cd.length ? `, cardio ${cd.reduce((a, c) => a + c.min, 0)} min` : ''}`;
-    const inner = html`<span class="wd">${WD2[i]}</span><span class="dn">${dayOfMonth(d)}</span><span class="nm">${name || ' '}</span>`;
+    const label = `${DAYS[wd]} ${fmtDate(d)}: ${what}${cd.length ? `, cardio ${cd.reduce((a, c) => a + c.min, 0)} min` : ''}`;
+    const inner = html`<span class="wd">${WD2[wd]}</span><span class="dn">${dayOfMonth(d)}</span><span class="nm">${name || ' '}</span>`;
     if (live && d < t)
       out.push(
         html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-tip=${label} aria-label=${`${label}. Open the session`}>${inner}</button>`
@@ -326,7 +329,7 @@ function weekDays(ws: string): TemplateResult {
     const cls = ['wkday', ss.length ? 'on' : '', !ss.length && !c ? 'none' : '', d === t ? 'today' : '']
       .filter(Boolean)
       .join(' ');
-    const inner = html`<span class="wkday-d">${DAYS[i]} ${dayOfMonth(d)}</span><span class="wkday-n">${what || NIL}</span>`;
+    const inner = html`<span class="wkday-d">${DAYS[dayOfWeek(d)]} ${dayOfMonth(d)}</span><span class="wkday-n">${what || NIL}</span>`;
     const lbl = `${fmtDateLong(d)}: ${what || 'nothing planned'}`;
     rows.push(
       html`<li>${

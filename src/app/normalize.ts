@@ -45,10 +45,10 @@ import {
   numOr,
   r1,
   r3,
-  weekStart,
   HUNDREDTHS,
   WEEK_DAYS,
-  SUNDAY
+  SUNDAY,
+  weekFromOf
 } from './util';
 import { LB, unitOnGrid } from './units';
 import {
@@ -672,6 +672,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   );
   const bwEvery = bwEveryKept(st.bwEvery);
   const blockWeeks = blockWeeksKept(st.blockWeeks);
+  const wf = st.weekFrom;
+  const weekFrom = weekFromOf(wf);
   const rirScale = pick(st.rirScale, ['half', 'rpe'] as const);
   const userName = typeof st.userName === 'string' ? st.userName.replace(/\s+/g, ' ').trim().slice(0, LIMITS.name) : '';
   const secOrder = (() => {
@@ -755,6 +757,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(blockWeeks !== undefined ? { blockWeeks } : {}),
     // Today opens on a blank session; absent is the plan's day.
     ...(st.todayStart === 'free' ? { todayStart: 'free' } : {}),
+    // The weekday the lifter's week starts on, 1 Tuesday to 6 Sunday; absent is Monday, as every log before it.
+    ...(weekFrom !== undefined ? { weekFrom } : {}),
     // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
     ...(rirScale ? { rirScale } : {}),
     // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -814,6 +818,7 @@ export const OPTIONAL_SETTINGS = [
   'bwEvery',
   'blockWeeks',
   'todayStart',
+  'weekFrom',
   'rirScale',
   'loadFill',
   'userName',
@@ -1630,15 +1635,16 @@ function cleanEase(listed: unknown[]): Ease[] {
   out.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return firstOfEach(out).slice(-LIMITS.ease);
 }
-/** The plans weeks ended with a save holds: a Monday (the id), the routine in use ('' in Freestyle, which plans one) and
-    a whole number of workouts each, one a week, in date order, the newest LIMITS.weekPlans. */
+/** The plans weeks ended with a save holds: the first day of the week when it was kept (the id; the week the lifter's
+    first weekday then began), the routine in use ('' in Freestyle, which plans one) and a whole number of workouts each,
+    one a week, in date order, the newest LIMITS.weekPlans. */
 function cleanWeekPlans(listed: unknown[]): WeekPlan[] {
   const out: WeekPlan[] = [];
   for (const x0 of listed) {
     const x = rec(x0);
     const n = x ? x.n : null;
     const r = x && typeof x.r === 'string' ? (x.r ? fixId(x.r) : '') : null;
-    if (!x || r === null || !isDate(x.id) || weekStart(String(x.id)) !== x.id) continue;
+    if (!x || r === null || !isDate(x.id)) continue;
     if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= LIMITS.weekPlan && (r || n === 1))
       out.push({ id: String(x.id), r, n });
   }

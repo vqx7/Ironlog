@@ -11,7 +11,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MEAS, MK, ML, MUSCLES, injLabel, isCompound, loadMode, noE1, BWF } from './library';
-import { DAYS, trainDaysOf, weekFactor } from './routines';
+import { daysFrom, trainDaysOf, weekFactor } from './routines';
 import {
   GROW_PCT,
   TREND_MIN,
@@ -63,7 +63,6 @@ import {
   daysBetween,
   r1,
   today,
-  weekStart,
   WEEK_DAYS,
   SUNDAY,
   PERCENT,
@@ -80,21 +79,23 @@ import {
   avgWait,
   bandOf,
   blocks,
+  bodyU,
   bwAt,
   bwRef,
   coach,
   dateIndex,
+  deloadToday,
   easierText,
   EX,
   exName,
   fatigueCall,
   fatigueStalls,
   firstFullWeek,
+  fmtBody,
   freeMode,
   hasTarget,
   IDX,
   injuredSet,
-  deloadToday,
   lastLighterWeek,
   liftU,
   listLabel,
@@ -115,10 +116,10 @@ import {
   verdict,
   weekNeed,
   weekSessions,
+  weekFrom,
+  weekStart,
   weekStats,
-  weekStreak,
-  bodyU,
-  fmtBody
+  weekStreak
 } from './live';
 import { state, ui } from './store';
 import {
@@ -580,7 +581,7 @@ function trendBody(): TemplateResult {
   const f = firstDate(state.sessions);
   return html`<div class="card"><p class="small muted u-m0-0-4">${rirOff() ? 'Hard sets a week: every working set.' : 'Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard.'}</p><select data-bind="dashMuscle">${MUSCLES.map(
     ([k, l]) => html`<option value=${k} .selected=${live(ui.dashMuscle === k)}>${l}</option>`
-  )}</select>${muscleHeadline(ui.dashMuscle)}${f ? html`${rangeChips('muscle', weeksSpan(f), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : html`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
+  )}</select>${muscleHeadline(ui.dashMuscle)}${f ? html`${rangeChips('muscle', weeksSpan(f, weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : html`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
 }
 
 /* ---------- Lifts ---------- */
@@ -908,7 +909,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
   // Starts at your first logged week; weeks ahead fill a young log.
   const hFirst = firstDate(state.sessions);
   const hWin = weekWindow(hFirst, 'heat', HEAT_WEEKS);
-  const hN = weeksSpan(hFirst);
+  const hN = weeksSpan(hFirst, weekStart);
   const t = today();
   // Each past day is a button, so a square opens that date (calDay).
   const squares = hWin.flatMap(w =>
@@ -926,7 +927,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
     : html`<div class="heat"></div><p class="small muted u-m6-0-0">Your first logged session starts this grid.</p><div></div>`;
   // Cardio and mobility minutes a week, from your first cardio week only: no rows of zero before it.
   const cf = firstDate(state.cardio);
-  const cn = Math.min(CARDIO_WEEKS, weeksSpan(cf));
+  const cn = Math.min(CARDIO_WEEKS, weeksSpan(cf, weekStart));
   const crows: { ws: string; min: number }[] = [];
   for (let k = cn - 1; k >= 0; k--) {
     const ws = addDays(cur, -WEEK_DAYS * k),
@@ -942,7 +943,7 @@ function consistencySec(R: ReturnType<typeof activeRoutine>, cur: string): Templ
     : nothing;
   // Only once a check-in has been answered: for anyone who skips it, the fold only said it needs 6.
   const ready = readiness().n ? dashSub('ready', 'Readiness and performance', readinessBody()) : nothing;
-  const heat = html`<div class="card">${rangeChips('heat', hN, HEAT_WEEKS)}<div class="heat-h">${DAYS.map(d => html`<span>${d[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready}`;
+  const heat = html`<div class="card">${rangeChips('heat', hN, HEAT_WEEKS)}<div class="heat-h">${daysFrom(weekFrom()).map(d => html`<span>${d[0]}</span>`)}</div>${heatGrid}</div>${cw}${ready}`;
   const sk = weekStreak();
   const adhLine = html`<p class="small muted u-m0-0-8" id="adhLine">${
     freeMode()
@@ -1018,7 +1019,7 @@ function volumeSec(
     if (ui.volMode === 'region') return regionBody();
     if (ui.volMode === 'trend') return trendBody();
     if (ui.volMode === 'load')
-      return html`<div class="card">${volHeadline()}${nS ? html`${rangeChips('vol', weeksSpan(firstDate(state.sessions)), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartFallback()}` : html`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
+      return html`<div class="card">${volHeadline()}${nS ? html`${rangeChips('vol', weeksSpan(firstDate(state.sessions), weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartFallback()}` : html`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
     if (ui.volMode === 'week')
       return html`<div class="card">${MK.some(m => (thisWeek[m] || 0) > 0) ? volumeRows(thisWeek, confOff ? null : thisWeekConf, true) : html`<p class="muted u-m0">Nothing logged this week yet.</p>`}</div>`;
     if (avg)
@@ -1204,7 +1205,7 @@ function bodySec(): TemplateResult {
     'Daily bodyweight with a 7-day average. Tape changes help cross-check which muscles are actually growing.',
     html`<div class="card">${
       nBw
-        ? html`${rangeChips('bw', weeksSpan(firstDate(state.bodyweights)), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}`
+        ? html`${rangeChips('bw', weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}`
         : html`<p class="small muted u-m0">Log your bodyweight in <b>Body</b> on <b>Today</b> to start this chart.</p>${state.settings.hidden.includes('today:body') ? html`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : nothing}`
     }${nBw ? bwRateText() : nothing}${nBw || state.measurements.length ? measTable() : nothing}</div>`,
     nBw ? `${nBw} weigh-in${nBw === 1 ? '' : 's'}` : 'not logged yet'
@@ -1293,7 +1294,7 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
     ${
       n0 || !f0
         ? ''
-        : html`${rangeChips('ex', weeksSpan(f0.date), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
+        : html`${rangeChips('ex', weeksSpan(f0.date, weekStart), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
     <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the Chart</p>`
     }
     ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ''}

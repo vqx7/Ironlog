@@ -7,7 +7,7 @@
 import type { Session, Unit } from './types';
 import type { DateIndex, DayMeta, ExPoint, ExStat, Exposure, Idx, MissedPoint, Model, Pr, Score } from './model';
 import { MK, SLOW_RECOVERY, noE1, onMachines } from './library';
-import { addDays, daysBetween, median, r1, weekStart, EPS, EPS_SAME, WEEK_DAYS, PERCENT, MILLIONTHS } from './util';
+import { addDays, daysBetween, median, r1, EPS, EPS_SAME, WEEK_DAYS, PERCENT, MILLIONTHS } from './util';
 import {
   EXIn,
   deloadDayIn,
@@ -23,7 +23,8 @@ import {
   machinesOf,
   onMachine,
   sortedSessionsIn,
-  unitAt
+  unitAt,
+  weekStartIn
 } from './model';
 import {
   BACK_DAYS,
@@ -82,7 +83,7 @@ export function dateIndexIn(M: Model): DateIndex {
     weekN: Record<string, number> = {};
   for (const x of sortedSessionsIn(M)) {
     (byDate[x.date] = byDate[x.date] || []).push(x);
-    const w = weekStart(x.date);
+    const w = weekStartIn(M, x.date);
     weekN[w] = (weekN[w] || 0) + 1;
   }
   return (M.c._dix = { byDate, weekN });
@@ -110,7 +111,7 @@ export function IDXIn(M: Model): Idx {
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
   const winStart = addDays(anchor, -TREND_DAYS);
-  idxAutoLighter(byEx);
+  idxAutoLighter(byEx, d => weekStartIn(M, d));
   // Each session's day, for the plan of a lift on it (idxShort's cap on its usual sets).
   const dayOf: Record<string, string | null | undefined> = {};
   for (const x of sessions) dayOf[x.id] = x.dayId;
@@ -118,7 +119,12 @@ export function IDXIn(M: Model): Idx {
     const p = routinePlanIn(M, id, null, dayOf[x.sid]);
     return p ? +p.sets : null;
   });
-  const lightWk = idxLightWeeks(sessions, byEx, d => deloadDayIn(M, d));
+  const lightWk = idxLightWeeks(
+    sessions,
+    byEx,
+    d => deloadDayIn(M, d),
+    d => weekStartIn(M, d)
+  );
   const prs: Pr[] = [];
   const exStats: Record<string, ExStat> = {};
   for (const id of Object.keys(byEx)) {
@@ -369,7 +375,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     rirTotal = 0;
   for (const ss of sessions) {
     let vol = 0;
-    const wk = weekStart(ss.date);
+    const wk = weekStartIn(M, ss.date);
     const ws = weekSets[wk] || (weekSets[wk] = {});
     const wc = weekConf[wk] || (weekConf[wk] = {});
     const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
@@ -527,7 +533,7 @@ function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
   for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
 }
 
-function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCount> {
+function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) => string): Record<string, WeekCount> {
   /* Lighter sessions nobody tagged: an imported deload week, or one logged
      without the Deload or Lighter buttons, would sit in every trend as a dip
      and make rising lifts read flat or stalled. A lift's session is read as lighter when its heaviest load is at
@@ -570,7 +576,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCo
           run = [];
         }
         const ref = prev.filter(q => sameRR(q.rr, x.rr)).slice(-LIGHTER_REF);
-        const k = weekStart(x.date);
+        const k = weekOf(x.date);
         if (x.deload || x.light) {
           /* Its usual is the one V's rule reads a labelled session against
            (idxShort): the two sessions before it, not done lighter. Read
@@ -623,7 +629,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCo
               for (const q of inRun) {
                 q.auto = false;
                 q.keep = true;
-                wkAuto[weekStart(q.date)].l--;
+                wkAuto[weekOf(q.date)].l--;
               }
               // What follows in their ranges is read against them now.
               removeWhere(prev, q => inRun.some(m => sameRR(q.rr, m.rr)));
@@ -651,7 +657,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCo
           if (x.keep) prev.push(x);
           continue;
         }
-        const o = wkAuto[weekStart(x.date)];
+        const o = wkAuto[weekOf(x.date)];
         const ref = prev.filter(q => sameRR(q.rr, x.rr)).slice(-LIGHTER_REF);
         if (o && o.l >= 2 && o.l * 2 >= o.n && ref.length && !atUsualLoad(x, ref)) {
           x.auto = true;
@@ -681,7 +687,8 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCo
 export function lighterTally(
   sessions: readonly Session[],
   byEx: Partial<Record<string, Exposure[]>>,
-  deloadOn: (d: string) => boolean
+  deloadOn: (d: string) => boolean,
+  weekOf: (d: string) => string
 ): { weeks: Record<string, { all: number; light: number; tail: number }>; lighter: (sid: string) => boolean } {
   const lifts: Record<string, number> = {},
     done: Record<string, number> = {};
@@ -693,7 +700,7 @@ export function lighterTally(
   const lit = (sid: string): boolean => (done[sid] || 0) > 0 && (done[sid] || 0) * 2 >= (lifts[sid] || 0);
   const weeks: Record<string, { all: number; light: number; tail: number }> = {};
   for (const x of sessions) {
-    const k = weekStart(x.date);
+    const k = weekOf(x.date);
     const w = weeks[k] || (weeks[k] = { all: 0, light: 0, tail: 0 });
     w.all++;
     if (lit(x.id)) {
@@ -716,10 +723,11 @@ export function lighterTally(
 function idxLightWeeks(
   sessions: readonly Session[],
   byEx: Record<string, Exposure[]>,
-  deloadOn: (d: string) => boolean
+  deloadOn: (d: string) => boolean,
+  weekOf: (d: string) => string
 ): Record<string, boolean> {
   const lightWk: Record<string, boolean> = {};
-  const T = lighterTally(sessions, byEx, deloadOn).weeks;
+  const T = lighterTally(sessions, byEx, deloadOn, weekOf).weeks;
   for (const k in T) if (T[k].light * 2 > T[k].all || T[k].tail >= 2) lightWk[k] = true;
   return lightWk;
 }

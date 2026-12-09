@@ -7,13 +7,13 @@
 import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { addDays, dayOfMonth, today, weekStart, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
+import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
 import { fmtDate, fmtWith } from './format';
-import { DAYS } from './routines';
+import { daysFrom } from './routines';
 import { JOINTS, MUSCLES, injLabel } from './library';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { spanDays } from './breaks';
-import { spans } from './live';
+import { spans, weekFrom, weekStart } from './live';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { markup } from './view';
@@ -113,7 +113,7 @@ function spanPart(m: BreakSheet): TemplateResult {
       ? month(m.wk)
       : `${fmtWith('brkMs', { month: 'short' }, m.wk)} to ${fmtWith('brkMs', { month: 'short' }, last)}`;
   return html`<div class="brk-cal"><div class="brk-calh"><b>${head}</b><span><button type="button" class="ib" data-act="brkWk" data-n="-1" aria-label="Earlier weeks" ?disabled=${m.wk <= min}>${markup(PREV_ICON)}</button><button type="button" class="ib" data-act="brkWk" data-n="1" aria-label="Later weeks" ?disabled=${m.wk >= max}>${markup(NEXT_ICON)}</button></span></div>
-<div class="brk-wk">${DAYS.map(d => html`<span class="brk-wl" aria-hidden="true">${d.charAt(0)}</span>`)}${days.map(
+<div class="brk-wk">${daysFrom(weekFrom()).map(d => html`<span class="brk-wl" aria-hidden="true">${d.charAt(0)}</span>`)}${days.map(
     d => {
       const on = d >= m.from && d <= m.to;
       const cls = [

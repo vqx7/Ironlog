@@ -43,10 +43,10 @@ import {
   profClean
 } from './profile';
 import { PLATE_MAX, PLATES_MOST, dbListOf, gymClean, plateOk } from './gym';
-import { fmtDate, fmtG, stampShort } from './format';
+import { WEEKDAYS, fmtDate, fmtG, stampShort } from './format';
 import { CAL_WEEKS, CAL_MIN } from './setread';
 import { TRASH_DAYS, rec, LIMITS } from './records';
-import { EPS_SAME, iso, numIn, numWord, r1, upFirst, MINUTE_S, SECOND_MS, HOUR_MIN, DAY_MIN } from './util';
+import { EPS_SAME, iso, weekFromOf, numIn, numWord, r1, upFirst, MINUTE_S, SECOND_MS, HOUR_MIN, DAY_MIN } from './util';
 import { stripDemo } from './chunks';
 import { normalize } from './normalize';
 import {
@@ -82,7 +82,8 @@ import {
   invalidate,
   prof,
   profRule,
-  typedBoundApp
+  typedBoundApp,
+  weekFrom
 } from './live';
 import { acct, cloud, setState, state, ui } from './store';
 import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
@@ -238,6 +239,7 @@ function profSub(): string {
   if (p.days) a.push(`${p.days} days`);
   if (p.focus) a.push(p.focus.map(m => ML[m]).join(', '));
   if (state.settings.timeBudget) a.push(`${state.settings.timeBudget} min`);
+  if (weekFrom()) a.push(`week starts ${WEEKDAYS[weekFrom()]}`);
   return a.join(' · ') || 'optional';
 }
 function profSettings(): TemplateResult {
@@ -249,7 +251,14 @@ function profSettings(): TemplateResult {
     'lt-timeBudget',
     'Lifting Time Budget (Minutes)',
     'Planned days whose time estimate runs over it are flagged. Rest per exercise is set in **Plan**; 0 s means no timer.'
-  )}<input type="text" inputmode="numeric" data-bind="timeBudget" aria-labelledby="lt-timeBudget" .value=${fieldValue(s.timeBudget == null ? '' : String(s.timeBudget))} placeholder="e.g. 70"/></label>
+  )}<input type="text" inputmode="numeric" data-bind="timeBudget" aria-labelledby="lt-timeBudget" .value=${fieldValue(s.timeBudget == null ? '' : String(s.timeBudget))} placeholder="e.g. 70"/></label> <label class="field">${labelTip(
+    'lt-weekFrom',
+    'Week Starts On',
+    'Weeks start on this day everywhere: **This Week**, the calendar, your streak, and weekly sets. Workout days stay put.'
+  )}<select data-bind="weekFrom" aria-labelledby="lt-weekFrom">${WEEKDAYS.map(
+    (l, v) => html`<option value=${String(v)} .selected=${live(weekFrom() === v)}>${l}</option>
+`
+  )}</select></label>
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k]) => !TRACK_ONLY.has(k)).map(
@@ -1559,6 +1568,15 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
     const on = checked(t);
     act(() => {
       state.settings.autoDone = on;
+    });
+    rerenderKeepScroll();
+  },
+  weekFrom(t) {
+    const v = +t.value;
+    act(() => {
+      const w = weekFromOf(v);
+      if (w) state.settings.weekFrom = w;
+      else delete state.settings.weekFrom;
     });
     rerenderKeepScroll();
   },
