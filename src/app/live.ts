@@ -33,7 +33,9 @@ import {
   isRestWeekIn,
   profIn,
   rirHalfOnIn,
-  sortedSessionsIn
+  sortedSessionsIn,
+  weekFromIn,
+  weekStartIn
 } from './model';
 import {
   fromDAppIn,
@@ -201,6 +203,10 @@ export const restDay = live(restDayIn);
 export const breakOn = live(breakOnIn);
 /** Every deload and rest span of the log, in date order. */
 export const spans = live(spansIn);
+/** The weekday the lifter's week starts on, 0 Monday to 6 Sunday. */
+export const weekFrom = live(weekFromIn);
+/** The first day of the lifter's week holding a date: the week every screen shows. */
+export const weekStart = live(weekStartIn);
 /** The area a lift eases back from on a date after an injury cleared with Ease Back In, or null. */
 export const easing = live(easingIn);
 export const prof = live(profIn);

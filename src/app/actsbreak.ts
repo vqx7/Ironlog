@@ -2,12 +2,12 @@
    on the calendar or a length, the break set, ended or removed; an injury flagged and cleared, easing back in or picking
    up; a workout skipped; the deload ask put off. Every change to the log goes through act, with Undo. */
 
-import { addDays, today, uid, weekStart, WEEK_DAYS } from './util';
+import { addDays, today, uid, WEEK_DAYS } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
 import { skipOf, spanDays, withEnded, withSkip, withSpan } from './breaks';
 import type { Ease } from './types';
-import { activeRoutine, cycleState } from './live';
+import { activeRoutine, cycleState, weekStart } from './live';
 import { state, ui } from './store';
 import { act } from './act';
 import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';

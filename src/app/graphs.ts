@@ -10,9 +10,22 @@ import { MK, isCompound, noE1 } from './library';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
 import { fmtDate } from './format';
 import { loadNote } from './loads';
-import { addDays, daysBetween, r1, today, weekStart, WEEK_DAYS, PERCENT } from './util';
+import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
-import { appU, breakOn, EX, hasTarget, IDX, liftU, regionBalance, toDApp, toDOf, bodyU, toDBody } from './live';
+import {
+  appU,
+  bodyU,
+  breakOn,
+  EX,
+  hasTarget,
+  IDX,
+  liftU,
+  regionBalance,
+  toDApp,
+  toDBody,
+  toDOf,
+  weekStart
+} from './live';
 import type { Idx } from './model';
 import { state, ui } from './store';
 import { fmtDateLong, fmtE, regionSrc } from './display';
@@ -93,7 +106,7 @@ export function weekWindow(first: string | null, id: string, base?: number): { w
   const cur = weekStart(today());
   if (!first) return [];
   const fw = weekStart(first);
-  const n = weeksSpan(first);
+  const n = weeksSpan(first, weekStart);
   if (n <= b)
     return Array.from({ length: b }, (_, k) => {
       const wk = addDays(fw, WEEK_DAYS * k);

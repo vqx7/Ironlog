@@ -15,7 +15,6 @@ import {
   r1,
   today,
   uid,
-  weekStart,
   EPS,
   EPS_SAME,
   HUNDREDTHS,
@@ -35,9 +34,9 @@ import {
   activeRoutine,
   allTimeBests,
   appU,
-  bodyU,
   avgFirstWeek,
   avgWeeks,
+  bodyU,
   bwRef,
   bwRefLoad,
   cycleState,
@@ -45,23 +44,24 @@ import {
   dayMinutes,
   defPlan,
   draftMachine,
+  easing,
   EX,
   IDX,
   isRestWeek,
-  restDay,
+  liftMachines,
   liftRead,
   liftU,
+  listLabel,
   loadLabel,
   loadReadOf,
   logBack,
+  restDay,
   sortedSessions,
   toDApp,
   toDBody,
   toDOf,
-  listLabel,
-  liftMachines,
   weeksAvg,
-  easing
+  weekStart
 } from './live';
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
@@ -743,9 +743,12 @@ export function weekPlan(R: Routine): Record<string, PlannedDay> {
   const out: Record<string, PlannedDay> = {};
   if (R.schedule === 'weekly') {
     for (let i = 0; i < WEEK_DAYS; i++) {
-      const day = R.days[i];
+      // A fixed-weekday routine's day is the date's weekday, wherever the lifter's week starts.
+      const d = addDays(cur, i),
+        di = dayOfWeek(d),
+        day = R.days[di];
       // A rest day plans nothing, as a rest week does.
-      if (day && !restDay(addDays(cur, i))) out[addDays(cur, i)] = { di: i, day };
+      if (day && !restDay(d)) out[d] = { di, day };
     }
     return out;
   }
@@ -795,7 +798,7 @@ export function weekSlots(R: Routine): WeekSlot[] {
     const p = plan[addDays(cur, i)];
     if (!p) continue;
     for (const part of dayParts(p.day))
-      if (!sk.has(`${i}:${part}`)) out.push({ di: i, part, day: dayWorkout(p.day, part), doneOn: null });
+      if (!sk.has(`${p.di}:${part}`)) out.push({ di: p.di, part, day: dayWorkout(p.day, part), doneOn: null });
   }
   const end = addDays(cur, WEEK_DAYS - 1);
   const mine = state.sessions
@@ -892,7 +895,7 @@ export function doneElsewhere(): Record<string, { name: string; on: string }[]> 
   const slots = weekSlots(R);
   for (let i = 0; i < WEEK_DAYS; i++) {
     const d = addDays(cur, i);
-    const mine = slots.filter(x => x.di === i);
+    const mine = slots.filter(x => x.di === dayOfWeek(d));
     if (d > today() && mine.length && !sessionsOn(d).length && mine.every(x => x.doneOn && x.doneOn !== d))
       out[d] = mine.map(x => ({ name: x.day.name, on: x.doneOn || '' }));
   }

@@ -118,6 +118,10 @@ const EXTRA = {
   // on the days around today, each break's first and last day and the day after; each lift easing back in after an
   // injury cleared, today, a month back and a month on; and whether Today asks about a deload.
   spans: () => [[]], deloadDue: () => [[]],
+  // 2.84: the weekday the lifter's week starts on, and the first day of the week holding each of a few days around today
+  // and each session's date (a quarter of the wide histories start their week on another day, tests/wide.js).
+  weekFrom: () => [[]],
+  weekStart: (s) => { const L = window.__ironlog; const t = L.today(); return [...[-8, -1, 0, 1, 6].map(k => [L.addDays(t, k)]), ...s.sessions.slice(0, 6).map(x => [x.date])]; },
   // Its plain functions on lists: the log's breaks and older builds' marks read as spans, the span a day is in, a span's
   // days, days taken out (inside, across either end, all of it, a skip), a span or skip put in over what is there, the
   // stored order, and a routine's skips in a window.

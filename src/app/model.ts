@@ -5,7 +5,7 @@
    model (live.ts). */
 
 import type { BreakSpan, DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
-import { EPS_SAME, WEEK_DAYS, addDays } from './util';
+import { EPS_SAME, WEEK_DAYS, addDays, weekFromOf, weekStartOn } from './util';
 import { spanOn, spansOf } from './breaks';
 import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
 
@@ -396,6 +396,15 @@ export function freshCaches(): Caches {
 export function modelOf(s: EngineState, today: () => string): Model {
   return { s, today, c: freshCaches() };
 }
+
+/** The weekday the lifter's week starts on, 0 Monday to 6 Sunday (Settings > Your Training, Week Starts On): Monday
+    when the log sets none, as every week read before the setting. */
+export function weekFromIn(M: Model): number {
+  const f = M.s.settings.weekFrom;
+  return weekFromOf(f) || 0;
+}
+/** The first day of the lifter's week holding date `s`: every week the app reads is the seven days from it. */
+export const weekStartIn = (M: Model, s: string): string => weekStartOn(s, weekFromIn(M));
 
 /** Every deload and rest span of the log, in date order (breaks.ts). */
 export function spansIn(M: Model): BreakSpan[] {

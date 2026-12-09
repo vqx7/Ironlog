@@ -13,10 +13,11 @@ import {
   restDayIn,
   restDaysOfWeekIn,
   sortedSessionsIn,
-  spansIn
+  spansIn,
+  weekStartIn
 } from './model';
 import { skipsIn } from './breaks';
-import { addDays, daysBetween, weekStart, WEEK_DAYS, SUNDAY, PERCENT } from './util';
+import { addDays, dayOfWeek, daysBetween, WEEK_DAYS, SUNDAY, PERCENT } from './util';
 import { BACK_DAYS, DELOAD_GAP_DAYS, lighterSets } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
@@ -97,7 +98,7 @@ export function logBackIn(M: Model): boolean {
 export function firstFullWeekIn(M: Model): string | null {
   const f = logStartIn(M);
   if (!f) return null;
-  const w = weekStart(f);
+  const w = weekStartIn(M, f);
   return f > w ? addDays(w, WEEK_DAYS) : w;
 }
 
@@ -118,7 +119,7 @@ export const BACK_WEEK_WHY = `Your first week back after a break of more than ${
 /** The first week the weekly averages count, or null with nothing logged. */
 export function avgFirstWeekIn(M: Model): string | null {
   const f = logStartIn(M);
-  return f ? addDays(weekStart(f), WEEK_DAYS) : null;
+  return f ? addDays(weekStartIn(M, f), WEEK_DAYS) : null;
 }
 
 /* The weeks an average covers, in words: "your last 4 full weeks", or
@@ -160,7 +161,7 @@ export function avgWeeksTxt(
    only where there is no average. */
 /** What brings a weekly average where there is none yet, with a lead sentence for a lifter back from a break, and why the first week waits. */
 export function avgWaitIn(M: Model): { kind: 'back' | 'second' | 'full'; lead: string; after: string; why: string } {
-  const ago = addDays(weekStart(M.today()), -WEEK_DAYS * AVG_WEEKS);
+  const ago = addDays(weekStartIn(M, M.today()), -WEEK_DAYS * AVG_WEEKS);
   const af = avgFirstWeekIn(M);
   if (M.s.sessions.some(x => x.date < ago) && !M.s.sessions.some(x => x.date >= ago))
     return {
@@ -170,7 +171,7 @@ export function avgWaitIn(M: Model): { kind: 'back' | 'second' | 'full'; lead: s
       why: ''
     };
   // Back after a break, the week the averages wait for is the second week back (logStartIn).
-  if (!af || weekStart(M.today()) <= af)
+  if (!af || weekStartIn(M, M.today()) <= af)
     return logBackIn(M)
       ? { kind: 'second', lead: '', after: 'your second week back', why: BACK_WEEK_WHY }
       : { kind: 'second', lead: '', after: 'your second week', why: FIRST_WEEK_WHY };
@@ -190,7 +191,7 @@ export function actualAvg4In(M: Model, lightToo?: boolean): WeeklyAvg | null {
 /** The weekly average of hard sets per muscle over the last n full weeks (below), or null with none trained. */
 export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg | null {
   const I = IDXIn(M);
-  const cur = weekStart(M.today());
+  const cur = weekStartIn(M, M.today());
   let weeks = 0;
   const tot: Record<string, number> = {},
     con: Record<string, number> = {};
@@ -313,7 +314,7 @@ function cycleMixIn(
     if (i < 0) continue;
     const d = nextTrainIdx(R, prev);
     prev = i;
-    const w = weekStart(s.date);
+    const w = weekStartIn(M, s.date);
     if (!wk.has(w)) continue;
     per[w] = (per[w] || 0) + 1;
     const c = dayCreditIn(M, R.days[d]);
@@ -453,7 +454,7 @@ export function weekRoutineIn(M: Model, ws: string): Routine {
     const rec: Record<string, Record<string, Session>> = {};
     for (const x of M.s.sessions) {
       if (!x.routineId || x.free) continue;
-      const w = weekStart(x.date);
+      const w = weekStartIn(M, x.date);
       const c = by[w] || (by[w] = {});
       c[x.routineId] = (c[x.routineId] || 0) + 1;
       const r = rec[w] || (rec[w] = {});
@@ -479,10 +480,15 @@ export function weekRoutineIn(M: Model, ws: string): Routine {
    plan is now): this week's is the plan in use now; a past week's the one it is known to have ended with
    (weekPlanKnownIn), else the routine its sessions were logged against as it is now, else the plan in use now, which
    it was read against while it ran: a change of plan keeps that one with it (act.ts keepWeekPlan). */
-/** The plan a past week starting `ws` is known to have ended with: the one kept with it (the week plans act.ts keeps),
-    else as its routine's workouts recorded it, or null. */
+/** The middle of a week's seven days, from its first. */
+const KEPT_MID = Math.floor(WEEK_DAYS / 2);
+/** The week a kept plan belongs to, given the week of a date: the one holding the middle of the seven days it was kept
+    for, so a change of the day the week starts leaves each plan with the week it overlaps most. */
+export const keptWeekOf = (id: string, weekOf: (d: string) => string): string => weekOf(addDays(id, KEPT_MID));
+/** The plan a past week starting `ws` is known to have ended with: the one kept with it (the week plans act.ts keeps;
+    the later if two), else as its routine's workouts recorded it, or null. */
 function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
-  const kept = (M.s.weekPlans || []).find(p => p.id === ws);
+  const kept = (M.s.weekPlans || []).filter(p => keptWeekOf(p.id, d => weekStartIn(M, d)) === ws).pop();
   if (kept) return kept;
   const R = weekRoutineIn(M, ws);
   // weekRoutineIn has just built the week marks, weekRid and weekPw among them.
@@ -493,7 +499,7 @@ function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
 }
 /** The plan the week starting `ws` is read against. */
 function weekPlanIn(M: Model, ws: string): Omit<WeekPlan, 'id'> {
-  if (ws >= weekStart(M.today())) return planOf(M.s);
+  if (ws >= weekStartIn(M, M.today())) return planOf(M.s);
   const P = weekPlanKnownIn(M, ws);
   if (P) return P;
   const I = IDXIn(M);
@@ -525,12 +531,14 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays
     );
     let n = 0;
     for (let i = 0; i < WEEK_DAYS; i++) {
-      const d = R.days[i];
-      const date = addDays(ws, i);
+      // A fixed-weekday routine's day is the date's weekday, wherever the lifter's week starts.
+      const date = addDays(ws, i),
+        wd = dayOfWeek(date),
+        d = R.days[wd];
       if (!d || d.rest || restDayIn(M, date)) continue;
       const light = deloadDayIn(M, date);
       for (const part of dayParts(d))
-        if (!skipped.has(`${i}:${part}`))
+        if (!skipped.has(`${wd}:${part}`))
           for (const it of dayWorkout(d, part).items)
             n += planCreditIn(M, it) * (light ? lighterSets(+it.sets) : +it.sets);
     }
@@ -553,8 +561,9 @@ function weekOffIn(M: Model, R: Routine, ws: string, base: number): number {
   if (R.schedule === 'weekly') {
     let n = 0;
     for (let i = 0; i < WEEK_DAYS; i++) {
-      const d = R.days[i];
-      if (d && restDayIn(M, addDays(ws, i)) && !d.rest && d.items.length) n += dayParts(d).length;
+      const date = addDays(ws, i),
+        d = R.days[dayOfWeek(date)];
+      if (d && restDayIn(M, date) && !d.rest && d.items.length) n += dayParts(d).length;
     }
     return n + skips.length;
   }
@@ -589,13 +598,13 @@ const STREAK_WEEKS = 104;
    it before it is over. Rest weeks are skipped. */
 export function weekStreakIn(M: Model): { weeks: number; best: number; need: number; thisWeek: number; done: boolean } {
   const need = planOf(M.s).n;
-  const cur = weekStart(M.today());
+  const cur = weekStartIn(M, M.today());
   const thisWeek = weekSessionsIn(M, cur);
   // This week's own ask, less its breaks: met, it joins the streak; none (a week all rest), it neither joins nor breaks it.
   const needNow = weekNeedIn(M, cur);
   const done = needNow > 0 && thisWeek >= needNow;
   if (!M.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
-  const first = weekStart(sortedSessionsIn(M)[0].date);
+  const first = weekStartIn(M, sortedSessionsIn(M)[0].date);
   let run: number | null = null,
     cnt = 0,
     best = 0;
@@ -656,21 +665,30 @@ export function recentLighterIn(M: Model, days: number): string | null {
   const from = addDays(M.today(), -days);
   let d: string | null = null;
   const I = IDXIn(M);
-  const cur = weekStart(M.today());
-  const { weeks: T, lighter } = lighterTally(sortedSessionsIn(M), I.byEx, d => deloadDayIn(M, d));
+  const cur = weekStartIn(M, M.today());
+  const { weeks: T, lighter } = lighterTally(
+    sortedSessionsIn(M),
+    I.byEx,
+    d => deloadDayIn(M, d),
+    d => weekStartIn(M, d)
+  );
   // The lighter weeks the averages leave out (idxLightWeeks); the week in progress from its second lighter session.
   const week = (k: string): boolean => !!I.lightWk[k] && (k < cur || T[k].light >= 2);
   for (const x of M.s.sessions)
-    if (x.date >= from && lighter(x.id) && week(weekStart(x.date)) && (!d || x.date > d)) d = x.date;
+    if (x.date >= from && lighter(x.id) && week(weekStartIn(M, x.date)) && (!d || x.date > d)) d = x.date;
   // Weeks gone by since the log began with nothing trained in them, back to the first that ends inside the window.
   const off: string[] = [];
   const f = firstDate(M.s.sessions);
   if (f)
-    for (let w = weekStart(f) > weekStart(from) ? weekStart(f) : weekStart(from); w < cur; w = addDays(w, WEEK_DAYS))
+    for (
+      let w = weekStartIn(M, f) > weekStartIn(M, from) ? weekStartIn(M, f) : weekStartIn(M, from);
+      w < cur;
+      w = addDays(w, WEEK_DAYS)
+    )
       if (!T[w]) off.push(w);
   /* A rest week is recovery too, and so is a week with nothing trained in it: its last day, or today while it runs. */
   const rests: string[] = [];
-  for (let w = weekStart(from); w <= cur; w = addDays(w, WEEK_DAYS)) if (isRestWeekIn(M, w)) rests.push(w);
+  for (let w = weekStartIn(M, from); w <= cur; w = addDays(w, WEEK_DAYS)) if (isRestWeekIn(M, w)) rests.push(w);
   for (const w of [...rests, ...off]) {
     const e = addDays(w, SUNDAY) < M.today() ? addDays(w, SUNDAY) : M.today();
     if (e >= from && w <= M.today() && (!d || e > d)) d = e;
@@ -706,9 +724,9 @@ export function lastLighterWeekIn(M: Model): { weeks: number | null; kind?: 'lig
   const f = firstDate(M.s.sessions);
   if (!f) return null;
   const I = IDXIn(M);
-  const cur = weekStart(M.today());
+  const cur = weekStartIn(M, M.today());
   const ks: string[] = [];
-  for (let k = 1; k <= LIGHTER_LOOK.weeks && addDays(cur, -WEEK_DAYS * k) >= weekStart(f); k++)
+  for (let k = 1; k <= LIGHTER_LOOK.weeks && addDays(cur, -WEEK_DAYS * k) >= weekStartIn(M, f); k++)
     ks.push(addDays(cur, -WEEK_DAYS * k));
   const trained = (w: string): boolean => weekSessionsIn(M, w) > 0;
   if (ks.filter(trained).length < LIGHTER_LOOK.trained) return null;
@@ -736,11 +754,11 @@ export function deloadDueIn(M: Model): { n: number } | null {
   const f = firstDate(M.s.sessions);
   if (!f) return null;
   const I = IDXIn(M);
-  const cur = weekStart(t);
+  const cur = weekStartIn(M, t);
   let n = 0;
   for (let k = 1; k <= DUE_LOOK; k++) {
     const w = addDays(cur, -WEEK_DAYS * k);
-    if (w < weekStart(f) || !weekSessionsIn(M, w) || I.lightWk[w] || isRestWeekIn(M, w)) break;
+    if (w < weekStartIn(M, f) || !weekSessionsIn(M, w) || I.lightWk[w] || isRestWeekIn(M, w)) break;
     n++;
   }
   return n >= DELOAD_ASK_WEEKS ? { n } : null;
@@ -749,7 +767,7 @@ export function deloadDueIn(M: Model): { n: number } | null {
 /** This week on Today: the routine, sessions done and planned, hard sets against the plan, cardio, a rest week. */
 export function weekStatsIn(M: Model) {
   const R = activeRoutineIn(M);
-  const cur = weekStart(M.today());
+  const cur = weekStartIn(M, M.today());
   const weekly = R.schedule === 'weekly';
   let cardioMin = 0,
     cardioN = 0;
@@ -827,8 +845,8 @@ export function blocksIn(M: Model): { auto: boolean; len: number | null; now: Bl
     c0 = avgFirstWeekIn(M);
   if (!f || !c0) return null;
   const I = IDXIn(M);
-  const cur = weekStart(M.today());
-  const first = weekStart(f);
+  const cur = weekStartIn(M, M.today());
+  const first = weekStartIn(M, f);
   const wk = (k: number): string => addDays(cur, -WEEK_DAYS * k);
   const ends = (w: string): boolean => w < cur && (isRestWeekIn(M, w) || !weekSessionsIn(M, w) || !!I.lightWk[w]);
   const pick = M.s.settings.blockWeeks;

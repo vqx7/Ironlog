@@ -7,13 +7,13 @@
 import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { addDays, dayOfMonth, today, weekStart, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
+import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
 import { fmtDate, fmtWith } from './format';
 import { DAYS } from './routines';
 import { JOINTS, MUSCLES, injLabel } from './library';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { spanDays } from './breaks';
-import { spans } from './live';
+import { spans, weekStart } from './live';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { markup } from './view';

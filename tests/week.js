@@ -26,6 +26,11 @@
 //      after, and the streak keeps it; a week of Freestyle sessions alone asked one; Freestyle turned on later rewrites
 //      no week before it. Each fails on the build before (b605018), which read a past week by the plan its sessions
 //      recorded, and every past week as one a week while Freestyle was on.
+//  11  The day the week starts (V, 2026-12-08: "i dont know why we are bound by the days of the week strictly"; 13:23,
+//      a setting for it): Week Starts On in Settings > Your Training; with Sunday, Today's week bar and the calendar
+//      start on Sunday, This Week counts the sessions from Sunday, a break and the streak read those weeks, a fixed-weekday
+//      routine keeps its weekdays, a plan kept with a week stays with the week it overlaps most when the day changes,
+//      and an account a phone on 2.83 syncs with this build stops it (level 4). Each fails on 2.83 (c8afa07).
 // WEEK_ONLY=1,4 runs some sections.
 const { open, touchDriver, ENGINE } = require('./h');
 const fails = [];
@@ -517,6 +522,70 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     ok(b4.after === 5 && b4.plans === JSON.stringify([{ id: '2026-11-30', r: 'R5', n: 5 }]), '10. REV48-4: a change of routine keeps that week read against the routine it ended with', b4);
     ok(!B4.errors.length, '10. no page error', B4.errors);
     await B4.browser.close();
+  }
+
+  if (run(11)) {
+    const it = (u, exId) => [{ uid: u, exId, sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120, ss: null }];
+    // Sunday, Tuesday and Thursday on fixed weekdays (Monday first, as a weekly routine keeps its days).
+    const R3 = { id: 'R3', name: 'Three Days', schedule: 'weekly', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => (i === 1 || i === 3 || i === 6 ? { id: 'w' + i, name: ['', 'Push', '', 'Pull', '', '', 'Legs'][i], items: it('u' + i, ['', 'bench', '', 'bbRow', '', '', 'backSquat'][i]) } : { id: 'w' + i, name: 'Rest', rest: true, items: [] })) };
+    const ses = [];
+    const add = (date, di) => ses.push({ id: 'q' + ses.length, date, t: Date.parse(date + 'T09:00:00Z'), dayIdx: di, dayName: R3.days[di].name, routineId: 'R3', dayId: R3.days[di].id, pw: 3, notes: '', ex: [{ exId: R3.days[di].items[0].exId, sets: [{ w: 135, r: 8, done: true }] }] });
+    for (const [d, di] of [['2026-11-22', 6], ['2026-11-24', 1], ['2026-11-26', 3], ['2026-11-29', 6], ['2026-12-01', 1], ['2026-12-03', 3], ['2026-12-06', 6], ['2026-12-08', 1]]) add(d, di);
+    const P = await open(FILE, { w: 390, h: 844, clock: '2026-12-08T18:00:00' });
+    const r = await P.page.evaluate(([R3, ses]) => {
+      const L = window.__ironlog; const S = L.state;
+      S.settings.onboarded = true; S.settings.unit = 'lb'; S.routines = [R3]; S.activeRoutineId = 'R3'; S.sessions = ses;
+      S.settings.hidden = (S.settings.hidden || []).filter(k => k !== 'today:week');
+      // A plan kept with the week of Sunday Nov 29, as a change of plan that week would have kept it.
+      S.weekPlans = [{ id: '2026-11-29', r: '', n: 1 }];
+      L.state = L.normalize(S); L.invalidate(); L.saveNow();
+      // The setting, by its control in Settings > Your Training.
+      L.ui.tab = 'settings'; L.ui.folds['settings:profile'] = true; L.render();
+      const sel = document.querySelector('select[data-bind="weekFrom"]');
+      const opts = sel ? [...sel.options].map(o => o.textContent.trim()) : [];
+      if (sel) { sel.value = '6'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      const set = L.state.settings.weekFrom;
+      L.ui.tab = 'today'; L.ui.folds['today:week'] = true; L.ui.wkView = 'week'; L.render();
+      const bar = [...document.querySelectorAll('#wkbar .w')].map(b => ((b.querySelector('.wd') || {}).textContent || '') + ' ' + ((b.querySelector('.dn') || {}).textContent || ''));
+      const sub = (document.querySelector('[data-sk="today:week"] .sec-s') || { innerText: '' }).innerText;
+      const ws = L.weekStart('2026-12-08'), need = L.weekNeed(ws), past = L.weekNeed('2026-11-29');
+      // A rest on Thursday Dec 10, the week's third workout.
+      L.act(() => { L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'rest', from: '2026-12-10', to: '2026-12-10' }); });
+      L.render();
+      const sub2 = (document.querySelector('[data-sk="today:week"] .sec-s') || { innerText: '' }).innerText;
+      const st = L.weekStreak();
+      L.ui.wkView = 'month'; L.render();
+      const g = document.querySelector('.cal-inline .cal-g') || document.querySelector('.cal-g');
+      const kids = g ? [...g.children] : [];
+      const head = kids.slice(0, 7).map(x => x.textContent.trim());
+      const lead = kids.slice(7).findIndex(x => x.textContent.trim() !== '');
+      // Back to Monday: the plan kept on Sunday Nov 29 belongs to the week of Monday Nov 30.
+      L.act(() => { delete L.state.settings.weekFrom; });
+      return { opts, set, bar, sub, ws, need, past, sub2, streak: st.weeks, head, lead, monday: L.weekNeed('2026-11-30'), saved: localStorage.getItem(L.KEY) };
+    }, [R3, ses]);
+    ok(r.opts.join() === 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday' && r.set === 6, '11. Settings > Your Training has Week Starts On, any day, and Sunday sets it', { opts: r.opts, set: r.set });
+    ok(r.bar.join() === 'Su 6,Mo 7,Tu 8,We 9,Th 10,Fr 11,Sa 12', "11. Today's week bar starts on Sunday", r.bar);
+    ok(r.ws === '2026-12-06' && r.need === 3 && /^2 of 3 sessions/.test(r.sub), '11. This Week is Sunday Dec 6 to Saturday: Legs on Sunday and Push on Tuesday done, 2 of 3', r);
+    ok(/^2 of 2 sessions/.test(r.sub2) && r.streak === 3, "11. a rest on Thursday leaves the week asking 2, done, and the streak reads Sunday's weeks (3, this one with them)", r);
+    ok(r.head.join() === 'Su,Mo,Tu,We,Th,Fr,Sa' && r.lead === 2, "11. the calendar's columns start on Sunday: December 1, a Tuesday, is the third", { head: r.head, lead: r.lead });
+    ok(r.past === 1 && r.monday === 1, '11. a plan kept with the week of Sunday Nov 29 reads with it, and with the week of Monday Nov 30 once the week starts on Monday', r);
+    ok(!P.errors.length, '11. no page error', P.errors);
+    await P.browser.close();
+    // An account a phone on this build syncs asks for its level: a phone on 2.83 beside it stops and says to update.
+    if (FILE === 'index.html') {
+      const path = require('path');
+      const { phoneOf, accountOf, sourceAt } = require('./sim');
+      const { rowsDb } = require('./rowsdb');
+      const OLD = sourceAt('c8afa07');
+      const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-week11' } }); const clock = { t: Date.UTC(2026, 11, 8, 10) };
+      const mk = (id, date) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] });
+      const B = phoneOf(OLD, { name: 'B', clock, seed: 41 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      clock.t += 2000; await B.tick(); B.signIn(C); await B.sync();
+      const A = phoneOf(path.join(__dirname, '..'), { name: 'A', clock, seed: 42 }).start(); A.signIn(C); await A.sync();
+      for (let i = 0; i < 3; i++) { clock.t += 61000; for (const Q of [A, B]) { await Q.tick(); await Q.sync(); } }
+      ok(B.E.cloud.status === 'offline' && /^Update the app/.test(B.E.cloud.err || '') && A.E.cloud.status === 'synced', '11. a phone on 2.83 beside this build stops and says to update', { B: [B.E.cloud.status, B.E.cloud.err], A: A.E.cloud.status });
+      await R.close();
+    }
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

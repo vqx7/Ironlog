@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.07-r132">
+<meta name="app-build" content="2026.12.08-r133">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1575,7 +1575,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return iso(d3);
   };
   var dayOfWeek = (s3) => (parse(s3).getDay() + WEEK_DAYS - 1) % WEEK_DAYS;
-  var weekStart = (s3) => addDays(s3, -dayOfWeek(s3));
+  var WEEK_FROM = [1, 2, 3, 4, 5, 6];
+  var weekFromOf = (v3) => WEEK_FROM.find((x2) => x2 === v3);
+  var weekStartOn = (s3, from) => addDays(s3, -((dayOfWeek(s3) - from + WEEK_DAYS) % WEEK_DAYS));
   var daysBetween = (a2, b2) => Math.round((parse(b2).getTime() - parse(a2).getTime()) / DAY_MS);
   var today = () => iso(/* @__PURE__ */ new Date());
   var isNum = (v3) => typeof v3 === "number" && isFinite(v3);
@@ -2453,8 +2455,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.83";
-  var APP_VERSION = "2026.12.07-r132";
+  var DISPLAY_VERSION = "2.84";
+  var APP_VERSION = "2026.12.08-r133";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -2779,6 +2781,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function modelOf(s3, today2) {
     return { s: s3, today: today2, c: freshCaches() };
   }
+  function weekFromIn(M3) {
+    const f3 = M3.s.settings.weekFrom;
+    return weekFromOf(f3) || 0;
+  }
+  var weekStartIn = (M3, s3) => weekStartOn(s3, weekFromIn(M3));
   function spansIn(M3) {
     return spansOf(M3.s.breaks);
   }
@@ -4891,6 +4898,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
     const bwEvery2 = bwEveryKept(st.bwEvery);
     const blockWeeks = blockWeeksKept(st.blockWeeks);
+    const wf = st.weekFrom;
+    const weekFrom2 = weekFromOf(wf);
     const rirScale2 = pick(st.rirScale, ["half", "rpe"]);
     const userName = typeof st.userName === "string" ? st.userName.replace(/\s+/g, " ").trim().slice(0, LIMITS.name) : "";
     const secOrder = (() => {
@@ -4959,6 +4968,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...blockWeeks !== void 0 ? { blockWeeks } : {},
       // Today opens on a blank session; absent is the plan's day.
       ...st.todayStart === "free" ? { todayStart: "free" } : {},
+      // The weekday the lifter's week starts on, 1 Tuesday to 6 Sunday; absent is Monday, as every log before it.
+      ...weekFrom2 !== void 0 ? { weekFrom: weekFrom2 } : {},
       // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
       ...rirScale2 ? { rirScale: rirScale2 } : {},
       // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -5015,6 +5026,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     "bwEvery",
     "blockWeeks",
     "todayStart",
+    "weekFrom",
     "rirScale",
     "loadFill",
     "userName",
@@ -5587,7 +5599,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const x2 = rec(x0);
       const n3 = x2 ? x2.n : null;
       const r4 = x2 && typeof x2.r === "string" ? x2.r ? fixId(x2.r) : "" : null;
-      if (!x2 || r4 === null || !isDate(x2.id) || weekStart(String(x2.id)) !== x2.id) continue;
+      if (!x2 || r4 === null || !isDate(x2.id)) continue;
       if (typeof n3 === "number" && Number.isInteger(n3) && n3 >= 1 && n3 <= LIMITS.weekPlan && (r4 || n3 === 1))
         out.push({ id: String(x2.id), r: r4, n: n3 });
     }
@@ -7349,6 +7361,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return k2 === 0 ? "today" : k2 === 1 ? "yesterday" : `${k2} days ago`;
   }
   var WD2 = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+  var WEEKDAYS = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ];
   var MONTHS = [
     "January",
     "February",
@@ -7685,7 +7706,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const byDate3 = {}, weekN = {};
     for (const x2 of sortedSessionsIn(M3)) {
       (byDate3[x2.date] = byDate3[x2.date] || []).push(x2);
-      const w2 = weekStart(x2.date);
+      const w2 = weekStartIn(M3, x2.date);
       weekN[w2] = (weekN[w2] || 0) + 1;
     }
     return M3.c._dix = { byDate: byDate3, weekN };
@@ -7705,14 +7726,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const anchor = sessions.length ? sessions[sessions.length - 1].date : M3.today();
     const winStart = addDays(anchor, -TREND_DAYS);
-    idxAutoLighter(byEx);
+    idxAutoLighter(byEx, (d3) => weekStartIn(M3, d3));
     const dayOf2 = {};
     for (const x2 of sessions) dayOf2[x2.id] = x2.dayId;
     idxShort(byEx, (id, x2) => {
       const p3 = routinePlanIn(M3, id, null, dayOf2[x2.sid]);
       return p3 ? +p3.sets : null;
     });
-    const lightWk = idxLightWeeks(sessions, byEx, (d3) => deloadDayIn(M3, d3));
+    const lightWk = idxLightWeeks(
+      sessions,
+      byEx,
+      (d3) => deloadDayIn(M3, d3),
+      (d3) => weekStartIn(M3, d3)
+    );
     const prs = [];
     const exStats = {};
     for (const id of Object.keys(byEx)) {
@@ -7851,7 +7877,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let rirLogged = 0, rirTotal = 0;
     for (const ss of sessions) {
       let vol = 0;
-      const wk = weekStart(ss.date);
+      const wk = weekStartIn(M3, ss.date);
       const ws = weekSets[wk] || (weekSets[wk] = {});
       const wc = weekConf[wk] || (weekConf[wk] = {});
       const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
@@ -7957,7 +7983,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function removeWhere(a2, f3) {
     for (let i5 = a2.length - 1; i5 >= 0; i5--) if (f3(a2[i5])) a2.splice(i5, 1);
   }
-  function idxAutoLighter(byEx) {
+  function idxAutoLighter(byEx, weekOf) {
     const wkAuto = {};
     for (const id of Object.keys(byEx))
       for (const exps of machinesOf(byEx[id])) {
@@ -7970,7 +7996,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             run2 = [];
           }
           const ref2 = prev.filter((q) => sameRR(q.rr, x2.rr)).slice(-LIGHTER_REF);
-          const k2 = weekStart(x2.date);
+          const k2 = weekOf(x2.date);
           if (x2.deload || x2.light) {
             if (!atUsualWork(x2, ref2.slice(-USUAL_BEFORE))) continue;
             x2.tag = x2.deload ? "deload" : "light";
@@ -7995,7 +8021,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
                 for (const q of inRun) {
                   q.auto = false;
                   q.keep = true;
-                  wkAuto[weekStart(q.date)].l--;
+                  wkAuto[weekOf(q.date)].l--;
                 }
                 removeWhere(prev, (q) => inRun.some((m3) => sameRR(q.rr, m3.rr)));
                 prev.push(...inRun);
@@ -8018,7 +8044,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             if (x2.keep) prev.push(x2);
             continue;
           }
-          const o3 = wkAuto[weekStart(x2.date)];
+          const o3 = wkAuto[weekOf(x2.date)];
           const ref2 = prev.filter((q) => sameRR(q.rr, x2.rr)).slice(-LIGHTER_REF);
           if (o3 && o3.l >= 2 && o3.l * 2 >= o3.n && ref2.length && !atUsualLoad(x2, ref2)) {
             x2.auto = true;
@@ -8029,7 +8055,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     return wkAuto;
   }
-  function lighterTally(sessions, byEx, deloadOn) {
+  function lighterTally(sessions, byEx, deloadOn, weekOf) {
     const lifts = {}, done = {};
     for (const xs of Object.values(byEx))
       for (const x2 of xs || []) {
@@ -8039,7 +8065,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const lit = (sid) => (done[sid] || 0) > 0 && (done[sid] || 0) * 2 >= (lifts[sid] || 0);
     const weeks = {};
     for (const x2 of sessions) {
-      const k2 = weekStart(x2.date);
+      const k2 = weekOf(x2.date);
       const w2 = weeks[k2] || (weeks[k2] = { all: 0, light: 0, tail: 0 });
       w2.all++;
       if (lit(x2.id)) {
@@ -8049,9 +8075,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { weeks, lighter: lit };
   }
-  function idxLightWeeks(sessions, byEx, deloadOn) {
+  function idxLightWeeks(sessions, byEx, deloadOn, weekOf) {
     const lightWk = {};
-    const T2 = lighterTally(sessions, byEx, deloadOn).weeks;
+    const T2 = lighterTally(sessions, byEx, deloadOn, weekOf).weeks;
     for (const k2 in T2) if (T2[k2].light * 2 > T2[k2].all || T2[k2].tail >= 2) lightWk[k2] = true;
     return lightWk;
   }
@@ -10708,8 +10734,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const x2 of list) if (x2 && isDate(x2.date) && (!f3 || x2.date < f3)) f3 = x2.date;
     return f3;
   }
-  function weeksSpan(first) {
-    return first ? Math.round(daysBetween(weekStart(first), weekStart(today())) / WEEK_DAYS) + 1 : 0;
+  function weeksSpan(first, weekOf) {
+    return first ? Math.round(daysBetween(weekOf(first), weekOf(today())) / WEEK_DAYS) + 1 : 0;
   }
   var HALF_YEAR_WEEKS = 26, CHART_WEEKS = 8;
   function rangeWeeks(k2, base) {
@@ -10742,7 +10768,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function firstFullWeekIn(M3) {
     const f3 = logStartIn(M3);
     if (!f3) return null;
-    const w2 = weekStart(f3);
+    const w2 = weekStartIn(M3, f3);
     return f3 > w2 ? addDays(w2, WEEK_DAYS) : w2;
   }
   var FIRST_WEEK_REASON = "the week your loads are found, when sets usually end well short of failure";
@@ -10750,7 +10776,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var BACK_WEEK_WHY = `Your first week back after a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is left out of the weekly averages: like a first week, it is ${FIRST_WEEK_REASON}.`;
   function avgFirstWeekIn(M3) {
     const f3 = logStartIn(M3);
-    return f3 ? addDays(weekStart(f3), WEEK_DAYS) : null;
+    return f3 ? addDays(weekStartIn(M3, f3), WEEK_DAYS) : null;
   }
   function avgWeeksTxt(avg) {
     const w2 = avg._weeks, m3 = avg._missed || 0, l4 = avg._light || 0, r4 = avg._rest || 0, b2 = avg._brk || 0;
@@ -10764,7 +10790,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return `the ${w2} week${w2 === 1 ? "" : "s"} you trained of the last ${avg._span || Math.min(avg._n || AVG_WEEKS, w2 + m3)}${out.length ? `, ${out.join(" and ")} left out` : ""}`;
   }
   function avgWaitIn(M3) {
-    const ago = addDays(weekStart(M3.today()), -WEEK_DAYS * AVG_WEEKS);
+    const ago = addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS * AVG_WEEKS);
     const af = avgFirstWeekIn(M3);
     if (M3.s.sessions.some((x2) => x2.date < ago) && !M3.s.sessions.some((x2) => x2.date >= ago))
       return {
@@ -10773,7 +10799,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         after: "a full week of training",
         why: ""
       };
-    if (!af || weekStart(M3.today()) <= af)
+    if (!af || weekStartIn(M3, M3.today()) <= af)
       return logBackIn(M3) ? { kind: "second", lead: "", after: "your second week back", why: BACK_WEEK_WHY } : { kind: "second", lead: "", after: "your second week", why: FIRST_WEEK_WHY };
     return { kind: "full", lead: "", after: "a full week of training", why: "" };
   }
@@ -10783,7 +10809,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function avgWeeksIn(M3, n3, lightToo) {
     const I2 = IDXIn(M3);
-    const cur2 = weekStart(M3.today());
+    const cur2 = weekStartIn(M3, M3.today());
     let weeks = 0;
     const tot = {}, con = {};
     const ff = avgFirstWeekIn(M3);
@@ -10860,7 +10886,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (i5 < 0) continue;
       const d3 = nextTrainIdx(R2, prev);
       prev = i5;
-      const w2 = weekStart(s3.date);
+      const w2 = weekStartIn(M3, s3.date);
       if (!wk.has(w2)) continue;
       per[w2] = (per[w2] || 0) + 1;
       const c4 = dayCreditIn(M3, R2.days[d3]);
@@ -10929,7 +10955,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const rec2 = {};
       for (const x2 of M3.s.sessions) {
         if (!x2.routineId || x2.free) continue;
-        const w2 = weekStart(x2.date);
+        const w2 = weekStartIn(M3, x2.date);
         const c4 = by[w2] || (by[w2] = {});
         c4[x2.routineId] = (c4[x2.routineId] || 0) + 1;
         const r4 = rec2[w2] || (rec2[w2] = {});
@@ -10950,8 +10976,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const id = I2.weekRid[ws];
     return id && M3.s.routines.find((r4) => r4.id === id) || activeRoutineIn(M3);
   }
+  var KEPT_MID = Math.floor(WEEK_DAYS / 2);
+  var keptWeekOf = (id, weekOf) => weekOf(addDays(id, KEPT_MID));
   function weekPlanKnownIn(M3, ws) {
-    const kept = (M3.s.weekPlans || []).find((p3) => p3.id === ws);
+    const kept = (M3.s.weekPlans || []).filter((p3) => keptWeekOf(p3.id, (d3) => weekStartIn(M3, d3)) === ws).pop();
     if (kept) return kept;
     const R2 = weekRoutineIn(M3, ws);
     const I2 = IDXIn(M3);
@@ -10960,7 +10988,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return null;
   }
   function weekPlanIn(M3, ws) {
-    if (ws >= weekStart(M3.today())) return planOf(M3.s);
+    if (ws >= weekStartIn(M3, M3.today())) return planOf(M3.s);
     const P2 = weekPlanKnownIn(M3, ws);
     if (P2) return P2;
     const I2 = IDXIn(M3);
@@ -10982,12 +11010,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       );
       let n3 = 0;
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-        const d3 = R2.days[i5];
-        const date = addDays(ws, i5);
+        const date = addDays(ws, i5), wd = dayOfWeek(date), d3 = R2.days[wd];
         if (!d3 || d3.rest || restDayIn(M3, date)) continue;
         const light = deloadDayIn(M3, date);
         for (const part of dayParts(d3))
-          if (!skipped.has(`${i5}:${part}`))
+          if (!skipped.has(`${wd}:${part}`))
             for (const it of dayWorkout(d3, part).items)
               n3 += planCreditIn(M3, it) * (light ? lighterSets(+it.sets) : +it.sets);
       }
@@ -11005,8 +11032,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (R2.schedule === "weekly") {
       let n3 = 0;
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-        const d3 = R2.days[i5];
-        if (d3 && restDayIn(M3, addDays(ws, i5)) && !d3.rest && d3.items.length) n3 += dayParts(d3).length;
+        const date = addDays(ws, i5), d3 = R2.days[dayOfWeek(date)];
+        if (d3 && restDayIn(M3, date) && !d3.rest && d3.items.length) n3 += dayParts(d3).length;
       }
       return n3 + skips.length;
     }
@@ -11028,12 +11055,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var STREAK_WEEKS = 104;
   function weekStreakIn(M3) {
     const need = planOf(M3.s).n;
-    const cur2 = weekStart(M3.today());
+    const cur2 = weekStartIn(M3, M3.today());
     const thisWeek = weekSessionsIn(M3, cur2);
     const needNow = weekNeedIn(M3, cur2);
     const done = needNow > 0 && thisWeek >= needNow;
     if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
-    const first = weekStart(sortedSessionsIn(M3)[0].date);
+    const first = weekStartIn(M3, sortedSessionsIn(M3)[0].date);
     let run2 = null, cnt = 0, best = 0;
     for (let k2 = 1; k2 <= STREAK_WEEKS; k2++) {
       const wk = addDays(cur2, -WEEK_DAYS * k2);
@@ -11056,19 +11083,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const from = addDays(M3.today(), -days);
     let d3 = null;
     const I2 = IDXIn(M3);
-    const cur2 = weekStart(M3.today());
-    const { weeks: T2, lighter: lighter2 } = lighterTally(sortedSessionsIn(M3), I2.byEx, (d4) => deloadDayIn(M3, d4));
+    const cur2 = weekStartIn(M3, M3.today());
+    const { weeks: T2, lighter: lighter2 } = lighterTally(
+      sortedSessionsIn(M3),
+      I2.byEx,
+      (d4) => deloadDayIn(M3, d4),
+      (d4) => weekStartIn(M3, d4)
+    );
     const week = (k2) => !!I2.lightWk[k2] && (k2 < cur2 || T2[k2].light >= 2);
     for (const x2 of M3.s.sessions)
-      if (x2.date >= from && lighter2(x2.id) && week(weekStart(x2.date)) && (!d3 || x2.date > d3)) d3 = x2.date;
+      if (x2.date >= from && lighter2(x2.id) && week(weekStartIn(M3, x2.date)) && (!d3 || x2.date > d3)) d3 = x2.date;
     const off2 = [];
     const f3 = firstDate(M3.s.sessions);
     if (f3) {
-      for (let w2 = weekStart(f3) > weekStart(from) ? weekStart(f3) : weekStart(from); w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
+      for (let w2 = weekStartIn(M3, f3) > weekStartIn(M3, from) ? weekStartIn(M3, f3) : weekStartIn(M3, from); w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
         if (!T2[w2]) off2.push(w2);
     }
     const rests = [];
-    for (let w2 = weekStart(from); w2 <= cur2; w2 = addDays(w2, WEEK_DAYS)) if (isRestWeekIn(M3, w2)) rests.push(w2);
+    for (let w2 = weekStartIn(M3, from); w2 <= cur2; w2 = addDays(w2, WEEK_DAYS)) if (isRestWeekIn(M3, w2)) rests.push(w2);
     for (const w2 of [...rests, ...off2]) {
       const e5 = addDays(w2, SUNDAY) < M3.today() ? addDays(w2, SUNDAY) : M3.today();
       if (e5 >= from && w2 <= M3.today() && (!d3 || e5 > d3)) d3 = e5;
@@ -11087,9 +11119,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const f3 = firstDate(M3.s.sessions);
     if (!f3) return null;
     const I2 = IDXIn(M3);
-    const cur2 = weekStart(M3.today());
+    const cur2 = weekStartIn(M3, M3.today());
     const ks = [];
-    for (let k2 = 1; k2 <= LIGHTER_LOOK.weeks && addDays(cur2, -WEEK_DAYS * k2) >= weekStart(f3); k2++)
+    for (let k2 = 1; k2 <= LIGHTER_LOOK.weeks && addDays(cur2, -WEEK_DAYS * k2) >= weekStartIn(M3, f3); k2++)
       ks.push(addDays(cur2, -WEEK_DAYS * k2));
     const trained = (w2) => weekSessionsIn(M3, w2) > 0;
     if (ks.filter(trained).length < LIGHTER_LOOK.trained) return null;
@@ -11109,18 +11141,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const f3 = firstDate(M3.s.sessions);
     if (!f3) return null;
     const I2 = IDXIn(M3);
-    const cur2 = weekStart(t4);
+    const cur2 = weekStartIn(M3, t4);
     let n3 = 0;
     for (let k2 = 1; k2 <= DUE_LOOK; k2++) {
       const w2 = addDays(cur2, -WEEK_DAYS * k2);
-      if (w2 < weekStart(f3) || !weekSessionsIn(M3, w2) || I2.lightWk[w2] || isRestWeekIn(M3, w2)) break;
+      if (w2 < weekStartIn(M3, f3) || !weekSessionsIn(M3, w2) || I2.lightWk[w2] || isRestWeekIn(M3, w2)) break;
       n3++;
     }
     return n3 >= DELOAD_ASK_WEEKS ? { n: n3 } : null;
   }
   function weekStatsIn(M3) {
     const R2 = activeRoutineIn(M3);
-    const cur2 = weekStart(M3.today());
+    const cur2 = weekStartIn(M3, M3.today());
     const weekly = R2.schedule === "weekly";
     let cardioMin = 0, cardioN = 0;
     for (const c4 of M3.s.cardio)
@@ -11152,8 +11184,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const f3 = logStartIn(M3), c0 = avgFirstWeekIn(M3);
     if (!f3 || !c0) return null;
     const I2 = IDXIn(M3);
-    const cur2 = weekStart(M3.today());
-    const first = weekStart(f3);
+    const cur2 = weekStartIn(M3, M3.today());
+    const first = weekStartIn(M3, f3);
     const wk = (k2) => addDays(cur2, -WEEK_DAYS * k2);
     const ends = (w2) => w2 < cur2 && (isRestWeekIn(M3, w2) || !weekSessionsIn(M3, w2) || !!I2.lightWk[w2]);
     const pick2 = M3.s.settings.blockWeeks;
@@ -11289,7 +11321,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (sp && sp.k === "rest")
       return {
         tone: "blue",
-        text: isRestWeekIn(M3, weekStart(M3.today())) ? "Rest week. Nothing to hit this week." : `Resting through ${through}.`,
+        text: isRestWeekIn(M3, weekStartIn(M3, M3.today())) ? "Rest week. Nothing to hit this week." : `Resting through ${through}.`,
         why: "It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.",
         act: null
       };
@@ -11769,6 +11801,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var restDay = live(restDayIn);
   var breakOn = live(breakOnIn);
   var spans = live(spansIn);
+  var weekFrom = live(weekFromIn);
+  var weekStart = live(weekStartIn);
   var easing = live(easingIn);
   var prof = live(profIn);
   var rirHalfOn = live(rirHalfOnIn);
@@ -12177,7 +12211,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var ROWS_KEY = KEY + ".rows";
   var LAYOUT_KEY = ROWS_KEY + ".layout";
   var NOW_KEY = ROWS_KEY + ".now";
-  var LEVEL = 3;
+  var LEVEL = 4;
   var RAISE_TRIES = 3;
   var SUM_LEN = 12;
   var PAGE = 500, WRITE_ROWS = 200, WRITE_BYTES = 4e5;
@@ -17564,7 +17598,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const now3 = planOf(state);
     if (now3.r === was.r && now3.n === was.n || !state.sessions.length) return;
     const cur2 = weekStart(today());
-    const kept = new Map((state.weekPlans || []).map((p3) => [p3.id, p3]));
+    const kept = new Map((state.weekPlans || []).map((p3) => [keptWeekOf(p3.id, weekStart), p3]));
     const routine = /* @__PURE__ */ new Set();
     let first = cur2;
     for (const s3 of state.sessions) {
@@ -18117,8 +18151,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const out = {};
     if (R2.schedule === "weekly") {
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-        const day = R2.days[i5];
-        if (day && !restDay(addDays(cur2, i5))) out[addDays(cur2, i5)] = { di: i5, day };
+        const d3 = addDays(cur2, i5), di = dayOfWeek(d3), day = R2.days[di];
+        if (day && !restDay(d3)) out[d3] = { di, day };
       }
       return out;
     }
@@ -18144,7 +18178,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const p3 = plan[addDays(cur2, i5)];
       if (!p3) continue;
       for (const part of dayParts(p3.day))
-        if (!sk.has(`${i5}:${part}`)) out.push({ di: i5, part, day: dayWorkout(p3.day, part), doneOn: null });
+        if (!sk.has(`${p3.di}:${part}`)) out.push({ di: p3.di, part, day: dayWorkout(p3.day, part), doneOn: null });
     }
     const end = addDays(cur2, WEEK_DAYS - 1);
     const mine = state.sessions.filter((s3) => s3.routineId === R2.id && !s3.free && s3.date >= cur2 && s3.date <= end).slice().sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : (a2.t || 0) - (b2.t || 0));
@@ -18211,7 +18245,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const slots = weekSlots(R2);
     for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
       const d3 = addDays(cur2, i5);
-      const mine = slots.filter((x2) => x2.di === i5);
+      const mine = slots.filter((x2) => x2.di === dayOfWeek(d3));
       if (d3 > today() && mine.length && !sessionsOn(d3).length && mine.every((x2) => x2.doneOn && x2.doneOn !== d3))
         out[d3] = mine.map((x2) => ({ name: x2.day.name, on: x2.doneOn || "" }));
     }
@@ -19847,7 +19881,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const cur2 = weekStart(today());
     if (!first) return [];
     const fw = weekStart(first);
-    const n3 = weeksSpan(first);
+    const n3 = weeksSpan(first, weekStart);
     if (n3 <= b2)
       return Array.from({ length: b2 }, (_2, k2) => {
         const wk = addDays(fw, WEEK_DAYS * k2);
@@ -23127,6 +23161,7 @@ ${profChips(
     if (p3.days) a2.push(`${p3.days} days`);
     if (p3.focus) a2.push(p3.focus.map((m3) => ML[m3]).join(", "));
     if (state.settings.timeBudget) a2.push(`${state.settings.timeBudget} min`);
+    if (weekFrom()) a2.push(`week starts ${WEEKDAYS[weekFrom()]}`);
     return a2.join(" · ") || "optional";
   }
   function profSettings() {
@@ -23138,7 +23173,14 @@ ${profChips(
       "lt-timeBudget",
       "Lifting Time Budget (Minutes)",
       "Planned days whose time estimate runs over it are flagged. Rest per exercise is set in **Plan**; 0 s means no timer."
-    )}<input type="text" inputmode="numeric" data-bind="timeBudget" aria-labelledby="lt-timeBudget" .value=${fieldValue(s3.timeBudget == null ? "" : String(s3.timeBudget))} placeholder="e.g. 70"/></label>
+    )}<input type="text" inputmode="numeric" data-bind="timeBudget" aria-labelledby="lt-timeBudget" .value=${fieldValue(s3.timeBudget == null ? "" : String(s3.timeBudget))} placeholder="e.g. 70"/></label> <label class="field">${labelTip(
+      "lt-weekFrom",
+      "Week Starts On",
+      "Weeks start on this day everywhere: **This Week**, the calendar, your streak, and weekly sets. Workout days stay put."
+    )}<select data-bind="weekFrom" aria-labelledby="lt-weekFrom">${WEEKDAYS.map(
+      (l4, v3) => b`<option value=${String(v3)} .selected=${l3(weekFrom() === v3)}>${l4}</option>
+`
+    )}</select></label>
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f3.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k2]) => !TRACK_ONLY.has(k2)).map(
@@ -24173,6 +24215,15 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const on = checked(t4);
       act(() => {
         state.settings.autoDone = on;
+      });
+      rerenderKeepScroll();
+    },
+    weekFrom(t4) {
+      const v3 = +t4.value;
+      act(() => {
+        const w2 = weekFromOf(v3);
+        if (w2) state.settings.weekFrom = w2;
+        else delete state.settings.weekFrom;
       });
       rerenderKeepScroll();
     },
@@ -25298,7 +25349,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const f3 = firstDate(state.sessions);
     return b`<div class="card"><p class="small muted u-m0-0-4">${rirOff() ? "Hard sets a week: every working set." : "Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard."}</p><select data-bind="dashMuscle">${MUSCLES.map(
       ([k2, l4]) => b`<option value=${k2} .selected=${l3(ui.dashMuscle === k2)}>${l4}</option>`
-    )}</select>${muscleHeadline(ui.dashMuscle)}${f3 ? b`${rangeChips("muscle", weeksSpan(f3), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : b`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
+    )}</select>${muscleHeadline(ui.dashMuscle)}${f3 ? b`${rangeChips("muscle", weeksSpan(f3, weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : b`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
   }
   function nextLine(exId) {
     if (EX(exId).archived) return "";
@@ -25487,7 +25538,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const adher = planned && wks4 && need4 > 0 ? Math.round(done4 / need4 * PERCENT) : null;
     const hFirst = firstDate(state.sessions);
     const hWin = weekWindow(hFirst, "heat", HEAT_WEEKS);
-    const hN = weeksSpan(hFirst);
+    const hN = weeksSpan(hFirst, weekStart);
     const t4 = today();
     const squares = hWin.flatMap(
       (w2) => Array.from({ length: WEEK_DAYS }, (_2, i5) => i5).map((i5) => {
@@ -25499,7 +25550,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     );
     const heatGrid = hWin.length ? b`<div class="heat">${squares}</div>` : b`<div class="heat"></div><p class="small muted u-m6-0-0">Your first logged session starts this grid.</p><div></div>`;
     const cf = firstDate(state.cardio);
-    const cn = Math.min(CARDIO_WEEKS, weeksSpan(cf));
+    const cn = Math.min(CARDIO_WEEKS, weeksSpan(cf, weekStart));
     const crows = [];
     for (let k2 = cn - 1; k2 >= 0; k2--) {
       const ws = addDays(cur2, -WEEK_DAYS * k2), we = addDays(ws, SUNDAY);
@@ -25549,7 +25600,7 @@ ${extraKpis()}</div>`;
       if (ui.volMode === "region") return regionBody();
       if (ui.volMode === "trend") return trendBody();
       if (ui.volMode === "load")
-        return b`<div class="card">${volHeadline()}${nS ? b`${rangeChips("vol", weeksSpan(firstDate(state.sessions)), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartFallback()}` : b`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
+        return b`<div class="card">${volHeadline()}${nS ? b`${rangeChips("vol", weeksSpan(firstDate(state.sessions), weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartFallback()}` : b`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
       if (ui.volMode === "week")
         return b`<div class="card">${MK.some((m3) => (thisWeek[m3] || 0) > 0) ? volumeRows(thisWeek, confOff ? null : thisWeekConf, true) : b`<p class="muted u-m0">Nothing logged this week yet.</p>`}</div>`;
       if (avg)
@@ -25654,7 +25705,7 @@ ${extraKpis()}</div>`;
       "body",
       "Body",
       "Daily bodyweight with a 7-day average. Tape changes help cross-check which muscles are actually growing.",
-      b`<div class="card">${nBw ? b`${rangeChips("bw", weeksSpan(firstDate(state.bodyweights)), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}` : b`<p class="small muted u-m0">Log your bodyweight in <b>Body</b> on <b>Today</b> to start this chart.</p>${state.settings.hidden.includes("today:body") ? b`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : A}`}${nBw ? bwRateText() : A}${nBw || state.measurements.length ? measTable() : A}</div>`,
+      b`<div class="card">${nBw ? b`${rangeChips("bw", weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}` : b`<p class="small muted u-m0">Log your bodyweight in <b>Body</b> on <b>Today</b> to start this chart.</p>${state.settings.hidden.includes("today:body") ? b`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : A}`}${nBw ? bwRateText() : A}${nBw || state.measurements.length ? measTable() : A}</div>`,
       nBw ? `${nBw} weigh-in${nBw === 1 ? "" : "s"}` : "not logged yet"
     );
   }
@@ -25708,7 +25759,7 @@ ${extraKpis()}</div>`;
     const f0 = exps[0];
     return b`<select data-bind="dashEx" aria-label="Exercise">${withData.map((id) => b`<option value=${id} .selected=${l3(id === exId)}>${exName(id)}</option>`)}</select>
     <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(exId)}${goalLine(exId)}${n0 ? b`<div class="kpis u-mt8"><div class="kpi"><div class="v">${nSess}</div><div class="l">Sessions logged</div></div><div class="kpi"><div class="v">${st && st.stalled ? "Yes" : "No"}</div><div class="l">Stalled</div></div></div>` : A}<div class="kpis" style=${`margin-top:8px${n0 ? ";display:none" : ""}`}>${e1Mode ? b`<div class="kpi"><div class="v">${be ? (ex.bw ? "≈" : "") + fmtE(ex, be.v) : "n/a"}</div><div class="l">Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(bestEstTip(), "About the best estimate")}</div></div>` : b`<div class="kpi"><div class="v">${bs ? setShort(ex, bs) : "n/a"}</div><div class="l">Best set${loadNote(ex)}</div></div>`}<div class="kpi"><div class="v">${nSess}</div><div class="l">Sessions logged</div></div></div>
-    ${n0 || !f0 ? "" : b`${rangeChips("ex", weeksSpan(f0.date), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
+    ${n0 || !f0 ? "" : b`${rangeChips("ex", weeksSpan(f0.date, weekStart), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
     <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? "" : " The thin dotted line is your RIR at the working weight."}">Reading the Chart</p>`}
     ${st && st.easier ? b`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ""}
     ${st && st.fade ? b`<p class="small u-cyellow_mt6"><b>Drop-off growing at ${saidLoad(ex, st.fade.w, st.fade.u)}: ${st.fade.from} → ${st.fade.to} reps lost first set to last, last three sessions.</b> Likely fatigue or short rest, not lost strength.</p>` : ""}
@@ -25828,7 +25879,7 @@ ${extraKpis()}</div>`;
   function calBody(ym, inline) {
     const [y2 = 0, mo = 1] = ym.split("-").map(Number);
     const dim = new Date(y2, mo, 0).getDate();
-    const lead = dayOfWeek(`${ym}-01`);
+    const from = weekFrom(), lead = (dayOfWeek(`${ym}-01`) - from + WEEK_DAYS) % WEEK_DAYS;
     const t4 = today();
     const cd = {};
     for (const c4 of state.cardio) cd[c4.date] = (cd[c4.date] || 0) + c4.min;
@@ -25859,7 +25910,7 @@ ${extraKpis()}</div>`;
     const inl = inline ? "1" : A;
     const title = `${MONTHS[mo - 1]} ${y2}`;
     return b`<div class="cal-h"><button class="ib" data-act="calMonth" data-v="-1" data-inline=${inl} aria-label="Previous month" ?disabled=${ym <= min}>‹</button>${inline ? b`<h4 id="calHi">${title}</h4>` : b`<h3 id="calH">${title}</h3>`}<button class="ib" data-act="calMonth" data-v="1" data-inline=${inl} aria-label="Next month" ?disabled=${ym >= max}>›</button>${inline ? "" : b`<button class="ib" aria-label="Close" data-act="mClose">✕</button>`}</div>
-<div class="cal-g">${DAYS.map((d3) => b`<span class="wd">${d3.slice(0, 2)}</span>`)}${Array.from({ length: lead }, () => b`<span></span>`)}${cells}</div>
+<div class="cal-g">${Array.from({ length: WEEK_DAYS }, (_2, i5) => b`<span class="wd">${WD2[(from + i5) % WEEK_DAYS]}</span>`)}${Array.from({ length: lead }, () => b`<span></span>`)}${cells}</div>
 <div class="row spread u-mt10"><p class="small muted u-m0">${ym > cur2 ? planWords(Object.keys(plan).length) : `${n3 ? `${n3} session${n3 === 1 ? "" : "s"}` : "No sessions"}${ym === cur2 ? " so far" : ""}`}</p>${ym !== cur2 ? b`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>` : ""}</div>`;
   }
   function planWords(k2) {
@@ -25883,15 +25934,15 @@ ${extraKpis()}</div>`;
     const hasLog = state.sessions.length > 0;
     const out = [];
     for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const d3 = addDays(cur2, i5), ss = sessionsOn(d3), trained = ss.length > 0, cd = cByDate[d3] || [];
+      const d3 = addDays(cur2, i5), wd = dayOfWeek(d3), ss = sessionsOn(d3), trained = ss.length > 0, cd = cByDate[d3] || [];
       const p3 = plan[d3];
       const pd = p3 ? p3.day : null;
       const off2 = !rw && restDay(d3);
-      const skipped = weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every((pt) => skips.has(`${i5}:${pt}`));
+      const skipped = weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every((pt) => skips.has(`${wd}:${pt}`));
       const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
       const isRest = !!pd && pd.rest || off2 || skipped;
       const live2 = !!state.draft && !state.draft.editingId && d3 === state.draft.date;
-      const mine = slots.filter((x2) => x2.di === i5);
+      const mine = slots.filter((x2) => x2.di === wd);
       const movedTo = !trained && weekly && isPlan && mine.length && mine.every((x2) => x2.doneOn) ? mine : null;
       const cls = [
         "w",
@@ -25913,8 +25964,8 @@ ${extraKpis()}</div>`;
           (x2) => `${x2.day.name}, ${x2.doneOn ? `done ${DAYS[dayOfWeek(x2.doneOn)]}` : d3 < t4 ? "missed" : "planned"}`
         ).join("; ")
       ) : pd && isPlan ? d3 < t4 ? weekly ? `${pd.name}, missed` : "nothing logged" : `${pd.name}, planned` : isRest && d3 >= t4 ? "rest day" : rw ? "rest week" : "nothing logged";
-      const label = `${DAYS[i5]} ${fmtDate(d3)}: ${what}${cd.length ? `, cardio ${cd.reduce((a2, c4) => a2 + c4.min, 0)} min` : ""}`;
-      const inner = b`<span class="wd">${WD2[i5]}</span><span class="dn">${dayOfMonth(d3)}</span><span class="nm">${name || " "}</span>`;
+      const label = `${DAYS[wd]} ${fmtDate(d3)}: ${what}${cd.length ? `, cardio ${cd.reduce((a2, c4) => a2 + c4.min, 0)} min` : ""}`;
+      const inner = b`<span class="wd">${WD2[wd]}</span><span class="dn">${dayOfMonth(d3)}</span><span class="nm">${name || " "}</span>`;
       if (live2 && d3 < t4)
         out.push(
           b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-tip=${label} aria-label=${`${label}. Open the session`}>${inner}</button>`
@@ -26011,7 +26062,7 @@ ${extraKpis()}</div>`;
       const rest = !!ahead && ahead.day.rest;
       const what = ss.length ? ss.map((x2) => x2.dayName || "Session").join(", ") + (c4 ? `, cardio ${c4} min` : "") : c4 ? `Cardio ${c4} min` : done ? done.map((x2) => `${x2.name}, done ${DAYS[dayOfWeek(x2.on)]}`).join("; ") : p3 ? `${p3.day.name}, planned` : rest ? "Rest" : d3 === t4 ? "Nothing logged yet" : d3 > t4 ? "" : "Nothing logged";
       const cls = ["wkday", ss.length ? "on" : "", !ss.length && !c4 ? "none" : "", d3 === t4 ? "today" : ""].filter(Boolean).join(" ");
-      const inner = b`<span class="wkday-d">${DAYS[i5]} ${dayOfMonth(d3)}</span><span class="wkday-n">${what || NIL}</span>`;
+      const inner = b`<span class="wkday-d">${DAYS[dayOfWeek(d3)]} ${dayOfMonth(d3)}</span><span class="wkday-n">${what || NIL}</span>`;
       const lbl = `${fmtDateLong(d3)}: ${what || "nothing planned"}`;
       rows2.push(
         b`<li>${p3 ? b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-day=${String(p3.di)} aria-label=${`${lbl}. Open on Today`}>${inner}</button>` : d3 > t4 ? b`<span class=${cls} data-date=${d3}>${inner}</span>` : b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} aria-label=${lbl}>${inner}</button>`}</li>`
@@ -36458,6 +36509,8 @@ Or skip the sets left.${repeats}`,
       pageTo,
       rowsBusy,
       rowsDiag,
+      // The level of sync this build asks an account for (rowsnotes.ts LEVEL), which the suites write layouts around.
+      rowsLevel: LEVEL,
       undoNext,
       liftRead,
       draftMachine,
@@ -36717,6 +36770,7 @@ Or skip the sets left.${repeats}`,
       saveNow,
       timer,
       weekStats,
+      weekFrom,
       weekStart,
       today,
       EX,

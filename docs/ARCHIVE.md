@@ -357,6 +357,21 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r133 (2026-12-08, version 2.84; the day the week starts)
+
+- **Week Starts On (V, 2026-12-08 13:04: "i dont know why we are bound by the days of the week strictly"; 13:23, a
+  setting for it: "Yes i meant that"):** Settings > Your Training, any weekday, Monday unset (`settings.weekFrom`, 1 to
+  6). Every week the app reads is the seven days from it: `weekStartOn` in util.ts is the pure helper, `weekStartIn(M,
+  date)` the lifter's week for every function of the model, `weekStart` its adapter for the screens; the old Monday-only
+  `weekStart` is gone, so every caller says which week it means. A fixed-weekday routine's day is the date's weekday,
+  wherever the week starts (`dayOfWeek` in weekPlan, weekSlots, the week bar, the week's sets and breaks); the week bar,
+  the Week view and the calendar name and order their days from the setting. A week's plan is kept under the first day
+  of the week as it then began, and read by the week holding its middle day (`keptWeekOf`, weeks.ts), so a change of the
+  setting leaves each with the week it overlaps most. A 2.83 phone drops a plan kept on a day other than a Monday, so
+  this build asks for level 4 (rowsnotes.ts LEVEL): a 2.83 phone stops and says to update. tests/week.js 11 fails on
+  c8afa07; tests/seams.js reads 2.83 dropping just those plans; tests/wide.js gives a quarter of its histories a start
+  day, so tests/engine.js compares every function of the model with the page's on them.
+
 ### r132 (2026-12-07, version 2.83; Take a Break; tracker rows NEW-283 to NEW-291, REV44-1 to REV44-18, REV45-1 to REV45-5, REV46-1, REV46-2 and REV47-1)
 
 - **NEW-283, Take a Break (V, 2026-12-06 and 12-07; drawn first on the real build, built on V's go of 2026-12-07
@@ -465,6 +480,14 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   it kept) before the rules are read (tests/simlib.js `update`): the mixed cases, the probes and the stored histories
   beside 2.78.2 hold every rule but their row's (the probe mixr-n241 reaches NEW-241's outcome through the base the older
   phone wrote before it stopped), and the switch is held by a device on 2.78 a phone updated from 2.82 knew.
+- **The recheck of the redo (REV48), each reproduction rerun first:** a day is in one break at most, the later start of
+  two that cross taking its days as setting it would have (`cleanBreaks`, REV48-3); a past week that recorded no plan
+  reads the plan in use, as it read while it ran, and a change of plan keeps that plan with every such week before it,
+  so a routine week of one Blank Session is not met on the Monday after (`keepWeekPlan`, REV48-4); one injury an area,
+  two flagged on the phone and in the account joined as flagging again keeps them (`cleanInjuries`, REV48-5). REV48-1
+  (a 2.82 phone mid-sync when a 2.83 phone raises the level) and REV48-2 (an older build's rest week read in again by
+  the second phone to update) are planned with NEW-292 after the current releases (V, 2026-12-08 16:02). GitHub's run
+  on 1dc0bce failed tests/custom.js 11, which wrote the old deload mark into the live log; it now sets a break.
 - **A known limit, written in PENDING.md (337, devices several builds apart):** a phone on a build before 2.78 reads no
   level, so on an account its documents decide it keeps syncing and erases the lists it does not know (NEW-292); on an
   account its rows decide its document writes are refused.

@@ -98,8 +98,15 @@ export const addDays = (s: string, n: number): string => {
 /** A date's day of the week, from Monday at 0 to Sunday at SUNDAY (getDay counts from Sunday at 0). */
 export const dayOfWeek = (s: string): number => (parse(s).getDay() + WEEK_DAYS - 1) % WEEK_DAYS;
 
-/** The Monday of a date's week. */
-export const weekStart = (s: string): string => addDays(s, -dayOfWeek(s));
+/** The weekdays a week can start on other than Monday, as dayOfWeek counts them: 1 Tuesday to 6 Sunday. */
+export const WEEK_FROM = [1, 2, 3, 4, 5, 6] as const;
+/** The weekday `v` names, where a week can start on it other than Monday (WEEK_FROM); undefined for any other value. */
+export const weekFromOf = (v: unknown): (typeof WEEK_FROM)[number] | undefined => WEEK_FROM.find(x => x === v);
+
+/** The first day of the week holding date `s`, for a week that starts on weekday `from` (0 Monday to 6 Sunday, as
+    dayOfWeek counts): the lifter's own week is model.ts weekStartIn, which reads the day from the log's settings. */
+export const weekStartOn = (s: string, from: number): string =>
+  addDays(s, -((dayOfWeek(s) - from + WEEK_DAYS) % WEEK_DAYS));
 
 /** Whole days from a to b, from the two dates' time values. */
 export const daysBetween = (a: string, b: string): number =>

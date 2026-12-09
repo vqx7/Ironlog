@@ -1,7 +1,7 @@
 /* Chart windows. Charts start where the data
    starts; the window chips widen them. */
 
-import { isDate, daysBetween, weekStart, today, WEEK_DAYS } from './util';
+import { isDate, daysBetween, today, WEEK_DAYS } from './util';
 
 /* The windows a chart's chips can pick, with their weeks. A saved choice is
    checked against these keys; rangeWeeks gives the weeks.
@@ -21,9 +21,10 @@ export function firstDate(list: readonly ({ date?: string | undefined } | null |
   return f;
 }
 
-/** Weeks from the week of `first` to this week, both counted; 0 with no date. */
-export function weeksSpan(first: string | null | undefined): number {
-  return first ? Math.round(daysBetween(weekStart(first), weekStart(today())) / WEEK_DAYS) + 1 : 0;
+/** Weeks from the week of `first` to this week, both counted, given the week of a date (the lifter's, live.ts weekStart);
+    0 with no date. */
+export function weeksSpan(first: string | null | undefined, weekOf: (d: string) => string): number {
+  return first ? Math.round(daysBetween(weekOf(first), weekOf(today())) / WEEK_DAYS) + 1 : 0;
 }
 
 /** The weeks the 6m chip shows, and the weeks a chart shows until a chip says otherwise. */
