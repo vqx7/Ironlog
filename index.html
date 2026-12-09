@@ -5916,11 +5916,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   var logCut = (t4) => String(t4).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, "$1");
   var LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 };
+  var logRead = false;
+  function logLoad() {
+    if (logRead) return;
+    logRead = true;
+    try {
+      const a2 = arr(parseJson(localStorage.getItem(LOGK) || "[]"));
+      const saved = [];
+      if (a2)
+        for (const e5 of a2) {
+          const x2 = logEntryIn(e5);
+          if (x2) saved.push(x2);
+        }
+      logBuf.unshift(...saved);
+    } catch (e5) {
+    }
+  }
   var logHooks = [];
   function onLog(f3) {
     logHooks.push(f3);
   }
   function log(area, err) {
+    logLoad();
     for (const f3 of logHooks)
       try {
         f3(area, err);
@@ -6451,6 +6468,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!device.ok) {
       cls = "bad";
       txt = "Not saving: export a backup";
+    } else if (device.away) {
+      cls = "bad";
+      txt = "Your log did not open: close and reopen the app";
     } else if (cloud.on && cloud.status === "synced") {
       cls = "ok";
       txt = "Saved to your account";
@@ -6477,15 +6497,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     } catch (e5) {
       device.hadLog = false;
     }
-    try {
-      const a2 = arr(parseJson(localStorage.getItem(LOGK) || "[]"));
-      if (a2)
-        for (const e5 of a2) {
-          const x2 = logEntryIn(e5);
-          if (x2) logBuf.push(x2);
-        }
-    } catch (e5) {
-    }
+    logLoad();
     window.addEventListener("error", (e5) => log("uncaught", e5.error || e5.message));
     window.addEventListener("unhandledrejection", (e5) => log("promise", e5.reason));
     setState(fromDb ? opened(fromDb.log) : load());
@@ -12359,26 +12371,41 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     walSeen = text;
     walNow = w2;
   }
+  var OPEN_WAIT_MS = 4e3;
   function openDb() {
     return new Promise((res) => {
+      let done = false;
+      const end = (db) => {
+        if (done) {
+          if (db) db.close();
+          return;
+        }
+        done = true;
+        clearTimeout(t4);
+        res(db);
+      };
+      const t4 = setTimeout(() => {
+        log("storage", new Error("the database did not answer"));
+        end(null);
+      }, OPEN_WAIT_MS);
       try {
         const r4 = indexedDB.open(LOG_DB, 1);
         r4.onupgradeneeded = () => {
           r4.result.createObjectStore("docs");
           r4.result.createObjectStore("meta");
         };
-        r4.onsuccess = () => res(r4.result);
+        r4.onsuccess = () => end(r4.result);
         r4.onerror = () => {
           log("storage", r4.error || new Error("the database did not open"));
-          res(null);
+          end(null);
         };
         r4.onblocked = () => {
           log("storage", new Error("the database is held by an older page"));
-          res(null);
+          end(null);
         };
       } catch (e5) {
         log("storage", e5);
-        res(null);
+        end(null);
       }
     });
   }
@@ -12520,6 +12547,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       kept.docs = out;
       kept.n = w2 ? w2.n : 0;
       kept.b = w2 ? w2.b : "";
+      for (const m3 of inDb.values())
+        if (after(m3, { n: kept.n, b: kept.b })) {
+          kept.n = m3.n;
+          kept.b = m3.b;
+        }
       dbWrite();
       const older = text != null && text !== kept.moved ? { base: kept.moved, text } : null;
       return { log: logOf(out), older };
@@ -12765,6 +12797,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function lostWrites(w2) {
     for (const [id, m3] of mine) {
       const e5 = w2.d[id];
+      if (!e5 && m3.n <= w2.from) {
+        if (!held2(id, m3)) inDb.set(id, m3);
+        mine.delete(id);
+        continue;
+      }
       if (held2(id, m3) || e5 && (e5.n > m3.n || e5.n === m3.n && e5.b === m3.b)) continue;
       kept.docs.delete(id);
       mine.delete(id);
@@ -27812,7 +27849,7 @@ ${detail}`
     prefDel(OB_OUT);
   }
   function obActive() {
-    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length);
+    return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length && !device.away);
   }
   function obAcctOffered() {
     if (!AUTH() || window.claude || acct.user) return false;
@@ -37832,7 +37869,6 @@ Or skip the sets left.${repeats}`,
       if (which === "chart" && ui.tab === "dash" || which === "sortable" && ui.tab === "program")
         rerenderKeepScroll();
     };
-    if (device.away) toast("Your log could not be opened. Close the app and open it again.");
     trashTidy();
     parkTidy();
     oldLogFixes();

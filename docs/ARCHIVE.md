@@ -430,12 +430,23 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   `notOpened`) reads and writes the notes under the old keys (`notesKeys`, storage.ts), the pair an older build reads
   with that text, so it takes in what is newer from the account and reads nothing it lacks as deleted; this build's
   notes stay as they stood for the log in the database, which joins what the visit saved at the next start
-  (`takeOlder`), and Today says "Your log could not be opened. Close the app and open it again." tests/rows.js and
+  (`takeOlder`), and the menu says "Your log did not open: close and reopen the app", said once as the start ends tests/rows.js and
   tests/storage-sync.js S-36 hold it.
 - **The log's database gone, localStorage kept (NEW-302):** the start moved the log's old text in again, with the
   write-ahead copy laid on top, beside this build's notes for the log the database held, and the sync read what that
   log lacks as deleted. A write-ahead copy with no log moved in says the log was in a database now gone; the move takes
   the notes that pair with the old text (`notesBack`), as the first move does.
+- **The one review of the stack (REV49, 2026-12-09), its 2.85 findings:** with localStorage cleared and the database
+  kept, the next writes were numbered from the write-ahead copy alone, below the database's, so the next start kept
+  the database's older documents (REV49-2): a write's number goes on from the newest the database holds. An open the
+  browser never answers held the start for good (REV49-4; WebKit bug 226547): past 4 s it is read as one that would not
+  open; a visit whose log is in a database that would not open shows no Set Up screen, and the menu's save state says
+  "Your log did not open: close and reopen the app" for the visit, said once as it starts. A tab whose own database
+  write was dropped (suspended first) read its documents another tab had since put in the database as lost, and wrote
+  its whole stale log over that tab's save (REV49-5): a document the write-ahead copy dropped at or below its `from` was
+  dropped as stored. An error recorded while the start waited for the database wrote the error log from this page's
+  entries alone (REV49-9): the saved log is read in first. The review's scripts are tests/repro's (`phone.js` the phone
+  they drive), run by tests/integrity.js.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

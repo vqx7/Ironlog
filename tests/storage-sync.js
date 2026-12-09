@@ -3217,7 +3217,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
       const back = await ids(P.page);
-      ok(!away.db && away.said.some(x => /Your log could not be opened\. Close the app and open it again\./.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
+      ok(!away.db && away.said.some(x => /Your log did not open: close and reopen the app/.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
       await P.close();
     }
     await browser.close();

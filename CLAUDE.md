@@ -172,8 +172,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
   A visit on which the log is in the database and the database will not open reads that old text with the notes that
   pair with it (`notesKeys`, storage.ts), as an older build does, and says so; the next start joins what it saved
-  (`takeOlder`; NEW-301). A database gone with localStorage kept: the old text moves in again with those notes
-  (`notesBack`; NEW-302).
+  (`takeOlder`; NEW-301); an open not answered in 4 s is one that would not open (REV49-4). A database gone with
+  localStorage kept: the old text moves in again with those notes (`notesBack`; NEW-302). A write's number goes on from
+  the newest the database or the copy holds (REV49-2).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
