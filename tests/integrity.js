@@ -41,7 +41,8 @@ function run(name) {
       const { err, out } = results[k];
       const good = !err && pats.every(p => p.test(out)) && (!extra || extra(out));
       if (good) console.log('ok  ', name, '-', what);
-      else { fail++; console.log('FAIL', name, '-', what, '\n' + out.split('\n').slice(-12).join('\n')); }
+      // The script's last lines on the FAIL line itself, so the run's summary and GitHub's annotations carry them.
+      else { fail++; console.log('FAIL', name, '-', what, '::', out.split('\n').filter(Boolean).slice(-8).join(' | ')); }
     });
   }
   console.log(fail ? `${fail} FAILED` : 'ALL PASS');
