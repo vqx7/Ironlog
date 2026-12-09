@@ -1262,7 +1262,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (to === appU()) delete state.settings.bwUnit;
         else state.settings.bwUnit = to;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(`Bodyweight in ${to}`, true);
@@ -1423,9 +1423,12 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   obUnit(t) {
     const v = t.dataset['v'];
     if (v !== 'lb' && v !== 'kg') return;
-    act(() => {
-      state.settings.unit = v;
-    });
+    act(
+      () => {
+        state.settings.unit = v;
+      },
+      { core: true }
+    );
     render();
   },
   /* Build my own routine: three training days with rest days between, as the
@@ -1439,12 +1442,15 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       schedule: 'cycle' as const,
       days: [0, 1, 0, 1, 0, 1, 1].map(x => ({ id: uid(), name: x ? 'Rest' : 'Training Day', rest: !!x, items: [] }))
     };
-    act(() => {
-      state.settings.onboarded = true;
-      state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-      state.routines.push(r);
-      state.activeRoutineId = r.id;
-    });
+    act(
+      () => {
+        state.settings.onboarded = true;
+        state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+        state.routines.push(r);
+        state.activeRoutineId = r.id;
+      },
+      { core: true }
+    );
     ui.bRoutine = r.id;
     ui.bTarget = 0;
     ui.folds['program:library'] = true;
@@ -1475,9 +1481,12 @@ export const TODAY_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   height(t) {
     const v = t.value.trim();
     if (!v) {
-      act(() => {
-        state.settings.heightCm = null;
-      });
+      act(
+        () => {
+          state.settings.heightCm = null;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       return;
     }
@@ -1486,9 +1495,12 @@ export const TODAY_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       toast(appU() === 'lb' ? "Enter height like 5'10 or 70 (inches)" : 'Enter height in cm, like 178');
       return;
     }
-    act(() => {
-      state.settings.heightCm = cm;
-    });
+    act(
+      () => {
+        state.settings.heightCm = cm;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`Height ${heightTxt(cm)}`);
   }

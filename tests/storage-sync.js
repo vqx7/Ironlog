@@ -3208,15 +3208,33 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const made = await P.ev(sel => { let n = 0; const J = JSON.stringify; JSON.stringify = function (...a) { const t = J.apply(this, a); n += typeof t === 'string' ? t.length : 0; return t; }; try { document.querySelector(sel).click(); } finally { JSON.stringify = J; } return n; }, tickBtn(0, 2));
       const ticked = await P.ev(() => window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length);
       ok(logLen > 1000000 && ticked === 3 && made < logLen / 4, 'S-36: on three years of training, a set ticked makes the workout into text, not the log (under a quarter of it, the write-ahead copy included)', { logLen, made, ticked });
+      // And the look for the lifter's edits that follows once the taps pause (edits.ts, 0.8 s on) reads the workout alone (2.87).
+      await P.page.fill(`#view input[data-f="w"][data-b="0"][data-s="3"]`, '100'); await P.page.fill(`#view input[data-f="r"][data-b="0"][data-s="3"]`, '8'); await wait(1500);
+      const looked = await P.ev(async sel => { let n = 0; const J = JSON.stringify; JSON.stringify = function (...a) { const t = J.apply(this, a); n += typeof t === 'string' ? t.length : 0; return t; }; try { document.querySelector(sel).click(); await new Promise(r => setTimeout(r, 1500)); } finally { JSON.stringify = J; } return n; }, tickBtn(0, 3));
+      ok(looked < logLen / 4, 'S-36: on three years of training, a set ticked and the look for edits after it make the workout into text, not the log', { logLen, looked });
       await P.ev(() => { window.__undoPut = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (/-undo$/.test(this.transaction.db.name)) window.__undoPut.push(JSON.stringify(v).length); return put.call(this, v, k); }; });
+      const doneNow = await P.ev(() => window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length);
       await P.tabTo('history');
       await P.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 'y300' } }); }); await wait(80); await confirmOk(P); await wait(600);
       const put = await P.ev(() => window.__undoPut.reduce((a, b) => a + b, 0));
       const gone = await P.ev(() => !window.__ironlog.state.sessions.some(x => x.id === 'y300'));
       await settingsOpen(P, 'dataSec');
       await P.page.click('#dataSec [data-act="undo"]'); await wait(300);
-      const back = await P.ev(() => window.__ironlog.state.sessions.some(x => x.id === 'y300') && window.__ironlog.state.draft && window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length === 3);
+      const back = await P.ev(n => window.__ironlog.state.sessions.some(x => x.id === 'y300') && window.__ironlog.state.draft && window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length === n, doneNow);
       ok(gone && put > 0 && put < logLen / 4 && back, 'S-36: on three years of training, a delete keeps an Undo step of the documents it changed (under a quarter of the log, where whole copies were two logs), and Undo puts the session back with the workout as it was', { put, logLen, ratio: +(put / logLen).toFixed(3), gone, back });
+      // A setting changed by its tap (a focus muscle) makes the log's core and the workout into text, not the log (2.87).
+      const madeSet = await P.ev(() => { let n = 0; const J = JSON.stringify; JSON.stringify = function (...a) { const t = J.apply(this, a); n += typeof t === 'string' ? t.length : 0; return t; }; try { window.__ironlog.ACT.prio({ dataset: { m: 'chest' } }); } finally { JSON.stringify = J; } return n; });
+      const prio = await P.ev(() => window.__ironlog.state.settings.priorities.includes('chest') && JSON.parse(__stored()).settings.priorities.includes('chest'));
+      ok(prio && madeSet < logLen / 4, 'S-36: on three years of training, a setting changed by its tap makes the log\'s settings and the workout into text, not the log, and is saved', { logLen, made: madeSet, prio });
+      /* A change named as touching the core and the workout that touched a session after all (none does: the suites check
+         each one) is on the phone once the page is hidden: the log is written whole then. Made here with the suites'
+         check off, as no change of the app's is. */
+      await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(x => x.id === 'y10').notes = 'kept on hide'; }, { core: true }); });
+      const before = await P.ev(() => (JSON.parse(__stored()).sessions.find(x => x.id === 'y10') || {}).notes);
+      await P.ev(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
+      await wait(300);
+      const after = await P.ev(() => (JSON.parse(__stored()).sessions.find(x => x.id === 'y10') || {}).notes);
+      ok(after === 'kept on hide', 'S-36: a session a change touched without naming it is on the phone once the page is hidden', { before, after });
       await P.close();
     }
     await browser.close();

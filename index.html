@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.08-r135">
+<meta name="app-build" content="2026.12.08-r136">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2455,8 +2455,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.86";
-  var APP_VERSION = "2026.12.08-r135";
+  var DISPLAY_VERSION = "2.87";
+  var APP_VERSION = "2026.12.08-r136";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -12350,11 +12350,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var docsNow = (st, only) => only ? docsIn(st, only) : docsOf(st);
   function docsIn(st, only) {
     if (only.size === 1 && only.has("draft")) return { draft: storedJson(draftDoc(st)) };
-    const all = docsOf(st);
+    const ch = chunksOf(st);
     const out = {};
     for (const id of only) {
-      const t4 = all[id];
-      if (t4 != null) out[id] = t4;
+      const c4 = ch[id];
+      if (c4) out[id] = storedJson(c4);
     }
     return out;
   }
@@ -14313,7 +14313,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var editsPending = () => !!trackT || !!cloud.pendAt;
   var seenText = {};
   var seenOnce = false;
-  function markEdit() {
+  var lookScope;
+  function markEdit(only) {
+    if (lookScope === void 0) lookScope = only ? new Set(only) : null;
+    else if (lookScope && only) for (const id of only) lookScope.add(id);
+    else lookScope = null;
     if (!cloud.pendAt) cloud.pendAt = Date.now();
     clearTimer(trackT);
     trackT = setTimeout(trackEdits, TRACK_MS);
@@ -14321,6 +14325,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function trackEdits() {
     clearTimer(trackT);
     trackT = null;
+    const scope = lookScope;
+    lookScope = void 0;
     try {
       const ch = chunksOf(state);
       const now3 = cloud.pendAt || Date.now();
@@ -14328,7 +14334,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       let at2 = null;
       const stamp2 = () => at2 ??= laterThanSeen(now3);
       let moved = false;
-      for (const id of /* @__PURE__ */ new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
+      for (const id of scope || /* @__PURE__ */ new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
         const doc = ch[id] || emptyChunk(id);
         const text = storedJson(doc);
         const h3 = hashStr(text);
@@ -16744,18 +16750,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       return;
     }
+    const named2 = device.boot ? saveScope : null;
     if (device.boot) {
       const only = saveScope;
       saveScope = void 0;
       try {
         writeLocal(only, made);
         device.ok = true;
+        namedSince = !!only;
       } catch (e5) {
         device.ok = false;
         log("storage", e5);
       }
     }
-    markEdit();
+    markEdit(named2);
     if (tabsHeard) trackEdits();
     fx.setSaveState();
     cloudSoon();
@@ -18333,6 +18341,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function onVisibility() {
     if (document.visibilityState === "hidden") {
       if (saveT) saveNow();
+      wholeOnHide();
       if (cloud.on) {
         clearTimer(cloud.t);
         cq(cloudFlush);
@@ -18345,7 +18354,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function onPageHide() {
     if (saveT) saveNow();
+    wholeOnHide();
     if (editsPending()) trackEdits();
+  }
+  var namedSince = false;
+  function wholeOnHide() {
+    if (!namedSince || !device.boot || storedElsewhere() != null) return;
+    try {
+      writeLocal();
+      namedSince = false;
+    } catch (e5) {
+      log("storage", e5);
+    }
   }
   function syncStart() {
     notesTakenOver();
@@ -18402,15 +18422,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var depth = 0;
   var dropInside = false;
   var logBefore = null;
-  var outerDraftOnly = false;
+  var outerScope = null;
+  var wideInside = false;
   var outerUndo = false;
   var lastStep;
   var outerBegun = null;
   var WORKOUT_DOC = /* @__PURE__ */ new Set(["draft"]);
+  var CORE_DOCS = /* @__PURE__ */ new Set(["core", "draft"]);
+  var scopeOf = (opts) => opts.inProgress ? WORKOUT_DOC : opts.core ? CORE_DOCS : null;
+  var CORE_KEYS = ["settings", ...CORE_FIELDS, ...CORE_ARR, "draft"];
+  function coreCopy(s3) {
+    const c4 = {};
+    for (const k2 of CORE_KEYS) if (k2 in s3) c4[k2] = structuredClone(s3[k2]);
+    return c4;
+  }
+  function putCore(c4) {
+    for (const k2 of CORE_KEYS)
+      if (k2 in c4) state[k2] = c4[k2];
+      else delete state[k2];
+  }
   function act(change, opts = {}) {
     if (opts.check && !opts.check()) return false;
     if (depth > 0) {
-      if (!opts.inProgress && outerDraftOnly && !logBefore) logBefore = structuredClone(state);
+      const inner = scopeOf(opts);
+      if (outerScope && !(inner && [...inner].every((id) => outerScope?.has(id)))) {
+        if (!logBefore) logBefore = structuredClone(state);
+        wideInside = true;
+      }
       if (!opts.inProgress) dropInside = true;
       if (opts.undo && !outerUndo) log("act", "an Undo step was asked inside a change that keeps none");
       change();
@@ -18422,12 +18460,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const planWas = opts.inProgress ? null : planOf(state);
     let named2 = false;
     const top0 = undoStack[undoStack.length - 1];
+    const scope = scopeOf(opts);
     if (opts.undo)
-      snapshot(
-        typeof opts.undo === "function" ? opts.undo : null,
-        new Map(Object.entries(docsNow(state, opts.inProgress ? WORKOUT_DOC : null)))
-      );
-    const checkBase = opts.inProgress ? checkFrom(state) : null;
+      snapshot(typeof opts.undo === "function" ? opts.undo : null, new Map(Object.entries(docsNow(state, scope))));
+    const checkBase = scope ? checkFrom(state) : null;
     const top = undoStack[undoStack.length - 1];
     const step = opts.undo && top !== top0 ? top : void 0;
     lastStep = step;
@@ -18436,19 +18472,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (lastStep === step) lastStep = void 0;
       });
     const draftWas = opts.inProgress ? structuredClone(state.draft) : null;
-    const logWas = opts.inProgress ? null : structuredClone(state);
+    const coreWas = scope === CORE_DOCS ? coreCopy(state) : null;
+    const logWas = scope ? null : structuredClone(state);
     outerUndo = !!opts.undo;
-    outerDraftOnly = !!opts.inProgress;
+    outerScope = scope;
+    wideInside = false;
     depth++;
     let inside = false;
     outerBegun = begunBefore();
     if (opts.app) editsNoted();
     let seen = false;
     let wideFrom = null;
+    const namedFrom = { docs: null };
+    let wide = false;
     try {
       change();
       const was = readings || (logBefore && !opts.whole ? machineReadings(logBefore) : null);
-      if (was) named2 = keepMachines(state, was, editsNoted);
+      if (was)
+        named2 = keepMachines(state, was, () => {
+          editsNoted();
+          if (scope && !logBefore && opts.undo && !namedFrom.docs) namedFrom.docs = docsNow(state);
+        });
       if (named2) {
         seenAsIs();
         seen = true;
@@ -18461,7 +18505,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (logWas) setState(logWas);
       else {
         if (logBefore) setState(logBefore);
-        state.draft = draftWas;
+        if (coreWas) putCore(coreWas);
+        else state.draft = draftWas;
       }
       if (seen) seenAsIs();
       if (step && undoStack[undoStack.length - 1] === step) {
@@ -18474,14 +18519,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       depth--;
       inside = dropInside;
       dropInside = false;
+      wide = wideInside;
+      wideInside = false;
+      outerScope = null;
       logBefore = null;
     }
     if (!opts.inProgress || inside || named2) invalidate();
-    const only = opts.inProgress && !inside && !named2 ? WORKOUT_DOC : void 0;
+    const only = scope && !wide && !named2 ? scope : void 0;
     let next2;
     if (step && !("pre" in step) && step.base) {
-      if (!only && opts.inProgress)
-        step.base = new Map([...wideFrom ? Object.entries(docsNow(wideFrom)) : kept.docs, ...step.base]);
+      if (!only && scope)
+        step.base = new Map([
+          ...wideFrom ? Object.entries(docsNow(wideFrom)) : namedFrom.docs ? Object.entries(namedFrom.docs) : kept.docs,
+          ...step.base
+        ]);
       next2 = docsNow(state, only);
       stepDocs(step, next2, !only);
     }
@@ -21854,7 +21905,7 @@ ${more}`;
         () => {
           state.trash = state.trash.filter((y2) => y2 !== x2);
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast("Deleted for good", true);
@@ -21871,7 +21922,7 @@ ${more}`;
             () => {
               state.trash = [];
             },
-            { undo: true }
+            { core: true, undo: true }
           );
           render();
           toast("**Recently Deleted** cleared", true);
@@ -24247,7 +24298,7 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
         else delete state.settings.gym;
         gymRefresh();
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
   }
@@ -24711,29 +24762,38 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
       const v3 = t4.dataset.v;
       const a2 = v3 === "blue" || v3 === "volt" || v3 === "ember" || v3 === "pink" || v3 === "violet" || v3 === "cyan" || v3 === "red" ? v3 : null;
       if (!a2 || !ACCENTS.some(([k2]) => k2 === a2)) return;
-      act(() => {
-        if (a2 === ACCENT0) delete state.settings.accent;
-        else state.settings.accent = a2;
-      });
+      act(
+        () => {
+          if (a2 === ACCENT0) delete state.settings.accent;
+          else state.settings.accent = a2;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     prio(t4) {
       const k2 = t4.dataset.m;
       const m3 = MK.find((x2) => x2 === k2);
       if (!m3) return;
-      act(() => {
-        const p3 = state.settings.priorities;
-        state.settings.priorities = p3.includes(m3) ? p3.filter((x2) => x2 !== m3) : [...p3, m3];
-      });
+      act(
+        () => {
+          const p3 = state.settings.priorities;
+          state.settings.priorities = p3.includes(m3) ? p3.filter((x2) => x2 !== m3) : [...p3, m3];
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     hideToggle(t4) {
       const k2 = t4.dataset.k || "";
       if (!HIDEABLE_KEYS.has(k2)) return;
-      act(() => {
-        const h3 = state.settings.hidden;
-        state.settings.hidden = h3.includes(k2) ? h3.filter((x2) => x2 !== k2) : [...h3, k2];
-      });
+      act(
+        () => {
+          const h3 = state.settings.hidden;
+          state.settings.hidden = h3.includes(k2) ? h3.filter((x2) => x2 !== k2) : [...h3, k2];
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     layoutDefault() {
@@ -24742,15 +24802,18 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           state.settings.hidden = DEFAULT_HIDDEN.slice();
           state.settings.secOrder = defaultOrder();
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast("Default layout on every tab", true);
     },
     layoutAll() {
-      act(() => {
-        state.settings.hidden = [];
-      });
+      act(
+        () => {
+          state.settings.hidden = [];
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast("Every section shown");
     },
@@ -24759,7 +24822,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
         () => {
           state.settings.secOrder = defaultOrder();
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast("Section order reset on every tab", true);
@@ -24776,7 +24839,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
               delete state.settings.gym;
               gymRefresh();
             },
-            { undo: true }
+            { core: true, undo: true }
           );
         rerenderKeepScroll();
       };
@@ -24837,7 +24900,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           delete state.settings.gym;
           gymRefresh();
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast("Your gym cleared: the usual steps apply", true);
@@ -24878,6 +24941,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           if (k2 === "focus") moved = profMoveBands(old, np || {});
         },
         {
+          core: true,
           undo: () => {
             if (was) state.settings.profile = was;
             else delete state.settings.profile;
@@ -24922,7 +24986,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
                 syncDraftPlan({ r: now3, di: x2.di, it: x2.it });
               }
             },
-            { check: () => !!now3 && now3.id === R2.id, undo: true }
+            { core: true, check: () => !!now3 && now3.id === R2.id, undo: true }
           );
           if (!done) return;
           rerenderKeepScroll();
@@ -24954,6 +25018,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           delete state.settings.ownTargets;
         },
         {
+          core: true,
           undo: () => {
             if (fit) state.settings.bandsFit = fit;
             else delete state.settings.bandsFit;
@@ -24973,10 +25038,13 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
     tgtSet(t4) {
       const m3 = MK.find((x2) => x2 === t4.dataset.m);
       if (!m3 || hasTarget(m3)) return;
-      act(() => {
-        const o3 = state.settings.ownTargets || [];
-        state.settings.ownTargets = MK.filter((x2) => x2 === m3 || o3.includes(x2));
-      });
+      act(
+        () => {
+          const o3 = state.settings.ownTargets || [];
+          state.settings.ownTargets = MK.filter((x2) => x2 === m3 || o3.includes(x2));
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     // A target the lifter gave taken off: tracked only again, its numbers the app's, with an Undo step.
@@ -24991,7 +25059,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           const a2 = appBand(m3);
           state.settings.bands[m3] = [a2[0], a2[1]];
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(`${ML[m3]} is tracked only`, true);
@@ -25070,33 +25138,45 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   var SETTINGS_BINDS = {
     unit(t4) {
       const u4 = t4.value === "kg" ? "kg" : "lb";
-      act(() => {
-        state.settings.unit = u4;
-      });
+      act(
+        () => {
+          state.settings.unit = u4;
+        },
+        { core: true }
+      );
       unitWords();
       render();
     },
     theme(t4) {
       const v3 = t4.value;
       if (v3 !== "system" && v3 !== "dark" && v3 !== "light") return;
-      act(() => {
-        state.settings.theme = v3;
-      });
+      act(
+        () => {
+          state.settings.theme = v3;
+        },
+        { core: true }
+      );
       render();
     },
     style(t4) {
       const v3 = STYLES.find(([k2]) => k2 === t4.value);
-      act(() => {
-        if (v3) state.settings.style = v3[0];
-        else delete state.settings.style;
-      });
+      act(
+        () => {
+          if (v3) state.settings.style = v3[0];
+          else delete state.settings.style;
+        },
+        { core: true }
+      );
       render();
     },
     rirMode(t4) {
       const v3 = t4.value === "off" || t4.value === "cal" ? t4.value : "on";
-      act(() => {
-        state.settings.rirMode = v3;
-      });
+      act(
+        () => {
+          state.settings.rirMode = v3;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(
         v3 === "off" ? "RIR off: every working set counts as hard" : v3 === "cal" ? "RIR corrected by your calibration sets" : "RIR on, used as logged"
@@ -25104,18 +25184,24 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     },
     rirScale(t4) {
       const v3 = t4.value;
-      act(() => {
-        if (v3 === "half" || v3 === "rpe") state.settings.rirScale = v3;
-        else delete state.settings.rirScale;
-      });
+      act(
+        () => {
+          if (v3 === "half" || v3 === "rpe") state.settings.rirScale = v3;
+          else delete state.settings.rirScale;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     rirAsk(t4) {
       const on = checked(t4);
-      act(() => {
-        if (on) state.settings.rirAsk = true;
-        else delete state.settings.rirAsk;
-      });
+      act(
+        () => {
+          if (on) state.settings.rirAsk = true;
+          else delete state.settings.rirAsk;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     rirHalf(t4) {
@@ -25125,7 +25211,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
           if (on) state.settings.rirHalf = true;
           else delete state.settings.rirHalf;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(
@@ -25135,101 +25221,140 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     },
     timerMode(t4) {
       const v3 = t4.value === "manual" || t4.value === "off" ? t4.value : "auto";
-      act(() => {
-        state.settings.timerMode = v3;
-      });
+      act(
+        () => {
+          state.settings.timerMode = v3;
+        },
+        { core: true }
+      );
       if (v3 === "off") stopTimer();
       rerenderKeepScroll();
     },
     timerSound(t4) {
       const on = checked(t4);
-      act(() => {
-        state.settings.timerSound = on;
-      });
+      act(
+        () => {
+          state.settings.timerSound = on;
+        },
+        { core: true }
+      );
       if (on) primeAudio();
     },
     timerCompact(t4) {
       const on = checked(t4);
-      act(() => {
-        state.settings.timerCompact = on;
-      });
+      act(
+        () => {
+          state.settings.timerCompact = on;
+        },
+        { core: true }
+      );
       timerRefresh();
     },
     autoDone(t4) {
       const on = checked(t4);
-      act(() => {
-        state.settings.autoDone = on;
-      });
+      act(
+        () => {
+          state.settings.autoDone = on;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     weekFrom(t4) {
       const v3 = +t4.value;
-      act(() => {
-        const w2 = weekFromOf(v3);
-        if (w2) state.settings.weekFrom = w2;
-        else delete state.settings.weekFrom;
-      });
+      act(
+        () => {
+          const w2 = weekFromOf(v3);
+          if (w2) state.settings.weekFrom = w2;
+          else delete state.settings.weekFrom;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     bwEvery(t4) {
       const v3 = +t4.value;
-      act(() => {
-        const k2 = bwEveryKept(v3);
-        if (k2 !== void 0) state.settings.bwEvery = k2;
-        else delete state.settings.bwEvery;
-      });
+      act(
+        () => {
+          const k2 = bwEveryKept(v3);
+          if (k2 !== void 0) state.settings.bwEvery = k2;
+          else delete state.settings.bwEvery;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     todayStart(t4) {
       const free = t4.value === "free";
-      act(() => {
-        if (free) state.settings.todayStart = "free";
-        else delete state.settings.todayStart;
-      });
+      act(
+        () => {
+          if (free) state.settings.todayStart = "free";
+          else delete state.settings.todayStart;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     autoAdj(t4) {
       const on = checked(t4);
-      act(() => {
-        if (on) delete state.settings.autoAdj;
-        else state.settings.autoAdj = false;
-      });
+      act(
+        () => {
+          if (on) delete state.settings.autoAdj;
+          else state.settings.autoAdj = false;
+        },
+        { core: true }
+      );
     },
     askedShow(t4) {
       const on = checked(t4);
-      act(() => {
-        if (on) state.settings.askedShow = true;
-        else delete state.settings.askedShow;
-      });
+      act(
+        () => {
+          if (on) state.settings.askedShow = true;
+          else delete state.settings.askedShow;
+        },
+        { core: true }
+      );
     },
     wakeLock(t4) {
       const on = checked(t4);
-      act(() => {
-        state.settings.wakeLock = on;
-      });
+      act(
+        () => {
+          state.settings.wakeLock = on;
+        },
+        { core: true }
+      );
       if (on && state.draft) wakeOn();
       else if (!on) wakeOff();
     },
     timeBudget(t4) {
       const n3 = numIn(t4.value);
-      act(() => {
-        state.settings.timeBudget = n3 == null || n3 < LIMITS.budgetMin[0] ? null : Math.min(Math.round(n3), LIMITS.budgetMin[1]);
-      });
+      act(
+        () => {
+          state.settings.timeBudget = n3 == null || n3 < LIMITS.budgetMin[0] ? null : Math.min(Math.round(n3), LIMITS.budgetMin[1]);
+        },
+        { core: true }
+      );
     },
     barKg(t4) {
       const n3 = numIn(t4.value);
-      act(() => {
-        state.settings.barKg = n3 == null || n3 <= 0 ? null : typedBoundApp(n3, LIMITS.barKg);
-        if (state.settings.barKg != null) state.settings.barU = appU();
-        else delete state.settings.barU;
-      });
+      act(
+        () => {
+          state.settings.barKg = n3 == null || n3 <= 0 ? null : typedBoundApp(n3, LIMITS.barKg);
+          if (state.settings.barKg != null) state.settings.barU = appU();
+          else delete state.settings.barU;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     },
     bwGoalPct(t4) {
       const n3 = numIn(t4.value);
-      act(() => {
-        state.settings.bwGoalPct = n3 == null ? null : Math.min(Math.max(n3, -LIMITS.bwRatePct), LIMITS.bwRatePct);
-      });
+      act(
+        () => {
+          state.settings.bwGoalPct = n3 == null ? null : Math.min(Math.max(n3, -LIMITS.bwRatePct), LIMITS.bwRatePct);
+        },
+        { core: true }
+      );
     }
   };
   function bandInput(t4) {
@@ -25241,16 +25366,19 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       () => {
         state.settings.bands[m3][i5] = Math.min(Math.max(Math.round(n3 * 2) / 2, 0), LIMITS.weeklySets);
       },
-      { soon: true }
+      { core: true, soon: true }
     );
   }
   function bandChange(t4) {
     const m3 = MK.find((x2) => x2 === t4.dataset.band);
     if (!m3) return;
-    act(() => {
-      const b2 = state.settings.bands[m3];
-      if (b2[0] > b2[1]) b2.reverse();
-    });
+    act(
+      () => {
+        const b2 = state.settings.bands[m3];
+        if (b2[0] > b2[1]) b2.reverse();
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   }
   function gymField(t4) {
@@ -25477,13 +25605,13 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     iUp(t4) {
       const d3 = curRoutineB().days[num2(t4.dataset.day)];
       if (!d3) return;
-      act(() => move(d3.items, num2(t4.dataset.i), num2(t4.dataset.i) - 1));
+      act(() => move(d3.items, num2(t4.dataset.i), num2(t4.dataset.i) - 1), { core: true });
       rerenderKeepScroll();
     },
     iDown(t4) {
       const d3 = curRoutineB().days[num2(t4.dataset.day)];
       if (!d3) return;
-      act(() => move(d3.items, num2(t4.dataset.i), num2(t4.dataset.i) + 1));
+      act(() => move(d3.items, num2(t4.dataset.i), num2(t4.dataset.i) + 1), { core: true });
       rerenderKeepScroll();
     },
     iDel(t4) {
@@ -25494,7 +25622,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         () => {
           [gone2] = d3.items.splice(num2(t4.dataset.i), 1);
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       if (gone2) toast(`${exName(gone2.exId)} removed`, true);
@@ -25504,19 +25632,25 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const d3 = R2.days[ui.bTarget];
       const exId = t4.dataset.ex;
       if (!d3 || !exId) return;
-      act(() => {
-        d3.items.push(newItem(exId));
-        Object.assign(d3, trainOn(d3));
-      });
+      act(
+        () => {
+          d3.items.push(newItem(exId));
+          Object.assign(d3, trainOn(d3));
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(`Added to ${dayLabel(R2, ui.bTarget)}`);
     },
     rActive() {
       const id = ui.bRoutine;
       if (typeof id !== "string") return;
-      act(() => {
-        state.activeRoutineId = id;
-      });
+      act(
+        () => {
+          state.activeRoutineId = id;
+        },
+        { core: true }
+      );
       ui.todayDay = null;
       render();
       toast("Active routine changed");
@@ -25538,7 +25672,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
               for (const r4 of cc) toTrash("routine", r4);
               state.routines = state.routines.filter((r4) => !ids.has(r4.id));
             },
-            { check: () => routineClutter().length > 0, undo: true }
+            { core: true, check: () => routineClutter().length > 0, undo: true }
           );
           if (!done) return;
           if (!state.routines.find((r4) => r4.id === ui.bRoutine)) ui.bRoutine = state.activeRoutineId;
@@ -25557,9 +25691,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         d3.id = uid();
         for (const it of d3.items) it.uid = uid();
       }
-      act(() => {
-        state.routines.push(r4);
-      });
+      act(
+        () => {
+          state.routines.push(r4);
+        },
+        { core: true }
+      );
       ui.bRoutine = r4.id;
       render();
     },
@@ -25579,7 +25716,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
               const first = state.routines[0];
               if (state.activeRoutineId === R2.id && first) state.activeRoutineId = first.id;
             },
-            { check: () => !!state.routines.find((r4) => r4.id === R2.id) && state.routines.length >= 2, undo: true }
+            {
+              core: true,
+              check: () => !!state.routines.find((r4) => r4.id === R2.id) && state.routines.length >= 2,
+              undo: true
+            }
           );
           if (!done) {
             rerenderKeepScroll();
@@ -25595,9 +25736,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     dAdd() {
       const R2 = curRoutineB();
       if (R2.schedule === "weekly" || R2.days.length >= MAX_DAYS) return;
-      act(() => {
-        R2.days.push({ id: uid(), name: "Training Day", rest: false, items: [] });
-      });
+      act(
+        () => {
+          R2.days.push({ id: uid(), name: "Training Day", rest: false, items: [] });
+        },
+        { core: true }
+      );
       ui.bTarget = R2.days.length - 1;
       ui.dayFocus = void 0;
       rerenderKeepScroll();
@@ -25606,9 +25750,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     dAddRest() {
       const R2 = curRoutineB();
       if (R2.schedule === "weekly" || R2.days.length >= MAX_DAYS) return;
-      act(() => {
-        R2.days.push({ id: uid(), name: "Rest", rest: true, items: [] });
-      });
+      act(
+        () => {
+          R2.days.push({ id: uid(), name: "Rest", rest: true, items: [] });
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(`Day ${R2.days.length} added as rest`);
     },
@@ -25635,7 +25782,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const R2 = curRoutineB();
       const i5 = num2(t4.dataset.day);
       if (!(i5 >= 1)) return;
-      act(() => move(R2.days, i5, i5 - 1));
+      act(() => move(R2.days, i5, i5 - 1), { core: true });
       ui.todayDay = null;
       rerenderKeepScroll();
     },
@@ -25643,7 +25790,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const R2 = curRoutineB();
       const i5 = num2(t4.dataset.day);
       if (!(i5 < R2.days.length - 1)) return;
-      act(() => move(R2.days, i5, i5 + 1));
+      act(() => move(R2.days, i5, i5 + 1), { core: true });
       ui.todayDay = null;
       rerenderKeepScroll();
     },
@@ -25666,7 +25813,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
           rerenderKeepScroll();
           return;
         }
-        act(() => R22.days.splice(j3, 1), { undo: true });
+        act(() => R22.days.splice(j3, 1), { core: true, undo: true });
         if (ui.bTarget >= R22.days.length) ui.bTarget = R22.days.length - 1;
         ui.todayDay = null;
         rerenderKeepScroll();
@@ -25688,9 +25835,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const day = f3.r.days[f3.di];
       if (!day) return;
       let changed = false;
-      act(() => {
-        changed = linkToggle(day.items, f3.i, (x2) => x2);
-      });
+      act(
+        () => {
+          changed = linkToggle(day.items, f3.i, (x2) => x2);
+        },
+        { core: true }
+      );
       if (changed) rerenderKeepScroll();
     },
     /* An exercise any record still names (a routine, a session, the workout open or set aside, or anything in Recently
@@ -25715,7 +25865,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
                 if (!e5.custom && !state.settings.removedLib.includes(id)) state.settings.removedLib.push(id);
               }
             },
-            { check: () => state.exercises.some((x2) => x2.id === id), undo: true }
+            { core: true, check: () => state.exercises.some((x2) => x2.id === id), undo: true }
           );
           rerenderKeepScroll();
           if (done) toast("Exercise deleted", true);
@@ -25750,7 +25900,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         () => {
           delete f3.it.jump;
         },
-        { soon: true }
+        { core: true, soon: true }
       );
       return;
     }
@@ -25775,26 +25925,29 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         else if (k2 === "repMin") f3.it.repMin = clamp(Math.round(n3), 1, LIMITS.repRange);
         else if (k2 === "repMax") f3.it.repMax = clamp(Math.round(n3), 1, LIMITS.repRange);
       },
-      { soon: true }
+      { core: true, soon: true }
     );
   }
   function itemChange(t4) {
     const f3 = findItem(t4.dataset.uid);
     const k2 = t4.dataset.it;
     let range = "";
-    act(() => {
-      if (!f3) return;
-      if ((k2 === "repMin" || k2 === "repMax") && +f3.it.repMin > +f3.it.repMax) {
-        if (k2 === "repMin") f3.it.repMax = f3.it.repMin;
-        else f3.it.repMin = f3.it.repMax;
-        range = repSpan(f3.it.repMin, f3.it.repMax, "-");
-      }
-      if (k2 !== "sets") {
-        invalidate();
-        syncDraftPlan(f3);
-        if (k2 === "inc") refreshEx(f3.it.exId);
-      }
-    });
+    act(
+      () => {
+        if (!f3) return;
+        if ((k2 === "repMin" || k2 === "repMax") && +f3.it.repMin > +f3.it.repMax) {
+          if (k2 === "repMin") f3.it.repMax = f3.it.repMin;
+          else f3.it.repMin = f3.it.repMax;
+          range = repSpan(f3.it.repMin, f3.it.repMax, "-");
+        }
+        if (k2 !== "sets") {
+          invalidate();
+          syncDraftPlan(f3);
+          if (k2 === "inc") refreshEx(f3.it.exId);
+        }
+      },
+      { core: true }
+    );
     if (range) toast(`Range set to ${range}`);
     rerenderKeepScroll();
   }
@@ -25810,7 +25963,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
           () => {
             d3.name = within(t4.value, d3.name, LIMITS.name);
           },
-          { soon: true }
+          { core: true, soon: true }
         );
       return true;
     }
@@ -25823,7 +25976,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
             if (v3) d3.pmName = v3;
             else delete d3.pmName;
           },
-          { soon: true }
+          { core: true, soon: true }
         );
       return true;
     }
@@ -25834,7 +25987,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         () => {
           R2.name = within(t4.value, R2.name, LIMITS.name);
         },
-        { soon: true }
+        { core: true, soon: true }
       );
       return true;
     }
@@ -25853,9 +26006,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     if (t4.dataset.dayname != null) {
       const d3 = curRoutineB().days[num2(t4.dataset.dayname)];
       if (d3)
-        act(() => {
-          d3.name = within(t4.value, d3.name, LIMITS.name);
-        });
+        act(
+          () => {
+            d3.name = within(t4.value, d3.name, LIMITS.name);
+          },
+          { core: true }
+        );
       rerenderKeepScroll();
       return true;
     }
@@ -25871,7 +26027,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         () => {
           d3.rest = on;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(
@@ -25889,13 +26045,16 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const from = f3.r.days[f3.di];
       const dest = f3.r.days[to];
       if (!from || !dest || to === f3.di && pm === !!f3.it.pm) return true;
-      act(() => {
-        from.items.splice(f3.i, 1);
-        if (pm) f3.it.pm = true;
-        else delete f3.it.pm;
-        dest.items.push(f3.it);
-        Object.assign(dest, trainOn(dest));
-      });
+      act(
+        () => {
+          from.items.splice(f3.i, 1);
+          if (pm) f3.it.pm = true;
+          else delete f3.it.pm;
+          dest.items.push(f3.it);
+          Object.assign(dest, trainOn(dest));
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(`Moved to ${dayLabel(f3.r, to)}${pm ? `, ${pmNameOf(dest)}` : ""}`);
       return true;
@@ -25910,10 +26069,13 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     },
     routineName(t4) {
       const R2 = curRoutineB();
-      act(() => {
-        R2.name = within(t4.value, R2.name, LIMITS.name);
-        if (!R2.name.trim()) R2.name = "Routine";
-      });
+      act(
+        () => {
+          R2.name = within(t4.value, R2.name, LIMITS.name);
+          if (!R2.name.trim()) R2.name = "Routine";
+        },
+        { core: true }
+      );
       if (nameTaken(R2.name, R2.id)) toast("Another routine has the same name");
       render();
     },
@@ -25937,7 +26099,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
             }
           R2.schedule = v3;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       ui.todayDay = null;
       rerenderKeepScroll();
@@ -25980,13 +26142,16 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const R2 = curRoutineB();
       const a2 = R2.days[from], b2 = R2.days[to];
       if (!a2 || !b2 || !a2.items[oi]) return;
-      act(() => {
-        const [it] = a2.items.splice(oi, 1);
-        if (it) {
-          b2.items.splice(ni, 0, it);
-          Object.assign(b2, trainOn(b2));
-        }
-      });
+      act(
+        () => {
+          const [it] = a2.items.splice(oi, 1);
+          if (it) {
+            b2.items.splice(ni, 0, it);
+            Object.assign(b2, trainOn(b2));
+          }
+        },
+        { core: true }
+      );
     });
   }
   function dropDay(evt) {
@@ -25998,7 +26163,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     after2(() => {
       const R2 = curRoutineB();
       if (!R2.days[oi] || ni < 0 || ni >= R2.days.length) return;
-      act(() => move(R2.days, oi, ni));
+      act(() => move(R2.days, oi, ni), { core: true });
       ui.todayDay = null;
       ui.bTarget = 0;
       const d3 = R2.days[ni];
@@ -26018,10 +26183,13 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const R2 = curRoutineB();
       const d3 = R2.days[to];
       if (isNaN(to) || !exId || !d3) return;
-      act(() => {
-        d3.items.splice(ni, 0, newItem(exId));
-        Object.assign(d3, trainOn(d3));
-      });
+      act(
+        () => {
+          d3.items.splice(ni, 0, newItem(exId));
+          Object.assign(d3, trainOn(d3));
+        },
+        { core: true }
+      );
       toast(`${exName(exId)} added to ${dayLabel(R2, to)}`);
     });
   }
@@ -26030,7 +26198,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const i5 = num2(dg.dataset.di);
     const j3 = i5 + (up ? -1 : 1);
     if (R2.schedule === "weekly" || !R2.days[i5] || j3 < 0 || j3 >= R2.days.length) return;
-    act(() => move(R2.days, i5, j3));
+    act(() => move(R2.days, i5, j3), { core: true });
     ui.todayDay = null;
     ui.bTarget = 0;
     rerenderKeepScroll();
@@ -26781,10 +26949,13 @@ ${extraKpis()}</div>`;
     // The block length: a setting, so it is kept and synced; the default is kept absent.
     blockWeeks(t4) {
       const k2 = blockWeeksKept(t4.value === "auto" ? "auto" : +t4.value);
-      act(() => {
-        if (k2 !== void 0) state.settings.blockWeeks = k2;
-        else delete state.settings.blockWeeks;
-      });
+      act(
+        () => {
+          if (k2 !== void 0) state.settings.blockWeeks = k2;
+          else delete state.settings.blockWeeks;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
     }
   };
@@ -28619,7 +28790,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
           if (to === appU()) delete state.settings.bwUnit;
           else state.settings.bwUnit = to;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(`Bodyweight in ${to}`, true);
@@ -28777,9 +28948,12 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     obUnit(t4) {
       const v3 = t4.dataset["v"];
       if (v3 !== "lb" && v3 !== "kg") return;
-      act(() => {
-        state.settings.unit = v3;
-      });
+      act(
+        () => {
+          state.settings.unit = v3;
+        },
+        { core: true }
+      );
       render();
     },
     /* Build my own routine: three training days with rest days between, as the
@@ -28793,12 +28967,15 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         schedule: "cycle",
         days: [0, 1, 0, 1, 0, 1, 1].map((x2) => ({ id: uid(), name: x2 ? "Rest" : "Training Day", rest: !!x2, items: [] }))
       };
-      act(() => {
-        state.settings.onboarded = true;
-        state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-        state.routines.push(r4);
-        state.activeRoutineId = r4.id;
-      });
+      act(
+        () => {
+          state.settings.onboarded = true;
+          state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+          state.routines.push(r4);
+          state.activeRoutineId = r4.id;
+        },
+        { core: true }
+      );
       ui.bRoutine = r4.id;
       ui.bTarget = 0;
       ui.folds["program:library"] = true;
@@ -28828,9 +29005,12 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     height(t4) {
       const v3 = t4.value.trim();
       if (!v3) {
-        act(() => {
-          state.settings.heightCm = null;
-        });
+        act(
+          () => {
+            state.settings.heightCm = null;
+          },
+          { core: true }
+        );
         rerenderKeepScroll();
         return;
       }
@@ -28839,9 +29019,12 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         toast(appU() === "lb" ? "Enter height like 5'10 or 70 (inches)" : "Enter height in cm, like 178");
         return;
       }
-      act(() => {
-        state.settings.heightCm = cm;
-      });
+      act(
+        () => {
+          state.settings.heightCm = cm;
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(`Height ${heightTxt(cm)}`);
     }
@@ -29112,7 +29295,7 @@ ${onList()}</div>`;
             if (e5) state.ease = e5;
             else delete state.ease;
           },
-          { undo: true }
+          { core: true, undo: true }
         );
         render();
         toast(`${injLabel(area)} flagged`, true);
@@ -29123,7 +29306,7 @@ ${onList()}</div>`;
         () => {
           state.breaks = withSpan(state.breaks || [], { k: k2, from: m3.from, to: m3.to });
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       render();
       toast(setWords(k2, m3.from, m3.to), true);
@@ -29139,7 +29322,7 @@ ${onList()}</div>`;
           if (list.length) state.breaks = list;
           else delete state.breaks;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       if (sheet()) renderModal();
       rerenderKeepScroll();
@@ -29165,7 +29348,7 @@ ${onList()}</div>`;
           if (next2) state.ease = next2;
           else delete state.ease;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       render();
       toast(`${injLabel(x2.m)} cleared${ease ? ": easing back in" : ""}`, true);
@@ -29186,7 +29369,7 @@ ${onList()}</div>`;
         () => {
           state.breaks = withSkip(state.breaks || [], skipOf(on, R2.id, d0.id, part === 2 ? 2 : void 0, Date.now()));
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       ui.todayDay = null;
       ui.todayAt = null;
@@ -32162,13 +32345,16 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         () => {
           state.trash = keep;
         },
-        { app: true }
+        { core: true, app: true }
       );
   }
   function markExported() {
-    act(() => {
-      state.settings.lastExport = today();
-    });
+    act(
+      () => {
+        state.settings.lastExport = today();
+      },
+      { core: true }
+    );
   }
   var codeIs = (e5, c4) => !!e5 && typeof e5 === "object" && "code" in e5 && e5.code === c4;
   var nameIs = (e5, n3) => e5 instanceof Error && e5.name === n3;
@@ -32486,9 +32672,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     secShow(t4) {
       const k2 = t4.dataset.k;
       if (!k2 || !HIDEABLE_KEYS.has(k2)) return;
-      act(() => {
-        state.settings.hidden = state.settings.hidden.filter((x2) => x2 !== k2);
-      });
+      act(
+        () => {
+          state.settings.hidden = state.settings.hidden.filter((x2) => x2 !== k2);
+        },
+        { core: true }
+      );
       ui.folds[k2] = true;
       rerenderKeepScroll();
       const el = document.querySelector(`#view > [data-sk="${k2}"]`);
@@ -32516,7 +32705,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         () => {
           state.settings.rirMode = on ? "on" : "off";
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       if (ui.modal) renderModal();
       else rerenderKeepScroll();
@@ -32696,9 +32885,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   function rNewDo(nm) {
     const blank = state.routines.find((r5) => routineEmpty(r5) && r5.id !== state.activeRoutineId);
     if (blank) {
-      act(() => {
-        blank.name = nm || blank.name;
-      });
+      act(
+        () => {
+          blank.name = nm || blank.name;
+        },
+        { core: true }
+      );
       ui.bRoutine = blank.id;
       render();
       toast("Reused your empty routine");
@@ -32710,9 +32902,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       schedule: "cycle",
       days: NEW_DAYS.map((x2) => ({ id: uid(), name: x2 ? "Rest" : "Training Day", rest: !!x2, items: [] }))
     };
-    act(() => {
-      state.routines.push(r4);
-    });
+    act(
+      () => {
+        state.routines.push(r4);
+      },
+      { core: true }
+    );
     ui.bRoutine = r4.id;
     render();
   }
@@ -32736,18 +32931,21 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const same = state.routines.find((x2) => routineSig(x2) === routineSig(r4));
       if (from === "welcome") {
         let pa = [];
-        act(() => {
-          if (same) state.activeRoutineId = same.id;
-          else {
-            state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-            state.routines.push(r4);
-            state.activeRoutineId = r4.id;
-          }
-          fitTargets(state.routines.find((x2) => x2.id === state.activeRoutineId));
-          pa = profApplyList(activeRoutine());
-          for (const x2 of pa) Object.assign(x2.it, x2.ch);
-          state.settings.onboarded = true;
-        });
+        act(
+          () => {
+            if (same) state.activeRoutineId = same.id;
+            else {
+              state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+              state.routines.push(r4);
+              state.activeRoutineId = r4.id;
+            }
+            fitTargets(state.routines.find((x2) => x2.id === state.activeRoutineId));
+            pa = profApplyList(activeRoutine());
+            for (const x2 of pa) Object.assign(x2.it, x2.ch);
+            state.settings.onboarded = true;
+          },
+          { core: true }
+        );
         ui.todayDay = null;
         ui.tab = "today";
         pageTo(0);
@@ -32761,9 +32959,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         toast("You already have this routine unchanged. Opened it instead.");
         return;
       }
-      act(() => {
-        state.routines.push(r4);
-      });
+      act(
+        () => {
+          state.routines.push(r4);
+        },
+        { core: true }
+      );
       ui.bRoutine = r4.id;
       render();
       toast(`${r4.name} added. Tap **Make Active** to use it.`);
@@ -32835,7 +33036,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           fixSupersets(day.items);
           if (day.items.length) Object.assign(day, trainOn(day));
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       render();
       toast(`${u4.dayName} updated`, true);
@@ -32898,10 +33099,13 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       rerenderKeepScroll();
       return;
     }
-    act(() => {
-      d3.items.push(m3.pm && R2.schedule === "weekly" ? { ...newItem(id), pm: true } : newItem(id));
-      Object.assign(d3, trainOn(d3));
-    });
+    act(
+      () => {
+        d3.items.push(m3.pm && R2.schedule === "weekly" ? { ...newItem(id), pm: true } : newItem(id));
+        Object.assign(d3, trainOn(d3));
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`${exName(id)} added to ${dayLabel(R2, di)}${m3.pm ? ", second workout" : ""}`);
     return;
@@ -32911,12 +33115,15 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (f3) {
       const day = f3.r.days[f3.di];
       const q = swapPlan(f3.it, f3.it.exId, id, f3.r, day ? day.id : void 0);
-      act(() => {
-        Object.assign(f3.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
-        if (q.jump != null) f3.it.jump = q.jump;
-        else delete f3.it.jump;
-        f3.it.exId = id;
-      });
+      act(
+        () => {
+          Object.assign(f3.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
+          if (q.jump != null) f3.it.jump = q.jump;
+          else delete f3.it.jump;
+          f3.it.exId = id;
+        },
+        { core: true }
+      );
     }
     closeModal();
     rerenderKeepScroll();
@@ -33357,14 +33564,17 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       const saved = savedExercise(e5);
       if (saved.machineKind && (kindSet || !kindable(saved))) delete saved.machineKind;
-      act(() => {
-        if (m3.isNew) state.exercises.push(saved);
-        else {
-          const i5 = state.exercises.findIndex((x2) => x2.id === e5.id);
-          if (i5 >= 0) state.exercises[i5] = saved;
-        }
-        if (stepEntered) stepOnPlans(state.routines, saved.id, saved.inc ?? null);
-      });
+      act(
+        () => {
+          if (m3.isNew) state.exercises.push(saved);
+          else {
+            const i5 = state.exercises.findIndex((x2) => x2.id === e5.id);
+            if (i5 >= 0) state.exercises[i5] = saved;
+          }
+          if (stepEntered) stepOnPlans(state.routines, saved.id, saved.inc ?? null);
+        },
+        { core: true }
+      );
       if (!m3.isNew) refreshEx(e5.id);
       const back2 = m3.back;
       if (m3.isNew && back2 && back2.kind === "picker") {
@@ -33677,10 +33887,13 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
        session, the starter stays one tap away as the plan, and the default
        targets stay, with nothing said over the exercise picker. */
     obFree() {
-      act(() => {
-        state.settings.onboarded = true;
-        state.settings.todayStart = "free";
-      });
+      act(
+        () => {
+          state.settings.onboarded = true;
+          state.settings.todayStart = "free";
+        },
+        { core: true }
+      );
       startFree();
     },
     histRepeat(t4) {
@@ -34008,7 +34221,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           for (const b2 of d3.ex) if (b2.exId === b0.exId) refreshBlock(b2);
         }
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     const named2 = k2 === NEW_MACHINE ? name : machineName(e5.id, k2);
@@ -34041,26 +34254,29 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
        suggestion switch between grey and filled, typed loads stay as typed. */
     loadAsk(t4) {
       const fill = t4.dataset.v === "fill";
-      act(() => {
-        if (fill) state.settings.loadFill = "fill";
-        else delete state.settings.loadFill;
-        const d3 = state.draft;
-        if (d3)
-          for (const b2 of d3.ex)
-            b2.sets.forEach((x2, i5) => {
-              if (x2.done || x2.warm || x2.drop || x2.r != null || x2.rir != null) return;
-              if (fill && x2.w == null) {
-                const g2 = greyW(b2, i5, d3.date);
-                if (g2 != null) {
-                  setLoad(x2, g2, greyU(b2, i5, d3.date));
-                  if (g2 !== b2.sw) carried.add(x2);
+      act(
+        () => {
+          if (fill) state.settings.loadFill = "fill";
+          else delete state.settings.loadFill;
+          const d3 = state.draft;
+          if (d3)
+            for (const b2 of d3.ex)
+              b2.sets.forEach((x2, i5) => {
+                if (x2.done || x2.warm || x2.drop || x2.r != null || x2.rir != null) return;
+                if (fill && x2.w == null) {
+                  const g2 = greyW(b2, i5, d3.date);
+                  if (g2 != null) {
+                    setLoad(x2, g2, greyU(b2, i5, d3.date));
+                    if (g2 !== b2.sw) carried.add(x2);
+                  }
+                } else if (!fill && appMade(b2, x2)) {
+                  setLoad(x2, null, null);
+                  carried.delete(x2);
                 }
-              } else if (!fill && appMade(b2, x2)) {
-                setLoad(x2, null, null);
-                carried.delete(x2);
-              }
-            });
-      });
+              });
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(fill ? "Loads filled in" : "Loads in grey");
     },
@@ -34114,7 +34330,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           if (renamed) nameMachine(e5, key, name);
           if (reset) setMachine(e5, key, setup);
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       openModal({ kind: "machine", b: b2 });
       rerenderKeepScroll();
@@ -34155,7 +34371,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
               else blockWords(x2);
             }
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(`${e5.name} in ${to}`, true);
@@ -34191,7 +34407,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
               else blockWords(x2);
             }
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       rerenderKeepScroll();
       toast(`${e5.name} on ${to === "plates" ? "plates" : "a stack"}`, true);
@@ -34288,15 +34504,18 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         return;
       }
       closeModal();
-      act(() => {
-        if (n3 != null && n3 > 0) {
-          e5.maxLoad = kg(sh, Math.min(n3, liftU(sh) === "lb" ? MAX_LOAD2.lb : MAX_LOAD2.kg));
-          e5.maxLoadU = liftU(sh);
-        } else {
-          delete e5.maxLoad;
-          delete e5.maxLoadU;
-        }
-      });
+      act(
+        () => {
+          if (n3 != null && n3 > 0) {
+            e5.maxLoad = kg(sh, Math.min(n3, liftU(sh) === "lb" ? MAX_LOAD2.lb : MAX_LOAD2.kg));
+            e5.maxLoadU = liftU(sh);
+          } else {
+            delete e5.maxLoad;
+            delete e5.maxLoadU;
+          }
+        },
+        { core: true }
+      );
       refreshEx(e5.id);
       rerenderKeepScroll();
       const now3 = EX(e5.id);
@@ -34338,7 +34557,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           if (goal.w > 0 && gu) e5.goalU = gu;
           else delete e5.goalU;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       closeModal();
       rerenderKeepScroll();
@@ -34356,7 +34575,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           delete e5.goal;
           delete e5.goalU;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       closeModal();
       rerenderKeepScroll();
@@ -34387,12 +34606,15 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       const inc = typedBoundOf(sh, n3, LIMITS.step);
       closeModal();
-      act(() => {
-        e5.inc = inc;
-        if (inc > 0) e5.incU = liftU(sh);
-        else delete e5.incU;
-        stepOnPlans(state.routines, e5.id, inc);
-      });
+      act(
+        () => {
+          e5.inc = inc;
+          if (inc > 0) e5.incU = liftU(sh);
+          else delete e5.incU;
+          stepOnPlans(state.routines, e5.id, inc);
+        },
+        { core: true }
+      );
       refreshEx(e5.id);
       rerenderKeepScroll();
       toast(`Load step for ${e5.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
@@ -34504,7 +34726,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
               if (renamed) nameMachine(e5, key, named2);
               if (reset) setMachine(e5, key, setup);
             },
-            { undo: true }
+            { core: true, undo: true }
           );
           rerenderKeepScroll();
           toast(
@@ -35720,9 +35942,12 @@ Or skip the sets left.${repeats}`,
       toast(`Made ${todo.length} exercise${todo.length === 1 ? "" : "s"} lighter`, true);
     },
     calSnooze() {
-      act(() => {
-        state.settings.calSnooze = today();
-      });
+      act(
+        () => {
+          state.settings.calSnooze = today();
+        },
+        { core: true }
+      );
       rerenderKeepScroll();
       toast(`The RIR check will come back in ${CAL_OFFER.weeks} weeks`);
     },
@@ -37169,7 +37394,7 @@ Or skip the sets left.${repeats}`,
       () => {
         state.settings.secOrder[ui.tab] = out;
       },
-      { soon: true }
+      { core: true, soon: true }
     );
   }
   function mountSecSortable() {
@@ -37381,7 +37606,7 @@ Or skip the sets left.${repeats}`,
         () => {
           state.settings.bandsFit = fit;
         },
-        { app: true }
+        { core: true, app: true }
       );
     return !!fit;
   }
@@ -37425,7 +37650,7 @@ Or skip the sets left.${repeats}`,
             if (Object.keys(rf.fit).length) state.settings.bandsFit = rf.fit;
             else delete state.settings.bandsFit;
           },
-          { app: true }
+          { core: true, app: true }
         );
     } catch (e5) {
       log("refit", e5);
@@ -37438,7 +37663,7 @@ Or skip the sets left.${repeats}`,
             const o3 = state.settings.ownTargets || [];
             state.settings.ownTargets = MK.filter((x2) => o3.includes(x2) || add.includes(x2));
           },
-          { app: true }
+          { core: true, app: true }
         );
     } catch (e5) {
       log("ownTargets", e5);

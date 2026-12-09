@@ -357,6 +357,31 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r136 (2026-12-08, version 2.87; a change to settings, lifts or routines at any length of log; tracker row NEW-215 in part)
+
+- **A change to the log's core (NEW-215):** on 2.86 a setting changed, a lift edited or a routine's day moved still
+  copied the whole log for a failure to go back to and made every document into text to save it: 31 ms on three years
+  of training, 140 ms with the CPU slowed four times, and a third more at each year. Such a change now names what it
+  touches, the log's core document (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout,
+  which a setting often re-plans (`core`, act.ts): 107 changes, each read for what it writes (Settings but Clear Demo and
+  Erase Everything, Plan, routines, breaks and injuries, a lift's own settings and machines, Today's settings, the
+  pickers' plan items, the start's own fixes). Its failure copy is of those fields alone (`coreCopy`, `putCore`), its save
+  and Undo step cover those two documents (`docsIn` makes no other into text), 2 ms and 9 ms. A change made inside
+  one that touches more than the outer one names (a whole-log change inside a workout's, or a workout's inside the
+  core's is not) widens it to the whole log, its documents before read from the log as it stood before that inner
+  change (`logBefore`), as a change to the workout alone did; sessions named to stay on their machine widen it too,
+  their documents made as the first name is about to be written. The suites check every such change against the
+  whole log as it was just before it, as they check the workout's. As the page is hidden or left after a save that wrote
+  only the documents its changes named, the log is written whole once more (`wholeOnHide`, sync.ts), so a document a
+  change touched without naming it would be on the phone all the same.
+- **The look for the lifter's edits (NEW-215):** 0.8 s after the taps pause, the sync's edit tracker made every document
+  into text to find which changed (`trackEdits`, edits.ts): after each set at the gym, the whole log once more. Each save
+  now tells it the documents its changes named (`markEdit`), and it reads only those, every document where a save named
+  none.
+- **The suites:** tests/storage-sync.js S-36 counts what a focus muscle's tap makes into text on three years of training
+  (fails on 2.86: 1.29 million characters on a log of 1.21 million), and a set ticked with the look after it (fails on
+  2.86: 1.24 million), and holds the hidden page's whole save.
+
 ### r135 (2026-12-08, version 2.86; a tap on the workout and an Undo step at any length of log; tracker row NEW-215 in part)
 
 - **A change to the workout alone (NEW-215):** on 2.85 a set ticked made every document of the log into text to find

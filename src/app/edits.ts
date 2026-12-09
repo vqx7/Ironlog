@@ -72,8 +72,15 @@ export const editsPending = (): boolean => !!trackT || !!cloud.pendAt;
 let seenText: Record<string, string> = {};
 /** Whether the log has been taken as seen on this page yet (resyncLocalH): a document the look finds no hash for is then new since. */
 let seenOnce = false;
-/** Notes that the log changed now, and looks for the lifter's edits once the taps pause. */
-export function markEdit(): void {
+/* A save names the documents its changes touched where they named them (act's core and workout), and the look reads
+   only those: a document none of them touched reads as it did at the last look, as the suites check of every change so
+   named. undefined: no save since the last look; null: one touched any document. */
+let lookScope: Set<string> | null | undefined;
+/** Notes that the log changed now (in documents `only`, where the save names them), and looks for the lifter's edits once the taps pause. */
+export function markEdit(only?: ReadonlySet<string> | null): void {
+  if (lookScope === undefined) lookScope = only ? new Set(only) : null;
+  else if (lookScope && only) for (const id of only) lookScope.add(id);
+  else lookScope = null;
   if (!cloud.pendAt) cloud.pendAt = Date.now();
   clearTimer(trackT);
   trackT = setTimeout(trackEdits, TRACK_MS);
@@ -82,6 +89,8 @@ export function markEdit(): void {
 export function trackEdits(): void {
   clearTimer(trackT);
   trackT = null;
+  const scope = lookScope;
+  lookScope = undefined;
   try {
     const ch = chunksOf(state);
     const now = cloud.pendAt || Date.now();
@@ -90,7 +99,7 @@ export function trackEdits(): void {
     let at: number | null = null;
     const stamp = (): number => (at ??= laterThanSeen(now));
     let moved = false;
-    for (const id of new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
+    for (const id of scope || new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
       // Same-device change detection: key order is stable here, so the fast hash is enough.
       const doc = ch[id] || emptyChunk(id);
       const text = storedJson(doc);

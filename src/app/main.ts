@@ -406,7 +406,7 @@ function recordOldFloors(): boolean {
       () => {
         state.settings.bandsFit = fit;
       },
-      { app: true }
+      { core: true, app: true }
     );
   return !!fit;
 }
@@ -467,7 +467,7 @@ function oldLogFixes(): void {
           if (Object.keys(rf.fit).length) state.settings.bandsFit = rf.fit;
           else delete state.settings.bandsFit;
         },
-        { app: true }
+        { core: true, app: true }
       );
   } catch (e) {
     log('refit', e);
@@ -483,7 +483,7 @@ function oldLogFixes(): void {
           // In the muscles' order, as Set a target keeps them.
           state.settings.ownTargets = MK.filter(x => o.includes(x) || add.includes(x));
         },
-        { app: true }
+        { core: true, app: true }
       );
   } catch (e) {
     log('ownTargets', e);

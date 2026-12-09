@@ -148,14 +148,15 @@ function docsOf(st: State): Record<string, string> {
 /** The documents of a log as stored, by id: every one, or those among `only` (docsIn). */
 export const docsNow = (st: State, only?: ReadonlySet<string> | null): Record<string, string> =>
   only ? docsIn(st, only) : docsOf(st);
-/** Documents `only` of a log as stored, by id: the workout's made directly, with nothing else serialized; any other set through docsOf. */
+/** Documents `only` of a log as stored, by id: the workout's made directly, the others split from the log as the account's
+    are (chunksOf, which makes no text) and only those made into text. */
 function docsIn(st: State, only: ReadonlySet<string>): Record<string, string> {
   if (only.size === 1 && only.has('draft')) return { draft: storedJson(draftDoc(st)) };
-  const all = docsOf(st);
+  const ch = chunksOf(st);
   const out: Record<string, string> = {};
   for (const id of only) {
-    const t = all[id];
-    if (t != null) out[id] = t;
+    const c = ch[id];
+    if (c) out[id] = storedJson(c);
   }
   return out;
 }

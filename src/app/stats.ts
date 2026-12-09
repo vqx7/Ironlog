@@ -1429,10 +1429,13 @@ export const DASH_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   // The block length: a setting, so it is kept and synced; the default is kept absent.
   blockWeeks(t) {
     const k = blockWeeksKept(t.value === 'auto' ? 'auto' : +t.value);
-    act(() => {
-      if (k !== undefined) state.settings.blockWeeks = k;
-      else delete state.settings.blockWeeks;
-    });
+    act(
+      () => {
+        if (k !== undefined) state.settings.blockWeeks = k;
+        else delete state.settings.blockWeeks;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   }
 };

@@ -162,7 +162,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           if (e) state.ease = e;
           else delete state.ease;
         },
-        { undo: true }
+        { core: true, undo: true }
       );
       render();
       toast(`${injLabel(area)} flagged`, true);
@@ -173,7 +173,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.breaks = withSpan(state.breaks || [], { k, from: m.from, to: m.to });
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     render();
     toast(setWords(k, m.from, m.to), true);
@@ -191,7 +191,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (list.length) state.breaks = list;
         else delete state.breaks;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     if (sheet()) renderModal();
     rerenderKeepScroll();
@@ -218,7 +218,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (next) state.ease = next;
         else delete state.ease;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     render();
     toast(`${injLabel(x.m)} cleared${ease ? ': easing back in' : ''}`, true);
@@ -240,7 +240,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.breaks = withSkip(state.breaks || [], skipOf(on, R.id, d0.id, part === 2 ? 2 : undefined, Date.now()));
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     ui.todayDay = null;
     ui.todayAt = null;

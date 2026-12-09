@@ -185,18 +185,21 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
      never read, so writing now could overwrite them. A write that fails later
      (storage full) is tried again on every save, and saving resumes as soon
      as one succeeds, rather than stopping for the rest of the visit. */
+  // The documents this save's changes named as all they touched, read by the edit tracker's look too (markEdit).
+  const named = device.boot ? saveScope : null;
   if (device.boot) {
     const only = saveScope;
     saveScope = undefined;
     try {
       writeLocal(only, made);
       device.ok = true;
+      namedSince = !!only;
     } catch (e) {
       device.ok = false;
       log('storage', e);
     }
   }
-  markEdit();
+  markEdit(named);
   // With another tab open, this save's records are noted now, so the notes it reads when it merges this save say when
   // each was edited (mergeIn).
   if (tabsHeard) trackEdits();
@@ -2384,6 +2387,7 @@ function tabsJoin(
 function onVisibility(): void {
   if (document.visibilityState === 'hidden') {
     if (saveT) saveNow();
+    wholeOnHide();
     if (cloud.on) {
       clearTimer(cloud.t);
       cq(cloudFlush);
@@ -2398,7 +2402,24 @@ function onVisibility(): void {
 }
 function onPageHide(): void {
   if (saveT) saveNow();
+  wholeOnHide();
   if (editsPending()) trackEdits();
+}
+/** Whether the last save wrote only the documents its changes named (saveWaiting), not every one that changed. */
+let namedSince = false;
+/* A change names the documents it touches for its save to make only those into text, and the suites check that it
+   touched no other. As the page is hidden or left, the log is written whole once more after such a save, so a document
+   a change touched without naming it would be on the phone all the same: what it costs is one whole save, at a moment
+   the lifter is not waiting on. */
+/** Writes every document that changed, where the last save wrote only those its changes named (above). */
+function wholeOnHide(): void {
+  if (!namedSince || !device.boot || storedElsewhere() != null) return;
+  try {
+    writeLocal();
+    namedSince = false;
+  } catch (e) {
+    log('storage', e);
+  }
 }
 
 /** What the sync part ran as the page loaded, in its order: the sync notes

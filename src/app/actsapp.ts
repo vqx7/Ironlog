@@ -39,14 +39,17 @@ export function trashTidy(): void {
       () => {
         state.trash = keep;
       },
-      { app: true }
+      { core: true, app: true }
     );
 }
 /** Notes that a backup was made today (the Backup due reminder counts from it). */
 function markExported(): void {
-  act(() => {
-    state.settings.lastExport = today();
-  });
+  act(
+    () => {
+      state.settings.lastExport = today();
+    },
+    { core: true }
+  );
 }
 
 /** A code an error carries, else ''. */
@@ -417,9 +420,12 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   secShow(t) {
     const k = t.dataset.k;
     if (!k || !HIDEABLE_KEYS.has(k)) return;
-    act(() => {
-      state.settings.hidden = state.settings.hidden.filter(x => x !== k);
-    });
+    act(
+      () => {
+        state.settings.hidden = state.settings.hidden.filter(x => x !== k);
+      },
+      { core: true }
+    );
     ui.folds[k] = true;
     rerenderKeepScroll();
     const el = document.querySelector(`#view > [data-sk="${k}"]`);
@@ -447,7 +453,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.settings.rirMode = on ? 'on' : 'off';
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     if (ui.modal) renderModal();
     else rerenderKeepScroll();
