@@ -4,7 +4,7 @@
 
 import { storedJson } from './merge';
 import { fx, state } from './store';
-import { KEY, device, keepStorage, log } from './storage';
+import { KEY, device, keepStorage, log, logLost } from './storage';
 import { kept, logBusy, logElsewhere, logFromDb, storedBase, writeLog } from './logstore';
 import type { OtherSave } from './logstore';
 import { parseJson } from './records';
@@ -69,7 +69,9 @@ export function storedElsewhere(): Elsewhere | null {
       reading = true;
       void logFromDb().then(got => {
         reading = false;
-        if (got && behind) behind(got);
+        // The other tab's documents cannot be read: this tab's save would go over them, so it saves nothing more.
+        if (!got) logLost(new Error('the log could not be read from the database'));
+        else if (behind) behind(got);
       });
     }
     return 'reading';

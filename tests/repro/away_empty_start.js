@@ -40,14 +40,18 @@ const ACT = process.argv[4] || 'workout';
   await page.close();
   // The faulty start.
   page = (await H.tab(P, FILE)).page;
-  await page.waitForFunction(() => !!window.__ironlog, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => !!window.__ironlog || !!document.getElementById('lost'), null, { timeout: 20000 }).catch(() => {});
   await wait(900);
-  const seen = await page.evaluate(() => { const L = window.__ironlog; const S = L.state; const t = document.getElementById('toast'); return { sessions: S.sessions.length, active: (S.routines.find(r => r.id === S.activeRoutineId) || {}).name, unit: S.settings.unit, firstRun: L.obActive(), said: t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : '', screen: document.getElementById('view').innerText.replace(/\s+/g, ' ').trim().slice(0, 150) }; });
-  const said = await menuOf(page);
+  // A build that stops where its log cannot be reached shows one line over the page and starts no app (page.ts lostShow).
+  const lostText = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  const started = await page.evaluate(() => !!window.__ironlog);
+  const seen = !started ? { started } : await page.evaluate(() => { const L = window.__ironlog; const S = L.state; const t = document.getElementById('toast'); return { sessions: S.sessions.length, active: (S.routines.find(r => r.id === S.activeRoutineId) || {}).name, unit: S.settings.unit, firstRun: L.obActive(), said: t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : '', screen: document.getElementById('view').innerText.replace(/\s+/g, ' ').trim().slice(0, 150) }; });
+  const said = started ? await menuOf(page) : lostText;
   note('the faulty start shows:', JSON.stringify({ ...seen, menu: said }));
   // From 2.85's recheck: a visit whose log did not open shows an older copy, keeps nothing and syncs nothing, and says so.
   if (FAULT === 'fail') ok(/did not open/.test(said), 'the faulty visit says the log did not open, for as long as it lasts', said);
-  if (ACT === 'workout') {
+  if (!started) note('the faulty visit starts no app: nothing can be tapped there');
+  else if (ACT === 'workout') {
     await page.click('#tabs [data-tab="today"]'); await wait(200);
     await page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(400);
     await closeSheets(page);
@@ -64,7 +68,7 @@ const ACT = process.argv[4] || 'workout';
     note('the lifter changes one setting (the timer sound)');
   }
   await wait(800);
-  note('saved under the old key in that visit:', JSON.stringify(await page.evaluate(() => { const t = localStorage.getItem(window.__ironlog.KEY); return t == null ? null : t.length + ' characters'; })));
+  if (started) note('saved under the old key in that visit:', JSON.stringify(await page.evaluate(() => { const t = localStorage.getItem(window.__ironlog.KEY); return t == null ? null : t.length + ' characters'; })));
   await page.evaluate(() => localStorage.removeItem('rc50.logdb'));
   await page.close();
   // Closed and reopened.

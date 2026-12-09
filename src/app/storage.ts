@@ -142,8 +142,20 @@ interface Device {
   lastSaved: string | null;
   /** Whether the log is kept in the database (logstore.ts), with no size limit but the phone's; else in localStorage as one text. */
   db: boolean;
-  /** Whether the log is in the database and the database refused to open or be read this visit (logstore.ts notOpened): the log's older copy in localStorage is shown, and nothing is written or synced. */
+  /** Whether the log is in the database and this tab cannot reach it: the database would not open at the start (logstore.ts notOpened), or could not be read since (logLost). The tab then runs no further (page.ts lostShow). */
   away: boolean;
+}
+/* A tab that cannot reach its log writes nothing and takes no taps: what it would show is an older copy, or a log
+   that lacks what another tab saved, and anything kept from it would go over the log in the database, here and in the
+   account. Its page says so in one line over everything, and the next start reads the log. */
+/** What a tab that cannot reach its log says (above), on its page and its menu. */
+export const LOST_LINE = 'Your log did not open: close and reopen the app';
+/** Marks this tab as one that cannot reach its log, after the start (above): nothing more is saved or synced, and its page says so. */
+export function logLost(e: unknown): void {
+  log('storage', e);
+  device.away = true;
+  device.ok = device.boot = false;
+  fx.setSaveState();
 }
 /** Where the save on this device stands (the type above). */
 export const device: Device = {
@@ -1008,10 +1020,8 @@ export function saveStateNow(): { cls: string; txt: string } {
      "Synced" or "Offline, saved on this device" said nothing of a log that was
      not being saved here. */
   if (device.away) {
-    // The log's database would not open: what shows is an older copy, nothing is saved, and the next start reads the
-    // log (logstore.ts notOpened). Said once as the start ends (page.ts setSaveState), and here while the visit lasts.
     cls = 'bad';
-    txt = 'Your log did not open: close and reopen the app';
+    txt = LOST_LINE;
   } else if (!device.ok) {
     cls = 'bad';
     txt = 'Not saving: export a backup';
@@ -1058,8 +1068,6 @@ export function storageStart(fromDb: { log: Rec | null } | null): void {
   // The reason a promise was rejected with: the same cast.
   window.addEventListener('unhandledrejection', e => log('promise', e.reason as unknown));
   setState(fromDb ? opened(fromDb.log) : load());
-  // A visit whose log is in a database that would not open writes nothing (logstore.ts notOpened).
-  if (device.away) device.ok = device.boot = false;
   // The logs kept aside for other accounts, listed once read (Your data).
   asideStart().catch((e: unknown) => {
     log('aside', e);

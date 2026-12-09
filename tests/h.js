@@ -54,7 +54,7 @@ function startsOn(page) {
     const f = page[k].bind(page);
     page[k] = async (...a) => {
       const r = await f(...a);
-      await page.waitForFunction(() => !!window.__ironlog || !document.getElementById('view'), null, { timeout: STARTED_MS }).catch(() => {});
+      await page.waitForFunction(() => !!window.__ironlog || !document.getElementById('view') || !!document.getElementById('lost'), null, { timeout: STARTED_MS }).catch(() => {});
       return r;
     };
   }

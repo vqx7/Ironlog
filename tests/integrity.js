@@ -44,6 +44,13 @@ const CASES = [
   ['away_workout', [/ALL PASS/], 'sets ticked with no signal, then a visit whose log did not open: the sets are in the workout at the next start (RC50-1)', null, ['-', 'documents', 'week1', 'none']],
   ['away_finished', [/ALL PASS/], 'a workout finished with no signal, then a visit whose log did not open: the session is kept, the rows deciding (RC50-1)', null, ['-', 'rows', 'later']],
   ['away_phantom_device', [/ALL PASS/], 'a visit whose log did not open adds no device to the account (RC50-4)', null, ['-', 'away']],
+  // The last recheck (RC51), its scripts, each failing on 9f6e948 (the stack it checked).
+  ['away_park', [/ALL PASS/], 'updated mid-workout, a visit whose log did not open: nothing can be set aside there, and the workout finished later keeps its sets (RC51-1)', null, ['-', 'finish2']],
+  ['slow_text', [/ALL PASS/], "a slow open that then works: the waiting line goes once the page is drawn (RC51-2)", null, ['-', '6000']],
+  ['tab_dbgone', [/ALL PASS/], "two tabs, one whose database connection is lost: it says its log did not open, and the phone keeps what was saved (RC51-3)"],
+  ['tab_dbgone_acct', [/ALL PASS/], 'the same signed in: the log and the account agree, no older copy sent over a newer one (RC51-3)'],
+  ['away_undo', [/ALL PASS/], "a visit whose log did not open takes no Undo: the next start still offers the step made before it (RC51-5)"],
+  ['away_words', [/ALL PASS/], 'a visit whose log did not open says so, with no screen saying it is saved and no backup of an older copy (RC51-6)', null, ['-', 'acct']],
 ];
 
 function run(name, args = []) {

@@ -918,13 +918,14 @@ const EDGE = {
     return [...said(r), ...(order(r.phones[0]) === order(r.phones[1]) ? [] : [`the tabs hold Recently deleted as ${order(r.phones[0])} and ${order(r.phones[1])}`])];
   },
   /* The log moved into the phone's database, a session logged and saved to the account since; at the next start the
-     database will not open (iOS losing its connection to it, a full disk). That visit shows the log's older copy in
-     localStorage and says the log did not open: it writes nothing on the phone and never turns the sync on, so nothing
-     it holds stands for the log in the database, here or in the account. A session added and one deleted there are not
-     kept (the visit said so); the start after, the database open again, holds every session the database held and the
-     account every one it held, with no account, the documents deciding and the rows (NEW-301: the notes of the log in
-     the database read beside the older copy took the session out of the account, and with the rows deciding out of
-     the phone's log for good; RC50: a visit that saved took its older copy's records over the log's). */
+     database will not open (iOS losing its connection to it, a full disk). That visit starts no further than one line
+     saying the log did not open, so it writes nothing on the phone or to the account, and nothing can be done there;
+     where a build lets the lifter act on that visit (a session added, one deleted), the phone holds it. The start
+     after, the database open again, holds every session the database held and the account every one it held, with no
+     account, the documents deciding and the rows (NEW-301: the notes of the log in the database read beside the older
+     copy took the session out of the account, and with the rows deciding out of the phone's log for good; RC50: a
+     visit that saved took its older copy's records over the log's; RC51: a visit that showed the older copy kept a
+     workout set aside and Undo's steps from it). */
   async 'a start with the log\'s database refused writes nothing and loses nothing'(dir, R) {
     const out = [];
     for (const mode of ['no account', 'documents', 'rows']) {
@@ -946,7 +947,7 @@ const EDGE = {
       await sync(B);
       B.edit(S => { S.sessions.push(mkSession('s10', '2026-12-02')); });
       await sync(B);
-      B.E.act(() => { const S = B.state(); const x = S.sessions.find(y => y.id === 's1'); if (x) { B.E.toTrash('session', x); S.sessions = S.sessions.filter(y => y.id !== 's1'); } }, { undo: true });
+      if (!B.lost) B.E.act(() => { const S = B.state(); const x = S.sessions.find(y => y.id === 's1'); if (x) { B.E.toTrash('session', x); S.sessions = S.sessions.filter(y => y.id !== 's1'); } }, { undo: true });
       await sync(B);
       const now = [...A.ls.entries()].filter(([k]) => !/\.log$/.test(k)).sort().map(([k, v]) => k + '=' + v).join('\n');
       if (now !== held) out.push(`${mode}: the visit with the database refused wrote on the phone`);

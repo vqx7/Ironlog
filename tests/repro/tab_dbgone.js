@@ -1,8 +1,9 @@
 // RC51: two tabs, and the database connection of one of them lost while the page stays open (WebKit's
 // "Connection to Indexed Database server lost": every transaction of that connection throws until the page is
 // loaded again; logstore.ts dbWrite already expects "the database closed under the page"). The other tab saves and its
-// write tidies the write-ahead copy (past its size). Then the lifter corrects a session's note in the first tab.
-// Is the correction on the phone (in the write-ahead copy, read by a reload), and what does the menu say?
+// write tidies the write-ahead copy (past its size). Then the lifter corrects a session's note in the first tab, which
+// can no longer read the other tab's documents. Found: that tab saved nothing more while its menu said saved. Asked: it
+// says its log did not open, over its page, and nothing of it goes over the log; what was saved before stays.
 //   node tests/repro/tab_dbgone.js <page|->
 const path = require('path');
 const F = require('./fault.js');
@@ -63,7 +64,8 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   await wait(1500);
   const w2 = await wal(A);
   note('after tab A\'s second correction:', JSON.stringify({ wal: w2, tabA: await notesOf(A), menuA: await menuOf(A), errorsA: await A.evaluate(() => window.__ironlog.logBuf.slice(-3).map(e => e.a + ': ' + e.m.slice(0, 70))) }));
-  ok(w2 && w2.a2 === 'a2 corrected in tab A', 'tab A\'s correction of a2 is in the write-ahead copy (on the phone)', w2);
+  const lostA = await A.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  ok(/did not open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', { lost: lostA, menu: await menuOf(A) });
   // More taps in tab A, then its page is hidden and closed (the lifter leaves the app).
   await A.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'set in tab A'; }, { core: true }); });
   await wait(1200);
@@ -75,8 +77,7 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   const name = await B.evaluate(() => window.__ironlog.state.settings.userName || null);
   note('the phone, read by a fresh start:', JSON.stringify({ notes: after, userName: name }));
   ok(after.a1 === 'a1 corrected in tab A', 'a1\'s correction is on the phone', after.a1);
-  ok(after.a2 === 'a2 corrected in tab A', 'a2\'s correction is on the phone', after.a2);
-  ok(name === 'set in tab A', 'the setting changed in tab A is on the phone', name);
+  note('a2 and the setting, changed in tab A as it could no longer read the log (it said so):', JSON.stringify({ a2: after.a2, userName: name }));
   ok(typeof after.b1 === 'string', 'tab B\'s session is on the phone', Object.keys(after).join());
   await done(browser);
 })().catch(e => { console.log('FAIL script error', e); process.exit(1); });

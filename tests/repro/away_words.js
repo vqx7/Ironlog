@@ -26,26 +26,34 @@ const WHO = process.argv[3] || 'local';
   await page.evaluate(() => localStorage.setItem('rc50.logdb', 'fail'));
   await page.close();
   page = (await H.tab(P, FILE, setup)).page;
-  await page.waitForFunction(() => !!window.__ironlog, null, { timeout: 20000 }).catch(() => {});
-  await wait(1200); await closeSheets(page);
-  await page.click('#tabs [data-tab="settings"]').catch(() => {}); await wait(600);
-  // Every section of Settings opened, as a lifter opening Your Data would.
-  await page.evaluate(() => { for (const d of document.querySelectorAll('#view details.sec')) d.open = true; });
-  await wait(300);
-  const text = await page.evaluate(() => document.getElementById('view').innerText.replace(/\s+/g, ' '));
-  const lines = ['blocks storage', 'unless you sign in', 'did not open', 'Saved', 'saved', 'Sign In', 'Signed in', 'account'].map(w => [w, (text.match(new RegExp('[^.]{0,80}' + w + '[^.]{0,80}', 'g')) || []).slice(0, 3)]).filter(x => x[1].length);
-  note('the visit whose log did not open (' + WHO + '): menu', JSON.stringify(await menuOf(page)), '; sync', JSON.stringify(await page.evaluate(() => window.__ironlog.cloudState())));
-  for (const [w, l] of lines) note('Settings, "' + w + '":', JSON.stringify(l));
-  const menu = await menuOf(page);
-  const head = text.slice(0, 60);
-  ok(!(/did not open/.test(menu) && /Saved on this device/.test(head)), 'Settings does not say the log is saved on this device on a visit that saves nothing', { menu, settingsTop: head });
-  ok(!/blocks storage: nothing is kept after a reload unless you sign in/.test(text), 'Settings does not say the browser blocks storage and to sign in, on a visit that keeps nothing signed in or not', (text.match(/[^.]*blocks storage[^.]*\./) || [''])[0]);
-  // The backup this visit gives (Show Backup Text): what it holds, against the log on the phone (three sessions).
-  await page.evaluate(() => window.__ironlog.ACT.showBackup());
-  await wait(400);
-  const bk = await page.evaluate(() => { const t = document.getElementById('mText'); try { const j = JSON.parse(t.value); return { sessions: j.state.sessions.length, exported: j.exported }; } catch (e) { return 'unreadable: ' + (t ? t.value.slice(0, 40) : 'no text'); } });
-  const said = await page.evaluate(() => (document.getElementById('modal') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 160));
-  note('Show Backup Text on that visit:', JSON.stringify({ backup: bk, sheet: said }));
+  await page.waitForFunction(() => !!window.__ironlog || !!document.getElementById('lost'), null, { timeout: 20000 }).catch(() => {});
+  await wait(1200);
+  // A build that stops where its log cannot be reached says so in one line over the page and shows no screen that could say otherwise.
+  if (!(await page.evaluate(() => !!window.__ironlog))) {
+    const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    note('the visit whose log did not open (' + WHO + ') shows only:', JSON.stringify(lost));
+    ok(/did not open/.test(lost), 'the visit says its log did not open, over its page: no screen says it is saved, and no backup of an older copy is offered', lost);
+  } else {
+    await closeSheets(page);
+    await page.click('#tabs [data-tab="settings"]').catch(() => {}); await wait(600);
+    // Every section of Settings opened, as a lifter opening Your Data would.
+    await page.evaluate(() => { for (const d of document.querySelectorAll('#view details.sec')) d.open = true; });
+    await wait(300);
+    const text = await page.evaluate(() => document.getElementById('view').innerText.replace(/\s+/g, ' '));
+    const lines = ['blocks storage', 'unless you sign in', 'did not open', 'Saved', 'saved', 'Sign In', 'Signed in', 'account'].map(w => [w, (text.match(new RegExp('[^.]{0,80}' + w + '[^.]{0,80}', 'g')) || []).slice(0, 3)]).filter(x => x[1].length);
+    note('the visit whose log did not open (' + WHO + '): menu', JSON.stringify(await menuOf(page)), '; sync', JSON.stringify(await page.evaluate(() => window.__ironlog.cloudState())));
+    for (const [w, l] of lines) note('Settings, "' + w + '":', JSON.stringify(l));
+    const menu = await menuOf(page);
+    const head = text.slice(0, 60);
+    ok(!(/did not open/.test(menu) && /Saved on this device/.test(head)), 'Settings does not say the log is saved on this device on a visit that saves nothing', { menu, settingsTop: head });
+    ok(!/blocks storage: nothing is kept after a reload unless you sign in/.test(text), 'Settings does not say the browser blocks storage and to sign in, on a visit that keeps nothing signed in or not', (text.match(/[^.]*blocks storage[^.]*\./) || [''])[0]);
+    // The backup this visit gives (Show Backup Text): what it holds, against the log on the phone (three sessions).
+    await page.evaluate(() => window.__ironlog.ACT.showBackup());
+    await wait(400);
+    const bk = await page.evaluate(() => { const t = document.getElementById('mText'); try { const j = JSON.parse(t.value); return { sessions: j.state.sessions.length, exported: j.exported }; } catch (e) { return 'unreadable: ' + (t ? t.value.slice(0, 40) : 'no text'); } });
+    const said = await page.evaluate(() => (document.getElementById('modal') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 160));
+    note('Show Backup Text on that visit:', JSON.stringify({ backup: bk, sheet: said }));
+  }
   await page.evaluate(() => localStorage.removeItem('rc50.logdb'));
   await done(browser);
 })().catch(e => { console.log('FAIL script error', e); process.exit(1); });
