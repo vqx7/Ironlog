@@ -332,7 +332,9 @@ const LB = 0.45359237;
     const fm = await ev(() => {
       const L = window.__ironlog; L.state.draft = null; const s = L.state;
       const mk = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Freestyle', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w: 60, r: 10, rir: 1, done: true })) }] });
-      // Three weeks of 2 sessions each, and this week 3 sessions on 2 days (a two-a-day).
+      // Three weeks of 2 sessions each, and this week 3 sessions on 2 days (a two-a-day): a history of Freestyle alone, so
+      // no plan kept with a week from the routine before (turning Freestyle on keeps the routine with the weeks before it).
+      delete s.weekPlans;
       s.sessions = [mk('a', '2026-09-15'), mk('b', '2026-09-17'), mk('c', '2026-09-22'), mk('d', '2026-09-24'), mk('e', '2026-09-29'), mk('f', '2026-10-01'), mk('g', '2026-10-06'), mk('h', '2026-10-08'), mk('i', '2026-10-08')];
       L.invalidate(); L.ui.tab = 'today'; L.ui.hidden; s.settings.hidden = []; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const wk = document.querySelector('[data-mkey="week"] .sec-s').textContent; const st = L.weekStreak(); const sub = document.querySelector('.hero .muted.small').textContent;
