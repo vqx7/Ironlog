@@ -575,6 +575,38 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   screen reader, still pressed its buttons and could set a workout aside (RC52-2); everything under it is `inert` now.
   tests/rows.js "a tab behind as it comes back decides and sends nothing on its older log" with its broken copy, and
   tests/repro's lost_pass, lost_workout, lost_inflight, lost_pass_read and lost_keys, each failing on 260d313.
+- **The recheck of RC52's fixes (RC53, 2026-12-09), and what its report led to:** two tabs, the write-ahead copy past
+  its size. A tab whose database write ended tidied the copy as stored, another tab's newer write in it, and wrote it
+  back as its own read (`walWrite` sets `walSeen`), so that write read as taken in there: the tab never joined it, its
+  next save of the same half-month went over it, and the other tab took that save whole. A session logged in one tab
+  was lost from both, the phone and the account, deleted for good there when already sent (RC53-1, since 2.85's first
+  build; the live app, 2.81, keeps it). `tidyWal` now tidies only the copy the tab last read or wrote. The same
+  marking was in a large write's end (`bulkDone`), and a large write, published only at its end, shared its number with
+  a write another tab made meanwhile, one of the two then lost (NEW-305; the live app says Not saving): a large write
+  is now published in the copy as its transaction begins, the copy keeping only the entries the database lacks, and
+  with no room even for that the save fails, as a full phone's always has. Reading the report's "not checked" list:
+  what a send took in from the account was written over the log as stored, so a save another tab made during the send,
+  not yet heard, was replaced (NEW-306, the documents deciding; the live app too): `writeTakenIn` joins that save first,
+  writes nothing while its documents are being read, and the notes wait for that read (`logOnPhone`); two histories
+  pinned for NEW-249 (tabsmid 200141, midst-tabsmid 206001: the daily check's difference, two tabs with the documents
+  deciding) then failed no rule, with or without a database, and are held to every rule now. The recheck's
+  walk (seed 30, which it set aside as faster than a person) showed one more: a tab coming back behind the other
+  tab's saves took in that tab's notes from their storage event while it was still reading the log they describe, so
+  when the log was joined after, the other tab's record times read as its own and a record both tabs changed was
+  decided as with no times, the other tab's copy kept over a later correction made there (NEW-307, the rows deciding;
+  with NEW-306's join alone, the documents too): `onStorage` takes another tab's notes in only once its log is, as
+  `notesCatchUp` always waited. The same walks then showed an edit made in such a tab while its read was under way
+  taking the moment of the join as its own (the save that waited for the read returned before `markEdit`), so it beat
+  a correction made after it in the other tab (NEW-308, both ways of keeping the account; the live app, which never
+  reads another tab's documents from a database, merges at once): `saveNow` notes the edit's moment before it waits. The simulated phones never
+  reach a tab behind with its read answered (RC53-2): settle never turns the event loop during a read and the histories
+  have no hide or show. The recheck's walk is in tests/repro (tabs_walk: two tabs, one hidden and shown, on a copy of
+  the source whose write-ahead copy is 4096 characters), in tests/integrity.js for seeds 1 to 60 and 130 to 169; 400
+  seeds pass, against 9 of 60 failing on 8ccd38a. The preview's Copy My Log In read the live database alone, and with the live
+  app's last writes in its write-ahead copy only (the app closed before the database took them) found no log
+  (NEW-304, found by WebKit on GitHub): it reads the live log as the live app's start does. tests/repro's
+  tidy_consumes (fails on 82f107b and 8ccd38a), bulk_consumes, flush_unheard, notes_before_log and tabs_walk (fail on
+  8ccd38a; flush_unheard on r130 too), in tests/integrity.js; tests/preview.js's write-ahead case fails on 620b5e6.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

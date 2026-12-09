@@ -162,10 +162,31 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await p3.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions.forEach(s => { delete s.demo; }); L.saveNow(); });
   const n3 = await p3.evaluate(() => window.__ironlog.state.sessions.length);
   await p3.goto(PV); await p3.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await wait(300);
-  await p3.click('#obPage [data-act="previewCopy"]'); await wait(800);
+  // The copy reads the live log from the phone's database: waited for until it is said done, not for a fixed time (WebKit on GitHub once took longer than 800 ms).
+  await p3.click('#obPage [data-act="previewCopy"]');
+  await p3.waitForFunction(() => !/Looking for your/.test(document.getElementById('toast').textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await wait(300);
   const c3 = await p3.evaluate(() => ({ n: window.__ironlog.state.sessions.length, ob: !!document.getElementById('obPage'), toast: document.getElementById('toast').textContent }));
   ok(c3.n === n3 && !c3.ob && /Ironlog is unchanged/.test(c3.toast), 'signed out, it copies the live log kept on this phone, and the first-run pages end', { c3, n3 });
   await ctx3.close();
+
+  /* The same with the live app's last writes still in its write-ahead copy alone (the app closed before its database took
+     them): the preview reads the live log as the live app's own start does, the database with that copy on top. */
+  const ctxW = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const pW = await ctxW.newPage();
+  await pW.goto(LIVE); await pW.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
+  await pW.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions.forEach(s => { delete s.demo; }); L.saveNow(); });
+  await wait(800);
+  const nW = await pW.evaluate(() => window.__ironlog.state.sessions.length);
+  // The live database's documents taken out, its write-ahead copy kept: what a write cut short by the app closing leaves.
+  const left = await pW.evaluate(() => new Promise(res => { const r = indexedDB.open('ironlog-log'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').clear(); tx.oncomplete = () => { r.result.close(); res(localStorage.getItem('ironlog.v1.wal') != null); }; }; r.onerror = () => res(false); }));
+  await pW.goto(PV); await pW.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await wait(300);
+  await pW.click('#obPage [data-act="previewCopy"]');
+  await pW.waitForFunction(() => !/Looking for your/.test(document.getElementById('toast').textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await wait(300);
+  const cW = await pW.evaluate(() => ({ n: window.__ironlog.state.sessions.length, ob: !!document.getElementById('obPage'), toast: document.getElementById('toast').textContent }));
+  ok(left && cW.n === nW && !cW.ob, 'with the live app\'s last writes in its write-ahead copy alone, the preview copies them too', { left, cW, nW });
+  await ctxW.close();
 
   // Signed out keeping a copy, Copy my log in replaces the preview's log; signing back in then deletes nothing from the
   // preview's table (r55, the second review: the restored log was merged against the sync notes kept with the old copy,

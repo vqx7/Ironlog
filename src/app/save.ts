@@ -41,18 +41,19 @@ export function savedNow(): void {
     }
 }
 
-/* The sync's notes, the documents' and the rows', describe the log on this phone, so each is written only while the log
-   is saved there: not while a write of it fails, nor while a large write is still on its way to the database
-   (logstore.ts bulkWrite). */
-/** Whether the log as it is now is on the phone, so the notes that describe it may be written. */
-export const logOnPhone = (): boolean => device.ok && !logBusy();
-/** Another tab's save heard as this tab must take it in: the save itself, or 'reading' while its documents are read from the database (the joining waits for them, onBehind). */
+/** Another tab's save heard as this tab must take it in: the save itself, or 'reading' while its documents are read from the database (the joining waits for them, onOtherSave). */
 type Elsewhere = OtherSave | 'reading';
 let reading = false;
-let behind: ((o: OtherSave) => void) | null = null;
-/** What takes in another tab's save once its documents are read from the database (sync.ts, at start). */
-export function onBehind(f: (o: OtherSave) => void): void {
-  behind = f;
+/* The sync's notes, the documents' and the rows', describe the log on this phone, so each is written only while the log
+   is saved there: not while a write of it fails, nor while a large write is still on its way to the database
+   (logstore.ts bulkWrite), nor while another tab's documents are being read, when no save of this tab's is written
+   (storedElsewhere's 'reading'). */
+/** Whether the log as it is now is on the phone, so the notes that describe it may be written. */
+export const logOnPhone = (): boolean => device.ok && !logBusy() && !reading;
+let join: ((o: OtherSave) => void) | null = null;
+/** What takes in another tab's save and saves the log joined (sync.ts mergeIn, set at start): once its documents are read from the database, and before the log taken in from the account is written (writeTakenIn). */
+export function onOtherSave(f: (o: OtherSave) => void): void {
+  join = f;
 }
 /* Whether another tab wrote the log since this one last saved or heard it:
    the save there is not yet heard here (a storage event comes a task later),
@@ -71,7 +72,7 @@ export function storedElsewhere(): Elsewhere | null {
         reading = false;
         // The other tab's documents cannot be read: this tab's save would go over them, so it saves nothing more.
         if (!got) logLost(new Error('the log could not be read from the database'));
-        else if (behind) behind(got);
+        else if (join) join(got);
       });
     }
     return 'reading';
@@ -122,9 +123,17 @@ export function savedBase(): unknown {
    marks the save failed, which keeps the notes as they were (saveMeta) and
    says Not saving; a save that later succeeds (saveNow) clears it. A save
    that could not be read at start is never written over (device.boot). */
-/** Writes the log just taken in from the account to this device, and says whether it is saved. */
+/* What was taken in is written over the log as stored. A save another tab made that this tab has not yet heard (its
+   storage event comes a task later, and a tab iOS froze hears it once thawed, after a request that answered meanwhile)
+   would be replaced by it: a session logged there was lost from both tabs and the account. That save is joined in
+   first, as every save of this tab's own joins it (sync.ts saveNow); while its documents are being read from the
+   database, nothing is written, and the join once they are saves. */
+/** Writes the log just taken in from the account to this device, another tab's save not yet heard joined in first (above), and says whether it is saved. */
 export function writeTakenIn(): boolean {
   if (!device.boot) return false;
+  const o = storedElsewhere();
+  if (o === 'reading') return false;
+  if (o && join) join(o);
   try {
     writeLocal();
     device.ok = true;
