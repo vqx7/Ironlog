@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-cYU5SyEm6xofj23qs3SkhQB1+MIo+xN3fUPH1Zljci4=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-HSQvQTUO9JYAwnvzwJF9KVwEFTrHVeMQ1sFPVtuqi9k=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.12.07-r132">
@@ -2357,8 +2357,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     restWeeks: 104,
     /** Breaks kept (spans and skips), newest: two years of a skip or a span every other day. */
     breaks: 400,
-    /** Injuries cleared with Ease Back In kept, newest. */
+    /** Areas cleared with Ease Back In kept, newest. */
     ease: 20,
+    /** Weeks whose plan was changed during them kept, newest: twenty years of a change a week. */
+    weekPlans: 1040,
+    /** The workouts a week plans, at most: two on every day. */
+    weekPlan: 14,
     /** A muscle's weekly sets, in a target or a first-run floor. */
     weeklySets: 100,
     /** Height, in centimetres, lowest and highest. */
@@ -2503,7 +2507,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         measurements: [],
         deloadWeek: st.deloadWeek || null,
         injuries: st.injuries || [],
-        trash: st.trash || []
+        trash: st.trash || [],
+        // Lists of records a newer build added, each only when it holds one, so a core of a log with none is as before.
+        ...Object.fromEntries(CORE_LATER.flatMap((k2) => (st[k2] || []).length ? [[k2, st[k2]]] : []))
       },
       draft: { draft: st.draft || null }
     };
@@ -2554,12 +2560,17 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     s3.cardio = (s3.cardio || []).filter((x2) => !x2.demo);
   }
   var hasDemo = (s3) => [s3.sessions, s3.bodyweights, s3.measurements, s3.cardio || []].some((a2) => a2.some((x2) => x2.demo));
-  var CORE_ARR = ["routines", "exercises", "injuries", "trash"];
+  var CORE_LATER = ["breaks", "ease", "weekPlans"];
+  var CORE_ARR = ["routines", "exercises", "injuries", "trash", ...CORE_LATER];
   var CORE_FIELDS = ["version", "activeRoutineId", "deloadWeek"];
   var PHOTO_DOC = "photo";
   var isChunkId = (id) => id === "core" || id === "draft" || /^s-\d{4}-\d{2}-[12]$/.test(id) || /^b-\d{4}$/.test(id);
 
   // src/app/breaks.ts
+  var spanOf = (k2, from, to) => ({ id: from, k: k2, from, to });
+  function skipOf(on, r4, day, part, t4) {
+    return { id: fixId(`${on}:${r4}:${day}:${part || 1}`), k: "skip", on, r: r4, day, ...part === 2 ? { part } : {}, t: t4 };
+  }
   function spansOfList(list) {
     const out = [];
     for (const b2 of list) if (b2.k !== "skip") out.push(b2);
@@ -2570,16 +2581,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const b2 of list) if (b2.k === "skip") out.push(b2);
     return out;
   }
-  function spansOf(breaks, restWeeks, deloadWeek) {
-    const own3 = spansOfList(breaks || []).map((b2) => ({ k: b2.k, from: b2.from, to: b2.to }));
-    const old = (restWeeks || []).map((w2) => ({
-      k: "rest",
-      from: w2,
-      to: addDays(w2, WEEK_DAYS - 1),
-      was: "rw"
-    }));
-    if (deloadWeek) old.push({ k: "deload", from: deloadWeek, to: addDays(deloadWeek, WEEK_DAYS - 1), was: "dw" });
-    return [...own3.sort(byStart), ...old];
+  function spansOf(breaks) {
+    return spansOfList(breaks || []).sort(byStart);
   }
   var byStart = (a2, b2) => a2.from < b2.from ? -1 : a2.from > b2.from ? 1 : a2.k < b2.k ? -1 : a2.k > b2.k ? 1 : 0;
   function spanOn(spans2, d3) {
@@ -2593,17 +2596,16 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         out.push(b2);
         continue;
       }
-      if (b2.from < from) out.push({ k: b2.k, from: b2.from, to: addDays(from, -1) });
-      if (b2.to > to) out.push({ k: b2.k, from: addDays(to, 1), to: b2.to });
+      if (b2.from < from) out.push(spanOf(b2.k, b2.from, addDays(from, -1)));
+      if (b2.to > to) out.push(spanOf(b2.k, addDays(to, 1), b2.to));
     }
     return sortedBreaks(out);
   }
   function withSpan(list, s3) {
-    return sortedBreaks([...withoutDays(list, s3.from, s3.to), { k: s3.k, from: s3.from, to: s3.to }]);
+    return sortedBreaks([...withoutDays(list, s3.from, s3.to), spanOf(s3.k, s3.from, s3.to)]);
   }
   function withSkip(list, s3) {
-    const same = (b2) => b2.k === "skip" && b2.on === s3.on && b2.r === s3.r && b2.day === s3.day && (b2.part || 1) === (s3.part || 1);
-    return sortedBreaks([...list.filter((b2) => !same(b2)), s3]);
+    return sortedBreaks([...list.filter((b2) => b2.id !== s3.id), s3]);
   }
   function withGaps(list, s3) {
     const own3 = spansOfList(list);
@@ -2613,7 +2615,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const free = d3 <= s3.to && !own3.some((x2) => x2.from <= d3 && x2.to >= d3);
       if (free && from === null) from = d3;
       if (!free && from !== null) {
-        out.push({ k: s3.k, from, to: addDays(d3, -1) });
+        out.push(spanOf(s3.k, from, addDays(d3, -1)));
         from = null;
       }
     }
@@ -2621,16 +2623,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   function withEnded(list, s3, how, today2) {
     const goFrom = how === "remove" || s3.from > today2 ? s3.from : today2;
-    if (!s3.was) return goFrom > s3.to ? [...list] : withoutDays(list, goFrom, s3.to);
-    const keepTo = goFrom > s3.to ? s3.to : addDays(goFrom, -1);
-    return keepTo < s3.from ? [...list] : withGaps(list, { k: s3.k, from: s3.from, to: keepTo });
+    return goFrom > s3.to ? [...list] : withoutDays(list, goFrom, s3.to);
   }
   function sortedBreaks(list) {
     const at2 = (b2) => b2.k === "skip" ? b2.on : b2.from;
     return [...list].sort((a2, b2) => {
       const x2 = at2(a2), y2 = at2(b2);
       if (x2 !== y2) return x2 < y2 ? -1 : 1;
-      return a2.k < b2.k ? -1 : a2.k > b2.k ? 1 : 0;
+      if (a2.k !== b2.k) return a2.k < b2.k ? -1 : 1;
+      return a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0;
     });
   }
   function skipsIn(list, r4, from, to) {
@@ -2794,7 +2795,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return { s: s3, today: today2, c: freshCaches() };
   }
   function spansIn(M3) {
-    return spansOf(M3.s.settings.breaks, M3.s.settings.restWeeks, M3.s.deloadWeek);
+    return spansOf(M3.s.breaks);
   }
   function breakOnIn(M3, d3) {
     return spanOn(spansIn(M3), d3);
@@ -2839,10 +2840,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return null;
   }
   function easingIn(M3, ex, d3) {
-    for (const e5 of M3.s.settings.ease || []) {
-      if (e5.on > d3 || !loadsArea(ex, /* @__PURE__ */ new Set([e5.m]))) continue;
+    for (const e5 of M3.s.ease || []) {
+      if (e5.on > d3 || !loadsArea(ex, /* @__PURE__ */ new Set([e5.id]))) continue;
       if (!M3.s.sessions.some((x2) => x2.date >= e5.on && x2.date <= d3 && x2.ex.some((b2) => b2.exId === ex.id && !b2.inj)))
-        return e5.m;
+        return e5.id;
     }
     return null;
   }
@@ -2946,7 +2947,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   var exNameIn = (M3, id) => exStoredIn(M3, id).name;
   function activeRoutineIn(M3) {
-    return M3.s.routines.find((r4) => r4.id === M3.s.activeRoutineId) || M3.s.routines[0];
+    return activeOf(M3.s.routines, M3.s.activeRoutineId);
+  }
+  function activeOf(routines, id) {
+    return routines.find((r4) => r4.id === id) || routines[0];
   }
   function invalidateIn(M3) {
     Object.assign(M3.c, freshCaches());
@@ -3863,6 +3867,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const n3 = trainDaysOf(R2);
     if (R2.schedule === "weekly") return R2.days.reduce((a2, d3) => a2 + dayParts(d3).length, 0);
     return n3 ? Math.max(1, Math.floor(n3 * weekFactor(R2) + EPS)) : 0;
+  }
+  function planOf(s3) {
+    if (s3.settings.todayStart === "free") return { r: "", n: 1 };
+    const R2 = activeOf(s3.routines, s3.activeRoutineId);
+    return { r: R2.id, n: Math.max(1, plannedPerWeek(R2)) };
   }
   function pwOf(routines, id) {
     const R2 = routines.find((r4) => r4.id === id);
@@ -4897,12 +4906,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     );
     const bwEvery2 = bwEveryKept(st.bwEvery);
     const blockWeeks = blockWeeksKept(st.blockWeeks);
-    const restWeeks = (() => {
-      const rw = arr(st.restWeeks);
-      return rw ? [...new Set(strings(rw, isDate))].sort().slice(-LIMITS.restWeeks) : [];
-    })();
-    const breaks = cleanBreaks(arr(st.breaks) || []);
-    const ease = cleanEase(arr(st.ease) || []);
     const rirScale2 = pick(st.rirScale, ["half", "rpe"]);
     const userName = typeof st.userName === "string" ? st.userName.replace(/\s+/g, " ").trim().slice(0, LIMITS.name) : "";
     const secOrder = (() => {
@@ -4971,11 +4974,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       ...blockWeeks !== void 0 ? { blockWeeks } : {},
       // Today opens on a blank session; absent is the plan's day.
       ...st.todayStart === "free" ? { todayStart: "free" } : {},
-      // Rest weeks, week-start dates; the last two years kept.
-      ...restWeeks.length ? { restWeeks } : {},
-      // Rest and deload days and workouts skipped (breaks.ts), and injuries cleared with Ease Back In; absent when none.
-      ...breaks.length ? { breaks } : {},
-      ...ease.length ? { ease } : {},
       // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
       ...rirScale2 ? { rirScale: rirScale2 } : {},
       // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
@@ -5018,8 +5016,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       bands
     };
     for (const k2 of OPTIONAL_SETTINGS) if (!(k2 in vals)) delete st[k2];
+    for (const k2 of READ_ELSEWHERE) delete st[k2];
     return Object.assign(st, vals);
   }
+  var READ_ELSEWHERE = ["restWeeks"];
   var OPTIONAL_SETTINGS = [
     "accent",
     "style",
@@ -5030,9 +5030,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     "bwEvery",
     "blockWeeks",
     "todayStart",
-    "restWeeks",
-    "breaks",
-    "ease",
     "rirScale",
     "loadFill",
     "userName",
@@ -5577,30 +5574,44 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const x2 = rec(x0);
       if (!x2) continue;
       if ((x2.k === "rest" || x2.k === "deload") && isDate(x2.from) && isDate(x2.to) && String(x2.from) <= String(x2.to))
-        out.push({ k: x2.k, from: String(x2.from), to: String(x2.to) });
+        out.push(spanOf(x2.k, String(x2.from), String(x2.to)));
       else if (x2.k === "skip" && isDate(x2.on) && typeof x2.r === "string" && typeof x2.day === "string" && x2.day && typeof x2.t === "number" && Number.isInteger(x2.t) && x2.t > 0)
-        out.push({
-          k: "skip",
-          on: String(x2.on),
-          r: fixId(x2.r),
-          day: x2.day,
-          ...x2.part === 2 ? { part: 2 } : {},
-          t: x2.t
-        });
+        out.push(skipOf(String(x2.on), fixId(x2.r), x2.day, x2.part === 2 ? 2 : void 0, x2.t));
     }
-    return sortedBreaks(out).slice(-LIMITS.breaks);
+    const once = firstOfEach(sortedBreaks(out));
+    let kept = once.filter((b2) => b2.k === "skip");
+    for (const b2 of once) if (b2.k !== "skip") kept = withSpan(kept, b2);
+    return kept.slice(-LIMITS.breaks);
+  }
+  function firstOfEach(list) {
+    const seen = /* @__PURE__ */ new Set();
+    return list.filter((x2) => !seen.has(x2.id) && !!seen.add(x2.id));
   }
   function cleanEase(listed) {
     const out = [];
     for (const x0 of listed) {
       const x2 = rec(x0);
-      if (x2 && isMuscleOrJoint(x2.m) && isDate(x2.on)) out.push({ m: String(x2.m), on: String(x2.on) });
+      if (x2 && isMuscleOrJoint(x2.id) && isDate(x2.on)) out.push({ id: String(x2.id), on: String(x2.on) });
     }
-    return out.sort((a2, b2) => a2.on < b2.on ? -1 : a2.on > b2.on ? 1 : a2.m < b2.m ? -1 : a2.m > b2.m ? 1 : 0).slice(-LIMITS.ease);
+    out.sort((a2, b2) => a2.on < b2.on ? -1 : a2.on > b2.on ? 1 : a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
+    return firstOfEach(out).slice(-LIMITS.ease);
+  }
+  function cleanWeekPlans(listed) {
+    const out = [];
+    for (const x0 of listed) {
+      const x2 = rec(x0);
+      const n3 = x2 ? x2.n : null;
+      const r4 = x2 && typeof x2.r === "string" ? x2.r ? fixId(x2.r) : "" : null;
+      if (!x2 || r4 === null || !isDate(x2.id) || weekStart(String(x2.id)) !== x2.id) continue;
+      if (typeof n3 === "number" && Number.isInteger(n3) && n3 >= 1 && n3 <= LIMITS.weekPlan && (r4 || n3 === 1))
+        out.push({ id: String(x2.id), r: r4, n: n3 });
+    }
+    out.sort((a2, b2) => a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
+    return firstOfEach(out).slice(-LIMITS.weekPlans);
   }
   var INJURY_KNOWN = /* @__PURE__ */ new Set(["ask"]);
   function cleanInjuries(listed) {
-    return listed.filter((x0) => {
+    const all = listed.filter((x0) => {
       const x2 = rec(x0);
       return !!x2 && isMuscleOrJoint(x2.m);
     }).map((x0, xi) => {
@@ -5618,10 +5629,32 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         INJURY_KNOWN
       );
     });
+    const first = (a2, b2) => a2.date < b2.date || a2.date === b2.date && a2.id < b2.id;
+    const byArea = /* @__PURE__ */ new Map();
+    for (const j3 of all) {
+      const was = byArea.get(j3.m);
+      if (!was) {
+        byArea.set(j3.m, j3);
+        continue;
+      }
+      const keep = first(j3, was) ? j3 : was, then = keep === j3 ? was : j3;
+      const joined2 = { ...keep, note: keep.note || then.note };
+      const ask2 = then.ask !== void 0 ? then.ask : keep.ask;
+      if (ask2 !== void 0) joined2.ask = ask2;
+      byArea.set(j3.m, joined2);
+    }
+    const out = [];
+    for (const j3 of all) {
+      const k2 = byArea.get(j3.m);
+      if (k2 && !out.includes(k2)) out.push(k2);
+    }
+    return out;
   }
+  var OPTIONAL_LISTS = ["breaks", "ease", "weekPlans"];
   function unknownFields(s3, f3) {
     const rest = { ...s3 };
     for (const k2 of Object.keys(f3)) delete rest[k2];
+    for (const k2 of OPTIONAL_LISTS) delete rest[k2];
     delete rest.priors;
     const extra = {};
     extraInto(rest, extra);
@@ -5660,8 +5693,16 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     drop3(mBefore - measurements.length);
     const d3 = rec(raw.draft);
     const draft = d3 && Array.isArray(d3.ex) && typeof d3.date === "string" && isDate(d3.date) ? cleanDraft(d3, d3.date) : null;
-    const dw = raw.deloadWeek;
     const injuries = cleanInjuries(arr(raw.injuries) || []);
+    const settingsIn = rec(s3.settings);
+    const restWeeks = settingsIn ? [...new Set(strings(arr(settingsIn.restWeeks) || [], isDate))].sort().slice(-LIMITS.restWeeks) : [];
+    const dw = raw.deloadWeek;
+    let breaks = cleanBreaks(list("breaks"));
+    for (const w2 of restWeeks) breaks = withGaps(breaks, spanOf("rest", w2, addDays(w2, WEEK_DAYS - 1)));
+    if (typeof dw === "string" && isDate(dw)) breaks = withGaps(breaks, spanOf("deload", dw, addDays(dw, WEEK_DAYS - 1)));
+    breaks = breaks.slice(-LIMITS.breaks);
+    const ease = cleanEase(list("ease"));
+    const weekPlans = cleanWeekPlans(list("weekPlans"));
     const ar = raw.activeRoutineId;
     const want = typeof ar === "string" ? fixId(ar) : null;
     const activeRoutineId = want != null && routines.some((r4) => r4.id === want) ? want : routines[0].id;
@@ -5676,10 +5717,16 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       bodyweights,
       measurements,
       draft,
-      deloadWeek: typeof dw === "string" && isDate(dw) ? dw : null,
+      // Read into the breaks above; the field stays for the documents older builds read.
+      deloadWeek: null,
       injuries,
       cardio,
       trash,
+      // Rest and deload days and workouts skipped (breaks.ts), areas cleared with Ease Back In, and the plans weeks ended
+      // with where it changed during them: each a list of records, absent when empty, so a log with none is as before.
+      ...breaks.length ? { breaks } : {},
+      ...ease.length ? { ease } : {},
+      ...weekPlans.length ? { weekPlans } : {},
       ...extra
     };
   }
@@ -10172,7 +10219,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const T2 = asOf || M3.today();
     const mine = [
       ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
-      ...skipsIn(M3.s.settings.breaks, R2.id, "", T2).map((k2) => ({
+      ...skipsIn(M3.s.breaks, R2.id, "", T2).map((k2) => ({
         s: { date: k2.on, t: k2.t, id: k2.day },
         i: R2.days.findIndex((d3) => d3.id === k2.day),
         skip: true
@@ -10918,18 +10965,35 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const id = I2.weekRid[ws];
     return id && M3.s.routines.find((r4) => r4.id === id) || activeRoutineIn(M3);
   }
-  function weekNeedIn(M3, ws) {
-    if (freeModeIn(M3)) return isRestWeekIn(M3, ws) ? 0 : 1;
+  function weekPlanKnownIn(M3, ws) {
+    const kept = (M3.s.weekPlans || []).find((p3) => p3.id === ws);
+    if (kept) return kept;
     const R2 = weekRoutineIn(M3, ws);
-    const rec2 = IDXIn(M3).weekPw;
-    const base = Math.max(1, rec2 && rec2[ws] || plannedPerWeek(R2));
-    return Math.max(0, base - weekOffIn(M3, R2, ws, base));
+    const I2 = IDXIn(M3);
+    const pw = I2.weekRid && I2.weekRid[ws] && I2.weekPw ? I2.weekPw[ws] : void 0;
+    if (pw) return { r: R2.id, n: pw };
+    return null;
+  }
+  function weekPlanIn(M3, ws) {
+    if (ws >= weekStart(M3.today())) return planOf(M3.s);
+    const P2 = weekPlanKnownIn(M3, ws);
+    if (P2) return P2;
+    const I2 = IDXIn(M3);
+    if (!(I2.weekRid && I2.weekRid[ws])) return planOf(M3.s);
+    const R2 = weekRoutineIn(M3, ws);
+    return { r: R2.id, n: Math.max(1, plannedPerWeek(R2)) };
+  }
+  var planRoutineIn = (M3, P2, ws) => M3.s.routines.find((x2) => x2.id === P2.r) || weekRoutineIn(M3, ws);
+  function weekNeedIn(M3, ws) {
+    const P2 = weekPlanIn(M3, ws);
+    if (!P2.r) return isRestWeekIn(M3, ws) ? 0 : 1;
+    return Math.max(0, P2.n - weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n));
   }
   function weekPlanSetsIn(M3, R2, ws, full, planDays) {
     if (R2.schedule === "weekly") {
       const end = addDays(ws, SUNDAY);
       const skipped = new Set(
-        skipsIn(M3.s.settings.breaks, R2.id, ws, end).map((k2) => `${R2.days.findIndex((d3) => d3.id === k2.day)}:${k2.part || 1}`)
+        skipsIn(M3.s.breaks, R2.id, ws, end).map((k2) => `${R2.days.findIndex((d3) => d3.id === k2.day)}:${k2.part || 1}`)
       );
       let n3 = 0;
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
@@ -10950,16 +11014,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const all = planSetsPerWeekIn(M3, R2, false) * (1 - share) + planSetsPerWeekIn(M3, R2, true) * share;
     return Math.round(full > 0 ? all * planDays / full : all);
   }
-  function weekNowNeedIn(M3) {
-    const cur2 = weekStart(M3.today());
-    if (freeModeIn(M3)) return isRestWeekIn(M3, cur2) ? 0 : 1;
-    const R2 = activeRoutineIn(M3);
-    const full = Math.max(1, plannedPerWeek(R2));
-    return Math.max(0, full - weekOffIn(M3, R2, cur2, full));
-  }
   function weekOffIn(M3, R2, ws, base) {
     const end = addDays(ws, SUNDAY);
-    const skips = skipsIn(M3.s.settings.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on));
+    const skips = skipsIn(M3.s.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on));
     if (R2.schedule === "weekly") {
       let n3 = 0;
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
@@ -10972,27 +11029,23 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   function breakWeekIn(M3, ws) {
     if (!restDaysOfWeekIn(M3, ws) && !skipsInWeekIn(M3, ws)) return false;
-    if (freeModeIn(M3)) return true;
-    const R2 = weekRoutineIn(M3, ws);
-    const full = Math.max(1, plannedPerWeek(R2));
-    return weekOffIn(M3, R2, ws, full) > 0;
+    const P2 = weekPlanIn(M3, ws);
+    return !P2.r || weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n) > 0;
   }
   function skipsInWeekIn(M3, ws) {
     const end = addDays(ws, SUNDAY);
-    return (M3.s.settings.breaks || []).filter((b2) => b2.k === "skip" && b2.on >= ws && b2.on <= end).length;
+    return (M3.s.breaks || []).filter((b2) => b2.k === "skip" && b2.on >= ws && b2.on <= end).length;
   }
   function weekRecordedIn(M3, ws) {
-    weekRoutineIn(M3, ws);
-    const rec2 = IDXIn(M3).weekPw;
-    return rec2 && rec2[ws] ? rec2[ws] : null;
+    const P2 = weekPlanKnownIn(M3, ws);
+    return P2 && P2.r ? P2.n : null;
   }
   var STREAK_WEEKS = 104;
   function weekStreakIn(M3) {
-    const R2 = activeRoutineIn(M3);
-    const need = freeModeIn(M3) ? 1 : Math.max(1, plannedPerWeek(R2));
+    const need = planOf(M3.s).n;
     const cur2 = weekStart(M3.today());
     const thisWeek = weekSessionsIn(M3, cur2);
-    const needNow = weekNowNeedIn(M3);
+    const needNow = weekNeedIn(M3, cur2);
     const done = needNow > 0 && thisWeek >= needNow;
     if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
     const first = weekStart(sortedSessionsIn(M3)[0].date);
@@ -12139,7 +12192,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var ROWS_KEY = KEY + ".rows";
   var LAYOUT_KEY = ROWS_KEY + ".layout";
   var NOW_KEY = ROWS_KEY + ".now";
-  var LEVEL = 2;
+  var LEVEL = 3;
+  var RAISE_TRIES = 3;
   var SUM_LEN = 12;
   var PAGE = 500, WRITE_ROWS = 200, WRITE_BYTES = 4e5;
   var FIND_MAX = 20;
@@ -12156,7 +12210,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     measurements: "measurement",
     routines: "routine",
     exercises: "exercise",
-    injuries: "injury"
+    injuries: "injury",
+    breaks: "break",
+    ease: "ease",
+    weekPlans: "weekplan"
   };
   var MIRRORED = /* @__PURE__ */ new Set([...Object.values(KIND), "setting", "core", "photo"]);
   var ORDER_ROW = "core/order";
@@ -12655,13 +12712,36 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         off = NO_TABLE;
         return false;
       }
-      heed(layoutOf(p3["layout"]));
+      const L2 = layoutOf(p3["layout"]);
+      heed(L2);
+      if (L2 && !blocked && L2.level < LEVEL) await raiseLevel(R2, ansNum(p3["top"]));
     } catch (e5) {
       log("rows-gate", e5);
     } finally {
       asking--;
     }
     return blocked;
+  }
+  async function raiseLevel(R2, top) {
+    for (let i5 = 0; i5 < RAISE_TRIES; i5++) {
+      const L2 = layoutNow();
+      if (!L2) return;
+      const body = JSON.stringify({ ...L2, level: LEVEL });
+      try {
+        const A2 = rec(
+          await soon(R2.push([{ kind: "meta", id: "layout", body, t: Date.now(), dev: cloud.devId || "", a: 0 }], top))
+        );
+        if (A2) heed(layoutOf(A2["layout"]));
+        return;
+      } catch (e5) {
+        if (!/rows_moved/.test(String(rec(e5)?.["message"] || e5))) throw e5;
+        const p3 = rec(await soon(R2.pull(PAST_ALL, 1)));
+        const L22 = p3 ? layoutOf(p3["layout"]) : null;
+        heed(L22);
+        if (!p3 || !L22 || blocked || L22.level >= LEVEL) return;
+        top = ansNum(p3["top"]);
+      }
+    }
   }
   async function docsDecideNow() {
     const R2 = cloud.db && cloud.db.rows;
@@ -12844,7 +12924,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
 
   // src/app/rowsmirror.ts
   var WAIT_MS = 6e4;
-  var FIRST_LEVEL = 1;
   var tried = /* @__PURE__ */ new Map();
   var WRITER_MS = 30 * 864e5;
   function rowlessWriter(N2, writers2) {
@@ -12950,7 +13029,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       }
       if (!still()) return;
       if (!N2.made) {
-        const layout = JSON.stringify({ made: uid(), decides: "docs", level: FIRST_LEVEL, gen: 1, at: 0 });
+        const layout = JSON.stringify({ made: uid(), decides: "docs", level: LEVEL, gen: 1, at: 0 });
         const row = { kind: "meta", id: "layout", body: layout, t: Date.now(), dev: cloud.devId || "", a: 0 };
         if (!await send(R2, N2, [row])) {
           turnOff(NO_TABLE);
@@ -13643,7 +13722,17 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function madeHere(S4) {
     const mine = { ...S4 };
     stripDemo(mine);
-    return !!(realCount(mine) || mine.bodyweights.length || mine.measurements.length || S4.draft || mine.cardio.length || mine.routines.some((r4) => !plainTemplate(r4) && !routineEmpty(r4)) || mine.exercises.some((e5) => e5.custom));
+    return !!(realCount(mine) || mine.bodyweights.length || mine.measurements.length || S4.draft || mine.cardio.length || mine.routines.some((r4) => !plainTemplate(r4) && !routineEmpty(r4)) || mine.exercises.some((e5) => e5.custom) || S4.injuries.length || S4.breaks?.length || S4.ease?.length);
+  }
+  var JOINED_APART = /* @__PURE__ */ new Set(["routines", "exercises", "trash"]);
+  function joinSettings(base, other) {
+    const out = { ...base.settings };
+    for (const k2 of OPTIONAL_SETTINGS) if (!(k2 in out) && other.settings[k2] !== void 0) out[k2] = other.settings[k2];
+    return out;
+  }
+  function coreLists(first, second) {
+    const a2 = first, b2 = second;
+    return Object.fromEntries(CORE_ARR.filter((k2) => !JOINED_APART.has(k2)).map((k2) => [k2, unionById(arr(a2[k2]), arr(b2[k2]))]));
   }
   function firstJoin(mine, rState) {
     const base = realCount(mine) > realCount(rState) ? mine : rState, other = base === mine ? rState : mine;
@@ -13670,6 +13759,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     ), acctCardio = acct2(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine.cardio, "cardio", (y2) => y2);
     const joined2 = normalize({
       ...base,
+      // Injuries, breaks and the like: the account's copy kept where both hold one, as a session's is.
+      ...coreLists(rState, mine),
+      settings: joinSettings(base, other),
       exercises: joinExercises(base.exercises, other.exercises),
       routines: unionById(base.routines, other.routines),
       sessions: unionById(acctSessions, own3.sessions),
@@ -13688,6 +13780,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const own3 = firstUnnamed(kept ? [...here.sessions, kept] : here.sessions, base.sessions);
     const joined2 = normalize({
       ...base,
+      ...coreLists(base, here),
+      settings: joinSettings(base, here),
       exercises: joinExercises(base.exercises, here.exercises),
       routines: unionById(base.routines, here.routines),
       sessions: unionById(base.sessions, own3.sessions),
@@ -15362,7 +15456,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
 
   // src/app/rowsswitch.ts
-  var BACK_LEVEL = 1;
   var BACK_TRIES = 3;
   async function switchNow() {
     try {
@@ -15457,7 +15550,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         ...L2,
         made,
         decides: "docs",
-        level: BACK_LEVEL,
+        level: LEVEL,
         gen: ansNum(L2["gen"]) + 1,
         at: top,
         hold: true
@@ -15999,6 +16092,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const out2 = { ...l4 };
       const ba2 = base && base.a || null, bf = base && base.f || {}, bs = base && base.s || {};
       for (const k2 of CORE_ARR) out2[k2] = merge3List(ba2 ? ba2[k2] || {} : null, l4[k2], r4[k2], remoteWins, stat, k2);
+      for (const k2 of CORE_LATER) if (!arr(out2[k2])?.length) delete out2[k2];
       for (const k2 of CORE_FIELDS) {
         const v3 = merge3Val(base ? bf[k2] : "?", l4[k2], r4[k2], remoteWins, stat, recordKey("", k2));
         if (v3 === void 0) delete out2[k2];
@@ -16060,7 +16154,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           activeRoutineId: c4.activeRoutineId,
           deloadWeek: c4.deloadWeek,
           injuries: c4.injuries,
-          trash: c4.trash
+          trash: c4.trash,
+          // The lists a newer build added, as the document holds them: absent, none.
+          ...Object.fromEntries(CORE_LATER.map((k2) => [k2, c4[k2]]))
         })
       );
     } else if (id.startsWith("b-")) {
@@ -17423,6 +17519,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     fx.undoToastHide();
     const readings = opts.inProgress || opts.whole ? null : machineReadings(state);
+    const planWas = opts.inProgress ? null : planOf(state);
     let named2 = false;
     const top0 = undoStack[undoStack.length - 1];
     if (opts.undo) snapshot(typeof opts.undo === "function" ? opts.undo : null);
@@ -17450,6 +17547,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         seenAsIs();
         seen = true;
       }
+      if (planWas) keepWeekPlan(planWas);
       clockAfter(outerBegun);
       followsAfter(outerBegun);
     } catch (e5) {
@@ -17476,6 +17574,24 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     else saveNow();
     if (opts.app) seenAsIs();
     return true;
+  }
+  function keepWeekPlan(was) {
+    const now3 = planOf(state);
+    if (now3.r === was.r && now3.n === was.n || !state.sessions.length) return;
+    const cur2 = weekStart(today());
+    const kept = new Map((state.weekPlans || []).map((p3) => [p3.id, p3]));
+    const routine = /* @__PURE__ */ new Set();
+    let first = cur2;
+    for (const s3 of state.sessions) {
+      const w2 = weekStart(s3.date);
+      if (w2 < first) first = w2;
+      if (s3.routineId && !s3.free) routine.add(w2);
+    }
+    for (let w2 = first; w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
+      if (!routine.has(w2) && !kept.has(w2)) kept.set(w2, { id: w2, r: was.r, n: was.n });
+    const end = addDays(cur2, WEEK_DAYS - 1);
+    if (state.sessions.some((x2) => x2.date >= cur2 && x2.date <= end)) kept.set(cur2, { id: cur2, r: now3.r, n: now3.n });
+    state.weekPlans = [...kept.values()].sort((a2, b2) => a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
   }
   function begunBefore() {
     const d3 = state.draft;
@@ -18058,7 +18174,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const out = /* @__PURE__ */ new Set();
     if (R2.schedule !== "weekly") return out;
     const cur2 = weekStart(today());
-    for (const k2 of skipsIn(state.settings.breaks, R2.id, cur2, addDays(cur2, SUNDAY))) {
+    for (const k2 of skipsIn(state.breaks, R2.id, cur2, addDays(cur2, SUNDAY))) {
       const di = R2.days.findIndex((d3) => d3.id === k2.day);
       if (di >= 0) out.add(`${di}:${k2.part || 1}`);
     }
@@ -20003,7 +20119,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     if (br.some((b2) => b2 && b2.k === "rest")) return "Rest";
     if (br.some((b2) => b2 && b2.k === "deload")) return "Deload";
     if (I2.lightWk[w2]) return "Lighter";
-    return (state.settings.breaks || []).some((b2) => b2.k === "skip" && b2.on >= w2 && b2.on <= addDays(w2, WEEK_DAYS - 1)) ? "Skipped" : null;
+    return (state.breaks || []).some((b2) => b2.k === "skip" && b2.on >= w2 && b2.on <= addDays(w2, WEEK_DAYS - 1)) ? "Skipped" : null;
   }
   function stripes(col, alpha = "") {
     const r4 = window.devicePixelRatio || 1;
@@ -25969,7 +26085,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this calenda
       const planned = ahead ? Object.entries(planAhead(addDays(ws, WEEK_DAYS - 1))).filter(
         ([d3, p3]) => d3 >= ws && !p3.day.rest && p3.day.items.length
       ).length : 0;
-      const sub = ahead ? planWords(planned) : isRestWeek(ws) ? `Rest week${n3 ? `, ${n3} session${n3 === 1 ? "" : "s"}` : ""}` : freeMode() || rec2 == null ? `${n3} session${n3 === 1 ? "" : "s"}` : `${n3} of ${weekNeed(ws)} sessions`;
+      const sub = ahead ? planWords(planned) : isRestWeek(ws) ? `Rest week${n3 ? `, ${n3} session${n3 === 1 ? "" : "s"}` : ""}` : rec2 == null ? `${n3} session${n3 === 1 ? "" : "s"}` : `${n3} of ${weekNeed(ws)} sessions`;
       return section({ sk: "today:week", key: "week", title: weekWords(ws), sub, body });
     }
     const done = `${w2.doneDays} session${w2.doneDays === 1 ? "" : "s"}`;
@@ -27871,7 +27987,7 @@ ${onList()}</div>`;
     if (!sp.length && !inj.length && !ended.length) return A;
     const row = (s3, go, small) => {
       const K2 = breakKind(s3.k);
-      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === "End" ? "end" : "remove"} data-k=${s3.k} data-from=${s3.from} data-to=${s3.to} data-was=${s3.was || A}>${go}</button></li>`;
+      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === "End" ? "end" : "remove"} data-k=${s3.k} data-from=${s3.from} data-to=${s3.to}>${go}</button></li>`;
     };
     const onNow = sp.length || inj.length ? b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
       const now3 = s3.from <= t4;
@@ -27912,7 +28028,7 @@ ${onList()}</div>`;
     });
   }
   function withoutEase(list, m3) {
-    const out = (list || []).filter((q) => q.m !== m3);
+    const out = (list || []).filter((q) => q.id !== m3);
     return out.length ? out : void 0;
   }
   function aheadOn(di) {
@@ -28012,9 +28128,9 @@ ${onList()}</div>`;
               date: was && was.date ? was.date : today(),
               ...ask2 ? { ask: ask2 } : {}
             });
-            const e5 = withoutEase(state.settings.ease, area);
-            if (e5) state.settings.ease = e5;
-            else delete state.settings.ease;
+            const e5 = withoutEase(state.ease, area);
+            if (e5) state.ease = e5;
+            else delete state.ease;
           },
           { undo: true }
         );
@@ -28025,31 +28141,23 @@ ${onList()}</div>`;
       const k2 = m3.k;
       act(
         () => {
-          const next2 = withSpan(state.settings.breaks || [], { k: k2, from: m3.from, to: m3.to });
-          state.settings.breaks = next2;
+          state.breaks = withSpan(state.breaks || [], { k: k2, from: m3.from, to: m3.to });
         },
         { undo: true }
       );
       render();
       toast(setWords(k2, m3.from, m3.to), true);
     },
-    /* The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days. A rest week
-       or deload week an older build marked is taken off with it. */
+    // The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days.
     brkEnd(t4) {
-      const k2 = t4.dataset.k, from = t4.dataset.from, to = t4.dataset.to, was = t4.dataset.was;
+      const k2 = t4.dataset.k, from = t4.dataset.from, to = t4.dataset.to;
       if (k2 !== "deload" && k2 !== "rest" || !from || !to) return;
       const how = t4.dataset.go === "remove" ? "remove" : "end";
-      const s3 = { k: k2, from, to, ...was === "rw" || was === "dw" ? { was } : {} };
       act(
         () => {
-          if (was === "rw") {
-            const r4 = (state.settings.restWeeks || []).filter((w2) => w2 !== from);
-            if (r4.length) state.settings.restWeeks = r4;
-            else delete state.settings.restWeeks;
-          } else if (was === "dw") state.deloadWeek = null;
-          const list = withEnded(state.settings.breaks || [], s3, how, today());
-          if (list.length) state.settings.breaks = list;
-          else delete state.settings.breaks;
+          const list = withEnded(state.breaks || [], { from, to }, how, today());
+          if (list.length) state.breaks = list;
+          else delete state.breaks;
         },
         { undo: true }
       );
@@ -28072,10 +28180,10 @@ ${onList()}</div>`;
       act(
         () => {
           state.injuries = (state.injuries || []).filter((i5) => i5.id !== id);
-          const e5 = withoutEase(state.settings.ease, x2.m);
-          const next2 = ease ? [...e5 || [], { m: x2.m, on: today() }] : e5;
-          if (next2) state.settings.ease = next2;
-          else delete state.settings.ease;
+          const e5 = withoutEase(state.ease, x2.m);
+          const next2 = ease ? [...e5 || [], { id: x2.m, on: today() }] : e5;
+          if (next2) state.ease = next2;
+          else delete state.ease;
         },
         { undo: true }
       );
@@ -28096,14 +28204,7 @@ ${onList()}</div>`;
       if (ui.modal) closeModal();
       act(
         () => {
-          state.settings.breaks = withSkip(state.settings.breaks || [], {
-            k: "skip",
-            on,
-            r: R2.id,
-            day: d0.id,
-            ...part === 2 ? { part: 2 } : {},
-            t: Date.now()
-          });
+          state.breaks = withSkip(state.breaks || [], skipOf(on, R2.id, d0.id, part === 2 ? 2 : void 0, Date.now()));
         },
         { undo: true }
       );
@@ -36761,6 +36862,7 @@ Or skip the sets left.${repeats}`,
       withEnded,
       withGaps,
       withSkip,
+      skipOf,
       sortedBreaks,
       skipsIn,
       freeMode,
