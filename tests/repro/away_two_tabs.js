@@ -25,12 +25,20 @@ const FAULT = process.argv[3] || 'fail';
   // The second tab: its open of the database fails.
   await A.evaluate(how => localStorage.setItem('rc50.logdb', how), FAULT);
   const B = (await H.tab(P, FILE)).page;
-  await B.waitForFunction(() => !!window.__ironlog, null, { timeout: 20000 }).catch(() => {});
+  await B.waitForFunction(() => !!window.__ironlog || !!document.getElementById('lost'), null, { timeout: 20000 }).catch(() => {});
   await wait(900);
   await A.evaluate(() => localStorage.removeItem('rc50.logdb'));
-  note('the second tab shows:', JSON.stringify({ ...(await view(B)), menu: await menuOf(B) }));
-  // One setting changed in the second tab.
-  await B.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.timerSound = !L.state.settings.timerSound; }); });
+  // A build that stops where its log cannot be reached shows one line over the second tab and starts no app there.
+  const startedB = await B.evaluate(() => !!window.__ironlog);
+  if (!startedB) {
+    const lostB = await B.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    note('the second tab shows only:', JSON.stringify(lostB));
+    if (FAULT === 'fail') ok(/did not open/.test(lostB), 'the second tab says its log did not open, and nothing can be tapped there', lostB);
+  } else {
+    note('the second tab shows:', JSON.stringify({ ...(await view(B)), menu: await menuOf(B) }));
+    // One setting changed in the second tab.
+    await B.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.timerSound = !L.state.settings.timerSound; }); });
+  }
   await wait(900);
   const after = await view(A);
   const said = await A.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : ''; });

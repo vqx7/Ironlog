@@ -257,6 +257,7 @@ import {
   APP_INSTALLED,
   asideList,
   backupDue,
+  device,
   ENV,
   KEY,
   log,
@@ -323,7 +324,17 @@ import {
   bestSet
 } from './display';
 import { markupOf, viewStart } from './view';
-import { ask, closeModal, openModal, render, rerenderKeepScroll, setRoot, setSaveState, setSheets } from './page';
+import {
+  ask,
+  closeModal,
+  lostShow,
+  openModal,
+  render,
+  rerenderKeepScroll,
+  setRoot,
+  setSaveState,
+  setSheets
+} from './page';
 import { updateStart } from './update';
 import { bwEvery, profApplyList, profMoveBands, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './plan';
@@ -1020,11 +1031,24 @@ async function start(): Promise<void> {
     if (drawn && ui.tab === 'today') rerenderKeepScroll();
   });
   // The log is read from the database before anything reads it (logstore.ts); the page draws once it is, and says so if that is slow.
+  let waitSaid = false;
   onSlowOpen(() => {
     const v = document.getElementById('view');
-    if (v && !drawn) v.textContent = 'Opening your log. If this stays, close and reopen the app.';
+    if (!v || drawn) return;
+    v.textContent = 'Opening your log. If this stays, close and reopen the app.';
+    waitSaid = true;
   });
   const fromDb = await openLog();
+  // The line goes before the first draw: the page's drawing adds after what the view holds, so a line left would stay.
+  if (waitSaid) {
+    const v = document.getElementById('view');
+    if (v) v.textContent = '';
+  }
+  // A log in a database that would not open is not read here: the page says so and starts no further (storage.ts LOST_LINE).
+  if (device.away) {
+    lostShow();
+    return;
+  }
   storageStart(fromDb);
   syncStart();
   // A save an older build wrote in localStorage after the log moved to the database, joined in now the sync is started.

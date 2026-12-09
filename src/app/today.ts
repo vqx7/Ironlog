@@ -224,9 +224,9 @@ export function obGate(): boolean {
 export function obOutClear(): void {
   prefDel(OB_OUT);
 }
-/** Whether Today shows the first pages: no session in progress, and held open after a sign-out, or a new install with nothing logged. A visit whose log is in a database that would not open is no new install: its log is there, read at the next start (device.away). */
+/** Whether Today shows the first pages: no session in progress, and held open after a sign-out, or a new install with nothing logged. */
 export function obActive(): boolean {
-  return !state.draft && (obGate() || (!state.settings.onboarded && !state.sessions.length && !device.away));
+  return !state.draft && (obGate() || (!state.settings.onboarded && !state.sessions.length));
 }
 function obAcctOffered(): boolean {
   if (!AUTH() || window.claude || acct.user) return false;
