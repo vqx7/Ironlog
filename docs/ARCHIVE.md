@@ -391,6 +391,12 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   the log right after the step, and its Undo put it back in Recently deleted over the restore. Such a record was in no
   list on either side (a record is in one place, and the step did not change its date's document), and is read so
   (`stepSides`).
+- **The one review of the stack (REV49, 2026-12-09), its 2.86 findings:** a save that names its documents after one the
+  phone refused wrote its own alone and turned Not saving off, while the refused save's documents (a finished workout)
+  were still not on the phone; reopened, the workout was gone, and signed in the notes read it as deleted (REV49-1).
+  After a refused write the next save writes every document that changed (`saveWaiting`). tests/h.js printed its own
+  FAIL for a change that touched a document it did not name only for words the app no longer uses (REV49-10). The
+  review's scripts for both run in tests/integrity.js.
 
 ### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299, NEW-301, NEW-302)
 

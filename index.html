@@ -16816,10 +16816,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return;
     }
     if (device.boot) {
-      const only = saveScope;
+      const only = device.ok ? saveScope : null;
       saveScope = void 0;
       try {
-        writeLocal(only, made);
+        writeLocal(only, only ? made : void 0);
         device.ok = true;
       } catch (e5) {
         device.ok = false;

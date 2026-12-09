@@ -31,6 +31,10 @@ const CASES = [
   ['ls_gone_account', [/ALL PASS/], 'the same signed in: the account keeps it too (REV49-2)'],
   ['tabs_dropped_write', [/ALL PASS/], "two tabs, one whose database write was dropped: the other tab's session stays (REV49-5)"],
   ['errlog_start', [/ALL PASS/], 'an error while the start waits for the database keeps the error log as it was (REV49-9)'],
+  ['refused_then_named', [/ALL PASS/], 'a workout finished while the phone refused the save, then a setting saved: the workout is on the phone (REV49-1)'],
+  ['refused_then_named', [/ALL PASS/], 'the same with the next workout started and a set ticked (REV49-1)', null, ['-', 'workout']],
+  ['refused_then_named_account', [/ALL PASS/], 'the same signed in: the account keeps the workout (REV49-1)'],
+  ['check_says', [/ALL PASS/], 'a change that touches a document it did not name fails a suite that reads no page errors (REV49-10)'],
 ];
 
 function run(name, args = []) {

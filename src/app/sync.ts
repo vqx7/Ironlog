@@ -186,10 +186,12 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
      (storage full) is tried again on every save, and saving resumes as soon
      as one succeeds, rather than stopping for the rest of the visit. */
   if (device.boot) {
-    const only = saveScope;
+    /* After a write the phone refused, the next one writes every document that changed: a save that names its own
+       would write those alone and say saved while the refused one's are still not on the phone. */
+    const only = device.ok ? saveScope : null;
     saveScope = undefined;
     try {
-      writeLocal(only, made);
+      writeLocal(only, only ? made : undefined);
       device.ok = true;
     } catch (e) {
       device.ok = false;
