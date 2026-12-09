@@ -3211,7 +3211,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await add(P.page, sess('d1', '2026-11-20'));
       await P.ev(() => localStorage.setItem('__dbRefused', '1'));
       await P.page.reload(); await wait(600);
-      const away = await P.ev(() => ({ db: !!window.__ironlog.logKept.db, said: (window.__toasts || []).map(x => x.text) }));
+      // The message as the log of messages heard it, or as it shows now (it can show before that log starts listening).
+      const away = await P.ev(() => { const el = document.getElementById('toast'); const now = el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; return { db: !!window.__ironlog.logKept.db, said: [...(window.__toasts || []).map(x => x.text), now] }; });
       await add(P.page, sess('d2', '2026-11-21'));
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
