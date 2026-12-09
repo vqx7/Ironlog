@@ -97,6 +97,8 @@ export const addDays = (s: string, n: number): string => {
 
 /** A date's day of the week, from Monday at 0 to Sunday at SUNDAY (getDay counts from Sunday at 0). */
 export const dayOfWeek = (s: string): number => (parse(s).getDay() + WEEK_DAYS - 1) % WEEK_DAYS;
+/** Where weekday `wd` (Monday 0) falls in a week that starts on weekday `from`: 0 its first day, 6 its last. A fixed-weekday routine's day is a weekday, and earlier or later in the week, or a date of this week, is read from its place, not its number. */
+export const weekPlace = (wd: number, from: number): number => (wd - from + WEEK_DAYS) % WEEK_DAYS;
 
 /** The weekdays a week can start on other than Monday, as dayOfWeek counts them: 1 Tuesday to 6 Sunday. */
 export const WEEK_FROM = [1, 2, 3, 4, 5, 6] as const;
