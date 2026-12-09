@@ -579,9 +579,9 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const OLD = sourceAt('c8afa07679a1318d4e4539d35502d6d33be2de46');
       const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-week11' } }); const clock = { t: Date.UTC(2026, 11, 8, 10) };
       const mk = (id, date) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] });
-      const B = phoneOf(OLD, { name: 'B', clock, seed: 41 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
+      const B = await phoneOf(OLD, { name: 'B', clock, seed: 41 }).start(S => { S.sessions.push(mk('s1', '2026-11-30')); S.settings.onboarded = true; });
       clock.t += 2000; await B.tick(); B.signIn(C); await B.sync();
-      const A = phoneOf(path.join(__dirname, '..'), { name: 'A', clock, seed: 42 }).start(); A.signIn(C); await A.sync();
+      const A = await phoneOf(path.join(__dirname, '..'), { name: 'A', clock, seed: 42 }).start(); A.signIn(C); await A.sync();
       for (let i = 0; i < 3; i++) { clock.t += 61000; for (const Q of [A, B]) { await Q.tick(); await Q.sync(); } }
       ok(B.E.cloud.status === 'offline' && /^Update the app/.test(B.E.cloud.err || '') && A.E.cloud.status === 'synced', '11. a phone on 2.83 beside this build stops and says to update', { B: [B.E.cloud.status, B.E.cloud.err], A: A.E.cloud.status });
       await R.close();

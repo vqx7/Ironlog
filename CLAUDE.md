@@ -171,6 +171,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   written: the old ones stay as they stood with the old save, a pair an older build (a merge reverted) reads as a log and
   notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
   preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
+  A visit on which the log is in the database and the database will not open reads that old text with the notes that
+  pair with it (`notesKeys`, storage.ts), as an older build does, and says so; the next start joins what it saved
+  (`takeOlder`; NEW-301). A database gone with localStorage kept: the old text moves in again with those notes
+  (`notesBack`; NEW-302).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
   record; its save makes only those into text (`docsIn`), as does the look for edits after it (`markEdit`), its failure

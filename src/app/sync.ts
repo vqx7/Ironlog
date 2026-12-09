@@ -88,7 +88,7 @@ import {
   notesSeenNow,
   saveMeta,
   sentIn,
-  SYNC_KEY,
+  syncKey,
   notesStored,
   timesIn
 } from './syncnotes';
@@ -2127,8 +2127,8 @@ export function cloudStop(forget?: boolean): void {
    same data never keep rewriting it back and forth. */
 function onStorage(ev: StorageEvent): void {
   if (ev.storageArea && ev.storageArea !== localStorage) return;
-  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === SYNC_KEY) tabsHeard = true;
-  if (ev.key === SYNC_KEY && ev.newValue) {
+  if (ev.key === KEY || ev.key === WAL_KEY || ev.key === syncKey()) tabsHeard = true;
+  if (ev.key === syncKey() && ev.newValue) {
     try {
       const m = rec(parseJson(ev.newValue));
       if (m && epOf(m) < notesEpNow()) {

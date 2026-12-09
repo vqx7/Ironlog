@@ -9,17 +9,17 @@ import { normalize } from './normalize';
 import type { DraftLike } from './session';
 import { cloud } from './store';
 import type { Base, CloudSent, SyncNote } from './store';
-import { log, NOTES_NOW } from './storage';
+import { log, notesKeys } from './storage';
 import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
 
 /* ---------- the sync notes ---------- */
 
-/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account (taken over once from where an older build kept them, storage.ts notesTakenOver). */
-export const SYNC_KEY = NOTES_NOW.sync;
+/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account (taken over once from where an older build kept them, storage.ts notesTakenOver; storage.ts notesKeys). */
+export const syncKey = (): string => notesKeys().sync;
 /** The sync notes as stored now. */
 export function notesStored(): string | null {
-  return localStorage.getItem(SYNC_KEY);
+  return localStorage.getItem(syncKey());
 }
 /* The notes as they were saved, each entry checked field by field: a note that fails is dropped, with a line in the error log,
    so a damaged note never reads as agreement with the account (its document
@@ -282,7 +282,7 @@ export function saveMeta(): boolean {
       acct: cloud.acct || undefined,
       ep: notesEp || undefined
     });
-    localStorage.setItem(SYNC_KEY, text);
+    localStorage.setItem(syncKey(), text);
     notesSeen = text;
     return true;
   } catch (e) {
