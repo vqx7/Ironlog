@@ -12892,27 +12892,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function liveStored() {
     const key = `${STORAGE_ID}.v1`;
     const docs = await liveDocs(`${STORAGE_ID}-log`);
-    if (docs && docs.size) {
-      let w2 = null;
-      try {
-        w2 = walOf(localStorage.getItem(key + ".wal"));
-      } catch (e5) {
-        log("preview-copy", e5);
-      }
-      const out = /* @__PURE__ */ new Map();
-      for (const [id, e5] of docs) if (e5.t != null) out.set(id, e5.t);
-      if (w2)
-        for (const id in w2.d) {
-          const e5 = w2.d[id];
-          const had = docs.get(id);
-          if (!e5 || had && after(had, e5)) continue;
-          if (e5.t == null) out.delete(id);
-          else out.set(id, e5.t);
-        }
-      return logOf(out);
-    }
     const raw = localStorage.getItem(key);
-    return raw == null ? null : parseJson(raw);
+    let w2 = null;
+    try {
+      w2 = walOf(localStorage.getItem(key + ".wal"));
+    } catch (e5) {
+      log("preview-copy", e5);
+    }
+    if (!(docs && docs.size) && !w2) return raw == null ? null : parseJson(raw);
+    const out = /* @__PURE__ */ new Map();
+    if (docs && docs.size) {
+      for (const [id, e5] of docs) if (e5.t != null) out.set(id, e5.t);
+    } else if (raw != null) {
+      const old = docsOf(normalize(parseJson(raw)));
+      for (const id in old) {
+        const t4 = old[id];
+        if (t4 != null) out.set(id, t4);
+      }
+    }
+    if (w2)
+      for (const id in w2.d) {
+        const e5 = w2.d[id];
+        const had = docs ? docs.get(id) : void 0;
+        if (!e5 || had && after(had, e5)) continue;
+        if (e5.t == null) out.delete(id);
+        else out.set(id, e5.t);
+      }
+    return out.size ? logOf(out) : null;
   }
   async function liveDocs(name) {
     if (typeof indexedDB === "undefined" || typeof indexedDB.databases !== "function") return null;
