@@ -9,7 +9,7 @@ const F = require('./fault.js');
 const FILE0 = F.FILE;
 const { H, FILES, wait, ok, note, done, dbFault, sess, menuOf, closeSheets } = F;
 const FILE = FILE0;
-const undoKeys = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open(window.__ironlog.KEY.replace(/\.v1$/, '') + '-undo'); r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').getAll(); q.onsuccess = () => { r.result.close(); res(q.result.map(v => (v && v.said) || '?')); }; } catch (e) { res('none: ' + e.message); } }; r.onerror = () => res('err'); }));
+const undoKeys = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open('ironlog-undo'); r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').getAll(); q.onsuccess = () => { r.result.close(); res(q.result.map(v => (v && v.said) || '?')); }; } catch (e) { res('none: ' + e.message); } }; r.onerror = () => res('err'); }));
 const ids = pg => pg.evaluate(() => window.__ironlog.state.sessions.map(s => s.id).join(' '));
 const del = async (pg, id) => { await pg.evaluate(i => window.__ironlog.ACT.histDel({ dataset: { id: i } }), id); await wait(300); await pg.click('#modal [data-act="mOk"]'); await wait(700); };
 (async () => {
@@ -32,14 +32,22 @@ const del = async (pg, id) => { await pg.evaluate(i => window.__ironlog.ACT.hist
   await page.evaluate(() => localStorage.setItem('rc50.logdb', 'fail'));
   await page.close();
   page = (await H.tab(P, FILE)).page;
-  await page.waitForFunction(() => !!window.__ironlog, null, { timeout: 20000 }).catch(() => {});
-  await wait(900); await closeSheets(page);
-  note('the visit whose log did not open:', JSON.stringify({ menu: await menuOf(page), sessions: await ids(page), undo: await page.evaluate(() => window.__ironlog.undoNext()) }));
-  await del(page, 'm2');
-  note('m2 deleted there:', JSON.stringify({ sessions: await ids(page), steps: await undoKeys(page) }));
-  await page.evaluate(() => window.__ironlog.ACT.undo()); await wait(500);
-  await page.evaluate(() => window.__ironlog.ACT.undo()); await wait(800);
-  note('Undo tapped twice there:', JSON.stringify({ sessions: await ids(page), steps: await undoKeys(page) }));
+  await page.waitForFunction(() => !!window.__ironlog || !!document.getElementById('lost'), null, { timeout: 20000 }).catch(() => {});
+  await wait(900);
+  // A build that stops where its log cannot be reached shows one line over the page and starts no app: nothing to tap.
+  if (!(await page.evaluate(() => !!window.__ironlog))) {
+    const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    note('the visit whose log did not open shows only:', JSON.stringify({ lost, steps: await undoKeys(page) }));
+    ok(/did not open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
+  } else {
+    await closeSheets(page);
+    note('the visit whose log did not open:', JSON.stringify({ menu: await menuOf(page), sessions: await ids(page), undo: await page.evaluate(() => window.__ironlog.undoNext()) }));
+    await del(page, 'm2');
+    note('m2 deleted there:', JSON.stringify({ sessions: await ids(page), steps: await undoKeys(page) }));
+    await page.evaluate(() => window.__ironlog.ACT.undo()); await wait(500);
+    await page.evaluate(() => window.__ironlog.ACT.undo()); await wait(800);
+    note('Undo tapped twice there:', JSON.stringify({ sessions: await ids(page), steps: await undoKeys(page) }));
+  }
   await page.evaluate(() => localStorage.removeItem('rc50.logdb'));
   await page.close();
   page = (await H.tab(P, FILE)).page;

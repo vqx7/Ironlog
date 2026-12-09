@@ -3211,20 +3211,23 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       };
       const P = await phone({ browser, setup: ctx => ctx.addInitScript(refuse) });
       await add(P.page, sess('d1', '2026-11-20'));
+      // The log's keys in localStorage (its older copy, the write-ahead copy and the sync's notes), named by this visit.
+      const keys = await P.ev(() => { const L = window.__ironlog; return [L.KEY, L.WAL_KEY, L.KEY + '.notes', L.KEY + '.rownotes', L.KEY + '.rownow', L.KEY + '.sync', L.KEY + '.rows', L.KEY + '.parked']; });
+      const shot = () => P.ev(k => JSON.stringify(k.map(x => [x, localStorage.getItem(x)])), keys);
+      // The visit's own saves and notes made first (a save, the look for edits after it), so what changes after is the next visit's.
+      await wait(2000);
       await P.ev(() => localStorage.setItem('__dbRefused', '1'));
-      await P.page.reload(); await wait(600);
-      // The message as the log of messages heard it, or as it shows now (it can show before that log starts listening).
-      const away = await P.ev(() => { const el = document.getElementById('toast'); const now = el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; return { db: !!window.__ironlog.logKept.db, said: [...(window.__toasts || []).map(x => x.text), now], menu: document.getElementById('saveState').getAttribute('aria-label') }; });
-      // The log's keys in localStorage (its older copy, the write-ahead copy and the sync's notes), before and after a change made on that visit.
-      const shot = () => P.ev(() => { const L = window.__ironlog; return JSON.stringify([L.KEY, L.WAL_KEY, L.KEY + '.notes', L.KEY + '.rownotes', L.KEY + '.rownow', L.KEY + '.sync', L.KEY + '.rows'].map(k => [k, localStorage.getItem(k)])); });
       const before = await shot();
-      await add(P.page, sess('d2', '2026-11-21'));
-      await wait(1500);
-      const unchanged = (await shot()) === before;
+      await P.page.reload(); await wait(1500);
+      // The page as the visit shows it: one line over everything, no app started (nothing to tap).
+      const away = await P.ev(() => { const el = document.getElementById('lost'); return { lost: el ? el.innerText.replace(/\s+/g, ' ').trim() : '', started: !!window.__ironlog }; });
+      const after = await shot();
+      const unchanged = after === before;
+      if (!unchanged) console.log('note S-36: the log\'s keys the refused start changed:', JSON.stringify(JSON.parse(after).filter(([k, v]) => JSON.stringify(JSON.parse(before).find(x => x[0] === k)) !== JSON.stringify([k, v])).map(([k]) => k)));
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
       const back = await ids(P.page);
-      ok(!away.db && away.said.some(x => /Your log did not open: close and reopen the app/.test(x)) && /Your log did not open: close and reopen the app/.test(away.menu) && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
+      ok(/Your log did not open: close and reopen the app/.test(away.lost) && !away.started && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app over its page, starts nothing, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
       await P.close();
     }
 

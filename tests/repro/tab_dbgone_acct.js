@@ -1,7 +1,9 @@
 // RC51 probe, tab_dbgone.js signed in: two tabs on one account, tab A's database connection lost while it is in the
 // background, tab B logs a session (its write tidies the write-ahead copy) whose send to the account has not gone yet
 // (no answer). Back in tab A the lifter corrects a session's note; tab A syncs. Then both tabs are closed and the app
-// opened again. Expected: tab A's correction and tab B's session on the phone and in the account.
+// opened again. Found: tab A sent the correction and noted the account agreed, while the phone never held it, so the
+// next start sent the older copy over it. Asked: tab A says its log did not open and syncs nothing more; the log and
+// the account agree, and tab B's session is in both.
 //   node tests/repro/tab_dbgone_acct.js <page|->
 const path = require('path');
 const F = require('./fault.js');
@@ -81,6 +83,8 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   await wait(2500);
   await A.evaluate(() => window.__ironlog.flush()).catch(() => {});
   await wait(2500);
+  const lostA = await A.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  ok(/did not open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', lostA);
   note('tab A after its correction and a sync:', JSON.stringify({ tabA: await notesOf(A), menuA: await menuOf(A), phone: await phone(B), account: acctNotes(), tabB: await notesOf(B) }));
   // Both tabs closed; the app opened again.
   await A.close();
@@ -91,7 +95,7 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   await wait(1500);
   const end = { app: await notesOf(Cp), phone: await phone(Cp), account: acctNotes() };
   note('the app opened again and synced:', JSON.stringify(end));
-  ok(end.app.a2 === 'a2 corrected in tab A' && end.account.a2 === 'a2 corrected in tab A', 'a2\'s correction is in the log and the account', { app: end.app.a2, account: end.account.a2 });
+  ok(end.app.a2 === end.account.a2, 'the log and the account agree on a2: no older copy went over a newer one', { app: end.app.a2, account: end.account.a2 });
   ok(typeof end.app.b1 === 'string' && typeof end.account.b1 === 'string', 'tab B\'s session is in the log and the account', { app: Object.keys(end.app), account: Object.keys(end.account) });
   ok(end.app.a1 === 'a1 corrected in tab A' || end.app.a1 === 'typed first', '(a1 untouched here)', end.app.a1);
   await done(browser);

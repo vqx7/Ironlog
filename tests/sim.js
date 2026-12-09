@@ -38,6 +38,8 @@ function bundleOf(dir) {
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          // A build whose start stops where its log cannot be reached (storage.ts LOST_LINE, main.ts): the phones' start stops there too.
+          fs.readFileSync(path.join(app, 'storage.ts'), 'utf8').includes('export const LOST_LINE') ? "export { LOST_LINE } from './storage';" : '',
           // A build whose sign-in asks first whether the sync may start this visit (2.85): the phones' sign-in asks it too.
           fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export const syncMayStart') ? "export { syncMayStart } from './sync';" : '',
           has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function rowsNumbers') ? "export { rowsNumbers } from './rowsync';" : ''
@@ -194,6 +196,9 @@ function phoneOf(dir, o = {}) {
     if (seed && !ls.has(E.KEY) && !ls.has(E.KEY + '.wal')) { const s = E.normalize(null); seed(s); ls.set(E.KEY, JSON.stringify(E.normalize(s))); }
     if (E.openLog) {
       const fromDb = await E.openLog();
+      /* A build that stops where the log cannot be reached shows one line and takes no taps (main.ts): the phone does
+         nothing more this visit (`lost`; its edits, sign-in and syncs do nothing). */
+      if (E.LOST_LINE && E.device.away) { P.lost = true; return P; }
       E.storageStart(fromDb);
       E.syncStart();
       if (fromDb && fromDb.older) E.takeOlder(fromDb.older.text, fromDb.older.base);
@@ -207,7 +212,7 @@ function phoneOf(dir, o = {}) {
   P.inDb = () => !!(E.kept && E.kept.db);
   /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it), unless the build's cloudInit would not turn it on this visit (syncMayStart: a visit whose log's database did not open, 2.85). */
   P.signIn = (acct, uid = 'u') => {
-    if (E.syncMayStart && !E.syncMayStart()) return P;
+    if (P.lost || (E.syncMayStart && !E.syncMayStart())) return P;
     E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P;
   };
   /** Waits for the rows' pass, which runs outside the sync's queue, to end. */
@@ -229,13 +234,14 @@ function phoneOf(dir, o = {}) {
     }
     await P.settle();
   };
-  P.edit = change => { E.act(() => change(E.state)); };
+  P.edit = change => { if (!P.lost) E.act(() => change(E.state)); };
   /** The timers due by the phone's clock run now, without waiting for the sync's queue: a wait the queue itself is in (a lock's) gives up as its timer says. */
   P.fire = () => { for (const [id, x] of [...timers.entries()].filter(([, x]) => x.at <= now()).sort((a, b) => a[1].at - b[1].at)) { timers.delete(id); x.fn(); } };
   P.flush = async () => { await E.cq(E.cloudFlush); await P.settle(); };
   P.pull = async () => { await E.cq(E.cloudPull); await P.settle(); };
   P.sync = async () => { await P.flush(); await P.pull(); };
-  P.state = () => E.state;
+  // A phone that stopped at its start (`lost`) shows no log: read as an empty one.
+  P.state = () => (P.lost ? E.normalize(null) : E.state);
   // The notes under their own keys from 2.85 (syncnotes.ts, rowsnotes.ts), where builds before kept them before.
   P.notes = () => JSON.parse(ls.get(E.KEY + '.notes') ?? ls.get(E.KEY + '.sync') ?? 'null');
   P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rownotes') ?? ls.get(E.KEY + '.rows') ?? 'null');

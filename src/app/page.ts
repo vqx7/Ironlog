@@ -13,7 +13,7 @@ import { ACCENT0 } from './layout';
 import { DIRTY_SAID } from './format';
 import { numIn } from './util';
 import { MENU_ICON } from './icons';
-import { PHOTO_TIP, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
+import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
 import { photoKeptSmall, photoUrl } from './photo';
 import { acct, state, ui } from './store';
 import type { Modal, ModalKind, ModalOf } from './modals';
@@ -472,10 +472,25 @@ function photoTip(ph: string): void {
   });
 }
 
+/** Covers the page with the line a tab that cannot reach its log says (storage.ts LOST_LINE), once: it takes every tap, so nothing is done there that would not be kept. */
+export function lostShow(): void {
+  if (document.getElementById('lost')) return;
+  const el = document.createElement('div');
+  el.id = 'lost';
+  el.className = 'lost';
+  el.setAttribute('role', 'alert');
+  el.textContent = LOST_LINE + '.';
+  document.body.appendChild(el);
+}
+
 /* The menu button's dot and words (the reading is saveStateNow, in
    storage.ts): drawn in place on every save and sync change. */
 /** Draws the menu button's save state; an open menu follows it, redrawn only when it changed, so a tap is never lost to a redraw. */
 export function setSaveState(): void {
+  if (device.away) {
+    lostShow();
+    return;
+  }
   const el = document.getElementById('saveState');
   if (!el) return;
   const { cls, txt } = saveStateNow();

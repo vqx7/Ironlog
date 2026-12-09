@@ -892,7 +892,7 @@ function movesBetweenDocs(id: string, mine: unknown, merged: unknown): boolean {
 
 /** Writes every document that changed here to the account; one the account changed meanwhile is merged first, or taken in with every other changed one by a pull (above). */
 export async function cloudFlush(): Promise<void> {
-  if (!cloud.on) return;
+  if (!cloud.on || !syncMayStart()) return;
   // An account whose rows decide is synced by its rows (rowsync.ts); its documents are never written again here.
   if (rowsDecideHere()) return rowSync();
   if (rowsBackDue()) return crossBackOrSync();
@@ -1551,7 +1551,7 @@ export async function cloudPull(): Promise<void> {
 }
 /** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own. */
 async function pullAll(said: number): Promise<void> {
-  if (!cloud.on || !cloud.db) return;
+  if (!cloud.on || !cloud.db || !syncMayStart()) return;
   if (rowsDecideHere()) return rowSync();
   if (rowsBackDue()) return crossBackOrSync();
   if (editsPending()) trackEdits();
@@ -2026,9 +2026,9 @@ async function takeAccount(id: string): Promise<boolean> {
   if (aside) await dropAside(id);
   return true;
 }
-/* A visit whose log is in a database that would not open syncs nothing: what it shows is an older copy, and its notes
-   describe the log in the database (logstore.ts notOpened). */
-/** Whether the sync may be turned on this visit (above): what cloudInit asks first, and the phones of tests/sim.js too. */
+/* A tab that cannot reach its log (storage.ts logLost) syncs nothing: its log may lack what another tab saved, and the
+   notes describe the log in the database. */
+/** Whether the sync may run in this tab (above): what cloudInit, every send and every read ask first, and the phones of tests/sim.js too. */
 export const syncMayStart = (): boolean => !device.away;
 /** Starts the sync for the account signed in, if there is one: the first pull, then every save flushes. */
 export async function cloudInit(): Promise<void> {
@@ -2438,8 +2438,7 @@ export function syncStart(): void {
      the sync notes survived): the fresh state here is not an edit. Forget what
      was last agreed with the cloud, so the first pull adopts the cloud copy
      instead of the first flush writing an empty state over it. */
-  // A visit whose log did not open forgets nothing: its notes describe the log in the database, read at the next start.
-  if (!device.hadLocal && !device.away) {
+  if (!device.hadLocal) {
     // Writes sent from a log no longer here are not this log's: forgotten with the notes, and the rows' notes with them.
     rowsForget();
     cloud.meta = {};
