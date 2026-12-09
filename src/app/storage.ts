@@ -41,8 +41,36 @@ export const KEY = ENV === 'preview' ? `${STORAGE_ID}-preview.v1` : `${STORAGE_I
    together with that text (logstore.ts dropOld). */
 /** The document sync's notes, the rows' notes and the rows' small key, as an older build kept them (above). */
 export const NOTES_BEFORE = { sync: KEY + '.sync', rows: KEY + '.rows', now: KEY + '.rows.now' } as const;
-/** The keys this build keeps the same notes under (syncnotes.ts SYNC_KEY, rowsnotes.ts ROWS_KEY and NOW_KEY). */
+/** The keys this build keeps the same notes under (syncnotes.ts syncKey, rowsnotes.ts rowsKey and nowKey). */
 export const NOTES_NOW = { sync: KEY + '.notes', rows: KEY + '.rownotes', now: KEY + '.rownow' } as const;
+/* A visit on which the log is in the database and the database cannot be opened (iOS losing its connection to it, a
+   full disk) reads the log's old text instead (load), the pair an older build reads: the text as the log moved in,
+   with what such a visit saved since. The notes this build keeps describe the log in the database, and read beside
+   that text they would read every record made since the move as deleted here and send it so; so the visit reads and
+   writes the notes that pair with the text, as an older build does, takes in what is newer from the account, and
+   leaves this build's notes as they stood for the log in the database, which joins what the visit saved at the next
+   start (sync.ts takeOlder). */
+/** The keys the notes are read and written under this visit (above). */
+export const notesKeys = (): Readonly<Record<'sync' | 'rows' | 'now', string>> =>
+  device.away ? NOTES_BEFORE : NOTES_NOW;
+/* The log's database gone while localStorage stayed (a browser that dropped the one and not the other): the log is
+   moved in again from its old text, with what the write-ahead copy kept of this phone's own writes since on top
+   (logstore.ts openLog). This build's notes describe the log the database held, so beside that log they would read
+   what it lacks as deleted; the notes that pair with the old text are taken instead, as at the first move, and what
+   the copy kept reads as this phone's changes since. */
+/** Takes the notes an older build kept as this build's again (above). */
+export function notesBack(): void {
+  try {
+    for (const k of ['sync', 'rows', 'now'] as const) {
+      const old = localStorage.getItem(NOTES_BEFORE[k]);
+      if (old != null) localStorage.setItem(NOTES_NOW[k], old);
+      else localStorage.removeItem(NOTES_NOW[k]);
+    }
+  } catch (e) {
+    // Storage refused: the notes stay as they were, and the sync's first read compares as it can.
+    log('storage', e);
+  }
+}
 /** The mark that this phone's notes were taken over from the old keys (notesTakenOver). */
 const NOTES_TAKEN = KEY + '.notesTaken';
 /* The notes are copied to this build's keys once, at the first start, and read only there from then: notes forgotten
@@ -124,9 +152,19 @@ interface Device {
   lastSaved: string | null;
   /** Whether the log is kept in the database (logstore.ts), with no size limit but the phone's; else in localStorage as one text. */
   db: boolean;
+  /** Whether the log is in the database and the database could not be opened or read this visit (logstore.ts openLog): the log's old text is read in its place, with the notes that pair with it (notesKeys). */
+  away: boolean;
 }
 /** Where the save on this device stands (the type above). */
-export const device: Device = { ok: true, boot: true, hadLocal: false, hadLog: false, lastSaved: null, db: false };
+export const device: Device = {
+  ok: true,
+  boot: true,
+  hadLocal: false,
+  hadLog: false,
+  lastSaved: null,
+  db: false,
+  away: false
+};
 
 /* Safari clears a site's stored data after seven days of use with no visit to it, an app on the home screen counted
    apart, and any browser may clear a site's storage when the phone runs short of space, unless the site asked to be

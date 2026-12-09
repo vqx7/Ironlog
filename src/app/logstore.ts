@@ -23,7 +23,7 @@ import { storedJson } from './merge';
 import { normalize } from './normalize';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
-import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log } from './storage';
+import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log, notesBack } from './storage';
 import { DAY_MS, uid } from './util';
 import { fx } from './store';
 import type { State } from './store';
@@ -331,10 +331,24 @@ function readable(text: string): boolean {
     return false;
   }
 }
-/** Opens the log at start: the database read, the log moved into it on this build's first start, the write-ahead copy laid on top; null where there is no database (the log is then read from localStorage, storage.ts load). */
+/* The database not opened or not read: where the log is in it (a save was written there since it moved in, as the
+   write-ahead copy shows; until then the old text is the log as the database holds it), the visit reads the log's old
+   text with the notes that pair with it (storage.ts notesKeys); where it never moved in, the log in localStorage is the
+   log, as on a phone with no database. */
+/** Notes, where the database could not be used, whether the log is in it (above): null, the log read from localStorage. */
+function notOpened(): null {
+  try {
+    device.away = localStorage.getItem(WAL_KEY) != null;
+  } catch (e) {
+    // localStorage refused too: nothing is read or written this visit (storage.ts load says Not saving).
+    log('storage', e);
+  }
+  return null;
+}
+/** Opens the log at start: the database read, the log moved into it on this build's first start, the write-ahead copy laid on top; null where there is no database or it could not be used (the log is then read from localStorage, storage.ts load; notOpened). */
 export async function openLog(): Promise<Opened | null> {
   const db = typeof indexedDB === 'undefined' ? null : await openDb();
-  if (!db) return null;
+  if (!db) return notOpened();
   try {
     let { docs, meta } = await readDocs(db);
     let text: string | null = null;
@@ -349,6 +363,11 @@ export async function openLog(): Promise<Opened | null> {
       if (text != null && !readable(text)) {
         db.close();
         return null;
+      }
+      // A write-ahead copy with no log moved in: the log was in a database that is gone (storage.ts notesBack).
+      if (localStorage.getItem(WAL_KEY) != null) {
+        log('storage', new Error("the log's database was gone: moved in again from its older copy"));
+        notesBack();
       }
       if (!(await moveIn(db, text))) {
         db.close();
@@ -405,7 +424,7 @@ export async function openLog(): Promise<Opened | null> {
     log('load', e);
     db.close();
     kept.db = null;
-    return null;
+    return notOpened();
   }
 }
 

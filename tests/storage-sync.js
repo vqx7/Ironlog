@@ -3192,6 +3192,33 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(walLen < 300000 && b === 1100 && a === 1101, 'S-36: a write too large for the write-ahead copy goes to the database alone, and the other tab takes it in whole', { walLen, B: b, A: a });
       await A.close();
     }
+
+    // The database refusing to open at a start after the log moved in (iOS losing its connection to it, a full disk):
+    // the visit reads the log's older copy and says the log could not be opened, and what it saves is in the log at the
+    // start after, the database open again, with everything the database held (NEW-301; with an account, the notes that
+    // pair with the older copy keep the account whole: tests/rows.js).
+    {
+      const refuse = () => {
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (name, v) {
+          if (localStorage.getItem('__dbRefused') !== '1' || !/-log$/.test(name)) return open.call(this, name, v);
+          const r = {};
+          setTimeout(() => { r.error = new DOMException('Connection to Indexed Database server lost', 'UnknownError'); if (r.onerror) r.onerror(); }, 0);
+          return r;
+        };
+      };
+      const P = await phone({ browser, setup: ctx => ctx.addInitScript(refuse) });
+      await add(P.page, sess('d1', '2026-11-20'));
+      await P.ev(() => localStorage.setItem('__dbRefused', '1'));
+      await P.page.reload(); await wait(600);
+      const away = await P.ev(() => ({ db: !!window.__ironlog.logKept.db, said: (window.__toasts || []).map(x => x.text) }));
+      await add(P.page, sess('d2', '2026-11-21'));
+      await P.ev(() => localStorage.removeItem('__dbRefused'));
+      await P.page.reload(); await wait(600);
+      const back = await ids(P.page);
+      ok(!away.db && away.said.some(x => /Your log could not be opened\. Close the app and open it again\./.test(x)) && back === 'd1,d2', 'S-36: a start with the log\'s database refused says the log could not be opened, and what that visit saved is in the log at the next start with everything the database held', { away, back });
+      await P.close();
+    }
     await browser.close();
   }
 
