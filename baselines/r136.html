@@ -13461,8 +13461,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (moved) N2.n = Math.min(N2.n, other.n);
   }
+  function notesJoined(N2) {
+    const stored = rowsStored();
+    if (stored === null || stored === written) return;
+    const other = notesIn(N2.acct, N2.ep, stored);
+    if (other) rowsJoined(N2, other, written === null ? null : notesIn(N2.acct, N2.ep, written));
+  }
+  function ofLaterLog(text, ep) {
+    try {
+      const m3 = rec(parseJson(text || "null"));
+      return !!m3 && typeof m3["ep"] === "number" && m3["ep"] > ep;
+    } catch (e5) {
+      log("rows-notes", e5);
+      return false;
+    }
+  }
   function notesOut(N2, own3 = true) {
     if (!logOnPhone()) return;
+    if (ofLaterLog(rowsStored(), N2.ep)) return;
     const stored = rowsStored();
     if (stored !== null && stored !== written) {
       const other = notesIn(N2.acct, N2.ep, stored);
@@ -15021,6 +15037,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function nowOut(W2) {
     if (!logOnPhone()) return;
+    if (ofLaterLog(nowStored(), W2.ep)) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
     if (prefSet(NOW_KEY, text)) nowText = text;
@@ -15457,7 +15474,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       writeAll(N2, W2);
       if (!otherTab(ep)) return;
       const again3 = await sendOut(R2, N2, W2, sd);
-      if (!otherTab(ep)) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -15516,6 +15532,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function takeRows(N2, W2, rows2, sd) {
     if (!rows2.size) return;
     otherTab();
+    notesJoined(N2);
     const mine2 = mineNow2();
     const takes2 = [];
     const lost = [];
@@ -15527,6 +15544,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const g2 of rows2.values()) {
       const h3 = N2.rows[g2.k];
       const X = heldAfter(g2.X, h3);
+      if (h3 && heldLater(h3, X)) continue;
       const o3 = W2.out[g2.k];
       if (o3 && o3.t === X.t && o3.dev === X.dev && o3.a === X.a && o3.place === placeOf2(X) && o3.s === X.s) {
         N2.rows[g2.k] = X;
@@ -17740,6 +17758,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
     let snap;
+    const ep0 = notesEpNow();
     try {
       snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -17747,6 +17766,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       cloudFail(e5);
       return false;
     }
+    if (movedFrom(ep0)) return false;
     trackEdits();
     const meta = {};
     const parts = {};
@@ -18080,7 +18100,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     writers = writersOf(snap.docs);
     const ph = snap.docs.find((x2) => x2.id === PHOTO_DOC && x2.exists);
-    await photoReconcile(ph ? rec(ph.data()) : null);
+    const photo = ph ? rec(ph.data()) : null;
     const remote = remoteDocs(snap.docs);
     const rids = Object.keys(remote);
     if (!rids.length) {
@@ -18093,6 +18113,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         fx.toast("Demo data cleared. It never goes into an account.");
       }
       readBegan = began;
+      await photoReconcile(photo);
       await cloudFlush();
       return;
     }
@@ -18178,6 +18199,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       conflictNote(stat);
     }
     readBegan = began;
+    await photoReconcile(photo);
     await cloudFlush();
   }
   var cloudChecked = false;

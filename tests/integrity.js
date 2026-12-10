@@ -154,6 +154,12 @@ const CASES = [
   ['switchback_moved', [/ALL PASS/], 'Switch Back answered after the other tab signed out and in: nothing it wrote is noted in the later log (RC59-3)'],
   ['switchback_moved', [/ALL PASS/], 'the same with the tab that switched back deaf to the other (RC59-3)', null, ['-', 'deaf']],
   ['rows_pass_moved', [/ALL PASS/], "a rows pass whose push is answered after the other tab signed out and in, the tab deaf to it: no notes of the log before are written (RC59-2)", null, ['-', 'deaf']],
+  // The recheck of those fixes (RC60). Each fails on 508d52e.
+  ['pull_photo', [/ALL PASS/], "a pull whose photo write is answered after the other tab signed out: nothing read is taken in (RC60-1)"],
+  ['pull_photo', [/ALL PASS/], 'the same with a session edited and deleted while signed out: it stays deleted (RC60-1)', null, ['-', 'editdel']],
+  ['crossback_moved', [/ALL PASS/], "the crossing back after Switch Back, its read answered after the other tab signed out: nothing read is taken in (RC60-3)"],
+  ['crossback_moved', [/ALL PASS/], 'the same with the tab deaf to the other: nothing said of two devices (RC60-3)', null, ['-', 'deaf']],
+  ['crossback_moved', [/ALL PASS/], 'the same with a session edited and deleted while signed out: it stays deleted (RC60-3)', null, ['-', 'editdel']],
   // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
   ['flush_thrice', [/ALL PASS/], "a send whose read the other tab's save overtakes three times: every correction stays (RC55-1)"],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],

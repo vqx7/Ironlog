@@ -434,7 +434,7 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
   return out;
 }
 /** Whether held row `x` is later than `y`: by version, then by its deletion's mark (a deletion keeps the copy's version). */
-const heldLater = (x: Held, y: Held): boolean =>
+export const heldLater = (x: Held, y: Held): boolean =>
   x.t !== y.t ? x.t > y.t : x.a !== y.a ? x.a > y.a : (x.saw ?? -1) > (y.saw ?? -1);
 /* Another tab's pass moved the notes on since this pass read them (`base`): a row only the other pass changed keeps its
    note, one only this pass changed keeps this pass's, and one both changed the later. Where the other pass changed any,
@@ -458,9 +458,34 @@ function rowsJoined(N: Notes, other: Notes, base: Notes | null): void {
   }
   if (moved) N.n = Math.min(N.n, other.n);
 }
+/** Joins into `N` the rows' notes another tab's pass wrote since this pass read them (rowsJoined), before a row read is
+    decided against them: decided on its notes as read, a row that tab saved and noted meanwhile had no note here, or
+    an older one, and a deletion made since of what it saved read as deleted on one side and changed on the other,
+    which takes the row back. */
+export function notesJoined(N: Notes): void {
+  const stored = rowsStored();
+  if (stored === null || stored === written) return;
+  const other = notesIn(N.acct, N.ep, stored);
+  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
+}
+/** Whether `text`, notes or the small key as stored, is of a log later than `ep`: another tab signed out, or in, since. */
+export function ofLaterLog(text: string | null, ep: number): boolean {
+  try {
+    const m = rec(parseJson(text || 'null'));
+    return !!m && typeof m['ep'] === 'number' && m['ep'] > ep;
+  } catch (e) {
+    // Notes that cannot be read describe no log: written over, as any reader of them makes them again.
+    log('rows-notes', e);
+    return false;
+  }
+}
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
 export function notesOut(N: Notes, own = true): void {
   if (!logOnPhone()) return;
+  /* Notes of a later log are never written over, as the document sync's are not (saveMeta): those of the log before,
+     written by a pass or a crossing whose request was answered after the other tab signed out and in, read there as no
+     notes at all, and that log's next pass decided every row it read with none, bringing deletions back. */
+  if (ofLaterLog(rowsStored(), N.ep)) return;
   /* The notes were written since this pass read them, by another tab of this phone or by this tab's own count of a
      record a sync removed (rowsRemoved): what was recorded is kept, never written over. A pass waits at most for
      another tab's lock (rowsync.ts oneTab), so a tab frozen mid-pass comes back to notes another tab's pass moved on:
