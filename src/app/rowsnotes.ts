@@ -433,16 +433,43 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
   for (const k in gone) if (typeof gone[k] === 'number') out.gone[k] = ansNum(gone[k]);
   return out;
 }
+/** Whether held row `x` is later than `y`: by version, then by its deletion's mark (a deletion keeps the copy's version). */
+const heldLater = (x: Held, y: Held): boolean =>
+  x.t !== y.t ? x.t > y.t : x.a !== y.a ? x.a > y.a : (x.saw ?? -1) > (y.saw ?? -1);
+/* Another tab's pass moved the notes on since this pass read them (`base`): a row only the other pass changed keeps its
+   note, one only this pass changed keeps this pass's, and one both changed the later. Where the other pass changed any,
+   the read position is the earlier of the two, so rows read by one pass alone are read again. Written over, the other
+   tab's note of a row it had just deleted was lost, so a restore made here read as no change, and lost to that deletion. */
+/** Joins into notes `N` the rows' notes `other` wrote since this pass read `base` (above). */
+function rowsJoined(N: Notes, other: Notes, base: Notes | null): void {
+  const same = (x: Held | undefined, y: Held | undefined): boolean =>
+    x === y || (!!x && !!y && heldText(x) === heldText(y));
+  let moved = false;
+  for (const k of new Set([...Object.keys(N.rows), ...Object.keys(other.rows)])) {
+    const b = base ? base.rows[k] : undefined,
+      m = N.rows[k],
+      t = other.rows[k];
+    if (same(t, b)) continue;
+    moved = true;
+    if (same(m, b) || !m || (t && heldLater(t, m))) {
+      if (t) N.rows[k] = t;
+      else delete N.rows[k];
+    }
+  }
+  if (moved) N.n = Math.min(N.n, other.n);
+}
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
 export function notesOut(N: Notes, own = true): void {
   if (!logOnPhone()) return;
   /* The notes were written since this pass read them, by another tab of this phone or by this tab's own count of a
-     record a sync removed (rowsRemoved; a pass never runs in two tabs at once, oneTab): what was recorded is kept,
-     never written over. */
+     record a sync removed (rowsRemoved): what was recorded is kept, never written over. A pass waits at most for
+     another tab's lock (rowsync.ts oneTab), so a tab frozen mid-pass comes back to notes another tab's pass moved on:
+     each row's note is joined (rowsJoined). */
   const stored = rowsStored();
   if (stored !== null && stored !== written) {
     const other = notesIn(N.acct, N.ep, stored);
     if (other) {
+      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
       N.chk.removed = Math.max(N.chk.removed, other.chk.removed);
       for (const k in other.gone) N.gone[k] ??= other.gone[k] ?? 0;
       for (const f of other.find)

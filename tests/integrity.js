@@ -94,6 +94,31 @@ const CASES = [
   ['pingpong', [/ALL PASS/], 'the same signed in with the rows deciding: what is done reaches the account (RC54-7)', null, ['-', 'rows']],
   ['pingpong', [/ALL PASS/], 'the same with the documents deciding (RC54-7)', null, ['-', 'docs']],
   ['stale_pull', [/ALL PASS/], "the documents deciding, a pull slow to answer while the other tab saves to the account: nothing of that tab's undone (RC54-8)", null, ['-', 'slow']],
+  // The recheck of those fixes (RC55), its scripts, each failing on 0e3a7e4.
+  ['flush_stale_frozen', [/ALL PASS/], "the documents deciding, a send's read answered before the other tab saved and delivered after: both tabs' corrections stay (RC55-1)", null, ['-', 'hears', 'vis', 'toA']],
+  ['flush_stale_frozen', [/ALL PASS/], 'the same with the tab hearing none of the events it missed (RC55-1)', null, ['-', 'deaf', 'vis', 'toA']],
+  ['flush_stale', [/ALL PASS/], 'the same with both tabs running (RC55-1)'],
+  ['pull_thrice', [/ALL PASS/], "a pull overtaken three times by the other tab's saves takes nothing in (RC55-2)", null, ['-', '3']],
+  ['notes_clobber', [/ALL PASS/], "a send's answer arriving before the tab is shown leaves the other tab's notes as they were (RC55-3)", null, ['-', 'answer', 'deaf=1']],
+  ['bulk_early_tap', [/ALL PASS/], 'a correction made while a read is under way never goes over a long write the other tab made (RC55-4)', null, ['-', 'tap']],
+  // The same read where a workout finished on another phone is read in (sessionFromCloud): it holds on every build.
+  ['session_stale', [/ALL PASS/], "a workout finished on another phone, read in while the other tab saves: that tab's correction and every set stay (RC55-1)", null, ['-', 'hears']],
+  ['session_stale', [/ALL PASS/], 'the same with the tab hearing none of the events it missed (RC55-1)', null, ['-', 'deaf']],
+  // The paced walks (tests/repro/paced_walk.js), with requests slower than a database read: these seeds fail on 0e3a7e4.
+  ['paced_walk', [/ALL PASS/], 'the documents deciding, walk seed 1: the setting given last stays (RC55-5)', null, ['-', 'docs', '1', '1', 'lat=60']],
+  ['paced_walk', [/ALL PASS/], 'the documents deciding, walk seed 8: the note typed last stays (RC55-1)', null, ['-', 'docs', '8', '1', 'lat=60']],
+  ['paced_walk', [/ALL PASS/], 'the rows deciding, walk seeds 80 and 137: a session restored after the other tab deleted it stays (NEW-309)', null, ['-', 'rows', '80', '1', 'lat=60']],
+  ['paced_walk', [/ALL PASS/], 'the same, walk seed 137 (NEW-309)', null, ['-', 'rows', '137', '1', 'lat=60']],
+  // lat=0: each request answered before a read of the other tab's documents from the database ends, as a large log's
+  // whole read can take longer than a request. These seeds fail on 0e3a7e4 (and on c690a20), and pass on the live 2.81,
+  // whose log is read at once: a send or a pull made while that read was under way worked on a log behind (NEW-310).
+  ['paced_walk', [/ALL PASS/], 'the documents deciding, a session restored in one tab after the other deleted it stays restored (NEW-310)', null, ['-', 'docs', '28', '1']],
+  ['paced_walk', [/ALL PASS/], 'the same, walk seed 100 (NEW-310)', null, ['-', 'docs', '100', '1']],
+  ['paced_walk', [/ALL PASS/], 'the documents deciding, a session deleted stays deleted (NEW-310)', null, ['-', 'docs', '95', '1']],
+  ['paced_walk', [/ALL PASS/], 'the documents deciding, a workout finished in one tab is closed in both, its sets once (NEW-310)', null, ['-', 'docs', '82', '1']],
+  ['paced_walk', [/ALL PASS/], 'the same, walk seed 127 (NEW-310)', null, ['-', 'docs', '127', '1']],
+  ['paced_walk', [/ALL PASS/], 'forty paced walks with the rows deciding (RC55)', null, ['-', 'rows', '1', '40', 'lat=60']],
+  ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],
 ];
 
 function run(name, args = []) {

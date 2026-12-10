@@ -269,7 +269,12 @@ export function saveMeta(): boolean {
       log('tabs', new Error('newer sync notes from another tab; not written over'));
       return false;
     }
-    // Notes the other tab wrote and this one has not heard are joined in, never written over.
+    /* Notes the other tab wrote and this one has not heard are joined in, never written over: while the log they
+       describe is not yet taken in here, notesCatchUp does not join them, and these wait for them (they are written
+       once it is, mergeIn). Written over then, the other tab's record times were gone, and its last edit, not yet sent,
+       lost to an older copy. */
+    const stored = notesStored();
+    if (stored != null && stored !== notesSeen && storedElsewhere() != null) return false;
     notesCatchUp();
     const text = JSON.stringify({
       meta: cloud.meta,

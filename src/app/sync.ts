@@ -889,6 +889,10 @@ export async function cloudFlush(): Promise<void> {
   if (asked) await asked;
   if (rowsStop()) return;
   if (rowsDecideHere()) return rowSync();
+  /* Another tab's documents are being read from the database (save.ts storedElsewhere): the log here is behind the one
+     stored, and sent now it would put this tab's older copies over that tab's changes in the account. Nothing is sent
+     until they are read in; the join saves, and that save syncs (as the rows' pass, rowsync.ts otherTab). */
+  if (storedElsewhere() === 'reading') return;
   if (editsPending()) trackEdits();
   const todo = changedDocs();
   /* The draft goes up last: Finish empties it and adds the
@@ -942,10 +946,20 @@ export async function cloudFlush(): Promise<void> {
       for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
         /* Read before write. If another device changed this document since we last agreed on it, merge record by
            record instead of overwriting, or take it in by a pull (above cloudFlush). */
+        const knew = cloud.meta[x.id]?.h;
         const snap = await withTimeout(ref(x.id).get(), SYNC_MS.net, 'sync-read');
         // An edit made while the account was read is noted with its time before the edit time is read below (the
         // rule above resyncLocalH).
         trackEdits();
+        /* The other tab synced this document while it was read: the copy read is older than the one the notes now say the
+           account holds, and merged against them it read as the account's change and undid that tab's save. It is read
+           again. */
+        if (cloud.meta[x.id]?.h !== knew) continue;
+        // The other tab's documents began to be read while this one was (above): nothing more is sent until they are in.
+        if (storedElsewhere() === 'reading') {
+          tellTakenIn();
+          return;
+        }
         ownWrite(x.id, snap && snap.exists ? rec(snap.data()) : null);
         const m = cloud.meta[x.id];
         /* Sets logged while that read was in flight are in state, not in the
@@ -1531,7 +1545,6 @@ export async function cloudPull(): Promise<void> {
   // Never called with an argument: the queue (cq) hands each step what the step before it returned.
   return pullAll(0);
 }
-/** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own. */
 /** How many times a pull reads the account again when the other tab synced while its read was on its way (pullAll). */
 const PULL_AGAIN = 2;
 /** What the notes say the account holds, by document, to tell whether another tab synced meanwhile (pullAll). */
@@ -1541,6 +1554,7 @@ const agreedNow = (): string =>
       .sort()
       .map(k => [k, cloud.meta[k]?.h])
   );
+/** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own; `again`, how many times it has read the account again. */
 async function pullAll(said: number, again = 0): Promise<void> {
   if (!cloud.on || !cloud.db || !syncMayStart()) return;
   if (rowsDecideHere()) return rowSync();
@@ -1588,12 +1602,26 @@ async function pullAll(said: number, again = 0): Promise<void> {
      would be lost. Then what the other tab synced while this one waited for the account is read before this tab's
      notes are. */
   const other = storedElsewhere();
-  if (other != null && other !== 'reading') mergeIn(other, false);
+  /* That tab's documents are still being read from the database: nothing read from the account is taken in over a log
+     behind the one stored, and the next sync, once they are in, pulls again. */
+  if (other === 'reading') {
+    pulled = false;
+    conflictNote({ conflicts: said });
+    return;
+  }
+  if (other != null) mergeIn(other, false);
   notesCatchUp();
   /* The other tab synced while this read was on its way: the account holds what it saved there, which this read may not,
      and read against the other tab's notes that read's older copies looked changed in the account and were taken in,
-     undoing that tab's saves in both tabs and, sent back, in the account. The account is read again. */
-  if (again < PULL_AGAIN && agreedNow() !== knew) return pullAll(said, again + 1);
+     undoing that tab's saves in both tabs and, sent back, in the account. The account is read again, and a read
+     overtaken every time takes nothing in. */
+  if (agreedNow() !== knew) {
+    if (again < PULL_AGAIN) return pullAll(said, again + 1);
+    // Overtaken every time: nothing read is taken in, and the sync reads again at its next try.
+    conflictNote({ conflicts: said });
+    cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
+    return;
+  }
   writers = writersOf(snap.docs);
   // The profile photo, from the same listing: a document of its own, so nothing below reads it.
   const ph = snap.docs.find(x => x.id === PHOTO_DOC && x.exists);

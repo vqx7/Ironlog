@@ -173,9 +173,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   A tab that cannot reach its log, its database not opening at the start (`inDbHere`) or not read since (`logLost`),
   runs no further: one line over its page, the rest of it inert, "Your log did not open: close and reopen the app"
   (`LOST_LINE`, page.ts `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log
-  (NEW-301, RC50, RC51); a change made as that read fails is not kept, and the line says so at once (NEW-303). A rows
-  pass decides and sends only on the log as stored: while another tab's documents are still being read, or where its
-  tab cannot reach its log, it stops (`otherTab`, rowsync.ts; RC52-1). An open slow to answer is waited
+  (NEW-301, RC50, RC51); a change made as that read fails is not kept, and the line says so at once (NEW-303). A sync
+  decides and sends only on the log as stored: while another tab's documents are still being read, or where its tab
+  cannot reach its log, the rows' pass stops (`otherTab`, rowsync.ts; RC52-1), and so do the documents' send and pull
+  (`cloudFlush`, `pullAll`; NEW-310). An open slow to answer is waited
   for, the page saying so after 4 s and taking the line away once the log is read. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
   (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
   write that neither the database nor the copy holds is joined against its document as it stood before it, and written
@@ -187,7 +188,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   `saveWaits`; RC54-6), an edit made meanwhile keeps the moment it was made (`markEdit` in `saveNow`'s wait; NEW-308),
   and that tab's notes are taken in with its log (`mergeIn`), not before (`onStorage`, as `notesCatchUp`; NEW-307,
   RC54-1). A large write keeps in the copy what the database lacks, and is published again once in (`publishAgain`;
-  RC54-2, RC54-3).
+  RC54-2, RC54-3). A read of the database whose copy changed meanwhile is taken as of the copy before it (`logFromDb`;
+  RC55-4). A send or a pull whose read the other tab's notes overtook reads again, a pull overtaken every time taking
+  nothing in (RC55-1, RC55-2); notes of the other tab's not yet taken in wait for its log (`saveMeta`; RC55-3); and the
+  rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
