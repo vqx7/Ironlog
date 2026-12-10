@@ -15448,6 +15448,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       writeAll(N2, W2);
       if (!otherTab(ep)) return;
       const again3 = await sendOut(R2, N2, W2, sd);
+      if (!otherTab(ep)) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -17683,7 +17684,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function writeBack() {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
+    const ep0 = notesEpNow();
     const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
+    if (movedFrom(ep0)) return false;
     const read = /* @__PURE__ */ new Map();
     for (const d3 of snap.docs) if (d3.exists && isChunkId(d3.id)) read.set(d3.id, rec(d3.data()));
     const mine2 = chunksOf(state);
@@ -17702,6 +17705,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         back: true
       };
       if (!await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, "sync-write")) return false;
+      if (movedFrom(ep0)) return false;
       cloud.meta[id] = { h: hashStr(json), at: at2, b: baseOf(id, parseJson(json)) };
     }
     const pd = snap.docs.find((d3) => d3.id === PHOTO_DOC && d3.exists);
@@ -18015,6 +18019,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (rowsStop()) return;
     setCloud("connecting");
+    const ep0 = notesEpNow();
     const began = Date.now();
     const gate2 = rowsGate();
     if (!Object.keys(cloud.meta).length) {
@@ -18049,7 +18054,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
-    const moved = notesMoved();
+    const moved = movedFrom(ep0);
     if (moved === "stop") {
       conflictNote({ conflicts: said4 });
       return;
