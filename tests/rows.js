@@ -2105,7 +2105,7 @@ function whereIn(St, id) {
       ['a write\'s answer that names a copy replaced decided by its own branch', `    const d = rule(m, was, prev, W);\n`, `    const d = putBack(m, was) ? ({ v: 'take', clash: false } as const) : ({ v: 'keep', clash: true } as const);\n`, ['a write taken over a copy the phone had not seen is decided by the one rule']],
       ['a copy Undo\'s own reading put aside of a record it places left in Recently deleted', `(t.id === id || aside(t))`, `(t.id === id)`, ['Undo of a delete after a move elsewhere leaves no copy in Recently deleted']],
       // Kept in two places: the pull joins the other tab's save before it reads, and what it took in is written with that save joined (save.ts writeTakenIn).
-      ['a pull in one tab written over the other tab\'s save not yet heard', [[`  const other = storedElsewhere();\n  if (other != null && other !== 'reading') mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`], [`  if (o && joinTaken) joinTaken(o);\n`, ``]], null, ['a pull in one tab keeps what the other tab saved before it was heard']],
+      ['a pull in one tab written over the other tab\'s save not yet heard', [[`  if (other != null) mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`], [`  if (o && joinTaken) joinTaken(o);\n`, ``]], null, ['a pull in one tab keeps what the other tab saved before it was heard']],
       ['a copy put aside that the step itself moved read as Undo\'s own', `asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));`, `asideOf(t, id) && !state.trash.some(x => x.id === t.id);`, ['Undo of an action on a copy put aside brings it back after the session changed elsewhere']],
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
@@ -2244,6 +2244,27 @@ function whereIn(St, id) {
       const dir = brokenCopy('the lock waited for without end', `    stop.abort();\n`, ``);
       const bad = await lockCase(dir).catch(e => ['crashed ' + e.message]);
       ok(bad.length > 0, 'the case fails with the lock waited for without end', 'nothing failed');
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* Two tabs of one phone, the one left frozen in the middle of a pass and shown again once the other's pass has moved
+       the notes on (tests/repro/paced_walk.js, seeds 80 and 137): each row's note is joined, never written over, so a
+       session restored after the other tab deleted it stays (NEW-309). */
+    const walkCase = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'paced_walk.js'), dir, 'rows', String(seed), '1', 'lat=60'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    {
+      for (const seed of [80, 137]) {
+        const out = walkCase(ROOT, seed);
+        ok(out.length === 0, `a tab frozen mid-pass keeps the other tab's rows' notes (walk seed ${seed})`, out);
+      }
+      const dir = brokenCopy('the rows\' notes written over', `      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``);
+      const bad = [80, 137].flatMap(seed => walkCase(dir, seed));
+      ok(bad.length === 2, 'both walks fail with the rows\' notes written over', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
     // A set ticked on B just before A switches the account: A switches only once the workout's row says what its own workout says, so the set is kept.
