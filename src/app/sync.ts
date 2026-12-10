@@ -1256,6 +1256,8 @@ async function crossBack(): Promise<boolean> {
   const db = cloud.db;
   if (!db || !cloud.uid) return false;
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
+  // The log whose notes this crossing works on (above movedFrom): moved while it read, nothing read is taken in.
+  const ep0 = notesEpNow();
   try {
     snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
   } catch (e) {
@@ -1263,6 +1265,7 @@ async function crossBack(): Promise<boolean> {
     cloudFail(e);
     return false;
   }
+  if (movedFrom(ep0)) return false;
   /* An edit made while the documents were read is noted now, with its time, as the pull notes one (cloudPull): the
      crossing below decides it as this phone's change, which it is, and never takes the documents' copy over it. */
   trackEdits();
@@ -1713,9 +1716,12 @@ async function pullAll(said: number, again = 0): Promise<void> {
     return;
   }
   writers = writersOf(snap.docs);
-  // The profile photo, from the same listing: a document of its own, so nothing below reads it.
+  /* The profile photo, from the same listing: a document of its own, so nothing below reads it. It is settled once the
+     log is taken in, since its write is a request: made before, the notes could move to another log while it was on
+     its way, and the read was taken in on them after the checks above, putting the account's log back on a phone
+     signed out meanwhile. */
   const ph = snap.docs.find(x => x.id === PHOTO_DOC && x.exists);
-  await photoReconcile(ph ? rec(ph.data()) : null);
+  const photo = ph ? rec(ph.data()) : null;
   const remote = remoteDocs(snap.docs);
   const rids = Object.keys(remote);
   if (!rids.length) {
@@ -1729,6 +1735,7 @@ async function pullAll(said: number, again = 0): Promise<void> {
       fx.toast('Demo data cleared. It never goes into an account.');
     }
     readBegan = began;
+    await photoReconcile(photo);
     await cloudFlush();
     return;
   }
@@ -1838,6 +1845,7 @@ async function pullAll(said: number, again = 0): Promise<void> {
     conflictNote(stat);
   }
   readBegan = began;
+  await photoReconcile(photo);
   await cloudFlush();
 }
 

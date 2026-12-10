@@ -2262,7 +2262,10 @@ function whereIn(St, id) {
         const out = walkCase(ROOT, seed);
         ok(out.length === 0, `a tab frozen mid-pass keeps the other tab's rows' notes (walk seed ${seed})`, out);
       }
-      const dir = brokenCopy('the rows\' notes written over', `      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``);
+      const dir = brokenCopy('the rows\' notes written over', [
+        [`      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``],
+        [`  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``]
+      ]);
       const bad = [80, 137].flatMap(seed => walkCase(dir, seed));
       ok(bad.length === 2, 'both walks fail with the rows\' notes written over', bad);
       fs.rmSync(dir, { recursive: true, force: true });
@@ -2270,6 +2273,14 @@ function whereIn(St, id) {
     /* A tab signed in while the other, shown, signed in on its sign-in and crossed and made a change: its own crossing,
        read before that change, stops once it finds that tab crossed (tests/repro/sign_walk.js, the rows, seed 38;
        NEW-313). */
+    const signWalk = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'sign_walk.js'), dir, 'rows', String(seed), '1', 'steps=30', 'lat=60'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
     const signCase = (dir, seed) => {
       try {
         execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'sign_walk.js'), dir, 'rows', String(seed), '1', 'steps=30', 'lat=30', 'deaf=1'], { stdio: 'pipe', timeout: 300000 });
@@ -2286,8 +2297,10 @@ function whereIn(St, id) {
       ok(bad.length === 1, 'the walk fails with the crossing made again', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
-    /* A pass whose push is answered after the other tab signed out and in writes no notes of the log before over that
-       log's (tests/repro/rows_pass_moved.js; RC59-2). */
+    /* The rows' notes and small key of a later log are never written over by a pass or a send answered after the other
+       tab signed out and in (RC59-2, RC60-2, RC60-4: tests/repro/rows_pass_moved.js, rows_digest.js, rows_parts.js), and
+       a pass decides the rows it reads with the notes the other tab's pass wrote meanwhile joined in (RC60-5:
+       tests/repro/frozen_pass.js, sign walks 9290 and 10039). Each with its rule broken fails. */
     const reproCase = (dir, script, args) => {
       try {
         execFileSync('node', [path.join(ROOT, 'tests', 'repro', script), dir, ...args], { stdio: 'pipe', timeout: 300000 });
@@ -2296,12 +2309,60 @@ function whereIn(St, id) {
         return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
       }
     };
+    const laterNotes = [
+      ['rows_digest.js', ['what=del'], 'a deletion made in the later log stays deleted after a daily check answered late'],
+      ['rows_digest.js', ['what=note'], 'nothing is said of two devices after a daily check answered late'],
+      ['rows_parts.js', ['what=note'], "a send in two pushes answered late keeps the note typed in the later log"]
+    ];
+    for (const [script, args, what] of laterNotes) {
+      const out = reproCase(ROOT, script, args);
+      ok(out.length === 0, what, out);
+    }
+    {
+      const dir = brokenCopy('notes written over a later log\'s', `  if (ofLaterLog(rowsStored(), N.ep)) return;\n`, ``);
+      for (const [script, args] of laterNotes.slice(0, 2)) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the notes written over a later log's`, bad);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     {
       const out = reproCase(ROOT, 'rows_pass_moved.js', []);
-      ok(out.length === 0, 'a pass answered after the other tab signed out and in writes no notes over the later log\'s', out);
-      const dir = brokenCopy('the notes of the log before written after a send', `    if (!otherTab(ep)) return;\n    writeAll(N, W);\n    if (!again) break;\n`, `    writeAll(N, W);\n    if (!again) break;\n`);
-      const bad = reproCase(dir, 'rows_pass_moved.js', []);
-      ok(bad.length === 1, 'the case fails with the notes written after the send', bad);
+      ok(out.length === 0, 'a pass answered after the other tab signed out and in writes no small key over the later log\'s', out);
+      const dir = brokenCopy('a small key written over a later log\'s', `  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``);
+      for (const [script, args] of [['rows_pass_moved.js', []], ['rows_parts.js', ['what=note']]]) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the small key written over a later log's`, bad);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    {
+      const frozen = [['frozen_pass.js', []], ['frozen_pass.js', ['what=edit']]];
+      for (const [script, args] of frozen) {
+        const out = reproCase(ROOT, script, args);
+        ok(out.length === 0, `a pass resumed after the other tab saved keeps a deletion made meanwhile (${args.join(' ') || 'a session'})`, out);
+      }
+      for (const seed of [9290, 10039]) {
+        const out = signWalk(ROOT, seed);
+        ok(out.length === 0, `sign walk ${seed} (rows, lat 60) passes`, out);
+      }
+      const dir = brokenCopy('rows decided on the notes as the pass read them', `  notesJoined(N);\n`, ``);
+      for (const [script, args] of frozen) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the rows decided on the notes as read`, bad);
+      }
+      for (const seed of [9290, 10039]) ok(signWalk(dir, seed).length === 1, `sign walk ${seed} fails with the rows decided on the notes as read`);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    // With the other tab's notes joined in, a row read before the later copy they note is not decided: decided, paced walk
+    // 40 took an older copy over a deletion and a setting made since.
+    {
+      const paced = dir => reproCase(dir, 'paced_walk.js', ['rows', '40', '1', 'lat=60']);
+      const out = paced(ROOT);
+      ok(out.length === 0, 'paced walk 40 (rows) keeps the deletion and the setting made last', out);
+      const dir = brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``);
+      const bad = paced(dir);
+      ok(bad.length === 1, 'paced walk 40 fails with a row read before its note decided', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
     /* A tab frozen in the middle of a pass, the other tab signing out and in meanwhile: the pass, resumed, takes that tab's
