@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-+XuhXXKSYSzRFDkMkZbp/8muwXHTDY/rZt44IpqXxCc=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-67QREu7fKYjkq5aZItyXpPRsv4IgxSqaKK6a5cHDP+w=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="app-build" content="2026.12.08-r134">
@@ -15368,6 +15368,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       writeAll(N2, W2);
       if (!otherTab(ep)) return;
       const again3 = await sendOut(R2, N2, W2, sd);
+      if (!otherTab(ep)) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -17587,7 +17588,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function writeBack() {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
+    const ep0 = notesEpNow();
     const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
+    if (movedFrom(ep0)) return false;
     const read = /* @__PURE__ */ new Map();
     for (const d3 of snap.docs) if (d3.exists && isChunkId(d3.id)) read.set(d3.id, rec(d3.data()));
     const mine2 = chunksOf(state);
@@ -17606,6 +17609,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         back: true
       };
       if (!await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, "sync-write")) return false;
+      if (movedFrom(ep0)) return false;
       cloud.meta[id] = { h: hashStr(json), at: at2, b: baseOf(id, parseJson(json)) };
     }
     const pd = snap.docs.find((d3) => d3.id === PHOTO_DOC && d3.exists);
@@ -17919,6 +17923,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (rowsStop()) return;
     setCloud("connecting");
+    const ep0 = notesEpNow();
     const began = Date.now();
     const gate2 = rowsGate();
     if (!Object.keys(cloud.meta).length) {
@@ -17953,7 +17958,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
-    const moved = notesMoved();
+    const moved = movedFrom(ep0);
     if (moved === "stop") {
       conflictNote({ conflicts: said4 });
       return;
