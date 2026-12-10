@@ -357,6 +357,16 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r138 (2026-12-09, version 2.89; Swap's closest matches by movement first; tracker row NEW-147)
+
+- **Swap's closest matches (NEW-147; V, 2026-12-08 17:17: "Any other hidden Tom foolery should also be addressed"):**
+  the ranking's own rule is that a fly is replaced by a fly, not a press that shares its helper muscles, but the same
+  movement was worth 1.5 and a lift logged six times or more 1.6, so on the demo's log Swap on Cable Fly listed Barbell
+  Bench Press third. Swap's order is now by place, then score (`swapCandsIn`): a lift held back last (one loading a
+  flagged injury, then a much harder bodyweight lift the lifter does not do, in the order their 5 and 4 down gave),
+  then the same movement first, then the score (helper muscles shared, history, setup, a stall). Limited equipment
+  takes the first of the same list. tests/flows.js checks Cable Fly's three are flies (fails on 2.88).
+
 ### r137 (2026-12-08, version 2.88; plain words; tracker item 1e)
 
 - **Said once (V, 2026-12-08 16:02, "Yes rewrite per your rec"):** Stats' row of buttons over its sections, each named

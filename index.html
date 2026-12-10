@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.08-r137">
+<meta name="app-build" content="2026.12.09-r138">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2456,8 +2456,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.88";
-  var APP_VERSION = "2026.12.08-r137";
+  var DISPLAY_VERSION = "2.89";
+  var APP_VERSION = "2026.12.09-r138";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -10336,9 +10336,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     sets: 3
   };
   var SWAP_RANK = {
-    /** A much harder bodyweight lift the lifter does not already do. */
-    tooHard: 4,
-    pattern: 1.5,
     /** Logged before: 1, and 0.1 a session up to 6. */
     logged: 1,
     loggedStep: 0.1,
@@ -10347,8 +10344,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     side: 0.3,
     common: 0.3,
     equip: 0.4,
-    stalled: 0.5,
-    injured: 5
+    stalled: 0.5
   };
   var TRIM = { priority: 4, lagging: 2, compound: 1, order: 0.01, stops: [500, 1e3, 1500] };
   var TREND_WEEKS_SAID = 6;
@@ -10701,12 +10697,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const xs = IDXIn(M3).byEx[e5.id] || [];
     return xs.some((x2) => x2.pts.some((p3) => p3.r >= Math.max(1, (+(repMin || 0) || 1) - 2)));
   }
-  function swapScoreIn(M3, o3, e5, repMin) {
+  function swapHeldIn(M3, o3, e5, repMin) {
+    return (exInjuryIn(M3, e5) ? 2 : 0) + (HARD_EX.has(e5.id) && !HARD_EX.has(o3.id) && !canDoIn(M3, e5, repMin) ? 1 : 0);
+  }
+  function swapScoreIn(M3, o3, e5) {
     const I2 = IDXIn(M3);
     let s3 = e5.secondary.filter((x2) => o3.secondary.includes(x2)).length;
-    if (HARD_EX.has(e5.id) && !HARD_EX.has(o3.id) && !canDoIn(M3, e5, repMin)) s3 -= SWAP_RANK.tooHard;
-    const po = patternOf(o3);
-    if (po && po === patternOf(e5)) s3 += SWAP_RANK.pattern;
     const n3 = (I2.byEx[e5.id] || []).length;
     if (n3) s3 += SWAP_RANK.logged + Math.min(n3, SWAP_RANK.loggedCap) * SWAP_RANK.loggedStep;
     if (!!e5.bw === !!o3.bw) s3 += SWAP_RANK.bw;
@@ -10715,14 +10711,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (e5.equip === o3.equip || loadMode(e5) === "stack" && loadMode(o3) === "stack") s3 += SWAP_RANK.equip;
     const st = I2.exStats[e5.id];
     if (st && st.stalled) s3 -= SWAP_RANK.stalled;
-    if (exInjuryIn(M3, e5)) s3 -= SWAP_RANK.injured;
     return s3;
   }
   function swapCandsIn(M3, origId, equip, exclude, repMin) {
     const o3 = EXIn(M3, origId);
+    const po = patternOf(o3);
     return M3.s.exercises.filter(
       (e5) => !e5.archived && e5.id !== origId && e5.primary === o3.primary && !!e5.timed === !!o3.timed && (!equip || equip.has(e5.equip)) && !(exclude && exclude.has(e5.id))
-    ).map((e5) => ({ e: e5, s: swapScoreIn(M3, o3, e5, repMin) })).sort((a2, b2) => b2.s - a2.s || a2.e.name.localeCompare(b2.e.name));
+    ).map((e5) => ({
+      e: e5,
+      held: swapHeldIn(M3, o3, e5, repMin),
+      other: po && po === patternOf(e5) ? 0 : 1,
+      s: swapScoreIn(M3, o3, e5)
+    })).sort((a2, b2) => a2.held - b2.held || a2.other - b2.other || b2.s - a2.s || a2.e.name.localeCompare(b2.e.name)).map(({ e: e5, s: s3 }) => ({ e: e5, s: s3 }));
   }
   function eqPlanIn(M3, day, equip) {
     const keep = new Set(day.items.filter((it) => equip.has(EXIn(M3, it.exId).equip)).map((it) => it.exId));
