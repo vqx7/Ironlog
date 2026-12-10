@@ -45,6 +45,23 @@ function serve(r) {
   const m = u.match(/fonts\.local\/([a-z-]+)-(\d+)\.woff2$/); if (m && FACES.some(([, d, ws]) => d === m[1] && ws.includes(m[2]))) return r.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(`${FD}/${m[1]}/files/${m[1]}-latin-${m[2]}-normal.woff2`) });
   return r.abort();
 }
+/* From 2.85 the app starts once the log is read from the database (logstore.ts openLog), a moment after the page has
+   loaded: a page opened or reloaded here is ready once the app has started (window.__ironlog), as a lifter's is once
+   it draws. A build before 2.85 starts as it loads, so this waits for nothing there. */
+const STARTED_MS = 10000;
+function startsOn(page) {
+  for (const k of ['goto', 'reload']) {
+    const f = page[k].bind(page);
+    page[k] = async (...a) => {
+      const r = await f(...a);
+      await page.waitForFunction(() => !!window.__ironlog || !document.getElementById('view') || !!document.getElementById('lost'), null, { timeout: STARTED_MS }).catch(() => {});
+      return r;
+    };
+  }
+  return page;
+}
+/** The page's reading of the log as stored (open, above), for every page of a context. */
+const STORED = `window.__stored=()=>{const L=window.__ironlog;return L&&L.storedText?L.storedText():localStorage.getItem(L&&L.KEY?L.KEY:'ironlog.v1');};`;
 async function open(file, opts = {}) {
   // IRONLOG_FILE runs the same suites against another build (the standalone dist/index.html).
   if (file === 'index.html' && process.env.IRONLOG_FILE) file = process.env.IRONLOG_FILE;
@@ -54,9 +71,12 @@ async function open(file, opts = {}) {
   // Most suites were written on the six-day routine installs started with
   // before r29; they keep it. opts.realStarter runs a new install as shipped.
   if (!opts.realStarter) await ctx.addInitScript(`window.IRONLOG_STARTER='legacy';`);
+  /* The log as stored on the phone, what a reload reads: from 2.85 the database's documents with the write-ahead copy on
+     top (logstore.ts storedText), and on a build before it, or one with no database, its one text in localStorage. */
+  await ctx.addInitScript(STORED);
   if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;const off=new R(T).getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
   if (opts.state && !opts.stateOnce) await ctx.addInitScript(`localStorage.setItem('ironlog.v1', ${JSON.stringify(JSON.stringify(opts.state))});`);
-  const page = await ctx.newPage();
+  const page = startsOn(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => { errors.push('pageerror: ' + e.message); if (process.env.IL_STACK) console.log(e.stack); });
   // Software WebGL in headless Chromium reports itself as warnings; that is the test machine, not the app.
@@ -80,7 +100,7 @@ async function open(file, opts = {}) {
    other, as two tabs of the app on one phone. */
 async function tab(P, file, setup) {
   if (file === 'index.html' && process.env.IRONLOG_FILE) file = process.env.IRONLOG_FILE;
-  const page = await P.ctx.newPage();
+  const page = startsOn(await P.ctx.newPage());
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   // setup(ctx, page): what the page needs before it loads (a stand-in account set up per page).

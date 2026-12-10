@@ -17,12 +17,12 @@ const READ=()=>{const L=window.__ironlog;const S=L.state;const r6=v=>v==null?nul
     const bests={};for(const id of ids){const b=L.allTimeBests(id);bests[id]=b?{heavy:b.heavy?[r6(b.heavy.p.w),b.heavy.p.r,b.heavy.date]:null,est:b.est?r6(b.est.v):null,front:b.front.map(f=>[r6(f.p.w),f.p.r])}:null;}
     const next={};const R=L.activeRoutine();for(const d of R.days)for(const it of d.items){const g=L.suggest(it.exId,it);next[it.exId+'|'+it.uid]=g?[r6(g.w),g.text,g.target]:null;}
     L.ui.tab='history';L.render();document.querySelectorAll('#view details').forEach(d=>d.open=true);L.render();
-    return {w:S.sessions.map(x=>x.ex.map(b=>b.sets.map(q=>r6(q.w)))),
+    return {w:S.sessions.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(x=>[x.id,x.ex.map(b=>b.sets.map(q=>r6(q.w)))]),
       prs:L.IDX().prs.map(p=>[p.exId,p.sid,p.type,r6(p.w),p.r,!!p.big,r6(p.value)]),bests,
       rolling:Object.fromEntries(['chest','triceps','biceps','quads','upperBack','lats'].map(m=>[m,L.rolling7(m)])),
       next,history:document.getElementById('view').innerText.match(/\d+(?:[.,]\d+)*/g)};};
 (async()=>{const browser=await engine.launch();
-for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html','r131'],['baselines/r130.html','r130'],['baselines/r129.html','r129'],['baselines/r128.html','r128'],['baselines/r127.html','r127'],['baselines/r126.html','r126'],['baselines/r125.html','r125'],['baselines/r124.html','r124'],['baselines/r123.html','r123'],['baselines/r122.html','r122'],['baselines/r121.html','r121'],['baselines/r120.html','r120'],['baselines/r119.html','r119'],['baselines/r118.html','r118'],['baselines/r117.html','r117'],['baselines/r116.html','r116'],['baselines/r115.html','r115'],['baselines/r114.html','r114'],['baselines/r113.html','r113'],['baselines/r112.html','r112'],['baselines/r111.html','r111'],['baselines/r110.html','r110'],['baselines/r109.html','r109'],['baselines/r108.html','r108'],['baselines/r107.html','r107'],['baselines/r106.html','r106'],['baselines/r105.html','r105'],['baselines/r104.html','r104'],['baselines/r103.html','r103'],['baselines/r102.html','r102'],['baselines/r101.html','r101'],['baselines/r100.html','r100'],['baselines/r99.html','r99'],['baselines/r98.html','r98'],['baselines/r97.html','r97'],['baselines/r96.html','r96'],['baselines/r95.html','r95'],['baselines/r94.html','r94'],['baselines/r93.html','r93'],['baselines/r92.html','r92'],['baselines/r91.html','r91'],['baselines/r90.html','r90'],['baselines/r89.html','r89'],['baselines/r88.html','r88'],['baselines/r87.html','r87'],['baselines/r86.html','r86'],['baselines/r85.html','r85'],['baselines/r84.html','r84'],['baselines/r83.html','r83'],['baselines/r82.html','r82'],['baselines/r81.html','r81'],['baselines/r80.html','r80'],['baselines/r79.html','r79'],['baselines/r78.html','r78'],['baselines/r77.html','r77'],['baselines/r76.html','r76'],['baselines/r75.html','r75'],['baselines/r74.html','r74'],['baselines/r73.html','r73'],['baselines/r72.html','r72'],['baselines/r71.html','r71'],['baselines/r70.html','r70'],['baselines/r69.html','r69'],['baselines/r68.html','r68'],['baselines/r67.html','r67'],['baselines/r66.html','r66'],['baselines/r65-2.html','r65.2'],['baselines/r65.html','r65'],['baselines/r64.html','r64'],['baselines/r63.html','r63'],['baselines/r62.html','r62'],['baselines/r61.html','r61'],['baselines/r60.html','r60'],['baselines/r59.html','r59'],['baselines/r58.html','r58'],['baselines/r57.html','r57'],['baselines/r56-2.html','r56.2'],['baselines/r56-1.html','r56.1'],['baselines/r56.html','r56'],['baselines/r55.html','r55'],['baselines/r54.html','r54'],['baselines/r53.html','r53'],['baselines/r52.html','r52'],['baselines/r51.html','r51'],['baselines/r50.html','r50'],['baselines/r49.html','r49'],['baselines/r48.html','r48'],['baselines/r47.html','r47'],['baselines/r46.html','r46'],['baselines/r45.html','r45'],['baselines/r44.html','r44'],['baselines/r43.html','r43'],['baselines/r42.html','r42'],['baselines/r41.html','r41'],['baselines/r40.html','r40'],['baselines/r39.html','r39'],['baselines/r38.html','r38'],['baselines/r37.html','r37'],['baselines/r36.html','r36'],['baselines/r35.html','r35'],['baselines/r34-2.html','r34.2'],['baselines/r34-1.html','r34.1'],['baselines/r34.html','r34'],['baselines/r32-1.html','r32.1'],['baselines/r32.html','r32'],['baselines/r31-3.html','r31.3'],['baselines/r31-2.html','r31.2'],['baselines/r31-1.html','r31.1'],['baselines/r31.html','r31'],['baselines/r30-2.html','r30.2'],['baselines/r30.html','r30'],['baselines/r29-5.html','r29.5'],['baselines/r29.html','r29.4'],['baselines/r28.html','r28'],['baselines/r27.html','r27'],['baselines/r26.html','r26'],['baselines/r25.html','r25'],['baselines/r24.html','r24'],['baselines/r23.html','r23'],['baselines/r22.html','r22'],['baselines/r21.html','r21'],['baselines/r20.html','r20'],['baselines/r19.html','r19'],['baselines/r18.html','r18'],['baselines/r17.html','r17'],['baselines/r16.html','r16'],['baselines/r15.html','r15'],['baselines/r14.html','r14'],['baselines/r13.html','r13'],['baselines/r12.html','r12'],['baselines/r11.html','r11']]){
+for(const [file,label] of [['baselines/r133.html','r133'],['baselines/r132.html','r132'],['baselines/r131.html','r131'],['baselines/r130.html','r130'],['baselines/r129.html','r129'],['baselines/r128.html','r128'],['baselines/r127.html','r127'],['baselines/r126.html','r126'],['baselines/r125.html','r125'],['baselines/r124.html','r124'],['baselines/r123.html','r123'],['baselines/r122.html','r122'],['baselines/r121.html','r121'],['baselines/r120.html','r120'],['baselines/r119.html','r119'],['baselines/r118.html','r118'],['baselines/r117.html','r117'],['baselines/r116.html','r116'],['baselines/r115.html','r115'],['baselines/r114.html','r114'],['baselines/r113.html','r113'],['baselines/r112.html','r112'],['baselines/r111.html','r111'],['baselines/r110.html','r110'],['baselines/r109.html','r109'],['baselines/r108.html','r108'],['baselines/r107.html','r107'],['baselines/r106.html','r106'],['baselines/r105.html','r105'],['baselines/r104.html','r104'],['baselines/r103.html','r103'],['baselines/r102.html','r102'],['baselines/r101.html','r101'],['baselines/r100.html','r100'],['baselines/r99.html','r99'],['baselines/r98.html','r98'],['baselines/r97.html','r97'],['baselines/r96.html','r96'],['baselines/r95.html','r95'],['baselines/r94.html','r94'],['baselines/r93.html','r93'],['baselines/r92.html','r92'],['baselines/r91.html','r91'],['baselines/r90.html','r90'],['baselines/r89.html','r89'],['baselines/r88.html','r88'],['baselines/r87.html','r87'],['baselines/r86.html','r86'],['baselines/r85.html','r85'],['baselines/r84.html','r84'],['baselines/r83.html','r83'],['baselines/r82.html','r82'],['baselines/r81.html','r81'],['baselines/r80.html','r80'],['baselines/r79.html','r79'],['baselines/r78.html','r78'],['baselines/r77.html','r77'],['baselines/r76.html','r76'],['baselines/r75.html','r75'],['baselines/r74.html','r74'],['baselines/r73.html','r73'],['baselines/r72.html','r72'],['baselines/r71.html','r71'],['baselines/r70.html','r70'],['baselines/r69.html','r69'],['baselines/r68.html','r68'],['baselines/r67.html','r67'],['baselines/r66.html','r66'],['baselines/r65-2.html','r65.2'],['baselines/r65.html','r65'],['baselines/r64.html','r64'],['baselines/r63.html','r63'],['baselines/r62.html','r62'],['baselines/r61.html','r61'],['baselines/r60.html','r60'],['baselines/r59.html','r59'],['baselines/r58.html','r58'],['baselines/r57.html','r57'],['baselines/r56-2.html','r56.2'],['baselines/r56-1.html','r56.1'],['baselines/r56.html','r56'],['baselines/r55.html','r55'],['baselines/r54.html','r54'],['baselines/r53.html','r53'],['baselines/r52.html','r52'],['baselines/r51.html','r51'],['baselines/r50.html','r50'],['baselines/r49.html','r49'],['baselines/r48.html','r48'],['baselines/r47.html','r47'],['baselines/r46.html','r46'],['baselines/r45.html','r45'],['baselines/r44.html','r44'],['baselines/r43.html','r43'],['baselines/r42.html','r42'],['baselines/r41.html','r41'],['baselines/r40.html','r40'],['baselines/r39.html','r39'],['baselines/r38.html','r38'],['baselines/r37.html','r37'],['baselines/r36.html','r36'],['baselines/r35.html','r35'],['baselines/r34-2.html','r34.2'],['baselines/r34-1.html','r34.1'],['baselines/r34.html','r34'],['baselines/r32-1.html','r32.1'],['baselines/r32.html','r32'],['baselines/r31-3.html','r31.3'],['baselines/r31-2.html','r31.2'],['baselines/r31-1.html','r31.1'],['baselines/r31.html','r31'],['baselines/r30-2.html','r30.2'],['baselines/r30.html','r30'],['baselines/r29-5.html','r29.5'],['baselines/r29.html','r29.4'],['baselines/r28.html','r28'],['baselines/r27.html','r27'],['baselines/r26.html','r26'],['baselines/r25.html','r25'],['baselines/r24.html','r24'],['baselines/r23.html','r23'],['baselines/r22.html','r22'],['baselines/r21.html','r21'],['baselines/r20.html','r20'],['baselines/r19.html','r19'],['baselines/r18.html','r18'],['baselines/r17.html','r17'],['baselines/r16.html','r16'],['baselines/r15.html','r15'],['baselines/r14.html','r14'],['baselines/r13.html','r13'],['baselines/r12.html','r12'],['baselines/r11.html','r11']]){
   const P=await open(file,{browser,clock:'2026-09-26T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;const s=L.state;s.settings.onboarded=true;s.settings.priorities=['chest','biceps'];s.settings.heightCm=178;s.settings.bands.biceps=[12,22];
     s.exercises.push({id:'c_x',name:'My Curl',primary:'biceps',secondary:['forearms'],equip:'dumbbell',bw:false,custom:true,archived:false,note:'x'});
@@ -30,10 +30,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     s.injuries=[{id:'j',m:'triceps',note:'',date:'2026-09-20'}];L.makeDemo();
     s.draft=null;L.render();});
   await P.page.waitForTimeout(500);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const old=JSON.parse(raw);
   const N=await open('index.html',{browser,state:old,clock:'2026-09-26T10:00:00'});
-  const r=await N.page.evaluate(()=>{const s=window.__ironlog.state;return {v:s.version,n:s.sessions.length,sets:s.sessions.reduce((a,x)=>a+x.ex.reduce((b,e)=>b+e.sets.length,0),0),ex:s.exercises.length,cx:!!s.exercises.find(e=>e.id==='c_x'),pri:s.settings.priorities,h:s.settings.heightCm,band:s.settings.bands.biceps,priors:s.priors===undefined?0:(s.priors||[]).length,priorsRaw:JSON.parse(localStorage.getItem('ironlog.v1')||'{}').priors,inj:s.injuries.length,crash:document.body.innerText.includes('Something broke')};});
+  const r=await N.page.evaluate(()=>{const s=window.__ironlog.state;return {v:s.version,n:s.sessions.length,sets:s.sessions.reduce((a,x)=>a+x.ex.reduce((b,e)=>b+e.sets.length,0),0),ex:s.exercises.length,cx:!!s.exercises.find(e=>e.id==='c_x'),pri:s.settings.priorities,h:s.settings.heightCm,band:s.settings.bands.biceps,priors:s.priors===undefined?0:(s.priors||[]).length,priorsRaw:JSON.parse(__stored()||'{}').priors,inj:s.injuries.length,crash:document.body.innerText.includes('Something broke')};});
   const oldSets=old.sessions.reduce((a,x)=>a+x.ex.reduce((b,e)=>b+e.sets.length,0),0);
   ok(r.v===5&&r.n===old.sessions.length&&r.sets===oldSets,`${label}: every session and set kept`,[r.n,r.sets,oldSets]);
   ok(r.cx&&r.pri.join()==='chest,biceps'&&r.h===178&&r.band.join()==='12,22'&&r.inj===1,`${label}: custom exercise, settings, bands, injuries kept`,r);
@@ -71,15 +71,15 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
       for(let t=Date.parse('2026-09-14T12:00:00Z');;t+=864e5){const date=new Date(t).toISOString().slice(0,10);if(date>='2026-10-15')break;if(![1,3,5].includes(new Date(t).getUTCDay()))continue;
         const di=tr[k%tr.length],day=R.days[di];S.sessions.push({id:'m'+k,date,dayIdx:di,dayId:day.id,dayName:day.name,routineId:R.id,notes:'',ex:day.items.map(it=>({exId:it.exId,rr:[+it.repMin,+it.repMax],sets:Array.from({length:+it.sets},()=>({w:60+2.5*k,r:+it.repMin,rir:+it.rir,done:true}))}))});k++;}
       S.draft=null;L.saveNow();return {chest:S.settings.bands.chest.slice(),fit:S.settings.bandsFit||null};},typed);
-    const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+    const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
     const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-15T10:00:00',realStarter:true});
-    const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {bands:S.settings.bands,fit:S.settings.bandsFit||null,saved:saved.settings.bands.chest,coach:L.coach().text};});
+    const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const saved=JSON.parse(__stored());return {bands:S.settings.bands,fit:S.settings.bandsFit||null,saved:saved.settings.bands.chest,coach:L.coach().text};});
     const want={...WANT,...(typed?{chest:[9,20]}:{})};
     ok(before.chest[0]===(typed?9:8)&&(label==='r43'?before.fit===null:before.fit&&before.fit.chest===8),`${label}: the pick fitted chest to 8 with that reading${label==='r43'?', and recorded no floors':', and recorded the floors'}`,before);
     ok(Object.entries(want).every(([m,b])=>r.bands[m][0]===b[0]&&r.bands[m][1]===b[1])&&r.bands.quads.join()==='10,20'&&r.fit&&Object.keys(r.fit).length===Object.keys(FLOORS).length&&Object.entries(FLOORS).every(([m,v])=>r.fit[m]===v)&&r.saved.join()===want.chest.join(),`${label}: on this build the app's own targets follow r54's plan (chest, triceps and upper back 7, four muscles 3)${typed?', chest as typed stays at 9':''}, r54's floors are recorded, and it is saved`,r);
     // The three weeks averaged hold four A days, so chest is on plan; a target typed above the plan is the lifter's, and the plan is short of it.
     ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add /.test(r.coach):/^Every muscle (at target|on plan), nothing stalled\./.test(r.coach),typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target or on plan, not "add a set"`,r.coach);
-    const raw2=await N.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await N.ctx.close();
+    const raw2=await N.page.evaluate(()=>__stored());await N.ctx.close();
     const N2=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
     const again=await N2.page.evaluate(()=>{const S=window.__ironlog.state;return {bands:S.settings.bands,fit:S.settings.bandsFit||null};});
     ok(JSON.stringify(again)===JSON.stringify({bands:r.bands,fit:r.fit}),`${label}: opened again, nothing moves: the refit is once`,again);
@@ -103,9 +103,9 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     // Then a session in progress, trimmed the same way.
     L.ACT.startSession({dataset:{day:'0',light:'0'}});const d2=L.state.draft;d2.ex=d2.ex.filter(x=>x.exId==='bench');L.ACT.shortOpen();L.ui.modal.mins=15;L.ACT.shortApply();L.saveNow();
     // The record as r53 reads it back from the phone (its normalize, the form its sync hash is taken from), not the object Finish left in memory, whose keys are in another order.
-    const back=L.normalize(JSON.parse(localStorage.getItem('ironlog.v1'))).sessions.find(x=>x.id===saved.id);
+    const back=L.normalize(JSON.parse(__stored())).sessions.find(x=>x.id===saved.id);
     return {cut,saved:JSON.stringify(back),n:back.ex[0].sets.length,draftCut:!!L.state.draft.ex[0].cut};});
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   ok(made.cut&&made.draftCut&&JSON.parse(made.saved).ex[0].cut===true&&made.n<4,'set up: r53 marked the trimmed bench press, saved and in progress',made);
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-15T10:00:00',realStarter:true});
   const r=await N.page.evaluate((sid)=>{const L=window.__ironlog;const s=L.state;const ss=s.sessions.find(x=>x.id===sid);const x=(L.IDX().byEx.bench||[]).find(q=>q.sid===sid);
@@ -129,10 +129,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     const di=R.days.findIndex(d=>d.rest);const R2=L.activeRoutine();R2.days[di].items.push({...R2.days[0].items[0],uid:'zz'});R2.days[di].rest=false;L.invalidate();L.saveNow();
     return {pw:L.state.sessions.slice(0,3).map(x=>x.pw===undefined?'none':x.pw),streak:L.weekStreak().weeks};});
   ok(JSON.stringify(mk.pw)==='["none","none",4]'&&mk.streak===3,'this build keeps a valid pw and drops 9 and "4"; three weeks of four read as a 3-week streak with a fifth day added since',mk);
-  const raw=await N.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await N.ctx.close();
+  const raw=await N.page.evaluate(()=>__stored());await N.ctx.close();
   const O=await open('baselines/r54.html',{browser,state:JSON.parse(raw),clock:'2026-10-15T10:00:00',realStarter:true});
-  const o=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();const ss=JSON.parse(localStorage.getItem('ironlog.v1')).sessions;return {pw:ss.map(x=>x.pw===undefined?'none':x.pw).join(),last:Object.keys(ss[5]).slice(-2).join()};});
-  const raw2=await O.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await O.ctx.close();
+  const o=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();const ss=JSON.parse(__stored()).sessions;return {pw:ss.map(x=>x.pw===undefined?'none':x.pw).join(),last:Object.keys(ss[5]).slice(-2).join()};});
+  const raw2=await O.page.evaluate(()=>__stored());await O.ctx.close();
   ok(o.pw==='none,none,4,4,4,4,4,4,4,4,4,4'&&o.last==='ex,pw','r54 loads it and saves it with every pw kept, after the fields r54 knows',o);
   const B=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
   const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {name:L.state.settings.userName,streak:L.weekStreak().weeks,pw:L.state.sessions.filter(x=>x.pw===4).length};});
@@ -155,10 +155,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     // Last but the unit its load was entered in (2.73), which goes last.
     return L.state.sessions[0].ex[0].sets.map(x=>x.sg===undefined?('sg' in x?'kept':'none'):JSON.stringify(x.sg)+(Object.keys(x).slice(-2).join()==='sg,u'?' last':''));});
   ok(JSON.stringify(mk)===JSON.stringify(['[60,8] last','[null,8] last','none','none','none','none']),'this build keeps a set\'s asked load and reps (or reps alone) last but its load\'s unit, and drops one on a warm-up, one that is not two numbers, and one with neither',mk);
-  const raw=await N.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await N.ctx.close();
+  const raw=await N.page.evaluate(()=>__stored());await N.ctx.close();
   const O=await open('baselines/r106.html',{browser,state:JSON.parse(raw),clock:'2026-11-12T10:00:00',realStarter:true});
-  const o=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();return JSON.parse(localStorage.getItem('ironlog.v1')).sessions[0].ex[0].sets.map(x=>x.sg===undefined?'none':JSON.stringify(x.sg));});
-  const raw2=await O.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await O.ctx.close();
+  const o=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();return JSON.parse(__stored()).sessions[0].ex[0].sets.map(x=>x.sg===undefined?'none':JSON.stringify(x.sg));});
+  const raw2=await O.page.evaluate(()=>__stored());await O.ctx.close();
   ok(JSON.stringify(o.slice(0,2))==='["[60,8]","[null,8]"]','2.60 loads it and saves it with each set\'s asked load and reps kept',o);
   const B=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-11-12T10:00:00',realStarter:true});
   const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {name:L.state.settings.userName,sg:L.state.sessions[0].ex[0].sets.slice(0,2).map(x=>JSON.stringify(x.sg))};});
@@ -175,13 +175,13 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     await P.page.evaluate(d=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;if(!S.draft){S.routines=[{id:'R1',name:'Mine',schedule:'cycle',days:[d]}];S.activeRoutineId='R1';S.sessions=[];L.state=L.normalize(S);L.invalidate();L.ACT.startSession({dataset:{day:'0',light:'0'}});}L.saveNow();},day);
     return P;};
   const read=P=>P.page.evaluate(()=>{const d=window.__ironlog.state.draft;return d?d.ex.map(b=>({hint:(b.hint||'').slice(0,20),again:b.hintAgain===undefined?'none':b.hintAgain})):null;});
-  let P=await start('baselines/r94.html');const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  let P=await start('baselines/r94.html');const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   P=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-11T10:00:00',realStarter:true});let a=await read(P);
   ok(a&&a.length===2&&a.every(b=>b.again==='none'&&/^First time/.test(b.hint))&&!P.errors.length,'a workout started on 2.48 loads here with its hints and no short line, which it never had',a);await P.ctx.close();
-  P=await start('index.html');a=await read(P);const raw2=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  P=await start('index.html');a=await read(P);const raw2=await P.page.evaluate(()=>__stored());await P.ctx.close();
   ok(a&&a.every(b=>/^First time: pick a load for 8 to 12 reps, about \d+ to spare\.$/.test(b.again)),'started here, each new lift carries the engine\'s short line',a);
   const O=await open('baselines/r94.html',{browser,state:JSON.parse(raw2),clock:'2026-11-11T10:00:00',realStarter:true});
-  await O.page.evaluate(()=>window.__ironlog.saveNow());const kept=JSON.parse(await O.page.evaluate(()=>localStorage.getItem('ironlog.v1'))).draft.ex.map(b=>b.hintAgain||'none');await O.ctx.close();
+  await O.page.evaluate(()=>window.__ironlog.saveNow());const kept=JSON.parse(await O.page.evaluate(()=>__stored())).draft.ex.map(b=>b.hintAgain||'none');await O.ctx.close();
   ok(kept.length===a.length&&kept.every((x,i)=>x===a[i].again),'2.48 keeps the short line when it saves the workout, word for word, so it comes back here',{kept,a});
 }
 // A workout in progress across 2.51 and 2.52 (NEW-129, the review of 2.52's REV13-7): 2.52 notes when the lifting began
@@ -193,11 +193,11 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const begin=async file=>{const P=await open(file,{browser,clock:'2026-11-11T10:00:00',realStarter:true});
     await P.page.evaluate(d=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;S.routines=[{id:'R1',name:'Mine',schedule:'cycle',days:[d]}];S.activeRoutineId='R1';S.sessions=[];L.state=L.normalize(S);L.invalidate();L.ACT.startSession({dataset:{day:'0',light:'0'}});
       const go=()=>{const s=L.state.draft.ex[0].sets[0];s.w=60;s.r=8;s.done=true;};if(L.act)L.act(go,{inProgress:true});else{go();L.saveNow();}},day);
-    const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();return raw;};
+    const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();return raw;};
   const raw=await begin('index.html');const here=JSON.parse(raw).draft;
   ok(here&&typeof here.begunAt==='number'&&typeof here.startedAt==='number','a workout begun here keeps when it was opened and when it began',here&&{startedAt:here.startedAt,begunAt:here.begunAt});
   const O=await open('baselines/r97.html',{browser,state:JSON.parse(raw),clock:'2026-11-11T10:30:00',realStarter:true});
-  await O.page.evaluate(()=>window.__ironlog.saveNow());const back=JSON.parse(await O.page.evaluate(()=>localStorage.getItem('ironlog.v1'))).draft;await O.ctx.close();
+  await O.page.evaluate(()=>window.__ironlog.saveNow());const back=JSON.parse(await O.page.evaluate(()=>__stored())).draft;await O.ctx.close();
   ok(back&&back.begunAt===here.begunAt&&back.startedAt===here.startedAt,'2.51 keeps both when it saves the workout, so the start comes back here',back&&{startedAt:back.startedAt,begunAt:back.begunAt});
   const old=JSON.parse(await begin('baselines/r97.html')).draft;
   const P=await open('index.html',{browser,state:{...JSON.parse(await begin('baselines/r97.html')),draft:old},clock:'2026-11-11T10:30:00',realStarter:true});
@@ -210,16 +210,16 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r111.html',{browser,clock:'2026-11-14T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.state.draft=null;L.saveNow();});
   await P.page.waitForTimeout(300);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-14T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {units:saved.exercises.filter(e=>'unit' in e).length,bw:'bwUnit' in saved.settings,ex:JSON.stringify(saved.exercises),set:JSON.stringify(saved.settings)};});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {units:saved.exercises.filter(e=>'unit' in e).length,bw:'bwUnit' in saved.settings,ex:JSON.stringify(saved.exercises),set:JSON.stringify(saved.settings)};});
   const o=JSON.parse(raw);
   ok(r.units===0&&!r.bw&&r.ex===JSON.stringify(o.exercises)&&r.set===JSON.stringify(o.settings),'r111: saved again here, no lift or scale given a unit, exercises and settings byte for byte',{units:r.units,bw:r.bw});
   await N.ctx.close();
   const S=JSON.parse(raw);
   S.exercises=S.exercises.map(e=>e.id==='bench'?{...e,unit:'kg'}:e.id==='dbCurl'?{...e,unit:'stone'}:e);S.settings.bwUnit='kg';
   const M=await open('index.html',{browser,state:S,clock:'2026-11-14T10:00:00'});
-  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));const ex=id=>saved.exercises.find(e=>e.id===id);return {bench:ex('bench').unit,curl:'unit' in ex('dbCurl'),bw:saved.settings.bwUnit};});
+  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());const ex=id=>saved.exercises.find(e=>e.id===id);return {bench:ex('bench').unit,curl:'unit' in ex('dbCurl'),bw:saved.settings.bwUnit};});
   ok(k.bench==='kg'&&!k.curl&&k.bw==='kg','a lift marked kg and the scale in kg are kept, saved again; a unit no build writes is dropped',k);
   ok(!M.errors.length&&!N.errors.length,'no console errors with units set',[...M.errors,...N.errors]);
   await M.ctx.close();
@@ -230,16 +230,16 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r123.html',{browser,clock:'2026-11-21T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.accent='blue';L.makeDemo();L.state.draft=null;L.saveNow();});
   await P.page.waitForTimeout(300);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-21T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {style:'style' in saved.settings,set:JSON.stringify(saved.settings),page:document.documentElement.dataset.style||null};});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {style:'style' in saved.settings,set:JSON.stringify(saved.settings),page:document.documentElement.dataset.style||null};});
   const o=JSON.parse(raw);
   ok(!r.style&&!r.page&&r.set===JSON.stringify(o.settings),'r123: saved again here, no style given, Standard drawn, settings byte for byte',{style:r.style,page:r.page});
   await N.ctx.close();
   for(const [v,want] of [['sunset','sunset'],['neon',null]]){
     const S=JSON.parse(raw);S.settings.style=v;
     const M=await open('index.html',{browser,state:S,clock:'2026-11-21T10:00:00'});
-    const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {style:saved.settings.style||null,accent:saved.settings.accent||null,page:document.documentElement.dataset.style||null};});
+    const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {style:saved.settings.style||null,accent:saved.settings.accent||null,page:document.documentElement.dataset.style||null};});
     ok(k.style===want&&k.page===want&&k.accent==='blue',want?'Sunset Coast is kept, saved again, and drawn; the accent stays stored under it':'a style no build writes is dropped, Standard drawn, the accent kept',k);
     ok(!M.errors.length,`no console errors with the style ${v}`,M.errors);
     await M.ctx.close();
@@ -254,10 +254,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r130.html',{browser,clock:'2026-12-02T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.state.draft=null;L.state.settings.restWeeks=['2026-11-16'];L.state.deloadWeek='2026-11-30';L.state.injuries=[{id:'i1',m:'j_knee',note:'',date:'2026-11-28'}];L.saveNow();});
   await P.page.waitForTimeout(300);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const o=JSON.parse(raw);
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-12-02T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {set:saved.settings,inj:JSON.stringify(saved.injuries),breaks:saved.breaks,dw:saved.deloadWeek,spans:L.spans().map(x=>`${x.k} ${x.from} ${x.to}`).sort(),rest:L.restDay('2026-11-18'),deload:L.deloadToday()};});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {set:saved.settings,inj:JSON.stringify(saved.injuries),breaks:saved.breaks,dw:saved.deloadWeek,spans:L.spans().map(x=>`${x.k} ${x.from} ${x.to}`).sort(),rest:L.restDay('2026-11-18'),deload:L.deloadToday()};});
   const setWas={...o.settings};delete setWas.restWeeks;
   ok(JSON.stringify(r.set)===JSON.stringify(setWas)&&r.inj===JSON.stringify(o.injuries)&&JSON.stringify(r.breaks)===JSON.stringify([{id:'2026-11-16',k:'rest',from:'2026-11-16',to:'2026-11-22'},{id:'2026-11-30',k:'deload',from:'2026-11-30',to:'2026-12-06'}])&&r.dw===null&&JSON.stringify(r.spans)===JSON.stringify(['deload 2026-11-30 2026-12-06','rest 2026-11-16 2026-11-22'])&&r.rest&&r.deload,'r130: saved again here, its rest week and deload week are the log\'s own breaks (a rest week and this week\'s deload), kept nowhere else; every other setting and the injuries byte for byte',{set:r.set,breaks:r.breaks,dw:r.dw,spans:r.spans,rest:r.rest,deload:r.deload});
   ok(!N.errors.length,'no console errors loading 2.81\'s marks',N.errors);
@@ -269,7 +269,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   S.weekPlans=[{id:'2026-11-30',r:S.activeRoutineId,n:3},{id:'2026-12-06',r:S.activeRoutineId,n:2},{id:'Dec 1',r:S.activeRoutineId,n:3}];
   S.injuries=[{id:'i1',m:'j_knee',note:'',date:'2026-11-28',ask:'2026-12-05'},{id:'i2',m:'chest',note:'',date:'2026-11-29',ask:'soon'}];
   const M=await open('index.html',{browser,state:S,clock:'2026-12-02T10:00:00'});
-  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,inj:saved.injuries,raw:localStorage.getItem('ironlog.v1')};});
+  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,inj:saved.injuries,raw:__stored()};});
   const wantBreaks=[{id:`2026-12-01:${S.activeRoutineId}:dX:1`,k:'skip',on:'2026-12-01',r:S.activeRoutineId,day:'dX',t:1764590000000},{id:'2026-12-03',k:'deload',from:'2026-12-03',to:'2026-12-03'},{id:'2026-12-14',k:'rest',from:'2026-12-14',to:'2026-12-20'}];
   const wantPlans=[{id:'2026-11-30',r:S.activeRoutineId,n:3},{id:'2026-12-06',r:S.activeRoutineId,n:2}];
   ok(JSON.stringify(k.breaks)===JSON.stringify(wantBreaks),'breaks: each valid span and skip kept in date order; a span ending before it starts, a kind no build writes, a skip with no day or no time and what is no record dropped',k.breaks);
@@ -280,7 +280,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   await M.ctx.close();
   for (const [base,name] of [['baselines/r130.html','2.81'],['baselines/r131.html','2.82']]) {
     const O=await open(base,{browser,state:JSON.parse(k.raw),clock:'2026-12-02T11:00:00'});
-    const b=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.unit=L.state.settings.unit;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,ask:saved.injuries[0].ask};});
+    const b=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.unit=L.state.settings.unit;L.saveNow();const saved=JSON.parse(__stored());return {breaks:saved.breaks,ease:saved.ease,plans:saved.weekPlans,ask:saved.injuries[0].ask};});
     ok(JSON.stringify(b.breaks)===JSON.stringify(wantBreaks)&&JSON.stringify(b.ease)===JSON.stringify([{id:'j_knee',on:'2026-12-01'}])&&JSON.stringify(b.plans)===JSON.stringify(wantPlans)&&b.ask==='2026-12-05',`${name} opening that log keeps the breaks, the eased area, the week's plan and the ask when it saves`,b);
     await O.ctx.close();
   }
@@ -293,9 +293,9 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r112.html',{browser,clock:'2026-11-14T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.state.draft=null;L.saveNow();});
   await P.page.waitForTimeout(300);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-14T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {mc:saved.sessions.reduce((a,s)=>a+s.ex.filter(b=>'mc' in b).length,0),ss:JSON.stringify(saved.sessions)};});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {mc:saved.sessions.reduce((a,s)=>a+s.ex.filter(b=>'mc' in b).length,0),ss:JSON.stringify(saved.sessions)};});
   const o=JSON.parse(raw);
   ok(r.mc===0&&r.ss===JSON.stringify(o.sessions),'r112: saved again here, no session given a machine, sessions byte for byte',{mc:r.mc});
   await N.ctx.close();
@@ -303,10 +303,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const s0=S.sessions[0],s1=S.sessions[1];
   s0.ex[0]={...s0.ex[0],mc:'0'};s1.ex[0]={...s1.ex[0],mc:{bad:1}};
   const M=await open('index.html',{browser,state:S,clock:'2026-11-14T10:00:00'});
-  const k=await M.page.evaluate(([a,b])=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));const f=id=>saved.sessions.find(s=>s.id===id).ex[0];return {a:f(a).mc,b:'mc' in f(b),keys:Object.keys(f(a))};},[s0.id,s1.id]);
+  const k=await M.page.evaluate(([a,b])=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());const f=id=>saved.sessions.find(s=>s.id===id).ex[0];return {a:f(a).mc,b:'mc' in f(b),keys:Object.keys(f(a))};},[s0.id,s1.id]);
   ok(k.a==='0'&&!k.b,'a machine named on a session is kept, saved again; one that is no name is dropped',k);
   const O=await open('baselines/r112.html',{browser,state:S,clock:'2026-11-14T10:00:00'});
-  const old=await O.page.evaluate(a=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));const e=saved.sessions.find(s=>s.id===a).ex[0];return {mc:e.mc,keys:Object.keys(e)};},s0.id);
+  const old=await O.page.evaluate(a=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());const e=saved.sessions.find(s=>s.id===a).ex[0];return {mc:e.mc,keys:Object.keys(e)};},s0.id);
   ok(old.mc==='0'&&JSON.stringify(old.keys)===JSON.stringify(k.keys),'2.66 keeps a session\'s machine when it saves, in the same place as here',{old,here:k.keys});
   ok(!M.errors.length&&!N.errors.length&&!O.errors.length,'no console errors with machines named',[...M.errors,...N.errors,...O.errors]);
   await M.ctx.close();await O.ctx.close();
@@ -319,9 +319,9 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r115.html',{browser,clock:'2026-11-15T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();L.state.draft=null;L.saveNow();});
   await P.page.waitForTimeout(300);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-15T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));return {named:saved.exercises.filter(e=>'machines' in e).length,ex:JSON.stringify(saved.exercises)};});
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {named:saved.exercises.filter(e=>'machines' in e).length,ex:JSON.stringify(saved.exercises)};});
   const o=JSON.parse(raw);
   ok(r.named===0&&r.ex===JSON.stringify(o.exercises),'r115: saved again here, no lift given machine names, exercises byte for byte',{named:r.named});
   await N.ctx.close();
@@ -329,10 +329,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const long='x'.repeat(41);
   S.exercises=S.exercises.map(e=>e.id==='machPress'?{...e,machines:{'0':'  Hammer   Strength ',s123:'Newtech','':'Nameless key',bad:7,blank:'  ',big:long}}:e.id==='legPress'?{...e,machines:'Booty Builder'}:e);
   const M=await open('index.html',{browser,state:S,clock:'2026-11-15T10:00:00'});
-  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));const ex=id=>saved.exercises.find(e=>e.id===id);return {press:ex('machPress').machines,leg:'machines' in ex('legPress'),keys:Object.keys(ex('machPress'))};});
+  const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());const ex=id=>saved.exercises.find(e=>e.id===id);return {press:ex('machPress').machines,leg:'machines' in ex('legPress'),keys:Object.keys(ex('machPress'))};});
   ok(JSON.stringify(k.press)===JSON.stringify({'0':'Hammer Strength',s123:'Newtech',big:'x'.repeat(40)})&&!k.leg,'a lift\'s machine names are kept, each in one line, a long one cut to 40 as other names are, saved again; an empty or non-text name, an empty key and names that are no list are dropped',k);
   const O=await open('baselines/r115.html',{browser,state:S,clock:'2026-11-15T10:00:00'});
-  const old=await O.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));const e=saved.exercises.find(x=>x.id==='machPress');return {has:'machines' in e,keys:Object.keys(e)};});
+  const old=await O.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());const e=saved.exercises.find(x=>x.id==='machPress');return {has:'machines' in e,keys:Object.keys(e)};});
   ok(old.has&&JSON.stringify(old.keys)===JSON.stringify(k.keys),'2.69 keeps a lift\'s machine names when it saves, in the same place as here',{old,here:k.keys});
   ok(!M.errors.length&&!N.errors.length&&!O.errors.length,'no console errors with machines named by name',[...M.errors,...N.errors,...O.errors]);
   await M.ctx.close();await O.ctx.close();
@@ -345,10 +345,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r115.html',{browser,clock:'2026-11-15T10:00:00'});
   const base=await P.page.evaluate(READ=>{const L=window.__ironlog;L.state.settings.onboarded=true;const LB=0.45359237;const mk=(id,date,blocks)=>({id,date,dayIdx:0,dayId:null,dayName:'Session',routineId:'',notes:'',free:true,ex:blocks.map(([exId,w,more])=>({exId,rr:[8,12],sets:[11,11,10].map(r=>({w:w*LB,r,rir:2,done:true})),...(more||{})}))});
     L.state.sessions=[mk('a1','2026-10-03',[['machPress',200],['bench',185]]),mk('a2','2026-10-10',[['machPress',205],['legPress',300]]),mk('a3','2026-10-17',[['machPress',120,{nw:true}],['bench',165,{nw:true}]]),mk('a4','2026-10-24',[['machPress',125],['legPress',310],['bench',170]]),mk('a5','2026-10-31',[['machPress',130],['latPulldown',140]])];
-    L.state=L.normalize(L.state);L.invalidate();L.saveNow();return {raw:localStorage.getItem('ironlog.v1'),read:new Function('return ('+READ+')')()()};},READ.toString());
+    L.state=L.normalize(L.state);L.invalidate();L.saveNow();return {raw:__stored(),read:new Function('return ('+READ+')')()()};},READ.toString());
   await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(base.raw),clock:'2026-11-15T10:00:00'});
-  const here=await N.page.evaluate(READ=>{const L=window.__ironlog;L.saveNow();return {saved:JSON.parse(localStorage.getItem('ironlog.v1')),read:new Function('return ('+READ+')')()()};},READ.toString());
+  const here=await N.page.evaluate(READ=>{const L=window.__ironlog;L.saveNow();return {saved:JSON.parse(__stored()),read:new Function('return ('+READ+')')()()};},READ.toString());
   const o=JSON.parse(base.raw);
   const brief=xs=>xs.map(q=>q.id+' '+q.ex.map(b=>b.exId+':'+(b.mc||'-')).join(' '));
   ok(JSON.stringify(here.saved.sessions)===JSON.stringify(o.sessions),'a 2.69 save loads and saves here as it was, every session byte for byte, none given a machine',{here:brief(here.saved.sessions),r115:brief(o.sessions)});
@@ -356,7 +356,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   ok(JSON.stringify(here.saved.exercises)===JSON.stringify(o.exercises)&&JSON.stringify(here.saved.settings)===JSON.stringify(o.settings),'its exercises and settings byte for byte');
   await N.ctx.close();
   const O=await open('baselines/r115.html',{browser,state:here.saved,clock:'2026-11-15T10:00:00'});
-  const back=await O.page.evaluate(READ=>{const L=window.__ironlog;L.saveNow();return {read:new Function('return ('+READ+')')()(),sessions:JSON.parse(localStorage.getItem('ironlog.v1')).sessions};},READ.toString());
+  const back=await O.page.evaluate(READ=>{const L=window.__ironlog;L.saveNow();return {read:new Function('return ('+READ+')')()(),sessions:JSON.parse(__stored()).sessions};},READ.toString());
   ok(JSON.stringify(back.read)===JSON.stringify(base.read)&&JSON.stringify(back.sessions)===JSON.stringify(here.saved.sessions),'2.69 opens the log saved here on the same machines and saves its sessions as they are',{back:back.read});
   ok(!N.errors.length&&!O.errors.length,'no console errors reading machines in a 2.69 log',[...N.errors,...O.errors]);
   await O.ctx.close();
@@ -383,16 +383,18 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   const P=await open('baselines/r118.html',{browser,clock:'2026-09-26T10:00:00'});
   await P.page.evaluate(SEED,LBK);await P.page.waitForTimeout(300);
   const was=await P.page.evaluate(READ);
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-09-26T10:00:00'});
   const now=await N.page.evaluate(READ);
   const mem=await N.page.evaluate(()=>{const S=window.__ironlog.state;return {sessions:S.sessions.filter(x=>/^k/.test(x.id)).map(x=>({id:x.id,u:x.ex.map(b=>b.sets.map(q=>q.u||null)),last:x.ex.map(b=>b.sets.map(q=>Object.keys(q).pop()))})),ex:['bench','dbCurl'].map(id=>{const e=S.exercises.find(x=>x.id===id);return {u:[e.incU||null,e.maxLoadU||null,e.goalU||null,e.barU||null],last:Object.keys(e).slice(-8).join()};}),bar:S.settings.barU||null};});
-  const saved=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return localStorage.getItem('ironlog.v1');});
+  const saved=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return __stored();});
   const o=JSON.parse(raw);
   const k=id=>mem.sessions.find(x=>x.id===id);
   ok(JSON.stringify(k('k1').u)==='[["kg","kg","kg"],["lb","lb"]]'&&JSON.stringify(k('k2').u)==='[["kg","lb","kg"],["lb"]]'&&k('k2').last.flat().every(x=>x==='u'),'r118: opened here, each set has the unit its load lies on (100 and 102.5 in kg, 225 lb in lb on the same bench, the curls in lb) and 61.37 its own kg, last among its fields',mem.sessions);
   ok(JSON.stringify(mem.ex[0].u)==='["kg","kg","kg","kg"]'&&JSON.stringify(mem.ex[1].u)==='["lb","lb","lb",null]'&&mem.ex[0].last==='incU,maxLoadU,barU,goalU,machineU,equipOwn,machineSet,machineKind'&&mem.bar==='lb','r118: a lift\'s step, heaviest load, goal and bar each have the unit its number lies on, last among the lift\'s fields but its machines\' units (2.74), the lifter\'s pick of a refiled lift\'s equipment (2.75), its machines\' setups (2.78.2) and their stack or plates (2.80); the bar in settings too',mem);
-  ok(saved===raw,'r118: saved again here, the log is 2.72\'s save byte for byte: each unit its number gives left out, the one it does not give (61.37 kg) kept, nothing to send again',{same:saved===raw});
+  // From 2.85 the phone keeps the log as its documents (logstore.ts), each the text the account's document is: compared document by document.
+  const docs=await N.page.evaluate(([raw,saved])=>{const L=window.__ironlog;const of=t=>{const c=L.chunksOf(JSON.parse(t));return Object.fromEntries(Object.keys(c).sort().map(id=>[id,L.storedJson(c[id])]));};const a=of(raw),b=of(saved);return {same:JSON.stringify(a)===JSON.stringify(b),ids:Object.keys(a).filter(id=>a[id]!==b[id])};},[raw,saved]);
+  ok(docs.same,'r118: saved again here, every document of the log is 2.72\'s save byte for byte: each unit its number gives left out, the one it does not give (61.37 kg) kept, nothing to send again',docs);
   ok(JSON.parse(saved).sessions.find(x=>x.id==='k2').ex[0].sets[2].u==='kg','r118: the unit a number does not give is in the save',{});
   ok(JSON.stringify(now.w)===JSON.stringify(was.w),'r118: every load read here is the load 2.72 read',{});
   ok(JSON.stringify(now.prs)===JSON.stringify(was.prs),'r118: the PR list is the one 2.72 read, set for set',{now:now.prs.length,was:was.prs.length});
@@ -404,15 +406,15 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   // A log made here with a set typed off every unit's steps (61.37 kg on a bench in lb), opened on 2.72 and saved
   // there: the unit is kept in its place, and back here it reads as typed.
   const M=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-09-26T10:00:00'});
-  const made=await M.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const s=L.state.sessions.find(x=>x.id==='k1');s.ex[0].sets.push({w:61.37,r:6,rir:2,warm:false,drop:false,u:'kg'});});L.saveNow();return localStorage.getItem('ironlog.v1');});
+  const made=await M.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const s=L.state.sessions.find(x=>x.id==='k1');s.ex[0].sets.push({w:61.37,r:6,rir:2,warm:false,drop:false,u:'kg'});});L.saveNow();return __stored();});
   await M.ctx.close();
   const O=await open('baselines/r118.html',{browser,state:JSON.parse(made),clock:'2026-09-26T10:00:00'});
-  const back=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();return JSON.parse(localStorage.getItem('ironlog.v1'));});
+  const back=await O.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.userName='Phone two';L.saveNow();return JSON.parse(__stored());});
   await O.ctx.close();
   const madeS=JSON.parse(made).sessions;
   ok(JSON.stringify(back.sessions)===JSON.stringify(madeS)&&back.sessions.find(x=>x.id==='k1').ex[0].sets[3].u==='kg','2.72 keeps the unit a number does not give when it saves, in its place: every session byte for byte',{});
   const B=await open('index.html',{browser,state:back,clock:'2026-09-26T10:00:00'});
-  const again=await B.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const s=L.state.sessions.find(x=>x.id==='k1');return {saved:JSON.parse(localStorage.getItem('ironlog.v1')),line:L.setStr(L.EX('bench'),s.ex[0].sets[3])};});
+  const again=await B.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const s=L.state.sessions.find(x=>x.id==='k1');return {saved:JSON.parse(__stored()),line:L.setStr(L.EX('bench'),s.ex[0].sets[3])};});
   ok(JSON.stringify(again.saved.sessions)===JSON.stringify(back.sessions)&&JSON.stringify(again.saved.exercises)===JSON.stringify(back.exercises)&&/^61\.4\skg×6/.test(again.line),
     'and back here the log saves as 2.72 left it, and 61.37 reads in kg, as typed (to a tenth: on no unit\'s steps)',{line:again.line});
   ok(!N.errors.length&&!M.errors.length&&!O.errors.length&&!B.errors.length,'no console errors reading a save from 2.72 with its units',[...N.errors,...M.errors,...O.errors,...B.errors]);
@@ -427,16 +429,16 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
 {
   const P=await open('baselines/r57.html',{browser,clock:'2026-10-24T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;S.settings.bands.forearms=[2,12];S.settings.bands.serratus=[3,6];L.saveNow();});
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-24T10:00:00'});
   const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const own=(S.settings.ownTargets||[]).slice(),before={forearms:L.hasTarget('forearms'),serratus:L.hasTarget('serratus')};
     S.settings.profile={...(S.settings.profile||{}),focus:['traps']};L.invalidate();
-    return {own,before,app:L.appBand('forearms').join('-'),after:L.hasTarget('forearms'),band:S.settings.bands.forearms.join('-'),saved:(JSON.parse(localStorage.getItem('ironlog.v1')).settings.ownTargets||[]).slice()};});
+    return {own,before,app:L.appBand('forearms').join('-'),after:L.hasTarget('forearms'),band:S.settings.bands.forearms.join('-'),saved:(JSON.parse(__stored()).settings.ownTargets||[]).slice()};});
   ok(r.own.join()==='forearms'&&r.saved.join()==='forearms'&&r.before.forearms&&!r.before.serratus,'r57: forearms typed as 2 to 12 is recorded as the lifter\'s target at start, and saved; serratus typed as 3 to 6, which never counted, is not',r);
   ok(r.app==='2-12'&&r.band==='2-12'&&r.after,'r57: with a focus set, the app\'s own forearms target is 2 to 12 too, and the one typed still counts as the lifter\'s',r);
-  const raw2=await N.page.evaluate(()=>{const L=window.__ironlog;delete L.state.settings.profile;L.invalidate();L.saveNow();return localStorage.getItem('ironlog.v1');});await N.ctx.close();
+  const raw2=await N.page.evaluate(()=>{const L=window.__ironlog;delete L.state.settings.profile;L.invalidate();L.saveNow();return __stored();});await N.ctx.close();
   const B=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-24T10:00:00'});
-  const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {own:(L.state.settings.ownTargets||[]).join(),saved:localStorage.getItem('ironlog.v1')};});
+  const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {own:(L.state.settings.ownTargets||[]).join(),saved:__stored()};});
   ok(b.own==='forearms'&&b.saved===raw2,'opened again, nothing moves: the target is recorded once',{own:b.own,same:b.saved===raw2});
   ok(!N.errors.length&&!B.errors.length,'no console errors recording a target typed before r58',[...N.errors,...B.errors]);
   await B.ctx.close();
@@ -455,10 +457,10 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   for(const equip of [null,'dumbbell']){
     const P=await open('baselines/r120.html',{browser,clock:'2026-09-26T10:00:00'});
     await P.page.evaluate(SEED,{LB:LBK,equip});await P.page.waitForTimeout(300);
-    const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+    const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
     const o=JSON.parse(raw);
     const N=await open('index.html',{browser,state:o,clock:'2026-09-26T10:00:00'});
-    const got=await N.page.evaluate(()=>{const L=window.__ironlog;const e=L.state.exercises.find(x=>x.id==='preacher');L.saveNow();const saved=JSON.parse(localStorage.getItem('ironlog.v1'));
+    const got=await N.page.evaluate(()=>{const L=window.__ironlog;const e=L.state.exercises.find(x=>x.id==='preacher');L.saveNow();const saved=JSON.parse(__stored());
       return {equip:e.equip,saved,ids:L.state.sessions.filter(x=>/^pc/.test(x.id)).map(x=>x.id).join()};});
     const before=o.exercises.find(x=>x.id==='preacher'),after=got.saved.exercises.find(x=>x.id==='preacher');
     const rest=a=>JSON.stringify({...a,exercises:a.exercises.filter(x=>x.id!=='preacher')});
@@ -466,7 +468,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     ok(got.equip===want&&JSON.stringify(after)===JSON.stringify(before),`r120 (${equip?'set to dumbbells by the lifter':'as the library gave it'}): the Preacher Curl reads on ${want} here, and is saved as 2.74 saved it`,{equip:got.equip,before,after});
     ok(got.ids==='pc1,pc2'&&JSON.stringify(got.saved.sessions)===JSON.stringify(o.sessions)&&rest(got.saved)===rest(o),`r120 (${equip||'library'}): every session, and everything else in the log, saved as 2.74 saved it`,{});
     const M=await open('index.html',{browser,state:got.saved,clock:'2026-09-26T10:00:00'});
-    const again=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return localStorage.getItem('ironlog.v1');});
+    const again=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return __stored();});
     ok(again===JSON.stringify(got.saved)||JSON.stringify(JSON.parse(again))===JSON.stringify(got.saved),`r120 (${equip||'library'}): opened again, nothing moves`,{});
     ok(!N.errors.length&&!M.errors.length,'no console errors reading the refiled Preacher Curl',[...N.errors,...M.errors]);
     await N.ctx.close();await M.ctx.close();
@@ -484,7 +486,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
     L.state=L.normalize(S);L.invalidate();L.saveNow();};
   const P=await open('baselines/r120.html',{browser,clock:'2026-11-10T10:00:00'});
   await P.page.evaluate(SEED,{LB:LBK});await P.page.waitForTimeout(300);
-  const o=JSON.parse(await P.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await P.ctx.close();
+  const o=JSON.parse(await P.page.evaluate(()=>__stored()));await P.ctx.close();
   const READ_PC=()=>{const L=window.__ironlog;const I=L.IDX();
     return {equip:L.EX('preacher').equip,on:(I.byEx.preacher||[]).map(x=>x.sid+':'+x.mk).join(' '),
       named:L.state.sessions.filter(s=>s.ex.some(b=>b.exId==='preacher')).map(s=>s.id+':'+(s.ex[0].mc||'-')).join(' '),
@@ -520,7 +522,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   // Machine picked for it in the exercise editor: saved as the lifter's, and read as a machine lift when opened again.
   await N.page.evaluate(()=>{const A=window.__ironlog;A.ACT.exEdit({dataset:{ex:'preacher'}});const sel=document.querySelector('[data-ebind="equip"]');
     sel.value='machine';sel.dispatchEvent(new Event('change',{bubbles:true}));A.ACT.exSave();});await N.page.waitForTimeout(300);
-  const picked=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const st=JSON.parse(localStorage.getItem('ironlog.v1'));const e=st.exercises.find(x=>x.id==='preacher');
+  const picked=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const st=JSON.parse(__stored());const e=st.exercises.find(x=>x.id==='preacher');
     return {now:L.EX('preacher').equip,saved:e.equip,own:e.equipOwn===true,st};});
   await N.ctx.close();
   const M=await open('index.html',{browser,state:picked.st,clock:'2026-11-10T10:00:00'});
@@ -528,7 +530,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   ok(picked.now==='machine'&&picked.saved==='machine'&&picked.own&&back==='machine','Machine picked for the refiled Preacher Curl in the editor stays picked when the app is opened again',{now:picked.now,saved:picked.saved,own:picked.own,back});
   await M.page.evaluate(()=>{const A=window.__ironlog;A.ACT.exEdit({dataset:{ex:'preacher'}});const sel=document.querySelector('[data-ebind="equip"]');
     sel.value='barbell';sel.dispatchEvent(new Event('change',{bubbles:true}));A.ACT.exSave();});await M.page.waitForTimeout(300);
-  const unpicked=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const e=JSON.parse(localStorage.getItem('ironlog.v1')).exercises.find(x=>x.id==='preacher');return {now:L.EX('preacher').equip,saved:e.equip,own:'equipOwn' in e};});
+  const unpicked=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const e=JSON.parse(__stored()).exercises.find(x=>x.id==='preacher');return {now:L.EX('preacher').equip,saved:e.equip,own:'equipOwn' in e};});
   ok(unpicked.now==='barbell'&&unpicked.saved==='machine'&&!unpicked.own,'Barbell picked back is the library\'s again: saved as 2.74 saves the library\'s, with no mark',unpicked);
   ok(!M.errors.length,'no console errors picking the Preacher Curl\'s equipment',M.errors);
   await M.ctx.close();
@@ -541,7 +543,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   await P.page.evaluate(()=>{const L=window.__ironlog;const s=L.state;s.settings.onboarded=true;
     const e=(id,date)=>({id,kind:'session',date,data:{id,date:'2026-11-01',dayIdx:0,dayName:'Day '+id,notes:'',ex:[]}});
     s.trash=[e('zz','2026-11-20'),e('aa','2026-11-20'),e('mm','2026-11-19')];L.saveNow();});
-  const raw=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const old=JSON.parse(raw);
   const N=await open('index.html',{browser,state:old,clock:'2026-11-20T10:00:00'});
   const loaded=await N.page.evaluate(()=>window.__ironlog.state.trash.map(t=>({id:t.id,at:t.at})));
@@ -549,7 +551,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.sessions.push({id:'nw',date:'2026-11-20',dayIdx:0,dayName:'New',notes:'',ex:[{exId:'bench',sets:[{w:60,r:8,rir:2}]}]});});L.ACT.histDel({dataset:{id:'nw'}});});
   await N.page.click('#modal [data-act="mOk"]');await N.page.waitForTimeout(200);await N.page.evaluate(()=>window.__ironlog.saveNow());
   const after=await N.page.evaluate(()=>window.__ironlog.state.trash.map(t=>t.id));
-  const saved=JSON.parse(await N.page.evaluate(()=>localStorage.getItem('ironlog.v1')));
+  const saved=JSON.parse(await N.page.evaluate(()=>__stored()));
   const A=await open('index.html',{browser,state:saved,clock:'2026-11-20T11:00:00'});
   const again=await A.page.evaluate(()=>window.__ironlog.state.trash.map(t=>({id:t.id,at:typeof t.at})));await A.ctx.close();
   ok(after[0]==='nw'&&JSON.stringify(again)==='[{"id":"nw","at":"number"},{"id":"aa","at":"undefined"},{"id":"zz","at":"undefined"},{"id":"mm","at":"undefined"}]','Recently Deleted: an entry deleted here keeps its moment when the app is opened again, newest deleted first',{after,again});
@@ -563,16 +565,16 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
 {
   const P=await open('baselines/r128.html',{browser,clock:'2026-11-20T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.saveNow();});
-  const raw=JSON.parse(await P.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await P.ctx.close();
+  const raw=JSON.parse(await P.page.evaluate(()=>__stored()));await P.ctx.close();
   const N=await open('index.html',{browser,state:raw,clock:'2026-11-20T10:00:00'});
-  const none=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const e=L.state.exercises.find(x=>x.id==='machPress');return {has:localStorage.getItem('ironlog.v1').includes('machineKind'),load:e.load??null,plates:e.plates??null};});
+  const none=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const e=L.state.exercises.find(x=>x.id==='machPress');return {has:__stored().includes('machineKind'),load:e.load??null,plates:e.plates??null};});
   ok(JSON.stringify(none)==='{"has":false,"load":null,"plates":null}','r128: a lift saved by 2.79 loads with no kinds, read as before',none);
   await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const e=L.state.exercises.find(x=>x.id==='machPress');e.machines={0:'Cybex',c1:'Hammer'};e.machineKind={0:'plates'};});L.saveNow();});
-  const ours=JSON.parse(await N.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await N.ctx.close();
+  const ours=JSON.parse(await N.page.evaluate(()=>__stored()));await N.ctx.close();
   const O=await open('baselines/r128.html',{browser,state:ours,clock:'2026-11-20T11:00:00'});
   await O.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.settings.lastExport='2026-11-20';});L.saveNow();});
   const old=await O.page.evaluate(()=>{const e=window.__ironlog.EX('machPress');return {load:e.load??null,plates:e.plates??null};});
-  const viaOld=JSON.parse(await O.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await O.ctx.close();
+  const viaOld=JSON.parse(await O.page.evaluate(()=>__stored()));await O.ctx.close();
   const A=await open('index.html',{browser,state:viaOld,clock:'2026-11-20T12:00:00'});
   const back=await A.page.evaluate(()=>{const L=window.__ironlog;const e=L.state.exercises.find(x=>x.id==='machPress');const r=L.EX('machPress');return {kinds:e.machineKind||null,load:e.load??null,plates:e.plates??null,last:Object.keys(e).pop(),reads:[r.load??null,r.plates??null]};});
   ok(JSON.stringify(old)==='{"load":null,"plates":null}'&&JSON.stringify(back)==='{"kinds":{"0":"plates"},"load":null,"plates":null,"last":"machineKind","reads":["total","side"]}','r128: a kind picked here, saved, opened by 2.79 (which reads the lift by its own setting) and saved there, comes back whole, and the machine reads it again',{old,back});
@@ -588,7 +590,7 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
   await N.page.evaluate(keys=>{const L=window.__ironlog;L.state.settings.onboarded=true;const e=L.state.exercises.find(x=>x.id==='machPress');
     e.machines=Object.fromEntries(keys.map((k,i)=>[k,'Machine '+i]));e.machineSet=Object.fromEntries(keys.map((k,i)=>[k,'Seat '+i]));
     e.machineU=Object.fromEntries(keys.map(k=>[k,'kg']));e.machineKind=Object.fromEntries(keys.map(k=>[k,'plates']));L.saveNow();},keys);
-  const raw=JSON.parse(await N.page.evaluate(()=>localStorage.getItem('ironlog.v1')));await N.ctx.close();
+  const raw=JSON.parse(await N.page.evaluate(()=>__stored()));await N.ctx.close();
   const A=await open('index.html',{browser,state:raw,clock:'2026-11-20T11:00:00'});
   const kept=await A.page.evaluate(()=>{const e=window.__ironlog.state.exercises.find(x=>x.id==='machPress');return ['machines','machineSet','machineU','machineKind'].map(f=>Object.keys(e[f]||{}));});
   ok(kept.every(k=>k.length===20&&k[0]==='mk01'&&k[19]==='mk20'),'a lift on 21 machines keeps the newest 20 names, setups, units and kinds, in the order they came, the oldest gone',kept.map(k=>[k.length,k[0],k[k.length-1]]));
@@ -602,21 +604,21 @@ for(const [file,label] of [['baselines/r132.html','r132'],['baselines/r131.html'
 {
   const P=await open('baselines/r130.html',{browser,clock:'2026-11-20T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.saveNow();});
-  const text=await P.page.evaluate(()=>localStorage.getItem('ironlog.v1'));await P.ctx.close();
+  const text=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(text),clock:'2026-11-20T10:00:00'});
   const here=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const n=id=>L.state.exercises.find(e=>e.id===id).name;
-    return {reads:[n('pullup'),n('dips'),n('neckLat')],same:localStorage.getItem('ironlog.v1')};});
+    return {reads:[n('pullup'),n('dips'),n('neckLat')],same:__stored()};});
   ok(here.reads.join('|')==='Pull-Up|Dips (Chest Lean)|Neck Lateral Flexion (Plate or Band)','r130: a lift renamed in the title style reads by its name now',here.reads);
   ok(JSON.parse(here.same).exercises.find(e=>e.id==='pullup').name==='Pull-up'&&JSON.stringify(JSON.parse(here.same).exercises)===JSON.stringify(JSON.parse(text).exercises),'r130: saved again here, its exercises byte for byte, the Pull-Up saved by the name r130 saved');
   const own=await N.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{L.state.exercises.find(e=>e.id==='chinup').name='Chin-Ups (Neutral)';
       L.state.exercises.push({id:'c_pu',name:'Pull-Up',primary:'lats',secondary:[],equip:'bodyweight',bw:true,custom:true,archived:false,note:''});});L.saveNow();
-    const saved=JSON.parse(localStorage.getItem('ironlog.v1')).exercises;return [saved.find(e=>e.id==='chinup').name,saved.find(e=>e.id==='c_pu').name];});
+    const saved=JSON.parse(__stored()).exercises;return [saved.find(e=>e.id==='chinup').name,saved.find(e=>e.id==='c_pu').name];});
   ok(own.join('|')==='Chin-Ups (Neutral)|Pull-Up','a name the lifter gave a renamed lift, and their own lift named as the library names one now, are saved as given',own);
   ok(!N.errors.length,'no console errors with renamed lifts',N.errors);
   await N.ctx.close();
   const F=await open('index.html',{browser,clock:'2026-11-20T10:00:00'});
   const fresh=await F.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.saveNow();
-    return [L.state.exercises.find(e=>e.id==='pullup').name,JSON.parse(localStorage.getItem('ironlog.v1')).exercises.find(e=>e.id==='pullup').name];});
+    return [L.state.exercises.find(e=>e.id==='pullup').name,JSON.parse(__stored()).exercises.find(e=>e.id==='pullup').name];});
   ok(fresh.join('|')==='Pull-Up|Pull-up','a new install reads the Pull-Up by its name now and saves it by the name every log holds',fresh);
   await F.ctx.close();
 }

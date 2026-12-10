@@ -254,6 +254,31 @@ async function from_r55b() {
       await A.ctx.close();
     }
 
+    // ---- Sign Out (the log removed from the phone) on a weak signal, a session logged while its own request is on its way:
+    // that session has not reached the account, so the log stays on the phone with it, said, and goes into the account at
+    // the next sign-in (RC57-2). Before 2.85 the empty log went with the sign-out and that session was in no place at all.
+    {
+      const A = await account('fourteen@example.com', [mk('q1', '2026-10-01', 'One')]);
+      await A.ev(() => window.__ironlog.flush()); await wait(1200);
+      let release; const held = new Promise(r => { release = r; });
+      await A.page.route('**/auth/v1/logout**', async r => { await held; await r.continue().catch(() => {}); });
+      await A.ev(() => window.__ironlog.ACT.acctSignOut()); await wait(300);
+      await A.page.click('#modal [data-act="mOk"]'); await wait(1500);
+      const asked = await A.ev(() => !!window.__ironlog.acctUser());
+      await A.ev(s => { const L = window.__ironlog; L.state.sessions.push(s); L.saveNow(); }, mk('q2', '2026-10-02', 'Two, logged as the sign-out went'));
+      release(); await wait(300);
+      const t = await A.toastWait(/Signed out/);
+      await wait(1500);
+      const a = await A.ev(() => ({ out: !window.__ironlog.acctUser(), s: window.__ironlog.state.sessions.map(x => x.id).sort().join() }));
+      await A.page.unroute('**/auth/v1/logout**');
+      ok(asked && a.out && a.s === 'q1,q2' && t && /had not reached your account, so your log stays here/.test(t.text), 'Sign Out removing the log, a session logged while its request is on its way: signed out with the log, that session included, kept on the phone, and said', { asked, a, t });
+      await A.signIn('fourteen@example.com');
+      await A.ev(() => window.__ironlog.flush()); await wait(1500);
+      const acc = sessIn('fourteen@example.com').sort().join(), b = await A.ev(() => window.__ironlog.state.sessions.map(x => x.id).sort().join());
+      ok(acc === 'q1,q2' && b === 'q1,q2', 'signed in again, that session is in the account and on the phone, once', { acc, b });
+      await A.ctx.close();
+    }
+
     // ---- The second review of r55: a log replaced while signed out keeping a copy (a backup restored, demo data loaded) is no
     // longer that copy, so the sync notes kept with it are forgotten and the next sign-in is a first link, which removes nothing.
     // The reviewed r55 merged the restored backup against the notes, so the sessions the backup did not hold were deleted from the
@@ -489,7 +514,7 @@ async function from_r56_1b() {
         const p2 = await ctx.newPage();
         p2.on('pageerror', e => errors.push('page error: ' + e.message));
         if (slow) await p2.addInitScript(() => {
-          const K = 'ironlog.v1.sync', get = Storage.prototype.getItem, set = Storage.prototype.setItem;
+          const K = 'ironlog.v1.notes', get = Storage.prototype.getItem, set = Storage.prototype.setItem;
           let seen;
           Storage.prototype.getItem = function (k) { return k === K && seen !== undefined ? seen : get.call(this, k); };
           Storage.prototype.setItem = function (k, v) { if (k === K) seen = String(v); return set.call(this, k, v); };
@@ -642,7 +667,7 @@ async function from_r56_1b() {
       await T.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).catch(() => {}); await wait(800);
       ok(sessIn('i@example.com').length === 3 && (await T.cloud()).on, 'set up: two tabs signed in to I, its three sessions in the account', { i: sessIn('i@example.com'), t: await T.cloud() });
       await P.signOutKeep('mOk'); await wait(3000);
-      const stored = await P.ev(() => { const n = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return { acct: n ? n.acct || null : null, docs: n ? Object.keys(n.meta || {}).length : 0 }; });
+      const stored = await P.ev(() => { const n = JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || 'null'); return { acct: n ? n.acct || null : null, docs: n ? Object.keys(n.meta || {}).length : 0 }; });
       ok(!stored.acct && !stored.docs, 'the menu\'s Sign Out in one tab: the notes stay forgotten; the slow tab\'s old notes, written before it heard, do not stand (d04ec3b: the notes named I again, with 3 documents)', stored);
       await T.page.close();
       await P.signIn('i@example.com');
@@ -733,7 +758,7 @@ async function from_r65b() {
       };
       // A weigh-in typed on this phone and saved as a tap saves it.
       D.weigh = id => page.evaluate(id => { const L = window.__ironlog; L.state.bodyweights.push({ id, date: L.today(), kg: 80 }); L.saveNow(); }, id);
-      D.has = id => page.evaluate(id => window.__ironlog.state.bodyweights.some(b => b.id === id) && (localStorage.getItem('ironlog.v1') || '').includes(id), id);
+      D.has = id => page.evaluate(id => window.__ironlog.state.bodyweights.some(b => b.id === id) && ((window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')) || '').includes(id), id);
       // The phone's sign-in as if it had sat closed past its expiry: the server's token expired, and the phone's record of it says so too.
       D.expire = async email => { fake.expireTokens(email); await page.evaluate(() => { const k = 'ironlog.auth'; const s = JSON.parse(localStorage.getItem(k)); s.expires_at = Math.floor(Date.now() / 1000) - 10; localStorage.setItem(k, JSON.stringify(s)); }); };
       D.reload = async () => { await page.reload(); await page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); };
@@ -1286,7 +1311,7 @@ async function rows_first_phase() {
   await B.signIn('rows@example.com');
   rows = await rowsOf();
   const bLog = await B.ev(() => window.__ironlog.state.sessions.map(s => s.id + ':' + s.notes).join());
-  ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse(localStorage.getItem('ironlog.v1.rows') || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
+  ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse((localStorage.getItem('ironlog.v1.rownotes') ?? localStorage.getItem('ironlog.v1.rows')) || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
 
   // ---- The account's layout asks for a build newer than this one: this build stops syncing and says to update; the log stays.
   const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);

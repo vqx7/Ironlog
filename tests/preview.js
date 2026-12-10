@@ -64,7 +64,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await seed('live-1');
   await signIn();
   ok(await synced() && sessIn(rowsOf(fake.rows, 'v@example.com')).includes('live-1'), 'live: signed in and the log is in the live table');
-  const liveSaved = await ev(() => localStorage.getItem('ironlog.v1'));
+  const liveSaved = await ev(() => window.__ironlog.storedText());
   const liveAuth = await ev(() => localStorage.getItem('ironlog.auth'));
   ok(!!liveAuth, 'live: the sign-in is kept in its own slot');
 
@@ -84,8 +84,11 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   await ev(() => { const L = window.__ironlog; L.snapshot(); L.state.sessions[0].notes = 'undo me'; L.saveNow(); });
   await wait(300);
-  ok(await ev(() => localStorage.getItem('ironlog.v1')) === liveSaved, 'the live log in this browser is untouched by the preview');
-  ok(await ev(() => /pv-1/.test(localStorage.getItem('ironlog-preview.v1') || '')), 'the preview saves under its own key');
+  // The live log read from the preview's page as the live app stores it (logstore.ts liveStored, read only).
+  const liveNow = () => ev(async () => JSON.stringify(await window.__ironlog.liveStored()));
+  ok(await liveNow() === liveSaved, 'the live log in this browser is untouched by the preview');
+  // From 2.85 a log is kept in a database of its own build's name, its write-ahead copy under its own key (logstore.ts).
+  ok(await ev(async () => { const L = window.__ironlog; const own = L.logKept && L.logKept.db ? L.LOG_DB === 'ironlog-preview-log' && (await indexedDB.databases()).some(d => d.name === 'ironlog-preview-log') && /pv-1/.test(localStorage.getItem('ironlog-preview.v1.wal') || '') : /pv-1/.test(localStorage.getItem('ironlog-preview.v1') || ''); return own && /pv-1/.test(L.storedText() || ''); }), 'the preview saves under its own key');
   ok(await ev(async () => { if (!indexedDB.databases) return true; const d = (await indexedDB.databases()).map(x => x.name); return d.includes('ironlog-preview-undo'); }), 'the preview keeps its own undo history');
 
   // Same account, own table.
@@ -98,7 +101,9 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   // iPhone keeps the home-screen apps' storage apart) it reads the account's
   // live rows, read-only; the live table is not written.
   const liveRowsBefore = JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data]));
-  const stash = await ev(() => { const v = localStorage.getItem('ironlog.v1'); localStorage.removeItem('ironlog.v1'); return v; });
+  // No live copy on this phone: the live app's log, its write-ahead copy and its database taken away, and put back after.
+  const stash = await liveNow();
+  await ev(() => new Promise(res => { localStorage.removeItem('ironlog.v1'); localStorage.removeItem('ironlog.v1.wal'); const r = indexedDB.deleteDatabase('ironlog-log'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await openData();
   ok(await ev(() => !!document.querySelector('#view [data-act="previewCopy"]')), 'Settings > Your data in the preview offers Copy my log from Ironlog');
   await ev(() => window.__ironlog.ACT.previewCopy()); await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }, null, { timeout: 10000 });
@@ -108,7 +113,7 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await page.evaluate(v => localStorage.setItem('ironlog.v1', v), stash);
   await ev(() => window.__ironlog.flush()); await wait(500);
   ok(await synced() && sessIn(rowsOf(fake.rowsPreview, 'v@example.com')).includes('live-1'), 'the copy syncs to the preview table', { pv: sessIn(rowsOf(fake.rowsPreview, 'v@example.com')), cs: await ev(() => window.__ironlog.cloudState()) });
-  ok(JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data])) === liveRowsBefore && await ev(() => localStorage.getItem('ironlog.v1')) === stash, 'the live table and the live log on the phone are unchanged');
+  ok(JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data])) === liveRowsBefore && await liveNow() === stash, 'the live table and the live log on the phone are unchanged');
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
   ok(await ev(() => !!document.getElementById('chRadar') && !/Nothing logged yet/.test(document.querySelector('#view [data-mkey="volume"]').innerText)), 'and the radar draws from it');
   await ev(() => window.__ironlog.ACT.undo()); await wait(400);
@@ -157,10 +162,31 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await p3.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions.forEach(s => { delete s.demo; }); L.saveNow(); });
   const n3 = await p3.evaluate(() => window.__ironlog.state.sessions.length);
   await p3.goto(PV); await p3.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await wait(300);
-  await p3.click('#obPage [data-act="previewCopy"]'); await wait(800);
+  // The copy reads the live log from the phone's database: waited for until it is said done, not for a fixed time (WebKit on GitHub once took longer than 800 ms).
+  await p3.click('#obPage [data-act="previewCopy"]');
+  await p3.waitForFunction(() => !/Looking for your/.test(document.getElementById('toast').textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await wait(300);
   const c3 = await p3.evaluate(() => ({ n: window.__ironlog.state.sessions.length, ob: !!document.getElementById('obPage'), toast: document.getElementById('toast').textContent }));
   ok(c3.n === n3 && !c3.ob && /Ironlog is unchanged/.test(c3.toast), 'signed out, it copies the live log kept on this phone, and the first-run pages end', { c3, n3 });
   await ctx3.close();
+
+  /* The same with the live app's last writes still in its write-ahead copy alone (the app closed before its database took
+     them): the preview reads the live log as the live app's own start does, the database with that copy on top. */
+  const ctxW = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const pW = await ctxW.newPage();
+  await pW.goto(LIVE); await pW.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
+  await pW.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions.forEach(s => { delete s.demo; }); L.saveNow(); });
+  await wait(800);
+  const nW = await pW.evaluate(() => window.__ironlog.state.sessions.length);
+  // The live database's documents taken out, its write-ahead copy kept: what a write cut short by the app closing leaves.
+  const left = await pW.evaluate(() => new Promise(res => { const r = indexedDB.open('ironlog-log'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').clear(); tx.oncomplete = () => { r.result.close(); res(localStorage.getItem('ironlog.v1.wal') != null); }; }; r.onerror = () => res(false); }));
+  await pW.goto(PV); await pW.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await wait(300);
+  await pW.click('#obPage [data-act="previewCopy"]');
+  await pW.waitForFunction(() => !/Looking for your/.test(document.getElementById('toast').textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await wait(300);
+  const cW = await pW.evaluate(() => ({ n: window.__ironlog.state.sessions.length, ob: !!document.getElementById('obPage'), toast: document.getElementById('toast').textContent }));
+  ok(left && cW.n === nW && !cW.ob, 'with the live app\'s last writes in its write-ahead copy alone, the preview copies them too', { left, cW, nW });
+  await ctxW.close();
 
   // Signed out keeping a copy, Copy my log in replaces the preview's log; signing back in then deletes nothing from the
   // preview's table (r55, the second review: the restored log was merged against the sync notes kept with the old copy,

@@ -257,6 +257,7 @@ import {
   APP_INSTALLED,
   asideList,
   backupDue,
+  device,
   ENV,
   KEY,
   log,
@@ -267,7 +268,8 @@ import {
   storageStart,
   undoForget,
   undoRestore,
-  undoStack
+  undoStack,
+  saveStateNow
 } from './storage';
 import {
   assemble,
@@ -280,8 +282,11 @@ import {
   mergeChunk,
   saveNow,
   syncStart,
+  takeOlder,
   withTimeout
 } from './sync';
+import { LOG_DB, kept, liveStored, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
+import { writeLocal } from './save';
 import { act, undoNext } from './act';
 import { fitTargets, oldFloors } from './targets';
 import { FB_CTX_MAX } from './feedback';
@@ -319,7 +324,17 @@ import {
   bestSet
 } from './display';
 import { markupOf, viewStart } from './view';
-import { ask, closeModal, openModal, render, rerenderKeepScroll, setRoot, setSaveState, setSheets } from './page';
+import {
+  ask,
+  closeModal,
+  lostShow,
+  openModal,
+  render,
+  rerenderKeepScroll,
+  setRoot,
+  setSaveState,
+  setSheets
+} from './page';
 import { updateStart } from './update';
 import { bwEvery, profApplyList, profMoveBands, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './plan';
@@ -564,6 +579,17 @@ function exposeForTests(): void {
     trashTidy,
     ENV,
     KEY,
+    // Where the log is kept (logstore.ts): its text as a reload reads it, the write-ahead copy's key, the database.
+    storedText,
+    storedIs,
+    // The save on this phone alone, no edit noted (save.ts): how a suite puts a log on the phone as stored.
+    writeLocal,
+    WAL_KEY,
+    LOG_DB,
+    logKept: kept,
+    logBusy,
+    liveStored,
+    saveStateNow,
     COMMON,
     COMMON_TIP,
     isCommon,
@@ -966,7 +992,9 @@ function firstDraw(): void {
 }
 
 /** The page's start, in its order (above); run only when the page is not inside another page's frame. */
-function start(): void {
+/** Whether the page has been drawn once (start): Today's line waits while the update bar shows, so the bar coming or going draws Today again from then. */
+let drawn = false;
+async function start(): Promise<void> {
   /* The page (page.ts) draws the tabs and the sheets from these two tables,
      which know every screen and sheet; given first, before anything can
      draw. */
@@ -995,16 +1023,40 @@ function start(): void {
   });
   // The app's error log listens from the first error recorded (errlog.ts).
   errlogStart();
-  storageStart();
+  /* What the installed app's start script calls, given before the log is read below: the service worker can answer
+     while the database is still opening, and its news (an update waiting, its own error) would be lost. Today is drawn
+     again for the bar only once it has been drawn. */
+  window.ironlogLog = (area, e) => log(area, e);
+  updateStart(() => {
+    if (drawn && ui.tab === 'today') rerenderKeepScroll();
+  });
+  // The log is read from the database before anything reads it (logstore.ts); the page draws once it is, and says so if that is slow.
+  let waitSaid = false;
+  onSlowOpen(() => {
+    const v = document.getElementById('view');
+    if (!v || drawn) return;
+    v.textContent = 'Opening your log. If this stays, close and reopen the app.';
+    waitSaid = true;
+  });
+  const fromDb = await openLog();
+  // The line goes before the first draw: the page's drawing adds after what the view holds, so a line left would stay.
+  if (waitSaid) {
+    const v = document.getElementById('view');
+    if (v) v.textContent = '';
+  }
+  // A log in a database that would not open is not read here: the page says so and starts no further (storage.ts LOST_LINE).
+  if (device.away) {
+    lostShow();
+    return;
+  }
+  storageStart(fromDb);
   syncStart();
+  // A save an older build wrote in localStorage after the log moved to the database, joined in now the sync is started.
+  if (fromDb && fromDb.older) takeOlder(fromDb.older.text, fromDb.older.base);
   // The screen frame's watch, which puts the document back wherever iOS leaves it moved.
   frameStart();
-  // Fields typed in, and the update bar: started before the page's handlers are added below.
+  // Fields typed in: started before the page's handlers are added below.
   viewStart();
-  // Today's line waits while the update bar shows, so the bar coming or going draws Today again.
-  updateStart(() => {
-    if (ui.tab === 'today') rerenderKeepScroll();
-  });
   /* The account's listeners (a return to the front or online tries the wait
      for a new account's email, or the sync, again), before the page's own. */
   accountStart();
@@ -1017,8 +1069,6 @@ function start(): void {
   window.addEventListener('appinstalled', () => {
     prefSet(APP_INSTALLED, '1');
   });
-  // The installed app's start script keeps its errors in the error log, never dropping them.
-  window.ironlogLog = (area, e) => log(area, e);
   // The tips' listeners, before the page's own.
   tipsStart();
   eventListeners();
@@ -1036,7 +1086,12 @@ function start(): void {
   parkTidy();
   oldLogFixes();
   exposeForTests();
+  drawn = true;
   firstDraw();
 }
 if (framed()) refuseFramed();
-else start();
+else
+  start().catch((e: unknown) => {
+    // A start that failed part way is in the error log, which Settings shows once the page can draw.
+    log('start', e);
+  });

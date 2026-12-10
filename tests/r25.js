@@ -113,7 +113,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const O = await open('baselines/r23.html', { browser, touch: true, clock: '2026-09-20T10:00:00' });
   await O.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); });
   await O.page.click('.hero [data-act="startSession"]:not([data-light])'); await O.page.waitForTimeout(120);
-  const old = await O.page.evaluate(() => { window.__ironlog.saveNow(); return JSON.parse(localStorage.getItem('ironlog.v1')); });
+  const old = await O.page.evaluate(() => { window.__ironlog.saveNow(); return JSON.parse(__stored()); });
   await O.ctx.close();
   const N = await open('index.html', { browser, touch: true, state: old, clock: '2026-09-20T10:00:00' });
   const on = await N.page.evaluate(() => { const b = window.__ironlog.state.draft.ex[0]; return { ws: b.sets.map(x => x.w), v: document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]').value }; });

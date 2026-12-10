@@ -86,7 +86,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     };
     // A session logged on this phone, saved as a tap saves it.
     D.log = id => page.evaluate(id => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id, date: '2026-10-20', dayIdx: 0, dayId: R.days[0].id, dayName: 'Day', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] }); L.invalidate(); L.saveNow(); }, id);
-    D.has = id => page.evaluate(id => window.__ironlog.state.sessions.some(s => s.id === id) && (localStorage.getItem('ironlog.v1') || '').includes(id), id);
+    D.has = id => page.evaluate(id => window.__ironlog.state.sessions.some(s => s.id === id) && ((window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')) || '').includes(id), id);
     // The phone's sign-in as if it had sat closed past its expiry: the server's token expired, and the phone's record of it says so too.
     D.expire = async email => { fake.expireTokens(email); await page.evaluate(() => { const k = 'ironlog.auth'; const s = JSON.parse(localStorage.getItem(k)); s.expires_at = Math.floor(Date.now() / 1000) - 10; localStorage.setItem(k, JSON.stringify(s)); }); };
     D.openData = () => page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
@@ -304,7 +304,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     return D;
   }
   const tick = D => D.ev(() => { const L = window.__ironlog; const x = L.state.draft.ex[0].sets[0]; x.w = 60; x.r = 8; L.ACT.sDone({ dataset: { b: '0', s: '0' } }); });
-  const ticked = D => D.ev(() => { const d = window.__ironlog.state.draft; const s = JSON.parse(localStorage.getItem('ironlog.v1') || '{}').draft; return !!(d && d.ex[0].sets[0].done && s && s.ex[0].sets[0].done); });
+  const ticked = D => D.ev(() => { const d = window.__ironlog.state.draft; const s = JSON.parse((window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')) || '{}').draft; return !!(d && d.ex[0].sets[0].done && s && s.ex[0].sets[0].done); });
   const f10 = only('f10', async () => {
     const ok = report('F10: a refused sign-in');
     const D = await midWorkout(ok, 'refused@example.com');

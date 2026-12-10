@@ -256,7 +256,7 @@ const PW = 'correct horse 45';
 
   // ---- 7. A save this build cannot read is kept aside and offered back (the r45 audit: before, it sat in storage with nothing offering it).
   const H = await open('index.html', { browser, clock: '2026-10-13T10:00:00' });
-  const good = await H.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); return localStorage.getItem('ironlog.v1'); });
+  const good = await H.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); return (window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')); });
   await H.ctx.close();
   // normalize throws on a save whose routines field is a string with a getter... simplest real case: JSON that parses but whose version field makes normalize throw is hard to make; a save that is not JSON at all is the common one (a truncated write).
   const bad = good.slice(0, Math.floor(good.length * 0.6));

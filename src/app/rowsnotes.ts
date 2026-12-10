@@ -10,16 +10,23 @@ import type { Rec } from './records';
 import { md5 } from './md5';
 import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
-import { KEY, device, log, prefDel, prefGet, prefSet } from './storage';
+import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
+import { logOnPhone } from './save';
 
-/** The key the rows' notes are saved under, and the name of the lock one pass at a time across a phone's tabs holds. */
-export const ROWS_KEY = KEY + '.rows';
-/** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened. */
-const LAYOUT_KEY = ROWS_KEY + '.layout';
+/** The key the rows' notes are saved under (taken over once from where an older build kept them, storage.ts notesTakenOver). */
+const ROWS_KEY = NOTES_NOW.rows;
+/** The name of the lock one pass at a time across a phone's tabs holds, as older builds name it. */
+export const ROWS_LOCK = NOTES_BEFORE.rows;
+/** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened: the account's, read by every build. */
+const LAYOUT_KEY = NOTES_BEFORE.rows + '.layout';
 /** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
     the workout as agreed. Forgotten with the notes, here, by name: a forget at start runs before the module that
     keeps it has told this one what else to forget. */
-export const NOW_KEY = ROWS_KEY + '.now';
+export const NOW_KEY = NOTES_NOW.now;
+/** The rows' notes as stored. */
+export const rowsStored = (): string | null => prefGet(ROWS_KEY);
+/** The rows' small key as stored. */
+export const nowStored = (): string | null => prefGet(NOW_KEY);
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
     which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's
@@ -185,6 +192,21 @@ export const said = (e: unknown): string => {
 };
 /** A row's key in the notes: its kind and id. */
 export const keyOf = (kind: string, id: string): string => kind + '/' + id;
+/** The layout row's key in the notes. */
+export const LAYOUT_ROW = 'meta/layout';
+/* The account keeps the later of two versions of a row, by its time and then its device (SUPABASE.md Part 8), so a
+   write timed by a phone's clock that has not reached the time the row holds (a clock behind another phone's) is not
+   taken. The app's own rows (the layout, the documents as frozen at the switch) are timed past each as this phone knows
+   it, as every time a phone writes is past every time it has seen. */
+/** A time for a write of rows `keys` past each as the notes `N` hold it, and not before now. */
+export function pastKnown(N: Notes | null, keys: readonly string[]): number {
+  let t = Date.now();
+  for (const k of keys) {
+    const h = N ? N.rows[k] : undefined;
+    if (h && h.t >= t) t = h.t + 1;
+  }
+  return t;
+}
 /** A request that gives up after the sync's wait for an answer. */
 export function soon<T>(p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -358,7 +380,7 @@ export function dayNow(N: Notes, day: string): Day {
 }
 /** The notes as saved, when they are for this account and this log; else none. Notes for another account or an
     earlier log describe rows this phone must not act on: a record they hold that the log lacks would read as deleted. */
-function notesIn(acct: string, ep: number, text: string | null = prefGet(ROWS_KEY)): Notes | null {
+function notesIn(acct: string, ep: number, text: string | null = rowsStored()): Notes | null {
   let m: Rec | null = null;
   try {
     m = rec(parseJson(text || 'null'));
@@ -411,16 +433,68 @@ function notesIn(acct: string, ep: number, text: string | null = prefGet(ROWS_KE
   for (const k in gone) if (typeof gone[k] === 'number') out.gone[k] = ansNum(gone[k]);
   return out;
 }
+/** Whether held row `x` is later than `y`: by version, then by its deletion's mark (a deletion keeps the copy's version). */
+export const heldLater = (x: Held, y: Held): boolean =>
+  x.t !== y.t ? x.t > y.t : x.a !== y.a ? x.a > y.a : (x.saw ?? -1) > (y.saw ?? -1);
+/* Another tab's pass moved the notes on since this pass read them (`base`): a row only the other pass changed keeps its
+   note, one only this pass changed keeps this pass's, and one both changed the later. Where the other pass changed any,
+   the read position is the earlier of the two, so rows read by one pass alone are read again. Written over, the other
+   tab's note of a row it had just deleted was lost, so a restore made here read as no change, and lost to that deletion. */
+/** Joins into notes `N` the rows' notes `other` wrote since this pass read `base` (above). */
+function rowsJoined(N: Notes, other: Notes, base: Notes | null): void {
+  const same = (x: Held | undefined, y: Held | undefined): boolean =>
+    x === y || (!!x && !!y && heldText(x) === heldText(y));
+  let moved = false;
+  for (const k of new Set([...Object.keys(N.rows), ...Object.keys(other.rows)])) {
+    const b = base ? base.rows[k] : undefined,
+      m = N.rows[k],
+      t = other.rows[k];
+    if (same(t, b)) continue;
+    moved = true;
+    if (same(m, b) || !m || (t && heldLater(t, m))) {
+      if (t) N.rows[k] = t;
+      else delete N.rows[k];
+    }
+  }
+  if (moved) N.n = Math.min(N.n, other.n);
+}
+/** Joins into `N` the rows' notes another tab's pass wrote since this pass read them (rowsJoined), before a row read is
+    decided against them: decided on its notes as read, a row that tab saved and noted meanwhile had no note here, or
+    an older one, and a deletion made since of what it saved read as deleted on one side and changed on the other,
+    which takes the row back. */
+export function notesJoined(N: Notes): void {
+  const stored = rowsStored();
+  if (stored === null || stored === written) return;
+  const other = notesIn(N.acct, N.ep, stored);
+  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
+}
+/** Whether `text`, notes or the small key as stored, is of a log later than `ep`: another tab signed out, or in, since. */
+export function ofLaterLog(text: string | null, ep: number): boolean {
+  try {
+    const m = rec(parseJson(text || 'null'));
+    return !!m && typeof m['ep'] === 'number' && m['ep'] > ep;
+  } catch (e) {
+    // Notes that cannot be read describe no log: written over, as any reader of them makes them again.
+    log('rows-notes', e);
+    return false;
+  }
+}
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
 export function notesOut(N: Notes, own = true): void {
-  if (!device.ok) return;
+  if (!logOnPhone()) return;
+  /* Notes of a later log are never written over, as the document sync's are not (saveMeta): those of the log before,
+     written by a pass or a crossing whose request was answered after the other tab signed out and in, read there as no
+     notes at all, and that log's next pass decided every row it read with none, bringing deletions back. */
+  if (ofLaterLog(rowsStored(), N.ep)) return;
   /* The notes were written since this pass read them, by another tab of this phone or by this tab's own count of a
-     record a sync removed (rowsRemoved; a pass never runs in two tabs at once, oneTab): what was recorded is kept,
-     never written over. */
-  const stored = prefGet(ROWS_KEY);
+     record a sync removed (rowsRemoved): what was recorded is kept, never written over. A pass waits at most for
+     another tab's lock (rowsync.ts oneTab), so a tab frozen mid-pass comes back to notes another tab's pass moved on:
+     each row's note is joined (rowsJoined). */
+  const stored = rowsStored();
   if (stored !== null && stored !== written) {
     const other = notesIn(N.acct, N.ep, stored);
     if (other) {
+      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
       N.chk.removed = Math.max(N.chk.removed, other.chk.removed);
       for (const k in other.gone) N.gone[k] ??= other.gone[k] ?? 0;
       for (const f of other.find)
@@ -670,7 +744,7 @@ export function notesDigest(N: Notes): { n: number; sum: string } {
 
 /** The notes for this account and log, as stored now: the notes are one phone's, shared by its tabs, and a tab acts on them as stored, not as it read them before another tab's pass. `read`: whether they were read again, so what a pass kept beside the notes it held is dropped with them. */
 export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } {
-  const stored = prefGet(ROWS_KEY);
+  const stored = rowsStored();
   let read = false;
   if (!notes || notes.acct !== acct || notes.ep !== ep || stored !== written) {
     notes = notesIn(acct, ep, stored) || fresh(acct, ep);
@@ -681,7 +755,7 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
 }
 /** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). `busy`: a pass is under way in this tab, and keeps them when it writes (notesOut). */
 export function notesRemoved(acct: string, ep: number, keys: readonly string[], busy: boolean): void {
-  const stored = prefGet(ROWS_KEY);
+  const stored = rowsStored();
   const N = notesIn(acct, ep, stored);
   if (!N || !N.n) return;
   N.chk.removed += keys.length;
@@ -767,16 +841,23 @@ async function gate(): Promise<boolean> {
    read again and the level asked for again, a few times, and else at the next sync. */
 /** Asks the account to have phones on a build of this level or later, from the change number `top` it was read at. */
 async function raiseLevel(R: CloudRows, top: number): Promise<void> {
+  // Timed past the layout as the notes for this account hold it (pastKnown); asked again past one they did not hold.
+  let at = pastKnown(notes && notes.acct === cloud.uid ? notes : null, [LAYOUT_ROW]);
   for (let i = 0; i < RAISE_TRIES; i++) {
     const L = layoutNow();
     if (!L) return;
     const body = JSON.stringify({ ...L, level: LEVEL });
     try {
       const A = rec(
-        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: Date.now(), dev: cloud.devId || '', a: 0 }], top))
+        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: at, dev: cloud.devId || '', a: 0 }], top))
       );
-      if (A) heed(layoutOf(A['layout']));
-      return;
+      if (!A) return;
+      const L2 = layoutOf(A['layout']);
+      heed(L2);
+      const X = rec(arr(A['rows'])?.[0]);
+      if (!X || X['took'] !== false || blocked || !L2 || L2.level >= LEVEL) return;
+      at = Math.max(Date.now(), ansNum(X['t']) + 1);
+      top = ansNum(A['top']);
     } catch (e) {
       // Another phone wrote a row since this one read the account: read again, and ask again from there.
       if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) throw e;

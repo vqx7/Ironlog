@@ -68,10 +68,8 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
   const C = await open('index.html', { browser, clock: '2026-10-13T10:00:00' });
   const P = await open('baselines/' + prev, { browser, clock: '2026-10-13T10:00:00' });
   const fn = `const make=${make};const reassemble=${reassemble};const docsOf=${docsOf};return {make,reassemble,docsOf};`;
-  let idem = 0, round = 0, cross = 0, newer = 0, recs = 0; const bad = [];
-  // What the previous build (2.83) does not keep of this build's core: a week's plan kept on a day other than a Monday.
-  const monday = d => new Date(d + 'T12:00:00Z').getUTCDay() === 1;
-  const prevKeeps = core => { const plans = (core.weekPlans || []).filter(x => monday(x.id)); const out = { ...core }; if (plans.length) out.weekPlans = plans; else delete out.weekPlans; return out; };
+  let idem = 0, round = 0, cross = 0, recs = 0; const bad = [];
+  // The previous build (2.84) keeps every field this build writes in its documents: it writes each back unchanged.
   for (let i = 0; i < N; i++) {
     const seed = 1000 + i * 7;
     const cur = await C.page.evaluate(([fn, seed]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; const raw = make(seed);
@@ -84,17 +82,14 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
     // The previous build reads this build's documents and writes them back.
     const viaPrev = await P.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, cur.docs]);
     const again = await C.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, viaPrev]);
-    const kept = cur.docs.core ? prevKeeps(cur.docs.core) : null;
-    const dropped = !!kept && JSON.stringify(kept) !== JSON.stringify(cur.docs.core);
-    const want = dropped ? { ...cur.docs, core: kept } : cur.docs;
-    if (dropped) newer++;
+    const want = cur.docs;
     if (JSON.stringify(again) === JSON.stringify(want)) cross++; else { const d = Object.keys(want).find(k => JSON.stringify(want[k]) !== JSON.stringify(again[k])); bad.push(['cross', seed, d, JSON.stringify(want[d]).slice(0, 300), JSON.stringify(again[d]).slice(0, 300)]); }
   }
   console.log(`${N} random saves, ${recs} records; previous build: ${prev}`);
   ok(recs > N * 15, `the saves hold real logs (${recs} sessions, weigh-ins, and cardio entries)`);
   ok(idem === N, `normalize is idempotent on every save, key order included (${idem}/${N})`, bad.filter(b => b[0] === 'idem'));
   ok(round === N, `sync documents reassemble to the same documents (${round}/${N})`, bad.filter(b => b[0] === 'round'));
-  ok(cross === N && newer > 0 && newer < N, `the previous build (${prev}) writes this build's documents back unchanged, but for the records it does not know, which ${newer} of them hold and it drops, nothing else changed (${cross}/${N})`, bad.filter(b => b[0] === 'cross').slice(0, 2));
+  ok(cross === N, `the previous build (${prev}) writes this build's documents back unchanged (${cross}/${N})`, bad.filter(b => b[0] === 'cross').slice(0, 2));
   ok(!C.errors.length && !P.errors.length, 'no page errors', [C.errors, P.errors]);
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

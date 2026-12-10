@@ -4,10 +4,16 @@
 // no screen: the lifter's changes go through `act` (the one way the app changes the log) and the sync's own
 // cloudPull and cloudFlush do the rest. The account's documents are a map written only over the copy read, as the
 // account's own conditional write is; the account's rows are the SQL of SUPABASE.md itself, on PGlite (rowsdb.js).
+// Each phone's storage has a database of its own (an in-memory IndexedDB), so a build that keeps the log in the
+// database (logstore.ts, 2.85) keeps it there here too, its tabs sharing it as a phone's tabs do.
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const { IDBFactory, IDBKeyRange } = require('fake-indexeddb');
 const bundles = new Map();
+/** The database of a phone's storage: one per storage, so a phone opened again on it (an update, a restart) finds the log the database holds, as on a phone. */
+const dbs = new WeakMap();
+const dbOf = ls => dbs.get(ls) || dbs.set(ls, new IDBFactory()).get(ls);
 /** The modules of the checkout at `dir`, as one script that exports what a phone needs. A build before the rows (2.77 and older) has no rows module. */
 function bundleOf(dir) {
   if (!bundles.has(dir)) {
@@ -20,7 +26,13 @@ function bundleOf(dir) {
           "export { photoPending } from './photo';",
           "export { state, setState, cloud, setFx } from './store';",
           "export { device, load, logBuf, KEY } from './storage';",
+          // A build that keeps the log in the database starts as main.ts starts it.
+          has('logstore') ? "export { storageStart } from './storage'; export { openLog, logWritten, kept } from './logstore'; export { takeOlder } from './sync';" : '',
           "export { act, undoStep, toTrash } from './act';",
+          // The sign-in's start and Sign Out's last steps, for tests/repro/signlib.js's account service.
+          "export { cloudInit } from './sync';",
+          "export { undoForget } from './storage';",
+          has('syncnotes') ? "export { notesEpNow, notesSeenNow } from './syncnotes';" : '',
           "export { normalize } from './normalize';",
           "export { chunksOf } from './chunks';",
           "export { canon } from './merge';",
@@ -30,6 +42,10 @@ function bundleOf(dir) {
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          // A build whose start stops where its log cannot be reached (storage.ts LOST_LINE, main.ts): the phones' start stops there too.
+          fs.readFileSync(path.join(app, 'storage.ts'), 'utf8').includes('export const LOST_LINE') ? "export { LOST_LINE } from './storage';" : '',
+          // A build whose sign-in asks first whether the sync may start this visit (2.85): the phones' sign-in asks it too.
+          fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export const syncMayStart') ? "export { syncMayStart } from './sync';" : '',
           has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function rowsNumbers') ? "export { rowsNumbers } from './rowsync';" : ''
         ].join('\n'),
         resolveDir: app, loader: 'ts', sourcefile: 'sim-entry.ts'
@@ -91,12 +107,22 @@ function accountOf(o = {}) {
 /* A phone: `dir` its build, `o.clock` { t } its clock in ms (shared between phones for one clock), `o.skew` what its
    own clock is off by, `o.storage` a Map kept across an update (the same storage opened by another build), `o.seed`
    its random numbers. `o.group`: the tabs of one phone (tabGroup), this phone one of them: one storage, each write
-   heard by the other tabs as a browser's storage event, a turn of the event loop later, and Web Locks between them. */
+   heard by the other tabs as a browser's storage event, a turn of the event loop later, and Web Locks between them.
+   `o.noDb`: a phone with no database, whose build then keeps the log in localStorage as one text (a browser without
+   IndexedDB, and every build before 2.85). */
 function phoneOf(dir, o = {}) {
   const G = o.group || null;
   const ls = G ? G.ls : o.storage || new Map();
   const clock = o.clock || { t: Date.UTC(2026, 10, 11, 10) };
   const P = { name: o.name || 'phone', dir, ls, clock, skew: o.skew || 0, toasts: [], off: false, drop: null, hook: null, frozen: null, heard: [] };
+  // The phone's database, shared by its tabs and kept with its storage across a restart or an update.
+  // SIM_NODB=1: every phone without one, as the simulations ran before 2.89 (a failure found here read both ways).
+  // `o.dbLost`: the phone's database gone and its localStorage kept (the browser dropped the one and not the other).
+  if (o.dbLost) dbs.set(ls, new IDBFactory());
+  const idb0 = o.noDb || process.env.SIM_NODB ? undefined : dbOf(ls);
+  /* `o.dbFails`: the database there but refusing to open this visit (iOS's "connection to Indexed Database server lost",
+     a full disk): its open answers with an error, as the browser's does; the database itself keeps what it holds. */
+  const idb = idb0 && o.dbFails ? Object.assign(Object.create(idb0), { open: () => { const r = { error: Object.assign(new Error('Connection to Indexed Database server lost'), { name: 'UnknownError' }) }; setImmediate(() => r.onerror && r.onerror()); return r; } }) : idb0;
   const now = () => clock.t + P.skew;
   const timers = new Map(); let tid = 0;
   const listeners = { storage: [], visibilitychange: [], pagehide: [], online: [], offline: [] };
@@ -105,9 +131,11 @@ function phoneOf(dir, o = {}) {
     if (!G) return;
     for (const T of G.tabs) if (T !== P) { T.heard.push({ key, oldValue, newValue }); setImmediate(() => T.hear()); }
   };
+  /* localStorage, shared by the tabs of one phone. `P.full`: true refuses every write of this tab, a number every value
+     longer than it (a write larger than the storage keeps). */
   const localStorage = {
     getItem: k => (ls.has(k) ? ls.get(k) : null),
-    setItem: (k, v) => { if (P.full) throw new Error('QuotaExceededError'); const was = ls.has(k) ? ls.get(k) : null; ls.set(k, String(v)); if (was !== String(v)) told(k, was, String(v)); },
+    setItem: (k, v) => { if (P.full === true || (typeof P.full === 'number' && String(v).length > P.full)) throw new Error('QuotaExceededError'); const was = ls.has(k) ? ls.get(k) : null; ls.set(k, String(v)); if (was !== String(v)) told(k, was, String(v)); },
     removeItem: k => { const was = ls.has(k) ? ls.get(k) : null; ls.delete(k); if (was !== null) told(k, was, null); },
     key: i => [...ls.keys()][i] ?? null, get length() { return ls.size; }
   };
@@ -145,9 +173,11 @@ function phoneOf(dir, o = {}) {
   const rnd = rng(o.seed || 1);
   const M = Object.create(Math); M.random = rnd;
   const mod = { exports: {} };
-  new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M);
+  new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
   const E = (P.E = mod.exports);
-  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async () => 'cancel', closeModal: noop, draftBack: noop });
+  // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
+  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
+  P.window = window; P.localStorage = localStorage; P.document = document;
   /* The network of this phone. Off: every request fails before it reaches the account. `P.drop` = { kind, when, n }:
      the next `n` requests of that kind ('set', 'rows-push', ... or '*') get no answer, before the account applies
      them or after. `P.hook(kind, when)` runs inside every request, while it is in flight: what another phone does
@@ -159,30 +189,49 @@ function phoneOf(dir, o = {}) {
     const d = P.drop;
     if (d && d.n > 0 && (d.kind === '*' || d.kind === kind) && d.when === when) { d.n--; throw dropped(); }
   };
+  // The network of this phone, for a script's own requests on it (tests/repro/signlib.js: the sign-in's).
+  P.net = net;
   /** The writes of the other tabs heard so far, delivered as storage events; a frozen tab hears them once thawed. */
   P.hear = () => {
     if (P.frozen) return;
-    while (P.heard.length) { const ev = P.heard.shift(); for (const fn of listeners.storage) fn({ ...ev, storageArea: localStorage }); }
+    // The sign-in's own message (the library's, in order with the storage events): heard by `P.onAuth` where a script listens.
+    while (P.heard.length) { const ev = P.heard.shift(); if (P.onAuth && ev.key === P.AUTHK) P.onAuth(ev); for (const fn of listeners.storage) fn({ ...ev, storageArea: localStorage }); }
   };
   /** Freezes the tab, as iOS does in the background: its timers, its requests and its locks wait until thawed. */
   P.freeze = () => { if (!P.frozen) P.frozen = new Promise(r => { P.thawIt = r; }); return P; };
   P.thaw = () => { const t = P.thawIt; P.frozen = null; P.thawIt = null; if (t) t(); setImmediate(() => P.hear()); return P; };
   /** The signal comes back, met as account.ts's 'online' listener meets it (not in this bundle): a sync that says it is offline goes now, with a pull (`resume`). */
   P.online = async () => { P.off = false; if (E.cloud.on && E.cloud.status === 'offline') { E.cloud.retry = 0; await E.cq(E.cloudPull); } await P.settle(); };
-  /** The app's start: the log read from storage (a new log when there is none), then the sync's notes. */
-  P.start = seed => {
-    if (seed && !ls.has(E.KEY)) { const s = E.normalize(null); seed(s); ls.set(E.KEY, JSON.stringify(E.normalize(s))); }
-    E.setState(E.load());
-    E.syncStart();
+  /** The app's start, as main.ts makes it: the log read from the database (moved in from localStorage at a build's first start there), or from localStorage on a build or phone with none (a new log when there is none), then the sync's notes; what an older build saved meanwhile joined in. `seed` writes a first log as an older build would have saved it. */
+  P.start = async seed => {
+    if (seed && !ls.has(E.KEY) && !ls.has(E.KEY + '.wal')) { const s = E.normalize(null); seed(s); ls.set(E.KEY, JSON.stringify(E.normalize(s))); }
+    if (E.openLog) {
+      const fromDb = await E.openLog();
+      /* A build that stops where the log cannot be reached shows one line and takes no taps (main.ts): the phone does
+         nothing more this visit (`lost`; its edits, sign-in and syncs do nothing). */
+      if (E.LOST_LINE && E.device.away) { P.lost = true; return P; }
+      E.storageStart(fromDb);
+      E.syncStart();
+      if (fromDb && fromDb.older) E.takeOlder(fromDb.older.text, fromDb.older.base);
+    } else {
+      E.setState(E.load());
+      E.syncStart();
+    }
     return P;
   };
-  /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it). */
-  P.signIn = (acct, uid = 'u') => { E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P; };
+  /** Whether this phone's build keeps the log in a database here. */
+  P.inDb = () => !!(E.kept && E.kept.db);
+  /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it), unless the build's cloudInit would not turn it on this visit (syncMayStart: a visit whose log's database did not open, 2.85). */
+  P.signIn = (acct, uid = 'u') => {
+    if (P.lost || (E.syncMayStart && !E.syncMayStart())) return P;
+    E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P;
+  };
   /** Waits for the rows' pass, which runs outside the sync's queue, to end. */
   P.settle = async () => {
     await E.cloud.chain;
     for (let i = 0; i < 20000 && E.rowsBusy && E.rowsBusy(); i++) await new Promise(r => setImmediate(r));
     await E.cloud.chain;
+    if (E.logWritten) await E.logWritten();
   };
   /** Timers due by the phone's clock run in order (the edit notes after 800 ms, a flush after 1200 ms, retries). */
   P.tick = async () => {
@@ -196,15 +245,22 @@ function phoneOf(dir, o = {}) {
     }
     await P.settle();
   };
-  P.edit = change => { E.act(() => change(E.state)); };
+  P.edit = change => { if (!P.lost) E.act(() => change(E.state)); };
+  /** The page shown or hidden, as the browser says it: visibilityState set and the page's listeners told (a tab coming back to the front, RC52). */
+  P.vis = state => { document.visibilityState = state; for (const fn of listeners.visibilitychange) fn(); if (state === 'hidden') for (const fn of listeners.pagehide) fn(); };
   /** The timers due by the phone's clock run now, without waiting for the sync's queue: a wait the queue itself is in (a lock's) gives up as its timer says. */
   P.fire = () => { for (const [id, x] of [...timers.entries()].filter(([, x]) => x.at <= now()).sort((a, b) => a[1].at - b[1].at)) { timers.delete(id); x.fn(); } };
   P.flush = async () => { await E.cq(E.cloudFlush); await P.settle(); };
   P.pull = async () => { await E.cq(E.cloudPull); await P.settle(); };
   P.sync = async () => { await P.flush(); await P.pull(); };
-  P.state = () => E.state;
-  P.notes = () => JSON.parse(ls.get(E.KEY + '.sync') || 'null');
-  P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rows') || 'null');
+  // A phone that stopped at its start (`lost`) shows no log: read as an empty one.
+  P.state = () => (P.lost ? E.normalize(null) : E.state);
+  // The notes under their own keys from 2.85 (syncnotes.ts, rowsnotes.ts), where builds before kept them before.
+  P.notes = () => JSON.parse(ls.get(E.KEY + '.notes') ?? ls.get(E.KEY + '.sync') ?? 'null');
+  P.rowNotes = () => JSON.parse(ls.get(E.KEY + '.rownotes') ?? ls.get(E.KEY + '.rows') ?? 'null');
+  /** The rows' small key's name as this phone's build keeps it (rowsnotes.ts nowKey), and the small key as stored. */
+  P.nowKey = () => (ls.has(E.KEY + '.rownow') || !ls.has(E.KEY + '.rows.now') ? E.KEY + '.rownow' : E.KEY + '.rows.now');
+  P.rowNow = () => JSON.parse(ls.get(P.nowKey()) ?? 'null');
   P.errors = () => E.logBuf.filter(x => !/^sync-(race|conflict)$/.test(x.a)).map(x => `${x.a}: ${x.m}`);
   if (G) G.tabs.push(P);
   return P;

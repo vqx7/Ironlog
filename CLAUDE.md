@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r133, version 2.84, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r134, version 2.85, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -85,7 +85,8 @@ stand-in cloud.
   r56: `normalize.ts` (the log as every build reads it), `machines.ts` (the one writer of a machine's name, and how
   two copies read one the app kept), `storage.ts` (the keys, where the save stands (`device`),
   the error log (`log`), Undo's steps, a log kept aside for another account, in IndexedDB as Undo's copies are) and
-  `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
+  `logstore.ts` (where the log is kept on the phone, 2.85: the database, a document an entry, and the write-ahead copy in
+  localStorage), `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
   it that the account's rows share: `save.ts` (the save on the phone), `syncnotes.ts` (the sync notes), `edits.ts` (the
   lifter's edits noted), `twoplaces.ts` (one workout open on two phones) and `firstjoin.ts` (a first sign-in's join);
   they reach the screens only through `fx` in `store.ts`, which `main.ts`
@@ -113,7 +114,8 @@ stand-in cloud.
 - `index.html`: the whole app, built from `src/` by `npm run join` (`scripts/join.js`) and committed, because the
   build and every test use this one file. Never edit it by hand; read the source in `src/`.
 - `tests/`: Playwright suites that drive the real page. `tests/h.js` is the harness (serves the libraries from
-  `node_modules`, blocks every other network call, fakes the clock, seeds storage, injects a mock cloud);
+  `node_modules`, blocks every other network call, fakes the clock, seeds storage, injects a mock cloud, waits for the
+  app's start after each navigation, and gives every page `__stored()`, the log as stored);
   `IRONLOG_BROWSER=webkit` runs a suite in WebKit. `tests/run.js` runs them all.
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
   libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
@@ -155,13 +157,61 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   it never overwrites a value the lifter set. A new optional field stays absent when unset, so record hashes and
   sync are unchanged. A change to stored shape needs a `normalize()` default, a migration if it changes meaning,
   and cases in `tests/migration.js`.
+- **The log on the phone (2.85, NEW-215):** kept in the phone's database (`logstore.ts`), one entry a document as the
+  account's are split, a save writing the documents it changed and nothing else, with no size limit but the phone's.
+  Every save is first written at once to a write-ahead copy in localStorage (the documents written recently, each with
+  its write's number), so a tap is on the phone the moment it is made and another tab hears it at once; the log on the
+  phone is the database with that copy on top, and the database takes a document only from a newer write. The sync's
+  notes are written after it, never ahead of it; a write localStorage refuses goes to the database alone, and every notes
+  write waits for it (`logOnPhone`). The first start moves the old one-text save in and leaves it where it was for Undo's days
+  (`UNDO_DAYS`), so an older build still reads the log; what an older build saves there after is joined in against it (`takeOlder`), against nothing
+  once it was let go. The sync's notes (the documents', the rows' and the rows' small key) are kept under keys of
+  this build's own (`SYNC_KEY`, `ROWS_KEY`, `NOW_KEY`), read from the old ones (`NOTES_BEFORE`, storage.ts) until first
+  written: the old ones stay as they stood with the old save, a pair an older build (a merge reverted) reads as a log and
+  notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
+  preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
+  A tab that cannot reach its log, its database not opening at the start (`inDbHere`) or not read since (`logLost`),
+  runs no further: one line over its page, the rest of it inert, "Your log did not open: close and reopen the app"
+  (`LOST_LINE`, page.ts `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log
+  (NEW-301, RC50, RC51); a change made as that read fails is not kept, and the line says so at once (NEW-303). A sync
+  decides and sends only on the log as stored: while another tab's documents are still being read, or where its tab
+  cannot reach its log, the rows' pass stops (`otherTab`, rowsync.ts; RC52-1), and so do the documents' send and pull
+  (`cloudFlush`, `pullAll`; NEW-310). An open slow to answer is waited
+  for, the page saying so after 4 s and taking the line away once the log is read. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
+  (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
+  write that neither the database nor the copy holds is joined against its document as it stood before it, and written
+  again (`lose`, logstore.ts; RC50-3). A tab tidies the copy only as it last read or wrote it, and a write too large
+  for localStorage is published in the copy as its transaction begins (its documents in the database alone), so no
+  write is taken as heard where it was not and no two writes share a number (`tidyWal`, `bulkWrite`; RC53-1, NEW-305).
+  The log taken in from the account is written with another tab's unheard save joined first (`writeTakenIn`, save.ts;
+  NEW-306). While another tab's documents are read, a save waits and no note is written while it does (`logOnPhone`,
+  `saveWaits`; RC54-6), an edit made meanwhile keeps the moment it was made (`markEdit` in `saveNow`'s wait; NEW-308),
+  and that tab's notes are taken in with its log (`mergeIn`), not before (`onStorage`, as `notesCatchUp`; NEW-307,
+  RC54-1). A large write keeps in the copy what the database lacks, and is published again once in (`publishAgain`;
+  RC54-2, RC54-3). A read of the database whose copy changed meanwhile is taken as of the copy before it (`logFromDb`;
+  RC55-4). A send or a pull whose read the other tab's notes overtook reads again, a pull overtaken every time taking
+  nothing in (RC55-1, RC55-2); a tab's notes wait while the other tab's, for this log and account, are not yet taken in
+  with its log, and go over notes of an earlier log or another account at once (`saveMeta`; RC55-3, RC56-1); and the
+  rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309). Notes of a later log (the
+  other tab signed out, or in) are taken whole with the log they describe, by a sync before it reads or sends and by a
+  sign-in, and a sync whose account they no longer name stops (`notesMoved`, `readStored`; RC57-1); a rows pass whose
+  notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
+  (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
+  read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
+  RC58-1, RC58-2): a pull, a crossing back and Switch Back's writes take in and note nothing, a pull settling the photo
+  only once the log is taken in (RC59-1, RC59-3, RC60-1, RC60-3); the rows' notes and small key of a later log are never
+  written over (`ofLaterLog`; RC59-2, RC60-2, RC60-4); and a rows pass decides what it reads with the notes the other
+  tab's pass wrote meanwhile joined in, a row read before the copy its note holds left to a later read (`notesJoined`;
+  RC60-5).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
   A first sign-in keeps everything the phone made (sessions, weigh-ins, cardio, a workout in progress, routines, custom
   exercises, injuries, breaks, eased areas and the plans weeks ended with; every list core holds, `CORE_ARR`, joined
   record by record, `firstJoin`, and a setting absent unless set and set only on the phone, `joinSettings`) beside the
-  account's, with no Undo; what the lifter makes is a record of the log's
+  account's, with no Undo, but the phone's starter routine left as it came with no session or workout on it (`dropStarter`; RC57-3, RC58-3);
+  Sign Out takes the log off the phone only as it reached the account, a change made while its request is on its way
+  keeping the log there (RC57-2); what the lifter makes is a record of the log's
   own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
   demo data never goes into an account (r55). A lift both logs hold, there or when a log kept aside is joined, is joined
   field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two
@@ -187,7 +237,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   build it asks for: a build that does not know it stops syncing and says to update (`rowsGate`, read whatever
   else failed; kept on the phone so the next app open knows before its first request; what cannot be read in it is
   read as more than the build knows). An account a phone syncs asks for that phone's level before anything is written
-  (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept), so a phone on a
+  (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept, timed past the
+  layout as the phone knows it, as every write of the layout is: `pastKnown`), so a phone on a
   build that would drop what a newer one keeps as records stops and says to update, its log kept, and syncs once
   updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"; 2.84, level 4: a week's plan kept on any weekday); a new account's first layout and **Switch
   back** write this build's level. The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);

@@ -50,7 +50,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     ok(bad.r0.goal === undefined && /Reps from 1 to 30/.test(bad.r0.toast) && bad.r0.open, 'reps of 0 are refused and the sheet stays open' + T, bad.r0);
     ok(bad.w0.goal === undefined && /Enter a load/.test(bad.w0.toast) && bad.w0.open, 'no load on a loaded lift is refused' + T, bad.w0);
     await ev(async () => { document.getElementById('goalW').value = '245'; document.getElementById('goalR').value = '5'; document.querySelector('#modal [data-act="goalSave"]').click(); await new Promise(r => setTimeout(r, 80)); });
-    const saved = await ev(() => { const L = window.__ironlog; const g = L.EX('bench').goal; return { g, toast: document.getElementById('toast').innerText, modal: !!L.ui.modal, stored: JSON.parse(localStorage.getItem(L.KEY)).exercises.find(e => e.id === 'bench').goal }; });
+    const saved = await ev(() => { const L = window.__ironlog; const g = L.EX('bench').goal; return { g, toast: document.getElementById('toast').innerText, modal: !!L.ui.modal, stored: JSON.parse(__stored()).exercises.find(e => e.id === 'bench').goal }; });
     ok(saved.g && Math.abs(saved.g.w / LB - 245) < 1e-6 && saved.g.r === 5 && !saved.modal && /Goal set: 245\slb × 5/.test(saved.toast), 'Save keeps 245 lb × 5 (in kg inside) and says so' + T, saved);
     ok(saved.stored && Math.abs(saved.stored.w / LB - 245) < 1e-6 && saved.stored.r === 5, 'the goal is saved on the phone' + T, saved.stored);
 

@@ -29,15 +29,16 @@
 //      failures are saved, a temporary folder by default), ROWS_SHRINK=1 (each failure shrunk to its shortest),
 //      ROWS_REPLAY=<file.json> (one saved history, its configuration its own) and ROWS_TRACE=s4,k2 (where each phone
 //      and the account hold those records after each action of a replay).
-//   ROWS_PART=mirror ROWS_CASE=workout node tests/rows.js         the mirror's cases whose name holds the text
+//   ROWS_PART=mirror ROWS_CASE=workout node tests/rows.js         the mirror's cases whose name holds the text (the switch's
+//      cases too, with ROWS_PART=gate)
 //   ROWS_PART=decide ROWS_SRC=<dir> node tests/rows.js        the edges of the rows deciding on another source (src/app
 //      under <dir>): the build before, to show a new case fails there
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { history, told } = require('./simlib');
-const { phoneOf, sourceAt } = require('./sim');
+const { history, told, mkSession } = require('./simlib');
+const { phoneOf, accountOf, sourceAt, tabGroup } = require('./sim');
 const { rowsDb, LIST } = require('./rowsdb');
 const ROOT = path.join(__dirname, '..');
 const PART = process.env.ROWS_PART || '';
@@ -187,7 +188,7 @@ const CASES = {
     // A third phone, later, with a session in Recently deleted and one deleted for good in the account by then.
     for (const x of [{ p: 0, op: 'del', id: 's2' }, { p: 0, op: 'del', id: 's3' }, { p: 0, op: 'forgood', id: 's3' }, { p: 0, op: 'check' }]) await r.run(x);
     const from = r.C.calls.length;
-    const C3 = phoneOf(dir, { name: 'C', clock: r.clock, seed: 9 }).start(); C3.signIn(r.C); await C3.sync(); await C3.sync();
+    const C3 = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 9 }).start(); C3.signIn(r.C); await C3.sync(); await C3.sync();
     const late = pushesOf(r.C, 'C', from).filter(k => !k.startsWith('device/'));
     if (late.length) out.push('the third phone sent rows the account already held: ' + late.slice(0, 4).join(', '));
     if (diag(C3).line !== 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete') out.push(`the third phone says "${diag(C3).line}"`);
@@ -302,7 +303,7 @@ const CASES = {
       let store = A.ls, last = A;
       for (let n = 1; n <= 3; n++) {
         last.E.cloudStop();
-        const P = phoneOf(dir, { name: 'A', clock: r.clock, storage: store, seed: 20 + n }).start(); P.signIn(r.C);
+        const P = await phoneOf(dir, { name: 'A', clock: r.clock, storage: store, seed: 20 + n }).start(); P.signIn(r.C);
         const w = r.C.writes.length, reads = r.C.calls.length, docs = r.C.reads.length;
         P.edit(S => { S.sessions.find(s => s.id === 's2').notes = 'typed at open ' + n; }); r.clock.t += 3000; await P.tick(); await P.sync();
         if (r.C.writes.length !== w) out.push(tag + `app opened again (${n}): ${r.C.writes.length - w} documents written`);
@@ -337,9 +338,10 @@ const CASES = {
     const N = A.rowNotes(), other = Object.keys(N.rows).find(k => k.startsWith('device/') && !k.endsWith(A.E.cloud.devId));
     if (!other) return ['phone A holds no note of the other phone\'s device row'];
     delete N.rows[other];
-    // The app closed and opened again on the changed notes, the next day.
-    const A2 = phoneOf(dir, { name: 'A', clock: r.clock, storage: new Map([...A.ls.entries()].map(([k, v]) => [k, k.endsWith('.rows') ? JSON.stringify(N) : v])), seed: 7 }).start();
+    // The app closed and opened again on the changed notes, the next day: the same storage and database.
     A.E.cloudStop();
+    for (const k of [...A.ls.keys()]) if (k.endsWith('.rows') || k.endsWith('.rownotes')) A.ls.set(k, JSON.stringify(N));
+    const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 7 }).start();
     const before = JSON.stringify((await r.C.rows()).filter(x => x.kind !== 'device'));
     r.clock.t += 26 * 3600000; A2.signIn(r.C); await A2.sync(); await A2.sync();
     const d = diag(A2);
@@ -376,7 +378,7 @@ const CASES = {
   async 'a second tab of the phone never writes its older notes over what the first recorded'(dir, R) {
     const name = acct(), r = await history({ dirs: [dir, dir], rows: R, name, outside: true, script: [{ p: 0, op: 'check' }] });
     const out = [], A = r.phones[0];
-    const A2 = phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 8 }).start(); A2.signIn(r.C); await A2.sync();
+    const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 8 }).start(); A2.signIn(r.C); await A2.sync();
     if (diag(A2).line !== 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete') return [`the second tab starts with "${diag(A2).line}"`];
     // The first tab meets a row the documents decided against, and records the difference (the case above).
     await R.call(name, 'records', 'push', [[{ kind: 'session', id: 's1', body: '{"id":"s1","notes":"not what the documents hold"}', t: r.clock.t + 5000, dev: 'dev-other', a: 0 }]]);
@@ -564,7 +566,7 @@ const EDGE = {
   async 'a first sign-in keeps a routine and a lift built on the phone'(dir, R) {
     const r = await history({ dirs: [dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
     const [A] = r.phones;
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 777 }).start(St => {
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 777 }).start(St => {
       St.exercises.push({ id: 'myLift', name: 'My own lift', primary: 'chest', secondary: [], equip: 'machine', bw: false, rare: false, perSide: false, note: '', custom: true, archived: false, inc: null, plates: null });
       St.routines.push({ id: 'myRoutine', name: 'My own routine', schedule: 'cycle', days: [{ id: 'd1', name: 'Day A', rest: false, items: [{ uid: 'i1', exId: 'myLift', sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120, inc: 2.5, ss: null }] }] });
     });
@@ -579,7 +581,7 @@ const EDGE = {
     for (const own of [false, true]) {
       const r = await history({ dirs: [dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
       const [A] = r.phones;
-      const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 778 }).start(St => {
+      const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 778 }).start(St => {
         St.sessions.push({ id: 'demo1', date: '2026-11-10', dayIdx: 0, dayName: 'Demo day', notes: 'demo', demo: true, ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 1 }] }] });
         St.bodyweights.push({ id: 'demoW', date: '2026-11-10', kg: 99, demo: true });
         if (own) St.bodyweights.push({ id: 'ownW', date: '2026-11-12', kg: 81, demo: false });
@@ -621,7 +623,7 @@ const EDGE = {
     const r = await history({ dirs: [dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
     const [A] = r.phones;
     const made = (await layoutIn(r)).made;
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 555 }).start(); C.signIn(r.C); await C.sync();
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 555 }).start(); C.signIn(r.C); await C.sync();
     await rounds(r, 2, [A, C]);
     const back = await C.E.switchBack();
     if (back !== 'done') return ['Switch back answered ' + back];
@@ -638,7 +640,7 @@ const EDGE = {
     await A.E.cq(A.E.cloudPull); await A.settle();
     for (let d = 0; d < 4; d++) { r.clock.t += DAY; await rounds(r, 4, [A]); }
     r.clock.t += 3600000;
-    const A2 = phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 9 }).start();
+    const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, storage: A.ls, seed: 9 }).start();
     A2.signIn(r.C);
     A2.drop = { kind: 'rows-pull', when: 'before', n: 1 };
     await A2.pull();
@@ -815,7 +817,7 @@ const EDGE = {
     const [A] = r.phones;
     if ((await A.E.switchBack()) !== 'done') return ['Switch back did not finish'];
     await A.E.cq(A.E.cloudPull); await A.settle();
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 556 }).start(); C.signIn(r.C); await C.sync();
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 556 }).start(); C.signIn(r.C); await C.sync();
     r.clock.t += DAY; await rounds(r, 4, [A, C]);
     const N = C.rowNotes() || {};
     return [...Object.keys(N.wait || {}).map(k => `C waits on ${k}`), ...(N.chk && N.chk.day ? [] : ['C\'s daily check never ran'])];
@@ -828,7 +830,7 @@ const EDGE = {
     const [A] = r.phones;
     const s2 = JSON.parse(JSON.stringify(A.state().sessions.find(x => x.id === 's2')));
     await r.run(S6(0, 'del', { id: 's2' })); await r.run(S6(0, 'forgood', { id: 's2' })); await r.run(S6(0, 'check'));
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 779 }).start(St => { St.sessions.push({ ...s2, notes: 'from the backup' }); });
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 779 }).start(St => { St.sessions.push({ ...s2, notes: 'from the backup' }); });
     C.signIn(r.C); await C.sync();
     await rounds(r, 3, [A, C]);
     const row = (await r.C.rows()).find(x => x.kind === 'session' && x.id === 's2');
@@ -858,7 +860,7 @@ const EDGE = {
     await r.run(S6(0, 'check'));
     for (let i = 0; i < 21; i++) { r.clock.t += 60000; await r.run(S6(0, 'del', { id: 'z' + String(i).padStart(2, '0') })); }
     await rounds(r, 3);
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 780 }).start(); C.signIn(r.C); await C.sync();
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 780 }).start(); C.signIn(r.C); await C.sync();
     await rounds(r, 2, [...r.phones, C]);
     const lists = [...r.phones, C].map(P => [P.name, P.state().trash.map(t => t.id).filter(id => id.startsWith('z')).sort().join(',')]);
     const out = lists.filter(([, l]) => l !== lists[0][1]).map(([n, l]) => `Recently deleted on ${n} (${l.split(',').length}) differs from ${lists[0][0]}'s (${lists[0][1].split(',').length})`);
@@ -915,15 +917,139 @@ const EDGE = {
     const order = P => P.state().trash.map(t => t.id).join(',');
     return [...said(r), ...(order(r.phones[0]) === order(r.phones[1]) ? [] : [`the tabs hold Recently deleted as ${order(r.phones[0])} and ${order(r.phones[1])}`])];
   },
+  /* Two tabs of one phone, the rows deciding, the write-ahead copy near its size. Tab A sits in the background; in tab B
+     the lifter corrects a note and logs a session, whose write tidies the copy, so tab A is behind; tab B syncs. Tab A
+     comes back to the front 30 s later: it reads the other tab's documents from the database and, its last pull over
+     20 s old, starts a pull. Its rows' pass must decide and send nothing until that read is in: deciding on its own
+     log, which lacks tab B's saves, it sent tab B's session as deleted for good and the note's older copy, everywhere
+     (RC52-1, the read failing as the database connection was lost; RC52-3, the read succeeding a moment later). */
+  async 'a tab behind as it comes back decides and sends nothing on its older log'(dir, R) {
+    const out = [];
+    const turn = () => new Promise(r => setImmediate(r));
+    for (const how of ['lost', 'control']) {
+      const C = accountOf({ rows: { R, name: acct() } });
+      const clock = { t: Date.UTC(2026, 11, 8, 10) };
+      const G = tabGroup();
+      const A = await phoneOf(dir, { name: 'A', clock, seed: 311, group: G }).start(S => { S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s2', '2026-11-03')); S.settings.onboarded = true; });
+      clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
+      await A.settle(); if (!(await A.E.switchNow())) { out.push(`${how}: the account did not switch`); continue; } await A.sync();
+      const walLen = () => (G.ls.get(A.E.KEY + '.wal') || '').length;
+      for (let i = 0; i < 40 && walLen() <= 236000; i++) {
+        A.E.act(() => { const S = A.state(); A.E.setState(A.E.normalize({ ...S, sessions: [...S.sessions, mkSession('h' + i, new Date(Date.UTC(2025, 0, 3) + i * 16 * 864e5).toISOString().slice(0, 10), 'n'.repeat(12000))] })); });
+        for (let k = 0; k < 5; k++) await turn();
+      }
+      clock.t += 5000; await A.tick(); await A.sync(); await A.settle();
+      const B = await phoneOf(dir, { name: 'B', clock, seed: 312, group: G }).start(); B.signIn(C); await B.sync();
+      for (let i = 0; i < 2; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } await turn(); }
+      const row = async id => { const r = (await C.rows()).find(x => x.kind === 'session' && x.id === id); return r ? (r.body == null ? 'deleted' : (JSON.parse(r.body).notes || '').slice(0, 24)) : 'none'; };
+      A.freeze();
+      if (how === 'lost') A.E.kept.db.transaction = () => { throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError'); };
+      clock.t += 5000;
+      B.edit(S => { S.sessions.find(x => x.id === 's1').notes = 'corrected in tab B'; });
+      for (let k = 0; k < 5; k++) await turn();
+      B.E.act(() => { const S = B.state(); B.E.setState(B.E.normalize({ ...S, sessions: [...S.sessions, mkSession('b1', '2026-12-08', 'logged in tab B ' + 'n'.repeat(30000))] })); });
+      for (let k = 0; k < 20; k++) await turn();
+      clock.t += 5000; await B.tick(); await B.sync(); await B.settle();
+      if ((await row('s1')) !== 'corrected in tab B' || (await row('b1')) === 'none') { out.push(`${how}: (setup) tab B's changes did not reach the account`); continue; }
+      clock.t += 30000;
+      A.thaw(); A.vis('visible');
+      for (let k = 0; k < 50; k++) await turn();
+      await A.settle();
+      for (let k = 0; k < 50; k++) await turn();
+      const now = { s1: await row('s1'), b1: await row('b1') };
+      if (now.s1 !== 'corrected in tab B' || now.b1 === 'deleted') out.push(`${how}: right after tab A came back the account holds ${JSON.stringify(now)}`);
+      for (let i = 0; i < 2; i++) { clock.t += 61000; await B.tick(); await B.sync(); await turn(); }
+      const s1B = (B.state().sessions.find(x => x.id === 's1') || {}).notes;
+      if (s1B !== 'corrected in tab B' || !B.state().sessions.some(x => x.id === 'b1')) out.push(`${how}: tab B holds s1 ${s1B} and ${B.state().sessions.some(x => x.id === 'b1') ? '' : 'no '}b1`);
+      const end = { s1: await row('s1'), b1: await row('b1') };
+      if (end.s1 !== 'corrected in tab B' || end.b1 === 'deleted') out.push(`${how}: the account holds ${JSON.stringify(end)}`);
+    }
+    return out;
+  },
+  /* The log moved into the phone's database, a session logged and saved to the account since; at the next start the
+     database will not open (iOS losing its connection to it, a full disk). That visit starts no further than one line
+     saying the log did not open, so it writes nothing on the phone or to the account, and nothing can be done there;
+     where a build lets the lifter act on that visit (a session added, one deleted), the phone holds it. The start
+     after, the database open again, holds every session the database held and the account every one it held, with no
+     account, the documents deciding and the rows (NEW-301: the notes of the log in the database read beside the older
+     copy took the session out of the account, and with the rows deciding out of the phone's log for good; RC50: a
+     visit that saved took its older copy's records over the log's; RC51: a visit that showed the older copy kept a
+     workout set aside and Undo's steps from it). */
+  async 'a start with the log\'s database refused writes nothing and loses nothing'(dir, R) {
+    const out = [];
+    for (const mode of ['no account', 'documents', 'rows']) {
+      const C = mode === 'no account' ? null : accountOf(mode === 'rows' ? { rows: { R, name: acct() } } : {});
+      const clock = { t: Date.UTC(2026, 11, 1, 10) };
+      const sync = async P => { for (let i = 0; i < 3; i++) { clock.t += 61000; await P.tick(); if (C) await P.sync(); } };
+      const A = await phoneOf(dir, { name: 'A', clock, seed: 1 }).start(S => { S.sessions.push(mkSession('s1', '2026-11-20'), mkSession('s2', '2026-11-25')); S.settings.onboarded = true; });
+      if (C) { A.signIn(C); await A.sync(); }
+      clock.t += 2000; await A.tick();
+      if (mode === 'rows') { await A.settle(); if (!(await A.E.switchNow())) out.push('rows: the account did not switch'); await A.sync(); }
+      if (!A.inDb()) out.push(`${mode}: the log is not in the database`);
+      A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); });
+      await sync(A);
+      const held = [...A.ls.entries()].filter(([k]) => !/\.log$/.test(k)).sort().map(([k, v]) => k + '=' + v).join('\n');
+      const sent = C ? C.writes.length + C.calls.filter(c => c.name === 'push').length : 0;
+      const B = await phoneOf(dir, { name: 'A', clock, seed: 2, storage: A.ls, dbFails: true }).start();
+      if (!B.E.device.away) out.push(`${mode}: the visit with the database refused is not marked as one whose log did not open`);
+      if (C) B.signIn(C);
+      await sync(B);
+      B.edit(S => { S.sessions.push(mkSession('s10', '2026-12-02')); });
+      await sync(B);
+      if (!B.lost) B.E.act(() => { const S = B.state(); const x = S.sessions.find(y => y.id === 's1'); if (x) { B.E.toTrash('session', x); S.sessions = S.sessions.filter(y => y.id !== 's1'); } }, { undo: true });
+      await sync(B);
+      const now = [...A.ls.entries()].filter(([k]) => !/\.log$/.test(k)).sort().map(([k, v]) => k + '=' + v).join('\n');
+      if (now !== held) out.push(`${mode}: the visit with the database refused wrote on the phone`);
+      if (C && C.writes.length + C.calls.filter(c => c.name === 'push').length !== sent) out.push(`${mode}: the visit with the database refused wrote to the account`);
+      const A2 = await phoneOf(dir, { name: 'A', clock, seed: 3, storage: A.ls }).start();
+      if (C) A2.signIn(C);
+      await sync(A2);
+      const ids = A2.state().sessions.map(x => x.id).sort().join(), bin = A2.state().trash.map(x => x.id).join();
+      if (ids !== 's1,s2,s9' || bin) out.push(`${mode}: the next start holds ${ids} and ${bin || 'nothing'} in Recently deleted, not s1, s2 and s9, and nothing`);
+      if (C) {
+        const has = mode === 'rows' ? new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id)) : new Set(Object.values(C.all('u')).flatMap(d => (d.sessions || []).map(x => x.id)));
+        for (const id of ['s1', 's2', 's9']) if (!has.has(id)) out.push(`${mode}: the account lost ${id}`);
+      }
+    }
+    return out;
+  },
+  /* The log moved into the phone's database, a session logged and saved to the account since, then more written than
+     the write-ahead copy keeps; then the database is gone and localStorage stays (a browser that dropped the one and
+     not the other). The start moves the log's old text in again with the notes that pair with it: the session comes
+     back from the account, and the account keeps it, the documents deciding and the rows (NEW-302: with this build's
+     notes beside the old text, the session left the log, and with the documents deciding the account). */
+  async 'a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds'(dir, R) {
+    const out = [];
+    for (const mode of ['documents', 'rows']) {
+      const C = accountOf(mode === 'rows' ? { rows: { R, name: acct() } } : {});
+      const clock = { t: Date.UTC(2026, 11, 1, 10) };
+      const sync = async P => { for (let i = 0; i < 3; i++) { clock.t += 61000; await P.tick(); await P.sync(); } };
+      const A = await phoneOf(dir, { name: 'A', clock, seed: 1 }).start(S => { S.sessions.push(mkSession('s1', '2026-11-20'), mkSession('s2', '2026-11-25')); S.settings.onboarded = true; });
+      A.signIn(C); await A.sync(); clock.t += 2000; await A.tick();
+      if (mode === 'rows') { await A.settle(); if (!(await A.E.switchNow())) out.push('rows: the account did not switch'); await A.sync(); }
+      A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); });
+      await sync(A);
+      for (let i = 0; i < 30; i++) { A.edit(S => { const x = mkSession('f' + i, '2025-' + String(1 + (i % 12)).padStart(2, '0') + '-0' + (1 + (i % 9))); x.notes = 'n'.repeat(12000); S.sessions.push(x); }); clock.t += 2000; await A.tick(); }
+      await sync(A);
+      const B = await phoneOf(dir, { name: 'A', clock, seed: 2, storage: A.ls, dbLost: true }).start();
+      B.signIn(C); await sync(B);
+      const has = mode === 'rows' ? new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id)) : new Set(Object.values(C.all('u')).flatMap(d => (d.sessions || []).map(x => x.id)));
+      const log = new Set(B.state().sessions.map(x => x.id));
+      for (const id of ['s1', 's2', 's9', 'f0', 'f29']) { if (!log.has(id)) out.push(`${mode}: the phone's log lost ${id}`); if (!has.has(id)) out.push(`${mode}: the account lost ${id}`); }
+    }
+    return out;
+  },
   /* A phone of a switched account opened with its save unreadable starts from an empty log, its notes forgotten with
      everything the rows kept of the old log (the small key too): it reads the account afresh, and the other phone's
-     open workout stays open, its sets kept, with nothing said of edits on two devices (REV37-7). */
+     open workout stays open, its sets kept, with nothing said of edits on two devices (REV37-7). The save is the log's
+     one text, so the phones have no database (a browser without one; the database's documents are read one by one,
+     an unreadable one kept aside: logstore.ts readDocs). */
   async 'a phone opened with its save unreadable leaves the other phone\'s workout open'(dir, R) {
-    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check')] });
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, noDb: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check')] });
     const [A, B] = r.phones;
     B.ls.set(B.E.KEY, '{"sessions": [ this is not a log');
-    const B2 = phoneOf(dir, { name: 'B', storage: B.ls, clock: r.clock, seed: 202 }).start();
-    if (B2.ls.has(B2.E.KEY + '.rows.now')) return ['the small key of the old log was kept'];
+    const B2 = await phoneOf(dir, { name: 'B', storage: B.ls, clock: r.clock, seed: 202, noDb: true }).start();
+    if (B2.ls.has(B2.E.KEY + '.rownow') || B2.ls.has(B2.E.KEY + '.rows.now')) return ['the small key of the old log was kept'];
     B2.signIn(r.C);
     await B2.sync();
     await rounds(r, 3, [A, B2]);
@@ -964,7 +1090,7 @@ const EDGE = {
     if (back === 'done' || !docs) return [`Switch back was not stopped half way (${back}, ${docs} documents written)`];
     await r.run(S6(qi, 'del', { id: 's2' })); await r.run(S6(0, 'check'));
     await r.run(S6(qi, 'forgood', { id: 's2' })); await r.run(S6(0, 'check'));
-    const C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 303 }).start();
+    const C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 303 }).start();
     C.signIn(r.C); await C.sync();
     await rounds(r, 3, [A, B, C]);
     return [...said(r), ...[A, B, C].flatMap(X => (whereIs(X, 's2') === 'nowhere' ? [] : [`s2 on ${X.name} is ${whereIs(X, 's2')}`]))];
@@ -990,7 +1116,7 @@ const EDGE = {
       if (back === 'done' || !docs) { out.push(`${who}: Switch back was not stopped half way (${back}, ${docs} documents written)`); continue; }
       let C;
       if (docsPhone) { C = r.phones[2]; C.off = false; r.clock.t += 61000; await C.tick(); await C.sync(); }
-      else { C = phoneOf(dir, { name: 'C', clock: r.clock, seed: 303 }).start(); C.signIn(r.C); await C.sync(); }
+      else { C = await phoneOf(dir, { name: 'C', clock: r.clock, seed: 303 }).start(); C.signIn(r.C); await C.sync(); }
       const all = docsPhone ? r.phones : [A, B, C];
       await rounds(r, 3, all);
       for (const X of all) {
@@ -1007,15 +1133,17 @@ const EDGE = {
   /* A write the account takes over a copy the phone had not seen (an edit landing between the phone's read and its
      write) is decided by the one rule, as a row read in is: the session one workout became, a set ticked late on B and
      a note typed on A inside B's write, keeps both on both phones; a note typed on A inside B's write of a deletion
-     brings the session back with the note (an edit beats a deletion), and nothing typed is lost (REV38-5). */
+     brings the session back with the note (an edit beats a deletion), and nothing typed is lost (REV38-5). B's clock
+     runs a second ahead, so the account takes B's write over A's note whatever the order of the two phones' device
+     names: of two writes in one moment, the account keeps the device named later. */
   async 'a write taken over a copy the phone had not seen is decided by the one rule'(dir, R) {
     const out = [];
     {
-      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check'), S6(1, 'off'), S6(1, 'tick', { i: 2 }), S6(0, 'finish'), S6(0, 'sync'), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 'k1', v: 'typed on A during B write' } }), S6(0, 'check')] });
+      const r = await history({ dirs: [dir, dir], skews: [0, 1000], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(0, 'tick', { i: 0 }), S6(0, 'check'), S6(1, 'off'), S6(1, 'tick', { i: 2 }), S6(0, 'finish'), S6(0, 'sync'), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 'k1', v: 'typed on A during B write' } }), S6(0, 'check')] });
       out.push(...[...said(r), ...holds(r, 'k1', 'log', 'typed on A during B write'), ...r.phones.flatMap(P => (JSON.stringify(repsOf(P, 'k1')) === '[11,13]' ? [] : [`k1 on ${P.name} holds reps ${JSON.stringify(repsOf(P, 'k1'))}, not [11,13]`]))].map(x => 'a late set and a note: ' + x));
     }
     {
-      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check'), S6(1, 'off'), S6(1, 'del', { id: 's1' }), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 's1', v: 'typed on A during B write' } }), S6(0, 'check')] });
+      const r = await history({ dirs: [dir, dir], skews: [0, 1000], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check'), S6(1, 'off'), S6(1, 'del', { id: 's1' }), S6(1, 'on'), S6(1, 'squeeze', { q: 0, then: { op: 'note', id: 's1', v: 'typed on A during B write' } }), S6(0, 'check')] });
       out.push(...[...said(r), ...holds(r, 's1', 'log', 'typed on A during B write')].map(x => 'a deletion and a note: ' + x));
     }
     return out;
@@ -1094,7 +1222,7 @@ const EDGE = {
       A.off = true;
       await r.run(S6(0, 'tick', { i: 2 }));
       await r.run(S6(1, 'tick', { i: 1 }));
-      const A2 = phoneOf(dir, { name: 'A', clock: r.clock, seed: 101, storage: A.ls }).start();
+      const A2 = await phoneOf(dir, { name: 'A', clock: r.clock, seed: 101, storage: A.ls }).start();
       A2.signIn(r.C);
       r.phones[0] = A2;
       await A2.pull();
@@ -1113,7 +1241,7 @@ const EDGE = {
     const out = [];
     const docNote = (r, id) => { const D = r.C.all('u'); for (const d of Object.values(D)) for (const x of (d && d.sessions) || []) if (x.id === id) return x.notes; return null; };
     const rowNote = async (r, id) => { const x = (await r.C.rows()).find(y => y.kind === 'session' && y.id === id); return x ? JSON.parse(x.body).notes : null; };
-    const crossed = P => { try { return !!(JSON.parse(P.ls.get(P.E.KEY + '.rows.now') || 'null') || {}).crossed; } catch (e) { return 'unreadable'; } };
+    const crossed = P => { try { return !!(P.rowNow() || {}).crossed; } catch (e) { return 'unreadable'; } };
     const noAnswer = () => Object.assign(new Error('offline'), { code: 'unavailable' });
     {
       const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'check')] });
@@ -1334,8 +1462,9 @@ const EDGE = {
     const n = r.C.writes.length;
     await rounds(r, 5);
     const out = [...said(r), ...(r.C.writes.length > n ? [`${r.C.writes.length - n} documents written in five more rounds once every copy agreed`] : [])];
-    // The same history to its Undo: an Undo answered "unchanged" leaves the log as it was, in its order.
-    const r2 = await history({ dirs: [dir, dir, docs], tabs: { 1: 0 }, rows: R, name: acct(), strict: false, script: script.slice(0, -2) });
+    /* The same history to its Undo: an Undo answered "unchanged" leaves the log as it was, in its order. Its tabs are
+       without a database, as the history was found: what each tab read of the other then is what reaches the rule. */
+    const r2 = await history({ dirs: [dir, dir, docs], tabs: { 1: 0 }, rows: R, name: acct(), strict: false, noDb: true, script: script.slice(0, -2) });
     const B = r2.phones[1];
     const was = JSON.stringify(B.state());
     const said2 = B.E.undoStep();
@@ -1351,7 +1480,7 @@ const EDGE = {
     const early = sourceAt('4189e9c50c8bb3d2759008e2a714c1b9779cb760');
     for (const [what, want] of [['restore', 'log'], ['forgood', 'nowhere']]) {
       const r = await history({ dirs: [early, dir], rows: R, name: acct(), script: [S6(0, 'del', { id: 's2' }), S6(0, 'check')] });
-      const A = phoneOf(dir, { name: 'A', storage: r.phones[0].ls, clock: r.clock, seed: 111 }).start();
+      const A = await phoneOf(dir, { name: 'A', storage: r.phones[0].ls, clock: r.clock, seed: 111 }).start();
       A.signIn(r.C);
       r.phones[0] = A;
       await A.sync();
@@ -1761,7 +1890,7 @@ function whereIn(St, id) {
     const { accountOf } = require('./sim');
     const C = accountOf({ rows: { R, name } });
     const day = n => new Date(Date.UTC(2023, 10, 22) + n * 86400000).toISOString().slice(0, 10);
-    const A = phoneOf(ROOT, { name: 'A', clock, seed: 5 }).start(S => {
+    const A = await phoneOf(ROOT, { name: 'A', clock, seed: 5 }).start(S => {
       for (let i = 0; i < 624; i++) S.sessions.push({ id: 'ses' + i.toString(36) + 'q7x2k', date: day(Math.floor(i * 1.75)), dayIdx: i % 4, dayName: 'Day ' + (1 + (i % 4)), notes: i % 9 ? '' : 'felt strong, slept well', ex: ['bench', 'backSquat', 'bbRow', 'dbCurl', 'cableFly', 'deadlift'].map((exId, k) => ({ exId, sets: [0, 1, 2].map(j => ({ w: 40 + ((i + k * 7) % 60), r: 6 + ((i + j) % 6), rir: 2 })) })) });
       for (let i = 0; i < 1000; i++) S.bodyweights.push({ id: 'bw' + i.toString(36) + 'm3p9z', date: day(i + 90), kg: 78 + (i % 40) / 10, demo: false });
       for (let i = 0; i < 150; i++) S.cardio.push({ id: 'car' + i.toString(36) + 'h4t8w', date: day(i * 7), kind: 'run', min: 20 + (i % 30), hr: null, when: 'solo', note: '', demo: false });
@@ -1769,14 +1898,14 @@ function whereIn(St, id) {
     });
     clock.t += 2000; await A.tick(); A.signIn(C);
     const t0 = Date.now(); await A.sync(); const first = Date.now() - t0;
-    const rows = await C.rows(), notes = (A.ls.get(A.E.KEY + '.rows') || '').length, log = (A.ls.get(A.E.KEY) || '').length;
+    const rows = await C.rows(), notes = (A.ls.get(A.E.KEY + '.rownotes') ?? A.ls.get(A.E.KEY + '.rows') ?? '').length, log = (A.ls.get(A.E.KEY) || '').length;
     const pushes = C.calls.filter(c => c.name === 'push'), sent = rows.reduce((n, r) => n + (r.body ? r.body.length : 0), 0);
     ok(/Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete$/.test(diag(A).line), `three years of training (624 sessions, 1,000 weigh-ins, 150 cardio entries): ${rows.length} rows written in ${pushes.length} writes, ${Math.round(sent / 1024)} KB of copies, ${first} ms here; the first check is clean`, diag(A));
     ok(notes > 0 && notes <= 150000, `the notes the phone keeps of them are ${Math.round(notes / 1024)} KB (150 KB at most), beside a log of ${Math.round(log / 1024)} KB`, notes);
     ok(pushes.every(c => c.n <= 200), 'no write holds more than 200 rows');
     const from = C.calls.length; clock.t += 5000; const t1 = Date.now(); await A.sync(); const idle = Date.now() - t1;
     ok(C.calls.slice(from).every(c => c.name === 'pull') && C.calls.length - from === 1, `a sync with nothing changed then asks once for the layout and writes nothing (${idle} ms here for the whole sync)`, C.calls.slice(from).map(c => c.name));
-    const B = phoneOf(ROOT, { name: 'B', clock, seed: 6 }).start(); B.signIn(C); const at = C.calls.length; await B.sync();
+    const B = await phoneOf(ROOT, { name: 'B', clock, seed: 6 }).start(); B.signIn(C); const at = C.calls.length; await B.sync();
     const b = C.calls.slice(at).filter(c => c.who === 'B');
     ok(b.filter(c => c.name === 'list').length === Math.ceil((rows.length + 1) / 500) + (rows.length % 500 === 0 ? 0 : 0) && pushesOf(C, 'B', at).every(k => k.startsWith('device/')), `a second phone reads the list in ${b.filter(c => c.name === 'list').length} reads of 500 rows, with no copies, and sends only its own device row`, b.map(c => c.name + ':' + c.n));
     // Once the rows decide (2.79): the switch at three years, then what a phone asks and writes (the design's part 2, 11).
@@ -1920,7 +2049,7 @@ function whereIn(St, id) {
         if (O.E.cloud.status !== 'offline' || !/^Update the app/.test(O.E.cloud.err || '')) out.push(`the phone on 2.78.2 reads "${O.E.cloud.status}: ${O.E.cloud.err}", not that it must be updated`);
         if (byOld() !== was) out.push(`the phone on 2.78.2 wrote to the account ${byOld() - was} times once this build had signed in`);
         // Updated, the same phone with what it kept.
-        const U = phoneOf(ROOT, { name: 'A', clock: r.clock, storage: O.ls, seed: 201 }).start();
+        const U = await phoneOf(ROOT, { name: 'A', clock: r.clock, storage: O.ls, seed: 201 }).start();
         U.signIn(r.C); r.phones[0] = U;
         await r.check();
         const n = r.C.writes.length;
@@ -1975,11 +2104,15 @@ function whereIn(St, id) {
       ['a refused request\'s rows taken off the writes waiting for an answer', `      for (const [k, o] of was)\n        if (o) W.out[k] = o;\n        else delete W.out[k];\n`, `      for (const [k] of was) delete W.out[k];\n`, ['a write that lands late after a refused request never undoes the lifter\'s Undo']],
       ['a write\'s answer that names a copy replaced decided by its own branch', `    const d = rule(m, was, prev, W);\n`, `    const d = putBack(m, was) ? ({ v: 'take', clash: false } as const) : ({ v: 'keep', clash: true } as const);\n`, ['a write taken over a copy the phone had not seen is decided by the one rule']],
       ['a copy Undo\'s own reading put aside of a record it places left in Recently deleted', `(t.id === id || aside(t))`, `(t.id === id)`, ['Undo of a delete after a move elsewhere leaves no copy in Recently deleted']],
-      ['a pull in one tab written over the other tab\'s save not yet heard', `  const other = storedElsewhere();\n  if (other != null) mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`, ['a pull in one tab keeps what the other tab saved before it was heard']],
+      // Kept in two places: the pull joins the other tab's save before it reads, and what it took in is written with that save joined (save.ts writeTakenIn).
+      ['a pull in one tab written over the other tab\'s save not yet heard', [[`  if (other != null) mergeIn(other, false);\n  notesCatchUp();\n`, `  notesCatchUp();\n`], [`  if (o && joinTaken) joinTaken(o);\n`, ``]], null, ['a pull in one tab keeps what the other tab saved before it was heard']],
       ['a copy put aside that the step itself moved read as Undo\'s own', `asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));`, `asideOf(t, id) && !state.trash.some(x => x.id === t.id);`, ['Undo of an action on a copy put aside brings it back after the session changed elsewhere']],
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
       ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside another phone stop writing once every copy agrees']],
+      ['a rows pass that decides while the other tab\'s documents are being read', `  if (other === 'reading') return false;`, `  if (other === 'reading') return true;`, ['a tab behind as it comes back decides and sends nothing on its older log']],
+      ['a start with the log\'s database refused read as any other start', `    device.away = inDbHere();`, `    device.away = false;`, ['a start with the log\'s database refused writes nothing and loses nothing']],
+      ['the log moved in again after its database was gone, with the notes of the log it held', `        notesBack();\n`, ``, ['a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds']],
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
       ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
       ['two tabs\' copies of one session kept whole', `    const J = tabsJoin(base, state, incoming, other, stat);`, `    const J = { mine: state, theirs: incoming, joined: [] };`, ['two tabs changing one session in the same moment keep every set']],
@@ -2048,7 +2181,7 @@ function whereIn(St, id) {
     {
       // A workout kept on this phone while the account holds another counts as not yet saved: "Sign out" and the rest send it first.
       const r = await history({ dirs: [ROOT, ROOT], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'start', { id: 'k1', v: '2026-11-20' }), S6(1, 'start', { id: 'k2', v: '2026-11-20' }), S6(1, 'tick', { i: 0 }), S6(0, 'check')] });
-      const held = r.phones.filter(P => (JSON.parse(P.ls.get(P.E.KEY + '.rows.now') || '{}').held || null) !== null);
+      const held = r.phones.filter(P => ((P.rowNow() || {}).held || null) !== null);
       ok(held.length === 1 && held[0].E.hasUnsent() === true, 'a workout kept on its own phone counts as not yet saved there', held.map(P => P.name));
     }
     {
@@ -2111,6 +2244,135 @@ function whereIn(St, id) {
       const dir = brokenCopy('the lock waited for without end', `    stop.abort();\n`, ``);
       const bad = await lockCase(dir).catch(e => ['crashed ' + e.message]);
       ok(bad.length > 0, 'the case fails with the lock waited for without end', 'nothing failed');
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* Two tabs of one phone, the one left frozen in the middle of a pass and shown again once the other's pass has moved
+       the notes on (tests/repro/paced_walk.js, seeds 80 and 137): each row's note is joined, never written over, so a
+       session restored after the other tab deleted it stays (NEW-309). */
+    const walkCase = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'paced_walk.js'), dir, 'rows', String(seed), '1', 'lat=60'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    {
+      for (const seed of [80, 137]) {
+        const out = walkCase(ROOT, seed);
+        ok(out.length === 0, `a tab frozen mid-pass keeps the other tab's rows' notes (walk seed ${seed})`, out);
+      }
+      const dir = brokenCopy('the rows\' notes written over', [
+        [`      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``],
+        [`  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``]
+      ]);
+      const bad = [80, 137].flatMap(seed => walkCase(dir, seed));
+      ok(bad.length === 2, 'both walks fail with the rows\' notes written over', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* A tab signed in while the other, shown, signed in on its sign-in and crossed and made a change: its own crossing,
+       read before that change, stops once it finds that tab crossed (tests/repro/sign_walk.js, the rows, seed 38;
+       NEW-313). */
+    const signWalk = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'sign_walk.js'), dir, 'rows', String(seed), '1', 'steps=30', 'lat=60'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    const signCase = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'sign_walk.js'), dir, 'rows', String(seed), '1', 'steps=30', 'lat=30', 'deaf=1'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    {
+      const out = signCase(ROOT, 38);
+      ok(out.length === 0, 'a crossing another tab made while this one read stands (sign walk seed 38)', out);
+      const dir = brokenCopy('a crossing made again over another tab\'s', `  if (crossedStored(W.acct, W.ep)) return 'elsewhere';\n`, ``);
+      const bad = signCase(dir, 38);
+      ok(bad.length === 1, 'the walk fails with the crossing made again', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* The rows' notes and small key of a later log are never written over by a pass or a send answered after the other
+       tab signed out and in (RC59-2, RC60-2, RC60-4: tests/repro/rows_pass_moved.js, rows_digest.js, rows_parts.js), and
+       a pass decides the rows it reads with the notes the other tab's pass wrote meanwhile joined in (RC60-5:
+       tests/repro/frozen_pass.js, sign walks 9290 and 10039). Each with its rule broken fails. */
+    const reproCase = (dir, script, args) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', script), dir, ...args], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    const laterNotes = [
+      ['rows_digest.js', ['what=del'], 'a deletion made in the later log stays deleted after a daily check answered late'],
+      ['rows_digest.js', ['what=note'], 'nothing is said of two devices after a daily check answered late'],
+      ['rows_parts.js', ['what=note'], "a send in two pushes answered late keeps the note typed in the later log"]
+    ];
+    for (const [script, args, what] of laterNotes) {
+      const out = reproCase(ROOT, script, args);
+      ok(out.length === 0, what, out);
+    }
+    {
+      const dir = brokenCopy('notes written over a later log\'s', `  if (ofLaterLog(rowsStored(), N.ep)) return;\n`, ``);
+      for (const [script, args] of laterNotes.slice(0, 2)) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the notes written over a later log's`, bad);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    {
+      const out = reproCase(ROOT, 'rows_pass_moved.js', []);
+      ok(out.length === 0, 'a pass answered after the other tab signed out and in writes no small key over the later log\'s', out);
+      const dir = brokenCopy('a small key written over a later log\'s', `  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``);
+      for (const [script, args] of [['rows_pass_moved.js', []], ['rows_parts.js', ['what=note']]]) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the small key written over a later log's`, bad);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    {
+      const frozen = [['frozen_pass.js', []], ['frozen_pass.js', ['what=edit']]];
+      for (const [script, args] of frozen) {
+        const out = reproCase(ROOT, script, args);
+        ok(out.length === 0, `a pass resumed after the other tab saved keeps a deletion made meanwhile (${args.join(' ') || 'a session'})`, out);
+      }
+      for (const seed of [9290, 10039]) {
+        const out = signWalk(ROOT, seed);
+        ok(out.length === 0, `sign walk ${seed} (rows, lat 60) passes`, out);
+      }
+      const dir = brokenCopy('rows decided on the notes as the pass read them', `  notesJoined(N);\n`, ``);
+      for (const [script, args] of frozen) {
+        const bad = reproCase(dir, script, args);
+        ok(bad.length === 1, `${script} ${args.join(' ')} fails with the rows decided on the notes as read`, bad);
+      }
+      for (const seed of [9290, 10039]) ok(signWalk(dir, seed).length === 1, `sign walk ${seed} fails with the rows decided on the notes as read`);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    // With the other tab's notes joined in, a row read before the later copy they note is not decided: decided, paced walk
+    // 40 took an older copy over a deletion and a setting made since.
+    {
+      const paced = dir => reproCase(dir, 'paced_walk.js', ['rows', '40', '1', 'lat=60']);
+      const out = paced(ROOT);
+      ok(out.length === 0, 'paced walk 40 (rows) keeps the deletion and the setting made last', out);
+      const dir = brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``);
+      const bad = paced(dir);
+      ok(bad.length === 1, 'paced walk 40 fails with a row read before its note decided', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* A tab frozen in the middle of a pass, the other tab signing out and in meanwhile: the pass, resumed, takes that tab's
+       emptied log in and stops, since its notes are of the log before (sign walk seed 76; NEW-314). */
+    {
+      const out = signCase(ROOT, 76);
+      ok(out.length === 0, 'a pass resumed after the other tab signed out and in sends nothing on the notes before (sign walk seed 76)', out);
+      const dir = brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`);
+      const bad = signCase(dir, 76);
+      ok(bad.length === 1, 'the walk fails with the pass going on', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
     // A set ticked on B just before A switches the account: A switches only once the workout's row says what its own workout says, so the set is kept.
@@ -2285,13 +2547,39 @@ function whereIn(St, id) {
         out.push(...said(r));
         return out;
       },
+      /* The account keeps the later of two versions of a row by its time, then its device, so a write of the layout
+         timed by a clock behind the time the row holds was not taken, and nothing said so (NEW-296). A phone on this
+         build whose clock runs a minute behind the phone on 2.78.2 that wrote the account's first layout still raises
+         the account's level as it signs in: the older phone stops and writes nothing more. */
+      async 'a phone whose clock runs behind raises the level, and a phone on 2.78.2 stops'(dir) {
+        const r = await history({ dirs: [sourceAt(DOCS_DECIDE), dir], skews: [0, -60000], rows: R, name: acct(), script: [] });
+        const out = [], O = r.phones[0];
+        const level = ((await layoutOf(r)) || {}).level;
+        if (level !== LEVEL) out.push(`the account's level is ${level}, not this build's ${LEVEL}`);
+        const byOld = () => r.C.writes.filter(x => x.who === 'A').length + r.C.calls.filter(c => c.who === 'A' && c.name === 'push').length;
+        const was = byOld();
+        await r.run(S6(1, 'del', { id: 's2' })); await r.run(S6(0, 'del', { id: 's1' })); await rounds(r, 2);
+        if (!/^Update the app/.test(O.E.cloud.err || '')) out.push(`the phone on 2.78.2 reads "${O.E.cloud.status}: ${O.E.cloud.err}", not that it must be updated`);
+        if (byOld() !== was) out.push(`the phone on 2.78.2 wrote to the account ${byOld() - was} times once this build had signed in`);
+        return out;
+      },
+      // The same for Switch back made on a phone whose clock runs an hour behind the phone that switched the account.
+      async 'Switch back on a phone whose clock runs behind the switch is made'(dir) {
+        const r = await history({ dirs: [dir, dir], skews: [0, -3600000], rows: R, name: acct(), strict: true, switched: true, script: [S6(1, 'check')] });
+        const got = await r.phones[1].E.switchBack();
+        await r.check();
+        const out = [];
+        if (got !== 'done' || (await decides(r)) !== 'docs') out.push(`Switch back said ${got}, and the account's layout says ${await decides(r)} decide`);
+        out.push(...said(r));
+        return out;
+      },
       /* A phone on 2.78.2 that synced the account (its own row at level 1) holds the switch as a device on an older
          version, though it stops syncing once a phone updated to this build raises the account's level: until it is
          updated, or forgotten. */
       async 'a device on 2.78 holds the switch'(dir) {
         const r = await history({ dirs: [sourceAt(PREV), sourceAt(DOCS_DECIDE)], rows: R, name: acct(), strict: false, script: [] });
         await day(r, ['A', 'B']); await day(r, ['A', 'B']);
-        const A = phoneOf(dir, { name: 'A', clock: r.clock, storage: r.phones[0].ls, seed: 103 }).start(); A.signIn(r.C); r.phones[0] = A;
+        const A = await phoneOf(dir, { name: 'A', clock: r.clock, storage: r.phones[0].ls, seed: 103 }).start(); A.signIn(r.C); r.phones[0] = A;
         await day(r, ['A', 'B']); await day(r, ['A', 'B']); await day(r, ['A', 'B']);
         const d = A.E.rowsDiag(), out = [];
         if (!/^Update the app/.test(r.phones[1].E.cloud.err || '')) out.push('the phone on 2.78 still syncs: ' + r.phones[1].E.cloud.status);
@@ -2383,7 +2671,8 @@ function whereIn(St, id) {
       if (!/^Saving by rows since \w+ \d+, 1 difference$/.test(d2.line)) out.push('a difference found after the switch not counted as the only one since it: ' + d2.line);
       /* Twenty more found since, as a pass writes them: only the newest are kept, so the list holds every one since
          the switch and the count can no longer say how many were dropped. The line says there may be more. */
-      const K = A.E.KEY + '.rows';
+      // The rows' notes under their own key from 2.85, where builds before kept them before.
+      const K = A.E.KEY + (A.ls.has(A.E.KEY + '.rownotes') ? '.rownotes' : '.rows');
       const N = JSON.parse(A.ls.get(K));
       const last = N.find[N.find.length - 1];
       const more = Array.from({ length: 20 }, (_, i) => ({ ...last, why: last.why + ' ' + i }));
@@ -2436,7 +2725,7 @@ function whereIn(St, id) {
       return /1 difference, 1 removed with no delete/.test(line(A)) ? [] : ['not a difference: ' + line(A)];
     };
     const gateRun = async (dir, only) => { const out = []; for (const [n, f] of Object.entries(gateCases)) { if (only && !only.includes(n)) continue; for (const x of await f(dir)) out.push(n + ': ' + x); } return out; };
-    for (const n of Object.keys(gateCases)) { const out = await gateRun(ROOT, [n]); ok(out.length === 0, `the switch: ${n}`, out.slice(0, 3)); }
+    for (const n of Object.keys(gateCases).filter(n => n.includes(process.env.ROWS_CASE || ''))) { const out = await gateRun(ROOT, [n]); ok(out.length === 0, `the switch: ${n}`, out.slice(0, 3)); }
     {
       // On 2.78.2 an account never switches by itself.
       const out = await gateRun(sourceAt(DOCS_DECIDE), ['one phone switches by itself at its third clean day']);
@@ -2506,7 +2795,7 @@ function whereIn(St, id) {
         if (r.C.writes.slice(w).some(x => x.who === 'C') || r.C.calls.filter(c => c.who === 'C' && c.name === 'push').length !== pushed) out.push('the phone on 2.78.2 wrote to the account after Switch back');
         if (!O.state().sessions.some(s => s.id === 'x9')) out.push('the phone on 2.78.2 does not keep what it typed while stopped');
         // Updated, the same phone with what it kept.
-        const U = phoneOf(dir, { name: 'C', clock: r.clock, storage: O.ls, seed: 211 }).start();
+        const U = await phoneOf(dir, { name: 'C', clock: r.clock, storage: O.ls, seed: 211 }).start();
         U.signIn(r.C); r.phones[2] = U;
         await r.check();
         for (const P of r.phones) for (const [id, v] of [['s1', 'after the switch'], ['x9', null]]) { const s = P.state().sessions.find(x => x.id === id); if (!s || (v !== null && s.notes !== v)) out.push(`${P.name} does not hold ${id}${v ? ` "${v}"` : ''}`); }
@@ -2525,7 +2814,7 @@ function whereIn(St, id) {
       if (r.C.writes.slice(before).some(w => w.who === 'B')) out.push('a document write of the phone on 2.77.1 went through after the switch');
       if (O.state().sessions.find(x => x.id === 's2').notes !== 'typed on 2.77.1 after the switch') out.push('the phone on 2.77.1 lost what it typed');
       if (O.E.cloud.status === 'synced') out.push('the phone on 2.77.1 says its log is saved');
-      const U = phoneOf(dir, { name: 'B', clock: r.clock, storage: O.ls, seed: 31 }).start(); U.signIn(r.C);
+      const U = await phoneOf(dir, { name: 'B', clock: r.clock, storage: O.ls, seed: 31 }).start(); U.signIn(r.C);
       for (let i = 0; i < 3; i++) { r.clock.t += 61000; await U.tick(); await U.sync(); await A.tick(); await A.sync(); }
       for (const P of [A, U]) { const s2 = P.state().sessions.find(x => x.id === 's2'); if (!s2 || s2.notes !== 'typed on 2.77.1 after the switch') out.push(`${P === A ? 'A' : 'the updated phone'} does not hold what was typed on 2.77.1`); }
       return out;
@@ -2629,8 +2918,22 @@ function whereIn(St, id) {
     for (const c of H) {
       const r = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script });
       if (/^(midst-)?mix/.test(c.cfg)) ok(r.errors.length === 0 && r.updated.length > 0 && rulesOf(r).every(x => c.rules.includes(x)), `${c.name} (${c.from}; ${rowName(c.row)}): the phone on 2.78.2 stops and says to update; updated, it fails no rule beyond its row's (${c.rules.join(', ') || 'no rule'})`, { said: said(r), updated: r.updated });
-      else if (!c.rules.length) { ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r)); continue; }
-      else ok(r.errors.length === 0 && rulesOf(r).join() === [...c.rules].sort().join(), `${c.name} (${c.from}): fails ${c.rules.join(', ')} and no other rule, the limit ${rowName(c.row)} holds`, { got: rulesOf(r), errors: r.errors.slice(0, 2) });
+      else if (!c.rules.length) {
+        ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r));
+        // A limit that no longer holds is held to the rules on phones with no database too, as it was found (asFound).
+        if (c.asFound) {
+          const r0 = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script, noDb: true });
+          ok(r0.errors.length === 0 && said(r0).length === 0, `${c.name} (${c.from}), no database as found: the strict rules hold`, { said: said(r0), errors: r0.errors.slice(0, 2) });
+        }
+        continue;
+      }
+      else {
+        /* A limit pinned by the history that found it, on phones with no database as it was found (before 2.89): what
+           each tab read of another then is what reaches it. With each phone's database, it fails no rule beyond its row's. */
+        const r0 = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script, noDb: true });
+        ok(r0.errors.length === 0 && rulesOf(r0).join() === [...c.rules].sort().join(), `${c.name} (${c.from}), no database as found: fails ${c.rules.join(', ')} and no other rule, the limit ${rowName(c.row)} holds`, { got: rulesOf(r0), errors: r0.errors.slice(0, 2) });
+        ok(r.errors.length === 0 && rulesOf(r).every(x => c.rules.includes(x)), `${c.name} (${c.from}), each phone with its database: fails no rule beyond ${c.rules.join(', ')}`, { got: rulesOf(r), errors: r.errors.slice(0, 2) });
+      }
       // After a Switch back the documents decide again, so the rows deciding throughout is another history.
       if (c.script.some(x => x.op === 'switchback')) continue;
       const w = await history({ ...rowsOpts(c.cfg, ROOT, Math.max(...c.script.map(x => x.p + 1))), rows: R, name: acct(), script: c.script });

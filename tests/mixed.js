@@ -149,7 +149,7 @@ const plain = rows => (rows || []).map(s => `${s.w}x${s.r}`).join(',');
   /* Which merge the older build has is read from the build, not from this outcome: one that keeps the agreed copy of
      the workout in its sync notes (r56.1 and later) merges set by set, as this build does; one before keeps the later
      copy whole. */
-  const setBySet = await O.ev(() => { try { const m = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return !!(m && m.meta && m.meta.draft && m.meta.draft.b && m.meta.draft.b.draft); } catch (e) { return false; } });
+  const setBySet = await O.ev(() => { try { const m = JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || 'null'); return !!(m && m.meta && m.meta.draft && m.meta.draft.b && m.meta.draft.b.draft); } catch (e) { return false; } });
   if (setBySet) ok(kept7 && rir1 === 1, 'the older build merges a workout set by set too (it keeps the agreed copy of it): the edit here and the one made there without pulling are both kept', { kept7, rir1 });
   else ok(kept7 !== (rir1 === 1), 'pinned, the older build\'s own merge: of the edit here and the one made there without pulling, it keeps one copy whole, so one of the two is gone (which one goes by the two phones\' clocks), as between two phones on the older build', { kept7, rir1 });
 
@@ -282,7 +282,7 @@ const plain = rows => (rows || []).map(s => `${s.w}x${s.r}`).join(',');
     await W2.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); await wait(200);
     await W2.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
     await W2.page.click('#view [data-act="resetAll"]'); await wait(300); await W2.page.click('#modal [data-act="mOk"]'); await wait(1500);
-    const erased = [await ids(W1), await ids(W2), await W1.ev(() => JSON.parse(localStorage.getItem('ironlog.v1')).sessions.length)];
+    const erased = [await ids(W1), await ids(W2), await W1.ev(() => JSON.parse(__stored()).sessions.length)];
     ok(both[0] === 'f1 m1 m2 m3' && both[1] === both[0] && erased[0] === '' && erased[1] === '' && erased[2] === 0, '(7) two tabs on this build after the update: Erase Everything in one leaves no session in either, nor on the phone (REV24-3)', { both, erased });
     // (d) Two phones on 2.69. Phone A, with no signal, corrects Oct 17's chest press (12 reps); an hour later by its
     // clock phone B takes the update and syncs; A, still on 2.69, gets its signal back. B changed nothing, so it sent

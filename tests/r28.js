@@ -146,7 +146,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // A save with its own choices keeps them.
     await ev(() => { const L = window.__ironlog; L.state.settings.hidden = ['today:map']; L.state.settings.autoDone = true; L.state.settings.secOrder = { today: ['coach', 'week'] }; L.saveNow(); });
     // What is stored, loaded again the way a reload loads it.
-    const s2 = await ev(() => { const L = window.__ironlog; const st = L.normalize(JSON.parse(localStorage.getItem('ironlog.v1'))).settings; return { hidden: st.hidden.join(), auto: st.autoDone, order: (st.secOrder.today || []).join() }; });
+    const s2 = await ev(() => { const L = window.__ironlog; const st = L.normalize(JSON.parse(__stored())).settings; return { hidden: st.hidden.join(), auto: st.autoDone, order: (st.secOrder.today || []).join() }; });
     ok(s2.hidden === 'today:map' && s2.auto === true && s2.order === 'coach,week', 'and choices already made load again unchanged', s2);
     ok(!P.errors.length, 'no page errors (older save)', P.errors);
     await P.browser.close();

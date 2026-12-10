@@ -34,6 +34,51 @@ export const ENV: 'preview' | 'live' =
   typeof window !== 'undefined' && window.IRONLOG_ENV === 'preview' ? 'preview' : 'live';
 /** The key the log is saved under; every other key is built from it. */
 export const KEY = ENV === 'preview' ? `${STORAGE_ID}-preview.v1` : `${STORAGE_ID}.v1`;
+/* The sync's notes as an older build kept them, beside the log's one text under KEY. The log is in the database
+   now and the notes under keys of their own (syncnotes.ts, rowsnotes.ts), and these stay as they stood when the log
+   moved in: a pair with the log's old text, which an older build (a merge reverted) reads as a log and notes that
+   agree, so it syncs from where they stood and takes in what is newer, never reading what it lacks as deleted. They go
+   together with that text (logstore.ts dropOld). */
+/** The document sync's notes, the rows' notes and the rows' small key, as an older build kept them (above). */
+export const NOTES_BEFORE = { sync: KEY + '.sync', rows: KEY + '.rows', now: KEY + '.rows.now' } as const;
+/** The keys this build keeps the same notes under (syncnotes.ts SYNC_KEY, rowsnotes.ts ROWS_KEY and NOW_KEY). */
+export const NOTES_NOW = { sync: KEY + '.notes', rows: KEY + '.rownotes', now: KEY + '.rownow' } as const;
+/* The log's database gone while localStorage stayed (a browser that dropped the one and not the other): the log is
+   moved in again from its old text, with what the write-ahead copy kept of this phone's own writes since on top
+   (logstore.ts openLog). This build's notes describe the log the database held, so beside that log they would read
+   what it lacks as deleted; the notes that pair with the old text are taken instead, as at the first move, and what
+   the copy kept reads as this phone's changes since. */
+/** Takes the notes an older build kept as this build's again (above). */
+export function notesBack(): void {
+  try {
+    for (const k of ['sync', 'rows', 'now'] as const) {
+      const old = localStorage.getItem(NOTES_BEFORE[k]);
+      if (old != null) localStorage.setItem(NOTES_NOW[k], old);
+      else localStorage.removeItem(NOTES_NOW[k]);
+    }
+  } catch (e) {
+    // Storage refused: the notes stay as they were, and the sync's first read compares as it can.
+    log('storage', e);
+  }
+}
+/** The mark that this phone's notes were taken over from the old keys (notesTakenOver). */
+const NOTES_TAKEN = KEY + '.notesTaken';
+/* The notes are copied to this build's keys once, at the first start, and read only there from then: notes forgotten
+   (a sign-out, a log replaced) stay forgotten, never read back from the old keys, which stay as they stood. */
+/** Copies the notes an older build kept to this build's keys, once a phone (sync.ts syncStart, before they are read). */
+export function notesTakenOver(): void {
+  try {
+    if (localStorage.getItem(NOTES_TAKEN) != null) return;
+    for (const k of ['sync', 'rows', 'now'] as const) {
+      const old = localStorage.getItem(NOTES_BEFORE[k]);
+      if (old != null && localStorage.getItem(NOTES_NOW[k]) == null) localStorage.setItem(NOTES_NOW[k], old);
+    }
+    localStorage.setItem(NOTES_TAKEN, '1');
+  } catch (e) {
+    // Storage refused (blocked or full): tried again at the next start, the notes read from this build's keys meanwhile.
+    log('storage', e);
+  }
+}
 /** The error log's key. */
 const LOGK = KEY + '.log';
 /** Week or Month in This week on Today, per device. */
@@ -93,11 +138,35 @@ interface Device {
   hadLocal: boolean;
   /** Whether this device had a log before this page first ran, read before any save (only an install from before r25 still has the old icon). */
   hadLog: boolean;
-  /** The text this tab last wrote or adopted. Another tab's change is merged against it (the storage listener, sync.ts). */
+  /** Without a database (logstore.ts), the text this tab last wrote or adopted. Another tab's change is merged against it (the storage listener, sync.ts). */
   lastSaved: string | null;
+  /** Whether the log is kept in the database (logstore.ts), with no size limit but the phone's; else in localStorage as one text. */
+  db: boolean;
+  /** Whether the log is in the database and this tab cannot reach it: the database would not open at the start (logstore.ts notOpened), or could not be read since (logLost). The tab then runs no further (page.ts lostShow). */
+  away: boolean;
+}
+/* A tab that cannot reach its log writes nothing and takes no taps: what it would show is an older copy, or a log
+   that lacks what another tab saved, and anything kept from it would go over the log in the database, here and in the
+   account. Its page says so in one line over everything, and the next start reads the log. */
+/** What a tab that cannot reach its log says (above), on its page and its menu. */
+export const LOST_LINE = 'Your log did not open: close and reopen the app';
+/** Marks this tab as one that cannot reach its log, after the start (above): nothing more is saved or synced, and its page says so. */
+export function logLost(e: unknown): void {
+  log('storage', e);
+  device.away = true;
+  device.ok = device.boot = false;
+  fx.setSaveState();
 }
 /** Where the save on this device stands (the type above). */
-export const device: Device = { ok: true, boot: true, hadLocal: false, hadLog: false, lastSaved: null };
+export const device: Device = {
+  ok: true,
+  boot: true,
+  hadLocal: false,
+  hadLog: false,
+  lastSaved: null,
+  db: false,
+  away: false
+};
 
 /* Safari clears a site's stored data after seven days of use with no visit to it, an app on the home screen counted
    apart, and any browser may clear a site's storage when the phone runs short of space, unless the site asked to be
@@ -155,6 +224,27 @@ export const logCut = (t: unknown): string =>
   String(t).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, '$1');
 /** What the error log keeps: the first lines of a stack and how many characters of it, a message's characters, and how many entries. */
 const LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 } as const;
+/* The log as saved is read in before anything is recorded or shown: an error can come while the start still waits for
+   the log's database, and writing the log then from what this page alone had recorded would put the saved one out. */
+let logRead = false;
+/** Reads the error log as saved into logBuf, before what this page recorded, once a page. */
+function logLoad(): void {
+  if (logRead) return;
+  logRead = true;
+  try {
+    const a = arr(parseJson(localStorage.getItem(LOGK) || '[]'));
+    // Each entry checked (logEntryIn); one that is not an entry is left out.
+    const saved: LogEntry[] = [];
+    if (a)
+      for (const e of a) {
+        const x = logEntryIn(e);
+        if (x) saved.push(x);
+      }
+    logBuf.unshift(...saved);
+  } catch (e) {
+    // No readable error log yet: the log starts empty.
+  }
+}
 
 /** What runs after each error is recorded (onLog): its area and the error as given. */
 const logHooks: ((area: string, err: unknown) => void)[] = [];
@@ -164,6 +254,7 @@ export function onLog(f: (area: string, err: unknown) => void): void {
 }
 /** Records an error under an area, with the first lines of its stack, in the log Settings can copy. */
 export function log(area: string, err: unknown): void {
+  logLoad();
   for (const f of logHooks)
     try {
       f(area, err);
@@ -593,6 +684,14 @@ function storageTest(): boolean {
     return false;
   }
 }
+/** The log the database holds (logstore.ts openLog), read through normalize(), or a new log when it holds none. */
+function opened(raw: Rec | null): State {
+  device.db = true;
+  // The write-ahead copy is in localStorage (logstore.ts): with it blocked, nothing is written, as without a database.
+  device.ok = device.boot = storageTest();
+  device.hadLocal = raw != null;
+  return normalize(raw);
+}
 /** The save on this device, read through normalize(), or a new log. */
 export function load(): State {
   device.ok = device.boot = storageTest();
@@ -884,9 +983,9 @@ const BACKUP_DAYS = 7;
 const LOG_CAP_CHARS = 2_500_000;
 /** The share of LOG_CAP_CHARS from which Settings says the log is near the limit (above). */
 const LOG_NEAR_SHARE = 0.6;
-/** Whether the log saved on this device is near the browser's limit (above). */
+/** Whether the log saved on this device is near the browser's limit (above); never where the database keeps it, which has none. */
 export function logNearFull(): boolean {
-  return (device.lastSaved || '').length >= LOG_CAP_CHARS * LOG_NEAR_SHARE;
+  return !device.db && (device.lastSaved || '').length >= LOG_CAP_CHARS * LOG_NEAR_SHARE;
 }
 
 /* Everything lives in this one browser, so a backup is the only thing that
@@ -920,7 +1019,10 @@ export function saveStateNow(): { cls: string; txt: string } {
   /* A save the phone refuses is said first, signed in or not:
      "Synced" or "Offline, saved on this device" said nothing of a log that was
      not being saved here. */
-  if (!device.ok) {
+  if (device.away) {
+    cls = 'bad';
+    txt = LOST_LINE;
+  } else if (!device.ok) {
     cls = 'bad';
     txt = 'Not saving: export a backup';
   } else if (cloud.on && cloud.status === 'synced') {
@@ -952,42 +1054,30 @@ export function saveStateNow(): { cls: string; txt: string } {
     mark on the page, whether a log was here, the error log, the error
     listeners, then the save read into the store. Called once, from main.ts at
     start. */
-export function storageStart(): void {
+export function storageStart(fromDb: { log: Rec | null } | null): void {
   if (ENV === 'preview') document.documentElement.dataset.env = 'preview';
   try {
-    device.hadLog = localStorage.getItem(KEY) != null;
+    device.hadLog = (fromDb != null && fromDb.log != null) || localStorage.getItem(KEY) != null;
   } catch (e) {
     // Storage blocked: read as a device with no log.
     device.hadLog = false;
   }
-  try {
-    const a = arr(parseJson(localStorage.getItem(LOGK) || '[]'));
-    // Each entry checked (logEntryIn); one that is not an entry is left out.
-    if (a)
-      for (const e of a) {
-        const x = logEntryIn(e);
-        if (x) logBuf.push(x);
-      }
-  } catch (e) {
-    // No readable error log yet: the log starts empty.
-  }
+  logLoad();
   // An error's own object is typed any on the event; the cast reads it as the unknown value it is.
   window.addEventListener('error', e => log('uncaught', (e.error as unknown) || e.message));
   // The reason a promise was rejected with: the same cast.
   window.addEventListener('unhandledrejection', e => log('promise', e.reason as unknown));
-  setState(load());
+  setState(fromDb ? opened(fromDb.log) : load());
   // The logs kept aside for other accounts, listed once read (Your data).
   asideStart().catch((e: unknown) => {
     log('aside', e);
   });
   // Records the save held that this build could not read are gone at the next save: say so in Diagnostics.
-  if (normalize.dropped)
-    log(
-      'load',
-      new Error(
-        `${normalize.dropped} damaged record${normalize.dropped === 1 ? ' was' : 's were'} skipped when the save was read`
-      )
-    );
+  droppedSaid(normalize.dropped);
+}
+/** Says in the error log how many damaged records reading the save left out, for Diagnostics; nothing when none. */
+export function droppedSaid(n: number): void {
+  if (n) log('load', new Error(`${n} damaged record${n === 1 ? ' was' : 's were'} skipped when the save was read`));
 }
 
 /* ---------- pictures' bytes ----------

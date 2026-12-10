@@ -37,24 +37,24 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   if (hasAct) {
     const r = await ev(async () => {
       const L = window.__ironlog; const KEY = L.KEY; const out = {};
-      const idx0 = L.IDX(); const u0 = L.undoStack.length; const saved0 = localStorage.getItem(KEY);
+      const idx0 = L.IDX(); const u0 = L.undoStack.length; const saved0 = __stored();
       await new Promise(r => setTimeout(r, 1000)); const e0 = JSON.stringify(L.cloud.editAt);
       // Refused by its check: nothing kept, changed, dropped or written.
       out.refused = L.act(() => { L.state.settings.userName = 'Refused'; }, { check: () => false, undo: true });
-      out.refusedClean = L.state.settings.userName !== 'Refused' && L.undoStack.length === u0 && L.IDX() === idx0 && localStorage.getItem(KEY) === saved0;
+      out.refusedClean = L.state.settings.userName !== 'Refused' && L.undoStack.length === u0 && L.IDX() === idx0 && __stored() === saved0;
       // Allowed, with an Undo step: the step holds the log from before the change.
       const seen = [];
       out.done = L.act(() => { seen.push(L.undoStack.length); L.state.settings.userName = 'Actor'; }, { check: () => { seen.push('check'); return true; }, undo: true });
       out.order = seen;
       out.undoKept = L.undoStack.length === u0 + 1 && JSON.parse(L.undoStack[L.undoStack.length - 1].pre).settings.userName !== 'Actor';
       out.dropped = L.IDX() !== idx0;
-      out.saved = JSON.parse(localStorage.getItem(KEY)).settings.userName === 'Actor';
+      out.saved = JSON.parse(__stored()).settings.userName === 'Actor';
       await new Promise(r => setTimeout(r, 1000));
       out.noted = JSON.stringify(L.cloud.editAt) !== e0;
       // Without undo: no step.
       const u1 = L.undoStack.length;
       L.act(() => { L.state.settings.userName = 'Quiet'; });
-      out.noUndo = L.undoStack.length === u1 && JSON.parse(localStorage.getItem(KEY)).settings.userName === 'Quiet';
+      out.noUndo = L.undoStack.length === u1 && JSON.parse(__stored()).settings.userName === 'Quiet';
       return out;
     });
     ok(r.refused === false && r.refusedClean, '1. a change its check refuses keeps no Undo step, changes nothing, drops no cache and writes nothing', r);
@@ -80,7 +80,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const okb = document.querySelector('#modal [data-act="mOk"]'); if (okb) { okb.click(); await new Promise(r => setTimeout(r, 80)); }
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { name, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, tab, sel, undo, prep || '']);
   const cases = [
     ['accent', 'settings', '[data-act="accent"][data-v="volt"]', 0],
@@ -118,7 +118,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { key, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { key, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [key, value, tab, prep || '']);
   // smallPlates is not here: its toggle is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn).
   // The Name field is gone since r69 (V, 2026-11-03: it drove only Today's greeting, also gone), so userName is not here (tests/r69.js section 1).

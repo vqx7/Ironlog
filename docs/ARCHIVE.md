@@ -357,6 +357,265 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r134 (2026-12-08, version 2.85; the log kept in the phone's database; tracker rows NEW-215 in part, NEW-293 to NEW-299, NEW-301, NEW-302)
+
+- **Where the log is kept (NEW-215; V, 2026-12-08 16:49 to 16:57: "So this can never be a real scalable app?", "Fix
+  all the shit storage"):** measured first on a three-year log (624 sessions, 1.25 MB): a change took 34 to 41 ms, 149
+  to 188 ms with the CPU slowed four times, of which 16 ms `act`'s copy of the log, 16 ms the whole log as text and 4 ms
+  writing 1.25 MB to localStorage; and the log stopped saving at about 2.5 million characters. The log is kept in the
+  phone's database now (`logstore.ts`), one entry a document as `chunksOf` splits the account's, and a field of the log
+  no document holds (a newer build's) in a document of its own, `more`. A save writes the documents whose text changed.
+  Every save is first written to a write-ahead copy in localStorage (`ironlog.v1.wal`: the documents written recently,
+  each with its write's number), at once, so a tap is on the phone the moment it is made: WebKit drops a database
+  transaction still running when it suspends a page (WebKit bug 202705). The database takes a document only over an
+  older write of it, so writes landing out of order never put an older copy back; the copy drops what the database holds
+  once past 256 KB. A write localStorage refuses (it is full, or the write is larger than it keeps: a backup restored or
+  a whole log taken in once the log outgrows it) first lets the old save go to make room, then goes to the database
+  alone; the sync's notes, the documents' and the rows', wait for it (`logOnPhone` in save.ts), and so does an account's
+  log taken in (`logWritten`), so they never run ahead of the log.
+- **Another tab:** hears a save as before, from the write-ahead copy's storage event, and joins it as before (`mergeIn`,
+  now given the other tab's log and how to take it as the last save both share, `OtherSave`), against the log as this tab
+  last knew it (`storedBase`). A tab that missed more writes than the copy keeps reads the database first (`logFromDb`;
+  its save waits, `onBehind`).
+- **Updating:** the first start of 2.85 moves the old save in, reads it back and compares, and leaves the text where it
+  was for Undo's 7 days (then it goes, unless an older build changed it, which is joined in first), so a tab or phone
+  on an older build still reads the log; a save an older build writes there later is joined in
+  against the text as moved, or against an empty log once that text was let go to make room (`takeOlder`). A browser
+  with no database keeps the log in localStorage as before; there alone Settings still says when it is near the limit.
+- **The way back (333):** a merge of 2.85 reverted republishes 2.84, which reads the log's old text. The sync's notes
+  are kept under keys of 2.85's own (`.notes`, `.rownotes`, `.rownow`), read from the old ones until first written, so
+  the old text and the old notes stay a pair as they stood at the move: 2.84 reads a log and notes that agree, syncs
+  from there and takes in what is newer from the account, never reading what it lacks as deleted (with the notes
+  written over the old keys, it would have sent the newer records as deletions). The old pair goes together after
+  Undo's 7 days or for room; an older build then starts as a new phone does, its first pull taking the account's copy.
+  The rows' lock keeps its name, so passes of two builds in two tabs still take turns. tests/wayback.js holds it.
+- **The preview's Copy My Log In** read the live log from its old key; it reads it where 2.85 keeps it, read only
+  (`liveStored`; the live database is opened only when it is there).
+- **Found while designing, not built:** the plan's first step, the copy `act` makes read back from the last save, is not
+  exact: the log in memory is not always in the form a reload reads (NEW-293).
+- **The suites:** the app starts once the log is read, so `tests/h.js` waits for `window.__ironlog` after every
+  navigation; `__stored()` reads the log as stored (`storedText`, or an older build's one text); `storedIs` says
+  whether what is stored is this log. tests/storage-sync.js S-36 holds the store (each case stops on r133);
+  tests/migration.js compares r118's save document by document and reads loads by session. The phone simulations run
+  without a database (NEW-294).
+- **The account's layout timed past what the phone knows (NEW-296):** tests/rows.js failed on 2.85 where 2.84 passed. A
+  write of the layout (the level a phone asks for as it signs in, the switch to the rows, Switch back) was timed by the
+  phone's clock, and the account keeps the later of two versions of a row, by its time and then its device: a phone
+  whose clock ran behind the one that wrote the layout had its write kept out, and nothing said so, so the level was
+  not raised and a phone on 2.78.2 went on writing beside this build, or a switch read as failed. 2.85 draws one more
+  random number at start (the tab's name), which gave the simulated phones other device names, and cases written in
+  one moment fell the other way. The layout and the documents frozen at the switch are timed past each as the notes
+  hold it (`pastKnown`, rowsnotes.ts), and the level is asked for again just past a later copy the account kept.
+  tests/rows.js's case of a write landing over a note typed in the same moment had turned on the same order of names
+  (NEW-297): its second phone's clock runs a second ahead now, so the case reaches the branch it is for.
+- **The start script's calls (NEW-298):** the installed app's start script tells the page of an update waiting and of
+  the service worker's own error. 2.85's start reads the log first, and set those calls after, so an update found at
+  launch showed no bar and the worker's error was lost. They are set before the log is read.
+- **Suites brought to 2.85 (NEW-299):** tests/integrity.js's scripts read the log as stored, list sessions by date, and
+  put a damaged save on a phone whose log is not moved yet; tests/seams.js holds 2.84 to writing every document back.
+- **The simulations run each phone's database (NEW-294):** tests/sim.js gives each simulated phone's storage a database
+  of its own (fake-indexeddb, an in-memory IndexedDB; one per storage, shared by a phone's tabs and kept across an update
+  or a restart) and starts a build as main.ts does (`openLog`, `storageStart`, `syncStart`, `takeOlder`), so the
+  multi-phone histories run the path the app runs; `SIM_NODB=1` runs them without, as before. Its first run found NEW-301
+  below, and NEW-300 in 2.86. Three checks rest on the one-text save or on interleavings found before: the unreadable
+  save's case runs on phones with no database (a browser without one; the database's documents are read one by one,
+  logstore.ts readDocs), and the Undo "unchanged" pin and the NEW-249 limit histories run as found, with no database;
+  with each phone's database each such history fails no rule beyond its row's.
+- **A start with the log's database refused (NEW-301):** where the log is in the database and the database will not open
+  or be read at a start (iOS losing its connection to it, a full disk), the start read the log's old text in
+  localStorage (as of the move, up to Undo's seven days old, or none once let go) beside this build's notes, which
+  describe the log in the database: the sync then read every record made since the move as deleted on the phone. With
+  the documents deciding the session logged since left the account for that visit; with the rows deciding it left the
+  phone's log for good. Such a visit (the database not used, the write-ahead copy present, so the log is in it:
+  `notOpened`) reads and writes the notes under the old keys (`notesKeys`, storage.ts), the pair an older build reads
+  with that text, so it takes in what is newer from the account and reads nothing it lacks as deleted; this build's
+  notes stay as they stood for the log in the database, which joins what the visit saved at the next start
+  (`takeOlder`), and the menu says "Your log did not open: close and reopen the app", said once as the start ends tests/rows.js and
+  tests/storage-sync.js S-36 hold it.
+- **The log's database gone, localStorage kept (NEW-302):** the start moved the log's old text in again, with the
+  write-ahead copy laid on top, beside this build's notes for the log the database held, and the sync read what that
+  log lacks as deleted. A write-ahead copy with no log moved in says the log was in a database now gone; the move takes
+  the notes that pair with the old text (`notesBack`), as the first move does.
+- **The one review of the stack (REV49, 2026-12-09), its 2.85 findings:** with localStorage cleared and the database
+  kept, the next writes were numbered from the write-ahead copy alone, below the database's, so the next start kept
+  the database's older documents (REV49-2): a write's number goes on from the newest the database holds. An open the
+  browser never answers held the start for good (REV49-4; WebKit bug 226547): past 4 s it is read as one that would not
+  open; a visit whose log is in a database that would not open shows no Set Up screen, and the menu's save state says
+  "Your log did not open: close and reopen the app" for the visit, said once as it starts. A tab whose own database
+  write was dropped (suspended first) read its documents another tab had since put in the database as lost, and wrote
+  its whole stale log over that tab's save (REV49-5): a document the write-ahead copy dropped at or below its `from` was
+  dropped as stored. An error recorded while the start waited for the database wrote the error log from this page's
+  entries alone (REV49-9): the saved log is read in first. The review's scripts are tests/repro's (`phone.js` the phone
+  they drive), run by tests/integrity.js.
+- **The recheck of the fixes (RC50, 2026-12-09), its 2.85 findings, and the second round:** the visit NEW-301's fix
+  made (the old text read and written with the notes that pair with it, and the account synced) was not safe. An open
+  slow to answer, read as one that would not open after 4 s, gave a visit on the old text whose pull took the account's
+  copies over what the phone had not yet sent: sets ticked and a workout finished with no signal, a session deleted, a
+  setting or a routine changed, all lost at the next start (RC50-1). With the old text let go, that visit opened on an
+  empty log with the app's starter routine, and what it saved was joined in at the next start as an older build's save
+  against nothing: the lifter's routine in use replaced (RC50-2; in a second tab beside one whose log opened, at once).
+  Two tabs writing at one number, the first tab's database write dropped and its write tidied out of the copy by the
+  second's: the first tab, once back, took the database's copy of its document as the other tab's change and lost its
+  correction (RC50-3). That visit also signed in as a device of its own (its notes went with the old save), a device
+  row the account then waited on before it switched to its rows; and with no write-ahead copy yet it was not read as
+  such a visit at all (RC50-4). The second round: a slow open is waited for, the page saying so after 4 s; a visit on
+  which the log is in the database (`inDbHere`: the mark written once it moved in, or the write-ahead copy) and the
+  database will not open shows the old text, writes nothing, never turns the sync on (`syncMayStart`) and forgets no
+  notes, and says "Your log did not open: close and reopen the app" (the old keys' notes, `notesKeys`, gone); what is
+  done there is not kept, the known limit of such a visit. A write of a tab's own that neither the database nor the
+  copy holds, as written, is joined against its document as it stood before the write (`lose`, kept with each write of
+  the tab's own), so the other tabs' changes stay theirs and the next save writes it again. The recheck's scripts are
+  tests/repro's (`fault.js` and tests/sim.js the phones they drive), run by tests/integrity.js; tests/rows.js "a start
+  with the log's database refused writes nothing and loses nothing" and S-36 hold the visit.
+- **The last recheck (RC51, 2026-12-09), and the third round V asked for ("fix them stop stopping", 07:20):** the
+  visit that showed the old copy and wrote "nothing" still wrote what was kept beside the log: a workout set aside
+  there came back after the real one was finished and Finish put its one set over the saved session (RC51-1); an
+  Undo there took a real step out of Undo's store (RC51-5); Settings said the log was saved and to sign in (RC51-6),
+  and its backup was the old copy. A slow open that then worked left its waiting line above every screen, the page's
+  drawing adding after it (RC51-2). And a tab whose database connection was lost while another tab tidied the
+  write-ahead copy (WebKit's "Connection to Indexed Database server lost") saved nothing more while its menu said
+  saved, and signed in it noted the account agreed with a change the phone never held, so the next start sent the
+  older copy over it (RC51-3, since 2.85's first build). One rule now: a tab that cannot reach its log runs no
+  further. At the start (`inDbHere`) the page shows one line over everything, "Your log did not open: close and reopen
+  the app" (`LOST_LINE`, page.ts `lostShow`), and starts nothing else; a tab whose read of the other tab's documents
+  fails (`logFromDb`) is marked the same (storage.ts `logLost`), its saves and the sync's sends and reads stopped
+  (`syncMayStart`), and the same line covers its page. The waiting line is taken away once the log is read, before
+  the first draw. The scripts are tests/repro's (away_park, slow_text, tab_dbgone, tab_dbgone_acct, away_undo,
+  away_words), each failing on 9f6e948, in tests/integrity.js.
+- **The recheck of the third round (RC52, 2026-12-09):** with the rows deciding, a tab coming back to the front behind
+  another tab's saves (its write-ahead copy tidied) reads the other tab's documents from the database and starts a
+  pull; the rows' pass ran before that read was in, decided on the tab's own log, which lacked the other tab's saves,
+  and sent the other tab's new sessions as deleted for good and its corrections as older copies. From 7e5777c, where
+  the read then failed (the database connection lost), the pass's notes were not written, so the other tab took those
+  rows as the account's later edits: lost everywhere (RC52-1); where the read succeeded, the account held them for a
+  moment (RC52-3, older). A pass now decides and sends nothing while the other tab's documents are being read or its
+  tab cannot reach its log (`otherTab` returns false: at the pass's start, before it takes what it read, and before
+  it sends), and runs again once the read is in. The page under the line was inert to taps only: Tab and Enter, or a
+  screen reader, still pressed its buttons and could set a workout aside (RC52-2); everything under it is `inert` now.
+  tests/rows.js "a tab behind as it comes back decides and sends nothing on its older log" with its broken copy, and
+  tests/repro's lost_pass, lost_workout, lost_inflight, lost_pass_read and lost_keys, each failing on 260d313.
+- **The recheck of RC52's fixes (RC53, 2026-12-09), and what its report led to:** two tabs, the write-ahead copy past
+  its size. A tab whose database write ended tidied the copy as stored, another tab's newer write in it, and wrote it
+  back as its own read (`walWrite` sets `walSeen`), so that write read as taken in there: the tab never joined it, its
+  next save of the same half-month went over it, and the other tab took that save whole. A session logged in one tab
+  was lost from both, the phone and the account, deleted for good there when already sent (RC53-1, since 2.85's first
+  build; the live app, 2.81, keeps it). `tidyWal` now tidies only the copy the tab last read or wrote. The same
+  marking was in a large write's end (`bulkDone`), and a large write, published only at its end, shared its number with
+  a write another tab made meanwhile, one of the two then lost (NEW-305; the live app says Not saving): a large write
+  is now published in the copy as its transaction begins, the copy keeping only the entries the database lacks, and
+  with no room even for that the save fails, as a full phone's always has. Reading the report's "not checked" list:
+  what a send took in from the account was written over the log as stored, so a save another tab made during the send,
+  not yet heard, was replaced (NEW-306, the documents deciding; the live app too): `writeTakenIn` joins that save first,
+  writes nothing while its documents are being read, and the notes wait for that read (`logOnPhone`); two histories
+  pinned for NEW-249 (tabsmid 200141, midst-tabsmid 206001: the daily check's difference, two tabs with the documents
+  deciding) then failed no rule, with or without a database, and are held to every rule now. The recheck's
+  walk (seed 30, which it set aside as faster than a person) showed one more: a tab coming back behind the other
+  tab's saves took in that tab's notes from their storage event while it was still reading the log they describe, so
+  when the log was joined after, the other tab's record times read as its own and a record both tabs changed was
+  decided as with no times, the other tab's copy kept over a later correction made there (NEW-307, the rows deciding;
+  with NEW-306's join alone, the documents too): `onStorage` takes another tab's notes in only once its log is, as
+  `notesCatchUp` always waited. The same walks then showed an edit made in such a tab while its read was under way
+  taking the moment of the join as its own (the save that waited for the read returned before `markEdit`), so it beat
+  a correction made after it in the other tab (NEW-308, both ways of keeping the account; the live app, which never
+  reads another tab's documents from a database, merges at once): `saveNow` notes the edit's moment before it waits. The simulated phones never
+  reach a tab behind with its read answered (RC53-2): settle never turns the event loop during a read and the histories
+  have no hide or show. The recheck's walk is in tests/repro (tabs_walk: two tabs, one hidden and shown, on a copy of
+  the source whose write-ahead copy is 4096 characters), in tests/integrity.js for seeds 1 to 60 and 130 to 169; 400
+  seeds pass, against 9 of 60 failing on 8ccd38a. The preview's Copy My Log In read the live database alone, and with the live
+  app's last writes in its write-ahead copy only (the app closed before the database took them) found no log
+  (NEW-304, found by WebKit on GitHub): it reads the live log as the live app's start does. tests/repro's
+  tidy_consumes (fails on 82f107b and 8ccd38a), bulk_consumes, flush_unheard, notes_before_log and tabs_walk (fail on
+  8ccd38a; flush_unheard on r130 too), in tests/integrity.js; tests/preview.js's write-ahead case fails on 620b5e6.
+- **The recheck of those fixes (RC54, 2026-12-09):** two of them brought faults of their own, and the recheck reached
+  older ones. The notes of the other tab, no longer taken in while its log was read, were taken in nowhere after: a tab
+  coming back behind joined that tab's log whole, with no times and no notes, and the rows' pass read the other tab's
+  last correction, not yet sent, as no edit and took the account's older copy over it (RC54-1; and older, where the tab
+  hears none of the events it missed, RC54-4). `mergeIn` takes the other tab's notes in as it takes its log. A large
+  write published as it began dropped the entries the database did not yet hold, so a write refused or cut off lost the
+  saves before it (RC54-2); it keeps them now. A read begun before that write took the published number as read and
+  missed it for good (RC54-3); the write is published again once it is in (`publishAgain`). The join inside
+  `writeTakenIn` noted what the send had just taken in as edited now, beating a later edit in the other tab (RC54-5,
+  older where the save was lost); what was taken in is taken as seen first. `logOnPhone` stopped the notes for every save
+  made while a read was under way, though those saves were written (RC54-6, walk seed 1173): it waits only while a save
+  waits (`saveWaits`). Two running tabs holding the same sessions in another order saved each other's order back without
+  end, so nothing reached the account (RC54-7, older): `mergeIn` compares the two logs with their records in one order
+  (`inIdOrder`). With the documents deciding, a pull slow to answer read its older copies against the other tab's newer
+  notes as the account's changes and undid that tab's saves (RC54-8, older): the pull reads the account again when the
+  other tab synced while it waited (`PULL_AGAIN`). tests/repro's stale_pass, bulk_refused, bulk_early, join_stamp,
+  pingpong and stale_pull, and tabs_walk seed 1173, each failing on 411a35d, in tests/integrity.js.
+- **The recheck of those fixes (RC55, 2026-12-09):** RC54-8 had made the whole pull read again when the other tab's
+  notes moved during it; a send's read of one document had the same fault and undid both tabs' corrections (RC55-1):
+  `cloudFlush` reads that document again. A pull overtaken a third time took its copies in (RC55-2): one overtaken
+  every time takes nothing in. A frozen tab's notes, written as a send's answer came before it had taken the other
+  tab's log in, went over that tab's (RC55-3): `saveMeta` waits for that log. A correction tapped during a read of the
+  other tab's documents went over a long write that tab made meanwhile (RC55-4): `logFromDb` takes a read as of the
+  copy before it changed. Walk seed 1 (RC55-5) was RC55-1's. Two found while building: a tab frozen in the middle of a
+  rows pass wrote its rows' notes over the other tab's, so a restore read as no change (NEW-309, older, the live 2.81
+  too): `rowsJoined` joins them row by row; and the documents' send and pull, made while the other tab's documents were
+  still being read, worked on a log behind where a request answered before that read ended, which the live 2.81,
+  reading the other tab's save at once, never meets (NEW-310): they stop until it is in, as the rows' pass does. `sessionFromCloud` has RC55-1's shape by reading but loses nothing: the copy
+  it takes in becomes its base (NEW-311, session_stale). tests/repro's flush_stale_frozen, flush_stale, pull_thrice,
+  notes_clobber, bulk_early_tap and paced_walk (docs 1, 8, 28, 82, 95, 100 and 127; rows 80 and 137), each failing on
+  0e3a7e4, in tests/integrity.js.
+- **The recheck of those fixes (RC56, 2026-12-09, on Opus 5.5 at full effort: Fable's usage limit had been reached):**
+  RC55-3's wait held back every notes write while the other tab's notes were not yet taken in, the notes a sign-out
+  forgets included: a tab whose Sign Out was answered as it came back kept notes naming the account, and the next sign-in
+  read the emptied log against them and deleted from the account every session the other tab had not logged (RC56-1).
+  `saveMeta` waits only for notes of the same log and account; notes of an earlier log or another account are replaced.
+  tests/repro's signout_answer and signout_race fail on fa26bd4. RC56-2, a deletion left in no document by a second
+  phone's pull between its two writes, is NEW-201's class with the documents deciding, the same on 2.81. 3,010 walks of
+  the reviewer's on 7ba60f7 found nothing else.
+- **The recheck of that fix (RC57, 2026-12-09, Opus 5.5 at full effort; the sign-in modelled through the real
+  `cloudInit` and `takeAccount`):** RC56-1's fix held. Three older faults, the same on 2.81: Sign Out and Sign In again in
+  one tab while the other, frozen in the background, heard none of it: shown, it took in the emptied log and sent it
+  against its notes of the log before, and the account lost every session (RC57-1); a sync now takes notes of a later
+  log whole before it reads or sends (`notesMoved`) and stops where they name another account, and a sign-in takes them
+  whole for the same account too (`readStored`). Sign Out removed whatever the log held when its request came back, so a
+  session logged while it was on its way was in no place (RC57-2): the log stays on the phone when it changed meanwhile.
+  Every Sign Out left a fresh starter routine on the phone, and a sign-in after anything was logged joined it into the
+  account by id, a copy more each time; two running tabs holding those copies in two orders wrote to each other without
+  end (RC57-3): the first join leaves the phone's untouched starter out (`dropStarter`). The Chromium shards' limit went
+  to 75 minutes as tests/integrity.js grew (NEW-312). The sign walks with the rows deciding then found two more: a tab
+  that signed in while the other, shown, signed in on its sign-in and crossed and corrected a session, crossed again on
+  its own read from before and put the account's older copy over the correction (NEW-313, new in 2.85's timing; 2.81
+  passed the walk): a crossing finds the one another tab made and stands back (`crossedStored`); and a tab frozen in
+  the middle of a pass, the other signing out and in meanwhile, took that tab's emptied log in and sent every record
+  as deleted (NEW-314, the live 2.81 too): `otherTab` stops a pass whose notes moved to a later log.
+- **The recheck of those fixes (RC58, 2026-12-10, Opus 5.5 at full effort):** RC57's fixes held over 1,050 sign walks.
+  A write answered after the other tab signed out and in was noted in the new log's notes, which then said the account
+  held a document that log never had, and the next pull deleted its sessions everywhere (RC58-1, older, 2.81 too).
+  `notesMoved` took a new sign-in's notes and let the send go on at once, so every document went up merged with no base:
+  a second starter routine, demo data into the account, "edited on two devices" on one phone (RC58-2, new with RC57-1's
+  fix). Both: a sync whose notes moved to another log notes nothing it read or wrote in them and goes on from a pull
+  (`movedFrom`). `dropStarter` read saved sessions only, so a first sign-in mid-workout on the starter left the workout's
+  routine out (RC58-3): a workout counts too.
+- **The recheck of those fixes (RC59, 2026-12-10, Opus 5.5 at full effort):** RC58's fixes held over 2,000 sign walks
+  but two, 5039 and 5326, the tab behind hearing the other. A first sign-in's read answered after the other tab signed
+  out was taken in, the account's log put back on the phone signed out, and a session deleted then came back (RC59-1,
+  older, 2.81 too): the pull reads `movedFrom` against the notes it began on. A rows pass whose push was answered after
+  the other tab signed out and in wrote the notes of the log before over the new log's, so its next pass crossed again
+  as a first read and lost a note typed in that tab (RC59-2, older; the live 2.81, deaf to the other tab, kept it): the
+  pass stops after its send where its notes moved (`otherTab`). Switch Back's document writes answered after it noted
+  their documents in the new log's notes, which then read the documents it lacked as deleted: two sessions went to
+  Recently deleted everywhere (RC59-3, older, 2.81 too): `writeBack` reads `movedFrom` after its read and each write. Checks a reproduction did not need (a
+  guard after the daily check, two in Switch Back's loop, the signal lost) were tried and left out. A first sign-in
+  mid-workout on the starter, then Finish, leaves two routines of one name (RC59-4, as 2.81): tracked, not changed.
+- **The recheck of those fixes (RC60, 2026-12-10, Opus 5.5 at full effort):** RC59's fixes held, every variant, and broke
+  nothing found over 6,600 sign walks, 1,200 paced and 200 tab walks; each guarded one await, and the same harm came back
+  through another. A pull's photo write, between its check and its take-in, let a read overtaken by a Sign Out put the
+  account's log back on the phone (RC60-1, 2.81 too): the photo is settled after the take-in. The crossing back after
+  Switch Back took its read in after a Sign Out (RC60-3, 2.81 too): `crossBack` reads `movedFrom`. A rows pass's daily
+  check and a send of two pushes, answered after the other tab signed out and in, wrote the log before's notes and small
+  key over the new log's, bringing a deletion back or losing a note (RC60-2, RC60-4, older; 2.81 kept them where deaf, or
+  always): RC59-2's check after the send was replaced by one rule in the two writers, the notes of a later log never
+  written over, as the document sync's are not (`ofLaterLog`). A pass resumed after the other tab saved a record decided
+  it on notes from before, so a deletion made meanwhile came back (RC60-5, 2.81 too; sign walks 9290 and 10039): the
+  other tab's row notes are joined in before the rows read are decided (`notesJoined`, the join `notesOut` already made),
+  and a row read before the copy its note holds is left to a later read: with the join alone, paced walk 40 took such an
+  older copy over a deletion and a setting made since (found by tests/integrity.js before the commit).
+  "Edited on two devices" said at a sign-in after a Sign Out that kept the log (RC60-6, a NOTE, the message only;
+  2.81 fails that walk another way): tracked.
+
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
 - **Week Starts On (V, 2026-12-08 13:04: "i dont know why we are bound by the days of the week strictly"; 13:23, a

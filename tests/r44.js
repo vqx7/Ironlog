@@ -285,7 +285,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await Q.ctx.close();
   for (const [st, wantFit, name] of [[fitted.s, fitted.fit, 'a save fitted to its routine gets its floors recorded at start'], [fitted.typed, undefined, 'one typed target and nothing is recorded']]) {
     const B = await open('index.html', { browser, clock: CLOCK, state: st });
-    const got = await B.page.evaluate(() => { const r = JSON.parse(localStorage.getItem('ironlog.v1')); return { mem: window.__ironlog.state.settings.bandsFit, saved: r.settings.bandsFit }; });
+    const got = await B.page.evaluate(() => { const r = JSON.parse(__stored()); return { mem: window.__ironlog.state.settings.bandsFit, saved: r.settings.bandsFit }; });
     ok(same(got.mem, wantFit) && same(got.saved, wantFit), name, got);
     await B.ctx.close();
   }

@@ -116,7 +116,7 @@ const PLAN = [
           // editor sets one (the default by equipment, 10 lb since r68, is tests/r68.js section 4).
           for (const e of s.exercises) if (EXS.some(x => x.id === e.id) && ['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = 5 * LB;
           L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [EXS, mode, LB]);
-        state = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+        state = await ev(() => JSON.parse(__stored()));
         await P.ctx.close(); continue;
       }
       const step = PLAN[wk - 1]; const W = `week ${wk}${step.trim ? ' (trimmed)' : step.deload ? ' (deload)' : ''}: `;
@@ -213,7 +213,7 @@ const PLAN = [
       }
       ok(await ev(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); const t = document.body.innerText; return !/NaN|undefined|Infinity/.test(t); }), T + W + 'nothing shown reads NaN, undefined or Infinity');
       if (step.deload) await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.saveNow(); });
-      state = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+      state = await ev(() => JSON.parse(__stored()));
       allErrors.push(...P.errors);
       await P.ctx.close();
     }
