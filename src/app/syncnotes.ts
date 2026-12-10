@@ -172,6 +172,29 @@ export const epOf = (m: Rec | null): number => (m && typeof m.ep === 'number' ? 
    heard the other's notes wrote its own over them, so a session the other tab had synced lost its agreed copy, and
    the next sync read the tab's copy against the account's as an edit on two devices. Notes for another log (a later
    `ep`) or another account still replace these whole (onStorage, readStored). */
+/** The moment the notes as stored last stopped describing the log before them (above); 0 where they say none or cannot be read. */
+export function storedEp(): number {
+  try {
+    return epOf(rec(parseJson(notesStored() || 'null')));
+  } catch (e) {
+    // Notes that cannot be read say no moment: a pass goes on with its own.
+    log('tabs', e);
+    return 0;
+  }
+}
+/** Takes notes another tab stored for another log or another account (`m`, its text `text`) whole, in place of this tab's: their records, their account and their moment (above). */
+export function takeNotes(m: Rec, text: string): void {
+  const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
+  if (meta) cloud.meta = meta;
+  cloud.sent = sentIn(m.sent);
+  if (editAt) cloud.editAt = editAt;
+  cloud.recAt = recAt || {};
+  cloud.last = last;
+  // The notes' account with them: a tab that kept the account it read before acted for it on another's log.
+  cloud.acct = typeof m.acct === 'string' ? m.acct : null;
+  notesAt(epOf(m));
+  notesRead(text);
+}
 /** The notes' text as this tab last wrote or took it in: stored text unlike it was written by another tab and not yet taken in. */
 let notesSeen: string | null = null;
 /** The notes' text as this tab last wrote or took it in (above). */
