@@ -649,10 +649,13 @@ function timesOut(id: string, chunk: unknown): Record<string, number> | undefine
 async function sessionFromCloud(d: DraftLike, legB: Base | null): Promise<boolean> {
   if (d.editingId || state.sessions.some(q => q.id === d.id)) return true;
   const id = chunkOf(d.date);
+  const ep0 = notesEpNow();
   const sn = await withTimeout(ref(id).get(), SYNC_MS.net, 'sync-read');
   // An edit made while the account was read is noted with its time before anything below reads or takes the log
   // (the rule above resyncLocalH).
   trackEdits();
+  // The notes moved to another log while it was read (above movedFrom): nothing is taken in, and the send hands over.
+  if (notesEpNow() !== ep0 || notesMoved()) return false;
   const sb = sn && sn.exists ? rec(sn.data()) : null;
   ownWrite(id, sb);
   const data = sb && typeof sb.json === 'string' ? parseJson(sb.json) : null;
@@ -907,9 +910,12 @@ function movesBetweenDocs(id: string, mine: unknown, merged: unknown): boolean {
    of it (a page frozen in the background hears neither the storage events nor the sign-in's own): its notes describe a
    log no longer on the phone, and a sync on them read the log that tab emptied as every session deleted, in the account
    too. The notes as stored are taken whole, with that tab's save first, and where they name another account than the
-   one this tab's sync is signed in to, or none, the sync stops here (the sign-in heard next starts it on them). */
-/** Takes in notes another tab moved to another log (above): true where this sync must not go on now. */
-function notesMoved(): boolean {
+   one this tab's sync is signed in to, or none, the sync stops here (the sign-in heard next starts it on them). Where
+   they name this account, the sync goes on from a pull on them, which, where they agree nothing yet, is a first
+   sign-in's join: sent on at once, each document went up merged with no base, the phone's starter routine and demo
+   data with it. */
+/** Takes in notes another tab moved to another log (above): 'stop' where this sync must not go on now, 'pull' where it goes on from a pull on the notes taken, null where they did not move. */
+function notesMoved(): 'stop' | 'pull' | null {
   let m: Rec | null = null,
     text: string | null = null;
   try {
@@ -918,22 +924,43 @@ function notesMoved(): boolean {
   } catch (e) {
     // Storage unreadable now: this tab goes on with the notes it holds, as notesCatchUp does.
     log('tabs', e);
-    return false;
+    return null;
   }
-  if (!m || text == null || epOf(m) <= notesEpNow()) return false;
+  if (!m || text == null || epOf(m) <= notesEpNow()) return null;
+  // A pull of the log before is no pull of this one.
+  pulled = false;
   const other = storedElsewhere();
   // That tab's documents still being read: the join saves once they are in, and that save syncs.
-  if (other === 'reading') return true;
+  if (other === 'reading') return 'stop';
   if (other != null) mergeIn(other, false);
   takeNotes(m, text);
+  return goneElsewhere() ? 'stop' : 'pull';
+}
+/** Stops the sync where the notes now name another account than the one it is signed in to, or none: true where it stopped. */
+function goneElsewhere(): boolean {
   if (cloud.acct === cloud.uid) return false;
   cloudStop();
   return true;
 }
+/* A request of a sync begun on the notes of log `ep0` may come back after they moved to another log: heard from the other
+   tab (onStorage takes them whole) or found here (notesMoved). What it read or wrote then is no agreement of the log
+   they describe, and noted in them it said the account held a document that log never had, so the next pull read its
+   sessions as deleted here and deleted them from the account. */
+/** Whether the notes moved to another log since a sync began on log `ep0` (above): 'stop' or 'pull' as notesMoved says, null where they did not. */
+function movedFrom(ep0: number): 'stop' | 'pull' | null {
+  const moved = notesMoved();
+  if (moved || notesEpNow() === ep0) return moved;
+  pulled = false;
+  return goneElsewhere() ? 'stop' : 'pull';
+}
 /** Writes every document that changed here to the account; one the account changed meanwhile is merged first, or taken in with every other changed one by a pull (above). */
 export async function cloudFlush(): Promise<void> {
   if (!cloud.on || !syncMayStart()) return;
-  if (notesMoved()) return;
+  const moved = notesMoved();
+  if (moved === 'stop') return;
+  if (moved === 'pull') return pullAll(0);
+  // The log whose notes this send works on (above movedFrom).
+  const ep0 = notesEpNow();
   // An account whose rows decide is synced by its rows (rowsync.ts); its documents are never written again here.
   if (rowsDecideHere()) return rowSync();
   if (rowsBackDue()) return crossBackOrSync();
@@ -1010,9 +1037,11 @@ export async function cloudFlush(): Promise<void> {
         // An edit made while the account was read is noted with its time before the edit time is read below (the
         // rule above resyncLocalH).
         trackEdits();
-        // The notes moved to another log while it was read (above notesMoved): nothing more is sent on the notes before.
-        if (notesMoved()) {
+        // The notes moved to another log while it was read (above movedFrom): nothing more is sent on the notes before.
+        const moved = movedFrom(ep0);
+        if (moved) {
           tellTakenIn();
+          if (moved === 'pull') await pullAll(stat.conflicts);
           return;
         }
         /* The other tab synced this document while it was read: the copy read is older than the one the notes now say the
@@ -1144,6 +1173,13 @@ export async function cloudFlush(): Promise<void> {
         };
         saveMeta();
         const wrote = await withTimeout(ref(x.id).setIf(doc, seen), SYNC_MS.net, 'sync-write');
+        // Answered after the notes moved to another log (above movedFrom): not noted in them.
+        const late = movedFrom(ep0);
+        if (late) {
+          tellTakenIn();
+          if (late === 'pull') await pullAll(stat.conflicts);
+          return;
+        }
         delete cloud.sent[x.id];
         if (wrote) {
           cloud.meta[x.id] = { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) };
@@ -1621,7 +1657,8 @@ const agreedNow = (): string =>
 /** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own; `again`, how many times it has read the account again. */
 async function pullAll(said: number, again = 0): Promise<void> {
   if (!cloud.on || !cloud.db || !syncMayStart()) return;
-  if (notesMoved()) {
+  // Moved to another log for this account, the notes are taken and this pull goes on, on them (above notesMoved).
+  if (notesMoved() === 'stop') {
     conflictNote({ conflicts: said });
     return;
   }
@@ -1679,11 +1716,14 @@ async function pullAll(said: number, again = 0): Promise<void> {
   }
   if (other != null) mergeIn(other, false);
   notesCatchUp();
-  // The notes moved to another log while this read was on its way (above notesMoved): nothing read is taken in against them.
-  if (notesMoved()) {
+  // The notes moved to another log while this read was on its way (above notesMoved): nothing read is taken in against
+  // them, and the account is read again on the notes taken.
+  const moved = notesMoved();
+  if (moved === 'stop') {
     conflictNote({ conflicts: said });
     return;
   }
+  if (moved === 'pull') return pullAll(said, again);
   /* The other tab synced while this read was on its way: the account holds what it saved there, which this read may not,
      and read against the other tab's notes that read's older copies looked changed in the account and were taken in,
      undoing that tab's saves in both tabs and, sent back, in the account. The account is read again, and a read

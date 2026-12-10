@@ -14780,7 +14780,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       "session",
       keptOnSession
     ), acctCardio = acct2(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine2.cardio, "cardio", (y2) => y2);
-    const phoneRoutines = dropStarter(mine2.routines, mine2.sessions, starterSigs());
+    const begun = [...mine2.sessions];
+    for (const d3 of [mine2.draft, state.draft]) if (d3) begun.push(d3);
+    const phoneRoutines = dropStarter(mine2.routines, begun, starterSigs());
     const joined2 = normalize({
       ...base,
       // Injuries, breaks and the like: the account's copy kept where both hold one, as a session's is.
@@ -17284,8 +17286,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function sessionFromCloud(d3, legB) {
     if (d3.editingId || state.sessions.some((q) => q.id === d3.id)) return true;
     const id = chunkOf(d3.date);
+    const ep0 = notesEpNow();
     const sn = await withTimeout(ref(id).get(), SYNC_MS.net, "sync-read");
     trackEdits();
+    if (notesEpNow() !== ep0 || notesMoved()) return false;
     const sb = sn && sn.exists ? rec(sn.data()) : null;
     ownWrite(id, sb);
     const data = sb && typeof sb.json === "string" ? parseJson(sb.json) : null;
@@ -17464,20 +17468,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       m3 = rec(parseJson(text || "null"));
     } catch (e5) {
       log("tabs", e5);
-      return false;
+      return null;
     }
-    if (!m3 || text == null || epOf(m3) <= notesEpNow()) return false;
+    if (!m3 || text == null || epOf(m3) <= notesEpNow()) return null;
+    pulled = false;
     const other = storedElsewhere();
-    if (other === "reading") return true;
+    if (other === "reading") return "stop";
     if (other != null) mergeIn(other, false);
     takeNotes(m3, text);
+    return goneElsewhere() ? "stop" : "pull";
+  }
+  function goneElsewhere() {
     if (cloud.acct === cloud.uid) return false;
     cloudStop();
     return true;
   }
+  function movedFrom(ep0) {
+    const moved = notesMoved();
+    if (moved || notesEpNow() === ep0) return moved;
+    pulled = false;
+    return goneElsewhere() ? "stop" : "pull";
+  }
   async function cloudFlush() {
     if (!cloud.on || !syncMayStart()) return;
-    if (notesMoved()) return;
+    const moved = notesMoved();
+    if (moved === "stop") return;
+    if (moved === "pull") return pullAll(0);
+    const ep0 = notesEpNow();
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
@@ -17529,8 +17546,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           const knew = cloud.meta[x2.id]?.h;
           const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
           trackEdits();
-          if (notesMoved()) {
+          const moved2 = movedFrom(ep0);
+          if (moved2) {
             tellTakenIn();
+            if (moved2 === "pull") await pullAll(stat.conflicts);
             return;
           }
           if (cloud.meta[x2.id]?.h !== knew) continue;
@@ -17627,6 +17646,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           };
           saveMeta();
           const wrote = await withTimeout(ref(x2.id).setIf(doc, seen), SYNC_MS.net, "sync-write");
+          const late = movedFrom(ep0);
+          if (late) {
+            tellTakenIn();
+            if (late === "pull") await pullAll(stat.conflicts);
+            return;
+          }
           delete cloud.sent[x2.id];
           if (wrote) {
             cloud.meta[x2.id] = { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) };
@@ -17985,7 +18010,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   );
   async function pullAll(said4, again3 = 0) {
     if (!cloud.on || !cloud.db || !syncMayStart()) return;
-    if (notesMoved()) {
+    if (notesMoved() === "stop") {
       conflictNote({ conflicts: said4 });
       return;
     }
@@ -18033,10 +18058,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
-    if (notesMoved()) {
+    const moved = notesMoved();
+    if (moved === "stop") {
       conflictNote({ conflicts: said4 });
       return;
     }
+    if (moved === "pull") return pullAll(said4, again3);
     if (agreedNow() !== knew) {
       if (again3 < PULL_AGAIN) return pullAll(said4, again3 + 1);
       conflictNote({ conflicts: said4 });

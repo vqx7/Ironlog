@@ -682,6 +682,14 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   passed the walk): a crossing finds the one another tab made and stands back (`crossedStored`); and a tab frozen in
   the middle of a pass, the other signing out and in meanwhile, took that tab's emptied log in and sent every record
   as deleted (NEW-314, the live 2.81 too): `otherTab` stops a pass whose notes moved to a later log.
+- **The recheck of those fixes (RC58, 2026-12-10, Opus 5.5 at full effort):** RC57's fixes held over 1,050 sign walks.
+  A write answered after the other tab signed out and in was noted in the new log's notes, which then said the account
+  held a document that log never had, and the next pull deleted its sessions everywhere (RC58-1, older, 2.81 too).
+  `notesMoved` took a new sign-in's notes and let the send go on at once, so every document went up merged with no base:
+  a second starter routine, demo data into the account, "edited on two devices" on one phone (RC58-2, new with RC57-1's
+  fix). Both: a sync whose notes moved to another log notes nothing it read or wrote in them and goes on from a pull
+  (`movedFrom`). `dropStarter` read saved sessions only, so a first sign-in mid-workout on the starter left the workout's
+  routine out (RC58-3): a workout counts too.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

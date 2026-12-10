@@ -4,7 +4,8 @@
 // (its answer then reaches it as it comes back, before what it missed: the 'answer' order). The sign-in modelled as
 // the app meets it (signlib.js): the real cloudInit and takeAccount, the sign-out as account.ts makes it.
 // Asked at the end, the phone signed in and every tab synced: every session logged and not deleted is in the account,
-// both tabs and the app opened again; no deleted session is live anywhere; each note typed last while signed in is kept.
+// both tabs and the app opened again; no deleted session is live anywhere; each note typed last while signed in is kept;
+// the account holds the one routine it began with, and nothing is said of two devices.
 //   node sign_walk.js <source dir|-> <docs|rows> <first seed> <count> [steps=30] [lat=60] [cap=4096] [deaf=1] [log=1] [noin=1]
 // noin=1: the lifter never leaves a tab while its sign-in's first read is on its way (keeps RC57-1's known window out).
 const path = require('path');
@@ -180,6 +181,11 @@ if (process.env.WATCHDOG) {
       const a = acctSession(id); if (a && !a.gone) fails.push(`${id}, deleted, is live in the account`);
     }
     if (A.E.cloud.status !== 'synced' || B.E.cloud.status !== 'synced') fails.push(`status A ${A.E.cloud.status} B ${B.E.cloud.status}`);
+    // RC58-2: the walk makes no routine, so the account holds the one it began with, and one phone never hears of two devices.
+    const rn = rows ? rows.filter(r => r.kind === 'routine' && r.body != null && !(r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev)).map(r => JSON.parse(r.body).name) : ((acct.core || {}).routines || []).map(r => r.name);
+    if (rn.length !== 1) fails.push(`routines in the account: ${rn.length} (${rn.join(' | ').slice(0, 80)})`);
+    const two = [...A.toasts, ...B.toasts].filter(t => /two devices/.test(t));
+    if (two.length) fails.push(`said: ${two[0]}`);
     if (fails.length) { bad++; console.log(`FAIL seed ${seed}: ${JSON.stringify(fails.slice(0, 6))}${fails.length > 6 ? ' (+' + (fails.length - 6) + ')' : ''}\n   ${log.join(', ')}`); }
     else if (LOG) console.log(`ok seed ${seed}`);
     if (R && (seed - from) % 20 === 19) { await R.close(); R = await require(path.join(__dirname, '..', 'rowsdb')).rowsDb(); }
