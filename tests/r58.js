@@ -200,7 +200,7 @@ const SCREENS = [
     ok(r.min === 12 && r.max === 12 && r.shown === '12', '2. a rep minimum typed above the maximum raises the maximum, shown at once', r);
   }
   // Stats' taps change what it shows, never the log.
-  for (const [name, sel] of [['volMode', '[data-act="volMode"][data-v="week"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['bestsAll', '[data-act="bestsAll"]'], ['dashJump', '[data-act="dashJump"][data-sec="body"]']]) {
+  for (const [name, sel] of [['volMode', '[data-act="volMode"][data-v="week"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['bestsAll', '[data-act="bestsAll"]']]) {
     const r = await ev(async ([name, sel]) => {
       const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.bestsAll = false; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });

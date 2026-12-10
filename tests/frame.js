@@ -208,22 +208,15 @@ const at = P => P.page.evaluate(PAGE => {
       const b = document.getElementById('updbar'); return b && !b.hidden ? Math.round(b.getBoundingClientRect().top) : null;
     }, PAGE);
     ok(upd !== null && at1(upd, NOTCH), '5. the update bar sticks right under the status bar, History scrolled under it', { upd });
-    // Each of Stats' jumps: the jump bar stuck under the status bar, the section's heading its scroll margin under it.
-    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
+    // A Stats section opened from elsewhere (Today's lines open it with goDash): its heading lands its own scroll margin under the status bar.
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(300);
-    const secs = await P.page.evaluate(() => [...document.querySelectorAll('.jump [data-act="dashJump"]')].map(c => c.dataset.sec));
-    const jumps = [];
-    for (const sec of secs) jumps.push(await P.page.evaluate(async ([sec, PAGE]) => {
-      const pg = eval(PAGE); pg.scrollTo(0, 0); await new Promise(r => setTimeout(r, 100));
-      document.querySelector(`.jump [data-sec="${sec}"]`).click();
-      // Read once the smooth scroll has ended: the page still for 300 ms, at most 4 s.
-      for (let i = 0, y = -1; i < 40 && pg.scrollTop !== y; i++) { y = pg.scrollTop; await new Promise(r => setTimeout(r, 300)); }
-      const el = document.getElementById('sec-' + sec);
-      return { sec, top: Math.round(el.getBoundingClientRect().top), margin: parseFloat(getComputedStyle(el).scrollMarginTop), bar: Math.round(document.querySelector('.jump').getBoundingClientRect().top), end: pg.scrollTop >= pg.scrollHeight - pg.clientHeight - 1 };
-    }, [sec, PAGE]));
-    // A section near the page's end cannot be scrolled up that far; the page's end holds it lower.
-    const placed = jumps.filter(j => !j.end);
-    ok(secs.length >= 2 && placed.length >= 1 && placed.every(j => at1(j.bar, NOTCH) && at1(j.top, NOTCH + j.margin)), "5. a Stats jump sticks the jump bar under the status bar and lands the section's heading its own scroll margin under it", jumps);
+    const went = await P.page.evaluate(async PAGE => {
+      window.__ironlog.ACT.goDash({ dataset: { sec: 'volume' } }); await new Promise(r => setTimeout(r, 400));
+      const pg = eval(PAGE), el = document.getElementById('sec-volume');
+      return el ? { top: Math.round(el.getBoundingClientRect().top), margin: parseFloat(getComputedStyle(el).scrollMarginTop), end: pg.scrollTop >= pg.scrollHeight - pg.clientHeight - 1 } : null;
+    }, PAGE);
+    ok(went && (went.end || at1(went.top, NOTCH + went.margin)), "5. a Stats section opened from Today lands its heading its own scroll margin under the status bar", went);
     // The menu's backups: Settings' data section just under the status bar.
     const data = await P.page.evaluate(async () => { window.__ironlog.ACT.goBackup(); await new Promise(r => setTimeout(r, 400)); const e = document.getElementById('dataSec'); return e ? { top: Math.round(e.getBoundingClientRect().top), margin: parseFloat(getComputedStyle(e).scrollMarginTop) } : null; });
     ok(data && at1(data.top, NOTCH + data.margin), "5. the menu's backups land Settings' data section under the status bar", data);

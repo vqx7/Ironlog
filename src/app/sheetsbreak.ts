@@ -33,7 +33,7 @@ export const BREAK_KINDS: readonly {
     cls: 'k-deload',
     icon: DELOAD_ICON,
     name: 'Deload',
-    what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}%`
+    what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight`
   },
   { k: 'rest', cls: 'k-rest', icon: REST_ICON, name: 'Rest', what: () => 'No training' },
   { k: 'injury', cls: 'k-inj', icon: INJURY_ICON, name: 'Injury', what: () => 'Protect one area' }

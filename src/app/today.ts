@@ -716,7 +716,7 @@ function secondNote(R: Routine, wd: number): string {
 
 /** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
 const startsHelp = (): TemplateResult =>
-  html`<b>Change</b> picks another workout or another way to do this one: <b>Short on Time</b> fits your minutes, the main work at full effort; <b>Pick for Me</b> ranks your days for today and says why; <b>Limited Equipment</b> swaps what your gym lacks; <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(rirScale(), LIGHT_RIR)}), rest days or an injury, from any day, ending by itself. None of it counts against your stats.`;
+  html`<b>Change</b> picks another workout or another way to do this one. <b>Short on Time</b> fits your minutes and keeps the main work at full effort. <b>Pick for Me</b> ranks your days for today and says why. <b>Limited Equipment</b> swaps out what your gym doesn't have. <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, from any day, and it ends by itself. None of it counts against your stats.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -909,7 +909,7 @@ function injuryCard(): TemplateResult | null {
     sk: 'today:injuries',
     key: 'injuries',
     title: 'Injuries',
-    sub: html`<span class="pill red">${inj.length} flagged</span>`,
+    sub: html`<span class="pill red">${inj.length} area${inj.length === 1 ? '' : 's'}</span>`,
     body: html`<ul class="inj-list u-lsnone_m0_p0">${inj.map(
       x =>
         // An injury with no date (a damaged save's: normalize.ts cleanInjuries) says no "since".
@@ -1147,7 +1147,7 @@ function movingCard(): TemplateResult | null {
     title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
-    helpBody: `The lifts **Stats** and the coach call clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, without lighter or deload sessions; the set beside it is the heaviest of its latest session. Tap a lift to open it on **Stats**.`,
+    helpBody: `The lifts **Stats** and the coach say are clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, leaving out lighter and deload sessions, and the set beside it is the heaviest of its latest session. Tap a lift to open it in **Stats**.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }

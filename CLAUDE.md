@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r136, version 2.87, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r137, version 2.88, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -398,7 +398,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   never show over one, and a one-time note goes through `noteOnce`, never its own wait for the toast (2.78.1). Today
   carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
   (`tests/hygiene.js`).
-- **Words (V, 2026-11-25, 2.78.2):** few words, plain ones. No paragraph a screen or sheet shows on its own past 22
+- **Words (V, 2026-11-25, 2.78.2):** few words, plain ones. A screen says a thing once (no row of buttons over sections of
+  the same names, no count or name said twice in a header; V, 2026-12-08, 2.88), and help reads as a person talks:
+  contractions, one point a sentence. No paragraph a screen or sheet shows on its own past 22
   words (more goes behind an i, a fold or into the Guide; a question in paragraphs, a blank line starting one), no
   message past 15, a routine's line who it is for in 5 (`tests/wording.js`; a name, number or list from the log counts
   as one word, so app words a placeholder picks are counted when written). A cut keeps the fact, the condition or the
