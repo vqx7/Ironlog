@@ -132,6 +132,11 @@ const CASES = [
   ['signout_signin', [/ALL PASS/], 'the same with the rows deciding (RC57-1)', null, ['-', 'h1', 'rows']],
   ['signout_starter', [/ALL PASS/], 'Sign Out, a weigh-in, Sign In again, twice: no second copy of the starter routine (RC57-3; fails on 41e55e9 and 2.81)'],
   ['sign_walk', [/ALL PASS/], 'forty sign walks of two tabs, one hearing none of what it missed (RC57)', null, ['-', 'docs', '1', '40', 'steps=30', 'lat=30', 'deaf=1']],
+  // The recheck of those fixes (RC58). Each fails on a7e2609.
+  ['signout_midwrite', [/ALL PASS/], "a tab's write answered after the other tab signed out and in: noted in no log's notes, nothing deleted (RC58-1)"],
+  ['signin_moved', [/ALL PASS/], 'a tab taking the notes the other tab moved to a new sign-in: a first join, no second routine, nothing said of two devices (RC58-2)', null, ['-', 'reading']],
+  ['signin_moved', [/ALL PASS/], 'the same with demo data loaded while signed out: none of it goes into the account (RC58-2)', null, ['-', 'demo']],
+  ['signin_workout', [/ALL PASS/], "a first sign-in mid-workout on the starter routine: the workout's routine stays in the log (RC58-3)"],
   // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
   ['flush_thrice', [/ALL PASS/], "a send whose read the other tab's save overtakes three times: every correction stays (RC55-1)"],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],
