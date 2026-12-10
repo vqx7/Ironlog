@@ -191,7 +191,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   RC54-1). A large write keeps in the copy what the database lacks, and is published again once in (`publishAgain`;
   RC54-2, RC54-3). A read of the database whose copy changed meanwhile is taken as of the copy before it (`logFromDb`;
   RC55-4). A send or a pull whose read the other tab's notes overtook reads again, a pull overtaken every time taking
-  nothing in (RC55-1, RC55-2); notes of the other tab's not yet taken in wait for its log (`saveMeta`; RC55-3); and the
+  nothing in (RC55-1, RC55-2); a tab's notes wait while the other tab's, for this log and account, are not yet taken in
+  with its log, and go over notes of an earlier log or another account at once (`saveMeta`; RC55-3, RC56-1); and the
   rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
