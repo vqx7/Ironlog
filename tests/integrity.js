@@ -89,6 +89,20 @@ const CASES = [
   // The recheck's walks of two tabs, one going to the background and back, the write-ahead copy small (RC53-2): 9 of seeds 1 to 60 fail on 8ccd38a, and seeds 135, 136, 161 and 167 before NEW-308.
   ['tabs_walk', [/ALL PASS/], 'sixty walks of two tabs, one hidden and shown, the copy tidied often: every session and the last note typed kept (RC53-2)', null, ['-', '1', '60']],
   ['tabs_walk', [/ALL PASS/], 'forty more, seeds 130 to 169 (RC53-2, NEW-308)', null, ['-', '130', '40']],
+  // The recheck of those fixes (RC54), its scripts, each failing on 411a35d.
+  ['stale_pass', [/ALL PASS/], "the rows deciding, a tab coming back behind with its send on its way: the other tab's last correction, not yet sent, is kept everywhere (RC54-1)", null, ['-', 'hears', 'inflight', 'filled']],
+  ['stale_pass', [/ALL PASS/], 'the same with another phone correcting it in between, the last correction made with no signal (RC54-1)', null, ['-', 'hears', 'phone', 'filled']],
+  ['stale_pass', [/ALL PASS/], 'the same with the coming-back tab hearing none of the storage events it missed (RC54-4)', null, ['-', 'deaf', 'inflight', 'filled']],
+  ['bulk_refused', [/ALL PASS/], 'a write too long for localStorage that the database refuses keeps the saves before it (RC54-2)', null, ['-', 'one']],
+  ['bulk_refused', [/ALL PASS/], 'the same with the page closed while that write is on its way (RC54-2)', null, ['-', 'kill']],
+  ['bulk_early', [/ALL PASS/], "a read begun as a tab comes back, the other tab's long write made at that moment: its sessions stay in both tabs (RC54-3)"],
+  ['join_stamp', [/ALL PASS/], "the documents deciding: what a send took in is no edit made here, so the other tab's later correction is kept (RC54-5)", null, ['-', 'phone']],
+  ['join_stamp', [/ALL PASS/], "the same with a send on its way across a switch between tabs (RC54-5)", null, ['-', 'tabs']],
+  ['tabs_walk', [/ALL PASS/], 'the walk of seed 1173: saves made while a read is under way have their notes written (RC54-6)', null, ['-', '1173', '1']],
+  ['pingpong', [/ALL PASS/], 'two running tabs that hold the same sessions in another order stop saving (RC54-7)', null, ['-', 'local']],
+  ['pingpong', [/ALL PASS/], 'the same signed in with the rows deciding: what is done reaches the account (RC54-7)', null, ['-', 'rows']],
+  ['pingpong', [/ALL PASS/], 'the same with the documents deciding (RC54-7)', null, ['-', 'docs']],
+  ['stale_pull', [/ALL PASS/], "the documents deciding, a pull slow to answer while the other tab saves to the account: nothing of that tab's undone (RC54-8)", null, ['-', 'slow']],
 ];
 
 function run(name, args = []) {
