@@ -199,7 +199,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
   (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
   read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
-  RC58-1, RC58-2).
+  RC58-1, RC58-2): a pull takes nothing it read in, Switch Back's writes note nothing, and a rows pass whose send they
+  overtook writes no notes (RC59-1 to RC59-3).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
   record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
