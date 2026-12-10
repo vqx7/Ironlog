@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-kAb/aK8cupowT7YLxys0ktnkorb1t0e964+p8rEXwRs=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-1eEtsPv8i1UAq2vtJ37mRR8tEn60/XAFHDlXnTsDrQM=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.08-r136">
+<meta name="app-build" content="2026.12.09-r138">
 <title>Ironlog Preview</title>
 <script>window.IRONLOG_APP=true;window.IRONLOG_ENV='preview';window.__installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installEvt=e;if(window.ironlogInstallReady)window.ironlogInstallReady();});
@@ -536,11 +536,11 @@ html[data-env="preview"] .tabs::before{content:"PREVIEW";position:absolute;top:-
    box. What sits inside is set on soft filled surfaces. Folds inside a
    section are .subsec: a hairline and a smaller title. */
 .sec{background:transparent;border:0;border-top:1px solid transparent;border-radius:0;margin:0;overflow:visible}
-.hero+.sec,.ph+.sec,.jump+.sec,.sec:first-child{border-top:0}
+.hero+.sec,.ph+.sec,.sec:first-child{border-top:0}
 /* A section's line is drawn by its summary, over the section's own (clear) top border, so the section keeps its size:
    WebKit left a details element's own border in the old colour after the theme changed on a drawn page (NEW-21, r67). */
 .sec>summary::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--line-soft);pointer-events:none}
-.hero+.sec>summary::before,.ph+.sec>summary::before,.jump+.sec>summary::before,.sec:first-child>summary::before{content:none}
+.hero+.sec>summary::before,.ph+.sec>summary::before,.sec:first-child>summary::before{content:none}
 .sec>summary{position:relative;list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:66px;padding:12px 0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .sec>summary::-webkit-details-marker{display:none}
 /* The title keeps its width and the summary takes the rest, wrapping to a
@@ -1028,10 +1028,7 @@ table.t td.r,table.t th.r{text-align:right}
 table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
-.jump{position:sticky;top:0;z-index:15;display:flex;gap:6px;overflow-x:auto;padding:8px 16px;margin:0 -16px;background:var(--glass);-webkit-backdrop-filter:saturate(170%) blur(18px);backdrop-filter:saturate(170%) blur(18px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.jump::-webkit-scrollbar{display:none}
-.jump .chip{flex:none;min-height:32px;font-size:13px}
-.sec[id^="sec-"]{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}
+.sec[id^="sec-"]{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
 .bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
 .bw-entry .btn{min-height:44px}
 /* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
@@ -2474,8 +2471,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.87";
-  var APP_VERSION = "2026.12.08-r136";
+  var DISPLAY_VERSION = "2.89";
+  var APP_VERSION = "2026.12.09-r138";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -8947,8 +8944,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     });
   }
   var effLeastShort = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)}+ ${scale === "spare" ? "reps to spare" : "RIR"}`;
-  var deloadNote = (sc) => `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
-  var lighterNote = (sc) => `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  var deloadNote = (sc) => `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  var lighterNote = (sc) => `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
   var RIR_OPTS = Array.from({ length: RIR_CALL_TOP + 1 }, (_2, i5) => String(i5));
   var RIR_HALF_OPTS = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_2, i5) => String(i5 / 2));
   var HINT_ONCE = [
@@ -10354,9 +10351,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     sets: 3
   };
   var SWAP_RANK = {
-    /** A much harder bodyweight lift the lifter does not already do. */
-    tooHard: 4,
-    pattern: 1.5,
     /** Logged before: 1, and 0.1 a session up to 6. */
     logged: 1,
     loggedStep: 0.1,
@@ -10365,8 +10359,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     side: 0.3,
     common: 0.3,
     equip: 0.4,
-    stalled: 0.5,
-    injured: 5
+    stalled: 0.5
   };
   var TRIM = { priority: 4, lagging: 2, compound: 1, order: 0.01, stops: [500, 1e3, 1500] };
   var TREND_WEEKS_SAID = 6;
@@ -10719,12 +10712,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const xs = IDXIn(M3).byEx[e5.id] || [];
     return xs.some((x2) => x2.pts.some((p3) => p3.r >= Math.max(1, (+(repMin || 0) || 1) - 2)));
   }
-  function swapScoreIn(M3, o3, e5, repMin) {
+  function swapHeldIn(M3, o3, e5, repMin) {
+    return (exInjuryIn(M3, e5) ? 2 : 0) + (HARD_EX.has(e5.id) && !HARD_EX.has(o3.id) && !canDoIn(M3, e5, repMin) ? 1 : 0);
+  }
+  function swapScoreIn(M3, o3, e5) {
     const I2 = IDXIn(M3);
     let s3 = e5.secondary.filter((x2) => o3.secondary.includes(x2)).length;
-    if (HARD_EX.has(e5.id) && !HARD_EX.has(o3.id) && !canDoIn(M3, e5, repMin)) s3 -= SWAP_RANK.tooHard;
-    const po = patternOf(o3);
-    if (po && po === patternOf(e5)) s3 += SWAP_RANK.pattern;
     const n3 = (I2.byEx[e5.id] || []).length;
     if (n3) s3 += SWAP_RANK.logged + Math.min(n3, SWAP_RANK.loggedCap) * SWAP_RANK.loggedStep;
     if (!!e5.bw === !!o3.bw) s3 += SWAP_RANK.bw;
@@ -10733,14 +10726,19 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (e5.equip === o3.equip || loadMode(e5) === "stack" && loadMode(o3) === "stack") s3 += SWAP_RANK.equip;
     const st = I2.exStats[e5.id];
     if (st && st.stalled) s3 -= SWAP_RANK.stalled;
-    if (exInjuryIn(M3, e5)) s3 -= SWAP_RANK.injured;
     return s3;
   }
   function swapCandsIn(M3, origId, equip, exclude, repMin) {
     const o3 = EXIn(M3, origId);
+    const po = patternOf(o3);
     return M3.s.exercises.filter(
       (e5) => !e5.archived && e5.id !== origId && e5.primary === o3.primary && !!e5.timed === !!o3.timed && (!equip || equip.has(e5.equip)) && !(exclude && exclude.has(e5.id))
-    ).map((e5) => ({ e: e5, s: swapScoreIn(M3, o3, e5, repMin) })).sort((a2, b2) => b2.s - a2.s || a2.e.name.localeCompare(b2.e.name));
+    ).map((e5) => ({
+      e: e5,
+      held: swapHeldIn(M3, o3, e5, repMin),
+      other: po && po === patternOf(e5) ? 0 : 1,
+      s: swapScoreIn(M3, o3, e5)
+    })).sort((a2, b2) => a2.held - b2.held || a2.other - b2.other || b2.s - a2.s || a2.e.name.localeCompare(b2.e.name)).map(({ e: e5, s: s3 }) => ({ e: e5, s: s3 }));
   }
   function eqPlanIn(M3, day, equip) {
     const keep = new Set(day.items.filter((it) => equip.has(EXIn(M3, it.exId).equip)).map((it) => it.exId));
@@ -11474,7 +11472,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       return {
         tone: "blue",
         text: sp.to === M3.today() ? "Deload today." : `Deload through ${through}.`,
-        why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
+        why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Your targets pick up where they were.`,
         act: null
       };
     return null;
@@ -11565,7 +11563,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           big.map((id) => exNameIn(M3, id)),
           FATIGUE_STALLS
         )}. A deload week may help.`,
-        why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. Isolation and core lifts are not counted.`,
+        why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts are not counted.`,
         act: { label: "Plan a Deload", deload: true }
       };
     const inj = injuredSetIn(M3);
@@ -24370,7 +24368,7 @@ ${profChips(
     if (p3.focus) a2.push(p3.focus.map((m3) => ML[m3]).join(", "));
     if (state.settings.timeBudget) a2.push(`${state.settings.timeBudget} min`);
     if (weekFrom()) a2.push(`week starts ${WEEKDAYS[weekFrom()]}`);
-    return a2.join(" · ") || "optional";
+    return a2.join(" · ") || "not set";
   }
   function profSettings() {
     const s3 = state.settings;
@@ -24404,14 +24402,14 @@ ${ap.length ? b`<div class="panel row spread" id="profApply">
   var asRack = (d3) => d3 && d3.lo != null && d3.hi != null && d3.st != null ? { ...d3, lo: d3.lo, hi: d3.hi, st: d3.st } : null;
   function gymSub() {
     const g2 = gymOf();
-    if (!g2) return "usual steps";
+    if (!g2) return "not set";
     const L2 = dbListOf(g2.db);
     const parts = [];
     if (L2) parts.push(`dumbbells ${fmtG(L2[0] ?? 0)} to ${fmtG(L2[L2.length - 1] ?? 0)} ${g2.u}`);
     if (g2.kb) parts.push(`${g2.kb.length} kettlebell${g2.kb.length === 1 ? "" : "s"}`);
     if (g2.plates) parts.push("plates");
     if (g2.stack) parts.push(`stacks by ${fmtG(g2.stack)}`);
-    return parts.join(", ") || "usual steps";
+    return parts.join(", ") || "not set";
   }
   function gymUnit() {
     const g2 = gymOf();
@@ -24447,7 +24445,7 @@ ${ap.length ? b`<div class="panel row spread" id="profApply">
     const pair2 = !!typed && !half && typed.fine == null !== (typed.fineTo == null);
     return b`${howText(
       "gym",
-      `What your gym has, so suggested loads are ones you can pick up. Blank keeps the usual steps (${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells read from what you log). A step set on an exercise or in your plan still wins for that lift.`
+      `Tell the app what your gym has, and it suggests only loads you can pick up. Left blank, loads go up by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step you set on a lift or in your plan still wins for that lift.`
     )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -24821,7 +24819,7 @@ ${s3.style ? A : b`<div>
 `;
   }
   function priorityBody(s3) {
-    return b`${howText("prio", "Flagged as **Your Priority** under **Muscles** in **Stats**, and favoured by **Pick for Me**.")}
+    return b`${howText("prio", "Each shows as **Your Priority** under **Muscles** in **Stats**, and **Pick for Me** favours it.")}
 <div class="card chips">${MUSCLES.map(
       ([k2, l4]) => b`<button class=${s3.priorities.includes(k2) ? "chip on" : "chip"} data-act="prio" data-m=${k2}>${l4}</button>`
     )}</div>
@@ -24830,7 +24828,7 @@ ${s3.style ? A : b`<div>
   function bandsBody(s3) {
     return b`${howText(
       "bands",
-      "Fractional hard sets per week: direct work 1, helper muscles 0.5. 10 to 20 for major muscles fits the dose-response data; the upper number is typical, not a ceiling, and more still helps a little at more cost. The muscles lifters train directly for size have a target to start; glutes, rear delts, calves, and abs start lower, a rule of thumb, as compound lifts work them too. Every other muscle is tracked only, counted with no target, until you give it one with **Set a Target** or name it a focus (any but serratus, rotator cuff, neck, and tibialis). Raise one or two muscles for a specialisation block, or set focus muscles in **Your Training**. **Default Targets** puts every one back."
+      "Hard sets a week, with direct work counting 1 and helper muscles 0.5. For major muscles, 10 to 20 fits what the studies show. The top number is typical, not a ceiling: more still helps a little, at more cost. The muscles lifters train directly for size start with a target. Glutes, rear delts, calves, and abs start lower, as a rule of thumb, since compound lifts work them too. Every other muscle is counted with no target until you give it one with **Set a Target** or make it a focus (any but serratus, rotator cuff, neck, and tibialis). To specialise, raise one or two muscles, or set focus muscles in **Your Training**. **Default Targets** puts them all back."
     )}
 <div class="card">
 <table class="t">
@@ -25116,7 +25114,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      toast("Your gym cleared: the usual steps apply", true);
+      toast(`Your gym cleared: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg`, true);
     },
     /* Your training: a tap on a choice sets it, a tap on the one set
        clears it. Focus moves only the app's own weekly targets, with Undo. */
@@ -25714,8 +25712,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const totSets = R2.days.reduce((a2, d3) => a2 + (d3.rest ? 0 : daySets(d3)), 0);
     const weekly = R2.schedule === "weekly";
     const tdays = trainDaysOf(R2);
-    const meta = tdays ? b`<b>${R2.name}</b> · ${tdays} training days${weekly ? " a week" : ` in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R2))} planned sets a week` : b`<b>${R2.name}</b> · ${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
-    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.`)}`;
+    const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R2))} planned sets a week` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
+    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise by its ⠿ to reorder it or move it to another day; the arrows and "Move to" do the same. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, and load step, or to superset it with the next one. The library button is where you manage every exercise, your own included. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys), and they renumber. On every tab, the ⠿ beside a section's title moves the section, and the app remembers the order.`)}`;
     const libBtn = b`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
     const routineSec = section({
       sk: "program:routine",
@@ -25756,7 +25754,6 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       sk: "program:days",
       key: "days",
       title: "Days",
-      sub: `${R2.days.length} day${R2.days.length === 1 ? "" : "s"}`,
       body: daysBody
     });
     const pv = plannedSets(R2);
@@ -25768,7 +25765,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       title: "Weekly Volume",
       sub: pUnder ? b`<span class="pill yellow">${pUnder} under target</span>` : b`<span class="pill green">all on target</span>`,
       help: "pvol",
-      helpBody: `Hard sets per muscle this routine plans for a week${weekly ? "" : `: ${plannedPerWeek(R2)} sessions a week from its ${trainDaysOf(R2)} training days`}. Direct work counts 1 set, secondary involvement counts ${HELPER_CREDIT}. The shaded zone is your weekly target (editable in **Settings**).`,
+      helpBody: `The hard sets a week this routine plans for each muscle${weekly ? "" : `: ${plannedPerWeek(R2)} sessions a week from its ${trainDaysOf(R2)} training days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which you can change in **Settings**.`,
       body: b`${volumeRows(pv)}${planEvidenceNote(pv)}`
     });
     return b`${slotted("program", [
@@ -26590,7 +26587,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     }
     if (sc)
       parts.push(
-        `${musTrend(sc)}${sc.indirect ? ", read from exercises that train it indirectly" : ""}${sc.label === "lagging" ? ", flagged as lagging" : ""}.`
+        `${musTrend(sc)}${sc.indirect ? ", read from exercises that train it indirectly" : ""}${sc.label === "lagging" ? ", one to watch" : ""}.`
       );
     return b`<p class="headline"><b>${ML[m3]}.</b> ${parts.join(" ")}${st === "plan" ? b` ${tipButton(ON_PLAN_TIP, "On plan")}` : A}</p>`;
   }
@@ -26815,12 +26812,14 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     )}</table></div>`;
   }
   var k0 = (ws) => ws === weekStart(today()) ? "This wk" : fmtDate(ws);
-  var volHelp = () => `Hard sets per muscle. Direct work counts 1, secondary counts ${HELPER_CREDIT}. ${rirOff() ? "Every working set counts as hard. " : `A set counts as hard when you logged RIR ${HARD_RIR} or less. A blank RIR is read as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in the last ${CAL_WEEKS} weeks, and until then counts as hard, because most working sets are. Blank sets are shaded lighter so you can see how much of the bar is measured and how much is assumed. `}Amber is under your weekly target, green is inside it, blue is over. In This week, pale green is short of the minimum while the week is still going. Below and above are judged at the one decimal shown. By region measures each region against its minimum, so ${PERCENT}% is on target; it averages your last ${REGION_WK_DEFAULT} full weeks unless you pick ${REGION_WKS.map(
+  var volHelp = () => `Hard sets per muscle, with direct work counting 1 and helper muscles ${HELPER_CREDIT}. ${rirOff() ? "Every working set counts as hard. " : `A set counts as hard when you log RIR ${HARD_RIR} or less. A blank RIR reads as your usual RIR on that lift once you've rated ${RIR_USUAL_MIN} of its sets in the last ${CAL_WEEKS} weeks. Until then it counts as hard, since most working sets are. Blank sets are shaded lighter, so you can see how much of each bar is measured and how much is assumed. `}Amber is under your weekly target, green is inside it, and blue is over. In This Week, pale green means short of the minimum with the week still going. Under and over are judged at the one decimal shown. By Region measures each region against its minimum, so ${PERCENT}% is on target. It averages your last ${REGION_WK_DEFAULT} full weeks unless you pick ${REGION_WKS.map(
     ([n3]) => n3
-  ).filter((n3) => n3 !== REGION_WK_DEFAULT).join(" or ")} above the chart (the radar only: flags and the coach always use ${AVG_WEEKS}). ` + FIRST_WEEK_WHY + " Load is total weight × reps per week, comparable week to week but not session to session.";
-  var liftsHelp = () => `${rirOff() ? `Estimated 1RM reads each set's reps: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, none above ${E1_MAX_REPS}. A set stopped with reps left reads low. ` : `Estimated 1RM uses reps to failure, which is reps plus RIR: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, none above ${E1_MAX_REPS} or for a set called above RIR ${E1_MAX_RIR}. A blank RIR reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks; until then it counts as 0, so the estimate errs low. `}Numbers stay in the frame you log in, per dumbbell or per side where that applies. Bodyweight lifts add the share of your bodyweight they move: all of it for pull-ups and dips, ${pctOf(BWF.pushup)}% for push-ups. Lifts that turn about one joint (leg raises, crunches, Nordics) get no estimate; their progress is reps and load. Trends read the average of each session's working sets and need ${TREND_MIN.sessions} sessions over ${TREND_MIN.days / WEEK_DAYS} weeks or more within ${TREND_WEEKS} weeks. A heavy single before back-off sets counts toward bests only. Moving or falling means past ${GROW_PCT}% with a clear trend, since estimates swing ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day. A PR is a weight PR (more weight than any earlier set), a new best estimate within its range of reps to failure (${BAND_RANGES.join(", ")}), or a rep PR (more reps at a load than any earlier set); a set that is more than one shows the first. Stalled: flat or falling over your last ${STALL.sessions} sessions, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions), with no PR in the last ${STALL.noProgress}, no heavier load, and no more reps at the same load, not counting sessions done lighter; a lift on two rep ranges is stalled only when it is in both.`;
-  var MUSCLES_HELP = `Muscles are flagged because the trend is falling, or flat with one of its lifts stalled, or the hard sets you logged average below your target, or you named it a priority, or you flagged an injury. A muscle is never flagged for what the routine plans, only for what you log. A muscle whose strength is rising is never flagged. Strength return on volume: the median change in estimated 1RM across a muscle's main exercises over up to ${TREND_WEEKS} weeks (each lift with ${MUSCLE_TREND_MIN.sessions} sessions over ${MUSCLE_TREND_MIN.days / WEEK_DAYS} weeks or more), in the current rep range, next to the hard sets a week that produced it. This measures strength, not size: early gains are largely neural, and high-rep estimates are noisy. Size check reads your tape measurements, which are the closer signal for size.`;
-  var CONSISTENCY_HELP = `${HEAT_WEEKS} weeks from your first logged session; once you have more, the latest ${HEAT_WEEKS}, with All for the rest. Faded squares are days still ahead. Filled squares are days with a logged lifting session. The streak counts weeks that hit the sessions your routine plans. Cardio minutes are shown under the grid and never count as lifting sessions. Adherence is the planned sessions done over the previous ${AVG_WEEKS} full weeks, each week counted up to its plan.`;
+  ).filter((n3) => n3 !== REGION_WK_DEFAULT).join(
+    " or "
+  )} above the chart. That's the radar only: the muscles to watch and the coach always use ${AVG_WEEKS}. ` + FIRST_WEEK_WHY + " Load is the week's total weight times reps: compare it week to week, not session to session.";
+  var liftsHelp = () => `${rirOff() ? `Estimated 1RM reads each set's reps: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, and none above ${E1_MAX_REPS}. A set stopped with reps left reads low. ` : `Estimated 1RM uses reps to failure, which is reps plus RIR: Brzycki up to ${BRZYCKI_TOP}, Epley at ${BRZYCKI_TOP + 1} and ${E1_MAX_REPS}, and none above ${E1_MAX_REPS} or for a set rated above RIR ${E1_MAX_RIR}. A blank RIR reads as your usual RIR on that lift once you've rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks. Until then it counts as 0, so the estimate errs low. `}Numbers stay as you log them, per dumbbell or per side where that applies. Bodyweight lifts add the share of your bodyweight they move: all of it for pull-ups and dips, ${pctOf(BWF.pushup)}% for push-ups. Lifts that move one joint (leg raises, crunches, Nordics) get no estimate; their progress is reps and load. A trend averages each session's working sets and needs ${TREND_MIN.sessions} sessions over ${TREND_MIN.days / WEEK_DAYS} weeks or more within ${TREND_WEEKS} weeks. A heavy single before back-off sets counts toward bests only. Moving or falling means past ${GROW_PCT}% with a clear trend, since estimates swing ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day. A PR is a weight PR (more weight than any earlier set), a new best estimate in its range of reps to failure (${BAND_RANGES.join(", ")}), or a rep PR (more reps at a load than any earlier set). A set that's more than one shows the first. A lift is stalled when it's flat or falling over your last ${STALL.sessions} sessions, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions), with no PR in the last ${STALL.noProgress}, no heavier load, and no more reps at the same load. Sessions done lighter don't count, and a lift on two rep ranges is stalled only when it's stalled in both.`;
+  var MUSCLES_HELP = `A muscle is one to watch when its trend is falling, or flat with one of its lifts stalled; when the hard sets you log average under its target; when it's one of your priorities; or when it has an injury. Only what you log counts, never what the routine plans, and a muscle getting stronger is never one to watch. Strength Return on Volume is the middle change in estimated 1RM across a muscle's main lifts over up to ${TREND_WEEKS} weeks (each lift with ${MUSCLE_TREND_MIN.sessions} sessions over ${MUSCLE_TREND_MIN.days / WEEK_DAYS} weeks or more), in the rep range you're using now, beside the hard sets a week behind it. It measures strength, not size: early gains are mostly your nervous system, and high-rep estimates are noisy. Size Check reads your tape measurements, which track size more closely.`;
+  var CONSISTENCY_HELP = `The first ${HEAT_WEEKS} weeks from your first session, then the latest ${HEAT_WEEKS}, with All for the rest. Faded squares are days still ahead, and filled ones are days you lifted. The streak counts the weeks you did the sessions your routine plans. Cardio minutes show under the grid and never count as lifting. Adherence is the planned sessions you did over the last ${AVG_WEEKS} full weeks, each week counted up to its plan.`;
   var BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week (see Sources in the Guide). Auto ends a block at a lighter, rest, or missed week, and runs ${BLOCK_WEEKS_DEFAULT} weeks when there is none. Averages count full weeks trained and leave out lighter weeks and rest weeks, as every weekly average does; this week counts toward PRs only.`;
   function blockBody() {
     const b2 = blocks();
@@ -26909,9 +26908,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const first = sortedSessions()[0];
     return b`${pageTitle("", "Stats", noLog() ? "Nothing logged yet" : `${nS} session${nS === 1 ? "" : "s"} logged${first ? `, since ${fmtDate(first.date)}` : ""}`, helpButton("stats"), true)}${howText(
       "stats",
-      "Everything here is calculated from your logged sets: performance trends, not direct measurements of muscle size. Tap a section title to open or fold it. Inside each section, How this works says what its numbers mean."
-    )}
-  <nav class="jump" aria-label="Stats sections">${orderKeys(state.settings.secOrder.dash || [], DSEC_KEYS).filter((k2) => !state.settings.hidden.includes("dash:" + k2)).flatMap((k2) => DSECS.filter((x2) => x2[0] === k2)).map(([k2, l4]) => b`<button class="chip" data-act="dashJump" data-sec=${k2}>${l4}</button>`)}</nav>`;
+      "It's all worked out from the sets you've logged, so these are trends in performance, not measures of muscle size. Tap a section's title to open or fold it. Inside each one, How this works explains its numbers."
+    )}`;
   }
   function dashKpis(R4, nS) {
     const prs4 = R4.prs.length;
@@ -26969,7 +26967,7 @@ ${extraKpis()}</div>`;
       const bits = avg ? [`${hs(avg[m3] || 0)} a week on average, target ${lo}-${hi}`, `this week ${r1(thisWeek[m3] || 0)}`] : [`this week ${hs(thisWeek[m3] || 0)} of ${lo}-${hi}`];
       if (belowMin(plan[m3], lo)) bits.push(`your routine plans ${r1(plan[m3] || 0)}`);
       return b`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${ML[m3]}</b><div class="chips">${tags}</div></div><p class="small muted u-m2-0-0">${bits.join(" · ")}</p></div>`;
-    }) : b`<p class="muted u-m0">${nS ? "Nothing flagged." : "Flags start after a few sessions."}</p>`}</div>`;
+    }) : b`<p class="muted u-m0">${nS ? "Nothing to watch." : "Shows after a few sessions."}</p>`}</div>`;
     return { body, n: wp.length };
   }
   function stallsBody(stalled) {
@@ -27021,7 +27019,7 @@ ${extraKpis()}</div>`;
       "Muscles",
       MUSCLES_HELP,
       b`${weak.body}${dashSub("rank", "Strength Return on Volume", rank)}${dashSub("size", "Size Check", sizeBody())}`,
-      weak.n ? b`<span class="pill yellow">${weak.n} flagged</span>` : nS ? b`<span class="pill green">none flagged</span>` : "after a few sessions"
+      weak.n ? b`<span class="pill yellow">${weak.n} to watch</span>` : nS ? b`<span class="pill green">all good</span>` : "after a few sessions"
     );
   }
   function bodySec() {
@@ -27029,7 +27027,7 @@ ${extraKpis()}</div>`;
     return dashSection(
       "body",
       "Body",
-      "Daily bodyweight with a 7-day average. Tape changes help cross-check which muscles are actually growing.",
+      "Your daily bodyweight with a 7-day average. Tape measurements help show which muscles are really growing.",
       b`<div class="card">${nBw ? b`${rangeChips("bw", weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chBW"></canvas></div>${chartFallback()}` : b`<p class="small muted u-m0">Log your bodyweight in <b>Body</b> on <b>Today</b> to start this chart.</p>${state.settings.hidden.includes("today:body") ? b`<button class="btn sm u-mt8" data-act="secShow" data-k="today:body">Show Body on Today</button>` : A}`}${nBw ? bwRateText() : A}${nBw || state.measurements.length ? measTable() : A}</div>`,
       nBw ? `${nBw} weigh-in${nBw === 1 ? "" : "s"}` : "not logged yet"
     );
@@ -27142,12 +27140,6 @@ ${extraKpis()}</div>`;
     bestsAll() {
       ui.bestsAll = true;
       rerenderKeepScroll();
-    },
-    dashJump(t4) {
-      const el = document.getElementById("sec-" + (t4.dataset.sec || ""));
-      if (!(el instanceof HTMLDetailsElement)) return;
-      if (!el.open) el.open = true;
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   };
   var DASH_BINDS = {
@@ -27343,7 +27335,7 @@ ${extraKpis()}</div>`;
       return b`<span role="listitem" class=${`c ${st}`} data-tip=${`${dayLabel(R2, i5)}: ${d3.name}${what}`}><b>${i5 + 1}</b>${d3.rest ? "Rest" : d3.name}</span>`;
     })}</div>`;
   }
-  var countWords = () => rirOff() ? "Each working set counts once." : `Each set counts once; a set at RIR ${HARD_RIR + 1} or more is not hard and does not count.`;
+  var countWords = () => rirOff() ? "Each working set counts once." : `Each set counts once, but a set at RIR ${HARD_RIR + 1} or more isn't hard and doesn't count.`;
   function liftedLine() {
     const tn = tonnageNow();
     if (!tn.now && !tn.prevFull) return A;
@@ -27422,13 +27414,13 @@ ${howText("wk", `${countWords()} Muscle targets are on the **Muscle Map** and in
     if (w2.rest)
       return b`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w2.got ? `${r1(w2.got)} hard sets logged.` : "Nothing planned."}</p>${helpButton("wk")}</div>
 ${cardioLine(w2)}${liftedLine()}
-${howText("wk", "A rest week you set with **Take a Break** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.")}`;
+${howText("wk", "A rest week you set with **Take a Break** on **Today**. It doesn't count as missed: your averages, streak, and adherence skip it.")}`;
     return b`${tog}${head}${w2.weekly ? A : cycleStrip(w2.R)}
 <div class="band" data-tip=${noLog() ? `${w2.tgt} hard sets planned` : `${w2.got} hard sets logged of ${w2.tgt} planned`}><div class="fill prog" style=${`width:${w2.pct}%;--pct:${w2.pct}`}></div></div>
 ${cardioLine(w2)}
 <div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? `${w2.tgt} hard sets planned this week.` : `${w2.got} hard sets logged of ${w2.tgt} planned${w2.tgt > 0 ? ` (${Math.round(w2.pct)}%)` : ""}.`}</p>${helpButton("wk")}</div>
 ${liftedLine()}
-${howText("wk", `${countWords()} The bar at the top of every tab is this calendar week: filled is a day you lifted, a coloured outline is cardio only, a grey ring is a workout planned ahead${w2.weekly ? ", a red ring is a planned workout that was missed, and a plain day is one done on another day" : ""}. Tap a filled day to open it in **History**; tap today or a day ahead to see its workout here; tap an empty past day (marked +) to log a workout for it.${w2.weekly ? "" : " The row above the bar is your cycle: green is done this round, outlined is next."}`)}`;
+${howText("wk", `${countWords()} The bar at the top of every tab is this week. A filled day is one you lifted, a coloured outline is cardio only, and a grey ring is a workout planned ahead${w2.weekly ? ". A red ring is a planned workout you missed, and a plain day is one you did on another day" : ""}. Tap a filled day to open it in **History**, today or a day ahead to see its workout here, or an empty past day (marked +) to log a workout for it.${w2.weekly ? "" : " The row above the bar is your cycle: green is done this round, and outlined is next."}`)}`;
   }
   function weekCard() {
     const w2 = weekStats();
@@ -28658,7 +28650,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const first = weekSlots(R2).find((x2) => x2.di === wd && x2.part === 1);
     return first && first.doneOn ? `${first.day.name} done ${doneWhen(first.doneOn)}. Next: the day's second workout.` : "";
   }
-  var startsHelp = () => b`<b>Change</b> picks another workout or another way to do this one: <b>Short on Time</b> fits your minutes, the main work at full effort; <b>Pick for Me</b> ranks your days for today and says why; <b>Limited Equipment</b> swaps what your gym lacks; <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(rirScale(), LIGHT_RIR)}), rest days or an injury, from any day, ending by itself. None of it counts against your stats.`;
+  var startsHelp = () => b`<b>Change</b> picks another workout or another way to do this one. <b>Short on Time</b> fits your minutes and keeps the main work at full effort. <b>Pick for Me</b> ranks your days for today and says why. <b>Limited Equipment</b> swaps out what your gym doesn't have. <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, from any day, and it ends by itself. None of it counts against your stats.`;
   function parkLine() {
     return `Set aside while you fixed an earlier one.${keptUntil()}`;
   }
@@ -28754,7 +28746,7 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
       sk: "today:injuries",
       key: "injuries",
       title: "Injuries",
-      sub: b`<span class="pill red">${inj.length} flagged</span>`,
+      sub: b`<span class="pill red">${inj.length} area${inj.length === 1 ? "" : "s"}</span>`,
       body: b`<ul class="inj-list u-lsnone_m0_p0">${inj.map(
         (x2) => (
           // An injury with no date (a damaged save's: normalize.ts cleanInjuries) says no "since".
@@ -28917,7 +28909,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       title: "Lifts Moving",
       sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ""}`,
       help: "moving",
-      helpBody: `The lifts **Stats** and the coach call clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : "the weeks"} it covers, without lighter or deload sessions; the set beside it is the heaviest of its latest session. Tap a lift to open it on **Stats**.`,
+      helpBody: `The lifts **Stats** and the coach say are clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : "the weeks"} it covers, leaving out lighter and deload sessions, and the set beside it is the heaviest of its latest session. Tap a lift to open it in **Stats**.`,
       body: b`<div class="mvcard">${rows2}</div>`
     });
   }
@@ -29266,7 +29258,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       cls: "k-deload",
       icon: DELOAD_ICON,
       name: "Deload",
-      what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}%`
+      what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight`
     },
     { k: "rest", cls: "k-rest", icon: REST_ICON, name: "Rest", what: () => "No training" },
     { k: "injury", cls: "k-inj", icon: INJURY_ICON, name: "Injury", what: () => "Protect one area" }
@@ -29709,10 +29701,10 @@ ${onList()}</div>`;
     const open = d3.ex.some((b2) => !b2.light && !b2.sets.some((x2) => !x2.warm && !rowBlank(b2, x2)));
     const left = remainMin(d3);
     if (low >= 2 && !open && d3.ex.some((b2) => b2.light))
-      return b`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads.</p>`;
+      return b`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
     if (low < 2)
       return b`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? "to spare" : "in reserve"} if it feels heavy.</p>`;
-    return b`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, nothing to beat.`)}</p><div class="row u-mt8">${open ? b`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ""}${left > 0 ? b`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ""}</div></div>`;
+    return b`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, nothing to beat.`)}</p><div class="row u-mt8">${open ? b`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ""}${left > 0 ? b`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ""}</div></div>`;
   }
   function bwAskCard(d3) {
     if (d3.editingId || d3.past || state.bodyweights.length || !d3.ex.some((b2) => EX(b2.exId).bw)) return "";
@@ -29831,8 +29823,8 @@ ${onList()}</div>`;
       (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB)
     )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Log the sets left as shown, or skip them">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
-  var LOG_HELP_ON = "RIR is reps left in the tank: 3 or less counts the set as hard for weekly volume, 4 or more stays in history only. RIR is optional: a blank is read as your usual RIR on that lift, or as hard until you have rated a few of its sets. ";
-  var LOG_HELP = "W marks a warm-up (kept, never analysed); tap it again for ↳, a drop set (counts as work and volume, never as a PR or target). + Drop adds one under the last set ticked, with no rest before it; a warm-up is added from the ⋯ menu. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the last exercise of the group. Timed holds log seconds in the Sec column. The date can be changed to log a past session.";
+  var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less the set counts as hard for weekly volume; at 4 or more it's kept in history only. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few of its sets. ";
+  var LOG_HELP = "W marks a warm-up, which is kept but never analysed. Tap it again for ↳, a drop set, which counts as work and volume but never as a PR or target. + Drop adds one under the last set you ticked, with no rest before it, and the ⋯ menu adds a warm-up. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the group's last exercise. Timed holds log seconds in the Sec column. Change the date to log a past session.";
   function logHelp(d3) {
     const rest = marked(
       LOG_HELP + (d3.past ? " Quick entry: no rest timer, and a set counts as done once its reps are typed." : state.settings.autoDone ? " Auto-mark is on: sets tick themselves when you leave the reps field." : "")
@@ -36135,7 +36127,7 @@ Or skip the sets left.${repeats}`,
       act(
         () => {
           if ((d3.notes || "") === (d3.note0 || ""))
-            d3.notes = d3.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% loads.`;
+            d3.notes = d3.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% of the weight.`;
           for (const b2 of todo) {
             b2.light = true;
             const work = b2.sets.filter((x2) => !x2.warm);
