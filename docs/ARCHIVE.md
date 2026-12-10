@@ -676,6 +676,22 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   tests/repro's signout_answer and signout_race fail on fa26bd4. RC56-2, a deletion left in no document by a second
   phone's pull between its two writes, is NEW-201's class with the documents deciding, the same on 2.81. 3,010 walks of
   the reviewer's on 7ba60f7 found nothing else.
+- **The recheck of that fix (RC57, 2026-12-09, Opus 5.5 at full effort; the sign-in modelled through the real
+  `cloudInit` and `takeAccount`):** RC56-1's fix held. Three older faults, the same on 2.81: Sign Out and Sign In again in
+  one tab while the other, frozen in the background, heard none of it: shown, it took in the emptied log and sent it
+  against its notes of the log before, and the account lost every session (RC57-1); a sync now takes notes of a later
+  log whole before it reads or sends (`notesMoved`) and stops where they name another account, and a sign-in takes them
+  whole for the same account too (`readStored`). Sign Out removed whatever the log held when its request came back, so a
+  session logged while it was on its way was in no place (RC57-2): the log stays on the phone when it changed meanwhile.
+  Every Sign Out left a fresh starter routine on the phone, and a sign-in after anything was logged joined it into the
+  account by id, a copy more each time; two running tabs holding those copies in two orders wrote to each other without
+  end (RC57-3): the first join leaves the phone's untouched starter out (`dropStarter`). The Chromium shards' limit went
+  to 75 minutes as tests/integrity.js grew (NEW-312). The sign walks with the rows deciding then found two more: a tab
+  that signed in while the other, shown, signed in on its sign-in and crossed and corrected a session, crossed again on
+  its own read from before and put the account's older copy over the correction (NEW-313, new in 2.85's timing; 2.81
+  passed the walk): a crossing finds the one another tab made and stands back (`crossedStored`); and a tab frozen in
+  the middle of a pass, the other signing out and in meanwhile, took that tab's emptied log in and sent every record
+  as deleted (NEW-314, the live 2.81 too): `otherTab` stops a pass whose notes moved to a later log.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
