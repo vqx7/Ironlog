@@ -2267,6 +2267,35 @@ function whereIn(St, id) {
       ok(bad.length === 2, 'both walks fail with the rows\' notes written over', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
+    /* A tab signed in while the other, shown, signed in on its sign-in and crossed and made a change: its own crossing,
+       read before that change, stops once it finds that tab crossed (tests/repro/sign_walk.js, the rows, seed 38;
+       NEW-313). */
+    const signCase = (dir, seed) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', 'sign_walk.js'), dir, 'rows', String(seed), '1', 'steps=30', 'lat=30', 'deaf=1'], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    {
+      const out = signCase(ROOT, 38);
+      ok(out.length === 0, 'a crossing another tab made while this one read stands (sign walk seed 38)', out);
+      const dir = brokenCopy('a crossing made again over another tab\'s', `  if (crossedStored(W.acct, W.ep)) return 'elsewhere';\n`, ``);
+      const bad = signCase(dir, 38);
+      ok(bad.length === 1, 'the walk fails with the crossing made again', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    /* A tab frozen in the middle of a pass, the other tab signing out and in meanwhile: the pass, resumed, takes that tab's
+       emptied log in and stops, since its notes are of the log before (sign walk seed 76; NEW-314). */
+    {
+      const out = signCase(ROOT, 76);
+      ok(out.length === 0, 'a pass resumed after the other tab signed out and in sends nothing on the notes before (sign walk seed 76)', out);
+      const dir = brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`);
+      const bad = signCase(dir, 76);
+      ok(bad.length === 1, 'the walk fails with the pass going on', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     // A set ticked on B just before A switches the account: A switches only once the workout's row says what its own workout says, so the set is kept.
     const tickCase = async dir => {
       const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switchable: true, script: [S6(0, 'start', { id: 'k8', v: '2026-11-20' }), S6(0, 'check'), S6(1, 'tick', { i: 3 }), S6(0, 'switch'), S6(0, 'check')] });

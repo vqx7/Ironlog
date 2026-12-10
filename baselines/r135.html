@@ -14317,6 +14317,25 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     rowsForget();
   };
   var epOf = (m3) => m3 && typeof m3.ep === "number" ? m3.ep : 0;
+  function storedEp() {
+    try {
+      return epOf(rec(parseJson(notesStored() || "null")));
+    } catch (e5) {
+      log("tabs", e5);
+      return 0;
+    }
+  }
+  function takeNotes(m3, text) {
+    const { meta, editAt, recAt, last } = notesIn2(m3, "tabs");
+    if (meta) cloud.meta = meta;
+    cloud.sent = sentIn(m3.sent);
+    if (editAt) cloud.editAt = editAt;
+    cloud.recAt = recAt || {};
+    cloud.last = last;
+    cloud.acct = typeof m3.acct === "string" ? m3.acct : null;
+    notesAt(epOf(m3));
+    notesRead(text);
+  }
   var notesSeen = null;
   var notesSeenNow = () => notesSeen;
   function notesRead(text) {
@@ -14755,13 +14774,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       "session",
       keptOnSession
     ), acctCardio = acct2(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine2.cardio, "cardio", (y2) => y2);
+    const phoneRoutines = dropStarter(mine2.routines, mine2.sessions, starterSigs());
     const joined2 = normalize({
       ...base,
       // Injuries, breaks and the like: the account's copy kept where both hold one, as a session's is.
       ...coreLists(rState, mine2),
       settings: joinSettings(base, other),
       exercises: joinExercises(base.exercises, other.exercises),
-      routines: unionById(base.routines, other.routines),
+      routines: base === mine2 ? unionById(phoneRoutines, rState.routines) : unionById(rState.routines, phoneRoutines),
       sessions: unionById(acctSessions, own3.sessions),
       bodyweights: unionById(mine2.bodyweights, rState.bodyweights),
       measurements: unionById(mine2.measurements, rState.measurements),
@@ -14978,6 +14998,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       held: H2 && typeof H2["id"] === "string" ? { id: H2["id"], copy: draftCopy(H2["copy"]) } : null,
       crossed: m3["crossed"] === true
     };
+  }
+  function crossedStored(acct2, ep) {
+    try {
+      const m3 = rec(parseJson(nowStored() || "null"));
+      return !!m3 && m3["acct"] === acct2 && m3["ep"] === ep && m3["crossed"] === true;
+    } catch (e5) {
+      log("rows-now", e5);
+      return false;
+    }
   }
   function nowOut(W2) {
     if (!logOnPhone()) return;
@@ -15350,12 +15379,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       await fn();
     }
   }
-  function otherTab() {
+  function otherTab(ep) {
     if (device.away) return false;
     const other = storedElsewhere();
     if (other === "reading") return false;
     if (other && ctx2) ctx2.mergeStored(other);
-    return true;
+    return ep === void 0 || notesEpNow() === ep && storedEp() <= ep;
   }
   var tally = null;
   function counted() {
@@ -15380,11 +15409,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   async function passOnce(R2, acct2, ep, S4, sd) {
-    if (!otherTab()) return;
+    if (!otherTab(ep)) return;
     const { N: N2 } = notesFor(acct2, ep);
     const W2 = nowFor(acct2, ep);
     if (W2.n < N2.n) N2.n = W2.n;
-    if (!W2.crossed && !await cross(R2, N2, W2, sd)) return;
+    if (!W2.crossed) {
+      const c4 = await cross(R2, N2, W2, sd);
+      if (c4 === "elsewhere") return passOnce(R2, acct2, ep, S4, sd);
+      if (!c4) return;
+    }
     for (let round = 0; round < DRAFT_TRIES; round++) {
       releaseHeld(W2, sd);
       const got = await pullSince(R2, N2.n);
@@ -15394,7 +15427,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       if (blockedNow()) return;
       if (editsPending()) trackEdits();
-      if (!otherTab()) return;
+      if (!otherTab(ep)) return;
       const from = N2.n;
       takeRows(N2, W2, got.rows, sd);
       for (const k2 in W2.out) {
@@ -15411,7 +15444,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return;
       }
       writeAll(N2, W2);
-      if (!otherTab()) return;
+      if (!otherTab(ep)) return;
       const again3 = await sendOut(R2, N2, W2, sd);
       writeAll(N2, W2);
       if (!again3) break;
@@ -15861,7 +15894,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
     if (editsPending()) trackEdits();
-    if (!otherTab()) return false;
+    if (!otherTab(W2.ep)) return false;
+    if (crossedStored(W2.acct, W2.ep)) return "elsewhere";
     const seen = N2.rows;
     N2.rows = {};
     N2.wait = {};
@@ -17414,8 +17448,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return false;
   }
+  function notesMoved() {
+    let m3 = null, text = null;
+    try {
+      text = notesStored();
+      m3 = rec(parseJson(text || "null"));
+    } catch (e5) {
+      log("tabs", e5);
+      return false;
+    }
+    if (!m3 || text == null || epOf(m3) <= notesEpNow()) return false;
+    const other = storedElsewhere();
+    if (other === "reading") return true;
+    if (other != null) mergeIn(other, false);
+    takeNotes(m3, text);
+    if (cloud.acct === cloud.uid) return false;
+    cloudStop();
+    return true;
+  }
   async function cloudFlush() {
     if (!cloud.on || !syncMayStart()) return;
+    if (notesMoved()) return;
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
@@ -17467,6 +17520,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           const knew = cloud.meta[x2.id]?.h;
           const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
           trackEdits();
+          if (notesMoved()) {
+            tellTakenIn();
+            return;
+          }
           if (cloud.meta[x2.id]?.h !== knew) continue;
           if (storedElsewhere() === "reading") {
             tellTakenIn();
@@ -17919,6 +17976,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   );
   async function pullAll(said4, again3 = 0) {
     if (!cloud.on || !cloud.db || !syncMayStart()) return;
+    if (notesMoved()) {
+      conflictNote({ conflicts: said4 });
+      return;
+    }
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     if (editsPending()) trackEdits();
@@ -17963,6 +18024,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
+    if (notesMoved()) {
+      conflictNote({ conflicts: said4 });
+      return;
+    }
     if (agreedNow() !== knew) {
       if (again3 < PULL_AGAIN) return pullAll(said4, again3 + 1);
       conflictNote({ conflicts: said4 });
@@ -18136,7 +18201,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (!m3) return;
     const now3 = typeof m3.acct === "string" ? m3.acct : null;
-    if (now3 === cloud.acct) {
+    if (now3 === cloud.acct && epOf(m3) <= notesEpNow()) {
       if (epOf(m3) === notesEpNow() && text !== notesSeenNow()) joinNotes(m3, text);
       notesAt(epOf(m3));
       return;
@@ -18351,17 +18416,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           saveMeta();
         } else if (m3 && epOf(m3) === notesEpNow() && (typeof m3.acct === "string" ? m3.acct : null) === cloud.acct) {
           if (storedElsewhere() == null && joinNotes(m3, ev.newValue)) saveMeta();
-        } else if (m3) {
-          const { meta, editAt, recAt, last } = notesIn2(m3, "tabs");
-          if (meta) cloud.meta = meta;
-          cloud.sent = sentIn(m3.sent);
-          if (editAt) cloud.editAt = editAt;
-          cloud.recAt = recAt || {};
-          cloud.last = last;
-          cloud.acct = typeof m3.acct === "string" ? m3.acct : null;
-          notesAt(epOf(m3));
-          notesRead(ev.newValue);
-        }
+        } else if (m3) takeNotes(m3, ev.newValue);
       } catch (e5) {
         log("tabs", e5);
       }
@@ -31117,6 +31172,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           return;
         }
         const keepPhoto = !remove && photoPending();
+        const asSent = remove ? canon(state) : "";
         try {
           await A2.signOut();
         } catch (e5) {
@@ -31125,14 +31181,16 @@ ${JSON.stringify(ctx3, null, 1)}`;
           return;
         }
         acct.user = null;
-        cloudStop(remove);
+        const late = remove && canon(state) !== asSent;
+        const gone2 = remove && !late;
+        cloudStop(gone2);
         photoSignOut(keepPhoto);
-        const mid2 = !remove && !!state.draft;
+        const mid2 = !gone2 && !!state.draft;
         if (!mid2) {
           prefSet(OB_OUT, "1");
           prefDel(OB_ACCT);
         }
-        if (remove)
+        if (gone2)
           act(
             () => {
               undoForget();
@@ -31145,7 +31203,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
           pageTo(0);
         }
         render();
-        toast(remove ? "Signed out" : "Signed out. A copy stays on this phone.");
+        toast(
+          late ? "Signed out. A change had not reached your account, so your log stays here." : remove ? "Signed out" : "Signed out. A copy stays on this phone."
+        );
       };
       if (navigator.onLine === false && hasUnsent()) {
         confirmBox("Not in Your Account Yet", NOT_IN, "Keep on This Phone and Sign Out", () => out(false));

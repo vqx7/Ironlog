@@ -133,6 +133,14 @@ const CASES = [
   ['signout_answer', [/ALL PASS/], 'the same with the tab reading the other tab\'s documents from the database (RC56-1)', null, ['-']],
   ['signout_answer', [/ALL PASS/], 'the same with the rows deciding (RC56-1)', null, ['-', 'rows']],
   ['signout_race', [/ALL PASS/], 'Sign Out in one of two running windows as the other saves: signing in again deletes nothing (RC56-1)'],
+  // The recheck of RC56-1's fix (RC57), on the sign-in as tests/repro/signlib.js models it: Sign Out and Sign In again in
+  // one tab while the other, in the background, hears none of it. Each fails on 41e55e9.
+  ['signout_signin', [/ALL PASS/], "Sign Out and Sign In again in one tab, the other's sync on all along, shown as the first read goes: nothing deleted (RC57-1)", null, ['-', 'h1']],
+  ['signout_signin', [/ALL PASS/], 'the same with the other tab shown once while signed out (RC57-1)', null, ['-', 'h2']],
+  ['signout_signin', [/ALL PASS/], 'the same with the first read unanswered (RC57-1)', null, ['-', 'h1', 'fail']],
+  ['signout_signin', [/ALL PASS/], 'the same with the rows deciding (RC57-1)', null, ['-', 'h1', 'rows']],
+  ['signout_starter', [/ALL PASS/], 'Sign Out, a weigh-in, Sign In again, twice: no second copy of the starter routine (RC57-3; fails on 41e55e9 and 2.81)'],
+  ['sign_walk', [/ALL PASS/], 'forty sign walks of two tabs, one hearing none of what it missed (RC57)', null, ['-', 'docs', '1', '40', 'steps=30', 'lat=30', 'deaf=1']],
   // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
   ['flush_thrice', [/ALL PASS/], "a send whose read the other tab's save overtakes three times: every correction stays (RC55-1)"],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],
