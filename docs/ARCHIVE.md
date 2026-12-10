@@ -607,6 +607,23 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   (NEW-304, found by WebKit on GitHub): it reads the live log as the live app's start does. tests/repro's
   tidy_consumes (fails on 82f107b and 8ccd38a), bulk_consumes, flush_unheard, notes_before_log and tabs_walk (fail on
   8ccd38a; flush_unheard on r130 too), in tests/integrity.js; tests/preview.js's write-ahead case fails on 620b5e6.
+- **The recheck of those fixes (RC54, 2026-12-09):** two of them brought faults of their own, and the recheck reached
+  older ones. The notes of the other tab, no longer taken in while its log was read, were taken in nowhere after: a tab
+  coming back behind joined that tab's log whole, with no times and no notes, and the rows' pass read the other tab's
+  last correction, not yet sent, as no edit and took the account's older copy over it (RC54-1; and older, where the tab
+  hears none of the events it missed, RC54-4). `mergeIn` takes the other tab's notes in as it takes its log. A large
+  write published as it began dropped the entries the database did not yet hold, so a write refused or cut off lost the
+  saves before it (RC54-2); it keeps them now. A read begun before that write took the published number as read and
+  missed it for good (RC54-3); the write is published again once it is in (`publishAgain`). The join inside
+  `writeTakenIn` noted what the send had just taken in as edited now, beating a later edit in the other tab (RC54-5,
+  older where the save was lost); what was taken in is taken as seen first. `logOnPhone` stopped the notes for every save
+  made while a read was under way, though those saves were written (RC54-6, walk seed 1173): it waits only while a save
+  waits (`saveWaits`). Two running tabs holding the same sessions in another order saved each other's order back without
+  end, so nothing reached the account (RC54-7, older): `mergeIn` compares the two logs with their records in one order
+  (`inIdOrder`). With the documents deciding, a pull slow to answer read its older copies against the other tab's newer
+  notes as the account's changes and undid that tab's saves (RC54-8, older): the pull reads the account again when the
+  other tab synced while it waited (`PULL_AGAIN`). tests/repro's stale_pass, bulk_refused, bulk_early, join_stamp,
+  pingpong and stale_pull, and tabs_walk seed 1173, each failing on 411a35d, in tests/integrity.js.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

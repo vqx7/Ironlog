@@ -5,7 +5,7 @@
 // (never in a frozen one), each change made after the tab has heard what was saved before. At the end every tab is
 // shown and synced. Asked: every session logged is in both tabs and the account; each session's note is the one typed
 // last; nothing is deleted. Seed 30 found NEW-307.
-//   node tests/repro/tabs_walk.js <source dir|-> [first seed] [how many] [steps]
+//   node tests/repro/tabs_walk.js <source dir|-> [first seed] [how many] [steps] [paced]
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -24,6 +24,10 @@ fs.cpSync(path.join(src, 'src', 'app'), path.join(dir, 'src', 'app'), { recursiv
 }
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 const from = Number(process.argv[3] || 1), count = Number(process.argv[4] || 10), STEPS = Number(process.argv[5] || 40);
+/* `paced`: a second passes between two steps and each tab not frozen runs its timers due (the edit tracker notes edits
+   once the taps pause), as for a person; without it the clock stands still between taps, so two edits in a row carry
+   one time and the tracker never runs. */
+const PACED = process.argv.includes('paced');
 const turn = () => new Promise(r => setImmediate(r));
 const turns = async n => { for (let i = 0; i < n; i++) await turn(); };
 (async () => {
@@ -58,6 +62,7 @@ const turns = async n => { for (let i = 0; i < n; i++) await turn(); };
       else await turns(Math.floor(rnd() * 20));
       // WATCH=<id>: where record <id> is in each tab after each step.
       if (process.env.WATCH) { const id = process.env.WATCH; const w = Q => (Q.state().sessions.some(x => x.id === id) ? 'log' : Q.state().trash.some(t => t.id === id) ? 'trash' : '-'); console.log(`  step ${step} ${log[log.length - 1] || op}: ${id} A=${w(A)} B=${w(B)} frozenA=${!!A.frozen} A.n=${A.E.kept.n} B.n=${B.E.kept.n}`); }
+      if (PACED) { clock.t += 1000; for (const Q of [A, B]) if (!Q.frozen) await Q.tick(); }
       if (A.E.device.away) break;
     }
     // The end: tab A shown, every tab synced, with the event loop turning (a read of the database answers).
