@@ -93,7 +93,7 @@ import {
   notesStored,
   timesIn
 } from './syncnotes';
-import { editsPending, laterThanSeen, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
+import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
 import type { Kept } from './twoplaces';
 import { firstJoin, joinLogs, madeHere } from './firstjoin';
@@ -145,8 +145,9 @@ let mergeDue = false;
    The saves waiting (typing, 400 ms) are written together, touching what each touched: undefined, none waiting; null,
    any document. */
 let saveScope: Set<string> | null | undefined;
-/** Adds to the saves waiting the documents one change touched (`only`; any, when not given). */
+/** Adds to the saves waiting, and to what the next look for edits reads, the documents one change touched (`only`; any, when not given). */
 function touching(only: ReadonlySet<string> | undefined): void {
+  lookAt(only ?? null);
   if (saveScope === undefined) saveScope = only ? new Set(only) : null;
   else if (saveScope !== null) {
     if (!only) saveScope = null;
@@ -174,7 +175,7 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
      an edit the other tab made after it. */
   const other = storedElsewhere();
   if (other != null) {
-    markEdit();
+    markEdit(saveScope ?? null);
     if (other === 'reading') saveWaits();
     if (!mergeDue) {
       mergeDue = true;
@@ -193,6 +194,9 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
      never read, so writing now could overwrite them. A write that fails later
      (storage full) is tried again on every save, and saving resumes as soon
      as one succeeds, rather than stopping for the rest of the visit. */
+  // The documents this save's changes named as all they touched, read by the edit tracker's look too (markEdit).
+  // After a refused write every document is written (below), and the look reads them all.
+  const named = device.boot && device.ok ? saveScope : null;
   if (device.boot) {
     /* After a write the phone refused, the next one writes every document that changed: a save that names its own
        would write those alone and say saved while the refused one's are still not on the phone. */
@@ -201,12 +205,13 @@ function saveWaiting(made?: Readonly<Record<string, string>>): void {
     try {
       writeLocal(only, only ? made : undefined);
       device.ok = true;
+      namedSince = !!only;
     } catch (e) {
       device.ok = false;
       log('storage', e);
     }
   }
-  markEdit();
+  markEdit(named);
   // With another tab open, this save's records are noted now, so the notes it reads when it merges this save say when
   // each was edited (mergeIn).
   if (tabsHeard) trackEdits();
@@ -2552,6 +2557,7 @@ function tabsJoin(
 function onVisibility(): void {
   if (document.visibilityState === 'hidden') {
     if (saveT) saveNow();
+    wholeOnHide();
     if (cloud.on) {
       clearTimer(cloud.t);
       cq(cloudFlush);
@@ -2566,7 +2572,31 @@ function onVisibility(): void {
 }
 function onPageHide(): void {
   if (saveT) saveNow();
+  wholeOnHide();
   if (editsPending()) trackEdits();
+}
+/** Whether the last save wrote only the documents its changes named (saveWaiting), not every one that changed. */
+let namedSince = false;
+/* A change names the documents it touches for its save to make only those into text, and the suites check that it
+   touched no other. As the page is hidden or left, the log is written whole once more after such a save, so a document
+   a change touched without naming it would be on the phone all the same: what it costs is one whole save, at a moment
+   the lifter is not waiting on. */
+/** Writes every document that changed, where the last save wrote only those its changes named (above). */
+function wholeOnHide(): void {
+  if (!namedSince || !device.boot || storedElsewhere() != null) return;
+  try {
+    writeLocal();
+    namedSince = false;
+    // A save refused before is said as over once this write is in, as a later save says it.
+    const was = device.ok;
+    device.ok = true;
+    if (!was) fx.setSaveState();
+  } catch (e) {
+    // Refused, as any save the phone refuses: Not saving until a write succeeds, and that one writes every document.
+    device.ok = false;
+    log('storage', e);
+    fx.setSaveState();
+  }
 }
 
 /** What the sync part ran as the page loaded, in its order: the sync notes

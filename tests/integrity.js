@@ -33,6 +33,7 @@ const CASES = [
   ['errlog_start', [/ALL PASS/], 'an error while the start waits for the database keeps the error log as it was (REV49-9)'],
   ['refused_then_named', [/ALL PASS/], 'a workout finished while the phone refused the save, then a setting saved: the workout is on the phone (REV49-1)'],
   ['refused_then_named', [/ALL PASS/], 'the same with the next workout started and a set ticked (REV49-1)', null, ['-', 'workout']],
+  ['refused_then_named', [/ALL PASS/], 'the same with the phone full again as the page is hidden: Not saving, and the workout written once there is room (REV49-1)', null, ['-', 'hidefull']],
   ['refused_then_named_account', [/ALL PASS/], 'the same signed in: the account keeps the workout (REV49-1)'],
   ['check_says', [/ALL PASS/], 'a change that touches a document it did not name fails a suite that reads no page errors (REV49-10)'],
   // The recheck of the fixes (RC50), its scripts (tests/repro/fault.js, tests/sim.js), each failing on the build it was found on.
@@ -48,6 +49,10 @@ const CASES = [
   ['away_workout', [/ALL PASS/], 'sets ticked with no signal, then a visit whose log did not open: the sets are in the workout at the next start (RC50-1)', null, ['-', 'documents', 'week1', 'none']],
   ['away_finished', [/ALL PASS/], 'a workout finished with no signal, then a visit whose log did not open: the session is kept, the rows deciding (RC50-1)', null, ['-', 'rows', 'later']],
   ['away_phantom_device', [/ALL PASS/], 'a visit whose log did not open adds no device to the account (RC50-4)', null, ['-', 'away']],
+  ['menu_after_hide', [/ALL PASS/], 'a refused save written whole as the page is hidden: the menu no longer says Not saving (RC50-5)'],
+  ['lookscope', [/ALL PASS/], "a correction made as another tab's save is joined, after a change that named its documents: it keeps its own edit time and beats an earlier edit on another phone (RC50-6)", null, ['-', 'named', 'documents', 'unheard']],
+  ['lookscope', [/ALL PASS/], 'the same, the rows deciding (RC50-6)', null, ['-', 'named', 'rows', 'unheard']],
+  ['rows_typed', [/ALL PASS/], 'the rows deciding, a number typed as the rows are read keeps its own edit time and beats an earlier edit on another phone (RC51-4)', null, ['-', 'typed', 'rows']],
   // The last recheck (RC51), its scripts, each failing on 9f6e948 (the stack it checked).
   ['away_park', [/ALL PASS/], 'updated mid-workout, a visit whose log did not open: nothing can be set aside there, and the workout finished later keeps its sets (RC51-1)', null, ['-', 'finish2']],
   ['slow_text', [/ALL PASS/], "a slow open that then works: the waiting line goes once the page is drawn (RC51-2)", null, ['-', '6000']],

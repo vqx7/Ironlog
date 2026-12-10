@@ -66,14 +66,27 @@ function noteRecords(id: string, was: string | undefined, now: unknown, at: numb
 /* Called on every save, so it only notes the time; the hashing runs once the
    taps pause, and again before any sync, so logging a set stays instant. */
 let trackT: number | null = null;
-/** Whether edits are waiting to be noted: the look is due, or a change was saved since the last one. */
-export const editsPending = (): boolean => !!trackT || !!cloud.pendAt;
+/** Whether edits are waiting to be noted: the look is due, a change was saved since the last one, or one made is still to be saved (lookAt): a read that takes the log as seen after it notes them first. */
+export const editsPending = (): boolean => !!trackT || !!cloud.pendAt || lookScope !== undefined;
 /** Each document's text as saved when this device last looked (trackEdits, resyncLocalH): what its records are read against. */
 let seenText: Record<string, string> = {};
 /** Whether the log has been taken as seen on this page yet (resyncLocalH): a document the look finds no hash for is then new since. */
 let seenOnce = false;
-/** Notes that the log changed now, and looks for the lifter's edits once the taps pause. */
-export function markEdit(): void {
+/* A change names the documents it touched where it names them (act's core and workout), and the look reads only those:
+   a document none of them touched reads as it did at the last look, as the suites check of every change so named. Each
+   change adds its documents as it is made, not as it is saved: a look before its save (another tab's save joined first,
+   a sync while the taps go on) still reads it. undefined: no change since the last look; null: one touched any
+   document. */
+let lookScope: Set<string> | null | undefined;
+/** Adds documents `only` (any, when null) to those the next look reads (above): for each change as it is made (sync.ts touching), and each save. */
+export function lookAt(only: ReadonlySet<string> | null): void {
+  if (lookScope === undefined) lookScope = only ? new Set(only) : null;
+  else if (lookScope && only) for (const id of only) lookScope.add(id);
+  else lookScope = null;
+}
+/** Notes that the log changed now (in documents `only`, where the save names them), and looks for the lifter's edits once the taps pause. */
+export function markEdit(only?: ReadonlySet<string> | null): void {
+  lookAt(only ?? null);
   if (!cloud.pendAt) cloud.pendAt = Date.now();
   clearTimer(trackT);
   trackT = setTimeout(trackEdits, TRACK_MS);
@@ -82,6 +95,8 @@ export function markEdit(): void {
 export function trackEdits(): void {
   clearTimer(trackT);
   trackT = null;
+  const scope = lookScope;
+  lookScope = undefined;
   try {
     const ch = chunksOf(state);
     const now = cloud.pendAt || Date.now();
@@ -90,7 +105,7 @@ export function trackEdits(): void {
     let at: number | null = null;
     const stamp = (): number => (at ??= laterThanSeen(now));
     let moved = false;
-    for (const id of new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
+    for (const id of scope || new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
       // Same-device change detection: key order is stable here, so the fast hash is enough.
       const doc = ch[id] || emptyChunk(id);
       const text = storedJson(doc);

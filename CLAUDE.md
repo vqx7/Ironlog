@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r135, version 2.86, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r136, version 2.87, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -204,11 +204,16 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   written over (`ofLaterLog`; RC59-2, RC60-2, RC60-4); and a rows pass decides what it reads with the notes the other
   tab's pass wrote meanwhile joined in, a row read before the copy its note holds left to a later read (`notesJoined`;
   RC60-5).
-  A change to the workout alone names its document, and its save makes that one alone into text (`act`, `docsIn`); the
-  suites check every such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). An Undo
-  step keeps the documents its change changed, before and after it: those before made from the log as the change begins
-  (the workout's alone for a change to the workout alone), compared as it ends with those it leaves (`stepDocs`), which
-  its save then writes; Undo reads steps of either form, an older build's whole copies of the log too (2.86).
+  A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
+  core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
+  record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
+  last look, each added as the change is made (`lookAt`, before its save), its failure copy covers only them, and the
+  suites check every
+  such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). As the page is hidden after
+  such a save the log is written whole once more (`wholeOnHide`). An Undo step keeps the documents its change changed,
+  before and after it: those before made from the log as the change begins (only those it names, where it names them),
+  compared as it ends with those it leaves (`stepDocs`), which its save then writes; Undo reads steps of either form, an
+  older build's whole copies of the log too (2.86).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.

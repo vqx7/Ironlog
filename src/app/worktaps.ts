@@ -921,9 +921,12 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     toast(`Made ${todo.length} exercise${todo.length === 1 ? '' : 's'} lighter`, true);
   },
   calSnooze() {
-    act(() => {
-      state.settings.calSnooze = today();
-    });
+    act(
+      () => {
+        state.settings.calSnooze = today();
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`The RIR check will come back in ${CAL_OFFER.weeks} weeks`);
   },
