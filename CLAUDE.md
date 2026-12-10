@@ -193,7 +193,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   RC55-4). A send or a pull whose read the other tab's notes overtook reads again, a pull overtaken every time taking
   nothing in (RC55-1, RC55-2); a tab's notes wait while the other tab's, for this log and account, are not yet taken in
   with its log, and go over notes of an earlier log or another account at once (`saveMeta`; RC55-3, RC56-1); and the
-  rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309).
+  rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309). Notes of a later log (the
+  other tab signed out, or in) are taken whole with the log they describe, by a sync before it reads or sends and by a
+  sign-in, and a sync whose account they no longer name stops (`notesMoved`, `readStored`; RC57-1); a rows pass whose
+  notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
+  (`crossedStored`; NEW-313).
   A change to the workout alone names its document, and its save makes that one alone into text (`act`, `docsIn`); the
   suites check every such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). An Undo
   step keeps the documents its change changed, before and after it: those before made from the log as the change begins
@@ -205,7 +209,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   A first sign-in keeps everything the phone made (sessions, weigh-ins, cardio, a workout in progress, routines, custom
   exercises, injuries, breaks, eased areas and the plans weeks ended with; every list core holds, `CORE_ARR`, joined
   record by record, `firstJoin`, and a setting absent unless set and set only on the phone, `joinSettings`) beside the
-  account's, with no Undo; what the lifter makes is a record of the log's
+  account's, with no Undo, but the phone's starter routine left as it came with no session on it (`dropStarter`; RC57-3);
+  Sign Out takes the log off the phone only as it reached the account, a change made while its request is on its way
+  keeping the log there (RC57-2); what the lifter makes is a record of the log's
   own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
   demo data never goes into an account (r55). A lift both logs hold, there or when a log kept aside is joined, is joined
   field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two

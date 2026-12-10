@@ -254,6 +254,31 @@ async function from_r55b() {
       await A.ctx.close();
     }
 
+    // ---- Sign Out (the log removed from the phone) on a weak signal, a session logged while its own request is on its way:
+    // that session has not reached the account, so the log stays on the phone with it, said, and goes into the account at
+    // the next sign-in (RC57-2). Before 2.85 the empty log went with the sign-out and that session was in no place at all.
+    {
+      const A = await account('fourteen@example.com', [mk('q1', '2026-10-01', 'One')]);
+      await A.ev(() => window.__ironlog.flush()); await wait(1200);
+      let release; const held = new Promise(r => { release = r; });
+      await A.page.route('**/auth/v1/logout**', async r => { await held; await r.continue().catch(() => {}); });
+      await A.ev(() => window.__ironlog.ACT.acctSignOut()); await wait(300);
+      await A.page.click('#modal [data-act="mOk"]'); await wait(1500);
+      const asked = await A.ev(() => !!window.__ironlog.acctUser());
+      await A.ev(s => { const L = window.__ironlog; L.state.sessions.push(s); L.saveNow(); }, mk('q2', '2026-10-02', 'Two, logged as the sign-out went'));
+      release(); await wait(300);
+      const t = await A.toastWait(/Signed out/);
+      await wait(1500);
+      const a = await A.ev(() => ({ out: !window.__ironlog.acctUser(), s: window.__ironlog.state.sessions.map(x => x.id).sort().join() }));
+      await A.page.unroute('**/auth/v1/logout**');
+      ok(asked && a.out && a.s === 'q1,q2' && t && /had not reached your account, so your log stays here/.test(t.text), 'Sign Out removing the log, a session logged while its request is on its way: signed out with the log, that session included, kept on the phone, and said', { asked, a, t });
+      await A.signIn('fourteen@example.com');
+      await A.ev(() => window.__ironlog.flush()); await wait(1500);
+      const acc = sessIn('fourteen@example.com').sort().join(), b = await A.ev(() => window.__ironlog.state.sessions.map(x => x.id).sort().join());
+      ok(acc === 'q1,q2' && b === 'q1,q2', 'signed in again, that session is in the account and on the phone, once', { acc, b });
+      await A.ctx.close();
+    }
+
     // ---- The second review of r55: a log replaced while signed out keeping a copy (a backup restored, demo data loaded) is no
     // longer that copy, so the sync notes kept with it are forgotten and the next sign-in is a first link, which removes nothing.
     // The reviewed r55 merged the restored backup against the notes, so the sessions the backup did not hold were deleted from the
