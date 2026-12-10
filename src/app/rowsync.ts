@@ -796,6 +796,9 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
     if (!otherTab(ep)) return;
     const again = await sendOut(R, N, W, sd);
+    // The notes moved to another log while the send was on its way (above otherTab): these notes are no longer the
+    // phone's, and written over that log's they made its next pass cross again as a first read.
+    if (!otherTab(ep)) return;
     writeAll(N, W);
     if (!again) break;
   }

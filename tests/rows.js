@@ -2286,6 +2286,24 @@ function whereIn(St, id) {
       ok(bad.length === 1, 'the walk fails with the crossing made again', bad);
       fs.rmSync(dir, { recursive: true, force: true });
     }
+    /* A pass whose push is answered after the other tab signed out and in writes no notes of the log before over that
+       log's (tests/repro/rows_pass_moved.js; RC59-2). */
+    const reproCase = (dir, script, args) => {
+      try {
+        execFileSync('node', [path.join(ROOT, 'tests', 'repro', script), dir, ...args], { stdio: 'pipe', timeout: 300000 });
+        return [];
+      } catch (e) {
+        return [String(e.stdout || e.message).split('\n').find(l => /FAIL|crashed/.test(l)) || 'failed'];
+      }
+    };
+    {
+      const out = reproCase(ROOT, 'rows_pass_moved.js', []);
+      ok(out.length === 0, 'a pass answered after the other tab signed out and in writes no notes over the later log\'s', out);
+      const dir = brokenCopy('the notes of the log before written after a send', `    if (!otherTab(ep)) return;\n    writeAll(N, W);\n    if (!again) break;\n`, `    writeAll(N, W);\n    if (!again) break;\n`);
+      const bad = reproCase(dir, 'rows_pass_moved.js', []);
+      ok(bad.length === 1, 'the case fails with the notes written after the send', bad);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     /* A tab frozen in the middle of a pass, the other tab signing out and in meanwhile: the pass, resumed, takes that tab's
        emptied log in and stops, since its notes are of the log before (sign walk seed 76; NEW-314). */
     {

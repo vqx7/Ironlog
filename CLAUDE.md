@@ -198,7 +198,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
   (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
   read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
-  RC58-1, RC58-2).
+  RC58-1, RC58-2): a pull takes nothing it read in, Switch Back's writes note nothing, and a rows pass whose send they
+  overtook writes no notes (RC59-1 to RC59-3).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
