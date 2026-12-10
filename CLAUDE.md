@@ -197,7 +197,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   other tab signed out, or in) are taken whole with the log they describe, by a sync before it reads or sends and by a
   sign-in, and a sync whose account they no longer name stops (`notesMoved`, `readStored`; RC57-1); a rows pass whose
   notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
-  (`crossedStored`; NEW-313).
+  (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
+  read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
+  RC58-1, RC58-2).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
   record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
@@ -214,7 +216,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   A first sign-in keeps everything the phone made (sessions, weigh-ins, cardio, a workout in progress, routines, custom
   exercises, injuries, breaks, eased areas and the plans weeks ended with; every list core holds, `CORE_ARR`, joined
   record by record, `firstJoin`, and a setting absent unless set and set only on the phone, `joinSettings`) beside the
-  account's, with no Undo, but the phone's starter routine left as it came with no session on it (`dropStarter`; RC57-3);
+  account's, with no Undo, but the phone's starter routine left as it came with no session or workout on it (`dropStarter`; RC57-3, RC58-3);
   Sign Out takes the log off the phone only as it reached the account, a change made while its request is on its way
   keeping the log there (RC57-2); what the lifter makes is a record of the log's
   own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
