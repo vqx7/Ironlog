@@ -1228,7 +1228,10 @@ export async function cloudFlush(): Promise<void> {
 async function writeBack(): Promise<boolean> {
   const db = cloud.db;
   if (!db || !cloud.uid) return false;
+  // The log whose notes this writes for (above movedFrom): moved meanwhile, nothing more is written or noted.
+  const ep0 = notesEpNow();
   const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
+  if (movedFrom(ep0)) return false;
   const read = new Map<string, Rec | null>();
   for (const d of snap.docs) if (d.exists && isChunkId(d.id)) read.set(d.id, rec(d.data()));
   const mine = chunksOf(state);
@@ -1247,6 +1250,7 @@ async function writeBack(): Promise<boolean> {
       back: true
     };
     if (!(await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, 'sync-write'))) return false;
+    if (movedFrom(ep0)) return false;
     cloud.meta[id] = { h: hashStr(json), at, b: baseOf(id, parseJson(json)) };
   }
   // The profile photo too, as the rows hold it, with its own change time: its document still holds the one of the switch.
@@ -1667,6 +1671,8 @@ async function pullAll(said: number, again = 0): Promise<void> {
   }
   if (rowsStop()) return;
   setCloud('connecting');
+  // The log whose notes this pull works on (above movedFrom).
+  const ep0 = notesEpNow();
   const began = Date.now();
   // The account's layout is asked for beside its documents: what it says stops this sync below, or its send (cloudFlush).
   const gate = rowsGate();
@@ -1711,9 +1717,10 @@ async function pullAll(said: number, again = 0): Promise<void> {
   }
   if (other != null) mergeIn(other, false);
   notesCatchUp();
-  // The notes moved to another log while this read was on its way (above notesMoved): nothing read is taken in against
-  // them, and the account is read again on the notes taken.
-  const moved = notesMoved();
+  /* The notes moved to another log while this read was on its way, heard from the other tab or found here (above
+     movedFrom): nothing read is taken in against them, and the account is read again on the notes taken. Taken in, a first sign-in's read overtaken by a Sign Out put the
+     account's log back on the phone signed out, and the next sign-in read it as this phone's own. */
+  const moved = movedFrom(ep0);
   if (moved === 'stop') {
     conflictNote({ conflicts: said });
     return;

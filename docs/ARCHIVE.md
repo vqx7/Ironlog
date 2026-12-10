@@ -630,6 +630,17 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   fix). Both: a sync whose notes moved to another log notes nothing it read or wrote in them and goes on from a pull
   (`movedFrom`). `dropStarter` read saved sessions only, so a first sign-in mid-workout on the starter left the workout's
   routine out (RC58-3): a workout counts too.
+- **The recheck of those fixes (RC59, 2026-12-10, Opus 5.5 at full effort):** RC58's fixes held over 2,000 sign walks
+  but two, 5039 and 5326, the tab behind hearing the other. A first sign-in's read answered after the other tab signed
+  out was taken in, the account's log put back on the phone signed out, and a session deleted then came back (RC59-1,
+  older, 2.81 too): the pull reads `movedFrom` against the notes it began on. A rows pass whose push was answered after
+  the other tab signed out and in wrote the notes of the log before over the new log's, so its next pass crossed again
+  as a first read and lost a note typed in that tab (RC59-2, older; the live 2.81, deaf to the other tab, kept it): the
+  pass stops after its send where its notes moved (`otherTab`). Switch Back's document writes answered after it noted
+  their documents in the new log's notes, which then read the documents it lacked as deleted: two sessions went to
+  Recently deleted everywhere (RC59-3, older, 2.81 too): `writeBack` reads `movedFrom` after its read and each write. Checks a reproduction did not need (a
+  guard after the daily check, two in Switch Back's loop, the signal lost) were tried and left out. A first sign-in
+  mid-workout on the starter, then Finish, leaves two routines of one name (RC59-4, as 2.81): tracked, not changed.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

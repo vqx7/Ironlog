@@ -141,6 +141,14 @@ const CASES = [
   ['signin_moved', [/ALL PASS/], 'a tab taking the notes the other tab moved to a new sign-in: a first join, no second routine, nothing said of two devices (RC58-2)', null, ['-', 'reading']],
   ['signin_moved', [/ALL PASS/], 'the same with demo data loaded while signed out: none of it goes into the account (RC58-2)', null, ['-', 'demo']],
   ['signin_workout', [/ALL PASS/], "a first sign-in mid-workout on the starter routine: the workout's routine stays in the log (RC58-3)"],
+  // The recheck of those fixes (RC59). Each fails on 7df4d1a.
+  ['signout_lateread', [/ALL PASS/], "a sign-in's first read answered after the other tab signed out: nothing of the account's log is taken in signed out (RC59-1)"],
+  ['signout_lateread', [/ALL PASS/], 'the same with a session edited and deleted while signed out: it stays deleted (RC59-1)', null, ['-', 'editdel']],
+  ['sign_walk', [/ALL PASS/], 'sign walks 5039 and 5326, the tab behind hearing: nothing deleted comes back (RC59-1)', null, ['-', 'docs', '5039', '1', 'steps=30', 'lat=30']],
+  ['sign_walk', [/ALL PASS/], 'the same, walk 5326 (RC59-1)', null, ['-', 'docs', '5326', '1', 'steps=30', 'lat=30']],
+  ['switchback_moved', [/ALL PASS/], 'Switch Back answered after the other tab signed out and in: nothing it wrote is noted in the later log (RC59-3)'],
+  ['switchback_moved', [/ALL PASS/], 'the same with the tab that switched back deaf to the other (RC59-3)', null, ['-', 'deaf']],
+  ['rows_pass_moved', [/ALL PASS/], "a rows pass whose push is answered after the other tab signed out and in, the tab deaf to it: no notes of the log before are written (RC59-2)", null, ['-', 'deaf']],
   // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
   ['flush_thrice', [/ALL PASS/], "a send whose read the other tab's save overtakes three times: every correction stays (RC55-1)"],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],
