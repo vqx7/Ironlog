@@ -290,15 +290,33 @@ export function log(area: string, err: unknown): void {
 
 /* ---------- Undo's steps ---------- */
 
-/** One step Undo can take back: the log before the action and right after it (captured at the next save), a direct reversal while the session is open, and when. */
-interface UndoStep {
-  pre: string;
-  post: string | null;
+/** What every Undo step holds: a direct reversal while the session is open, when it was kept, and the words that reported it. */
+interface StepCommon {
   inv: (() => boolean) | null;
   t: number;
   /** The words of the message that reported the change, so Undo can say what it takes back; absent on a step kept by a build before 2.30 or by a change that reported nothing. */
   said?: string;
 }
+/** A step that keeps the whole log before the action and right after it (captured at the next save): every step an
+    older build kept, read back as it was. */
+interface WholeStep extends StepCommon {
+  pre: string;
+  post: string | null;
+}
+/** The documents a change changed, as stored on the phone (logstore.ts), by id: each before the change and right after
+    it, null where there was none. */
+export interface StepDocs {
+  pre: Record<string, string | null>;
+  post: Record<string, string | null>;
+}
+/** A step that keeps only the documents its change changed (above), found as the change ends (stepDocs) against the
+    documents the log was made into as it began (`base`, dropped then); `docs` is null until that. */
+interface DocsStep extends StepCommon {
+  docs: StepDocs | null;
+  base: ReadonlyMap<string, string> | null;
+}
+/** One step Undo can take back (above): one that keeps whole logs holds `pre`. */
+export type UndoStep = WholeStep | DocsStep;
 /** Undo's steps are kept this many days; the Settings line says so. */
 export const UNDO_DAYS = 7;
 
@@ -307,8 +325,8 @@ export const UNDO_DAYS = 7;
 /** The steps Undo can take back, oldest first; UNDO_MAX at most. */
 export const undoStack: UndoStep[] = [],
   UNDO_MAX = 20;
-/* Undo history survives a reload and a closed app. It holds whole
-   copies of the log, so it lives in IndexedDB, whose quota is separate from
+/* Undo history survives a reload and a closed app. A step holds the documents its change changed, or two whole copies
+   of the log (WholeStep), so it lives in IndexedDB, whose quota is separate from
    and much larger than localStorage's: it can never crowd out the main save.
    Entries older than UNDO_DAYS are dropped. The reversal functions some
    in-session entries carry cannot be stored; after a reload those entries
@@ -356,7 +374,7 @@ function stepId(e: UndoStep): string {
   return id;
 }
 /** What a step as stored says beyond its log before: whether its log after is kept, and its words. The log before changes only where a merge gives the step another copy to go back to (undoKeeps), which marks the step as not stored as it now is. */
-const stepSig = (e: UndoStep): string => `${e.post == null ? '' : 'p'}|${e.said ?? ''}`;
+const stepSig = (e: UndoStep): string => `${('pre' in e ? e.post != null : e.docs != null) ? 'p' : ''}|${e.said ?? ''}`;
 /** The steps in the store, by id, with what each says (stepSig), or '' while that is not known (read back, or being written); a step not listed here is not stored. */
 const stepsStored = new Map<string, string>();
 /** Whether the list as 2.57 kept it is still in the store, to be deleted once the steps are stored on their own. */
@@ -376,8 +394,15 @@ async function undoWrite(): Promise<void> {
       const id = stepId(e),
         sig = stepSig(e);
       live.add(id);
-      if (stepsStored.get(id) === sig) continue;
-      st.put({ pre: e.pre, post: e.post, t: e.t || Date.now(), ...(e.said ? { said: e.said } : {}) }, STEP_KEY + id);
+      // A step whose change is still being made is stored once it knows what the change changed (stepDocs).
+      if (stepsStored.get(id) === sig || (!('pre' in e) && !e.docs)) continue;
+      const said = e.said ? { said: e.said } : {};
+      st.put(
+        'pre' in e
+          ? { pre: e.pre, post: e.post, t: e.t || Date.now(), ...said }
+          : { d: e.docs, t: e.t || Date.now(), ...said },
+        STEP_KEY + id
+      );
       put.set(id, sig);
       /* A step being written is in the store from the moment it is put, what it says unknown until the write ends: a
          step taken back before then (Undo tapped at once) is deleted by the next write, which runs after this one. It
@@ -418,6 +443,24 @@ export function undoPersist(): void {
   queueMicrotask(() => {
     if (undoWaiting) void undoWrite();
   });
+}
+/** A step's documents as stored (StepDocs), each a text or null; null when they cannot be read so, and the step is left. */
+function docsRead(v: unknown): StepDocs | null {
+  const D = rec(v);
+  const side = (x: unknown): Record<string, string | null> | null => {
+    const r = rec(x);
+    if (!r) return null;
+    const out: Record<string, string | null> = {};
+    for (const k in r) {
+      const t = r[k];
+      if (t !== null && typeof t !== 'string') return null;
+      out[k] = t;
+    }
+    return out;
+  };
+  const pre = D && side(D.pre),
+    post = D && side(D.post);
+  return pre && post ? { pre, post } : null;
 }
 /** Reads the steps saved by an earlier visit, those under a week old, once at start. */
 export async function undoRestore(): Promise<void> {
@@ -466,20 +509,26 @@ export async function undoRestore(): Promise<void> {
   const seen = new Set<string>();
   const take = (v: unknown, id: string | null): void => {
     const E = rec(v);
-    const key = E && typeof E.pre === 'string' ? `${Number(E.t) || 0}|${E.pre}` : '';
+    if (!E) return;
+    // A step of either form (UndoStep): its documents (`d`), or the whole log before it as every older build kept.
+    const d = docsRead(E.d);
+    const key =
+      typeof E.pre === 'string'
+        ? `${Number(E.t) || 0}|${E.pre}`
+        : d
+          ? `${Number(E.t) || 0}|d|${JSON.stringify(d.pre)}`
+          : '';
     if (!key || seen.has(key)) return;
     seen.add(key);
-    if (E && typeof E.pre === 'string' && now - (Number(E.t) || 0) < UNDO_TTL)
-      found.push({
-        e: {
-          pre: E.pre,
-          post: typeof E.post === 'string' ? E.post : null,
-          inv: null,
-          t: Number(E.t),
-          ...(typeof E.said === 'string' ? { said: E.said } : {})
-        },
-        id
-      });
+    if (now - (Number(E.t) || 0) >= UNDO_TTL) return;
+    const common = { inv: null, t: Number(E.t), ...(typeof E.said === 'string' ? { said: E.said } : {}) };
+    found.push({
+      e:
+        typeof E.pre === 'string'
+          ? { ...common, pre: E.pre, post: typeof E.post === 'string' ? E.post : null }
+          : { ...common, docs: d, base: null },
+      id
+    });
   };
   for (const [id, v] of read.steps) take(v, id);
   for (const v of arr(read.legacy) || []) take(v, null);
@@ -522,21 +571,44 @@ export function undoForget(): void {
    returns true, or returns false when things have moved on too far, in which
    case Undo falls back to the merge. Used for the in-session actions, where
    a set logged a second later touches the same record. */
-/** Keeps the log as it is before a destructive action, so Undo can put it back. */
-export function snapshot(inv?: (() => boolean) | null): void {
+/** Keeps the log as it is before a destructive action, so Undo can put it back: given its documents as the action
+    begins (`base`), the step keeps only those the action changes, found as it ends (stepDocs); else the whole log. */
+export function snapshot(inv?: (() => boolean) | null, base?: ReadonlyMap<string, string> | null): void {
+  const common = { inv: typeof inv === 'function' ? inv : null, t: Date.now() };
   try {
-    undoStack.push({
-      pre: JSON.stringify(state),
-      post: null,
-      inv: typeof inv === 'function' ? inv : null,
-      t: Date.now()
-    });
+    undoStack.push(base ? { ...common, docs: null, base } : { ...common, pre: JSON.stringify(state), post: null });
   } catch (e) {
     // A log JSON cannot write is not kept as a step: the action goes ahead without Undo, and the reason is kept.
     log('undo-step', e);
     return;
   }
   while (undoStack.length > UNDO_MAX) undoStack.shift();
+  undoPersist();
+}
+/** Finds what the change step `e` was kept for changed: each document whose text the change's end (`next`, the documents
+    as the change left them: all of them when `all`, else the ones it touched) gives otherwise than the step's base, before
+    and after; the base is then let go. A step that keeps whole logs is left. */
+export function stepDocs(e: UndoStep, next: Readonly<Record<string, string>>, all: boolean): void {
+  if ('pre' in e || !e.base) return;
+  const base = e.base;
+  const pre: Record<string, string | null> = {},
+    post: Record<string, string | null> = {};
+  for (const id in next) {
+    const was = base.get(id) ?? null,
+      now = next[id] ?? null;
+    if (was !== now) {
+      pre[id] = was;
+      post[id] = now;
+    }
+  }
+  if (all)
+    for (const [id, t] of base)
+      if (!(id in next)) {
+        pre[id] = t;
+        post[id] = null;
+      }
+  e.docs = { pre, post };
+  e.base = null;
   undoPersist();
 }
 /* Undo goes back to the log as it stood before the change. A change made to a record that another tab or phone had
@@ -565,6 +637,7 @@ function heldIn(log: Rec, key: string): { v: unknown; put: (v: unknown) => void 
 }
 /** Looks in one step for every copy still to place: a step that changed a record from the copy both sides had agreed on goes back to the copy the merge replaced. The step's log is read once, whatever the number of copies. True when the step changed. */
 function keepLook(e: UndoStep): boolean {
+  if (!('pre' in e)) return keepLookDocs(e);
   let changed = false;
   try {
     const pre = rec(parseJson(e.pre));
@@ -587,6 +660,48 @@ function keepLook(e: UndoStep): boolean {
     log('undo', err);
   }
   return changed;
+}
+/** The document of `side` (a step's documents, read once each into `read`) that holds the record or value keyed `key`:
+    core alone for a setting or a field of the log's own, as the log keeps them there. */
+function heldInDocs(
+  side: Readonly<Record<string, string | null>>,
+  read: Map<string, Rec | null>,
+  key: string
+): { id: string; at: { v: unknown; put: (v: unknown) => void } } | null {
+  const list = key.slice(0, Math.max(0, key.indexOf('/')));
+  for (const id in side) {
+    if ((list === '' || list === 'settings') && id !== 'core') continue;
+    if (!read.has(id)) read.set(id, rec(parseJson(side[id] ?? 'null')));
+    const doc = read.get(id);
+    const at = doc ? heldIn(doc, key) : null;
+    if (at) return { id, at };
+  }
+  return null;
+}
+/** keepLook for a step that keeps the documents its change changed: a record it did not change is in none of them. */
+function keepLookDocs(e: DocsStep): boolean {
+  const d = e.docs;
+  if (!d) return false;
+  const pre = new Map<string, Rec | null>(),
+    post = new Map<string, Rec | null>(),
+    changed = new Set<string>();
+  try {
+    keepLost = keepLost.filter(x => {
+      const agreed = (v: unknown): boolean => (x.is ? x.is(v) : Hx(v) === x.base);
+      const was = heldInDocs(d.pre, pre, x.key);
+      if (!was || !agreed(was.at.v)) return true;
+      const after = heldInDocs(d.post, post, x.key);
+      if (after && agreed(after.at.v)) return true;
+      was.at.put(x.copy);
+      changed.add(was.id);
+      return false;
+    });
+    for (const id of changed) d.pre[id] = JSON.stringify(pre.get(id));
+  } catch (err) {
+    // A step that cannot be read is left as it is: Undo then goes back to the copy this device held.
+    log('undo', err);
+  }
+  return changed.size > 0;
 }
 /** Looks in the newest step not yet looked in. A step that changed is stored again: its log before is not what the store holds. */
 function keepOne(): void {
@@ -631,7 +746,8 @@ export function undoKeepsNow(): void {
 /** Records the log right after the last snapshotted action, at its first save. */
 export function capturePost(): void {
   const e = undoStack[undoStack.length - 1];
-  if (e && e.post == null) {
+  // A step that keeps documents found them as its change ended (stepDocs).
+  if (e && 'pre' in e && e.post == null) {
     try {
       e.post = JSON.stringify(state);
       undoPersist();

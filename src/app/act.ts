@@ -9,11 +9,26 @@
    tests/hygiene.js refuses a write to the log in a screen outside `act`, and
    tests/r57.js reads every step on the page after each action's tap. */
 
-import { CLOSED_KEY, log, prefDel, prefGet, prefSet, snapshot, undoKeepsNow, undoPersist, undoStack } from './storage';
+import {
+  CLOSED_KEY,
+  log,
+  prefDel,
+  prefGet,
+  prefSet,
+  snapshot,
+  stepDocs,
+  undoKeepsNow,
+  undoPersist,
+  undoStack
+} from './storage';
+import type { StepDocs, UndoStep } from './storage';
 import { assemble, baseOf, mergeChunk, saveNow, saveSoon } from './sync';
+import { checkFrom, checkTouched, docsNow, kept } from './logstore';
 import { editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
-import { chunksOf, emptyChunk } from './chunks';
+import { chunkOf, chunksOf, emptyChunk, isChunkId } from './chunks';
+import { normChunk } from './syncnotes';
+import { arr } from './records';
 import type { Rec } from './records';
 import { invalidate, weekStart } from './live';
 import { asideOf, keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
@@ -69,6 +84,8 @@ let outerUndo = false;
 let lastStep: (typeof undoStack)[number] | undefined;
 // The workout in progress as the outer change being made found it (begunBefore): its clock is started against it.
 let outerBegun: { id: string; begun: boolean; live: boolean } | null = null;
+/** The one document a change to the workout alone touches (chunks.ts: the workout in progress's). */
+const WORKOUT_DOC: ReadonlySet<string> = new Set(['draft']);
 
 /** Changes the log with every step a change needs, in order; false when its check refused it. Inside another change it is part of that one. */
 export function act(change: () => void, opts: ActOpts = {}): boolean {
@@ -97,7 +114,15 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   const planWas = opts.inProgress ? null : planOf(state);
   let named = false;
   const top0 = undoStack[undoStack.length - 1];
-  if (opts.undo) snapshot(typeof opts.undo === 'function' ? opts.undo : null);
+  /* The step keeps only the documents the change changes: those before it, made from the log now (the workout's alone for
+     a change to the workout alone), are compared with those it leaves as it ends (stepDocs). */
+  if (opts.undo)
+    snapshot(
+      typeof opts.undo === 'function' ? opts.undo : null,
+      new Map(Object.entries(docsNow(state, opts.inProgress ? WORKOUT_DOC : null)))
+    );
+  // In the suites, the documents before a change to the workout alone, to check it changed no other (logstore.ts).
+  const checkBase = opts.inProgress ? checkFrom(state) : null;
   // The step this change keeps: a new entry on top, none when the snapshot could not be taken.
   const top = undoStack[undoStack.length - 1];
   const step = opts.undo && top !== top0 ? top : undefined;
@@ -121,6 +146,8 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   if (opts.app) editsNoted();
   // Whether kept names were written and the log taken as seen with them (below): put back as seen if the change fails.
   let seen = false;
+  // The log as it was before a change to the whole log made inside this one to the workout alone (logBefore).
+  let wideFrom: State | null = null;
   try {
     change();
     /* A session the change would move to another machine stays where it was (normalize.ts keepMachines); for a change
@@ -135,6 +162,7 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
       seen = true;
     }
     if (planWas) keepWeekPlan(planWas);
+    wideFrom = logBefore;
     // The workout's clock starts with the change that begins it, whichever tap began it (session.ts).
     clockAfter(outerBegun);
     followsAfter(outerBegun);
@@ -161,8 +189,24 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
     logBefore = null;
   }
   if (!opts.inProgress || inside || named) invalidate();
-  if (opts.soon && !opts.app) saveSoon();
-  else saveNow();
+  // A change to the workout alone touched its document alone: its save writes that one (sync.ts saveNow).
+  const only = opts.inProgress && !inside && !named ? WORKOUT_DOC : undefined;
+  /* The step finds what the change changed from the documents the change left, which its save then writes, so the log
+     is made into documents once. */
+  let next: Record<string, string> | undefined;
+  if (step && !('pre' in step) && step.base) {
+    /* A change to the workout that changed the whole log inside it (or named sessions to stay on their machine): every
+       document before it is the log's as it stood before that inner change, which the workout's change had not touched,
+       with the workout's as the step began. Such a change is made inside one only after logBefore is kept; were it not,
+       the documents as last saved stand in, so no document reads as new to the change and is taken away by its Undo. */
+    if (!only && opts.inProgress)
+      step.base = new Map([...(wideFrom ? Object.entries(docsNow(wideFrom)) : kept.docs), ...step.base]);
+    next = docsNow(state, only);
+    stepDocs(step, next, !only);
+  }
+  if (only) checkTouched(checkBase, state, only);
+  if (opts.soon && !opts.app) saveSoon(only);
+  else saveNow(only, next);
   // Saved, the app's own change is taken as seen: no edit time moves (seenAsIs).
   if (opts.app) seenAsIs();
   return true;
@@ -292,16 +336,23 @@ export function undoNext(): string | null {
    (its list, Recently deleted, or nowhere) changed since the step keeps its place and copy now. */
 /** The kinds Recently deleted keeps, each also kept in a list of the log. */
 const MOVING: readonly Trashed['kind'][] = ['session', 'cardio', 'routine'];
+/** Where a log keeps the records of the kinds Recently deleted keeps, by id: their lists, and Recently deleted. */
+interface Placed {
+  sessions: readonly { id: string }[];
+  cardio: readonly { id: string }[];
+  routines: readonly { id: string }[];
+  trash: readonly { id: string; kind: string }[];
+}
 /** The list of log `S` that keeps records of `kind`. */
-const liveOf = (S: State, kind: Trashed['kind']): readonly { id: string }[] =>
+const liveOf = (S: Placed, kind: Trashed['kind']): readonly { id: string }[] =>
   kind === 'session' ? S.sessions : kind === 'cardio' ? S.cardio : S.routines;
 /** Where record `id` of `kind` is in log `S`. */
-function placeIn(S: State, kind: Trashed['kind'], id: string): 'log' | 'trash' | 'good' {
+function placeIn(S: Placed, kind: Trashed['kind'], id: string): 'log' | 'trash' | 'good' {
   if (liveOf(S, kind).some(x => x.id === id)) return 'log';
   return S.trash.some(t => t.kind === kind && t.id === id) ? 'trash' : 'good';
 }
 /** The undone log `out`, each record that moved since the step (`post`, right after it) put where it is now (above). */
-function movedSince(pre: State, post: State, out: State): State {
+function movedSince(pre: Placed, post: Placed, out: State): State {
   let next = out;
   for (const kind of MOVING) {
     const ids = new Set<string>();
@@ -344,14 +395,100 @@ function movedSince(pre: State, post: State, out: State): State {
    is open: two are never open at once, and the merge would keep the open one and read the step as taken. It waits, kept,
    until that workout is finished or discarded. A step whose state after it was never saved is read as before. */
 /** Whether the newest step would bring back a workout while another is open (above). */
-function waitsForWorkout(e: { pre: string; post: string | null }): boolean {
+function waitsForWorkout(e: UndoStep): boolean {
   const d = state.draft;
-  if (!d || e.post == null) return false;
-  const was = rec(rec(parseJson(e.pre))?.['draft']);
-  const after = rec(rec(parseJson(e.post))?.['draft']);
+  const sides =
+    'pre' in e
+      ? e.post == null
+        ? null
+        : [e.pre, e.post]
+      : e.docs?.pre['draft']
+        ? [e.docs.pre['draft'], e.docs.post['draft'] ?? null]
+        : null;
+  if (!d || !sides) return false;
+  const was = rec(rec(parseJson(sides[0] ?? 'null'))?.['draft']);
+  const after = rec(rec(parseJson(sides[1] ?? 'null'))?.['draft']);
   return !!was && typeof was['id'] === 'string' && was['id'] !== d.id && !after;
 }
+/* A step that keeps the documents its change changed (storage.ts DocsStep) is read as the log before and after it with
+   every other document as it is now: the change left them as they were, and the merge below then keeps them as they are,
+   as it does every record the step did not change. A record one of the step's documents holds is read there alone, so
+   one moved since into a document the step did not change is not read twice. A record Recently deleted held before or
+   after the step was in no list then (a record is in one place), and the step did not change the document of its date,
+   so it was in no list on either side: read there from the log now, one restored since (on another phone, in another
+   tab) would read as in its list right after the step, and the step's own reversal would put it back in Recently
+   deleted over that restore. */
+/** A step's documents as Undo's merge reads them (`P` before, `Q` after; the workout's normalized, as the log's are),
+    the documents' ids, and where each side keeps the records Recently deleted can hold (movedSince). */
+function stepSides(d: StepDocs): {
+  ids: string[];
+  P: Record<string, Rec | null>;
+  Q: Record<string, Rec | null>;
+  pre: Placed;
+  post: Placed;
+} {
+  const ids = Object.keys(d.pre).filter(isChunkId);
+  const read = (id: string, t: string | null | undefined): Rec | null => {
+    const v = t == null ? null : rec(parseJson(t));
+    return id === 'draft' && v ? normChunk(id, v) : v;
+  };
+  const P: Record<string, Rec | null> = {},
+    Q: Record<string, Rec | null> = {};
+  for (const id of ids) {
+    P[id] = read(id, d.pre[id]);
+    Q[id] = read(id, d.post[id]);
+  }
+  const idsIn = (list: unknown): { id: string }[] =>
+    (arr(list) || []).flatMap(x => {
+      const id = rec(x)?.['id'];
+      return typeof id === 'string' ? [{ id }] : [];
+    });
+  const days = ids.filter(id => id.startsWith('s-'));
+  const held = new Set<string>();
+  for (const side of [P, Q])
+    for (const id of days) for (const k of ['sessions', 'cardio']) for (const x of idsIn(side[id]?.[k])) held.add(x.id);
+  const trashOf = (side: Record<string, Rec | null>): { id: string; kind: string }[] =>
+    (arr(side['core']?.['trash']) || []).flatMap(x => {
+      const t = rec(x);
+      return t && typeof t['id'] === 'string' && typeof t['kind'] === 'string'
+        ? [{ id: t['id'], kind: t['kind'] }]
+        : [];
+    });
+  // Each record Recently deleted held on either side, by kind and id: in no list then (above).
+  const binned = new Set([...trashOf(P), ...trashOf(Q)].map(t => t.kind + ' ' + t.id));
+  const placed = (side: Record<string, Rec | null>): Placed => {
+    const dated = (k: 'sessions' | 'cardio'): { id: string }[] => [
+      ...days.flatMap(id => idsIn(side[id]?.[k])),
+      ...state[k].filter(
+        x =>
+          !days.includes(chunkOf(x.date)) &&
+          !held.has(x.id) &&
+          !binned.has((k === 'sessions' ? 'session' : 'cardio') + ' ' + x.id)
+      )
+    ];
+    const core = ids.includes('core') ? side['core'] || {} : null;
+    return {
+      sessions: dated('sessions'),
+      cardio: dated('cardio'),
+      routines: core ? idsIn(core['routines']) : state.routines,
+      trash: core ? trashOf(side) : state.trash
+    };
+  };
+  return { ids, P, Q, pre: placed(P), post: placed(Q) };
+}
 
+/** What Undo's merge reads of step `e` (stepSides), with `C`, the log's documents now. */
+function sidesOf(e: UndoStep, C: Record<string, Rec | null>): ReturnType<typeof stepSides> {
+  if ('pre' in e) {
+    const pre = normalize(parseJson(e.pre));
+    const post = e.post ? normalize(parseJson(e.post)) : state;
+    const P = chunksOf(pre),
+      Q = chunksOf(post);
+    return { ids: [...new Set([...Object.keys(P), ...Object.keys(Q), ...Object.keys(C)])], P, Q, pre, post };
+  }
+  if (!e.docs) throw new Error('an Undo step whose change was not finished');
+  return stepSides(e.docs);
+}
 /** Takes back the newest Undo step: 'none' when there is none, 'open' when it waits for the workout open now (waitsForWorkout), 'failed' when it could not be read, 'unchanged' when nothing it changed is left to undo, else what it took back, in the words of the message that reported the change ('' for a step kept unnamed). */
 export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: string } {
   // A merge may still be giving older steps the copies they go back to (storage.ts undoKeeps): finished first.
@@ -380,14 +517,13 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
   }
   if (!done)
     try {
-      const pre = normalize(parseJson(e.pre));
-      const post = e.post ? normalize(parseJson(e.post)) : state;
-      const P = chunksOf(pre),
-        Q = chunksOf(post),
-        C = chunksOf(state);
+      const C = chunksOf(state);
+      /* Every document a step changed is merged; a step that keeps only those (DocsStep) leaves every other as it is now,
+         where a step that keeps whole logs reads each from the merge, which gives the same. */
+      const { ids, P, Q, pre, post } = sidesOf(e, C);
+      const parts: Record<string, Rec | null> = 'pre' in e ? {} : { ...C };
       const stat = { conflicts: 0 };
-      const parts: Record<string, Rec | null> = {};
-      for (const id of new Set([...Object.keys(P), ...Object.keys(Q), ...Object.keys(C)])) {
+      for (const id of ids) {
         const q = Q[id] || emptyChunk(id);
         /* The session in progress compared in one form, all three normalized,
            as a reload leaves it: the live one compared raw would read every
@@ -415,7 +551,8 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
   // If the step below never saw a save of its own, its result is the state
   // before the step just undone, not what this undo is about to save.
   const below = undoStack[undoStack.length - 1];
-  if (below && below.post == null) below.post = e.pre;
+  // A step that keeps documents found them as its own change ended (stepDocs), so it is never without them here.
+  if (below && 'pre' in below && below.post == null && 'pre' in e) below.post = e.pre;
   if (read() === before) {
     setState(normalize(parseJson(was)));
     return 'unchanged';

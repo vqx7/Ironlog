@@ -140,8 +140,28 @@ declare global {
 
 let saveT: number | null = null;
 let mergeDue = false;
-/** Writes the log to this device now, notes the edit for the sync and schedules the flush. */
-export function saveNow(): void {
+/* A change to the workout alone (act's inProgress) names the one document it touched, so its save writes that document
+   alone, at the cost of the workout whatever the length of the log; any other save writes every document that changed.
+   The saves waiting (typing, 400 ms) are written together, touching what each touched: undefined, none waiting; null,
+   any document. */
+let saveScope: Set<string> | null | undefined;
+/** Adds to the saves waiting the documents one change touched (`only`; any, when not given). */
+function touching(only: ReadonlySet<string> | undefined): void {
+  if (saveScope === undefined) saveScope = only ? new Set(only) : null;
+  else if (saveScope !== null) {
+    if (!only) saveScope = null;
+    else for (const id of only) saveScope.add(id);
+  }
+}
+/** Writes the log to this device now, notes the edit for the sync and schedules the flush; `only`, the documents the change touched (any, when not given); `made`, those documents made already from the log as it is (act's Undo step). */
+export function saveNow(only?: ReadonlySet<string>, made?: Readonly<Record<string, string>>): void {
+  // Made for this change's documents alone, they are the save's only where no save was waiting to join it.
+  const alone = saveScope === undefined;
+  touching(only);
+  saveWaiting(alone ? made : undefined);
+}
+/** Writes the saves waiting (above). */
+function saveWaiting(made?: Readonly<Record<string, string>>): void {
   clearTimer(saveT);
   saveT = null;
   capturePost();
@@ -174,8 +194,12 @@ export function saveNow(): void {
      (storage full) is tried again on every save, and saving resumes as soon
      as one succeeds, rather than stopping for the rest of the visit. */
   if (device.boot) {
+    /* After a write the phone refused, the next one writes every document that changed: a save that names its own
+       would write those alone and say saved while the refused one's are still not on the phone. */
+    const only = device.ok ? saveScope : null;
+    saveScope = undefined;
     try {
-      writeLocal();
+      writeLocal(only, only ? made : undefined);
       device.ok = true;
     } catch (e) {
       device.ok = false;
@@ -189,10 +213,11 @@ export function saveNow(): void {
   fx.setSaveState();
   cloudSoon();
 }
-/** Writes the log once the taps pause (SYNC_MS.save). */
-export function saveSoon(): void {
+/** Writes the log once the taps pause (SYNC_MS.save); `only`, the documents the change touched (any, when not given). */
+export function saveSoon(only?: ReadonlySet<string>): void {
+  touching(only);
   clearTimer(saveT);
-  saveT = setTimeout(saveNow, SYNC_MS.save);
+  saveT = setTimeout(saveWaiting, SYNC_MS.save);
 }
 /** Drops every cached reading of the log and writes it now. */
 export function commit(): void {

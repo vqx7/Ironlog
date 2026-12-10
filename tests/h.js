@@ -50,6 +50,9 @@ function serve(r) {
    it draws. A build before 2.85 starts as it loads, so this waits for nothing there. */
 const STARTED_MS = 10000;
 function startsOn(page) {
+  /* A change the app named as touching only some documents that changed another (logstore.ts CHECK, set by open) fails
+     the suite whether or not it reads the page's errors: the runner fails a suite with a line starting FAIL. */
+  page.on('pageerror', e => { if (/^a change named as touching/.test(e.message)) console.log('FAIL ' + e.message); });
   for (const k of ['goto', 'reload']) {
     const f = page[k].bind(page);
     page[k] = async (...a) => {
@@ -74,6 +77,10 @@ async function open(file, opts = {}) {
   /* The log as stored on the phone, what a reload reads: from 2.85 the database's documents with the write-ahead copy on
      top (logstore.ts storedText), and on a build before it, or one with no database, its one text in localStorage. */
   await ctx.addInitScript(STORED);
+  /* Every save the app names as touching only some documents (a change to the workout alone writes its document alone)
+     is checked against all of them, a miss said as a page error (logstore.ts CHECK); opts.check false leaves it off, to
+     time a save as a phone makes it. */
+  if (opts.check !== false) await ctx.addInitScript('window.IRONLOG_CHECK=true;');
   if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;const off=new R(T).getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
   if (opts.state && !opts.stateOnce) await ctx.addInitScript(`localStorage.setItem('ironlog.v1', ${JSON.stringify(JSON.stringify(opts.state))});`);
   const page = startsOn(await ctx.newPage());

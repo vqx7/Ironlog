@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.08-r134">
+<meta name="app-build" content="2026.12.08-r135">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2459,8 +2459,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.85";
-  var APP_VERSION = "2026.12.08-r134";
+  var DISPLAY_VERSION = "2.86";
+  var APP_VERSION = "2026.12.08-r135";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -2486,6 +2486,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var chunkOf = (date) => `s-${monthOf(date)}-${dayOfMonth(date) <= CHUNK_HALF_DAY ? 1 : 2}`;
   var bySess = sessCmp;
   var bodyChunkOf = (date) => "b-" + yearOf(String(date || ""));
+  var draftDoc = (st) => ({ draft: st.draft || null });
   function chunksOf(st) {
     const out = {
       core: {
@@ -2502,7 +2503,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         // Lists of records a newer build added, each only when it holds one, so a core of a log with none is as before.
         ...Object.fromEntries(CORE_LATER.flatMap((k2) => (st[k2] || []).length ? [[k2, st[k2]]] : []))
       },
-      draft: { draft: st.draft || null }
+      draft: draftDoc(st)
     };
     for (const k2 of ["bodyweights", "measurements"])
       for (const x2 of st[k2] || []) {
@@ -5997,7 +5998,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return id;
   }
-  var stepSig = (e5) => `${e5.post == null ? "" : "p"}|${e5.said ?? ""}`;
+  var stepSig = (e5) => `${("pre" in e5 ? e5.post != null : e5.docs != null) ? "p" : ""}|${e5.said ?? ""}`;
   var stepsStored = /* @__PURE__ */ new Map();
   var legacyStored = false;
   async function undoWrite() {
@@ -6011,8 +6012,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       for (const e5 of undoStack) {
         const id = stepId(e5), sig = stepSig(e5);
         live2.add(id);
-        if (stepsStored.get(id) === sig) continue;
-        st.put({ pre: e5.pre, post: e5.post, t: e5.t || Date.now(), ...e5.said ? { said: e5.said } : {} }, STEP_KEY + id);
+        if (stepsStored.get(id) === sig || !("pre" in e5) && !e5.docs) continue;
+        const said4 = e5.said ? { said: e5.said } : {};
+        st.put(
+          "pre" in e5 ? { pre: e5.pre, post: e5.post, t: e5.t || Date.now(), ...said4 } : { d: e5.docs, t: e5.t || Date.now(), ...said4 },
+          STEP_KEY + id
+        );
         put.set(id, sig);
         stepsStored.set(id, "");
       }
@@ -6040,6 +6045,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     queueMicrotask(() => {
       if (undoWaiting) void undoWrite();
     });
+  }
+  function docsRead(v3) {
+    const D2 = rec(v3);
+    const side = (x2) => {
+      const r4 = rec(x2);
+      if (!r4) return null;
+      const out = {};
+      for (const k2 in r4) {
+        const t4 = r4[k2];
+        if (t4 !== null && typeof t4 !== "string") return null;
+        out[k2] = t4;
+      }
+      return out;
+    };
+    const pre = D2 && side(D2.pre), post = D2 && side(D2.post);
+    return pre && post ? { pre, post } : null;
   }
   async function undoRestore() {
     const db = await undoDb();
@@ -6073,20 +6094,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const seen = /* @__PURE__ */ new Set();
     const take = (v3, id) => {
       const E2 = rec(v3);
-      const key = E2 && typeof E2.pre === "string" ? `${Number(E2.t) || 0}|${E2.pre}` : "";
+      if (!E2) return;
+      const d3 = docsRead(E2.d);
+      const key = typeof E2.pre === "string" ? `${Number(E2.t) || 0}|${E2.pre}` : d3 ? `${Number(E2.t) || 0}|d|${JSON.stringify(d3.pre)}` : "";
       if (!key || seen.has(key)) return;
       seen.add(key);
-      if (E2 && typeof E2.pre === "string" && now3 - (Number(E2.t) || 0) < UNDO_TTL)
-        found2.push({
-          e: {
-            pre: E2.pre,
-            post: typeof E2.post === "string" ? E2.post : null,
-            inv: null,
-            t: Number(E2.t),
-            ...typeof E2.said === "string" ? { said: E2.said } : {}
-          },
-          id
-        });
+      if (now3 - (Number(E2.t) || 0) >= UNDO_TTL) return;
+      const common = { inv: null, t: Number(E2.t), ...typeof E2.said === "string" ? { said: E2.said } : {} };
+      found2.push({
+        e: typeof E2.pre === "string" ? { ...common, pre: E2.pre, post: typeof E2.post === "string" ? E2.post : null } : { ...common, docs: d3, base: null },
+        id
+      });
     };
     for (const [id, v3] of read.steps) take(v3, id);
     for (const v3 of arr(read.legacy) || []) take(v3, null);
@@ -6122,19 +6140,37 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     });
   }
-  function snapshot(inv) {
+  function snapshot(inv, base) {
+    const common = { inv: typeof inv === "function" ? inv : null, t: Date.now() };
     try {
-      undoStack.push({
-        pre: JSON.stringify(state),
-        post: null,
-        inv: typeof inv === "function" ? inv : null,
-        t: Date.now()
-      });
+      undoStack.push(base ? { ...common, docs: null, base } : { ...common, pre: JSON.stringify(state), post: null });
     } catch (e5) {
       log("undo-step", e5);
       return;
     }
     while (undoStack.length > UNDO_MAX) undoStack.shift();
+    undoPersist();
+  }
+  function stepDocs(e5, next2, all) {
+    if ("pre" in e5 || !e5.base) return;
+    const base = e5.base;
+    const pre = {}, post = {};
+    for (const id in next2) {
+      const was = base.get(id) ?? null, now3 = next2[id] ?? null;
+      if (was !== now3) {
+        pre[id] = was;
+        post[id] = now3;
+      }
+    }
+    if (all) {
+      for (const [id, t4] of base)
+        if (!(id in next2)) {
+          pre[id] = t4;
+          post[id] = null;
+        }
+    }
+    e5.docs = { pre, post };
+    e5.base = null;
     undoPersist();
   }
   var keepLost = [];
@@ -6154,6 +6190,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return rows2 && at2 >= 0 ? { v: rows2[at2], put: (v3) => rows2[at2] = v3 } : null;
   }
   function keepLook(e5) {
+    if (!("pre" in e5)) return keepLookDocs(e5);
     let changed = false;
     try {
       const pre = rec(parseJson(e5.pre));
@@ -6175,6 +6212,38 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       log("undo", err);
     }
     return changed;
+  }
+  function heldInDocs(side, read, key) {
+    const list = key.slice(0, Math.max(0, key.indexOf("/")));
+    for (const id in side) {
+      if ((list === "" || list === "settings") && id !== "core") continue;
+      if (!read.has(id)) read.set(id, rec(parseJson(side[id] ?? "null")));
+      const doc = read.get(id);
+      const at2 = doc ? heldIn(doc, key) : null;
+      if (at2) return { id, at: at2 };
+    }
+    return null;
+  }
+  function keepLookDocs(e5) {
+    const d3 = e5.docs;
+    if (!d3) return false;
+    const pre = /* @__PURE__ */ new Map(), post = /* @__PURE__ */ new Map(), changed = /* @__PURE__ */ new Set();
+    try {
+      keepLost = keepLost.filter((x2) => {
+        const agreed = (v3) => x2.is ? x2.is(v3) : Hx(v3) === x2.base;
+        const was = heldInDocs(d3.pre, pre, x2.key);
+        if (!was || !agreed(was.at.v)) return true;
+        const after3 = heldInDocs(d3.post, post, x2.key);
+        if (after3 && agreed(after3.at.v)) return true;
+        was.at.put(x2.copy);
+        changed.add(was.id);
+        return false;
+      });
+      for (const id of changed) d3.pre[id] = JSON.stringify(pre.get(id));
+    } catch (err) {
+      log("undo", err);
+    }
+    return changed.size > 0;
   }
   function keepOne() {
     const e5 = keepIn.pop();
@@ -6212,7 +6281,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function capturePost() {
     const e5 = undoStack[undoStack.length - 1];
-    if (e5 && e5.post == null) {
+    if (e5 && "pre" in e5 && e5.post == null) {
       try {
         e5.post = JSON.stringify(state);
         undoPersist();
@@ -12327,6 +12396,30 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (Object.keys(more).length) out[MORE] = storedJson(more);
     return out;
   }
+  var docsNow = (st, only) => only ? docsIn(st, only) : docsOf(st);
+  function docsIn(st, only) {
+    if (only.size === 1 && only.has("draft")) return { draft: storedJson(draftDoc(st)) };
+    const all = docsOf(st);
+    const out = {};
+    for (const id of only) {
+      const t4 = all[id];
+      if (t4 != null) out[id] = t4;
+    }
+    return out;
+  }
+  var CHECK = typeof window !== "undefined" && window.IRONLOG_CHECK === true;
+  var checkFrom = (st) => CHECK ? docsOf(st) : null;
+  function checkTouched(from, st, only) {
+    if (!from) return;
+    const all = docsOf(st);
+    const missed = [.../* @__PURE__ */ new Set([...Object.keys(all), ...Object.keys(from)])].filter(
+      (id) => !only.has(id) && all[id] !== from[id]
+    );
+    if (missed.length)
+      queueMicrotask(() => {
+        throw new Error(`a change named as touching ${[...only].join(", ")} changed ${missed.join(", ")}`);
+      });
+  }
   function logOf(docs) {
     const coreText = docs.get("core");
     const core = coreText == null ? null : rec(parseJson(coreText));
@@ -12585,11 +12678,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return notOpened();
     }
   }
-  function writeLog(st) {
-    const next2 = docsOf(st);
+  function writeLog(st, only0, made0) {
+    const only = kept.docs.has("core") ? only0 : null;
+    const made = only0 && !only ? void 0 : made0;
+    const next2 = made || docsNow(st, only);
     const changed = {};
     for (const id in next2) if (kept.docs.get(id) !== next2[id]) changed[id] = next2[id] ?? null;
-    for (const id of kept.docs.keys()) if (!(id in next2)) changed[id] = null;
+    for (const id of kept.docs.keys()) if (!(id in next2) && (!only || only.has(id))) changed[id] = null;
     const ids = Object.keys(changed);
     if (!ids.length) return !bulk;
     if (bulk) {
@@ -12991,9 +13086,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function onSaved(f3) {
     savedHooks.push(f3);
   }
-  function writeLocal() {
+  function writeLocal(only, made) {
     if (kept.db) {
-      if (!writeLog(state)) return;
+      if (!writeLog(state, only, made)) return;
     } else {
       const j3 = storedJson(state);
       localStorage.setItem(KEY, j3);
@@ -15815,7 +15910,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       turnOff(NO_TABLE);
       return false;
     }
-    const docs = await docsRead();
+    const docs = await docsRead2();
     if (!docs) return false;
     if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
@@ -16046,7 +16141,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { a: a2, s: st, f: f3 };
   }
-  async function docsRead() {
+  async function docsRead2() {
     const db = cloud.db;
     if (!db || !cloud.uid) return null;
     const snap = await soon(db.collection(`data/users/${cloud.uid}`).get());
@@ -16232,7 +16327,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!R2 || !C2 || !cloud.uid) return;
     try {
       const got = await pullSince(R2, 0);
-      const docs = got ? await docsRead() : null;
+      const docs = got ? await docsRead2() : null;
       if (got && docs) await oneLook(R2, got.rows, docs);
       return;
     } catch (e5) {
@@ -16842,7 +16937,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var KEEP_TRIES = 10;
   var saveT = null;
   var mergeDue = false;
-  function saveNow() {
+  var saveScope;
+  function touching(only) {
+    if (saveScope === void 0) saveScope = only ? new Set(only) : null;
+    else if (saveScope !== null) {
+      if (!only) saveScope = null;
+      else for (const id of only) saveScope.add(id);
+    }
+  }
+  function saveNow(only, made) {
+    const alone = saveScope === void 0;
+    touching(only);
+    saveWaiting(alone ? made : void 0);
+  }
+  function saveWaiting(made) {
     clearTimer(saveT);
     saveT = null;
     capturePost();
@@ -16863,8 +16971,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return;
     }
     if (device.boot) {
+      const only = device.ok ? saveScope : null;
+      saveScope = void 0;
       try {
-        writeLocal();
+        writeLocal(only, only ? made : void 0);
         device.ok = true;
       } catch (e5) {
         device.ok = false;
@@ -16876,9 +16986,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     fx.setSaveState();
     cloudSoon();
   }
-  function saveSoon() {
+  function saveSoon(only) {
+    touching(only);
     clearTimer(saveT);
-    saveT = setTimeout(saveNow, SYNC_MS.save);
+    saveT = setTimeout(saveWaiting, SYNC_MS.save);
   }
   function commit() {
     invalidate();
@@ -18616,6 +18727,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var outerUndo = false;
   var lastStep;
   var outerBegun = null;
+  var WORKOUT_DOC = /* @__PURE__ */ new Set(["draft"]);
   function act(change, opts = {}) {
     if (opts.check && !opts.check()) return false;
     if (depth > 0) {
@@ -18631,7 +18743,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const planWas = opts.inProgress ? null : planOf(state);
     let named2 = false;
     const top0 = undoStack[undoStack.length - 1];
-    if (opts.undo) snapshot(typeof opts.undo === "function" ? opts.undo : null);
+    if (opts.undo)
+      snapshot(
+        typeof opts.undo === "function" ? opts.undo : null,
+        new Map(Object.entries(docsNow(state, opts.inProgress ? WORKOUT_DOC : null)))
+      );
+    const checkBase = opts.inProgress ? checkFrom(state) : null;
     const top = undoStack[undoStack.length - 1];
     const step = opts.undo && top !== top0 ? top : void 0;
     lastStep = step;
@@ -18648,6 +18765,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     outerBegun = begunBefore();
     if (opts.app) editsNoted();
     let seen = false;
+    let wideFrom = null;
     try {
       change();
       const was = readings || (logBefore && !opts.whole ? machineReadings(logBefore) : null);
@@ -18657,6 +18775,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         seen = true;
       }
       if (planWas) keepWeekPlan(planWas);
+      wideFrom = logBefore;
       clockAfter(outerBegun);
       followsAfter(outerBegun);
     } catch (e5) {
@@ -18679,8 +18798,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       logBefore = null;
     }
     if (!opts.inProgress || inside || named2) invalidate();
-    if (opts.soon && !opts.app) saveSoon();
-    else saveNow();
+    const only = opts.inProgress && !inside && !named2 ? WORKOUT_DOC : void 0;
+    let next2;
+    if (step && !("pre" in step) && step.base) {
+      if (!only && opts.inProgress)
+        step.base = new Map([...wideFrom ? Object.entries(docsNow(wideFrom)) : kept.docs, ...step.base]);
+      next2 = docsNow(state, only);
+      stepDocs(step, next2, !only);
+    }
+    if (only) checkTouched(checkBase, state, only);
+    if (opts.soon && !opts.app) saveSoon(only);
+    else saveNow(only, next2);
     if (opts.app) seenAsIs();
     return true;
   }
@@ -18788,10 +18916,62 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function waitsForWorkout(e5) {
     const d3 = state.draft;
-    if (!d3 || e5.post == null) return false;
-    const was = rec(rec(parseJson(e5.pre))?.["draft"]);
-    const after3 = rec(rec(parseJson(e5.post))?.["draft"]);
+    const sides = "pre" in e5 ? e5.post == null ? null : [e5.pre, e5.post] : e5.docs?.pre["draft"] ? [e5.docs.pre["draft"], e5.docs.post["draft"] ?? null] : null;
+    if (!d3 || !sides) return false;
+    const was = rec(rec(parseJson(sides[0] ?? "null"))?.["draft"]);
+    const after3 = rec(rec(parseJson(sides[1] ?? "null"))?.["draft"]);
     return !!was && typeof was["id"] === "string" && was["id"] !== d3.id && !after3;
+  }
+  function stepSides(d3) {
+    const ids = Object.keys(d3.pre).filter(isChunkId);
+    const read = (id, t4) => {
+      const v3 = t4 == null ? null : rec(parseJson(t4));
+      return id === "draft" && v3 ? normChunk(id, v3) : v3;
+    };
+    const P2 = {}, Q = {};
+    for (const id of ids) {
+      P2[id] = read(id, d3.pre[id]);
+      Q[id] = read(id, d3.post[id]);
+    }
+    const idsIn2 = (list) => (arr(list) || []).flatMap((x2) => {
+      const id = rec(x2)?.["id"];
+      return typeof id === "string" ? [{ id }] : [];
+    });
+    const days = ids.filter((id) => id.startsWith("s-"));
+    const held6 = /* @__PURE__ */ new Set();
+    for (const side of [P2, Q])
+      for (const id of days) for (const k2 of ["sessions", "cardio"]) for (const x2 of idsIn2(side[id]?.[k2])) held6.add(x2.id);
+    const trashOf = (side) => (arr(side["core"]?.["trash"]) || []).flatMap((x2) => {
+      const t4 = rec(x2);
+      return t4 && typeof t4["id"] === "string" && typeof t4["kind"] === "string" ? [{ id: t4["id"], kind: t4["kind"] }] : [];
+    });
+    const binned = new Set([...trashOf(P2), ...trashOf(Q)].map((t4) => t4.kind + " " + t4.id));
+    const placed2 = (side) => {
+      const dated = (k2) => [
+        ...days.flatMap((id) => idsIn2(side[id]?.[k2])),
+        ...state[k2].filter(
+          (x2) => !days.includes(chunkOf(x2.date)) && !held6.has(x2.id) && !binned.has((k2 === "sessions" ? "session" : "cardio") + " " + x2.id)
+        )
+      ];
+      const core = ids.includes("core") ? side["core"] || {} : null;
+      return {
+        sessions: dated("sessions"),
+        cardio: dated("cardio"),
+        routines: core ? idsIn2(core["routines"]) : state.routines,
+        trash: core ? trashOf(side) : state.trash
+      };
+    };
+    return { ids, P: P2, Q, pre: placed2(P2), post: placed2(Q) };
+  }
+  function sidesOf(e5, C2) {
+    if ("pre" in e5) {
+      const pre = normalize(parseJson(e5.pre));
+      const post = e5.post ? normalize(parseJson(e5.post)) : state;
+      const P2 = chunksOf(pre), Q = chunksOf(post);
+      return { ids: [.../* @__PURE__ */ new Set([...Object.keys(P2), ...Object.keys(Q), ...Object.keys(C2)])], P: P2, Q, pre, post };
+    }
+    if (!e5.docs) throw new Error("an Undo step whose change was not finished");
+    return stepSides(e5.docs);
   }
   function undoStep() {
     undoKeepsNow();
@@ -18816,12 +18996,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (!done)
       try {
-        const pre = normalize(parseJson(e5.pre));
-        const post = e5.post ? normalize(parseJson(e5.post)) : state;
-        const P2 = chunksOf(pre), Q = chunksOf(post), C2 = chunksOf(state);
+        const C2 = chunksOf(state);
+        const { ids, P: P2, Q, pre, post } = sidesOf(e5, C2);
+        const parts = "pre" in e5 ? {} : { ...C2 };
         const stat = { conflicts: 0 };
-        const parts = {};
-        for (const id of /* @__PURE__ */ new Set([...Object.keys(P2), ...Object.keys(Q), ...Object.keys(C2)])) {
+        for (const id of ids) {
           const q = Q[id] || emptyChunk(id);
           const qd = Q["draft"], pd = P2["draft"];
           parts[id] = id === "draft" ? {
@@ -18839,7 +19018,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return "failed";
       }
     const below = undoStack[undoStack.length - 1];
-    if (below && below.post == null) below.post = e5.pre;
+    if (below && "pre" in below && below.post == null && "pre" in e5) below.post = e5.pre;
     if (read() === before2) {
       setState(normalize(parseJson(was)));
       return "unchanged";

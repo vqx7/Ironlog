@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r134, version 2.85, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r135, version 2.86, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -115,7 +115,8 @@ stand-in cloud.
   build and every test use this one file. Never edit it by hand; read the source in `src/`.
 - `tests/`: Playwright suites that drive the real page. `tests/h.js` is the harness (serves the libraries from
   `node_modules`, blocks every other network call, fakes the clock, seeds storage, injects a mock cloud, waits for the
-  app's start after each navigation, and gives every page `__stored()`, the log as stored);
+  app's start after each navigation, gives every page `__stored()`, the log as stored, and checks each change the app names
+  as touching the workout alone against the whole log, a miss failing the suite);
   `IRONLOG_BROWSER=webkit` runs a suite in WebKit. `tests/run.js` runs them all.
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
   libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
@@ -203,6 +204,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   written over (`ofLaterLog`; RC59-2, RC60-2, RC60-4); and a rows pass decides what it reads with the notes the other
   tab's pass wrote meanwhile joined in, a row read before the copy its note holds left to a later read (`notesJoined`;
   RC60-5).
+  A change to the workout alone names its document, and its save makes that one alone into text (`act`, `docsIn`); the
+  suites check every such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). An Undo
+  step keeps the documents its change changed, before and after it: those before made from the log as the change begins
+  (the workout's alone for a change to the workout alone), compared as it ends with those it leaves (`stepDocs`), which
+  its save then writes; Undo reads steps of either form, an older build's whole copies of the log too (2.86).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.

@@ -18,7 +18,7 @@
    save an older build writes there later is joined in against the text as it was moved (sync.ts takeOlder). */
 
 import { STORAGE_ID } from './config';
-import { CORE_LATER, chunksOf } from './chunks';
+import { CORE_LATER, chunksOf, draftDoc } from './chunks';
 import { storedJson } from './merge';
 import { normalize } from './normalize';
 import { arr, parseJson, rec } from './records';
@@ -27,6 +27,13 @@ import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log, note
 import { DAY_MS, uid } from './util';
 import { fx } from './store';
 import type { State } from './store';
+
+declare global {
+  interface Window {
+    /** Set by the suites alone (tests/h.js): every change named as touching only some documents is checked against all of them (logstore.ts CHECK). */
+    IRONLOG_CHECK?: boolean | undefined;
+  }
+}
 
 /** The database the log is kept in; the preview's apart from the live app's, as every key is (storage.ts KEY). */
 export const LOG_DB = ENV === 'preview' ? `${STORAGE_ID}-preview-log` : `${STORAGE_ID}-log`;
@@ -156,6 +163,38 @@ function docsOf(st: State): Record<string, string> {
   return out;
 }
 
+/** The documents of a log as stored, by id: every one, or those among `only` (docsIn). */
+export const docsNow = (st: State, only?: ReadonlySet<string> | null): Record<string, string> =>
+  only ? docsIn(st, only) : docsOf(st);
+/** Documents `only` of a log as stored, by id: the workout's made directly, with nothing else serialized; any other set through docsOf. */
+function docsIn(st: State, only: ReadonlySet<string>): Record<string, string> {
+  if (only.size === 1 && only.has('draft')) return { draft: storedJson(draftDoc(st)) };
+  const all = docsOf(st);
+  const out: Record<string, string> = {};
+  for (const id of only) {
+    const t = all[id];
+    if (t != null) out[id] = t;
+  }
+  return out;
+}
+/* The suites run with every change named as touching only some documents checked against all of them (tests/h.js sets
+   IRONLOG_CHECK): the log's documents just before the change (checkFrom) against those after it, a document it did not
+   name that changed said as a page error, which fails the suite. A lifter's phone never pays for the check. */
+const CHECK = typeof window !== 'undefined' && window.IRONLOG_CHECK === true;
+/** In the suites (CHECK), the log's documents before a change that names the documents it touches; else null. */
+export const checkFrom = (st: State): Record<string, string> | null => (CHECK ? docsOf(st) : null);
+/** Says as a page error each document outside `only` that the change from `from` (checkFrom) changed (above). */
+export function checkTouched(from: Record<string, string> | null, st: State, only: ReadonlySet<string>): void {
+  if (!from) return;
+  const all = docsOf(st);
+  const missed = [...new Set([...Object.keys(all), ...Object.keys(from)])].filter(
+    id => !only.has(id) && all[id] !== from[id]
+  );
+  if (missed.length)
+    queueMicrotask(() => {
+      throw new Error(`a change named as touching ${[...only].join(', ')} changed ${missed.join(', ')}`);
+    });
+}
 /** The documents joined back into one log, as stored (normalize reads it); null when there is no core, so no log. Throws on a document that cannot be read. */
 function logOf(docs: ReadonlyMap<string, string>): Rec | null {
   const coreText = docs.get('core');
@@ -487,12 +526,20 @@ export async function openLog(): Promise<Opened | null> {
 
 /* ---------- writing ---------- */
 
-/** Writes a log's documents that changed since the last save on this phone: at once in the write-ahead copy, then in the database; false when the write went to the database alone and is not yet on the phone (bulkWrite). Throws as setItem does when the copy cannot be written. */
-export function writeLog(st: State): boolean {
-  const next = docsOf(st);
+/** Writes a log's documents that changed since the last save on this phone (every one, or among `only`, the documents the changes since touched): at once in the write-ahead copy, then in the database; false when the write went to the database alone and is not yet on the phone (bulkWrite). Throws as setItem does when the copy cannot be written. */
+export function writeLog(
+  st: State,
+  only0?: ReadonlySet<string> | null,
+  made0?: Readonly<Record<string, string>>
+): boolean {
+  // A log none of whose documents is written yet (a new install's first log is saved only once it changes) goes whole.
+  const only = kept.docs.has('core') ? only0 : null;
+  const made = only0 && !only ? undefined : made0;
+  // `made`: the same documents, made already from this log (an Undo step found what its change changed with them).
+  const next = made || docsNow(st, only);
   const changed: Record<string, string | null> = {};
   for (const id in next) if (kept.docs.get(id) !== next[id]) changed[id] = next[id] ?? null;
-  for (const id of kept.docs.keys()) if (!(id in next)) changed[id] = null;
+  for (const id of kept.docs.keys()) if (!(id in next) && (!only || only.has(id))) changed[id] = null;
   const ids = Object.keys(changed);
   if (!ids.length) return !bulk;
   if (bulk) {

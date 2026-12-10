@@ -46,7 +46,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const seen = [];
       out.done = L.act(() => { seen.push(L.undoStack.length); L.state.settings.userName = 'Actor'; }, { check: () => { seen.push('check'); return true; }, undo: true });
       out.order = seen;
-      out.undoKept = L.undoStack.length === u0 + 1 && JSON.parse(L.undoStack[L.undoStack.length - 1].pre).settings.userName !== 'Actor';
+      const step = L.undoStack[L.undoStack.length - 1]; const before = step.pre ? JSON.parse(step.pre) : JSON.parse(step.docs.pre.core); out.undoKept = L.undoStack.length === u0 + 1 && before.settings.userName !== 'Actor';
       out.dropped = L.IDX() !== idx0;
       out.saved = JSON.parse(__stored()).settings.userName === 'Actor';
       await new Promise(r => setTimeout(r, 1000));
