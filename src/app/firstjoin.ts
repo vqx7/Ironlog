@@ -172,10 +172,13 @@ export function firstJoin(mine: State, rState: State): { joined: State; keptDraf
       keptOnSession
     ),
     acctCardio = acct(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine.cardio, 'cardio', y => y);
-  /* The phone's starter routine left as it came, with no session on it, is not the lifter's (madeHere): every Sign Out
-     leaves a fresh one on the phone, so joined by id each sign-in after it put another copy into the account. It is
-     left out, as picking a routine leaves it out (dropStarter); the account's log always holds a routine of its own. */
-  const phoneRoutines = dropStarter(mine.routines, mine.sessions, starterSigs());
+  /* The phone's starter routine left as it came, with no session or workout on it, is not the lifter's (madeHere):
+     every Sign Out leaves a fresh one on the phone, so joined by id each sign-in after it put another copy into the
+     account. It is left out, as picking a routine leaves it out (dropStarter); the account's log always holds a routine
+     of its own. A workout begun on it keeps it, so the workout's routine is still in the log. */
+  const begun: { routineId: string }[] = [...mine.sessions];
+  for (const d of [mine.draft, state.draft]) if (d) begun.push(d);
+  const phoneRoutines = dropStarter(mine.routines, begun, starterSigs());
   const joined = normalize({
     ...base,
     // Injuries, breaks and the like: the account's copy kept where both hold one, as a session's is.
