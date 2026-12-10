@@ -598,6 +598,14 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   it takes in becomes its base (NEW-311, session_stale). tests/repro's flush_stale_frozen, flush_stale, pull_thrice,
   notes_clobber, bulk_early_tap and paced_walk (docs 1, 8, 28, 82, 95, 100 and 127; rows 80 and 137), each failing on
   0e3a7e4, in tests/integrity.js.
+- **The recheck of those fixes (RC56, 2026-12-09, on Opus 5.5 at full effort: Fable's usage limit had been reached):**
+  RC55-3's wait held back every notes write while the other tab's notes were not yet taken in, the notes a sign-out
+  forgets included: a tab whose Sign Out was answered as it came back kept notes naming the account, and the next sign-in
+  read the emptied log against them and deleted from the account every session the other tab had not logged (RC56-1).
+  `saveMeta` waits only for notes of the same log and account; notes of an earlier log or another account are replaced.
+  tests/repro's signout_answer and signout_race fail on fa26bd4. RC56-2, a deletion left in no document by a second
+  phone's pull between its two writes, is NEW-201's class with the documents deciding, the same on 2.81. 3,010 walks of
+  the reviewer's on 7ba60f7 found nothing else.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

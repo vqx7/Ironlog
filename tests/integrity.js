@@ -122,6 +122,14 @@ const CASES = [
   ['paced_walk', [/ALL PASS/], 'the documents deciding, a workout finished in one tab is closed in both, its sets once (NEW-310)', null, ['-', 'docs', '82', '1']],
   ['paced_walk', [/ALL PASS/], 'the same, walk seed 127 (NEW-310)', null, ['-', 'docs', '127', '1']],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the rows deciding (RC55)', null, ['-', 'rows', '1', '40', 'lat=60']],
+  // The recheck of those fixes (RC56): Sign Out in one tab, answered as it comes back, the other tab having saved
+  // meanwhile. Each fails on fa26bd4 (RC55-3's wait held the notes forgotten at the sign-out back) and passes before it.
+  ['signout_answer', [/ALL PASS/], 'Sign Out answered as the tab comes back, hearing none of what it missed: signing in again deletes nothing (RC56-1)', null, ['-', 'deaf', 'cap=262144']],
+  ['signout_answer', [/ALL PASS/], 'the same with the tab reading the other tab\'s documents from the database (RC56-1)', null, ['-']],
+  ['signout_answer', [/ALL PASS/], 'the same with the rows deciding (RC56-1)', null, ['-', 'rows']],
+  ['signout_race', [/ALL PASS/], 'Sign Out in one of two running windows as the other saves: signing in again deletes nothing (RC56-1)'],
+  // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
+  ['flush_thrice', [/ALL PASS/], "a send whose read the other tab's save overtakes three times: every correction stays (RC55-1)"],
   ['paced_walk', [/ALL PASS/], 'forty paced walks with the documents deciding (RC55)', null, ['-', 'docs', '41', '40', 'lat=60']],
 ];
 
