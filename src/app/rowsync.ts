@@ -49,10 +49,13 @@ import {
   blockedNow,
   heldAfter,
   keyOf,
+  heldLater,
   layoutTaken,
   notesDigest,
   notesFor,
+  notesJoined,
   notesOut,
+  ofLaterLog,
   placeOf,
   rowsDecide,
   rowsDecideHere,
@@ -202,6 +205,8 @@ function crossedStored(acct: string, ep: number): boolean {
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
 function nowOut(W: Now): void {
   if (!logOnPhone()) return;
+  // A later log's small key is never written over (above notesOut): read as none, it made that log cross again.
+  if (ofLaterLog(nowStored(), W.ep)) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
   if (prefSet(NOW_KEY, text)) nowText = text;
@@ -796,9 +801,6 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
     if (!otherTab(ep)) return;
     const again = await sendOut(R, N, W, sd);
-    // The notes moved to another log while the send was on its way (above otherTab): these notes are no longer the
-    // phone's, and written over that log's they made its next pass cross again as a first read.
-    if (!otherTab(ep)) return;
     writeAll(N, W);
     if (!again) break;
   }
@@ -869,7 +871,9 @@ function lostOf(lost: Lost[], k: string, agreed: string, body: string | null | u
     phone changed, all of it put into the log in one change, decided against the log as it is then. */
 function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): void {
   if (!rows.size) return;
+  // The other tab's log merged in, and its notes with it (above notesJoined).
   otherTab();
+  notesJoined(N);
   const mine = mineNow();
   const takes: Taken[] = [];
   const lost: Lost[] = [];
@@ -881,6 +885,10 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   for (const g of rows.values()) {
     const h = N.rows[g.k];
     const X = heldAfter(g.X, h);
+    /* A row read before the copy its note holds: the read was on its way while the other tab's pass wrote and noted a
+       later one (notesJoined). Decided, that older copy was taken over the lifter's change since, a deletion or a
+       setting; the account holds the later copy, read by a later pass. */
+    if (h && heldLater(h, X)) continue;
     const o = W.out[g.k];
     // This phone's own write, its answer lost: the note it makes, before anything is decided.
     if (o && o.t === X.t && o.dev === X.dev && o.a === X.a && o.place === placeOf(X) && o.s === X.s) {
