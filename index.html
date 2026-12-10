@@ -12754,7 +12754,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const d3 = {};
     for (const id in w2.d) {
       const e5 = w2.d[id];
-      if (e5 && !held2(id, e5) && !(id in changed)) d3[id] = e5;
+      if (e5 && !held2(id, e5)) d3[id] = e5;
     }
     try {
       walWrite({ n: n3, b: TAB, from: n3, d: d3 });
@@ -12768,8 +12768,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function bulkDone(ok) {
     const prev = bulk;
     bulk = null;
-    if (ok) device.ok = true;
-    else {
+    if (ok) {
+      device.ok = true;
+      publishAgain();
+    } else {
       if (prev)
         for (const [id, t4] of prev) {
           if (t4 == null) kept.docs.delete(id);
@@ -12784,6 +12786,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     waiting = [];
     for (const f3 of ws) f3(ok);
     for (const f3 of afterBulk) f3(ok, again3);
+  }
+  function publishAgain() {
+    try {
+      const heard = localStorage.getItem(WAL_KEY) === walSeen;
+      const w2 = walRead();
+      const top = Math.max(w2.n, kept.n) + 1;
+      const nw = { n: top, b: TAB, from: top, d: w2.d };
+      if (!heard) localStorage.setItem(WAL_KEY, JSON.stringify(nw));
+      else {
+        walWrite(nw);
+        kept.n = top;
+        kept.b = TAB;
+      }
+    } catch (e5) {
+      log("storage", e5);
+    }
   }
   function dropOld() {
     try {
@@ -13064,6 +13082,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       localStorage.setItem(KEY, j3);
       device.lastSaved = j3;
     }
+    waits = false;
     savedNow();
   }
   function savedNow() {
@@ -13076,10 +13095,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
   }
   var reading = false;
-  var logOnPhone = () => device.ok && !logBusy() && !reading;
+  var waits = false;
+  function saveWaits() {
+    waits = true;
+  }
+  var logOnPhone = () => device.ok && !logBusy() && !waits;
   var join = null;
-  function onOtherSave(f3) {
+  var joinTaken = null;
+  function onOtherSave(f3, taken) {
     join = f3;
+    joinTaken = taken;
   }
   function storedElsewhere() {
     if (!device.boot) return null;
@@ -13131,8 +13156,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function writeTakenIn() {
     if (!device.boot) return false;
     const o3 = storedElsewhere();
-    if (o3 === "reading") return false;
-    if (o3 && join) join(o3);
+    if (o3 === "reading") {
+      waits = true;
+      return false;
+    }
+    if (o3 && joinTaken) joinTaken(o3);
     try {
       writeLocal();
       device.ok = true;
@@ -16849,8 +16877,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     clearTimer(saveT);
     saveT = null;
     capturePost();
-    if (storedElsewhere() != null) {
+    const other = storedElsewhere();
+    if (other != null) {
       markEdit(saveScope ?? null);
+      if (other === "reading") saveWaits();
       if (!mergeDue) {
         mergeDue = true;
         queueMicrotask(() => {
@@ -17856,7 +17886,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function cloudPull() {
     return pullAll(0);
   }
-  async function pullAll(said4) {
+  var PULL_AGAIN = 2;
+  var agreedNow = () => JSON.stringify(
+    Object.keys(cloud.meta).sort().map((k2) => [k2, cloud.meta[k2]?.h])
+  );
+  async function pullAll(said4, again3 = 0) {
     if (!cloud.on || !cloud.db || !syncMayStart()) return;
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
@@ -17875,6 +17909,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (rowsDecideHere()) return rowSync();
     }
     let snap;
+    const knew = agreedNow();
     try {
       snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -17896,6 +17931,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const other = storedElsewhere();
     if (other != null && other !== "reading") mergeIn(other, false);
     notesCatchUp();
+    if (again3 < PULL_AGAIN && agreedNow() !== knew) return pullAll(said4, again3 + 1);
     writers = writersOf(snap.docs);
     const ph = snap.docs.find((x2) => x2.id === PHOTO_DOC && x2.exists);
     await photoReconcile(ph ? rec(ph.data()) : null);
@@ -18411,15 +18447,26 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     keepLastCopies(held6, back2);
     from.take();
+    notesCatchUp();
     clearTimer(saveT);
     saveT = null;
     invalidate();
     resyncLocalH();
-    if (own3 || canon(state) !== canon(incoming)) saveNow();
+    if (own3 || canon(inIdOrder(state)) !== canon(inIdOrder(incoming))) saveNow();
     if (!ui.modal) fx.rerenderKeepScroll();
     else fx.render();
     conflictNote(stat, true);
     if (kept2) draftNote(dr0, kept2, "in another tab");
+  }
+  function inIdOrder(S4) {
+    const byId = (L2) => [...L2].sort((x2, y2) => x2.id < y2.id ? -1 : x2.id > y2.id ? 1 : 0);
+    return {
+      ...S4,
+      sessions: byId(S4.sessions),
+      cardio: byId(S4.cardio),
+      bodyweights: byId(S4.bodyweights),
+      measurements: byId(S4.measurements)
+    };
   }
   function tabsJoin(base, mine2, theirs, times, stat) {
     const joined2 = [];
@@ -18523,7 +18570,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       writers: () => writers
     });
     rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: (t4) => mergeIn(t4, false), writeBack, crossBack });
-    onOtherSave((o3) => mergeIn(o3, true));
+    onOtherSave(
+      (o3) => mergeIn(o3, true),
+      (o3) => {
+        resyncLocalH();
+        mergeIn(o3, true);
+      }
+    );
     onBulkDone((ok, again3) => {
       if (ok) {
         savedNow();
