@@ -701,6 +701,21 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   Recently deleted everywhere (RC59-3, older, 2.81 too): `writeBack` reads `movedFrom` after its read and each write. Checks a reproduction did not need (a
   guard after the daily check, two in Switch Back's loop, the signal lost) were tried and left out. A first sign-in
   mid-workout on the starter, then Finish, leaves two routines of one name (RC59-4, as 2.81): tracked, not changed.
+- **The recheck of those fixes (RC60, 2026-12-10, Opus 5.5 at full effort):** RC59's fixes held, every variant, and broke
+  nothing found over 6,600 sign walks, 1,200 paced and 200 tab walks; each guarded one await, and the same harm came back
+  through another. A pull's photo write, between its check and its take-in, let a read overtaken by a Sign Out put the
+  account's log back on the phone (RC60-1, 2.81 too): the photo is settled after the take-in. The crossing back after
+  Switch Back took its read in after a Sign Out (RC60-3, 2.81 too): `crossBack` reads `movedFrom`. A rows pass's daily
+  check and a send of two pushes, answered after the other tab signed out and in, wrote the log before's notes and small
+  key over the new log's, bringing a deletion back or losing a note (RC60-2, RC60-4, older; 2.81 kept them where deaf, or
+  always): RC59-2's check after the send was replaced by one rule in the two writers, the notes of a later log never
+  written over, as the document sync's are not (`ofLaterLog`). A pass resumed after the other tab saved a record decided
+  it on notes from before, so a deletion made meanwhile came back (RC60-5, 2.81 too; sign walks 9290 and 10039): the
+  other tab's row notes are joined in before the rows read are decided (`notesJoined`, the join `notesOut` already made),
+  and a row read before the copy its note holds is left to a later read: with the join alone, paced walk 40 took such an
+  older copy over a deletion and a setting made since (found by tests/integrity.js before the commit).
+  "Edited on two devices" said at a sign-in after a Sign Out that kept the log (RC60-6, a NOTE, the message only;
+  2.81 fails that walk another way): tracked.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
