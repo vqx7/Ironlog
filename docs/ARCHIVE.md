@@ -654,6 +654,20 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   notes as the account's changes and undid that tab's saves (RC54-8, older): the pull reads the account again when the
   other tab synced while it waited (`PULL_AGAIN`). tests/repro's stale_pass, bulk_refused, bulk_early, join_stamp,
   pingpong and stale_pull, and tabs_walk seed 1173, each failing on 411a35d, in tests/integrity.js.
+- **The recheck of those fixes (RC55, 2026-12-09):** RC54-8 had made the whole pull read again when the other tab's
+  notes moved during it; a send's read of one document had the same fault and undid both tabs' corrections (RC55-1):
+  `cloudFlush` reads that document again. A pull overtaken a third time took its copies in (RC55-2): one overtaken
+  every time takes nothing in. A frozen tab's notes, written as a send's answer came before it had taken the other
+  tab's log in, went over that tab's (RC55-3): `saveMeta` waits for that log. A correction tapped during a read of the
+  other tab's documents went over a long write that tab made meanwhile (RC55-4): `logFromDb` takes a read as of the
+  copy before it changed. Walk seed 1 (RC55-5) was RC55-1's. Two found while building: a tab frozen in the middle of a
+  rows pass wrote its rows' notes over the other tab's, so a restore read as no change (NEW-309, older, the live 2.81
+  too): `rowsJoined` joins them row by row; and the documents' send and pull, made while the other tab's documents were
+  still being read, worked on a log behind where a request answered before that read ended, which the live 2.81,
+  reading the other tab's save at once, never meets (NEW-310): they stop until it is in, as the rows' pass does. `sessionFromCloud` has RC55-1's shape by reading but loses nothing: the copy
+  it takes in becomes its base (NEW-311, session_stale). tests/repro's flush_stale_frozen, flush_stale, pull_thrice,
+  notes_clobber, bulk_early_tap and paced_walk (docs 1, 8, 28, 82, 95, 100 and 127; rows 80 and 137), each failing on
+  0e3a7e4, in tests/integrity.js.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 

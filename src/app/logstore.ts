@@ -883,9 +883,23 @@ export async function logFromDb(): Promise<OtherSave | null> {
   const db = kept.db;
   if (!db) return null;
   try {
+    const before = localStorage.getItem(WAL_KEY);
     const { docs } = await readDocs(db);
     const wt = localStorage.getItem(WAL_KEY);
     const w = walOf(wt) || { n: kept.n, b: kept.b, from: kept.n, d: {} };
+    /* The copy changed while the database was read: a write it published meanwhile may be one whose documents are in
+       the database alone (a large write, bulkWrite), which a read begun before it does not see. The read is taken as of
+       the copy before it, so that write still reads as not heard here and the database is read again; taken as of the
+       newer copy, this tab's next save went over the large write's documents. */
+    let wBefore: Wal | null = null;
+    if (wt !== before)
+      try {
+        wBefore = walOf(before);
+      } catch (e) {
+        // A copy before it that cannot be read: the read is taken as of the copy now, as before this rule.
+        log('tabs', e);
+      }
+    const asOf = wBefore ? { w: wBefore, wt: before } : { w, wt };
     const out = new Map<string, string>();
     for (const [id, e] of docs) {
       if (!held(id, e)) inDb.set(id, { n: e.n, b: e.b });
@@ -908,10 +922,10 @@ export async function logFromDb(): Promise<OtherSave | null> {
       take: () => {
         // What is stored, read whole: a document of this tab's own it lacks is written again by the next save.
         kept.docs = out;
-        kept.n = w.n;
-        kept.b = w.b;
-        walSeen = wt;
-        walNow = w;
+        kept.n = asOf.w.n;
+        kept.b = asOf.w.b;
+        walSeen = asOf.wt;
+        walNow = asOf.w;
         for (const [id, m] of mine) if (held(id, m)) mine.delete(id);
       }
     };
