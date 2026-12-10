@@ -29,6 +29,10 @@ function bundleOf(dir) {
           // A build that keeps the log in the database starts as main.ts starts it.
           has('logstore') ? "export { storageStart } from './storage'; export { openLog, logWritten, kept } from './logstore'; export { takeOlder } from './sync';" : '',
           "export { act, undoStep, toTrash } from './act';",
+          // The sign-in's start and Sign Out's last steps, for tests/repro/signlib.js's account service.
+          "export { cloudInit } from './sync';",
+          "export { undoForget } from './storage';",
+          has('syncnotes') ? "export { notesEpNow, notesSeenNow } from './syncnotes';" : '',
           "export { normalize } from './normalize';",
           "export { chunksOf } from './chunks';",
           "export { canon } from './merge';",
@@ -171,7 +175,9 @@ function phoneOf(dir, o = {}) {
   const mod = { exports: {} };
   new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
   const E = (P.E = mod.exports);
-  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async () => 'cancel', closeModal: noop, draftBack: noop });
+  // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
+  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
+  P.window = window; P.localStorage = localStorage; P.document = document;
   /* The network of this phone. Off: every request fails before it reaches the account. `P.drop` = { kind, when, n }:
      the next `n` requests of that kind ('set', 'rows-push', ... or '*') get no answer, before the account applies
      them or after. `P.hook(kind, when)` runs inside every request, while it is in flight: what another phone does
@@ -183,10 +189,13 @@ function phoneOf(dir, o = {}) {
     const d = P.drop;
     if (d && d.n > 0 && (d.kind === '*' || d.kind === kind) && d.when === when) { d.n--; throw dropped(); }
   };
+  // The network of this phone, for a script's own requests on it (tests/repro/signlib.js: the sign-in's).
+  P.net = net;
   /** The writes of the other tabs heard so far, delivered as storage events; a frozen tab hears them once thawed. */
   P.hear = () => {
     if (P.frozen) return;
-    while (P.heard.length) { const ev = P.heard.shift(); for (const fn of listeners.storage) fn({ ...ev, storageArea: localStorage }); }
+    // The sign-in's own message (the library's, in order with the storage events): heard by `P.onAuth` where a script listens.
+    while (P.heard.length) { const ev = P.heard.shift(); if (P.onAuth && ev.key === P.AUTHK) P.onAuth(ev); for (const fn of listeners.storage) fn({ ...ev, storageArea: localStorage }); }
   };
   /** Freezes the tab, as iOS does in the background: its timers, its requests and its locks wait until thawed. */
   P.freeze = () => { if (!P.frozen) P.frozen = new Promise(r => { P.thawIt = r; }); return P; };
