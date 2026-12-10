@@ -269,12 +269,23 @@ export function saveMeta(): boolean {
       log('tabs', new Error('newer sync notes from another tab; not written over'));
       return false;
     }
-    /* Notes the other tab wrote and this one has not heard are joined in, never written over: while the log they
-       describe is not yet taken in here, notesCatchUp does not join them, and these wait for them (they are written
-       once it is, mergeIn). Written over then, the other tab's record times were gone, and its last edit, not yet sent,
-       lost to an older copy. */
+    /* Notes the other tab wrote for this log and account, not yet heard here, are joined in, never written over: while
+       the log they describe is not yet taken in here, notesCatchUp does not join them, and these wait for them (they
+       are written once it is, mergeIn). Written over then, the other tab's record times were gone, and its last edit,
+       not yet sent, lost to an older copy. Notes of an earlier log or another account are not joined but replaced, so
+       these never wait for them: kept, notes this tab forgot at a sign-out went on naming the account, and the next
+       sign-in read the emptied log against them as every session deleted. */
     const stored = notesStored();
-    if (stored != null && stored !== notesSeen && storedElsewhere() != null) return false;
+    const theirs = rec(parseJson(stored || 'null'));
+    if (
+      stored != null &&
+      stored !== notesSeen &&
+      theirs &&
+      epOf(theirs) === notesEp &&
+      (typeof theirs.acct === 'string' ? theirs.acct : null) === cloud.acct &&
+      storedElsewhere() != null
+    )
+      return false;
     notesCatchUp();
     const text = JSON.stringify({
       meta: cloud.meta,

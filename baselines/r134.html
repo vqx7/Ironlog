@@ -14285,7 +14285,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return false;
       }
       const stored = notesStored();
-      if (stored != null && stored !== notesSeen && storedElsewhere() != null) return false;
+      const theirs = rec(parseJson(stored || "null"));
+      if (stored != null && stored !== notesSeen && theirs && epOf(theirs) === notesEp && (typeof theirs.acct === "string" ? theirs.acct : null) === cloud.acct && storedElsewhere() != null)
+        return false;
       notesCatchUp();
       const text = JSON.stringify({
         meta: cloud.meta,
