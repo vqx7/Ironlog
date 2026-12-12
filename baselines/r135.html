@@ -15028,7 +15028,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function nowOut(W2) {
     if (!logOnPhone()) return;
-    if (ofLaterLog(nowStored(), W2.ep)) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
     if (prefSet(NOW_KEY, text)) nowText = text;
@@ -15465,6 +15464,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       writeAll(N2, W2);
       if (!otherTab(ep)) return;
       const again3 = await sendOut(R2, N2, W2, sd);
+      if (!otherTab(ep)) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -15745,6 +15745,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         turnOff(NO_TABLE);
         return false;
       }
+      if (!otherTab(N2.ep)) return false;
       layoutTaken(ans["layout"]);
       if (!rowsDecide()) {
         nowOut(W2);
