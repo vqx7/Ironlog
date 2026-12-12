@@ -55,7 +55,6 @@ import {
   notesFor,
   notesJoined,
   notesOut,
-  ofLaterLog,
   placeOf,
   rowsDecide,
   rowsDecideHere,
@@ -205,8 +204,6 @@ function crossedStored(acct: string, ep: number): boolean {
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
 function nowOut(W: Now): void {
   if (!logOnPhone()) return;
-  // A later log's small key is never written over (above notesOut): read as none, it made that log cross again.
-  if (ofLaterLog(nowStored(), W.ep)) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
   if (prefSet(NOW_KEY, text)) nowText = text;
@@ -801,6 +798,8 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
     if (!otherTab(ep)) return;
     const again = await sendOut(R, N, W, sd);
+    // The notes moved while it was on its way (above sendOut): the pass stops, and says nothing of the account.
+    if (!otherTab(ep)) return;
     writeAll(N, W);
     if (!again) break;
   }
@@ -1139,6 +1138,10 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
       turnOff(NO_TABLE);
       return false;
     }
+    /* The notes moved to another log while this write was on its way (the other tab signed out, or in; above otherTab):
+       its answer is taken in against none of them. Taken in, the account's copy went into the log that tab emptied or
+       read anew: a session back on a phone signed out, or a deletion made there undone. */
+    if (!otherTab(N.ep)) return false;
     layoutTaken(ans['layout']);
     if (!rowsDecide()) {
       nowOut(W);

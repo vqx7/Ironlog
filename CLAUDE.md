@@ -200,10 +200,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
   read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
   RC58-1, RC58-2): a pull, a crossing back and Switch Back's writes take in and note nothing, a pull settling the photo
-  only once the log is taken in (RC59-1, RC59-3, RC60-1, RC60-3); the rows' notes and small key of a later log are never
-  written over (`ofLaterLog`; RC59-2, RC60-2, RC60-4); and a rows pass decides what it reads with the notes the other
+  only once the log is taken in (RC59-1, RC59-3, RC60-1, RC60-3); the rows' notes of a later log are never written over
+  (`ofLaterLog`; RC60-2); and a rows pass decides what it reads with the notes the other
   tab's pass wrote meanwhile joined in, a row read before the copy its note holds left to a later read (`notesJoined`;
-  RC60-5).
+  RC60-5). A rows push answered after its notes moved is taken in against none of them, nothing more is sent, and the
+  pass stops, saying nothing of the account (`otherTab` in `sendOut` and `passOnce`; RC59-2, RC60-4, RC61-1).
   A change to the workout alone names its document, and its save makes that one alone into text (`act`, `docsIn`); the
   suites check every such change against the whole log as it was just before it (`IRONLOG_CHECK`, tests/h.js). An Undo
   step keeps the documents its change changed, before and after it: those before made from the log as the change begins
