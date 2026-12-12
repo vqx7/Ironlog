@@ -2254,13 +2254,17 @@ function whereIn(St, id) {
          it stays (NEW-309).
        - A tab signed in while the other, shown, signed in, crossed and made a change: its own crossing, read before that
          change, stops once it finds that tab crossed (sign walk 38; NEW-313).
-       - The rows' notes and small key of a later log are never written over by a pass or a send answered after the
-         other tab signed out and in (rows_digest, rows_parts and rows_pass_moved; RC59-2, RC60-2, RC60-4).
+       - The rows' notes of a later log are never written over by a pass answered after the other tab signed out and in
+         (rows_digest; RC60-2).
        - A pass decides the rows it reads with the notes the other tab's pass wrote meanwhile joined in (frozen_pass,
          sign walks 9290 and 10039; RC60-5), and leaves a row read before the copy its note holds to a later read: decided,
          paced walk 40 took an older copy over a deletion and a setting made since.
        - A pass resumed after the other tab signed out and in takes that tab's emptied log in and stops, its notes being
-         of the log before (sign walk 76; NEW-314). */
+         of the log before (sign walk 76; NEW-314).
+       - A push answered after the other tab signed out, or out and in, takes nothing of its answer in and sends no more,
+         and the pass stops without saying the phone is saved to the account (rows_push_kept, rows_parts and
+         rows_pass_moved; RC59-2, RC60-4, RC61-1); a row read before the copy its note holds, left to a later read, is
+         read again and the lifter's change since stands (rows_skip). */
     {
       const broken = {
         joined: brokenCopy('the rows\' notes written over', [
@@ -2269,10 +2273,11 @@ function whereIn(St, id) {
         ]),
         crossed: brokenCopy('a crossing made again over another tab\'s', `  if (crossedStored(W.acct, W.ep)) return 'elsewhere';\n`, ``),
         laterNotes: brokenCopy('notes written over a later log\'s', `  if (ofLaterLog(rowsStored(), N.ep)) return;\n`, ``),
-        laterNow: brokenCopy('a small key written over a later log\'s', `  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``),
         asRead: brokenCopy('rows decided on the notes as the pass read them', `  notesJoined(N);\n`, ``),
         stale: brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``),
-        goingOn: brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`)
+        goingOn: brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`),
+        answerTaken: brokenCopy('a push\'s answer taken in on notes that moved', `    if (!otherTab(N.ep)) return false;\n`, ``),
+        passOn: brokenCopy('a pass going on after a send whose notes moved', `    // The notes moved while it was on its way (above sendOut): the pass stops, and says nothing of the account.\n    if (!otherTab(ep)) return;\n`, ``)
       };
       const paced = seed => ['paced_walk.js', ['rows', String(seed), '1', 'lat=60']];
       const sign = (seed, ...more) => ['sign_walk.js', ['rows', String(seed), '1', 'steps=30', ...more]];
@@ -2290,9 +2295,7 @@ function whereIn(St, id) {
         [ROOT, script('rows_parts.js', 'what=note'), true, 'a send in two pushes answered late keeps the note typed in the later log'],
         [broken.laterNotes, script('rows_digest.js', 'what=del'), false, "rows_digest.js what=del fails with the notes written over a later log's"],
         [broken.laterNotes, script('rows_digest.js', 'what=note'), false, "rows_digest.js what=note fails with the notes written over a later log's"],
-        [ROOT, script('rows_pass_moved.js'), true, "a pass answered after the other tab signed out and in writes no small key over the later log's"],
-        [broken.laterNow, script('rows_pass_moved.js'), false, "rows_pass_moved.js fails with the small key written over a later log's"],
-        [broken.laterNow, script('rows_parts.js', 'what=note'), false, "rows_parts.js what=note fails with the small key written over a later log's"],
+        [ROOT, script('rows_pass_moved.js'), true, 'a pass answered after the other tab signed out and in keeps the notes typed in both tabs'],
         [ROOT, script('frozen_pass.js'), true, 'a pass resumed after the other tab saved keeps a deletion made meanwhile (a session)'],
         [ROOT, script('frozen_pass.js', 'what=edit'), true, 'a pass resumed after the other tab saved keeps a deletion made meanwhile (what=edit)'],
         [ROOT, sign(9290, 'lat=60'), true, 'sign walk 9290 (rows, lat 60) passes'],
@@ -2304,7 +2307,17 @@ function whereIn(St, id) {
         [ROOT, paced(40), true, 'paced walk 40 (rows) keeps the deletion and the setting made last'],
         [broken.stale, paced(40), false, 'paced walk 40 fails with a row read before its note decided'],
         [ROOT, sign(76, 'lat=30', 'deaf=1'), true, 'a pass resumed after the other tab signed out and in sends nothing on the notes before (sign walk seed 76)'],
-        [broken.goingOn, sign(76, 'lat=30', 'deaf=1'), false, 'the walk fails with the pass going on']
+        [broken.goingOn, sign(76, 'lat=30', 'deaf=1'), false, 'the walk fails with the pass going on'],
+        [ROOT, script('rows_push_kept.js'), true, 'a push answered after the other tab signed out puts nothing of the account back on the phone'],
+        [ROOT, script('rows_push_kept.js', 'inagain', 'what=del'), true, 'a push answered after the other tab signed out and in undoes no deletion made there'],
+        [broken.answerTaken, script('rows_push_kept.js'), false, "rows_push_kept.js fails with a push's answer taken in on notes that moved"],
+        [broken.answerTaken, script('rows_push_kept.js', 'inagain', 'what=del'), false, "rows_push_kept.js inagain what=del fails with a push's answer taken in on notes that moved"],
+        [broken.answerTaken, script('rows_parts.js', 'what=note'), false, "rows_parts.js what=note fails with a push's answer taken in on notes that moved"],
+        [broken.passOn, script('rows_push_kept.js'), false, 'rows_push_kept.js fails with the pass going on after its send: signed out, it reads as saved'],
+        [ROOT, script('rows_skip.js'), true, 'a row read before the copy its note holds is read again, and a deletion made since stands'],
+        [ROOT, script('rows_skip.js', 'what=note'), true, 'the same with a note typed since: it stands, and nothing is said of two devices'],
+        [broken.stale, script('rows_skip.js'), false, 'rows_skip.js fails with a row read before its note decided'],
+        [broken.stale, script('rows_skip.js', 'what=note'), false, 'rows_skip.js what=note fails with a row read before its note decided']
       ];
       // A script's failing lines, none where it passed: a script that fails prints one line saying so.
       const runOne = ([dir, [name, args]]) =>
