@@ -696,6 +696,18 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   older copy over a deletion and a setting made since (found by tests/integrity.js before the commit).
   "Edited on two devices" said at a sign-in after a Sign Out that kept the log (RC60-6, a NOTE, the message only;
   2.81 fails that walk another way): tracked.
+- **The recheck of those fixes (RC61, 2026-12-12, Opus 5.5 at full effort):** RC60's fixes held in every variant and
+  broke nothing over 8,000 sign walks, 2,000 paced and 300 tab walks (the nine walk failures were each the same on
+  394fb89 and, where the walk runs, on 2.81: an edit kept over a deletion by the written rule, and walks that stand the
+  clock still between taps). A rows push answered after the other tab signed out was taken in on the notes of the log
+  before: the account's session back on a phone signed out, a deletion made after signing in again undone, or the note
+  typed last lost (RC61-1, older, 2.81 too): `sendOut` checks `otherTab` before taking a push's answer in, and `passOnce`
+  stops after a send whose notes moved, which RC59-2's check had done; with the first check alone the stopped tab went on
+  to read as saved to the account while signed out. With the two checks the small key's guard from RC60 was needed by no
+  case (RC60-4's send of two pushes now stops at the first answer), and it was taken out; the notes' guard stays, which
+  the daily check needs. The recheck's check of RC60-5's skip (rows_skip) went into
+  tests/rows.js. tests/rows.js's reproductions, run one after another, took it past its 15 minutes on GitHub for 2.89
+  (NEW-315): they run two at a time, and the suite took 483 s there on 2.85.
 
 ### r133 (2026-12-08, version 2.84; the day the week starts)
 
