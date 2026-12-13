@@ -438,7 +438,7 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
 export const heldLater = (x: Held, y: Held): boolean =>
   x.t !== y.t ? x.t > y.t : x.a !== y.a ? x.a > y.a : (x.saw ?? -1) > (y.saw ?? -1);
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
-export function notesOut(N: Notes, own = true): void {
+export function notesOut(N: Notes): void {
   // Committed through the gate (gate.ts): a step whose view another copy moved writes nothing.
   if (!logOnPhone() || !gateHolds()) return;
   const stored = rowsStored();
@@ -448,13 +448,12 @@ export function notesOut(N: Notes, own = true): void {
     if (h) rows[k] = heldText(h);
   }
   const text = JSON.stringify({ ...N, rows });
-  // `own` false: written from outside a pass while one is under way (rowsRemoved). The pass must then find the stored notes are not the ones it read, and keep what this write recorded.
   if (text === stored) {
-    if (own) written = text;
+    written = text;
     return;
   }
   if (prefSet(ROWS_KEY, text)) {
-    if (own) written = text;
+    written = text;
     gateMove();
   }
 }
@@ -690,21 +689,16 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
   }
   return { N: notes, read };
 }
-/** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). `busy`: a pass is under way in this tab, and keeps them when it writes (notesOut). */
-export function notesRemoved(acct: string, ep: number, keys: readonly string[], busy: boolean): void {
+/** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). A pass never runs beside the sync in one tab (gate.ts), so the next pass reads them with the notes. */
+export function notesRemoved(acct: string, ep: number, keys: readonly string[]): void {
   const stored = rowsStored();
   const N = notesIn(acct, ep, stored);
   if (!N || !N.n) return;
   N.chk.removed += keys.length;
   const now = Date.now();
   for (const k of keys) N.gone[k] ??= now;
-  if (!busy) {
-    notes = N;
-    written = stored;
-  } else if (notes && notes.acct === acct && notes.ep === ep)
-    // The pass under way compares with the notes it holds: it must know these records went, or it would mark them deleted as its own.
-    for (const k of keys) notes.gone[k] ??= now;
-  notesOut(N, !busy);
+  notes = N;
+  notesOut(N);
 }
 /** The notes in memory; null before a pass read them for this account and log. */
 export const notesNow = (): Notes | null => notes;

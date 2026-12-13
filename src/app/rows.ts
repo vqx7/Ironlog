@@ -90,7 +90,7 @@ export function rowsRemoved(before: Set<string>): void {
   const now = rowsLogKeys();
   const gone = [...before].filter(k => !now.has(k));
   if (!gone.length) return;
-  notesRemoved(cloud.uid, C.ep(), gone, !!running);
+  notesRemoved(cloud.uid, C.ep(), gone);
 }
 /** The device that keeps the account from switching, as Settings > "More" says it under the rows' line: the words,
     and the device's id for **Forget it**. */

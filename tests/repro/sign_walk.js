@@ -122,7 +122,8 @@ if (process.env.WATCHDOG) {
         const p = L.signOut(T, remove, leave ? async () => { reached = true; await gate; } : null);
         if (leave) {
           for (let i = 0; i < 2000 && !reached; i++) { await turn(); if (i % 200 === 199) { clock.t += 1000; T.fire(); } }
-          if (!reached) { say(`${T.name} sign-out never reached its request`); continue; }
+          // Not held after all: it goes on when it gets there (from 2.91 it holds the account's lock while it waits, gate.ts).
+          if (!reached) { open(); say(`${T.name} sign-out never reached its request`); continue; }
           pend[T.name] = { p, open, kind: 'out' }; outPending = true;
           say(`${T.name} sign out${remove ? '' : ' (keep)'}, left during its request`);
           await toOther(true);

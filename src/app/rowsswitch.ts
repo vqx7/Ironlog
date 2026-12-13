@@ -47,8 +47,9 @@ export async function switchNow(): Promise<boolean> {
   } catch (e) {
     /* No answer, or the account refused: the switch is tried again at the next check. One that reached the account
        with its answer lost is learnt from the next read's layout, and this phone then crosses as any other does.
-       Refused because another phone wrote a row since this one read the account (rows_moved) is no fault. */
-    if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) log('rows-switch', e);
+       Refused because another phone wrote a row since this one read the account (rows_moved), or stopped at the gate
+       (gate.ts), is no fault. */
+    if (!isMoved(e) && !/rows_moved/.test(String(rec(e)?.['message'] || e))) log('rows-switch', e);
     return false;
   }
 }

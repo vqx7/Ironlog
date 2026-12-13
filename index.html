@@ -13590,7 +13590,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   var heldLater = (x2, y2) => x2.t !== y2.t ? x2.t > y2.t : x2.a !== y2.a ? x2.a > y2.a : (x2.saw ?? -1) > (y2.saw ?? -1);
-  function notesOut(N2, own3 = true) {
+  function notesOut(N2) {
     if (!logOnPhone() || !gateHolds()) return;
     const stored2 = rowsStored();
     const rows2 = {};
@@ -13600,11 +13600,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const text = JSON.stringify({ ...N2, rows: rows2 });
     if (text === stored2) {
-      if (own3) written = text;
+      written = text;
       return;
     }
     if (prefSet(ROWS_KEY, text)) {
-      if (own3) written = text;
+      written = text;
       gateMove();
     }
   }
@@ -13796,19 +13796,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return { N: notes, read };
   }
-  function notesRemoved(acct2, ep, keys, busy) {
+  function notesRemoved(acct2, ep, keys) {
     const stored2 = rowsStored();
     const N2 = notesIn(acct2, ep, stored2);
     if (!N2 || !N2.n) return;
     N2.chk.removed += keys.length;
     const now3 = Date.now();
     for (const k2 of keys) N2.gone[k2] ??= now3;
-    if (!busy) {
-      notes = N2;
-      written = stored2;
-    } else if (notes && notes.acct === acct2 && notes.ep === ep)
-      for (const k2 of keys) notes.gone[k2] ??= now3;
-    notesOut(N2, !busy);
+    notes = N2;
+    notesOut(N2);
   }
   var notesNow = () => notes;
   function ctxSet(c4) {
@@ -16591,7 +16587,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     try {
       return await trySwitch();
     } catch (e5) {
-      if (!/rows_moved/.test(String(rec(e5)?.["message"] || e5))) log("rows-switch", e5);
+      if (!isMoved(e5) && !/rows_moved/.test(String(rec(e5)?.["message"] || e5))) log("rows-switch", e5);
       return false;
     }
   }
@@ -16855,7 +16851,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const now3 = rowsLogKeys();
     const gone2 = [...before2].filter((k2) => !now3.has(k2));
     if (!gone2.length) return;
-    notesRemoved(cloud.uid, C2.ep(), gone2, !!running);
+    notesRemoved(cloud.uid, C2.ep(), gone2);
   }
   function rowsDiag() {
     if (!cloud.on || !cloud.db || !cloud.db.rows) return null;

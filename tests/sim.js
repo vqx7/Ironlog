@@ -178,7 +178,9 @@ function phoneOf(dir, o = {}) {
   const M = Object.create(Math); M.random = rnd;
   const mod = { exports: {} };
   new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
-  const E = (P.E = mod.exports);
+  /* The switch runs as the app runs it, inside the rows' pass, one step of account work (rows.ts gatePass): a script that
+     makes it at a moment of its own makes it so too, on a build with the one lock (2.91, gate.ts). */
+  const E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
   // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
   E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
   P.window = window; P.localStorage = localStorage; P.document = document;

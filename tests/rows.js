@@ -243,18 +243,20 @@ const CASES = {
     for (const P of r.phones) if (diag(P).findings.length) out.push(`${P.name} recorded a difference: ${diag(P).findings[0].why}`);
     return out;
   },
-  /* A record leaves the log by a sync while the phone's own pass over the rows is under way: it is still noted, though
-     the pass writes the notes after the note was written (REV32-4); the mark B sent deleting it then explains it, so
-     it is no difference (decision 2). */
+  /* A sync asked for while the phone's own pass over the rows is under way, which takes a record out of the log: from
+     2.91 it waits for the pass (gate.ts, one copy's account work at a time; before, it ran inside the pass, REV32-4), and
+     the record is still noted; the mark B sent deleting it then explains it, so it is no difference (decision 2). */
   async 'a record a sync removed while a pass was under way is still counted'(dir, R) {
     const r = await history({ dirs: [dir, dir], rows: R, name: acct(), script: [{ p: 0, op: 'check' }] });
     const [A, B] = r.phones;
     B.E.act(() => { const S = B.state(); S.bodyweights = S.bodyweights.filter(b => b.id !== 'w1'); }); r.clock.t += 1500; await B.tick(); await B.flush();
-    let once = true;
-    A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && once) { once = false; await A.E.cq(A.E.cloudPull); } };
+    let pull = null;
+    A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && !pull) pull = A.E.cq(A.E.cloudPull); };
     await r.run({ p: 0, op: 'note', id: 's1', v: 'typed on A' });
     A.hook = null; await A.settle();
-    if (once || A.state().bodyweights.some(b => b.id === 'w1')) return ['the read of the documents did not run inside the pass'];
+    if (!pull) return ['no read of the documents was asked for during the pass'];
+    await pull; await A.settle();
+    if (A.state().bodyweights.some(b => b.id === 'w1')) return ['the read of the documents asked for during the pass did not run after it'];
     r.clock.t += 61000; await A.tick(); await A.sync(); await A.sync();
     return /, 0 differences, 0 removed with no delete/.test(diag(A).line) && A.rowNotes().chk.removed === 1 ? [] : [`phone A says "${diag(A).line}" and its notes hold ${A.rowNotes().chk.removed}`];
   },
@@ -1207,9 +1209,11 @@ const EDGE = {
     {
       const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, switchable: true, script: [S6(0, 'check')] });
       const [A, B, C] = r.phones;
-      let inside = null;
-      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after') { A.hook = null; inside = await C.E.switchNow(); await C.tick(); await B.sync(); } };
+      let inside = null, bLater = null;
+      // B, the other tab of A's phone, syncs as A's read is answered: from 2.91 it waits for A's account work (gate.ts).
+      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after') { A.hook = null; inside = await C.E.switchNow(); await C.tick(); bLater = B.sync(); } };
       await r.run(S6(0, 'sync'));
+      if (bLater) await bLater;
       const got = inside === true ? [] : ['the account did not switch inside A\'s read'];
       for (const x of [S6(1, 'start', { id: 'k2', v: '2026-10-17' }), S6(1, 'tick', { i: 0 }), S6(0, 'tick', { i: 2 }), S6(0, 'sync'), S6(0, 'check')]) await r.run(x);
       got.push(...openWith(r, [11, 13]));
@@ -2249,40 +2253,28 @@ function whereIn(St, id) {
     /* The rows' rules that need a whole sequence of taps, each shown by a script of tests/repro/ that passes here and
        fails with the rule broken. Run two at a time, as tests/integrity.js runs its scripts: one after another they took
        this suite past its 15 minutes on GitHub.
-       - Two tabs of one phone, one frozen mid-pass and shown again once the other's pass moved the notes on (paced walks
-         80 and 137): each row's note is joined, never written over, so a session restored after the other tab deleted
-         it stays (NEW-309).
-       - A tab signed in while the other, shown, signed in, crossed and made a change: its own crossing, read before that
-         change, stops once it finds that tab crossed (sign walk 38; NEW-313).
-       - The rows' notes and small key of a later log are never written over by a pass or a refused push answered after
-         the other tab signed out and in (rows_digest, rows_draft_stale and rows_switch_moved; RC60-2, RC62-1).
-       - A pass decides the rows it reads with the notes the other tab's pass wrote meanwhile joined in (frozen_pass,
-         sign walks 9290 and 10039; RC60-5), and leaves a row read before the copy its note holds to a later read: decided,
-         paced walk 40 took an older copy over a deletion and a setting made since.
-       - A pass resumed after the other tab signed out and in takes that tab's emptied log in and stops, its notes being
-         of the log before (sign walk 76; NEW-314).
-       - A push answered after the other tab signed out, or out and in, takes nothing of its answer in and sends no more,
-         and the pass stops without saying the phone is saved to the account (rows_push_kept, rows_parts and
-         rows_pass_moved; RC59-2, RC60-4, RC61-1); a row read before the copy its note holds, left to a later read, is
-         read again and the lifter's change since stands (rows_skip). */
+       - From 2.91 one rule holds what each check did before (gate.ts): one copy of the app does account work at a time,
+         under one lock that a copy frozen holding it gives up after 10 s, and every step checks the gate mark before
+         each request and after each answer and commits only while it holds, so a step overtaken by the other tab's
+         commit, a sign-out or a sign-in writes and takes in nothing it read before and starts again from the notes as
+         stored. The scripts that showed each check: two tabs, one frozen mid-pass and shown again once the other's pass
+         moved the notes on (paced walks 80 and 137; NEW-309); a pass or a refused push answered after the other tab
+         signed out and in (rows_digest, rows_draft_stale, rows_switch_moved; RC60-2, RC62-1); a pass resumed after
+         the other tab saved (frozen_pass, sign walk 10039; RC60-5); a push answered after the other tab signed out, or
+         out and in (rows_push_kept, rows_pass_moved; RC59-2, RC60-4, RC61-1). Each fails with the gate turned off, and
+         those whose overtaking commit is a pass's own fail with commits that move no mark.
+       - A tab signed in while the other, shown, signed in, crossed and made a change (sign walk 38; NEW-313), and a send
+         in two pushes answered late (rows_parts): kept, and no longer reachable with the gate and the lock both off.
+       - A row read before the copy its note holds is left to a later read, and the lifter's change since stands
+         (paced walk 40, rows_skip). */
     {
+      const gate = fs.readFileSync(path.join(ROOT, 'src', 'app', 'gate.ts'), 'utf8');
+      const off = [['  gateCheck();\n  const r = await ask();\n  gateCheck();\n  return r;', '  return ask();'], ['  if (!inStep || stored() === held) return true;', '  return true;']];
+      ok(off.every(([a]) => gate.includes(a)), 'the gate\'s checks are where the broken copies below take them out', off.map(([a]) => a.slice(0, 40)));
       const broken = {
-        joined: brokenCopy('the rows\' notes written over', [
-          [`      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``],
-          [`  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));\n`, ``]
-        ]),
-        crossed: brokenCopy('a crossing made again over another tab\'s', `  if (crossedStored(W.acct, W.ep)) return 'elsewhere';\n`, ``),
-        laterNotes: brokenCopy('notes written over a later log\'s', `  if (ofLaterLog(rowsStored(), N.ep)) return;\n`, ``),
-        asRead: brokenCopy('rows decided on the notes as the pass read them', `  notesJoined(N);\n`, ``),
-        stale: brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``),
-        goingOn: brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`),
-        laterNow: brokenCopy('a small key written over a later log\'s', `  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``),
-        answerTaken: brokenCopy('a push\'s answer taken in on notes that moved', `    if (!otherTab(N.ep)) return false;\n`, ``),
-        answerAndNow: brokenCopy('a push\'s answer taken in on notes that moved, and a small key written over a later log\'s', [
-          [`    if (!otherTab(N.ep)) return false;\n`, ``],
-          [`  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``]
-        ]),
-        passOn: brokenCopy('a pass going on after a send whose notes moved', `    // The notes moved while it was on its way (above sendOut): the pass stops, and says nothing of the account.\n    if (!otherTab(ep)) return;\n`, ``)
+        gate: brokenCopy('the gate turned off: no check at a request, an answer or a commit', off),
+        marks: brokenCopy('a step\'s commits move no gate mark', '  if (!inStep && !always) return;', '  if (!always) return;'),
+        stale: brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``)
       };
       const paced = seed => ['paced_walk.js', ['rows', String(seed), '1', 'lat=60']];
       const sign = (seed, ...more) => ['sign_walk.js', ['rows', String(seed), '1', 'steps=30', ...more]];
@@ -2291,38 +2283,39 @@ function whereIn(St, id) {
       const jobs = [
         [ROOT, paced(80), true, "a tab frozen mid-pass keeps the other tab's rows' notes (walk seed 80)"],
         [ROOT, paced(137), true, "a tab frozen mid-pass keeps the other tab's rows' notes (walk seed 137)"],
-        [broken.joined, paced(80), false, "walk 80 fails with the rows' notes written over"],
-        [broken.joined, paced(137), false, "walk 137 fails with the rows' notes written over"],
+        [broken.gate, paced(80), false, 'walk 80 fails with the gate off'],
+        [broken.gate, paced(137), false, 'walk 137 fails with the gate off'],
+        [broken.marks, paced(80), false, 'walk 80 fails with commits that move no mark'],
+        [broken.marks, paced(137), false, 'walk 137 fails with commits that move no mark'],
         [ROOT, sign(38, 'lat=30', 'deaf=1'), true, 'a crossing another tab made while this one read stands (sign walk seed 38)'],
-        [broken.crossed, sign(38, 'lat=30', 'deaf=1'), false, 'the walk fails with the crossing made again'],
         [ROOT, script('rows_digest.js', 'what=del'), true, 'a deletion made in the later log stays deleted after a daily check answered late'],
         [ROOT, script('rows_digest.js', 'what=note'), true, 'nothing is said of two devices after a daily check answered late'],
         [ROOT, script('rows_parts.js', 'what=note'), true, 'a send in two pushes answered late keeps the note typed in the later log'],
-        [broken.laterNotes, script('rows_digest.js', 'what=del'), false, "rows_digest.js what=del fails with the notes written over a later log's"],
-        [broken.laterNotes, script('rows_digest.js', 'what=note'), false, "rows_digest.js what=note fails with the notes written over a later log's"],
+        [broken.gate, script('rows_digest.js', 'what=del'), false, 'rows_digest.js what=del fails with the gate off'],
+        [broken.gate, script('rows_digest.js', 'what=note'), false, 'rows_digest.js what=note fails with the gate off'],
         [ROOT, script('rows_pass_moved.js'), true, 'a pass answered after the other tab signed out and in keeps the notes typed in both tabs'],
+        [broken.gate, script('rows_pass_moved.js'), false, 'rows_pass_moved.js fails with the gate off'],
         [ROOT, script('frozen_pass.js'), true, 'a pass resumed after the other tab saved keeps a deletion made meanwhile (a session)'],
         [ROOT, script('frozen_pass.js', 'what=edit'), true, 'a pass resumed after the other tab saved keeps a deletion made meanwhile (what=edit)'],
+        [broken.gate, script('frozen_pass.js'), false, 'frozen_pass.js fails with the gate off'],
+        [broken.gate, script('frozen_pass.js', 'what=edit'), false, 'frozen_pass.js what=edit fails with the gate off'],
+        [broken.marks, script('frozen_pass.js'), false, 'frozen_pass.js fails with commits that move no mark'],
+        [broken.marks, script('frozen_pass.js', 'what=edit'), false, 'frozen_pass.js what=edit fails with commits that move no mark'],
         [ROOT, sign(9290, 'lat=60'), true, 'sign walk 9290 (rows, lat 60) passes'],
         [ROOT, sign(10039, 'lat=60'), true, 'sign walk 10039 (rows, lat 60) passes'],
-        [broken.asRead, script('frozen_pass.js'), false, 'frozen_pass.js fails with the rows decided on the notes as read'],
-        [broken.asRead, script('frozen_pass.js', 'what=edit'), false, 'frozen_pass.js what=edit fails with the rows decided on the notes as read'],
-        [broken.asRead, sign(9290, 'lat=60'), false, 'sign walk 9290 fails with the rows decided on the notes as read'],
-        [broken.asRead, sign(10039, 'lat=60'), false, 'sign walk 10039 fails with the rows decided on the notes as read'],
+        [broken.gate, sign(10039, 'lat=60'), false, 'sign walk 10039 fails with the gate off'],
+        [broken.marks, sign(10039, 'lat=60'), false, 'sign walk 10039 fails with commits that move no mark'],
         [ROOT, paced(40), true, 'paced walk 40 (rows) keeps the deletion and the setting made last'],
         [broken.stale, paced(40), false, 'paced walk 40 fails with a row read before its note decided'],
         [ROOT, sign(76, 'lat=30', 'deaf=1'), true, 'a pass resumed after the other tab signed out and in sends nothing on the notes before (sign walk seed 76)'],
-        [broken.goingOn, sign(76, 'lat=30', 'deaf=1'), false, 'the walk fails with the pass going on'],
         [ROOT, script('rows_push_kept.js'), true, 'a push answered after the other tab signed out puts nothing of the account back on the phone'],
         [ROOT, script('rows_push_kept.js', 'inagain', 'what=del'), true, 'a push answered after the other tab signed out and in undoes no deletion made there'],
-        [broken.answerTaken, script('rows_push_kept.js'), false, "rows_push_kept.js fails with a push's answer taken in on notes that moved"],
-        [broken.answerTaken, script('rows_push_kept.js', 'inagain', 'what=del'), false, "rows_push_kept.js inagain what=del fails with a push's answer taken in on notes that moved"],
-        [broken.answerAndNow, script('rows_parts.js', 'what=note'), false, "rows_parts.js what=note fails with a push's answer taken in on notes that moved and the small key written over a later log's (either alone holds it)"],
-        [broken.passOn, script('rows_push_kept.js'), false, 'rows_push_kept.js fails with the pass going on after its send: signed out, it reads as saved'],
+        [broken.gate, script('rows_push_kept.js'), false, 'rows_push_kept.js fails with the gate off'],
+        [broken.gate, script('rows_push_kept.js', 'inagain', 'what=del'), false, 'rows_push_kept.js inagain what=del fails with the gate off'],
         [ROOT, script('rows_draft_stale.js', 'what=note'), true, 'a refused push answered after the other tab signed out and in keeps the note typed in the later log'],
         [ROOT, script('rows_switch_moved.js', 'order=answer'), true, 'the switch answered after the other tab signed out and in writes no small key over the later log\'s'],
-        [broken.laterNow, script('rows_draft_stale.js', 'what=note'), false, "rows_draft_stale.js what=note fails with the small key written over a later log's"],
-        [broken.laterNow, script('rows_switch_moved.js', 'order=answer'), false, "rows_switch_moved.js order=answer fails with the small key written over a later log's"],
+        [broken.gate, script('rows_draft_stale.js', 'what=note'), false, 'rows_draft_stale.js what=note fails with the gate off'],
+        [broken.gate, script('rows_switch_moved.js', 'order=answer'), false, 'rows_switch_moved.js order=answer fails with the gate off'],
         [ROOT, script('rows_skip.js'), true, 'a row read before the copy its note holds is read again, and a deletion made since stands'],
         [ROOT, script('rows_skip.js', 'what=note'), true, 'the same with a note typed since: it stands, and nothing is said of two devices'],
         [broken.stale, script('rows_skip.js'), false, 'rows_skip.js fails with a row read before its note decided'],
@@ -2806,13 +2799,6 @@ function whereIn(St, id) {
   if (part('broken')) {
     const BROKEN = [
       ['a row a read brought in waits only for the pass that read it', `      if (MIRRORED.has(X['kind']) && k !== ORDER_ROW) N.wait[k] ??= Date.now();`, ``, ['a row read by a pass that stopped early is still left alone by the next pass']],
-      ['a count written during a pass is written over by the pass', `    if (own) written = text;
-    return;
-  }
-  if (prefSet(ROWS_KEY, text) && own) written = text;`, `    written = text;
-    return;
-  }
-  if (prefSet(ROWS_KEY, text)) written = text;`, ['a record a sync removed while a pass was under way is still counted']],
       ['the layout is forgotten when the app is closed', `  const mine = !!L && L['acct'] === cloud.uid;`, `  const mine = false && !!L;`, ['an account that asks for a newer build: the phone stops syncing and says to update']],
       ['a level that is not a number is read as the first', `typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : Infinity`, `typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : 1`, ['an account that asks for a newer build: the phone stops syncing and says to update']],
       ['a record gone from the log is not marked in its row', `    if (!h) return null;
@@ -2829,7 +2815,7 @@ function whereIn(St, id) {
       ['a row the documents decided against is never sent over', `      const ripe = since !== undefined && now - since >= WAIT_MS && C.pulledAt() > since;`, `      const ripe = false && since !== undefined && now - since >= WAIT_MS && C.pulledAt() > since;`, ["a row the documents decided against is sent over, and the difference recorded"]],
       ['a row is sent over the account\'s at once, with no wait', `      const ripe = since !== undefined && now - since >= WAIT_MS && C.pulledAt() > since;`, `      const ripe = true;`, ["a row the documents decided against is sent over, and the difference recorded", "a row ahead of the documents a phone holds is left alone"]],
       ['every read starts after the phone\'s own last write, whatever another phone wrote before it', `    if (top - N.n === own) N.n = top;`, `    N.n = top;`, ['a row another phone wrote while this phone was writing is read at the next pass']],
-      ['a tab writes the notes it read before over what another tab has stored since', [[`notes.ep !== ep || stored !== written) {`, `notes.ep !== ep) {`], [`if (stored !== null && stored !== written) {`, `if (stored === 'never') {`]], '', ['a second tab of the phone never writes its older notes over what the first recorded']],
+      ['a tab writes the notes it read before over what another tab has stored since', `notes.ep !== ep || stored !== written) {`, `notes.ep !== ep) {`, ['a second tab of the phone never writes its older notes over what the first recorded']],
       ['a mark read by its time alone, not its device', `  if (h.saw === null || h.saw !== h.t || h.sawDev !== h.dev) return 'log';`, `  if (h.saw === null || h.saw !== h.t) return 'log';`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the app\'s own write sent with its count unmoved', `  if (h && t === h.t) return { t: h.t, dev: h.dev, a: h.a + 1 };`, `  if (h && t === h.t) return { t: h.t, dev: h.dev, a: h.a };`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['an account begun again is not noticed', `  if (!none() && (ansNum(p['top']) < N.n || (N.made !== null && (!L || L.made !== N.made)))) {`, `  if (!none() && ansNum(p['top']) < -1) {`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
