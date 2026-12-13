@@ -392,8 +392,9 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   grid's range chips; a
   time window or a change over time is not clutter, so each is back, the switch now setting the whole of Muscles.
 - **The demo (NEW-320):** lifts climbing a rep a session, most a rep every four, two stalled for five weeks and one
-  slipping, so the week's word reads as a real log does. Its eight weeks still give most of its 48 lifts a PR in any 4
-  weeks, as a lifter's first two months on a program do: NEW-328.
+  slipping, so the week's word reads as a real log does. Most of its 48 lifts still set a PR in any 4 weeks: by the
+  app's own rules a lift that sets none in 4 weeks reads stalled (a rep every 7 sessions or slower gives 13 lifts with a
+  PR and 32 stuck), so a demo with few PRs would be a demo of stalls.
 - **Words (NEW-321):** every help text past 60 words rewritten (tests/wording.js 10), the detail in the Guide.
 
 ### r138 (2026-12-09, version 2.89; Swap's closest matches by movement first; tracker row NEW-147)
