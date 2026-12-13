@@ -12,6 +12,7 @@ import type { Base, CloudSent, SyncNote } from './store';
 import { log, NOTES_NOW } from './storage';
 import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
+import { gateMove } from './gate';
 
 /* ---------- the sync notes ---------- */
 
@@ -157,6 +158,8 @@ export function notesAt(ep: number): void {
 /** The notes in this tab now describe a new log (above): forgotten, or another account's. */
 export const newEp = (): void => {
   notesEp = Math.max(Date.now(), notesEp + 1);
+  // Every copy's step under way read the log before: its next request stops (gate.ts).
+  gateMove(true);
   // The rows' notes describe the log the notes before did: forgotten with them.
   rowsForget();
 };
@@ -323,6 +326,7 @@ export function saveMeta(): boolean {
     });
     localStorage.setItem(SYNC_KEY, text);
     notesSeen = text;
+    gateMove();
     return true;
   } catch (e) {
     log('sync-meta', e);

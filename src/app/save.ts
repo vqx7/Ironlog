@@ -7,6 +7,7 @@ import { fx, state } from './store';
 import { KEY, device, keepStorage, log, logLost } from './storage';
 import { kept, logBusy, logElsewhere, logFromDb, storedBase, writeLog } from './logstore';
 import type { OtherSave } from './logstore';
+import { gateMove } from './gate';
 import { parseJson } from './records';
 
 /** What runs after each write of the log to this device succeeds (onSaved). */
@@ -150,6 +151,7 @@ export function writeTakenIn(): boolean {
   try {
     writeLocal();
     device.ok = true;
+    gateMove();
   } catch (e) {
     device.ok = false;
     log('storage', e);

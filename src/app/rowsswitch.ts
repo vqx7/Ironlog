@@ -33,6 +33,7 @@ import { arr, rec } from './records';
 import type { Rec } from './records';
 import { mirrorInStep } from './rowsmirror';
 import { lookAtSwitch, rowSync, rowsSwitched, rowsUnsent, writeDocsBack } from './rowsync';
+import { accountWork } from './gate';
 
 /** How many times Switch back reads again and tries again when another phone writes in between. */
 const BACK_TRIES = 3;
@@ -130,7 +131,8 @@ async function trySwitch(): Promise<boolean> {
 /** Switch back from this phone (above): 'done', 'unsent' when something could not be saved first, or 'failed' (nothing changed in what decides). */
 export async function switchBack(): Promise<'done' | 'unsent' | 'failed'> {
   try {
-    return await tryBack();
+    // One piece of account work: no other copy's step runs between its sync, its writes and the layout (gate.ts).
+    return (await accountWork(tryBack)) ?? 'failed';
   } catch (e) {
     log('rows-back', e);
     return 'failed';

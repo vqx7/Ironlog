@@ -12,11 +12,10 @@ import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
 import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
 import { logOnPhone } from './save';
+import { gateMove } from './gate';
 
 /** The key the rows' notes are saved under (taken over once from where an older build kept them, storage.ts notesTakenOver). */
 const ROWS_KEY = NOTES_NOW.rows;
-/** The name of the lock one pass at a time across a phone's tabs holds, as older builds name it. */
-export const ROWS_LOCK = NOTES_BEFORE.rows;
 /** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened: the account's, read by every build. */
 const LAYOUT_KEY = NOTES_BEFORE.rows + '.layout';
 /** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
@@ -519,7 +518,10 @@ export function notesOut(N: Notes, own = true): void {
     if (own) written = text;
     return;
   }
-  if (prefSet(ROWS_KEY, text) && own) written = text;
+  if (prefSet(ROWS_KEY, text)) {
+    if (own) written = text;
+    gateMove();
+  }
 }
 /** What the other parts of the rows forget with the notes: what they kept of the log and of the account. */
 const forgets = new Set<() => void>();

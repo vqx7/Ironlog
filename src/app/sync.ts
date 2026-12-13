@@ -53,7 +53,18 @@ import { rowsAsked, rowsBlocked, rowsDecideHere, rowsForget, rowsGate } from './
 import { backLog, crossBackOrSync, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
 import { rowsLogKeys } from './rowslog';
 import { acct, cloud, fx, setState, state, ui } from './store';
-import type { Base, CloudDb, CloudDbIn, CloudDoc, CloudRef, CloudSeen, CloudStatus, State, SyncNote } from './store';
+import type {
+  Base,
+  CloudDb,
+  CloudDbIn,
+  CloudDoc,
+  CloudRef,
+  CloudRows,
+  CloudSeen,
+  CloudStatus,
+  State,
+  SyncNote
+} from './store';
 import {
   KEY,
   capturePost,
@@ -97,6 +108,7 @@ import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
 import type { Kept } from './twoplaces';
 import { firstJoin, joinLogs, madeHere } from './firstjoin';
+import { MOVED_TRIES, accountWork, gated, isMoved } from './gate';
 
 /** Sync's timings, in milliseconds: a save once the taps pause, a flush once
     they pause (the edit notes' own wait is the tracker's, edits.ts), the wait for any answer from the account,
@@ -304,12 +316,46 @@ function absorbLegacy(L: { bodyweights: unknown[]; measurements: unknown[] }): b
   );
   return true;
 }
-/** Queues a sync step after the ones in flight, so reads and writes never interleave. */
+/** Queues a sync step after the ones in flight, so reads and writes never interleave; each runs as account work (step). */
 export const cq = (fn: () => unknown): Promise<unknown> =>
-  (cloud.chain = cloud.chain.then(fn, () => {
-    // A step that failed does not stop the queue: the next step runs anyway, and each reports its own errors (cloudFail).
-    return fn();
-  }));
+  (cloud.chain = cloud.chain.then(
+    () => step(fn),
+    () => {
+      // A step that failed does not stop the queue: the next step runs anyway, and each reports its own errors (cloudFail).
+      return step(fn);
+    }
+  ));
+/** Set where a step's failure handling met the gate moved (cloudFail): the step is started again, not failed. */
+let movedHere = false;
+/* One step of account work, under the one lock and through the gate (gate.ts). Where another copy moved the gate while
+   it waited, it wrote and took in nothing after that, and it starts again from the notes and the log as stored, at most
+   MOVED_TRIES times; the next sync goes on after that. */
+async function step(fn: () => unknown): Promise<unknown> {
+  return accountWork(async () => {
+    for (let n = 0; ; n++) {
+      movedHere = false;
+      let out: unknown;
+      try {
+        out = await fn();
+      } catch (e) {
+        if (!isMoved(e)) throw e;
+        // Stopped at the gate: started again below from the notes and the log as stored.
+        movedHere = true;
+      }
+      if (!movedHere) return out;
+      if (n >= MOVED_TRIES || freshRead() === 'stop') return undefined;
+    }
+  });
+}
+/** Takes the log and the notes as stored before a step starts again: another copy's save merged in, notes of another log taken whole. 'stop' where the step must not run now (that copy's documents still being read, or the notes name another account). */
+function freshRead(): 'stop' | 'go' {
+  const other = storedElsewhere();
+  if (other === 'reading') return 'stop';
+  if (other) mergeIn(other, false);
+  if (notesMoved() === 'stop') return 'stop';
+  notesCatchUp();
+  return 'go';
+}
 /** A promise, or a timeout error after ms; a failure that comes after the timeout is logged under `area`, so a slow one keeps its own reason. */
 export function withTimeout<T>(pr: Promise<T>, ms: number, area = 'sync-late'): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -356,6 +402,11 @@ function ref(id: string): CloudRef {
   return cloud.db.doc(`data/users/${cloud.uid}/${id}`);
 }
 function cloudFail(e: unknown): void {
+  // Stopped at the gate: started again by its queue (step), with nothing said.
+  if (isMoved(e)) {
+    movedHere = true;
+    return;
+  }
   const E = rec(e);
   const c = codeOf(e);
   /* The account's documents refused the write: its rows decide now (SUPABASE.md, Part 9). The layout is read, and the
@@ -1898,24 +1949,41 @@ function stillSeen(d: Rec | null, seen: CloudSeen): boolean {
    whose documents live in one test's page or are written one request at a time. */
 function storeOf(raw: CloudDbIn): CloudDb {
   return {
-    rows: raw.rows,
+    rows: raw.rows && rowsGated(raw.rows),
     errors: raw.errors,
-    collection: p => raw.collection(p),
+    collection: p => {
+      const c = raw.collection(p);
+      return { get: () => gated(() => c.get()) };
+    },
     doc(path) {
       const d = raw.doc(path);
       return {
-        get: () => d.get(),
-        async setIf(doc, seen) {
-          if (typeof d.setIf === 'function') return d.setIf(doc, seen);
-          if (typeof d.set !== 'function') throw new Error('The cloud store cannot write.');
-          const now = await d.get();
-          if (!stillSeen(now && now.exists ? rec(now.data()) : null, seen)) return false;
-          await d.set(doc);
-          return true;
-        }
+        get: () => gated(() => d.get()),
+        setIf: (doc, seen) => gated(() => setIfOn(d, doc, seen))
       };
     }
   };
+}
+/** The account's rows with every request through the gate (gate.ts). */
+function rowsGated(R: CloudRows): CloudRows {
+  const G: CloudRows = {
+    push: (rows, top) => gated(() => R.push(rows, top)),
+    pull: (since, most) => gated(() => R.pull(since, most)),
+    digest: () => gated(() => R.digest()),
+    list: (since, most) => gated(() => R.list(since, most))
+  };
+  const g = R.guarded;
+  if (typeof g === 'function') G.guarded = () => gated(() => g.call(R));
+  return G;
+}
+/** A conditional write on a backend that has one, else read, compared and written (above). */
+async function setIfOn(d: ReturnType<CloudDbIn['doc']>, doc: CloudDoc, seen: CloudSeen): Promise<boolean> {
+  if (typeof d.setIf === 'function') return d.setIf(doc, seen);
+  if (typeof d.set !== 'function') throw new Error('The cloud store cannot write.');
+  const now = await d.get();
+  if (!stillSeen(now && now.exists ? rec(now.data()) : null, seen)) return false;
+  await d.set(doc);
+  return true;
 }
 /* Where the cloud copy lives. The standalone app's backend
    (scripts/cloud-supabase.js) plugs in by defining window.ironlogCloud as an
@@ -1991,10 +2059,8 @@ export const cloudFirstPull = (): boolean => cloud.on && firstPull;
      switch made. A browser without Web Locks (Safari before 15.4) runs it at
      once. */
 /** Runs fn in one tab of this app at a time (above); at once where the browser has no Web Locks. */
-async function oneTab<T>(fn: () => Promise<T>): Promise<T> {
-  const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (L && typeof L.request === 'function') return await L.request(KEY + '.account', () => fn());
-  return fn();
+async function oneTab<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  return accountWork(fn);
 }
 /** The notes as stored now, and the log with them when another tab moved them to another account: a tab acts on what is stored, not on what it read before (above). */
 function readStored(): void {

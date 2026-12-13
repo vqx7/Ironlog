@@ -38,7 +38,6 @@ import {
   MIRRORED,
   NO_TABLE,
   NOW_KEY,
-  ROWS_LOCK,
   nowStored,
   rowsStored,
   ansNum,
@@ -65,6 +64,7 @@ import {
   sumOf,
   turnOff
 } from './rowsnotes';
+import { gateMove, isMoved } from './gate';
 import type { Held, Notes } from './rowsnotes';
 import { bodyOf, recsOf, timeOf } from './rowslog';
 import type { Mine } from './rowslog';
@@ -92,12 +92,11 @@ export function rowsyncStart(c: SyncCtx): void {
   rowsOnForget(syncForget);
 }
 
-/** The rows of one read and of one write (the first phase's limits), the tries of a refused write of the workout, and how long a tab waits for another tab's sync. */
+/** The rows of one read and of one write (the first phase's limits), and the tries of a refused write of the workout. */
 const PAGE = 500,
   WRITE_ROWS = 200,
   WRITE_BYTES = 400000,
-  DRAFT_TRIES = 3,
-  LOCK_MS = 10000;
+  DRAFT_TRIES = 3;
 /** A write sent with no answer yet: its version, where and what it said the record is, so a row read later with it is
     known as this phone's own, and the change number read before it was sent (`n`). A request with no answer may
     still reach the account at any time, so a write the first whole read from that number on does not bring is
@@ -209,7 +208,10 @@ function nowOut(W: Now): void {
   if (ofLaterLog(nowStored(), W.ep)) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
-  if (prefSet(NOW_KEY, text)) nowText = text;
+  if (prefSet(NOW_KEY, text)) {
+    nowText = text;
+    gateMove();
+  }
 }
 /** The small key for this account and log, as stored now (another tab may have written it since). */
 function nowFor(acct: string, ep: number): Now {
@@ -657,10 +659,11 @@ export async function rowSync(): Promise<void> {
   S.status('connecting');
   try {
     const began = Date.now();
-    await oneTab(() => syncOnce(R, acct, C.ep()));
+    await syncOnce(R, acct, C.ep());
     counted().ms = Date.now() - began;
   } catch (e) {
-    log('rows-sync', e);
+    // Stopped at the gate: no fault, started again by the queue (sync.ts step, through S.fail).
+    if (!isMoved(e)) log('rows-sync', e);
     if (/rows_limit/.test(said(e)))
       S.status('offline', 'Your account is full. Export a backup and delete old demo data.');
     else S.fail(e);
@@ -671,31 +674,6 @@ const said = (e: unknown): string => {
   const m = rec(e)?.['message'];
   return typeof m === 'string' ? m : String(e);
 };
-/** Runs `fn` while this tab holds the rows' lock, waiting at most LOCK_MS for another tab's: a tab frozen in the
-    background with the lock never stops this one from saving, which is safe because the notes and the log are read
-    as stored, and another tab's save is merged in before the log is written. */
-async function oneTab(fn: () => Promise<void>): Promise<void> {
-  const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (!L || typeof L.request !== 'function' || typeof AbortController === 'undefined') return fn();
-  const stop = new AbortController();
-  const t = setTimeout(() => {
-    stop.abort();
-  }, LOCK_MS);
-  let ran = false;
-  try {
-    await L.request(ROWS_LOCK + '.sync', { signal: stop.signal }, async () => {
-      clearTimeout(t);
-      ran = true;
-      await fn();
-    });
-  } catch (e) {
-    clearTimeout(t);
-    if (ran || rec(e)?.['name'] !== 'AbortError') throw e;
-    // Waited long enough for another tab: this one syncs without the lock.
-    log('rows-lock', e);
-    await fn();
-  }
-}
 /* A pass decides on the log as stored. A save another tab made since this one read the log is merged in first, with
    that tab's edit time of each record it took in; what keeps that save is this tab's own save, which merges it in again
    before it writes (saveNow). Where the other tab's documents are still being read from the database, or this tab
