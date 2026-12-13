@@ -468,8 +468,8 @@ export function notesJoined(N: Notes): void {
   const other = notesIn(N.acct, N.ep, stored);
   if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
 }
-/** Whether `text`, the rows' notes as stored, are of a log later than `ep`: another tab signed out, or in, since. */
-function ofLaterLog(text: string | null, ep: number): boolean {
+/** Whether `text`, the rows' notes or small key as stored, is of a log later than `ep`: another tab signed out, or in, since. */
+export function ofLaterLog(text: string | null, ep: number): boolean {
   try {
     const m = rec(parseJson(text || 'null'));
     return !!m && typeof m['ep'] === 'number' && m['ep'] > ep;

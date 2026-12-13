@@ -622,9 +622,17 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   before: the account's session back on a phone signed out, a deletion made after signing in again undone, or the note
   typed last lost (RC61-1, older, 2.81 too): `sendOut` checks `otherTab` before taking a push's answer in, and `passOnce`
   stops after a send whose notes moved, which RC59-2's check had done; with the first check alone the stopped tab went on
-  to read as saved to the account while signed out. With the two checks the small key's guard from RC60 was needed by no
-  case (RC60-4's send of two pushes now stops at the first answer), and it was taken out; the notes' guard stays, which
-  the daily check needs. The recheck's check of RC60-5's skip (rows_skip) went into
+  to read as saved to the account while signed out. With the two checks the small key's guard from RC60 failed no case
+  when broken, and it was taken out; the notes' guard stayed, which the daily check needs.
+- **The recheck of that fix (RC62, 2026-12-12 to 13, Opus 5.5 at full effort):** RC61's checks held (109 earlier
+  reproductions, 10,300 walks, every suite). Taking out the small key's guard was wrong: a refused write of the workout
+  (`sendOut`'s catch) and the switch to the rows (`rowsSwitched`, `lookAtSwitch`) still write the small key after an await
+  with no check, so the log before's small key went over a fresh sign-in's, that log crossed again as a first read, and
+  a note typed offline went to Recently deleted (RC62-1, RC62-2, new in b12bbe6; the build before kept it). The guard is
+  back, with those two cases as its tests. A case no test needs is not a case nothing needs: what guards a writer stays
+  until a design makes it impossible to reach (the plan for 2.90, claude/ironlog-2.90-sync-plan.md). A Sign Out answered
+  late in a tab deaf to the other, the documents deciding, removes a log the other tab changed and a deletion comes back
+  (RC62-3, the same on 16c6db6; 2.81 fails those walks too): a known limit of the documents, tracked. The recheck's check of RC60-5's skip (rows_skip) went into
   tests/rows.js. tests/rows.js's reproductions, run one after another, took it past its 15 minutes on GitHub for 2.89
   (NEW-315): they run two at a time, and the suite took 483 s there on 2.85.
 
