@@ -74,7 +74,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
         { exId: 'cableFly', rr: [10, 15], sets: rs.map(r => ({ w: 35 * LB, r, rir: 1, done: true })) },
         // Leg press at 16 reps, 1 in reserve: past 12 to failure, so no 1RM estimate.
         { exId: 'legPress', rr: [15, 20], sets: [0, 1, 2].map(() => ({ w: (300 + i * 10) * LB, r: 16, rir: 1, done: true })) }] }));
-      L.invalidate(); const head = id => { L.ui.tab = 'dash'; L.ui.dashEx = id; L.render(); return document.querySelector('#view [data-mkey="exercise"] .headline').innerText.replace(/\s*i$/, '').trim(); };
+      L.invalidate(); const head = id => { L.ui.tab = 'dash'; L.ui.dashEx = id; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:lift'] = true; L.render(); return document.querySelector('#view [data-mkey="exercise"] .headline').innerText.replace(/\s*i$/, '').trim(); }; /* Any Lift opened, as a lifter opens it (WebKit gives no text from a closed fold) */
       const o = { fly: head('cableFly'), lp: head('legPress'), flySt: L.IDX().exStats.cableFly.moving, lpBest: L.IDX().exStats.legPress.best };
       s.sessions = keep; L.invalidate(); return o;
     });
