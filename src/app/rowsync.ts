@@ -22,7 +22,7 @@ import { normalize } from './normalize';
 import { cloud, fx, setState, state } from './store';
 import type { CloudRows, CloudStatus, RowIn, State } from './store';
 import { device, log, prefSet, undoKeeps } from './storage';
-import { normChunk, notesEpNow, storedEp, timesIn } from './syncnotes';
+import { normChunk, timesIn } from './syncnotes';
 import { photoHeld, photoNote, photoPending, photoSent, photoTake } from './photo';
 import { storedElsewhere, writeTakenIn, logOnPhone } from './save';
 import type { OtherSave } from './logstore';
@@ -52,9 +52,7 @@ import {
   layoutTaken,
   notesDigest,
   notesFor,
-  notesJoined,
   notesOut,
-  ofLaterLog,
   placeOf,
   rowsDecide,
   rowsDecideHere,
@@ -64,7 +62,7 @@ import {
   sumOf,
   turnOff
 } from './rowsnotes';
-import { gateMove, isMoved } from './gate';
+import { gateHolds, gateMove, isMoved } from './gate';
 import type { Held, Notes } from './rowsnotes';
 import { bodyOf, recsOf, timeOf } from './rowslog';
 import type { Mine } from './rowslog';
@@ -190,22 +188,10 @@ function nowIn(acct: string, ep: number): Now {
     crossed: m['crossed'] === true
   };
 }
-/** Whether the small key as stored says this account's log was crossed to its rows, by another tab of this phone. */
-function crossedStored(acct: string, ep: number): boolean {
-  try {
-    const m = rec(parseJson(nowStored() || 'null'));
-    return !!m && m['acct'] === acct && m['ep'] === ep && m['crossed'] === true;
-  } catch (e) {
-    // A small key that cannot be read says nothing of a crossing: this tab's own crossing goes on.
-    log('rows-now', e);
-    return false;
-  }
-}
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
 function nowOut(W: Now): void {
-  if (!logOnPhone()) return;
-  // A later log's small key is never written over (above notesOut): read as none, it made that log cross again.
-  if (ofLaterLog(nowStored(), W.ep)) return;
+  // Committed through the gate (gate.ts): a step whose view another copy moved writes nothing.
+  if (!logOnPhone() || !gateHolds()) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
   if (prefSet(NOW_KEY, text)) {
@@ -679,17 +665,15 @@ const said = (e: unknown): string => {
    before it writes (saveNow). Where the other tab's documents are still being read from the database, or this tab
    cannot reach its log (storage.ts logLost), this tab's log lacks what the other tab saved: a pass deciding on it
    would send the other tab's new records as deleted and its corrections as older copies, so it decides and sends
-   nothing, and runs again once the read is in (the merge saves, and a save syncs). A pass on the notes of log `ep` stops
-   too where the notes moved to a later log meanwhile (another tab signed out, or in): the save just merged in may be
-   that tab's emptied log, which those notes would read as every record deleted (the sync then takes the notes as
-   stored, sync.ts notesMoved). */
-/** Merges in another tab's save not yet heard (above); false where this tab does not hold the log as stored, or the notes of log `ep` are no longer the phone's, and the pass must stop. */
-function otherTab(ep?: number): boolean {
+   nothing, and runs again once the read is in (the merge saves, and a save syncs). Notes that moved to another log
+   meanwhile (another copy signed out, or in) stop the pass at its next request (gate.ts). */
+/** Merges in another tab's save not yet heard (above); false where this tab does not hold the log as stored, and the pass must stop. */
+function otherTab(): boolean {
   if (device.away) return false;
   const other = storedElsewhere();
   if (other === 'reading') return false;
   if (other && ctx) ctx.mergeStored(other);
-  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);
+  return true;
 }
 /** What the rows' sync did today on this phone, for "Copy Diagnostics" (V's numbers, the design's part 2, 11): its
     reads and writes and their sizes in characters, and how long its last pass took, in milliseconds. */
@@ -730,16 +714,13 @@ async function syncOnce(R: CloudRows, acct: string, ep: number): Promise<void> {
 }
 /** The pass of one sync (above), noting what it finds in `sd`. */
 async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: Said): Promise<void> {
-  if (!otherTab(ep)) return;
+  if (!otherTab()) return;
   const { N } = notesFor(acct, ep);
   const W = nowFor(acct, ep);
   // A table not written after a read reads those rows again.
   if (W.n < N.n) N.n = W.n;
   if (!W.crossed) {
-    const c = await cross(R, N, W, sd);
-    // Another tab crossed while this one read (above cross): this pass reads the rows on the notes that tab left.
-    if (c === 'elsewhere') return passOnce(R, acct, ep, S, sd);
-    if (!c) return;
+    if (!(await cross(R, N, W, sd))) return;
   }
   for (let round = 0; round < DRAFT_TRIES; round++) {
     // A workout kept here and closed since is let go first, so the account's workout is decided as the one open here.
@@ -753,7 +734,7 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     if (blockedNow()) return;
     if (editsPending()) trackEdits();
     // Read before what was read is taken: a tab behind takes nothing, and the rows are read again by the next pass.
-    if (!otherTab(ep)) return;
+    if (!otherTab()) return;
     const from = N.n;
     takeRows(N, W, got.rows, sd);
     /* A write sent before this read began that it did not bring has not reached the account yet, or another phone's
@@ -777,10 +758,10 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     }
     writeAll(N, W);
     // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
-    if (!otherTab(ep)) return;
+    if (!otherTab()) return;
     const again = await sendOut(R, N, W, sd);
     // The notes moved while it was on its way (above sendOut): the pass stops, and says nothing of the account.
-    if (!otherTab(ep)) return;
+    if (!otherTab()) return;
     writeAll(N, W);
     if (!again) break;
   }
@@ -851,9 +832,8 @@ function lostOf(lost: Lost[], k: string, agreed: string, body: string | null | u
     phone changed, all of it put into the log in one change, decided against the log as it is then. */
 function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): void {
   if (!rows.size) return;
-  // The other tab's log merged in, and its notes with it (above notesJoined).
+  // The other tab's log merged in (above otherTab).
   otherTab();
-  notesJoined(N);
   const mine = mineNow();
   const takes: Taken[] = [];
   const lost: Lost[] = [];
@@ -865,9 +845,9 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
   for (const g of rows.values()) {
     const h = N.rows[g.k];
     const X = heldAfter(g.X, h);
-    /* A row read before the copy its note holds: the read was on its way while the other tab's pass wrote and noted a
-       later one (notesJoined). Decided, that older copy was taken over the lifter's change since, a deletion or a
-       setting; the account holds the later copy, read by a later pass. */
+    /* A row read before the copy its note holds (the read was on its way while a later copy was written and noted):
+       decided, that older copy would be taken over the lifter's change since, a deletion or a setting; the account
+       holds the later copy, read by a later pass. */
     if (h && heldLater(h, X)) continue;
     const o = W.out[g.k];
     // This phone's own write, its answer lost: the note it makes, before anything is decided.
@@ -1122,7 +1102,7 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
     /* The notes moved to another log while this write was on its way (the other tab signed out, or in; above otherTab):
        its answer is taken in against none of them. Taken in, the account's copy went into the log that tab emptied or
        read anew: a session back on a phone signed out, or a deletion made there undone. */
-    if (!otherTab(N.ep)) return false;
+    if (!otherTab()) return false;
     layoutTaken(ans['layout']);
     if (!rowsDecide()) {
       nowOut(W);
@@ -1323,7 +1303,7 @@ const sameSide = (x: Side | undefined, y: Side | undefined): boolean => {
     never deleted for good; one the account holds no row of is sent. A phone with no document notes for the account
     (a first sign-in) joins its own log with the account's by a first sign-in's rules; an empty phone takes the
     account's. False when the account has no rows table. */
-async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean | 'elsewhere'> {
+async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean> {
   let got = await pullSince(R, 0);
   if (!got) {
     turnOff(NO_TABLE);
@@ -1336,11 +1316,7 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean 
   if (await oneLook(R, got.rows, docs)) got = await pullSince(R, 0);
   if (!got) return false;
   if (editsPending()) trackEdits();
-  if (!otherTab(W.ep)) return false;
-  /* Another tab of this phone crossed while these reads were on their way (a pass waits at most LOCK_MS for another
-     tab's lock): its crossing stands. Crossed again here, the rows read before that tab's first changes reached them
-     were taken over those changes, which this tab's log already held from that tab's save. */
-  if (crossedStored(W.acct, W.ep)) return 'elsewhere';
+  if (!otherTab()) return false;
   // What this phone last knew of each row (the first phase wrote them beside its documents): read by the crossing below.
   const seen = N.rows;
   N.rows = {};

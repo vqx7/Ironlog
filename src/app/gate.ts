@@ -33,6 +33,8 @@ let count = 0;
 let held: string | null = null;
 /** Whether a step of this copy is under way. */
 let inStep = false;
+/** Whether this copy's step under way met the gate moved: at a request (Moved) or at a commit it then did not make. */
+let movedSeen = false;
 /** This copy's steps, one after another: the lock keeps copies apart, and this keeps two steps of one copy apart when
     the lock is given up on, as a step slow to answer would otherwise let the next one in beside it. A step never asks
     for account work inside itself: it would wait for its own end. */
@@ -55,6 +57,19 @@ class Moved extends Error {
 export const isMoved = (e: unknown): boolean =>
   e instanceof Moved || (!!e && typeof e === 'object' && 'code' in e && e.code === 'moved');
 
+/** Whether a step may commit now: false where another copy moved the gate since this step began or last committed, and the step must write nothing and start again (gate.ts above). Outside a step, always true: a lifter's edit is not account work. */
+export function gateHolds(): boolean {
+  if (!inStep || stored() === held) return true;
+  movedSeen = true;
+  return false;
+}
+/** Whether this copy's step under way met the gate moved (above). */
+export const gateMoved = (): boolean => movedSeen;
+/** Starts this copy's step again on the gate mark as stored, once the step has read the notes and the log as stored (sync.ts freshRead). */
+export function gateAgain(): void {
+  movedSeen = false;
+  held = stored();
+}
 /** Writes a new gate mark: a step's commit, or the log the notes describe changed. Outside a step only the second moves it (`always`). */
 export function gateMove(always = false): void {
   if (!inStep && !always) return;
@@ -64,7 +79,7 @@ export function gateMove(always = false): void {
 }
 /** Throws Moved where another copy wrote a gate mark since this step began or last committed. */
 function gateCheck(): void {
-  if (inStep && stored() !== held) throw new Moved();
+  if (!gateHolds()) throw new Moved();
 }
 /** Runs a request of a step with the gate checked before it is sent and after its answer (above). */
 export async function gated<T>(ask: () => Promise<T>): Promise<T> {
@@ -92,6 +107,7 @@ async function locked<T>(fn: () => Promise<T>, ifFree: boolean): Promise<T | und
   const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   const run = async (): Promise<T> => {
     inStep = true;
+    movedSeen = false;
     held = stored();
     try {
       return await fn();

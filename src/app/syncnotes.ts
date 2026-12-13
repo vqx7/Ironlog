@@ -12,7 +12,7 @@ import type { Base, CloudSent, SyncNote } from './store';
 import { log, NOTES_NOW } from './storage';
 import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
-import { gateMove } from './gate';
+import { gateHolds, gateMove } from './gate';
 
 /* ---------- the sync notes ---------- */
 
@@ -175,16 +175,6 @@ export const epOf = (m: Rec | null): number => (m && typeof m.ep === 'number' ? 
    heard the other's notes wrote its own over them, so a session the other tab had synced lost its agreed copy, and
    the next sync read the tab's copy against the account's as an edit on two devices. Notes for another log (a later
    `ep`) or another account still replace these whole (onStorage, readStored). */
-/** The moment the notes as stored last stopped describing the log before them (above); 0 where they say none or cannot be read. */
-export function storedEp(): number {
-  try {
-    return epOf(rec(parseJson(notesStored() || 'null')));
-  } catch (e) {
-    // Notes that cannot be read say no moment: a pass goes on with its own.
-    log('tabs', e);
-    return 0;
-  }
-}
 /** Takes notes another tab stored for another log or another account (`m`, its text `text`) whole, in place of this tab's: their records, their account and their moment (above). */
 export function takeNotes(m: Rec, text: string): void {
   const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
@@ -289,7 +279,8 @@ export function saveMeta(): boolean {
      it is saved: never while a write of it fails, and never over a save that
      could not be read at start (device.boot false: a blocked store, where a
      write fails anyway, or an unreadable save not kept aside). */
-  if (!logOnPhone()) return false;
+  // Committed through the gate (gate.ts): a step whose view another copy moved writes nothing.
+  if (!logOnPhone() || !gateHolds()) return false;
   try {
     if (epOf(rec(parseJson(notesStored() || 'null'))) > notesEp) {
       log('tabs', new Error('newer sync notes from another tab; not written over'));

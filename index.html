@@ -12276,6 +12276,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var count = 0;
   var held2 = null;
   var inStep = false;
+  var movedSeen = false;
   var local = Promise.resolve();
   function stored() {
     return prefGet(GATE_KEY) || "";
@@ -12288,13 +12289,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   };
   var isMoved = (e5) => e5 instanceof Moved || !!e5 && typeof e5 === "object" && "code" in e5 && e5.code === "moved";
+  function gateHolds() {
+    if (!inStep || stored() === held2) return true;
+    movedSeen = true;
+    return false;
+  }
+  var gateMoved = () => movedSeen;
+  function gateAgain() {
+    movedSeen = false;
+    held2 = stored();
+  }
   function gateMove(always = false) {
     if (!inStep && !always) return;
     const m3 = `${Date.now()}.${ME}.${++count}`;
     if (prefSet(GATE_KEY, m3) && inStep) held2 = m3;
   }
   function gateCheck() {
-    if (inStep && stored() !== held2) throw new Moved();
+    if (!gateHolds()) throw new Moved();
   }
   async function gated(ask2) {
     gateCheck();
@@ -12313,6 +12324,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const L2 = typeof navigator !== "undefined" ? navigator.locks : void 0;
     const run2 = async () => {
       inStep = true;
+      movedSeen = false;
       held2 = stored();
       try {
         return await fn();
@@ -13578,56 +13590,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   var heldLater = (x2, y2) => x2.t !== y2.t ? x2.t > y2.t : x2.a !== y2.a ? x2.a > y2.a : (x2.saw ?? -1) > (y2.saw ?? -1);
-  function rowsJoined(N2, other, base) {
-    const same = (x2, y2) => x2 === y2 || !!x2 && !!y2 && heldText(x2) === heldText(y2);
-    let moved = false;
-    for (const k2 of /* @__PURE__ */ new Set([...Object.keys(N2.rows), ...Object.keys(other.rows)])) {
-      const b2 = base ? base.rows[k2] : void 0, m3 = N2.rows[k2], t4 = other.rows[k2];
-      if (same(t4, b2)) continue;
-      moved = true;
-      if (same(m3, b2) || !m3 || t4 && heldLater(t4, m3)) {
-        if (t4) N2.rows[k2] = t4;
-        else delete N2.rows[k2];
-      }
-    }
-    if (moved) N2.n = Math.min(N2.n, other.n);
-  }
-  function notesJoined(N2) {
-    const stored2 = rowsStored();
-    if (stored2 === null || stored2 === written) return;
-    const other = notesIn(N2.acct, N2.ep, stored2);
-    if (other) rowsJoined(N2, other, written === null ? null : notesIn(N2.acct, N2.ep, written));
-  }
-  function ofLaterLog(text, ep) {
-    try {
-      const m3 = rec(parseJson(text || "null"));
-      return !!m3 && typeof m3["ep"] === "number" && m3["ep"] > ep;
-    } catch (e5) {
-      log("rows-notes", e5);
-      return false;
-    }
-  }
   function notesOut(N2, own3 = true) {
-    if (!logOnPhone()) return;
-    if (ofLaterLog(rowsStored(), N2.ep)) return;
+    if (!logOnPhone() || !gateHolds()) return;
     const stored2 = rowsStored();
-    if (stored2 !== null && stored2 !== written) {
-      const other = notesIn(N2.acct, N2.ep, stored2);
-      if (other) {
-        rowsJoined(N2, other, written === null ? null : notesIn(N2.acct, N2.ep, written));
-        N2.chk.removed = Math.max(N2.chk.removed, other.chk.removed);
-        for (const k2 in other.gone) N2.gone[k2] ??= other.gone[k2] ?? 0;
-        for (const f3 of other.find)
-          if (!N2.find.some((x2) => x2.at === f3.at && x2.key === f3.key && x2.why === f3.why)) {
-            N2.find.push(f3);
-            N2.chk.diffs++;
-            N2.chk.clean = 0;
-            dayNow(N2, today()).diffs++;
-          }
-        N2.find.sort((a2, b2) => a2.at < b2.at ? -1 : a2.at > b2.at ? 1 : 0);
-        while (N2.find.length > FIND_MAX) N2.find.shift();
-      }
-    }
     const rows2 = {};
     for (const k2 in N2.rows) {
       const h3 = N2.rows[k2];
@@ -14468,14 +14433,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     rowsForget();
   };
   var epOf = (m3) => m3 && typeof m3.ep === "number" ? m3.ep : 0;
-  function storedEp() {
-    try {
-      return epOf(rec(parseJson(notesStored() || "null")));
-    } catch (e5) {
-      log("tabs", e5);
-      return 0;
-    }
-  }
   function takeNotes(m3, text) {
     const { meta, editAt, recAt, last } = notesIn2(m3, "tabs");
     if (meta) cloud.meta = meta;
@@ -14543,7 +14500,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return true;
   }
   function saveMeta() {
-    if (!logOnPhone()) return false;
+    if (!logOnPhone() || !gateHolds()) return false;
     try {
       if (epOf(rec(parseJson(notesStored() || "null"))) > notesEp) {
         log("tabs", new Error("newer sync notes from another tab; not written over"));
@@ -15162,18 +15119,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       crossed: m3["crossed"] === true
     };
   }
-  function crossedStored(acct2, ep) {
-    try {
-      const m3 = rec(parseJson(nowStored() || "null"));
-      return !!m3 && m3["acct"] === acct2 && m3["ep"] === ep && m3["crossed"] === true;
-    } catch (e5) {
-      log("rows-now", e5);
-      return false;
-    }
-  }
   function nowOut(W2) {
-    if (!logOnPhone()) return;
-    if (ofLaterLog(nowStored(), W2.ep)) return;
+    if (!logOnPhone() || !gateHolds()) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
     if (prefSet(NOW_KEY, text)) {
@@ -15525,12 +15472,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const m3 = rec(e5)?.["message"];
     return typeof m3 === "string" ? m3 : String(e5);
   };
-  function otherTab(ep) {
+  function otherTab() {
     if (device.away) return false;
     const other = storedElsewhere();
     if (other === "reading") return false;
     if (other && ctx2) ctx2.mergeStored(other);
-    return ep === void 0 || notesEpNow() === ep && storedEp() <= ep;
+    return true;
   }
   var tally = null;
   function counted() {
@@ -15555,14 +15502,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   async function passOnce(R2, acct2, ep, S4, sd) {
-    if (!otherTab(ep)) return;
+    if (!otherTab()) return;
     const { N: N2 } = notesFor(acct2, ep);
     const W2 = nowFor(acct2, ep);
     if (W2.n < N2.n) N2.n = W2.n;
     if (!W2.crossed) {
-      const c4 = await cross(R2, N2, W2, sd);
-      if (c4 === "elsewhere") return passOnce(R2, acct2, ep, S4, sd);
-      if (!c4) return;
+      if (!await cross(R2, N2, W2, sd)) return;
     }
     for (let round = 0; round < DRAFT_TRIES; round++) {
       releaseHeld(W2, sd);
@@ -15573,7 +15518,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       if (blockedNow()) return;
       if (editsPending()) trackEdits();
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       const from = N2.n;
       takeRows(N2, W2, got.rows, sd);
       for (const k2 in W2.out) {
@@ -15590,9 +15535,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return;
       }
       writeAll(N2, W2);
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       const again3 = await sendOut(R2, N2, W2, sd);
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -15651,7 +15596,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function takeRows(N2, W2, rows2, sd) {
     if (!rows2.size) return;
     otherTab();
-    notesJoined(N2);
     const mine2 = mineNow2();
     const takes2 = [];
     const lost = [];
@@ -15873,7 +15817,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         turnOff(NO_TABLE);
         return false;
       }
-      if (!otherTab(N2.ep)) return false;
+      if (!otherTab()) return false;
       layoutTaken(ans["layout"]);
       if (!rowsDecide()) {
         nowOut(W2);
@@ -16044,8 +15988,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
     if (editsPending()) trackEdits();
-    if (!otherTab(W2.ep)) return false;
-    if (crossedStored(W2.acct, W2.ep)) return "elsewhere";
+    if (!otherTab()) return false;
     const seen = N2.rows;
     N2.rows = {};
     N2.wait = {};
@@ -16711,12 +16654,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return true;
   }
   async function switchBack() {
-    try {
-      return await accountWork(tryBack) ?? "failed";
-    } catch (e5) {
-      log("rows-back", e5);
-      return "failed";
-    }
+    const C2 = ctxNow();
+    if (!C2) return "failed";
+    let r4 = "failed";
+    await C2.step(async () => {
+      try {
+        r4 = await tryBack();
+      } catch (e5) {
+        if (!isMoved(e5)) log("rows-back", e5);
+        r4 = "failed";
+      }
+    });
+    return r4;
   }
   async function tryBack() {
     const R2 = cloud.db && cloud.db.rows;
@@ -17186,20 +17135,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return step(fn);
     }
   );
-  var movedHere = false;
   async function step(fn) {
     return accountWork(async () => {
       for (let n3 = 0; ; n3++) {
-        movedHere = false;
         let out;
         try {
           out = await fn();
         } catch (e5) {
           if (!isMoved(e5)) throw e5;
-          movedHere = true;
         }
-        if (!movedHere) return out;
+        if (!gateMoved()) return out;
         if (n3 >= MOVED_TRIES || freshRead() === "stop") return void 0;
+        gateAgain();
       }
     });
   }
@@ -17248,10 +17195,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return cloud.db.doc(`data/users/${cloud.uid}/${id}`);
   }
   function cloudFail(e5) {
-    if (isMoved(e5)) {
-      movedHere = true;
-      return;
-    }
+    if (isMoved(e5)) return;
     const E2 = rec(e5);
     const c4 = codeOf(e5);
     if (E2 && /docs_frozen/.test(String(E2.message))) {
@@ -17457,10 +17401,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function sessionFromCloud(d3, legB) {
     if (d3.editingId || state.sessions.some((q) => q.id === d3.id)) return true;
     const id = chunkOf(d3.date);
-    const ep0 = notesEpNow();
     const sn = await withTimeout(ref(id).get(), SYNC_MS.net, "sync-read");
     trackEdits();
-    if (notesEpNow() !== ep0 || notesMoved()) return false;
     const sb = sn && sn.exists ? rec(sn.data()) : null;
     ownWrite(id, sb);
     const data = sb && typeof sb.json === "string" ? parseJson(sb.json) : null;
@@ -17654,18 +17596,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     cloudStop();
     return true;
   }
-  function movedFrom(ep0) {
-    const moved = notesMoved();
-    if (moved || notesEpNow() === ep0) return moved;
-    pulled = false;
-    return goneElsewhere() ? "stop" : "pull";
-  }
   async function cloudFlush() {
     if (!cloud.on || !syncMayStart()) return;
     const moved = notesMoved();
     if (moved === "stop") return;
     if (moved === "pull") return pullAll(0);
-    const ep0 = notesEpNow();
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
@@ -17711,132 +17646,127 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           lostNote(dn.lost);
         }
       };
-      for (const x2 of todo) {
-        let done = false;
-        for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
-          const knew = cloud.meta[x2.id]?.h;
-          const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
-          trackEdits();
-          const moved2 = movedFrom(ep0);
-          if (moved2) {
-            tellTakenIn();
-            if (moved2 === "pull") await pullAll(stat.conflicts);
-            return;
-          }
-          if (cloud.meta[x2.id]?.h !== knew) continue;
-          if (storedElsewhere() === "reading") {
-            tellTakenIn();
-            return;
-          }
-          ownWrite(x2.id, snap && snap.exists ? rec(snap.data()) : null);
-          const m3 = cloud.meta[x2.id];
-          let json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
-          const b2 = snap && snap.exists ? rec(snap.data()) : null;
-          const seen = seenOf(b2);
-          let took = null;
-          if (b2 && typeof b2.json === "string" && (!m3 || hashStr(b2.json) !== m3.h)) {
-            let rd = null;
-            try {
-              rd = parseJson(b2.json);
-            } catch (e5) {
-              log("sync-parse", e5);
+      try {
+        await sendEach();
+      } catch (e5) {
+        if (!isMoved(e5)) throw e5;
+        tellTakenIn();
+        return;
+      }
+      async function sendEach() {
+        for (const x2 of todo) {
+          let done = false;
+          for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
+            const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
+            trackEdits();
+            if (storedElsewhere() === "reading") {
+              tellTakenIn();
+              return;
             }
-            if (rd) {
-              const ret = Number(b2.et) || Number(b2.at);
-              const remoteWins = ret > (cloud.editAt[x2.id] || 0), rt2 = timesIn(b2.rt);
-              const mine2 = parseJson(json);
-              const clashed = stat.conflicts, lostBefore = stat.lost.length;
-              const merged = mergeChunk(x2.id, baseFor(x2.id, m3, legB), mine2, rd, clashRule(x2.id, rt2, remoteWins), stat);
-              const prev = x2.id === "draft" ? state.draft : null;
-              const mergedDraft = x2.id === "draft" ? draftOf(merged) : null;
-              const alone = x2.id === "draft" ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || await sessionFromCloud(prev, legB) : !movesBetweenDocs(x2.id, mine2, merged);
-              if (!alone) {
-                stat.conflicts = clashed;
-                stat.lost.length = lostBefore;
-                if (++handedOver > HAND_OVERS) {
-                  handedOver = 0;
-                  tellTakenIn();
-                  log("sync-flush", { code: "raced", ids: [x2.id] });
-                  cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
+            ownWrite(x2.id, snap && snap.exists ? rec(snap.data()) : null);
+            const m3 = cloud.meta[x2.id];
+            let json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
+            const b2 = snap && snap.exists ? rec(snap.data()) : null;
+            const seen = seenOf(b2);
+            let took = null;
+            if (b2 && typeof b2.json === "string" && (!m3 || hashStr(b2.json) !== m3.h)) {
+              let rd = null;
+              try {
+                rd = parseJson(b2.json);
+              } catch (e5) {
+                log("sync-parse", e5);
+              }
+              if (rd) {
+                const ret = Number(b2.et) || Number(b2.at);
+                const remoteWins = ret > (cloud.editAt[x2.id] || 0), rt2 = timesIn(b2.rt);
+                const mine2 = parseJson(json);
+                const clashed = stat.conflicts, lostBefore = stat.lost.length;
+                const merged = mergeChunk(x2.id, baseFor(x2.id, m3, legB), mine2, rd, clashRule(x2.id, rt2, remoteWins), stat);
+                const prev = x2.id === "draft" ? state.draft : null;
+                const mergedDraft = x2.id === "draft" ? draftOf(merged) : null;
+                const alone = x2.id === "draft" ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || await sessionFromCloud(prev, legB) : !movesBetweenDocs(x2.id, mine2, merged);
+                if (!alone) {
+                  stat.conflicts = clashed;
+                  stat.lost.length = lostBefore;
+                  if (++handedOver > HAND_OVERS) {
+                    handedOver = 0;
+                    tellTakenIn();
+                    log("sync-flush", { code: "raced", ids: [x2.id] });
+                    cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
+                    return;
+                  }
+                  await pullAll(stat.conflicts);
                   return;
                 }
-                await pullAll(stat.conflicts);
-                return;
+                recordTimesAfter(x2.id, mine2, rd, merged, rt2);
+                cloud.editAt[x2.id] = Math.max(cloud.editAt[x2.id] || 0, ret);
+                if (x2.id === "draft" && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
+                const agreed = x2.id === "draft" && m3 && m3.b ? m3.b.draft : null;
+                const before2 = rowsLogKeys();
+                applyChunk(x2.id, merged);
+                rowsRemoved(before2);
+                undoKeeps(stat.lost.splice(lostBefore));
+                adopted = true;
+                writeTakenIn();
+                took = { h: hashStr(b2.json), at: Number(b2.at), b: baseOf(x2.id, rd) };
+                if (x2.id === "draft" && dn) {
+                  const remoteDraft = draftOf(rec(rd));
+                  if (changedSince(prev, agreed)) dn.kept = keepLost2(prev, mergedDraft, agreed, remoteWins) || dn.kept;
+                  if (changedSince(remoteDraft, agreed))
+                    dn.lost = keepLost2(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
+                  if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again3 = true;
+                }
+                if (x2.id === "core" && absorbLegacy(legacyBody(rec(rd)))) moreBody2 = true;
+                resyncLocalH();
+                json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
+                if (hashStr(json) === hashStr(b2.json)) {
+                  cloud.meta[x2.id] = took;
+                  saveMeta();
+                  done = true;
+                  continue;
+                }
               }
-              recordTimesAfter(x2.id, mine2, rd, merged, rt2);
-              cloud.editAt[x2.id] = Math.max(cloud.editAt[x2.id] || 0, ret);
-              if (x2.id === "draft" && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
-              const agreed = x2.id === "draft" && m3 && m3.b ? m3.b.draft : null;
-              const before2 = rowsLogKeys();
-              applyChunk(x2.id, merged);
-              rowsRemoved(before2);
-              undoKeeps(stat.lost.splice(lostBefore));
-              adopted = true;
-              writeTakenIn();
-              took = { h: hashStr(b2.json), at: Number(b2.at), b: baseOf(x2.id, rd) };
-              if (x2.id === "draft" && dn) {
-                const remoteDraft = draftOf(rec(rd));
-                if (changedSince(prev, agreed)) dn.kept = keepLost2(prev, mergedDraft, agreed, remoteWins) || dn.kept;
-                if (changedSince(remoteDraft, agreed))
-                  dn.lost = keepLost2(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
-                if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again3 = true;
-              }
-              if (x2.id === "core" && absorbLegacy(legacyBody(rec(rd)))) moreBody2 = true;
-              resyncLocalH();
-              json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
-              if (hashStr(json) === hashStr(b2.json)) {
+            }
+            if (json.length > DOC_MAX) {
+              tooBig.push(x2.id);
+              log("sync-flush", { code: "too_big", id: x2.id, len: json.length });
+              done = true;
+              continue;
+            }
+            const at2 = Date.now();
+            const rt = timesOut(x2.id, parseJson(json));
+            const doc = {
+              v: 1,
+              at: at2,
+              et: cloud.editAt[x2.id] || (m3 ? m3.at : at2),
+              w: writeMark(),
+              json,
+              // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
+              ...rt ? { rt } : {}
+            };
+            cloud.sent[x2.id] = {
+              w: doc.w,
+              uid: cloud.uid || "",
+              from: m3 ? m3.h : "",
+              note: { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) }
+            };
+            saveMeta();
+            const wrote = await withTimeout(ref(x2.id).setIf(doc, seen), SYNC_MS.net, "sync-write");
+            delete cloud.sent[x2.id];
+            if (wrote) {
+              cloud.meta[x2.id] = { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) };
+              saveMeta();
+              done = true;
+            } else {
+              log("sync-race", { id: x2.id, tries: tries + 1 });
+              if (took) {
                 cloud.meta[x2.id] = took;
                 saveMeta();
-                done = true;
-                continue;
               }
             }
           }
-          if (json.length > DOC_MAX) {
-            tooBig.push(x2.id);
-            log("sync-flush", { code: "too_big", id: x2.id, len: json.length });
-            done = true;
-            continue;
-          }
-          const at2 = Date.now();
-          const rt = timesOut(x2.id, parseJson(json));
-          const doc = {
-            v: 1,
-            at: at2,
-            et: cloud.editAt[x2.id] || (m3 ? m3.at : at2),
-            w: writeMark(),
-            json,
-            // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
-            ...rt ? { rt } : {}
-          };
-          cloud.sent[x2.id] = {
-            w: doc.w,
-            uid: cloud.uid || "",
-            from: m3 ? m3.h : "",
-            note: { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) }
-          };
-          saveMeta();
-          const wrote = await withTimeout(ref(x2.id).setIf(doc, seen), SYNC_MS.net, "sync-write");
-          const late = movedFrom(ep0);
-          if (late) {
-            tellTakenIn();
-            if (late === "pull") await pullAll(stat.conflicts);
-            return;
-          }
-          delete cloud.sent[x2.id];
-          if (wrote) {
-            cloud.meta[x2.id] = { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) };
-            saveMeta();
-            done = true;
-          } else {
-            log("sync-race", { id: x2.id, tries: tries + 1 });
-            if (took) {
-              cloud.meta[x2.id] = took;
-              saveMeta();
-            }
-          }
+          if (!done) raced.push(x2.id);
         }
-        if (!done) raced.push(x2.id);
       }
       tellTakenIn();
       if (raced.length) {
@@ -17863,9 +17793,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function writeBack() {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
-    const ep0 = notesEpNow();
     const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
-    if (movedFrom(ep0)) return false;
     const read = /* @__PURE__ */ new Map();
     for (const d3 of snap.docs) if (d3.exists && isChunkId(d3.id)) read.set(d3.id, rec(d3.data()));
     const mine2 = chunksOf(state);
@@ -17884,7 +17812,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         back: true
       };
       if (!await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, "sync-write")) return false;
-      if (movedFrom(ep0)) return false;
       cloud.meta[id] = { h: hashStr(json), at: at2, b: baseOf(id, parseJson(json)) };
     }
     const pd = snap.docs.find((d3) => d3.id === PHOTO_DOC && d3.exists);
@@ -17907,7 +17834,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
     let snap;
-    const ep0 = notesEpNow();
     try {
       snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -17915,7 +17841,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       cloudFail(e5);
       return false;
     }
-    if (movedFrom(ep0)) return false;
     trackEdits();
     const meta = {};
     const parts = {};
@@ -18180,11 +18105,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   async function cloudPull() {
     return pullAll(0);
   }
-  var PULL_AGAIN = 2;
-  var agreedNow = () => JSON.stringify(
-    Object.keys(cloud.meta).sort().map((k2) => [k2, cloud.meta[k2]?.h])
-  );
-  async function pullAll(said4, again3 = 0) {
+  async function pullAll(said4) {
     if (!cloud.on || !cloud.db || !syncMayStart()) return;
     if (notesMoved() === "stop") {
       conflictNote({ conflicts: said4 });
@@ -18200,7 +18121,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (rowsStop()) return;
     setCloud("connecting");
-    const ep0 = notesEpNow();
     const began = Date.now();
     const gate2 = rowsGate();
     if (!Object.keys(cloud.meta).length) {
@@ -18208,7 +18128,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (rowsDecideHere()) return rowSync();
     }
     let snap;
-    const knew = agreedNow();
     try {
       snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -18235,18 +18154,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
-    const moved = movedFrom(ep0);
-    if (moved === "stop") {
-      conflictNote({ conflicts: said4 });
-      return;
-    }
-    if (moved === "pull") return pullAll(said4, again3);
-    if (agreedNow() !== knew) {
-      if (again3 < PULL_AGAIN) return pullAll(said4, again3 + 1);
-      conflictNote({ conflicts: said4 });
-      cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
-      return;
-    }
     writers = writersOf(snap.docs);
     const ph = snap.docs.find((x2) => x2.id === PHOTO_DOC && x2.exists);
     const photo = ph ? rec(ph.data()) : null;
@@ -18887,7 +18794,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       unsent: hasUnsent,
       pulledAt: () => readBegan,
       stop: rowsStop,
-      writers: () => writers
+      writers: () => writers,
+      step: (fn) => cq(fn)
     });
     rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: (t4) => mergeIn(t4, false), writeBack, crossBack });
     onOtherSave(
