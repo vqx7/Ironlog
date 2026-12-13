@@ -69,12 +69,13 @@ const LIFTER = {
   repPct: 2.5,
   seed: 11
 } as const;
-/* How a lift moves, by the order it first appears in the routine: climbing a rep a session, slowly (a rep every
-   SLOW_EVERY sessions), stalled for the last STALL_DAYS, or slipping a rep a session over the last FALL_DAYS; at most
-   STALL_MAX lifts stall and FALL_MAX slip, the rest move slowly. */
+/* How a lift moves, by the order it first appears in the routine, as an intermediate's lifts do (V, 2026-12-13: no
+   one PRs on every exercise every month): a few climbing a rep a session, most slowly (a rep every slowEvery sessions,
+   so a month often passes with none), stalled for the last stallDays, or slipping a rep a session over the last
+   fallDays; at most stallMax lifts stall and fallMax slip, the rest move slowly. */
 type Pace = 'climb' | 'slow' | 'stall' | 'fall';
-const PACES: readonly Pace[] = ['climb', 'slow', 'slow', 'climb', 'stall', 'slow', 'climb', 'slow', 'fall', 'slow'];
-const PACE = { slowEvery: 4, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 } as const;
+const PACES: readonly Pace[] = ['slow', 'climb', 'slow', 'slow', 'stall', 'slow', 'slow', 'climb', 'slow', 'fall'];
+const PACE = { slowEvery: 10, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 } as const;
 /** The marked deload week, and the week with one day missed, in days back from this week (V's choice). */
 const BACK = { deload: 21, missed: 42 } as const;
 /** A deload's sessions: the reps in reserve. */

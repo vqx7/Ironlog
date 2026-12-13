@@ -227,7 +227,6 @@
 .u-cred{color:var(--red)!important}
 .u-cred_m0{color:var(--red)!important;margin:0!important}
 .u-cred_m8-0-0{color:var(--red)!important;margin:8px 0 0!important}
-.u-cred_mt8{color:var(--red)!important;margin-top:8px!important}
 .u-cyellow{color:var(--yellow)!important}
 .u-cyellow_mt6{color:var(--yellow)!important;margin-top:6px!important}
 .u-diflex_aicenter_minh44{display:inline-flex!important;align-items:center!important;min-height:44px!important}
@@ -304,6 +303,7 @@
 .u-taright_fnone{text-align:right!important;flex:none!important}
 .u-w70{width:70px!important}
 .u-wsnw{white-space:nowrap!important}
+.u-tc{text-align:center!important}
 [hidden]{display:none!important}
 /* Content inside <details> is rendered through the browser's own shadow slot,
    which the rule above cannot reach, so padded inputs stuck out of their card. */
@@ -1254,7 +1254,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .skt{font-size:14px;line-height:1.35}
 .skt span{display:block;color:var(--muted)}
 .heat>.hrest{background:transparent;border:1.5px dashed var(--line)}
-.u-tc{text-align:center!important}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kpis.k3>.kpi{padding:12px 12px 13px;grid-column:auto}
 .kpis.k3 .v{font-size:30px}

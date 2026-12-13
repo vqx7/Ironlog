@@ -363,15 +363,17 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
   then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats answers first (V,
   2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
-  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the week's word, Progressing, Stalled,
-  Regressing or Mixed, with its counts and the coach's one change; then a section a question, Work Toward (goals and the
-  PRs a rep or two away, `withinReachIn`), Strength (the lifts up, stuck and down, each with its line, and any lift's
-  card), Records, Muscles, Consistency and Body; a time window or a change over time is never cut as clutter (V,
+  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the coach's one change; then a
+  section a question, Work Toward (goals and the PRs a rep or two away, `withinReachIn`), Strength, Records, Muscles,
+  Consistency and Body. No word or count is read from the lifts up, stuck and down, on Stats or Today's Coach (V,
+  2026-12-13: a lifter is not expected to beat every lift every month, and a count of stuck lifts only discourages):
+  Strength shows wins, the lifts moving up, and weak spots by muscle in strength terms (`muscleStrength`: a clear trend
+  falling, or flat with a lift stalled), the muscles rising and holding in a line each; a stalled lift is said on its
+  own card and in its workout; a time window or a change over time is never cut as clutter (V,
   2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
   (`regionWk`), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
   (Auto, 4, 5, 6 or 8 weeks), the day grid reaches back 6 months or all of it, and Weight Lifted shows load times reps
-  week by week, Today's lifted line opening it; lifts in none of
-  the word's groups are never listed, only counted as holding steady (V, 2026-11-15, NEW-156, `verdictIn`); the radar on
+  week by week, Today's lifted line opening it; the radar on
   Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
   the map counts them (`onTarget`); no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
   Stats; no other app is named anywhere a lifter reads, a tip or the Guide included: a number from one keeps its source in docs/EVIDENCE.md (V, 2026-12-05, NEW-280; tests/wording.js 8); no wording about shared phones, someone else or another person; no

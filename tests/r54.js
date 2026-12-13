@@ -198,7 +198,8 @@ const FILE = process.argv[2] || 'index.html';
       // Since 2.70 (NEW-156) the coach's change opens Stats, after the week's word, and the lines under it fold under Why.
       L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:why'] = true; L.ui.volMode = 'avg'; L.render();
       const rows = [...document.querySelectorAll('#dashSummary .srow')].map(txt);
-      const line = txt(document.querySelector('#dashSummary .vline'));
+      // Since 2.90 the coach's change is Stats' whole opening.
+      const line = txt(document.querySelector('#dashSummary .sact .st'));
       const recent = txt([...document.querySelectorAll('#view [data-mkey="volume"] p')].find(e => /Hard sets a week over|An average/.test(e.textContent)));
       L.ui.volMode = 'trend'; L.ui.dashMuscle = 'chest'; L.render();
       const head = txt([...document.querySelectorAll('#view p.headline')].find(e => /^Chest\./.test(txt(e))));

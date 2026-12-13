@@ -877,6 +877,10 @@ async function stats(P) {
       const ss = L.sortedSessions(); const first = ss[0];
       // A much heavier bench, long before the lift's last session.
       first.ex.push({ exId: 'bench', rr: [3, 5], sets: [{ w: 315 * lb, r: 3, rir: 0, done: true }] });
+      // The last session's first lift set its heaviest there: a set past every one before it (a lift held between steps,
+      // as most of the demo's are since 2.90, would otherwise have tied it earlier).
+      const lastS = ss[ss.length - 1], b0 = lastS.ex[0], top = Math.max(...ss.flatMap(x => x.ex.filter(b => b.exId === b0.exId).flatMap(b => b.sets.map(t => t.w || 0))));
+      b0.sets.push({ w: top + 5 * lb, r: 5, rir: 1, done: true });
       L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
       const exps = L.IDX().byEx.bench || [];
       return { old: L.bestLine('bench'), oldDate: first.date, newestExposure: exps.length ? exps[exps.length - 1].date : null,

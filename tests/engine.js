@@ -65,6 +65,8 @@ const EXTRA = {
   withPlanSets: (s, ids) => { const day = ((s.routines.find(r => r.id === s.activeRoutineId) || { days: [] }).days[0] || {}).id || null; const ex = () => ids.slice(0, 4).map((id, k) => ({ exId: id, sets: Array.from({ length: [1, 3, 4, 5][k] }, (_, j) => ({ w: 50, r: 8, warm: j === 0 && k === 3, drop: false })) })); const on = { routineId: s.activeRoutineId, freestyle: false }; return [[ex(), { routineId: s.activeRoutineId, dayId: day }, s.routines, on], [ex(), { routineId: s.activeRoutineId, dayId: day, free: true }, s.routines, on], [ex(), { routineId: s.activeRoutineId, dayId: null }, s.routines, on], [ex(), { routineId: '', dayId: null, free: true }, s.routines, { routineId: s.activeRoutineId, freestyle: true }], [ex(), { routineId: '', dayId: null, free: true }, s.routines, { routineId: 'none', freestyle: false }], [ex(), { routineId: s.activeRoutineId, dayId: day, editingId: 'e1' }, s.routines, on]]; },
   // r70 (364 b-2): Today's Lifts moving, the rising lifts with their lines and latest heaviest sets.
   liftsMoving: () => [[]],
+  // 2.90 (NEW-322): Stats' Within Reach, the PRs a rep or two past each lift's last top set by the one PR rule.
+  withinReach: () => [[]],
   // 2.70 (NEW-156, NEW-167): the week's word and the lifts in each of its groups, and whether lifts flat together point to fatigue.
   verdict: () => [[]], fatigueCall: () => [[]],
   // 2.75: a cycle's next training day, from before any day, after each, and on routines with no training day; a day's second workout's name, given or not.

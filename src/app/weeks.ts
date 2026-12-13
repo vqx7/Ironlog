@@ -706,10 +706,10 @@ export function recentLighterIn(M: Model, days: number): string | null {
 export const LIGHTER_WEEK_WORDS =
   'more than half its sessions done lighter, or two or more deload sessions done lighter at its end';
 
-/** The tip beside Stats' line on the last lighter week: what counts, and what reads it. */
+/** The tip beside Consistency's line on the last lighter week: what counts, and what reads it. */
 export const LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no deload suggested within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
 
-/* The last lighter week, said under Stalls on Stats, by the averages' and
+/* The last lighter week, said in Consistency on Stats, by the averages' and
    the deload suggestion's own reading, so it never names a week they count
    otherwise: a lighter week as the averages leave it out, a rest week, or a
    week with nothing trained.

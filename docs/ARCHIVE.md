@@ -367,13 +367,10 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   "Ironlog: Stats rebuilt" (Most Reliable Day cut there).
 - **What it opens with:** three tiles that answer did I train, how long have I kept it up, and is anything getting
   stronger (`dashTiles`: the ring's own two numbers, the streak, the lifts with a PR, `liftsWithPR`, which Today's tile
-  now counts too); then the week's word with its counts and the coach's one change as the action (`dashSummary`; Mixed
-  on a tie with nothing stalled, NEW-316). A lift stalled and falling is said as falling by the coach as the word counts
-  it (coach.ts `stuck`).
+  now counts too); then the coach's one change as the action (`dashSummary`). The week's word (Mixed on a tie with
+  nothing stalled, NEW-316) stays in the engine, where the coach reads it, and is shown nowhere (below).
 - **The sections:** Work Toward (goals with a bar, and the PRs a rep or two past the last top set by the one PR rule,
-  `withinReachIn`, REACH_REPS 2); Strength (up, stuck and down, each lift with its line and change, the rest counted as
-  holding steady; any lift's card with Best Estimate and Latest named apart, the change said once in its headline,
-  NEW-319); Records (each lift's latest PR of 4 weeks, or the latest ever, All-Time Bests, and three highlights);
+  `withinReachIn`, REACH_REPS 2); Strength (the lifts moving up and weak spots by muscle, below, and any lift's card with Best Estimate and Latest named apart, the change said once, in its headline, NEW-319); Records (each lift's latest PR of 4 weeks, or the latest ever, All-Time Bests, and three highlights);
   Muscles (the radar and a bar a muscle over the same weeks, 2, 4 or 8 by a switch that sets both and the one thing to
   do, the muscle furthest under, so the picture and its numbers never disagree, NEW-318; muscles on target counted as
   the map counts them, `onTarget`; an area flagged injured named once as paused); Consistency (the streak, 8 weeks of
@@ -391,10 +388,14 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
   this release also cut the radar's week switch, the weight lifted chart, the block length, the 4 weeks before and the
   grid's range chips; a
   time window or a change over time is not clutter, so each is back, the switch now setting the whole of Muscles.
-- **The demo (NEW-320):** lifts climbing a rep a session, most a rep every four, two stalled for five weeks and one
-  slipping, so the week's word reads as a real log does. Most of its 48 lifts still set a PR in any 4 weeks: by the
-  app's own rules a lift that sets none in 4 weeks reads stalled (a rep every 7 sessions or slower gives 13 lifts with a
-  PR and 32 stuck), so a demo with few PRs would be a demo of stalls.
+- **Wins and weak spots (V, 2026-12-13, 13:25 PT: "you're not expected to keep hitting a PR every single week ... you're
+  gonna just discourage people"):** no word or count is read from the lifts up, stuck and down, on Stats or Today's
+  Coach (its pill is the coach's tone). Strength lists the lifts moving up, then By Muscle: a weak spot is a muscle whose
+  lifts read a clear trend falling, or flat with one stalled (`muscleStrength`), and the muscles rising and holding
+  follow in a line each; a stalled lift is said on its own card and in its workout. The last lighter week moved from
+  under the stuck lifts to Consistency.
+- **The demo (NEW-320):** an intermediate's lifts: a few climbing a rep a session, most a rep every ten sessions, two
+  stalled for five weeks and one slipping, so a PR lands on about 13 of its 48 lifts in 4 weeks, not on nearly all.
 - **Words (NEW-321):** every help text past 60 words rewritten (tests/wording.js 10), the detail in the Guide.
 
 ### r138 (2026-12-09, version 2.89; Swap's closest matches by movement first; tracker row NEW-147)

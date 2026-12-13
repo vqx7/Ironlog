@@ -239,7 +239,6 @@
 .u-cred{color:var(--red)!important}
 .u-cred_m0{color:var(--red)!important;margin:0!important}
 .u-cred_m8-0-0{color:var(--red)!important;margin:8px 0 0!important}
-.u-cred_mt8{color:var(--red)!important;margin-top:8px!important}
 .u-cyellow{color:var(--yellow)!important}
 .u-cyellow_mt6{color:var(--yellow)!important;margin-top:6px!important}
 .u-diflex_aicenter_minh44{display:inline-flex!important;align-items:center!important;min-height:44px!important}
@@ -316,6 +315,7 @@
 .u-taright_fnone{text-align:right!important;flex:none!important}
 .u-w70{width:70px!important}
 .u-wsnw{white-space:nowrap!important}
+.u-tc{text-align:center!important}
 [hidden]{display:none!important}
 /* Content inside <details> is rendered through the browser's own shadow slot,
    which the rule above cannot reach, so padded inputs stuck out of their card. */
@@ -1266,7 +1266,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .skt{font-size:14px;line-height:1.35}
 .skt span{display:block;color:var(--muted)}
 .heat>.hrest{background:transparent;border:1.5px dashed var(--line)}
-.u-tc{text-align:center!important}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kpis.k3>.kpi{padding:12px 12px 13px;grid-column:auto}
 .kpis.k3 .v{font-size:30px}
@@ -4418,9 +4417,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var STR_REST = 5, STR_NEAR = 0.97;
   var S = PROFILE_PLAN.strength, B = PROFILE_PLAN.both, F = PROFILE_PLAN.first;
-  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, and ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth. Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength also favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
-  var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps. Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
-  var PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
+  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, and ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength also favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
+  var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
+  var PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
   function defBandIn(M3, m3, p3) {
     const b2 = BANDS[m3];
     const f3 = (p3 || profIn(M3)).focus || [];
@@ -25923,7 +25922,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const weekly = R2.schedule === "weekly";
     const tdays = trainDaysOf(R2);
     const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R2))} planned sets a week` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
-    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise's ⠿ to reorder it or move it to another day, or use the arrows and **Move To**. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
+    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise's ⠿ to reorder it or move it to another day. The arrows and **Move To** do the same. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
     const libBtn = b`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
     const routineSec = section({
       sk: "program:routine",
@@ -26949,22 +26948,14 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     )}</div>`;
   }
   function dashSummary() {
-    const v3 = verdict();
     const c4 = coach();
-    const counts = [
-      v3.rising.length ? `${v3.rising.length} lift${v3.rising.length === 1 ? "" : "s"} up` : "",
-      v3.stalled.length ? `${v3.stalled.length} stuck` : "",
-      v3.falling.length ? `${v3.falling.length} down` : ""
-    ].filter(Boolean);
     const toCoach = () => {
       if (!c4.act)
         return b`<p class="srow static sact"><span class="sarr" aria-hidden="true">→</span><span class="st">${c4.text}</span></p>`;
       const body = b`<span class="sarr" aria-hidden="true">→</span><span class="st">${c4.text}</span><span class="chev2" aria-hidden="true">›</span>`;
       return c4.act.deload ? b`<button class="srow sact" data-act="brkOpen" data-k="deload" aria-label=${`${c4.text} ${c4.act.label}`}>${body}</button>` : b`<button class="srow sact" data-act="goDash" data-sec=${c4.act.sec ?? A} data-m=${c4.act.m || A} data-ex=${c4.act.ex || A} aria-label=${`${c4.text} ${c4.act.label}`}>${body}</button>`;
     };
-    if (!v3.word)
-      return b`<div class="card summary" id="dashSummary"><p class="vline"><i class=${`dot ${c4.tone}`}></i><span>${c4.text}</span></p></div>`;
-    return b`<div class="card summary" id="dashSummary"><p class="vline"><i class=${`dot ${v3.tone}`}></i><span><b>${v3.word}.</b> <button class="linkbtn scount" data-act="goDash" data-sec="exercise">${andList(counts)}</button>.</span></p>${toCoach()}</div>`;
+    return b`<div class="card summary" id="dashSummary">${toCoach()}</div>`;
   }
   var REACH_SHOWN = 3;
   function goalRow(exId) {
@@ -27032,42 +27023,30 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   function liftRow(exId, line, tone, main, sub) {
     return b`<button type="button" class="lrow" data-act="goDash" data-sec="lift" data-ex=${exId}><span class="lrn">${exName(exId)}</span>${spark(line, tone)}<span class=${`lrc ${tone}`}>${main}<small>${sub}</small></span></button>`;
   }
+  function muscleStrength(sc) {
+    if (!sc.clear) return null;
+    if (sc.score >= GROW_PCT) return "rising";
+    return sc.score <= -GROW_PCT || sc.stall ? "weak" : "holding";
+  }
   function strengthSec(I2) {
-    const v3 = verdict();
     const up = liftsMoving();
-    const grouped = /* @__PURE__ */ new Set([...v3.rising, ...v3.stalled, ...v3.falling]);
-    const steady = Object.entries(I2.exStats).filter(
-      ([id, x2]) => x2 && x2.pct != null && x2.current && !grouped.has(id)
-    ).length;
-    const tired = fatigueCall();
-    const lw = lastLighterWeek();
     const upAll = !!(ui.dashMore && ui.dashMore["up"]);
     const upRows = (upAll ? up : up.slice(0, UP_SHOWN)).map((m3) => {
       const d3 = liftDelta(m3.id, true);
       return liftRow(m3.id, m3.line, "green", d3.main, d3.sub);
     });
-    const stuckRows = v3.stalled.map((id) => {
-      const st = I2.exStats[id];
-      const wks = stallWeeks(id);
-      return liftRow(
-        id,
-        st ? st.trendTv : [],
-        "yellow",
-        wks ? `${wks} wk` : `${STALL.noProgress} sessions`,
-        st ? topSetPt(EX(id), st.last).txt : ""
-      );
-    });
-    const downRows = v3.falling.map((id) => {
-      const st = I2.exStats[id];
-      const d3 = liftDelta(id, false);
-      return liftRow(id, st ? st.trendTv : [], "red", d3.main, d3.sub);
-    });
-    const fatigue = tired ? b`<p class="small u-cred_mt8">${fatigueStalls(v3.stalled).length} main lifts stuck at once: likely fatigue. ${tipButton(
-      `Check sleep, food, and stress. A deload is in **Take a Break** on **Today**: ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads.`,
-      "Likely fatigue"
-    )}</p>` : A;
-    const lighter2 = lw && v3.stalled.length ? b`<p class="small muted u-mt6">${lw.weeks == null ? "No lighter week in the last 12." : `Last lighter week: ${lw.weeks} week${lw.weeks === 1 ? "" : "s"} ago${lw.kind === "rest" ? " (a rest week)" : lw.kind === "off" ? " (a week off)" : ""}.`} ${tipButton(LIGHTER_WEEK_TIP, "Lighter week")}</p>` : A;
-    const groups = upRows.length || stuckRows.length || downRows.length ? b`${upRows.length ? b`<p class="sgrp"><i class="dot green"></i>Up</p>${upRows}${!upAll && up.length > UP_SHOWN ? moreButton("up", `Show ${up.length - UP_SHOWN} More Up`) : A}` : A}${stuckRows.length ? b`<p class="sgrp"><i class="dot yellow"></i>Stuck</p>${stuckRows}${fatigue}${lighter2}` : A}${downRows.length ? b`<p class="sgrp"><i class="dot red"></i>Down</p>${downRows}` : A}${steady ? b`<p class="small muted u-mt8">${steady} lift${steady === 1 ? "" : "s"} holding steady.</p>` : A}` : b`<p class="muted u-m0">${steady ? `${steady} lift${steady === 1 ? "" : "s"} with a trend, each holding steady.` : `Fills in after a few workouts: a trend needs ${TREND_MIN.sessions} sessions of a lift over ${TREND_MIN.days / WEEK_DAYS} weeks.`}</p>`;
+    const by = { weak: [], rising: [], holding: [] };
+    for (const sc of I2.scores) {
+      const k2 = muscleStrength(sc);
+      if (k2) by[k2].push(sc);
+    }
+    by.weak.sort((x2, y2) => x2.score - y2.score);
+    const weakRows = by.weak.map(
+      (sc) => b`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? "red" : "yellow"}`}>${sc.score <= -GROW_PCT ? "falling" : "flat"}<small>${sc.score <= -GROW_PCT ? `over ${sc.wk || TREND_WEEKS} wk` : "a lift stalled"}</small></span></button>`
+    );
+    const names = (xs) => andList(xs.map((x2) => ML[x2.m] || x2.m));
+    const muscles2 = weakRows.length || by.rising.length || by.holding.length ? b`<p class="sgrp">By Muscle</p>${weakRows.length ? b`<p class="small muted u-m0-0-4">Weak spots</p>${weakRows}` : A}${by.rising.length ? b`<p class="small u-mt8"><b>Rising:</b> ${names(by.rising)}.</p>` : A}${by.holding.length ? b`<p class="small u-mt6"><b>Holding:</b> ${names(by.holding)}.</p>` : A}` : A;
+    const groups = upRows.length || muscles2 !== A ? b`${upRows.length ? b`<p class="sgrp">Moving Up</p>${upRows}${!upAll && up.length > UP_SHOWN ? moreButton("up", `Show ${up.length - UP_SHOWN} More`) : A}` : A}${muscles2}` : b`<p class="muted u-m0">Fills in after a few workouts: a trend needs ${TREND_MIN.sessions} sessions of a lift over ${TREND_MIN.days / WEEK_DAYS} weeks.</p>`;
     const withData = Object.keys(I2.byEx).filter((id) => (I2.byEx[id] || []).length).sort((a2, b2) => exName(a2).localeCompare(exName(b2)));
     const nOf = (id) => (I2.byEx[id] || []).length;
     if (!ui.dashEx || typeof ui.dashEx !== "string" || !I2.byEx[ui.dashEx])
@@ -27075,18 +27054,17 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const exId = typeof ui.dashEx === "string" ? ui.dashEx : null;
     const card = b`<div class="card">${exId ? liftCard(exId, withData) : b`<p class="muted u-m0">Fills in after your first workout.</p>`}</div>`;
     const sub = [
-      v3.rising.length ? `${v3.rising.length} up` : "",
-      v3.stalled.length ? `${v3.stalled.length} stuck` : "",
-      v3.falling.length ? `${v3.falling.length} down` : ""
+      up.length ? `${up.length} moving up` : "",
+      by.weak.length ? `${by.weak.length} weak spot${by.weak.length === 1 ? "" : "s"}` : ""
     ].filter(Boolean).join(" · ");
     return section({
       sk: "dash:exercise",
       key: "exercise",
       id: "sec-exercise",
       title: "Strength",
-      sub: noLog() ? "Nothing logged yet" : sub || (steady ? "holding steady" : "after a few workouts"),
+      sub: noLog() ? "Nothing logged yet" : sub || (by.holding.length ? "holding" : "after a few workouts"),
       help: "sec-exercise",
-      helpBody: `Up and down mean a lift's trend moved more than ${GROW_PCT}% over its weeks, past day-to-day swings. Stuck means flat for about ${STALL.days / WEEK_DAYS} weeks with no PR. Tap a lift for its chart, next target, and bests. The **Guide** has how it's worked out.`,
+      helpBody: `Moving up means a lift's trend rose more than ${GROW_PCT}% over its weeks, past day-to-day swings. A weak spot is a muscle whose lifts are falling, or flat with one stalled. Tap a lift for its chart, next target, and bests. The **Guide** has how it's worked out.`,
       body: b`<div class="card">${groups}</div>${exId ? subsection("dash:sub:lift", "Any Lift", card, exName(exId), "sub-lift") : A}`
     });
   }
@@ -27178,6 +27156,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       // Nothing logged: the radar's own line says so once; the bars and Week by Week wait for a workout.
       body: b`<div class="card">${noLog() || rs.week ? A : chips}${rirCoverLine(I2)}${radar}</div>${noLog() ? A : b`<div class="card">${bars}${action}${paused}</div>${subsection("dash:sub:trend", "Week by Week", trendBody(), ML[ui.dashMuscle] || "", "sub-trend")}`}${hasTape ? subsection("dash:sub:size", "Size Check", sizeBody(), "", "sub-size") : A}`
     });
+  }
+  function lighterLine() {
+    const lw = lastLighterWeek();
+    if (!lw) return A;
+    return b`<p class="small muted u-m0-0-8">${lw.weeks == null ? "No lighter week in the last 12." : `Last lighter week: ${lw.weeks} week${lw.weeks === 1 ? "" : "s"} ago${lw.kind === "rest" ? " (a rest week)" : lw.kind === "off" ? " (a week off)" : ""}.`} ${tipButton(LIGHTER_WEEK_TIP, "Lighter week")}</p>`;
   }
   function loadBody() {
     const tn = tonnageNow();
@@ -27276,7 +27259,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       sub: noLog() ? "Nothing logged yet" : planned && adher != null ? `${adher}% adherence` : `best streak ${sk.best} week${sk.best === 1 ? "" : "s"}`,
       help: "sec-consistency",
       helpBody: `The streak counts weeks in a row with the workouts your routine plans. A rest week neither adds to it nor breaks it. Adherence is the planned workouts you did over the last ${AVG_WEEKS} full weeks.`,
-      body: b`<div class="card">${streak}${grid}${noLog() ? A : adhLine}</div>${noLog() ? A : b`${subsection("dash:sub:block", "This Block vs Last", blockBody(), "", "sub-block")}${subsection("dash:sub:load", "Weight Lifted", loadBody(), "", "sub-load")}`}${cw}`
+      body: b`<div class="card">${streak}${grid}${noLog() ? A : b`${adhLine}${lighterLine()}`}</div>${noLog() ? A : b`${subsection("dash:sub:block", "This Block vs Last", blockBody(), "", "sub-block")}${subsection("dash:sub:load", "Weight Lifted", loadBody(), "", "sub-load")}`}${cw}`
     });
   }
   function bodySec() {
@@ -29148,12 +29131,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       body: homeTiles()
     });
     const c4 = coach();
-    const v3 = verdict();
     const coachSec = section({
       sk: "today:coach",
       key: "coach",
       title: "Coach",
-      sub: v3.word ? b`<span class=${`pill ${v3.tone}`}>${v3.word}</span>` : b`<span class=${`pill ${c4.tone}`}>${TONE_WORDS[c4.tone] || "Note"}</span>`,
+      sub: b`<span class=${`pill ${c4.tone}`}>${TONE_WORDS[c4.tone] || "Note"}</span>`,
       body: b`<p class="u-m0">${c4.text}${c4.why ? b` ${tipButton(c4.why, "Why")}` : A}</p>${coachButton(c4)}`
     });
     const inj = injuryCard();
@@ -32576,8 +32558,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     repPct: 2.5,
     seed: 11
   };
-  var PACES = ["climb", "slow", "slow", "climb", "stall", "slow", "climb", "slow", "fall", "slow"];
-  var PACE = { slowEvery: 4, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 };
+  var PACES = ["slow", "climb", "slow", "slow", "stall", "slow", "slow", "climb", "slow", "fall"];
+  var PACE = { slowEvery: 10, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 };
   var BACK = { deload: 21, missed: 42 };
   var DELOAD_RIR = 3;
   var WEIGH = { days: 56, every: 2, under: 1.5, perDay: 0.03, spread: 1.2, centre: 0.5 };
@@ -37026,7 +37008,7 @@ Or skip the sets left.${repeats}`,
         "stats",
         "Volume and Stats",
         `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off2 ? " (with RIR off, every working set)" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With Settings, Count ${halfLbl()} as half a set on, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
-   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or name it a focus (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, to one decimal as shown, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars in <b>Stats</b>, <b>Muscles</b>, measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum.</p>
+   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or name it a focus (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, to one decimal as shown, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum.</p>
    <p><b>Your Target and the Usual Range</b>: picking a ready-made routine sets your minimums to what it plans, so Stats measures you against your plan. <b>Plan</b>, <b>Weekly Volume</b> names the muscles that plan puts under the usual range.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: one early study saw no extra growth past that (rule of thumb).</p>
@@ -37036,7 +37018,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Goals</b>: on <b>Stats</b>, a lift's card under <b>Strength</b>, <b>Set a Goal</b> for a lift as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your session targets are the steps toward it. On a bodyweight lift the load is the added load.</p>
    <p><b>PRs</b>: a <b>Weight PR</b> is more weight than any earlier set of the lift (less help on an assisted one); a <b>Best Estimate</b> beats every earlier estimate of the lift; a <b>Best for Its Reps</b> beats the earlier best in the same band of reps to failure (${BAND_RANGES.join(", ")}); a <b>Rep PR</b> is more reps at a load than ever before, counted only when the set is at least ${pctOf(REP_PR_SHARE)}% as strong as your strongest before it (a rule of thumb: 40 x 10 after 95 x 5 is not a PR). A set that is more than one shows the first of these. A load in the other unit, after a change of units or gyms, is read as the earlier load it stands for when it is the nearest load over it on its own spacing (a rule of thumb: 155 lb after 70 kg, which is 154.3 lb, is not a weight PR; 157.5 lb is). PRs count on any day, a lighter day, a deload, and an exercise made lighter included, and are announced as you log the set. Only a set stronger than every earlier one (this workout's sets included) is announced and counted: a higher estimate, or, past ${E1_MAX_REPS} reps to failure where the estimate stops, more reps at a load (on a lift with no estimate, or a bodyweight lift before any weigh-in, any of them). A heavier set that is not stronger is named in the recap as heaviest yet. Counting them all made each load step a PR. On a bodyweight lift, PRs, estimates, trends, and charts are all read at your latest weigh-in for every session, so progress is more reps or more added load, never a change on the scale. Weight lifted uses each day's weigh-in, the work actually done. With no weigh-in they count only the weight you add. Estimates and trends wait for one.</p>
    <p><b>Moving</b>: up ${GROW_PCT}% or more with a trend clearly above zero. <b>Falling</b>: down ${GROW_PCT}% or more with a trend clearly below zero, in each rep range you train it in; a lift on a heavy day and a light day falls only when it falls in both, and its line says which range is down. <b>Stalled</b>: flat or falling over the last ${STALL.sessions} sessions (by the middle of the changes between every pair of them, so one good or bad day does not decide it) in each rep range you train it in, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions); a lift on a heavy day and a light day is stalled only when it is stalled in both. With no PR in the last ${STALL.noProgress} of them, nor, in a session of that range done lighter since the third-last, a set stronger than any before it, the load no heavier than at the start of that stretch, and no more reps at that load than any session before it in the stretch, and only while you still train the lift (outside Freestyle, one taken out of your routine is no longer read) and no injury it loads is flagged (the app holds its load then). A session with sets skipped is left out, since its target repeated. Adding load and dropping reps for a while, or adding reps to later sets, as double progression does, is not a stall. A deload is suggested when ${FATIGUE_STALLS} or more main lifts (compound lifts with an estimate) stall together in a week that is not Progressing, and not within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of a lighter week (more than half its sessions done lighter, counted once it ends or from the second, or a deload begun mid-week, once its last two or more deload sessions were done lighter), a rest week, or a week with nothing trained in it, a week marked as a deload included; isolation and core lifts are listed but not counted for it.</p>
-   <p><b>The Week's Word</b> opens Stats and heads Today's Coach: <b>Progressing</b> while the lifts rising outnumber those stalled and falling together, <b>Regressing</b> while more are falling than rising, <b>Mixed</b> when as many rise as fall and none is stalled, and <b>Stalled</b> otherwise. Only the lifts you train now count; one skipped, on a break, taken out of your routine, or too new for a trend counts for none. No word in a rest or deload week.</p>
+   <p><b>Strength</b> on Stats shows wins and weak spots, never a count of lifts stuck: no one beats every lift every month, and most lifts hold for weeks between steps. <b>Moving Up</b> lists the lifts clearly rising. <b>By Muscle</b> names a muscle a <b>Weak Spot</b> when its lifts read a clear trend that is falling, or flat with one of them stalled; the muscles rising and holding follow, and one whose lifts read no clear trend yet is left out. A stalled lift is said on its own card and in its workout.</p>
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}) or a rest week is swapped for an earlier one. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
    <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped.</p>
    <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
@@ -38558,6 +38540,8 @@ Or skip the sets left.${repeats}`,
       setShortOf: (id, w2, r4) => setShort(EX(id), { w: w2, r: r4, u: unitOnGrid(w2) }),
       // Today's Lifts moving, so tests/engine.js compares the page's answer with the engine's in Node.
       liftsMoving,
+      // Stats' Within Reach, the same way.
+      withinReach,
       // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.
       noBody,
       // The tape row's sentence and the one count of minutes left.

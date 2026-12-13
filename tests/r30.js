@@ -70,9 +70,9 @@ function strongCsv() {
       const pick = id => { const s = st(id); return s && { pct: s.pct == null ? null : Math.round(s.pct * 10) / 10, moving: s.moving, stalled: s.stalled, useAdj: s.useAdj, wN: s.wN }; };
       const auto = Object.fromEntries(['bench', 'deadlift', 'bbRow', 'backSquat', 'legPress', 'ohp'].map(id => [id, (I.byEx[id] || []).filter(x => x.auto).map(x => x.date)]));
       // Why opened as a lifter opens it (2.70, NEW-156: the summary's lines start folded under the week's word).
-      // Strength's Up group as drawn (2.90): its label and the lifts under it.
+      // Strength's Moving Up group as drawn (2.90): its label and the lifts under it.
       L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render(); const card = document.querySelector('#sec-exercise .sec-b > .card'); let up = false; const names = [];
-      for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) up = /^Up$/i.test(e.innerText.trim()); else if (up && e.classList.contains('lrow')) names.push(e.querySelector('.lrn').innerText); }
+      for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) up = /^Moving Up$/i.test(e.textContent.trim()); else if (up && e.classList.contains('lrow')) names.push(e.querySelector('.lrn').innerText); }
       const moveRow = (up || names.length ? 'Moving ' : '') + names.join(', ');
       return { bench: pick('bench'), dl: pick('deadlift'), row: pick('bbRow'), squat: pick('backSquat'), press: pick('legPress'), ohp: pick('ohp'), auto, coach: L.coach().text, moveRow: moveRow.replace(/\s+/g, ' '), chest: (I.scores.find(s => s.m === 'chest') || {}), light: Object.keys(I.lightWk) };
     });
@@ -86,14 +86,15 @@ function strongCsv() {
     ok(!/deload week may help/.test(a.coach), 'no deload suggested three weeks after one', a.coach);
     // From the audit against an independent recomputation (r30).
     const au = await ev(() => { const L = window.__ironlog; const I = L.IDX(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      return { push: I.byEx.pressdown.filter(x => x.auto).map(x => x.date), txt: document.getElementById('view').innerText, mv: (document.querySelector('#dashSummary .vline') || {}).innerText || '', heads: Object.keys(I.exStats).map(id => L.exHeadline(id)).join(' ') }; });
+      return { push: I.byEx.pressdown.filter(x => x.auto).map(x => x.date), txt: document.getElementById('view').innerText, mv: (document.querySelector('#sec-exercise summary .sec-s') || {}).textContent || '', heads: Object.keys(I.exStats).map(id => L.exHeadline(id)).join(' ') }; });
     ok(!au.push.length, 'a lift done at its usual load in a lighter week is not called lighter (the pushdown)', au.push);
-    ok(/Last lighter week: 2 weeks ago\./.test(au.txt) && !/No lighter week/.test(au.txt), 'Stalls names the deload week, never "No lighter week" (since r54 without "(lighter loads)": a lighter week is read from what the lifts did, said in its tip)', (au.txt.match(/[^\n]*lighter week[^\n]*/i) || [])[0]);
-    ok(/\d+ lifts? up/.test(au.mv), 'the week\'s line counts the lifts up (2.90: Strength lists them)', au.mv);
+    ok(/Last lighter week: 2 weeks ago\./.test(au.txt) && !/No lighter week/.test(au.txt), 'Consistency names the deload week, never "No lighter week" (since r54 without "(lighter loads)": a lighter week is read from what the lifts did, said in its tip)', (au.txt.match(/[^\n]*lighter week[^\n]*/i) || [])[0]);
+    ok(/^\d+ moving up/.test(au.mv), 'Strength\'s line counts the lifts moving up (2.90)', au.mv);
     ok(!/likely ([+-][\d.]+%) to \1/.test(au.heads), 'no trend range of zero width ("likely +1.9% to +1.9%")', au.heads.slice(0, 300));
     // One rule across the Lifts section: 1RM figures only for a compound lift with sets of 12 or fewer.
     const ls = await ev(async () => { const L = window.__ironlog; const out = {};
-      for (const id of ['pressdown', 'legPress', 'bench', 'backSquat']) { L.ui.dashEx = id; L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render(); await new Promise(r => setTimeout(r, 150));
+      // A lift's card is under Any Lift since 2.90: opened, as a lifter opens it (WebKit gives no text from a closed fold).
+      for (const id of ['pressdown', 'legPress', 'bench', 'backSquat']) { L.ui.dashEx = id; L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:lift'] = true; L.render(); await new Promise(r => setTimeout(r, 150));
         const sec = document.querySelector('#view > [data-mkey="exercise"]'); const ch = window.Chart.getChart(document.getElementById('chEx'));
         out[id] = { tileV: sec.querySelector('.kpi .v').innerText, top: ch ? String(Math.max(...ch.data.datasets[0].data.map(p => p.y))) : null, tile: sec.querySelector('.kpi .l').innerText, th: [...sec.querySelectorAll('table.t th')].map(t => t.innerText).join('|'), chart: ch ? ch.data.datasets[0].label : null, tags: [...sec.querySelectorAll('table.t .tag')].map(t => t.innerText) }; }
       out.squat = out.backSquat; L.ui.tab = 'dash'; L.render(); return { out, prTxt: document.getElementById('view').innerText }; });
@@ -212,8 +213,10 @@ function strongCsv() {
     await ev(() => window.__ironlog.ACT.mClose());
 
     // The demo: one marked deload week, one missed day.
-    const dd = await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.invalidate(); L.makeDemo(); const s = L.state.sessions.filter(x => x.demo); return { deload: s.filter(x => x.deload).length, stalled: L.stalledIds().length }; });
-    ok(dd.deload >= 2 && dd.stalled >= 1 && dd.stalled <= 3, 'the demo has a marked deload week and, as a real log does, a lift or two stalled (2.90, NEW-320)', dd);
+    // As a real intermediate's log reads (V, 2026-12-13): a few lifts moving up, and a PR on a third or so of them in 4 weeks.
+    const dd = await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.invalidate(); L.makeDemo(); const s = L.state.sessions.filter(x => x.demo); const ids = new Set(); s.forEach(x => x.ex.forEach(b => ids.add(b.exId)));
+      return { deload: s.filter(x => x.deload).length, lifts: ids.size, moving: L.liftsMoving().length, prLifts: new Set(L.recent4w().prs.map(p => p.exId)).size }; });
+    ok(dd.deload >= 2 && dd.moving >= 3 && dd.prLifts >= dd.lifts / 6 && dd.prLifts <= dd.lifts / 2, 'the demo has a marked deload week, a few lifts moving up, and a PR on a third or so of its lifts in 4 weeks, not on nearly every one (2.90, NEW-320)', dd);
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.invalidate(); });
 
     // A deload week is not averaged into weekly volume.

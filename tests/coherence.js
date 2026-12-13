@@ -48,23 +48,19 @@ const readAll = () => {
   return out;
 };
 
-// Stats as a lifter reads it: each lift Strength lists as Stuck, with the date of its last session, and each PR Records lists
-// (a lift's latest of the last 4 weeks, or the latest ever) with its date, the shown dates read back to days.
+// Each lift the app calls stalled, as its own card and its workout say it (2.90: never listed on Stats), with the date of
+// its last session, and each PR Records lists (a lift's latest of the last 4 weeks, or the latest ever) with its date,
+// the shown dates read back to days.
 const stallsAndPRs = () => {
   const L = window.__ironlog;
   L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   const iso = {}; for (let k = 0; k < 800; k++) { const d = L.addDays(L.today(), -k); if (!(L.fmtDate(d) in iso)) iso[L.fmtDate(d)] = d; }
-  // The rows after the Stuck label, up to the next group's.
-  const stalls = []; let inStuck = false;
-  for (const e of (document.querySelector('#sec-exercise .sec-b > .card') || document.createElement('div')).children) {
-    if (e.classList.contains('sgrp')) inStuck = /^Stuck$/i.test(e.textContent.trim());
-    else if (inStuck && e.classList.contains('lrow')) { const st = L.IDX().exStats[e.dataset.ex]; stalls.push({ name: e.querySelector('.lrn').textContent.trim(), last: st ? st.last.date : null }); }
-  }
+  const stalls = L.stalledIds().map(id => { const st = L.IDX().exStats[id]; return { name: L.EX(id).name, last: st ? st.last.date : null }; });
   const prs = [...document.querySelectorAll('#sec-records .prrow')].map(r => ({ name: r.querySelector('b').textContent.trim(), date: iso[r.querySelector('.prv small').textContent.trim()] }));
   return { stalls, prs };
 };
-// A lift listed as Stuck with a PR in Records dated after its last session.
+// A lift called stalled with a PR in Records dated after its last session.
 const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name && p.date > st.last));
 
 (async () => {
@@ -128,7 +124,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       'a comparison with the 4 weeks before appears only when the log covers them', { back: r.r4.back });
     // 7. A lift is not stalled beside a newer PR of its own (r53, the fifth review).
     const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.prs.length > 0 && sp.stalls.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift listed as Stuck has a PR in Records after its last session', sp);
+    ok(sp.prs.length > 0 && sp.stalls.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift called stalled has a PR in Records after its last session', sp);
     ok(!P.errors.length, 'no page errors (ordinary log)', P.errors);
     await P.ctx.close();
   }
@@ -203,7 +199,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       s.sessions.push(ses('t', '2026-10-11', [{ exId: 'backSquat', rr: [6, 10], cut: true, sets: [set(105)] }]));
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); });
     const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Records, and neither lift is listed as Stuck beside it (the deadlift, flat, still is)', sp);
+    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Records, and neither lift is called stalled beside it (the deadlift, flat, still is)', sp);
     ok(!P.errors.length, 'no page errors (a PR on a day left out of a stall)', P.errors);
     await P.ctx.close();
   }
@@ -216,15 +212,13 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     const lighterScreens = () => { const L = window.__ironlog;
       L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      // Each line of Strength on its own, as it is shown.
-      const lines = [...document.querySelectorAll('#sec-exercise .sec-b > .card p')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
-      const stalls = lines.join(' | ');
-      const lw = lines.map(t => /^Last lighter week: (\d+) weeks? ago( \(a (?:rest week|week off)\))?\./.exec(t)).find(Boolean);
-      const big = lines.map(t => /^(\d+) main lifts stuck at once/.exec(t)).find(Boolean);
+      // The last lighter week and the main lifts stalled at once, as the coach reads them (2.90: Stats lists no stalls).
+      const lwk = L.lastLighterWeek();
+      const big = L.fatigueStalls(L.stalledIds()).length;
       const change = (document.getElementById('dashSummary') || {}).textContent || '';
       // The weeks the muscles' averages read, as the line over their bars says them.
       const radar = ([...document.querySelectorAll('#sec-volume p')].map(e => e.textContent).find(t => /^Hard sets a week over /.test(t)) || '').replace(/\s+/g, ' ');
-      return { lw: lw ? { weeks: +lw[1], kind: lw[2] || '' } : null, big: big ? +big[1] : 0, change, radar, none: /No lighter week in the last 12/.test(stalls) };
+      return { lw: lwk && lwk.weeks != null ? { weeks: lwk.weeks, kind: lwk.kind === 'rest' || lwk.kind === 'off' ? lwk.kind : '' } : null, big, change, radar, none: !!lwk && lwk.weeks == null };
     };
     const logs = {
       off: ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-08'].map(d => [d, 2, 100, '']),
@@ -239,10 +233,10 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         L.state = L.normalize(s); L.invalidate(); L.saveNow(); }, rows);
       const r = await P.page.evaluate(lighterScreens);
       const asks = /A deload week may help/.test(r.change);
-      ok(r.big >= 3 && (r.lw || r.none), `${name}: the log has three main lifts stuck at once and Stats says when the last lighter week was`, r);
-      ok(!(r.lw && r.lw.weeks <= 3 && asks), `${name}: no deload is suggested beside a lighter week Stats names in the last 3 weeks`, r);
-      ok(!(r.big >= 3 && !asks) || (r.lw && r.lw.weeks <= 4), `${name}: when three main lifts are stalled and no deload is suggested, Stats names the lighter week that holds it back`, r);
-      ok(!(r.lw && !r.lw.kind && r.lw.weeks <= 4) || /a lighter week left out/.test(r.radar), `${name}: a lighter week Stats names inside the muscles' 4 weeks is one their average says it left out`, r);
+      ok(r.big >= 3 && (r.lw || r.none), `${name}: the log has three main lifts stalled at once, and a last lighter week the coach reads`, r);
+      ok(!(r.lw && r.lw.weeks <= 3 && asks), `${name}: no deload is suggested beside a lighter week in the last 3 weeks`, r);
+      ok(!(r.big >= 3 && !asks) || (r.lw && r.lw.weeks <= 4), `${name}: when three main lifts are stalled and no deload is suggested, a lighter week holds it back`, r);
+      ok(!(r.lw && !r.lw.kind && r.lw.weeks <= 4) || /a lighter week left out/.test(r.radar), `${name}: a lighter week inside the muscles' 4 weeks is one their average says it left out`, r);
       ok(!P.errors.length, `no page errors (lighter week, ${name})`, P.errors);
       await P.ctx.close();
     }
@@ -263,7 +257,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     }, shift);
     const sp = await P.page.evaluate(stallsAndPRs);
     const shown = sp.stalls.map(x => x.name);
-    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}listed as Stuck, as the stalled lifts the coach reads say`, { shown, ids: r.ids });
+    // Its own card says it as the coach reads it: the lift's headline names a stall exactly when the coach's list holds it.
+    const card = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashEx = 'pullup'; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:lift'] = true; L.render(); return ((document.getElementById('sub-lift') || {}).textContent || '').replace(/\s+/g, ' '); });
+    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled && /[Ss]talled/.test(card.split('Best estimate')[0]) === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}called stalled on its card, as the stalled lifts the coach reads say`, { shown, ids: r.ids, card: card.slice(0, 200) });
     ok(!/has stalled/.test(r.coach) || r.ids.some(n => r.coach.includes(n + ' has stalled') || r.coach.includes(n + ' is at the top')), `${name}: the coach names as stalled only a lift Stats lists`, r);
     ok(!P.errors.length, `no page errors (a lift ${name})`, P.errors);
     await P.ctx.close();
@@ -670,16 +666,17 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     await P.ctx.close();
   }
 
-  // ---- The week's word (2.70, NEW-156): Stats' opening line and Today's Coach say one word and one change, and
-  // Strength lists the lifts each group holds, the rising ones as many as Today's Lifts moving counts (2.90). On the demo,
-  // on four main lifts rising beside three flat (NEW-167: no deload beside Progressing), and on a lift falling alone.
+  // ---- Stats' opening and Strength (2.90, V 2026-12-13): the coach's one change, as Today's Coach says it, and no
+  // word or count read from the lifts up, stuck and down anywhere; Strength lists the lifts moving up, as many as Today's
+  // Lifts Moving counts, and the weak spots by muscle by the one rule (a clear trend falling, or flat with a lift
+  // stalled). On the demo, on four main lifts rising beside three flat, on a lift falling alone, and on one rising and
+  // one falling in the same muscle (REV20-4).
   {
     const logs = {
       demo: null,
       // Each lift: its load in the first week and its change a week, in kilograms.
       'four rising, three flat': [['ohp', 40, 0.6], ['incBench', 80, 1], ['hackSquat', 120, 1.5], ['rdl', 100, 1.2], ['bbRow', 80, 0], ['backSquat', 120, 0], ['legPress', 150, 0]],
       'one falling': [['rdl', 110, -2]],
-      // The review of 2.68 to 2.70, REV20-4: one rising and one falling in the same muscle, neither stalled.
       'one rising, one falling': [['bench', 80, 1], ['dbBench', 34, -0.8]]
     };
     for (const [name, lifts] of Object.entries(logs)) {
@@ -694,35 +691,31 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const pill = t(document.querySelector('[data-mkey="coach"] .sec-s .pill')), body = t(document.querySelector('[data-mkey="coach"] .sec-b p'));
         const rising = /(\d+) rising/.exec(t(document.querySelector('[data-mkey="moving"] .sec-s')));
         L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.dashMore = { up: true }; L.render();
-        const line = t(document.querySelector('#dashSummary .vline')), act = t(document.querySelector('#dashSummary .sact .st'));
-        // Strength's groups as shown: each label and the lifts under it, then its lines.
-        const groups = {}; let g = null; const lines = [];
+        const opening = t(document.getElementById('dashSummary')), act = t(document.querySelector('#dashSummary .sact .st'));
+        const strength = t(document.querySelector('#sec-exercise .sec-b > .card'));
+        const up = [], weak = []; let g = null;
         for (const e of document.querySelector('#sec-exercise .sec-b > .card').children) {
-          if (e.classList.contains('sgrp')) { g = t(e).toLowerCase(); groups[g] = []; }
-          else if (e.classList.contains('lrow') && g) groups[g].push(t(e.querySelector('.lrn')));
-          else if (e.tagName === 'P') lines.push(t(e));
+          if (e.classList.contains('sgrp')) g = t(e).toLowerCase();
+          else if (e.classList.contains('lrow') && g === 'moving up') up.push(e.dataset.ex);
+          else if (e.classList.contains('lrow') && g === 'by muscle') weak.push(e.dataset.m);
         }
-        const v = L.verdict ? L.verdict() : { word: null, rising: [], stalled: [], falling: [] };
-        const names = ids => ids.map(id => L.EX(id).name).sort();
-        // The lifts being trained with a trend that are in none of the word's groups: holding steady.
-        const ex = L.IDX().exStats; const grouped = new Set([...v.rising, ...v.stalled, ...v.falling, ...L.stalledIds()]);
-        const noise = Object.keys(ex).filter(id => ex[id] && ex[id].current && ex[id].pct != null && !grouped.has(id)).length;
-        return { pill, body, line, act, groups, lines, risingToday: rising ? +rising[1] : 0, v: { word: v.word, rising: v.rising.length, stalled: names(v.stalled), falling: names(v.falling), noise }, coach: L.coach().text };
+        // The rule, read from the engine's muscle scores: a clear trend falling, or flat (not rising) with a lift stalled.
+        const ruleWeak = L.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m);
+        const v = L.verdict();
+        return { pill, body, opening, act, strength, up, weak: weak.sort(), ruleWeak: ruleWeak.sort(), moving: L.liftsMoving().length, risingToday: rising ? +rising[1] : 0, v: { word: v.word, stalled: v.stalled.length, falling: v.falling.length }, coach: L.coach().text };
       }, lifts);
-      const counts = [r.v.rising ? `${r.v.rising} lift${r.v.rising === 1 ? '' : 's'} up` : '', r.v.stalled.length ? `${r.v.stalled.length} stuck` : '', r.v.falling.length ? `${r.v.falling.length} down` : ''].filter(Boolean);
-      const said = counts.length > 2 ? counts.slice(0, -1).join(', ') + ', and ' + counts[counts.length - 1] : counts.join(' and ');
-      ok(r.v.word && r.line === `${r.v.word}. ${said}.` && r.act === r.coach && r.pill === r.v.word && r.body === r.coach,
-        `${name}: Stats' opening line is the week's word with its counts, then the coach's change, as Today's Coach says them`, r);
-      const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify(b);
-      ok(r.v.rising === r.risingToday && (r.groups.up || []).length === r.v.rising && same(r.groups.stuck, r.v.stalled) && same(r.groups.down, r.v.falling),
-        `${name}: Strength lists the lifts the word is read from: as many up as Today's Lifts Moving, the stalled as Stuck, the falling as Down`, r);
-      const steady = r.lines.map(x => /^(\d+) lifts? holding steady/.exec(x)).find(Boolean);
-      ok(!((r.v.stalled.length || r.v.falling.length) && /nothing stalled/.test(r.coach)) && (steady ? +steady[1] === r.v.noise : r.v.noise === 0 || !r.lines.length),
-        `${name}: the coach never says nothing is stalled beside a lift stalled or falling, and Strength counts as holding steady only lifts in no group`, { coach: r.coach, lines: r.lines, v: r.v });
-      const deload = /A deload week may help/.test(r.act), fatigue = r.lines.some(x => /stuck at once: likely fatigue/.test(x));
-      ok(!(r.v.word === 'Progressing' && deload) && (!fatigue || r.v.word !== 'Progressing'),
-        `${name}: no deload beside a week that is Progressing, and Stats calls lifts flat together likely fatigue only where the week is not`, { word: r.v.word, act: r.act, fatigue });
-      ok(!P.errors.length, `no page errors (the week's word, ${name})`, P.errors);
+      ok(r.act === r.coach && r.body === r.coach && ['Act now', 'One change', 'On track', 'Note'].includes(r.pill),
+        `${name}: Stats opens with the coach's one change, as Today's Coach says it, under its tone`, r);
+      const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\./;
+      ok(!counted.test(r.opening) && !counted.test(r.strength) && !counted.test(r.pill),
+        `${name}: no word or count of lifts up, stuck or down, on Stats or Today's Coach`, { opening: r.opening, strength: r.strength.slice(0, 300), pill: r.pill });
+      ok(r.up.length === r.moving && r.moving === r.risingToday,
+        `${name}: Strength's Moving Up lists as many lifts as Today's Lifts Moving counts`, r);
+      ok(JSON.stringify(r.weak) === JSON.stringify(r.ruleWeak),
+        `${name}: Strength's weak spots are the muscles the one rule names`, { weak: r.weak, rule: r.ruleWeak });
+      ok(!((r.v.stalled || r.v.falling) && /nothing stalled/.test(r.coach)) && !(r.v.word === 'Progressing' && /A deload week may help/.test(r.act)),
+        `${name}: the coach never says nothing is stalled beside a lift stalled or falling, nor a deload in a week of lifts rising`, { coach: r.coach, v: r.v });
+      ok(!P.errors.length, `no page errors (Stats' opening, ${name})`, P.errors);
       await P.ctx.close();
     }
   }

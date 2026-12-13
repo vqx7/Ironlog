@@ -155,10 +155,10 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       const t = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
       const tiles = [...document.querySelectorAll('#view .stile .stl')].map(x => x.textContent);
       const card = document.querySelector('#sec-exercise .sec-b > .card'); let g = ''; const up = [];
-      for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) g = t(e); else if (g === 'Up' && e.classList.contains('lrow')) up.push(t(e)); }
+      for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) g = t(e); else if (g === 'Moving Up' && e.classList.contains('lrow')) up.push(t(e)); }
       return { tiles, up, line: t(document.querySelector('#dashSummary .vline')), act: t(document.querySelector('#dashSummary .sact .st')), muscles: t(document.querySelector('#sec-volume .sactp')), coach: L.coach() };
     });
-    ok(sum.tiles.join('|') === 'workouts this week|' + sum.tiles[1] + '|lifts with a PR, 4\u00a0wk' && /^week streak/.test(sum.tiles[1]) && !sum.tiles.some(t => /Stalled|Weight lifted|planned|Adherence/i.test(t)), 'Stats tiles count what was done: this week\'s workouts, the streak, the lifts with a PR (2.90)', sum.tiles);
+    ok(/^workouts? this week$/.test(sum.tiles[0]) && /^lifts? with a PR, 4\u00a0wk$/.test(sum.tiles[2]) && /^week streak/.test(sum.tiles[1]) && !sum.tiles.some(t => /Stalled|Weight lifted|planned|Adherence/i.test(t)), 'Stats tiles count what was done: this week\'s workouts, the streak, the lifts with a PR (2.90)', sum.tiles);
     ok(sum.up.length && sum.up.every(x => !/%/.test(x)), 'Strength lists the lifts up, with no percentages', sum.up);
     const opening = sum.act || sum.line;
     ok(sum.coach.act && sum.coach.act.sec === 'volume' && opening.endsWith(sum.coach.text) && !sum.muscles.includes(sum.coach.text), 'the coach\'s change is the volume shortfall: said once, in the opening; Muscles says its own one thing in its own words', { opening, muscles: sum.muscles, coach: sum.coach.text });

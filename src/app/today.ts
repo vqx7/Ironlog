@@ -86,7 +86,6 @@ import {
   liftsMoving,
   restDay,
   suggest,
-  verdict,
   weekStart,
   weekStats,
   weekStreak
@@ -1107,7 +1106,7 @@ const TODAY_OFFER: Readonly<Record<string, () => boolean>> = {
   'today:injuries': () => (state.injuries || []).length > 0,
   'today:moving': () => liftsMoving().length > 0
 };
-/** The coach's tone in words, beside its title when the week has no verdict word: a quiet week, or no lift read yet. */
+/** The coach's tone in words, beside its title. */
 const TONE_WORDS: Readonly<Record<string, string>> = {
   red: 'Act now',
   yellow: 'One change',
@@ -1173,15 +1172,13 @@ function todayRest(o: {
     body: homeTiles()
   });
   const c = coach();
-  // The week's word heads the coach's change, as Stats' opening line says them (verdictIn).
-  const v = verdict();
+  /* The coach's tone, never a word read from counts of lifts up and stuck (V, 2026-12-13): no one is expected to beat
+     every lift every week, and a count of stuck lifts only discourages. */
   const coachSec = section({
     sk: 'today:coach',
     key: 'coach',
     title: 'Coach',
-    sub: v.word
-      ? html`<span class=${`pill ${v.tone}`}>${v.word}</span>`
-      : html`<span class=${`pill ${c.tone}`}>${TONE_WORDS[c.tone] || 'Note'}</span>`,
+    sub: html`<span class=${`pill ${c.tone}`}>${TONE_WORDS[c.tone] || 'Note'}</span>`,
     body: html`<p class="u-m0">${c.text}${c.why ? html` ${tipButton(c.why, 'Why')}` : nothing}</p>${coachButton(c)}`
   });
   const inj = injuryCard();

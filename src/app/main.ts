@@ -165,6 +165,7 @@ import {
   liftMachines,
   liftMax,
   liftRead,
+  withinReach,
   liftsMoving,
   liftU,
   lighterLoad,
@@ -945,6 +946,8 @@ function exposeForTests(): void {
     setShortOf: (id: string, w: number, r: number): string => setShort(EX(id), { w, r, u: unitOnGrid(w) }),
     // Today's Lifts moving, so tests/engine.js compares the page's answer with the engine's in Node.
     liftsMoving,
+    // Stats' Within Reach, the same way.
+    withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.
     noBody,
     // The tape row's sentence and the one count of minutes left.

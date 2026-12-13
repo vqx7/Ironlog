@@ -1286,9 +1286,9 @@ async function finish() {
     await H.P.ctx.close();
   }
 
-  // ---- 20. The week's word (2.70, NEW-156 and NEW-166): a lifter whose bench and press go up a step a week while the
-  // row and the leg press stay flat logs today's session, reads Stats, taps the counts and a stuck lift, takes the leg
-  // press out of the routine and reads Stats again. Every step a tap or typing.
+  // ---- 20. Wins and weak spots (2.90, V 2026-12-13): a lifter whose bench and press go up a step a week while the row
+  // and the leg press stay flat logs today's session, reads Stats, opens Strength and the row's card, takes the leg press
+  // out of the routine and reads Stats again. Every step a tap or typing.
   if (run(20)) {
     const T0 = '2026-11-16';
     const H = await phone(T0);
@@ -1301,33 +1301,37 @@ async function finish() {
     const d0 = await H.draft();
     for (const [id, w, r, up] of lifts) { const b = d0.ex.findIndex(x => x.exId === id); for (const s of [0, 1, 2]) { await H.type('w', b, s, w + up * 5); await H.type('r', b, s, r); await H.effort(b, s, 2); await H.quiet(); await H.tick(b, s); } }
     await H.finish();
-    // Stats as drawn (2.90): what comes first, the week's line and the coach's change, and Strength's groups where it is open.
+    // Stats as drawn (2.90): what comes first, the coach's change, and Strength's groups where it is open: Moving Up's
+    // lifts, and By Muscle's weak spots by muscle key.
     const stats = () => H.ev(() => {
       const t = e => e.innerText.replace(/\s+/g, ' ').trim();
-      const line = document.querySelector('#dashSummary .vline'), act = document.querySelector('#dashSummary .sact .st');
+      const sum = document.getElementById('dashSummary'), act = document.querySelector('#dashSummary .sact .st');
       const top = [...document.querySelectorAll('#view .stiles, #view .card')].slice(0, 2).map(e => e.id || e.className);
       const sec = document.getElementById('sec-exercise');
       const groups = {}; let g = null;
       if (sec && sec.open) for (const e of sec.querySelector('.sec-b > .card').children) {
         if (e.classList.contains('sgrp')) groups[g = t(e).toLowerCase()] = [];
-        else if (g && e.classList.contains('lrow')) groups[g].push(t(e.querySelector('.lrn')));
+        else if (g && e.classList.contains('lrow')) groups[g].push(e.dataset.m || t(e.querySelector('.lrn')));
       }
       const pick = document.querySelector('#sub-lift select[data-bind="dashEx"]');
-      return { line: line ? t(line) : '', act: act ? t(act) : '', top, groups, open: !!(sec && sec.open), lift: pick && pick.closest('details').open ? pick.options[pick.selectedIndex].text : '', head: t(document.querySelector('#sub-lift .headline') || document.createElement('p')) };
+      return { sum: sum ? t(sum) : '', act: act ? t(act) : '', top, groups, strength: sec && sec.open ? t(sec.querySelector('.sec-b > .card')) : '', open: !!(sec && sec.open), lift: pick && pick.closest('details').open ? pick.options[pick.selectedIndex].text : '', head: t(document.querySelector('#sub-lift .headline') || document.createElement('p')) };
     });
+    const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\./;
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     let s = await stats();
-    ok(s.top[0] === 'stiles' && s.top[1] === 'dashSummary' && s.line === 'Stalled. 2 lifts up and 2 stuck.' && s.act.length > 0,
-      '20. two lifts rising and two flat: Stats opens with its three tiles, then "Stalled. 2 lifts up and 2 stuck." and the coach\'s one change', s);
-    // The counts tapped: Strength opens on the lifts they count.
-    await H.page.click('#dashSummary .scount'); await wait(200);
+    ok(s.top[0] === 'stiles' && s.top[1] === 'dashSummary' && s.act.length > 0 && !counted.test(s.sum),
+      '20. two lifts rising and two flat: Stats opens with its three tiles, then the coach\'s one change, with no word or count of lifts stuck (V, 2026-12-13)', s);
+    // Strength opened by its title: the bench and the press Moving Up; nothing in it counts the lifts stuck.
+    await H.page.click('#sec-exercise > summary'); await wait(200);
     s = await stats();
-    ok(s.open && JSON.stringify(s.groups.up.slice().sort()) === JSON.stringify(['Barbell Bench Press', 'Standing Overhead Press']) && JSON.stringify((s.groups.stuck || []).slice().sort()) === JSON.stringify(['Barbell Row', 'Leg Press']) && !s.groups.down,
-      '20. the counts open Strength: the bench and the press Up, the row and the leg press Stuck, nothing Down', s.groups);
-    // A Stuck row tapped: the lift's own card opens on it.
-    await H.page.click('#sec-exercise .lrow[data-ex="bbRow"]'); await wait(250);
+    const weak1 = await H.ev(() => window.__ironlog.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m).sort());
+    ok(s.open && JSON.stringify((s.groups['moving up'] || []).slice().sort()) === JSON.stringify(['Barbell Bench Press', 'Standing Overhead Press']) && !counted.test(s.strength) && JSON.stringify((s.groups['by muscle'] || []).slice().sort()) === JSON.stringify(weak1),
+      '20. Strength: the bench and the press Moving Up, the weak spots the muscles the rule names, and no lift listed as stuck', { groups: s.groups, weak1 });
+    // The row picked in Any Lift: its own card says it is stalled.
+    if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) await H.page.click('#sub-lift > summary');
+    await H.page.selectOption('#sub-lift select[data-bind="dashEx"]', 'bbRow'); await wait(250);
     s = await stats();
-    ok(s.lift === 'Barbell Row' && /stalled/i.test(s.head), '20. a tap on the row\'s line opens its card: Barbell Row, said stalled', { lift: s.lift, head: s.head });
+    ok(s.lift === 'Barbell Row' && /stalled/i.test(s.head), '20. the row picked in Any Lift: its card says it is stalled', { lift: s.lift, head: s.head });
     // The leg press taken out of the routine on Plan: its row opened, then Remove.
     await H.page.click('#tabs [data-tab="program"]'); await wait(200);
     const item = '#view .it button.imain[data-act="toggleItem"]';
@@ -1344,8 +1348,9 @@ async function finish() {
     await H.quiet();
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     s = await stats();
-    ok(gone && s.line === 'Progressing. 2 lifts up and 1 stuck.' && JSON.stringify(s.groups.stuck) === JSON.stringify(['Barbell Row']) && !Object.values(s.groups).some(x => x.includes('Leg Press')),
-      '20. with the leg press taken out of the routine, it is read no more: Progressing, and Stuck lists only the row', { gone, s });
+    const stalledNow = await H.ev(() => window.__ironlog.stalledIds());
+    ok(gone && !stalledNow.includes('legPress') && !Object.values(s.groups).some(x => x.includes('Leg Press')) && !counted.test(s.strength) && !counted.test(s.sum),
+      '20. with the leg press taken out of the routine, it is read no more: not stalled, and nowhere in Strength', { gone, stalledNow, s });
     ok(!H.P.errors.length, '20. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
