@@ -194,12 +194,13 @@ function strongCsv() {
     const ml = await ev(() => { const d = window.__ironlog.state.draft; return { light: d.ex.every(b => b.light) && !d.light, sets: d.ex.map(b => b.sets.filter(x => !x.warm).length), tgt: d.ex.map(b => b.tgt) }; });
     ok(ml.light && ml.sets.every((n, i) => n === Math.max(1, Math.ceil(ci.sets[i] / 2))) && ml.tgt.every(t => t == null), 'Make It Lighter: half the sets on every exercise not started, no targets to beat (r31: the exercises, not the session, are marked)', { ci: ci.sets, ml });
 
-    // Finish with sets left asks first; the recap counts only exercises started.
+    // Finish with sets left asks first.
     const fin = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex[0]; b.sets[0].w = b.sets[0].w || 60; b.sets[0].r = 8; b.sets[0].done = true; d._rampAsked = true; L.ACT.finish(); const m = L.ui.modal; return m && m.kind === 'confirm' ? m.title : null; });
     ok(/sets not done/.test(fin || ''), 'Finish with sets left asks first', fin);
     await page.click('#modal [data-act="mOk"]'); await wait(300);
     const rc = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.lines; });
-    ok(Array.isArray(rc) && !rc.some(l => /of [2-9]\d* exercise targets? beaten/.test(l) && !/of 1 exercise/.test(l)), 'the recap counts targets only for exercises started', rc);
+    // Made lighter, no exercise has a target to beat, so the recap names none and counts none (V, 2026-12-13: no count of targets missed).
+    ok(Array.isArray(rc) && !rc.some(l => /beaten|exercise targets?/i.test(l)), 'the recap names no target beaten and counts none, with no exercise holding one', rc);
     await ev(() => window.__ironlog.ACT.mClose());
 
     // Demo data and a real session never mix.
