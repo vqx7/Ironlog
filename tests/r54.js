@@ -234,7 +234,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(/: do every planned set, to 3 or fewer reps in reserve\./.test(r) && !/Add \d+ sets? a week/.test(r), 'a plan that reaches every target, with planned sets skipped: the coach says to do every planned set, not to add sets (r53: "Add a set a week to" a lift the plan already has enough of)', r);
     // The same on the RPE scale: the line says the effort as RPE, as the engine's reasons do since r54.
     const rp = await ev(() => { const L = window.__ironlog; L.state.settings.rirScale = 'rpe'; L.invalidate(); const c = L.coach(); L.state.settings.rirScale = undefined; L.invalidate(); return { text: c.text, why: c.why || '' }; });
-    ok(/: do every planned set, to RPE 7 or harder\./.test(rp.text) && /counts as hard at RPE 7 or harder, so a planned set skipped, or ended at RPE 6 or easier/.test(rp.why) && !/reps in reserve/.test(rp.text + rp.why), 'on the RPE scale that line and its tip say RPE 7 or harder, not reps in reserve', rp);
+    ok(/: do every planned set, to RPE 7 or harder\./.test(rp.text) && /sets skipped or ended at RPE 6 or easier\. A set counts as hard at RPE 7 or harder/.test(rp.why) && !/reps in reserve/.test(rp.text + rp.why), 'on the RPE scale that line and its tip say RPE 7 or harder, not reps in reserve', rp);
   }
 
   // ---- How long a lift has stalled, from the stall's own stretch (the audit V asked for: "3 weeks" was said of a lift flat for ten).
@@ -248,7 +248,7 @@ const FILE = process.argv[2] || 'index.html';
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
     const c = await ev(() => { const L = window.__ironlog; const S = L.state; for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]]; L.invalidate(); return { text: L.coach().text, plan: L.planFor('machCurl').repMax }; });
-    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks: it is due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
+    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. It's due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
   }
 
   // ---- An every-other-day routine counts 3 sessions as a week on plan (V's call, 2026-10-18, after the audit).
