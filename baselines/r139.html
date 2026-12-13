@@ -24229,6 +24229,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!(last > 0) || longBreak(lastX, d3.date)) return;
     const r4 = +(s3.w ?? 0) / last;
     if (r4 >= MIX_RANGE[0] && r4 <= MIX_RANGE[1]) return;
+    if (!s3.done && oddLoad(b2, si, d3.date) != null) return;
     const key = d3.id + ":" + bi;
     if (mixSeen.has(key)) return;
     mixSeen.add(key);
@@ -25830,7 +25831,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       low.map((m3) => `${ML[m3]} ${r1(pv[m3] || 0)} of ${BANDS[m3][0]}`)
     )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets match this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, "About the usual range")}</p>`;
   }
-  function volumeRows(sets, conf, soFar, idleOut) {
+  function volumeRows(sets, conf, soFar, fold) {
     const bands = state.settings.bands;
     const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map((m3) => Math.max(sets[m3] || 0, bands[m3][1] + 2)));
     const hasConf = !!conf;
@@ -25845,8 +25846,9 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       in: "green"
     };
     const head = hasConf ? b`<div class="legend"><span><i class="u-bgink_op55"></i>RIR logged</span><span><i class="u-bggreen_op34"></i>assumed hard (RIR blank)</span></div>` : A;
-    const shown2 = idleOut ? MK.filter((m3) => st[m3].st !== "track" || (sets[m3] || 0) > 0) : MK;
-    return b`${head}${shown2.map((m3) => {
+    const tracked = fold ? MK.filter((m3) => st[m3].st === "track" && (sets[m3] || 0) > 0) : [];
+    const shown2 = fold ? MK.filter((m3) => st[m3].st !== "track" || fold.all && tracked.includes(m3)) : MK;
+    const rows2 = b`${shown2.map((m3) => {
       const v3 = sets[m3] || 0;
       const [lo, hi] = bands[m3];
       const cls = st[m3].st;
@@ -25856,6 +25858,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const tip = `${ML[m3]}: ${r1(v3)} hard sets${hasConf ? `, ${r1(c4)} with RIR logged, ${r1(v3 - c4)} assumed` : ""}. ${tr ? TRACKED_TIP : `Target ${lo} to ${hi}; the upper number is typical, not a ceiling.${cls === "plan" ? ` On plan: ${ON_PLAN_TIP}` : ""}`}`;
       return b`<div class="mrow"><span class=${`plate ${plate}`}></span><span>${ML[m3]}</span><div class="band" data-tip=${tip}>${tr ? A : b`<div class="zone" style=${`left:${lo / maxScale * PERCENT}%;width:${(hi - lo) / maxScale * PERCENT}%`}></div>`}<div class=${`fill ${cls}${hasConf ? " ghost" : ""}`} style=${`width:${Math.min(PERCENT, v3 / maxScale * PERCENT)}%`}></div>${hasConf && c4 > 0 ? b`<div class="fill conf" style=${`width:${Math.min(PERCENT, c4 / maxScale * PERCENT)}%`}></div>` : A}</div><span class="r num">${r1(v3)}<span class="muted small">${tr ? " tracked" : ` /${lo}-${hi}`}</span></span></div>`;
     })}`;
+    return b`${head}${rows2}${fold && !fold.all && tracked.length ? fold.more(tracked.length) : A}`;
   }
   function dayFocusId(R2) {
     const f3 = ui.dayFocus;
@@ -26944,11 +26947,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       String(nPR),
       `${liftWord(nPR)} with a PR, ${RECENT_WEEKS} wk`,
       // The 4 weeks before, once the log covers them, so the count reads as up or down.
-      R4.back ? `${R4.prsP} the ${RECENT_WEEKS} wk before` : void 0
+      R4.back ? `${R4.prsP} before` : void 0
     )}</div>`;
   }
   function dashSummary() {
     const c4 = coach();
+    if (c4.act && c4.act.sec === "exercise") return A;
     const toCoach = () => {
       if (!c4.act)
         return b`<p class="srow static sact"><span class="sarr" aria-hidden="true">→</span><span class="st">${c4.text}</span></p>`;
@@ -27042,7 +27046,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     }
     by.weak.sort((x2, y2) => x2.score - y2.score);
     const weakRows = by.weak.map(
-      (sc) => b`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? "red" : "yellow"}`}>${sc.score <= -GROW_PCT ? "falling" : "flat"}<small>${sc.score <= -GROW_PCT ? `over ${sc.wk || TREND_WEEKS} wk` : "a lift stalled"}</small></span></button>`
+      (sc) => b`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? "red" : "yellow"}`}>${sc.score <= -GROW_PCT ? "falling" : "flat"}<small>over ${sc.wk || TREND_WEEKS} wk</small></span></button>`
     );
     const names = (xs) => andList(xs.map((x2) => ML[x2.m] || x2.m));
     const muscles2 = weakRows.length || by.rising.length || by.holding.length ? b`<p class="sgrp">By Muscle</p>${weakRows.length ? b`<p class="small muted u-m0-0-4">Weak spots</p>${weakRows}` : A}${by.rising.length ? b`<p class="small u-mt8"><b>Rising:</b> ${names(by.rising)}.</p>` : A}${by.holding.length ? b`<p class="small u-mt6"><b>Holding:</b> ${names(by.holding)}.</p>` : A}` : A;
@@ -27140,7 +27144,15 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const short = st ? ms.filter((m3) => !inj.has(m3) && st[m3] && st[m3].st === "under").map((m3) => ({ m: m3, gap: bandOf(m3)[0] - (avg ? avg[m3] || 0 : 0) })).sort((a2, b2) => b2.gap - a2.gap)[0] : void 0;
     const onT = avg ? onTarget(avg) : null;
     const w2 = avgWait();
-    const bars = avg ? b`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(avg, rirOff() ? null : avg._conf, false, true)}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
+    const bars = avg ? b`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(
+      avg,
+      rirOff() ? null : avg._conf,
+      false,
+      {
+        all: !!(ui.dashMore && ui.dashMore["tracked"]),
+        more: (k2) => moreButton("tracked", `Show ${k2} More`)
+      }
+    )}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
     const action = short ? b`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? "" : "s"} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>` : A;
     const hurt = [...inj].map(injLabel);
     const paused = hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A;
@@ -28990,11 +29002,6 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
     };
   }
   function previewCard(day, deload) {
-    const I2 = IDX();
-    const flagged = day.items.filter((it) => {
-      const st = I2.exStats[it.exId];
-      return st && st.stalled;
-    }).length;
     const letters = ssLetters(day.items);
     let fresh3 = 0;
     const rows2 = asStarted(day, deload).items.map((it, k2) => {
@@ -29017,7 +29024,7 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
       sk: "today:session",
       key: "session",
       title: "Workout Preview",
-      sub: flagged ? b`<span class="pill yellow">${flagged} stalled</span>` : `${day.items.length} exercises`,
+      sub: `${day.items.length} exercise${day.items.length === 1 ? "" : "s"}`,
       body: b`${first}${rows2}`
     });
   }
@@ -35529,7 +35536,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
     }
     const sessPics = d3.pics && d3.pics.length ? [...d3.pics] : void 0;
-    let upd2 = null, demoGone = false, targets = 0, beaten = 0, pmDraft = 0;
+    let upd2 = null, demoGone = false, beaten = [], pmDraft = 0;
     const editing = !!d3.editingId;
     act(() => {
       const was = d3.editingId ? state.sessions.find((x2) => x2.id === d3.editingId) : null;
@@ -35568,11 +35575,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       state.trash = state.trash.filter((t4) => !(t4.kind === "session" && t4.id === sess.id));
       const tried2 = d3.ex.filter((b2) => b2.tgt && b2.sets.some((x2) => x2.done && !x2.warm) && effTarget(b2) === b2.tgt);
-      targets = tried2.length;
       beaten = tried2.filter((b2) => {
         const pr = blockProgress(b2);
         return pr && pr.beat;
-      }).length;
+      }).map((b2) => EX(b2.exId).name);
       pmDraft = draftPlanMin(d3);
       state.draft = null;
     });
@@ -35607,7 +35613,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (sess.durMin) lines.push(`${sess.durMin} minutes${pmDraft && !sess.free ? `, planned ${estMin(pmDraft)}` : ""}`);
     else if (untimed)
       lines.push("Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.");
-    if (targets) lines.push(`${beaten} of ${targets} exercise target${targets === 1 ? "" : "s"} beaten`);
+    if (beaten.length) lines.push(`Target${beaten.length === 1 ? "" : "s"} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
     if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
     if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
     const prList = prs.map(recapPr);
@@ -37021,7 +37027,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Strength</b> on Stats shows wins and weak spots, never a count of lifts stuck: no one beats every lift every month, and most lifts hold for weeks between steps. <b>Moving Up</b> lists the lifts clearly rising. <b>By Muscle</b> names a muscle a <b>Weak Spot</b> when its lifts read a clear trend that is falling, or flat with one of them stalled; the muscles rising and holding follow, and one whose lifts read no clear trend yet is left out. A stalled lift is said on its own card and in its workout.</p>
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}) or a rest week is swapped for an earlier one. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
    <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped.</p>
-   <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
+   <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. The bars show the muscles with a target; tap <b>Show More</b> for the rest. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
    <p><b>Bodyweight</b> trends use ${WEEK_DAYS}-day averages. <b>Waist to Height</b>: ${whtrBands(String)}.</p>`
       ],
       [
