@@ -55,6 +55,7 @@ import {
   notesFor,
   notesJoined,
   notesOut,
+  ofLaterLog,
   placeOf,
   rowsDecide,
   rowsDecideHere,
@@ -204,6 +205,8 @@ function crossedStored(acct: string, ep: number): boolean {
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
 function nowOut(W: Now): void {
   if (!logOnPhone()) return;
+  // A later log's small key is never written over (above notesOut): read as none, it made that log cross again.
+  if (ofLaterLog(nowStored(), W.ep)) return;
   const text = JSON.stringify(W);
   if (text === nowText) return;
   if (prefSet(NOW_KEY, text)) nowText = text;

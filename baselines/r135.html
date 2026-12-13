@@ -15028,6 +15028,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function nowOut(W2) {
     if (!logOnPhone()) return;
+    if (ofLaterLog(nowStored(), W2.ep)) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
     if (prefSet(NOW_KEY, text)) nowText = text;
