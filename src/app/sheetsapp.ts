@@ -136,7 +136,7 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
   <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
-    "Saved as a past workout of one set on that date, and shown in All-time bests. If it is all you have logged for that lift, your next session's load starts from it, lighter for the time since; once you have recent sessions, they set your targets. It counts as a record like any set, so a later set is a PR only when it is stronger.",
+    "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next load starts from it, lighter for the time since; recent sessions take over once you have them. A later set is a PR only when it's stronger.",
     'About old bests'
   )}</p></div>`;
   const R = activeRoutine();

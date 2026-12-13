@@ -3624,7 +3624,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PACE_N = 8, PACE_DAYS = 84, PACE_MIN = 3, PACE_LO = 1 / 3, PACE_HI = 3;
   var SESSION_CAP = 11;
   var SHORT_MIN_SETS = 2;
-  var JUMP_TIP = `When every set reaches the top of the rep range, the load goes up by about this share, in whole load steps and at least one step. Blank: ${pct1(JUMP_COMPOUND)}% on compound lifts, ${pct1(JUMP_ISOLATION)}% on isolation lifts, a rule of thumb. 0: one step every time. Until then the target is to beat last time's total reps at the same load. When the step is large for the load, a few more reps come first, so the new load starts inside the range.`;
+  var JUMP_TIP = `When every set reaches the top of the range, the load goes up by about this share, in whole steps. Blank: ${pct1(JUMP_COMPOUND)}% on compounds, ${pct1(JUMP_ISOLATION)}% on isolation, a rule of thumb. 0: one step every time. Until then, beat last time's total reps at the same load. A step big for the load gets a few more reps first.`;
 
   // src/app/routines.ts
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -3990,7 +3990,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const w2 = T2.length ? numWord(T2.length) : "no";
     return `${upFirst(w2)} plans, ${Math.floor(Math.min(...n3))} to ${Math.round(Math.max(...n3))} days a week`;
   }
-  var rirTgtTip = (off2) => `${off2 ? "Reps to spare at the end of each set:" : "Target RIR is"} ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2.`;
+  var rirTgtTip = (off2) => `${off2 ? "Reps to spare at the end of each set:" : "Target RIR is"} ${DEFAULT_PLAN.rir} unless you change it (a rule of thumb). Sets closer to failure grow more muscle, but going all the way grew no more than stopping 1 to 2 reps short, at more fatigue. Some ready-made routines use 0 or 2.`;
   var PROFILE_PLAN = {
     first: { repMin: 8, repMax: 12, rirCompound: 3, rirIsolation: 2 },
     strength: { repMin: 3, repMax: 6, rir: 2, rest: 180 },
@@ -4369,9 +4369,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var STR_REST = 5, STR_NEAR = 0.97;
   var S = PROFILE_PLAN.strength, B = PROFILE_PLAN.both, F = PROFILE_PLAN.first;
-  var profGoalTip = (spare) => `Size keeps the app's defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest. Heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1 (sources in the **Guide**). Both starts them at ${B.repMin} to ${B.repMax}; that and the ${B.rir} ${spare ? "to spare" : "in reserve"} are rules of thumb. Strength also favours stalled or near-best compounds in **Pick for Me**. Your routine changes only with Apply.`;
-  var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation}, as in the beginner plan (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
-  var PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies held size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
+  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, and ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth. Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength also favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
+  var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps. Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
+  var PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
   function defBandIn(M3, m3, p3) {
     const b2 = BANDS[m3];
     const f3 = (p3 || profIn(M3)).focus || [];
@@ -9800,7 +9800,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           return {
             top,
             w: nw,
-            text: `${lastS} ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === "rpe" ? "RPE " : ""}${effAt(sc, tgtRir)}, so that load was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, "-")} reps.`,
+            text: `${lastS} ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === "rpe" ? "RPE " : ""}${effAt(sc, tgtRir)}, so that was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, "-")} reps.`,
             lastR,
             basis,
             last: lastS,
@@ -9904,7 +9904,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const over = overSets(nT, plan);
       const ext = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
       const maxed = topPts.every((p3) => p3.r >= ext);
-      const tip = maxed ? noAdd && !abW ? ` Every set reached ${ext}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.` : ` Every set reached ${ext}+ ${at2}, so make each rep harder instead: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds and pause at the stretch, go one arm or one leg at a time, or finish with a drop set. Add a note when you change it so the numbers stay comparable.` : below ? ` ${lead}, so build the reps up to ${plan.repMin} or more.` : ` ${lead}, so keep adding reps past ${plan.repMax}${noHelp ? "; the lift without the machine, with load added, comes after" : ""}.`;
+      const tip = maxed ? noAdd && !abW ? ` Every set reached ${ext}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.` : ` Every set reached ${ext}+ ${at2}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.` : below ? ` ${lead}, so build the reps up to ${plan.repMin} or more.` : ` ${lead}, so keep adding reps past ${plan.repMax}${noHelp ? "; the lift without the machine, with load added, comes after" : ""}.`;
       return {
         top,
         w: top,
@@ -9967,7 +9967,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           return {
             top,
             w: top,
-            text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M3, unitOfIn(M3, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M3, nw - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${Z2} here first; then the new load starts inside your range.`,
+            text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M3, unitOfIn(M3, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M3, nw - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${Z2} here first.`,
             lastR,
             basis,
             last: lastS,
@@ -9981,7 +9981,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         top,
         w: nw,
-        text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ", which is the heaviest available," : ""} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. That step is large for this load, so fewer reps than the range is expected at first` : ""}.`,
+        text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ", which is the heaviest available," : ""} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ""}.`,
         lastR,
         basis,
         last: lastS,
@@ -10209,7 +10209,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function easierTextIn(M3, ex, e5) {
     M3 = liftModelIn(M3, ex);
     const sc = effScaleOf(M3.s.settings);
-    return `Getting easier at ${saidLoadIn(M3, ex, e5.w, e5.u)}: ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, e5.from)} → ${effAt(sc, e5.to)} at the same reps. Adding load today is reasonable.`;
+    return `Getting easier at ${saidLoadIn(M3, ex, e5.w, e5.u)}: ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, e5.from)} → ${effAt(sc, e5.to)} at the same reps. Room to add load today.`;
   }
 
   // src/app/time.ts
@@ -11428,7 +11428,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return e5 && !e5.timed && !noE1(e5) && isCompound(e5) && !dropOnlyLiftIn(M3, id);
     });
   }
-  var STALL_WHY = `Flat or down over its last ${STALL.sessions} sessions (or ${STALL.days / WEEK_DAYS} weeks) in each rep range you train it in, leaving out ones done lighter; with no PR in the last ${STALL.noProgress} of them, nor a set stronger than any before it in a session left out since the third-last, no heavier load, and no more reps at the same load.`;
+  var STALL_WHY = `No better over its last ${STALL.sessions} sessions (or ${STALL.days / WEEK_DAYS} weeks) in each rep range you train it in: no PR in the last ${STALL.noProgress}, no heavier load, and no extra reps at the same load. Lighter sessions don't count.`;
   var FALL_WHY = "A lift trained in more than one rep range reads as falling only when it falls in each, as for a stall.";
   function atRangeTopIn(M3, id) {
     const st = IDXIn(M3).exStats[id];
@@ -11450,7 +11450,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         tone: "blue",
         text: isRestWeekIn(M3, weekStartIn(M3, M3.today())) ? "Rest week. Nothing to hit this week." : `Resting through ${through}.`,
-        why: "It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.",
+        why: "It doesn't count as missed. Averages, streak, and adherence skip it, and targets pick up where they left off.",
         act: null
       };
     if (sp && sp.k === "deload")
@@ -11468,7 +11468,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         tone: "yellow",
         text: `You made ${r1(avg._sess)} of ${per} planned sessions a week. Getting them in matters more than adding sets.`,
-        why: `Your plan's sets assume every planned session is done; over your recent full weeks you made ${r1(avg._sess)} a week of the ${per} it plans. A routine with fewer days fits fewer sessions.`,
+        why: `The plan's sets count on every planned session. Lately you've made ${r1(avg._sess)} of ${per} a week. A routine with fewer days may fit better.`,
         act: null
       };
     if (under.length) {
@@ -11482,14 +11482,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return {
           tone: "yellow",
           text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. Your plan has ${r1(planned)}: do every planned set${M3.s.settings.rirMode === "off" ? "" : `, to ${hard}`}.${under.length > 1 ? ` ${under.length - 1} more below target.` : ""}`,
-          why: `Your average of hard sets per week over your recent full weeks. Your plan already reaches the target, so the gap is in how the sets are done, not how many are planned: ${M3.s.settings.rirMode === "off" ? "a planned set skipped does not count." : `a set counts as hard at ${hard}, so a planned set skipped, or ended ${easy} (as a lift's first sessions are while its load is found), does not.`}`,
+          why: `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${M3.s.settings.rirMode === "off" ? "skipped." : `skipped or ended ${easy}. A set counts as hard at ${hard}; a new lift's first sessions often end easier while its load is found.`}`,
           act: { label: `See ${ML[u4.m]}`, sec: "volume", m: u4.m }
         };
       const how = exId ? `Add ${gap} set${gap > 1 ? "s" : ""} a week to ${exNameIn(M3, exId)}.` : "Add an exercise for it.";
       return {
         tone: "yellow",
         text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. ${how}${under.length > 1 ? ` ${under.length - 1} more below target.` : ""}`,
-        why: `Your average of hard sets per week over your recent full weeks. The largest shortfall comes first, and priority muscles before the rest.${exId ? "" : " Nothing in your routine trains it directly."}`,
+        why: `Average over your recent full weeks. Biggest gap first, priority muscles before the rest.${exId ? "" : " Nothing in your routine trains it directly."}`,
         act: { label: `See ${ML[u4.m]}`, sec: "volume", m: u4.m }
       };
     }
@@ -11548,7 +11548,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           big.map((id) => exNameIn(M3, id)),
           FATIGUE_STALLS
         )}. A deload week may help.`,
-        why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts are not counted.`,
+        why: `Several main lifts stuck at once often means fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
         act: { label: "Plan a Deload", deload: true }
       };
     const inj = injuredSetIn(M3);
@@ -11559,7 +11559,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         tone: "yellow",
         text: `You trained in ${w2} of the last ${n3} weeks. Getting the weeks in matters more than adding sets.`,
-        why: "Set counts are per week you trained: weeks with no training are left out of the averages rather than counted as zero, so a short break does not read as below target everywhere.",
+        why: "Averages count only weeks you trained, so a short break doesn't read as below target everywhere.",
         act: null
       };
     }
@@ -11599,8 +11599,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (atRangeTopIn(M3, id))
         return {
           tone: "yellow",
-          text: `${exNameIn(M3, id)} is at the top of its range at ${atTop(EXIn(M3, id), st.last)} and has stalled ${flat}: it is due a step up, not a new range. The session's target says how.`,
-          why: "Every set reached the top of the range. The next step is more load, or, when one step is large for the load, a few more reps first.",
+          text: `${exNameIn(M3, id)} is at the top of its range at ${atTop(EXIn(M3, id), st.last)} and has stalled ${flat}. It's due a step up; the session's target says how.`,
+          why: "Every set reached the top of the range. Next is more load, or a few more reps first when one step is big for the load.",
           act: { label: "See the Lift", sec: "exercise", ex: id }
         };
       return {
@@ -24587,7 +24587,7 @@ ${ap.length ? b`<div class="panel row spread" id="profApply">
     const pair2 = !!typed && !half && typed.fine == null !== (typed.fineTo == null);
     return b`${howText(
       "gym",
-      `Tell the app what your gym has, and it suggests only loads you can pick up. Left blank, loads go up by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step you set on a lift or in your plan still wins for that lift.`
+      `Set what your gym has, and suggestions use only loads you can make. Blank: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
     )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -24622,7 +24622,7 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
 <label class="field">${labelTip(
       "lt-dbFine",
       "Lighter End Steps By",
-      `Many racks go up in smaller steps at the light end, such as ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours does not.`
+      `Many racks step smaller at the light end, like ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours doesn't.`
     )}<input type="text" inputmode="decimal" data-gym="db.fine" aria-labelledby="lt-dbFine" .value=${fieldValue(v3("fine"))} placeholder=${String(DB_EXAMPLE[u4].fine)} /></label>
 <label class="field">Up To<input type="text" inputmode="decimal" data-gym="db.fineTo" .value=${fieldValue(v3("fineTo"))} placeholder=${String(DB_EXAMPLE[u4].fineTo)}/></label>
 </div>
@@ -24723,12 +24723,12 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
     )}</label> <label class="check-inline"><input type="checkbox" data-bind="rirHalf" aria-labelledby="lt-rirHalf" .checked=${l3(s3.rirHalf === true)}/>${labelTip(
       "lt-rirHalf",
       `Count ${halfLbl()} as Half a Set`,
-      "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set too, in your weekly sets, targets, and the plan's weekly sets. Growth rises as sets end closer to failure, so sets further away still do something; half is a rule of thumb. Estimates, PRs, and recovery are unchanged."
+      "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set, in weekly sets, targets, and the plan. Sets further from failure still do something; half is a rule of thumb. Estimates, PRs, and recovery don't change."
     )}</label>
-<p class="small muted hastip u-m4-0-0" data-tip="A blank RIR is read as your usual RIR on that lift: the middle value of the sets of it you rated in the last 12 weeks, once there are 3. A rule of thumb, so rating a set only sometimes cannot make it look stronger or weaker. Until there are 3, a blank set counts as hard and as 0 reps left for 1RM estimates, which errs low and never inflates a PR. Recovery, calibration, and the light-load check use only the RIR you entered.">Skipping RIR on some sets is fine.</p>
+<p class="small muted hastip u-m4-0-0" data-tip="Leave RIR blank and the app uses your usual RIR on that lift (the middle of your last 12 weeks, once you've rated 3; a rule of thumb). Before that, a blank set counts as hard, and as 0 reps left for estimates, which never inflates a PR. Recovery, calibration, and the light-load check use only RIR you entered.">Skipping RIR on some sets is fine.</p>
 `}${s3.rirMode === "cal" && c4.recent < 2 ? b`<p class="small u-m0"><b>Needs ${CAL_MIN} calibration sets from the last ${CAL_WEEKS} weeks before any correction applies.</b></p>
 ` : A}
-<p class="small hastip u-m4-0-0" data-tip="Off hides the RIR picker: every working set counts as hard and estimates use reps alone. Corrected shifts RIR you called at 4 or less by your typical error, shrunk toward zero while you have few calibration sets and capped at 2 reps; compound and isolation lifts use their own sets once each has 2. A set called at 0 is shifted too: unless a rep actually failed, 0 is still a call, and people under-call reps left by about 1 on average, only slightly less near failure. Your log never changes, so switching is reversible.">${sum}</p>
+<p class="small hastip u-m4-0-0" data-tip="Off hides RIR: every working set counts as hard, and estimates use reps alone. Corrected shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.">${sum}</p>
 `;
   }
   function layoutSettings() {
@@ -24863,7 +24863,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
 <div class="card stack">
 <div class="row"><button class="btn primary" data-act="export" data-tip="The backup: restores everything, on any device">Export Backup (.json)</button><button class="btn" data-act="showBackup" data-tip="The same backup as text, to copy somewhere safe">Show Backup Text</button><button class="btn" data-act="exportCsv" data-tip="One row per set for spreadsheets. **Import Workouts** reads it back, but it is not a full backup: routines and settings are not in it.">Export Sets (.csv)</button></div>
 <button class="btn" data-act="impOpen" data-tip="Adds sessions from notes, a spreadsheet, or an export from another app. You check everything before it is saved.">Import Workouts</button> <label class="field">Restore a Backup File (Replaces Everything)<input type="file" accept=".json,application/json" id="importFile"/></label> <button class="btn" data-act="pasteImport">Paste Backup Text Instead</button>
-<div class="row"><button class="btn" data-act="undo" ?disabled=${!undoStack.length} data-tip=${`Takes back the changes that offered Undo when you made them, one at a time, newest first, from the last ${UNDO_DAYS} days, even after the app is closed. Deleted sessions, cardio, and routines also wait in **History** for ${TRASH_DAYS} days.`}>${undoLabel()}</button></div>
+<div class="row"><button class="btn" data-act="undo" ?disabled=${!undoStack.length} data-tip=${`Takes back changes that offered Undo, newest first, from the last ${UNDO_DAYS} days, even after the app was closed. Deleted sessions, cardio, and routines also wait in **History** for ${TRASH_DAYS} days.`}>${undoLabel()}</button></div>
 </div>
 `;
   }
@@ -24940,14 +24940,14 @@ ${s3.style ? A : b`<div>
     )}</label> <label class="field">${labelTip(
       "lt-todayStart",
       "Today Starts With",
-      "Blank: **Today** opens on an empty session, and you add exercises as you go; your plan's day is still one tap away. Each exercise still gets its suggested weight from your history."
+      "Blank: **Today** opens on an empty session and you add exercises as you go. Your plan's day is a tap away, and each exercise still gets a suggested weight."
     )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${l3(s3.todayStart !== "free")}>My plan's day</option>
 <option value="free" .selected=${l3(s3.todayStart === "free")}>A blank session (freestyle)</option>
 </select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${l3(adjOn())}/>${labelTip(
       "lt-autoAdj",
       "Adjust the Next Sets from the Last One",
-      `After a set clearly easier or harder than planned, the rest of that exercise's sets move up or down, unless you typed their weight. A line says why; Keep puts it back. Up: ${rirOff() ? "" : "2+ reps in reserve over your target, or "}2+ past the top of the range. Down: 2+ under the range. A rep or two lost per set is normal.`
+      `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? "" : "2+ reps in reserve over target, or "}2+ past the range. Down: 2+ under it. A rep or two lost per set is normal.`
     )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${l3(!!s3.wakeLock)}/>${labelTip(
       "lt-wakeLock",
       "Keep the Screen Awake During a Session",
@@ -24970,7 +24970,7 @@ ${s3.style ? A : b`<div>
   function bandsBody(s3) {
     return b`${howText(
       "bands",
-      "Hard sets a week, with direct work counting 1 and helper muscles 0.5. For major muscles, 10 to 20 fits what the studies show. The top number is typical, not a ceiling: more still helps a little, at more cost. The muscles lifters train directly for size start with a target. Glutes, rear delts, calves, and abs start lower, as a rule of thumb, since compound lifts work them too. Every other muscle is counted with no target until you give it one with **Set a Target** or make it a focus (any but serratus, rotator cuff, neck, and tibialis). To specialise, raise one or two muscles, or set focus muscles in **Your Training**. **Default Targets** puts them all back."
+      "Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or as a focus in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all."
     )}
 <div class="card">
 <table class="t">
@@ -25752,7 +25752,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const over = Object.entries(ms).filter(([, v3]) => v3 > SESSION_CAP).sort((a2, b2) => b2[1] - a2[1]);
     if (!over.length) return A;
     const who2 = andList(over.map(([m3, v3]) => `${ML[m3]} ${r1(v3)}`));
-    return b`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. One early study saw no extra growth past that (a rule of thumb; sources in the **Guide**). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who2} Sets</span></p>`;
+    return b`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little (a rule of thumb). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who2} Sets</span></p>`;
   }
   function planEvidenceNote(pv) {
     const b2 = state.settings.bands;
@@ -25762,7 +25762,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     if (!low.length) return A;
     return b`<p class="small muted u-m8-0-0" id="planUsual">Under the usual range in this plan: ${andList(
       low.map((m3) => `${ML[m3]} ${r1(pv[m3] || 0)} of ${BANDS[m3][0]}`)
-    )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles (typical in studies, not a ceiling); smaller muscles have lower ones. Your targets were set to this plan when you picked it, so **Stats** measures you against the plan. Fewer sets still build muscle, more slowly; add a set at a time when it feels easy.`, "About the usual range")}</p>`;
+    )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets match this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, "About the usual range")}</p>`;
   }
   function volumeRows(sets, conf, soFar) {
     const bands = state.settings.bands;
@@ -25855,7 +25855,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const weekly = R2.schedule === "weekly";
     const tdays = trainDaysOf(R2);
     const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R2))} planned sets a week` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
-    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise by its ⠿ to reorder it or move it to another day; the arrows and "Move to" do the same. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, and load step, or to superset it with the next one. The library button is where you manage every exercise, your own included. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys), and they renumber. On every tab, the ⠿ beside a section's title moves the section, and the app remembers the order.`)}`;
+    const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise's ⠿ to reorder it or move it to another day, or use the arrows and **Move To**. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
     const libBtn = b`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
     const routineSec = section({
       sk: "program:routine",
@@ -25887,7 +25887,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       body: b`<div class="stack"><label class="field">Schedule<select data-bind="rSchedule">
     <option value="cycle" .selected=${l3(!weekly)}>Numbered Cycle: Day 1, 2, 3… in order</option>
     <option value="weekly" .selected=${l3(weekly)}>Fixed Weekdays: Monday to Sunday</option></select></label>
-    <p class="small muted hastip u-m0" data-tip=${weekly ? "Each day is pinned to a weekday and Today opens on the calendar day." : `The cycle runs in order whatever the calendar says. Today opens on the day after your last session, so a missed workout waits instead of being skipped. A week plans the whole sessions the cycle brings round in 7 days, ${plannedPerWeek(R2)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
+    <p class="small muted hastip u-m0" data-tip=${weekly ? "Each day is pinned to a weekday and Today opens on the calendar day." : `The cycle runs in order, whatever the date. **Today** opens on the day after your last session, so a missed workout waits. A week counts the sessions the cycle reaches in 7 days: ${plannedPerWeek(R2)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
     });
     const dnd = !!(window.__libs && window.__libs.sortable);
     const focus = dayFocusId(R2);
@@ -27562,7 +27562,7 @@ ${howText("wk", "A rest week you set with **Take a Break** on **Today**. It does
 ${cardioLine(w2)}
 <div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? `${w2.tgt} hard sets planned this week.` : `${w2.got} hard sets logged of ${w2.tgt} planned${w2.tgt > 0 ? ` (${Math.round(w2.pct)}%)` : ""}.`}</p>${helpButton("wk")}</div>
 ${liftedLine()}
-${howText("wk", `${countWords()} The bar at the top of every tab is this week. A filled day is one you lifted, a coloured outline is cardio only, and a grey ring is a workout planned ahead${w2.weekly ? ". A red ring is a planned workout you missed, and a plain day is one you did on another day" : ""}. Tap a filled day to open it in **History**, today or a day ahead to see its workout here, or an empty past day (marked +) to log a workout for it.${w2.weekly ? "" : " The row above the bar is your cycle: green is done this round, and outlined is next."}`)}`;
+${howText("wk", `${countWords()} The bar at the top of every tab is this week. Filled: you lifted. Coloured outline: cardio only. Grey ring: a workout planned ahead${w2.weekly ? ". Red ring: a planned workout missed. Plain: done on another day" : ""}. Tap a filled day to open it in **History**, today or a day ahead to see its workout, or an empty past day (marked +) to log one.${w2.weekly ? "" : " The row above the bar is your cycle: green is done this round, outlined is next."}`)}`;
   }
   function weekCard() {
     const w2 = weekStats();
@@ -28792,7 +28792,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const first = weekSlots(R2).find((x2) => x2.di === wd && x2.part === 1);
     return first && first.doneOn ? `${first.day.name} done ${doneWhen(first.doneOn)}. Next: the day's second workout.` : "";
   }
-  var startsHelp = () => b`<b>Change</b> picks another workout or another way to do this one. <b>Short on Time</b> fits your minutes and keeps the main work at full effort. <b>Pick for Me</b> ranks your days for today and says why. <b>Limited Equipment</b> swaps out what your gym doesn't have. <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, from any day, and it ends by itself. None of it counts against your stats.`;
+  var startsHelp = () => b`<b>Change</b>: another workout, or another way to do this one. <b>Short on Time</b> fits your minutes, main work at full effort. <b>Pick for Me</b> ranks your days for today. <b>Limited Equipment</b> swaps what your gym lacks. <b>Skip It</b> lets this one go. <b>Take a Break</b>: a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, ending by itself. None of it counts against your stats.`;
   function parkLine() {
     return `Set aside while you fixed an earlier one.${keptUntil()}`;
   }
@@ -28939,7 +28939,7 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
       )}</div>${short ? b`<p class="small muted hastip u-mb0" data-tip=${text}>${short}</p>` : A}${((b2) => b2 ? b`<p class="small muted u-mb0 pvbest">${b2}</p>` : A)(bestSetLine(it.exId))}</div>`;
     });
     const first = fresh3 ? b`<p class="small muted u-m0-0n10">${fresh3 === day.items.length ? "First time" : `${fresh3} new`}: start lighter than you think and stop while the reps still move well. Warm up on the first big lift. ${tipButton(
-      "No history yet, so there is no target. Pick a load you think you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when the reps start to slow. On a barbell or other big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works the load out, catching up quickly over the first few.",
+      "No history yet, so no target. Pick a load you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when reps slow. On a big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works out the load.",
       "About first sessions"
     )}</p>` : A;
     return section({
@@ -29051,7 +29051,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       title: "Lifts Moving",
       sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ""}`,
       help: "moving",
-      helpBody: `The lifts **Stats** and the coach say are clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : "the weeks"} it covers, leaving out lighter and deload sessions, and the set beside it is the heaviest of its latest session. Tap a lift to open it in **Stats**.`,
+      helpBody: `Lifts clearly rising, strongest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : "the weeks"} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
       body: b`<div class="mvcard">${rows2}</div>`
     });
   }
@@ -29965,8 +29965,8 @@ ${onList()}</div>`;
       (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB)
     )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Log the sets left as shown, or skip them">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
-  var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less the set counts as hard for weekly volume; at 4 or more it's kept in history only. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few of its sets. ";
-  var LOG_HELP = "W marks a warm-up, which is kept but never analysed. Tap it again for ↳, a drop set, which counts as work and volume but never as a PR or target. + Drop adds one under the last set you ticked, with no rest before it, and the ⋯ menu adds a warm-up. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the group's last exercise. Timed holds log seconds in the Sec column. Change the date to log a past session.";
+  var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
+  var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
   function logHelp(d3) {
     const rest = marked(
       LOG_HELP + (d3.past ? " Quick entry: no rest timer, and a set counts as done once its reps are typed." : state.settings.autoDone ? " Auto-mark is on: sets tick themselves when you leave the reps field." : "")
@@ -36997,7 +36997,7 @@ Or skip the sets left.${repeats}`,
   var COL_CHARS = 30;
   var draws = 0;
   var frame = (t4, body) => b`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t4}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
-  var WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: a file, or copy the cells and paste them, with columns such as date, exercise, weight, and reps. Another app: export your workouts as a CSV file from its settings, then choose that file here. Handwritten: photograph the page, open it in Photos, press and hold the writing, tap Copy, and paste it here. A backup file from ${APP_NAME} restores your whole log instead.`;
+  var WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
   function inputStep2(m3) {
     return frame(
       "Import Workouts",
@@ -37257,7 +37257,7 @@ Or skip the sets left.${repeats}`,
     <label class="field">Name<input type="text" data-ebind="name" maxlength=${LIMITS.exName} value=${e5.name}></label>
     <div class="grid2"><label class="field">Primary Muscle<select data-ebind="primary">${e5.primary ? "" : b`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.primary === k2}>${l4}</option>`)}</select></label>
     <label class="field">Equipment<select data-ebind="equip">${EQUIP.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.equip === k2}>${l4}</option>`)}</select></label></div>
-    <label class="field"><span>Movement</span> ${tipButton("Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or a raise. It sets the size of load increases (about 2.5% of the load on compound lifts, 5% on isolation), the setup time in estimates, which RIR calibration group the lift joins, and what **Short on Time** keeps.", "About movement")}<select data-ebind="kind"><option value="" ?selected=${!e5.kind}>Automatic (${autoCompound({ name: e5.name, primary: e5.primary, timed: e5.timed || void 0 }) ? "compound" : "isolation"})</option><option value="compound" ?selected=${e5.kind === "compound"}>Compound</option><option value="iso" ?selected=${e5.kind === "iso"}>Isolation</option></select></label>
+    <label class="field"><span>Movement</span> ${tipButton("Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or raise. It sets the load step (about 2.5% on compounds, 5% on isolation), setup time in estimates, the RIR calibration group, and what **Short on Time** keeps.", "About movement")}<select data-ebind="kind"><option value="" ?selected=${!e5.kind}>Automatic (${autoCompound({ name: e5.name, primary: e5.primary, timed: e5.timed || void 0 }) ? "compound" : "isolation"})</option><option value="compound" ?selected=${e5.kind === "compound"}>Compound</option><option value="iso" ?selected=${e5.kind === "iso"}>Isolation</option></select></label>
     ${loadField()}
     <div><p class="small muted">Helper Muscles (Count as Half a Set)</p><div class="chips">${MUSCLES.filter(([k2]) => k2 !== e5.primary).map(([k2, l4]) => b`<button class=${"chip " + (e5.secondary.includes(k2) ? "on" : "")} data-act="secToggle" data-m=${k2}>${l4}</button>`)}</div></div>
     ${MUSCLES.some(([k2]) => k2 === e5.primary) ? b`<div class="exbody"><button type="button" class="linkbtn tall" data-act="exBodyTog" aria-expanded=${String(!!ui.exBody)}>${ui.exBody ? "Hide Body" : "Show on Body"}</button>${ui.exBody ? b`${exBodyFlat(e5, true)}${exMusLegend(e5)}` : ""}</div>` : ""}
@@ -37268,7 +37268,7 @@ Or skip the sets left.${repeats}`,
     <label class="check-inline"><input type="checkbox" data-ebind="timed" aria-labelledby="lt-ex-timed" ?checked=${!!e5.timed}>${labelTip("lt-ex-timed", "Timed Hold (Log Seconds)", has ? "This exercise has logged sets: switching changes how those numbers read." : "The reps column holds seconds.")}</label>
     <details class="more" ?open=${!m3.back || !!m3.moreOpen}><summary>More Options<span class="small muted">less common, load step, plates, heaviest, notes</span></summary><div class="stack">
     <label class="check-inline"><input type="checkbox" data-ebind="rare" ?checked=${!!e5.rare}>Mark as Less Common</label>
-    <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load Step (${liftU(e5)})`, "The smallest jump on this exercise, everywhere it appears. Earned increases are whole multiples of it, about 2.5% of the load on compound lifts and 5% on isolation work. Blank uses **Your Gym**'s step, or the usual one for the equipment.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
+    <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load Step (${liftU(e5)})`, "The smallest jump on this lift, everywhere. Increases are whole steps of it, about 2.5% of the load on compounds and 5% on isolation. Blank uses **Your Gym**'s step, or the equipment's usual one.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
     <label class="field">${labelTip("lt-ex-plates", "Plate Helper", "How plates go on. With your plates in **Your Gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for This Lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
     <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest Available (${liftU(e5)}${e5.bw ? ", Added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
@@ -37328,7 +37328,7 @@ Or skip the sets left.${repeats}`,
       ]);
       const f3 = (n3) => (n3 || 0).toFixed(1);
       chart = b`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W2} ${H2}`} width="100%" height=${String(H2)} role="img" aria-label=${`Strength reading over the last ${pts.length} full sessions`}>${holoLine("exhg", W2)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map((p3) => p3.map(f3).join(",")).join(" ")}></polyline>${xy.map((p3) => w`<circle cx=${f3(p3[0])} cy=${f3(p3[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets read as one number from loads${rirOff() ? " and reps" : ", reps, and RIR when it is rated on most sets"}. It shows direction only and is not a 1RM. Sessions where the lift was done lighter are left out.`}>Strength Reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
+      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets as one number, from loads${rirOff() ? " and reps" : ", reps, and RIR when most sets are rated"}. Direction only, not a 1RM. Lighter sessions are left out.`}>Strength Reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
     }
     const bs = bestSet(exId);
     const best = be && isCompound(ex) ? `Best estimate ${fmtE(ex, be.v)} ${liftU(ex)}${loadNote(ex)}` : bs ? `Best set ${setShort(ex, bs, !ex.bw)}` : "";
@@ -37416,7 +37416,7 @@ Or skip the sets left.${repeats}`,
   <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${l3(m3.date)} max=${today()}></label>
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
-        "Saved as a past workout of one set on that date, and shown in All-time bests. If it is all you have logged for that lift, your next session's load starts from it, lighter for the time since; once you have recent sessions, they set your targets. It counts as a record like any set, so a later set is a PR only when it is stronger.",
+        "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next load starts from it, lighter for the time since; recent sessions take over once you have them. A later set is a PR only when it's stronger.",
         "About old bests"
       )}</p></div>`;
     const R2 = activeRoutine();
@@ -37531,7 +37531,7 @@ Or skip the sets left.${repeats}`,
       <ul>${dayReasons(x2, rk.r7).map((r4) => b`<li>${r4}</li>`)}</ul>
       <div class="row u-mt8"><button class=${"btn sm " + (k2 === 0 ? "primary" : "")} data-act="startSession" data-day=${String(x2.i)} data-part=${x2.part === 2 ? "2" : A}>Start</button>${!rk.deload && x2.ready < READY.lighter ? b`<button class="btn sm" data-act="startSession" data-day=${String(x2.i)} data-part=${x2.part === 2 ? "2" : A} data-light="1">Start Lighter</button>` : ""}<button class="btn sm" data-act="pickView" data-day=${String(x2.i)} data-part=${x2.part === 2 ? "2" : A}>Preview</button></div></div>`
     )}
-    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by what each muscle got in the last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, more after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. A ranking, not a rule: how you feel wins.">How This Is Ranked</p></div>`;
+    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by each muscle's last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, longer after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. How you feel wins.">How This Is Ranked</p></div>`;
   }
   function pickExSheet() {
     const d3 = state.draft;

@@ -716,7 +716,7 @@ function secondNote(R: Routine, wd: number): string {
 
 /** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
 const startsHelp = (): TemplateResult =>
-  html`<b>Change</b> picks another workout or another way to do this one. <b>Short on Time</b> fits your minutes and keeps the main work at full effort. <b>Pick for Me</b> ranks your days for today and says why. <b>Limited Equipment</b> swaps out what your gym doesn't have. <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, from any day, and it ends by itself. None of it counts against your stats.`;
+  html`<b>Change</b>: another workout, or another way to do this one. <b>Short on Time</b> fits your minutes, main work at full effort. <b>Pick for Me</b> ranks your days for today. <b>Limited Equipment</b> swaps what your gym lacks. <b>Skip It</b> lets this one go. <b>Take a Break</b>: a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, ending by itself. None of it counts against your stats.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -983,7 +983,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   });
   const first = fresh
     ? html`<p class="small muted u-m0-0n10">${fresh === day.items.length ? 'First time' : `${fresh} new`}: start lighter than you think and stop while the reps still move well. Warm up on the first big lift. ${tipButton(
-        'No history yet, so there is no target. Pick a load you think you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when the reps start to slow. On a barbell or other big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works the load out, catching up quickly over the first few.',
+        'No history yet, so no target. Pick a load you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when reps slow. On a big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works out the load.',
         'About first sessions'
       )}</p>`
     : nothing;
@@ -1147,7 +1147,7 @@ function movingCard(): TemplateResult | null {
     title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
-    helpBody: `The lifts **Stats** and the coach say are clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, leaving out lighter and deload sessions, and the set beside it is the heaviest of its latest session. Tap a lift to open it in **Stats**.`,
+    helpBody: `Lifts clearly rising, strongest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }

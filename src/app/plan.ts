@@ -122,7 +122,7 @@ export function sessionCapNote(day: Day): Part {
     .sort((a, b) => b[1] - a[1]);
   if (!over.length) return nothing;
   const who = andList(over.map(([m, v]) => `${ML[m]} ${r1(v)}`));
-  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. One early study saw no extra growth past that (a rule of thumb; sources in the **Guide**). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
+  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little (a rule of thumb). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
 }
 
 /* Plan against the usual ranges (V's choice). Picking a routine on a
@@ -147,7 +147,7 @@ export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
   // Every one named: only major muscles can be on it, never so many that the line needs cutting.
   return html`<p class="small muted u-m8-0-0" id="planUsual">Under the usual range in this plan: ${andList(
     low.map(m => `${ML[m]} ${r1(pv[m] || 0)} of ${BANDS[m][0]}`)
-  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles (typical in studies, not a ceiling); smaller muscles have lower ones. Your targets were set to this plan when you picked it, so **Stats** measures you against the plan. Fewer sets still build muscle, more slowly; add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
+  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets match this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
 }
 
 /* soFar: this week while it is still going, so short of the minimum is
@@ -280,7 +280,7 @@ export function viewProgram(): TemplateResult {
   const meta = tdays
     ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
     : html`${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
-  const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag an exercise by its ⠿ to reorder it or move it to another day; the arrows and "Move to" do the same. Tap an exercise to change its sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load step, or to superset it with the next one. The library button is where you manage every exercise, your own included. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys), and they renumber. On every tab, the ⠿ beside a section's title moves the section, and the app remembers the order.`)}`;
+  const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag an exercise's ⠿ to reorder it or move it to another day, or use the arrows and **Move To**. Tap an exercise to change its sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full
      width button of its own instead of a small one beside the ?. */
   const libBtn = html`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
@@ -316,7 +316,7 @@ export function viewProgram(): TemplateResult {
     body: html`<div class="stack"><label class="field">Schedule<select data-bind="rSchedule">
     <option value="cycle" .selected=${live(!weekly)}>Numbered Cycle: Day 1, 2, 3… in order</option>
     <option value="weekly" .selected=${live(weekly)}>Fixed Weekdays: Monday to Sunday</option></select></label>
-    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order whatever the calendar says. Today opens on the day after your last session, so a missed workout waits instead of being skipped. A week plans the whole sessions the cycle brings round in 7 days, ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
+    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order, whatever the date. **Today** opens on the day after your last session, so a missed workout waits. A week counts the sessions the cycle reaches in 7 days: ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
   });
   // The weekly count is in the header; a cycle of other than a week's days says its own count here.
   const dnd = !!(window.__libs && window.__libs.sortable);

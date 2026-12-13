@@ -167,7 +167,7 @@ export function fatigueStallsIn(M: Model, ids: readonly string[]): string[] {
 /* What a stall is, in the words the coach's tip and a lift's headline on
    Stats both use, so the headline's words never fall behind the rule. */
 /** The stall rule, as a lifter reads it. */
-export const STALL_WHY = `Flat or down over its last ${STALL.sessions} sessions (or ${STALL.days / WEEK_DAYS} weeks) in each rep range you train it in, leaving out ones done lighter; with no PR in the last ${STALL.noProgress} of them, nor a set stronger than any before it in a session left out since the third-last, no heavier load, and no more reps at the same load.`;
+export const STALL_WHY = `No better over its last ${STALL.sessions} sessions (or ${STALL.days / WEEK_DAYS} weeks) in each rep range you train it in: no PR in the last ${STALL.noProgress}, no heavier load, and no extra reps at the same load. Lighter sessions don't count.`;
 
 /* A lift trained in more than one rep range falls only when it falls in
    each (V 2026-10-19), said in a lift's headline tip. */
@@ -213,7 +213,7 @@ function quietWeekIn(M: Model): CoachLine | null {
       text: isRestWeekIn(M, weekStartIn(M, M.today()))
         ? 'Rest week. Nothing to hit this week.'
         : `Resting through ${through}.`,
-      why: 'It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.',
+      why: "It doesn't count as missed. Averages, streak, and adherence skip it, and targets pick up where they left off.",
       act: null
     };
   if (sp && sp.k === 'deload')
@@ -242,7 +242,7 @@ function shortfallLineIn(
     return {
       tone: 'yellow',
       text: `You made ${r1(avg._sess)} of ${per} planned sessions a week. Getting them in matters more than adding sets.`,
-      why: `Your plan's sets assume every planned session is done; over your recent full weeks you made ${r1(avg._sess)} a week of the ${per} it plans. A routine with fewer days fits fewer sessions.`,
+      why: `The plan's sets count on every planned session. Lately you've made ${r1(avg._sess)} of ${per} a week. A routine with fewer days may fit better.`,
       act: null
     };
   if (under.length) {
@@ -263,7 +263,7 @@ function shortfallLineIn(
       return {
         tone: 'yellow',
         text: `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week, target ${u.lo}-${u.hi}. Your plan has ${r1(planned)}: do every planned set${M.s.settings.rirMode === 'off' ? '' : `, to ${hard}`}.${under.length > 1 ? ` ${under.length - 1} more below target.` : ''}`,
-        why: `Your average of hard sets per week over your recent full weeks. Your plan already reaches the target, so the gap is in how the sets are done, not how many are planned: ${M.s.settings.rirMode === 'off' ? 'a planned set skipped does not count.' : `a set counts as hard at ${hard}, so a planned set skipped, or ended ${easy} (as a lift's first sessions are while its load is found), does not.`}`,
+        why: `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${M.s.settings.rirMode === 'off' ? 'skipped.' : `skipped or ended ${easy}. A set counts as hard at ${hard}; a new lift's first sessions often end easier while its load is found.`}`,
         act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m }
       };
     const how = exId
@@ -272,7 +272,7 @@ function shortfallLineIn(
     return {
       tone: 'yellow',
       text: `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week, target ${u.lo}-${u.hi}. ${how}${under.length > 1 ? ` ${under.length - 1} more below target.` : ''}`,
-      why: `Your average of hard sets per week over your recent full weeks. The largest shortfall comes first, and priority muscles before the rest.${exId ? '' : ' Nothing in your routine trains it directly.'}`,
+      why: `Average over your recent full weeks. Biggest gap first, priority muscles before the rest.${exId ? '' : ' Nothing in your routine trains it directly.'}`,
       act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m }
     };
   }
@@ -363,7 +363,7 @@ export function coachIn(M: Model): CoachLine {
         big.map(id => exNameIn(M, id)),
         FATIGUE_STALLS
       )}. A deload week may help.`,
-      why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts are not counted.`,
+      why: `Several main lifts stuck at once often means fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
       act: { label: 'Plan a Deload', deload: true }
     };
   const inj = injuredSetIn(M);
@@ -378,7 +378,7 @@ export function coachIn(M: Model): CoachLine {
     return {
       tone: 'yellow',
       text: `You trained in ${w} of the last ${n} weeks. Getting the weeks in matters more than adding sets.`,
-      why: 'Set counts are per week you trained: weeks with no training are left out of the averages rather than counted as zero, so a short break does not read as below target everywhere.',
+      why: "Averages count only weeks you trained, so a short break doesn't read as below target everywhere.",
       act: null
     };
   }
@@ -448,8 +448,8 @@ export function coachIn(M: Model): CoachLine {
     if (atRangeTopIn(M, id))
       return {
         tone: 'yellow',
-        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}: it is due a step up, not a new range. The session's target says how.`,
-        why: 'Every set reached the top of the range. The next step is more load, or, when one step is large for the load, a few more reps first.',
+        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}. It's due a step up; the session's target says how.`,
+        why: 'Every set reached the top of the range. Next is more load, or a few more reps first when one step is big for the load.',
         act: { label: 'See the Lift', sec: 'exercise', ex: id }
       };
     return {

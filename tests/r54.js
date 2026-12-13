@@ -135,7 +135,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(/RPE 6 at 40\skg against a target of RPE 9/.test(r.text) && !/RIR/.test(r.why), 'on the RPE scale, an easy set\'s reason says RPE 6 against a target of RPE 9, and Why this target says no RIR (r52: "RIR 4 ... a target of 1")', r);
     await log([ses('e1', '2026-10-08', 'bench', [6, 10], [[40, 8, 4], [40, 8, 4], [40, 8, 4]])], { unit: 'kg', rirScale: undefined });
     const w = await ev(() => { const L = window.__ironlog; return L.suggest('bench', { ...L.planFor('bench'), repMin: 6, repMax: 10, rir: 1 }, {}).text; });
-    ok(/RIR 4 at 40\skg against a target of 1, so that load was light/.test(w), 'in whole reps in reserve the words are as before', w);
+    ok(/RIR 4 at 40\skg against a target of 1, so that was light/.test(w), 'in whole reps in reserve the words are as before', w);
     await setStep('bench', null);
   }
 

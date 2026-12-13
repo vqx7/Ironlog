@@ -338,7 +338,7 @@ function gymSettings(): TemplateResult {
   const pair = !!typed && !half && (typed.fine == null) !== (typed.fineTo == null);
   return html`${howText(
     'gym',
-    `Tell the app what your gym has, and it suggests only loads you can pick up. Left blank, loads go up by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step you set on a lift or in your plan still wins for that lift.`
+    `Set what your gym has, and suggestions use only loads you can make. Blank: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
   )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -381,7 +381,7 @@ ${
 <label class="field">${labelTip(
     'lt-dbFine',
     'Lighter End Steps By',
-    `Many racks go up in smaller steps at the light end, such as ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours does not.`
+    `Many racks step smaller at the light end, like ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours doesn't.`
   )}<input type="text" inputmode="decimal" data-gym="db.fine" aria-labelledby="lt-dbFine" .value=${fieldValue(v('fine'))} placeholder=${String(DB_EXAMPLE[u].fine)} /></label>
 <label class="field">Up To<input type="text" inputmode="decimal" data-gym="db.fineTo" .value=${fieldValue(v('fineTo'))} placeholder=${String(DB_EXAMPLE[u].fineTo)}/></label>
 </div>
@@ -510,9 +510,9 @@ function rirSettings(): TemplateResult {
         )}</label> <label class="check-inline"><input type="checkbox" data-bind="rirHalf" aria-labelledby="lt-rirHalf" .checked=${live(s.rirHalf === true)}/>${labelTip(
           'lt-rirHalf',
           `Count ${halfLbl()} as Half a Set`,
-          "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set too, in your weekly sets, targets, and the plan's weekly sets. Growth rises as sets end closer to failure, so sets further away still do something; half is a rule of thumb. Estimates, PRs, and recovery are unchanged."
+          "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set, in weekly sets, targets, and the plan. Sets further from failure still do something; half is a rule of thumb. Estimates, PRs, and recovery don't change."
         )}</label>
-<p class="small muted hastip u-m4-0-0" data-tip="A blank RIR is read as your usual RIR on that lift: the middle value of the sets of it you rated in the last 12 weeks, once there are 3. A rule of thumb, so rating a set only sometimes cannot make it look stronger or weaker. Until there are 3, a blank set counts as hard and as 0 reps left for 1RM estimates, which errs low and never inflates a PR. Recovery, calibration, and the light-load check use only the RIR you entered.">Skipping RIR on some sets is fine.</p>
+<p class="small muted hastip u-m4-0-0" data-tip="Leave RIR blank and the app uses your usual RIR on that lift (the middle of your last 12 weeks, once you've rated 3; a rule of thumb). Before that, a blank set counts as hard, and as 0 reps left for estimates, which never inflates a PR. Recovery, calibration, and the light-load check use only RIR you entered.">Skipping RIR on some sets is fine.</p>
 `
   }${
     s.rirMode === 'cal' && c.recent < 2
@@ -520,7 +520,7 @@ function rirSettings(): TemplateResult {
 `
       : nothing
   }
-<p class="small hastip u-m4-0-0" data-tip="Off hides the RIR picker: every working set counts as hard and estimates use reps alone. Corrected shifts RIR you called at 4 or less by your typical error, shrunk toward zero while you have few calibration sets and capped at 2 reps; compound and isolation lifts use their own sets once each has 2. A set called at 0 is shifted too: unless a rep actually failed, 0 is still a call, and people under-call reps left by about 1 on average, only slightly less near failure. Your log never changes, so switching is reversible.">${sum}</p>
+<p class="small hastip u-m4-0-0" data-tip="Off hides RIR: every working set counts as hard, and estimates use reps alone. Corrected shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.">${sum}</p>
 `;
 }
 
@@ -757,7 +757,7 @@ function dataBody(): TemplateResult {
 <div class="card stack">
 <div class="row"><button class="btn primary" data-act="export" data-tip="The backup: restores everything, on any device">Export Backup (.json)</button><button class="btn" data-act="showBackup" data-tip="The same backup as text, to copy somewhere safe">Show Backup Text</button><button class="btn" data-act="exportCsv" data-tip="One row per set for spreadsheets. **Import Workouts** reads it back, but it is not a full backup: routines and settings are not in it.">Export Sets (.csv)</button></div>
 <button class="btn" data-act="impOpen" data-tip="Adds sessions from notes, a spreadsheet, or an export from another app. You check everything before it is saved.">Import Workouts</button> <label class="field">Restore a Backup File (Replaces Everything)<input type="file" accept=".json,application/json" id="importFile"/></label> <button class="btn" data-act="pasteImport">Paste Backup Text Instead</button>
-<div class="row"><button class="btn" data-act="undo" ?disabled=${!undoStack.length} data-tip=${`Takes back the changes that offered Undo when you made them, one at a time, newest first, from the last ${UNDO_DAYS} days, even after the app is closed. Deleted sessions, cardio, and routines also wait in **History** for ${TRASH_DAYS} days.`}>${undoLabel()}</button></div>
+<div class="row"><button class="btn" data-act="undo" ?disabled=${!undoStack.length} data-tip=${`Takes back changes that offered Undo, newest first, from the last ${UNDO_DAYS} days, even after the app was closed. Deleted sessions, cardio, and routines also wait in **History** for ${TRASH_DAYS} days.`}>${undoLabel()}</button></div>
 </div>
 `;
 }
@@ -849,14 +849,14 @@ function timerBody(s: Settings): TemplateResult {
   )}</label> <label class="field">${labelTip(
     'lt-todayStart',
     'Today Starts With',
-    "Blank: **Today** opens on an empty session, and you add exercises as you go; your plan's day is still one tap away. Each exercise still gets its suggested weight from your history."
+    "Blank: **Today** opens on an empty session and you add exercises as you go. Your plan's day is a tap away, and each exercise still gets a suggested weight."
   )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${live(s.todayStart !== 'free')}>My plan's day</option>
 <option value="free" .selected=${live(s.todayStart === 'free')}>A blank session (freestyle)</option>
 </select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
     'lt-autoAdj',
     'Adjust the Next Sets from the Last One',
-    `After a set clearly easier or harder than planned, the rest of that exercise's sets move up or down, unless you typed their weight. A line says why; Keep puts it back. Up: ${rirOff() ? '' : '2+ reps in reserve over your target, or '}2+ past the top of the range. Down: 2+ under the range. A rep or two lost per set is normal.`
+    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under it. A rep or two lost per set is normal.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
     'Keep the Screen Awake During a Session',
@@ -884,7 +884,7 @@ function priorityBody(s: Settings): TemplateResult {
 function bandsBody(s: Settings): TemplateResult {
   return html`${howText(
     'bands',
-    'Hard sets a week, with direct work counting 1 and helper muscles 0.5. For major muscles, 10 to 20 fits what the studies show. The top number is typical, not a ceiling: more still helps a little, at more cost. The muscles lifters train directly for size start with a target. Glutes, rear delts, calves, and abs start lower, as a rule of thumb, since compound lifts work them too. Every other muscle is counted with no target until you give it one with **Set a Target** or make it a focus (any but serratus, rotator cuff, neck, and tibialis). To specialise, raise one or two muscles, or set focus muscles in **Your Training**. **Default Targets** puts them all back.'
+    'Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or as a focus in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all.'
   )}
 <div class="card">
 <table class="t">

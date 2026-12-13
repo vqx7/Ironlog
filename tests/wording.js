@@ -39,6 +39,10 @@
 //      buttons over sections of the same names; Plan's header says a cycle's length once and its Days section does not
 //      say it again; a muscle to watch, Your Gym and Your Training not set are said so, not "flagged", "usual steps" or
 //      "optional"; and the Deload in Take a Break says what its 90% is of.
+//  10  Help is short (V, 2026-12-13: "the words explain instead of show"): no tip, How This Works, label's tip, coach's
+//      line or help constant runs past WORDS.help words, read from the source as scripts/copy.js lists it, so a state no
+//      walk reaches is read too. The Guide is read on purpose, and the privacy notes and the safety text are terms a
+//      lifter agrees to, so they are left whole. A whole screen's text (copy.js's "screen") is section 1's.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -51,7 +55,7 @@ const ONLY = process.env.WORDING_ONLY ? process.env.WORDING_ONLY.split(',') : nu
 const run = n => !ONLY || ONLY.includes(String(n));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** The most words: a paragraph a screen shows on its own, a routine's line in the picker, a message. */
-const WORDS = { block: 22, who: 5, toast: 15 };
+const WORDS = { block: 22, who: 5, toast: 15, help: 60 };
 /* Apple's title style (section 7): every word capitalized but articles, coordinating conjunctions and prepositions of
    four letters or fewer, which are capitalized first, last, after a colon or an opening bracket, or as the particle
    of a verb (Turn On, Fill In, Sign Up). A word with a digit, an acronym (RIR, PRs), a word already in mixed case
@@ -513,6 +517,17 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     const dl = await ev(async () => { window.__ironlog.ACT.brkOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 300)); const k = document.querySelector('#modal .k-deload'); return k ? k.textContent.replace(/\s+/g, ' ').trim() : null; });
     ok(!!dl && /about \d+% of the weight/.test(dl), "9. Take a Break's Deload says what its 90% is of", dl);
     await P.browser.close();
+  }
+  if (run(10)) {
+    const list = JSON.parse(require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, '..', 'scripts', 'copy.js')], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    // Terms a lifter agrees to, kept whole: the privacy notes (noteLine) and the safety text (SAFETY_TXT).
+    const terms = e => /\(noteLine\)/.test(e.kind) || /^\$\{APP_NAME\} works out suggested loads/.test(e.text);
+    const count = t => t.replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, 'x').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    const long = list
+      .filter(e => !/guide\.ts$/.test(e.file) && e.kind !== 'screen' && !/^\s*</.test(e.text) && !terms(e))
+      .map(e => ({ e, n: count(e.text) }))
+      .filter(x => x.n > WORDS.help);
+    ok(!long.length, `10. no help text outside the Guide and the terms runs past ${WORDS.help} words (${list.length} read)`, long.map(x => `${x.e.file}:${x.e.line}: ${x.n}: ${x.e.text.slice(0, 100)}`));
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

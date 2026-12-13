@@ -539,10 +539,10 @@ function blockPart(
 }
 
 const LOG_HELP_ON =
-  "RIR is reps left in the tank. At 3 or less the set counts as hard for weekly volume; at 4 or more it's kept in history only. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few of its sets. ";
+  "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
 
 const LOG_HELP =
-  "W marks a warm-up, which is kept but never analysed. Tap it again for ↳, a drop set, which counts as work and volume but never as a PR or target. + Drop adds one under the last set you ticked, with no rest before it, and the ⋯ menu adds a warm-up. Drag an exercise by its ⠿ to change the order. A superset is one box, A1 and A2: after a set of A1 the screen moves to A2, and the rest timer starts after the group's last exercise. Timed holds log seconds in the Sec column. Change the date to log a past session.";
+  'W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.';
 
 /* The workout's ? text. With reps in reserve off (a new install's default) it says every working set counts as hard;
    on, what RIR is. Either way it ends with the switch, by the setting's name, on a line of its own so its 44 px touch
