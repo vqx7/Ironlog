@@ -700,8 +700,10 @@ async function finish() {
     const prs = await H.ev(([lp, sq]) => { const n = bi => [...document.querySelectorAll(`#view [data-act="sDone"][data-b="${bi}"]`)].filter(b => b.closest('.sg') && b.closest('.sg').dataset.pr).length; return { lp: n(lp), sq: n(sq) }; }, [lp, sq]);
     ok(prs.lp === 0, '9. 500 x 10 on the new leg press is no PR (the old gym\'s 390 x 10 is another machine)', prs);
     const fin = await H.finish();
-    // The squat matched its last (240 x 6 at 2 in reserve), so the recap has no PR at all, and one target, the squat's: the leg press had none to beat.
-    ok(/No PRs this time/.test(fin.recap.text || '') && /of 1 exercise target/.test(fin.recap.text || ''), '9. the recap: no PRs, and one target (the squat\'s), the new leg press having none', fin.recap.text);
+    /* The squat matched its last (240 x 6 at 2 in reserve), so the recap has no PR at all and names no target beaten: the
+       squat's was matched, not beaten, and the leg press on its new machine had none to beat, however heavy against the
+       old gym's. A target missed is never counted (V, 2026-12-13). */
+    ok(/No PRs this time/.test(fin.recap.text || '') && !/beaten/i.test(fin.recap.text || '') && !/ of \d+ exercise targets?/.test(fin.recap.text || ''), '9. the recap: no PRs, and no target named beaten, the squat matched and the new leg press having none', fin.recap.text);
     // A week later: the leg press asks from 500 x 10 (the new gym's session), the squat from its own last.
     await H.day(addD(T0, 7));
     await H.start();
