@@ -626,7 +626,7 @@ function dashTiles(): TemplateResult {
     String(nPR),
     `${liftWord(nPR)} with a PR, ${RECENT_WEEKS}\u00a0wk`,
     // The 4 weeks before, once the log covers them, so the count reads as up or down.
-    R4.back ? `${R4.prsP} the ${RECENT_WEEKS}\u00a0wk before` : undefined
+    R4.back ? `${R4.prsP} before` : undefined
   )}</div>`;
 }
 
@@ -634,8 +634,10 @@ function dashTiles(): TemplateResult {
    lifts up, stuck and down (V, 2026-12-13): no one is expected to beat every lift every month, and a count of stuck lifts
    only discourages; progress shows as wins in Strength and weak spots by muscle. */
 /** The coach's one change. */
-function dashSummary(): TemplateResult {
+function dashSummary(): TemplateResult | typeof nothing {
   const c = coach();
+  // A change about one lift (a stall, a lift falling) is said on its card and in its workout, not as Stats' headline.
+  if (c.act && c.act.sec === 'exercise') return nothing;
   const toCoach = (): Part => {
     if (!c.act)
       return html`<p class="srow static sact"><span class="sarr" aria-hidden="true">→</span><span class="st">${c.text}</span></p>`;
@@ -787,7 +789,7 @@ function strengthSec(I: Idx): TemplateResult {
   by.weak.sort((x, y) => x.score - y.score);
   const weakRows = by.weak.map(
     sc =>
-      html`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? 'red' : 'yellow'}`}>${sc.score <= -GROW_PCT ? 'falling' : 'flat'}<small>${sc.score <= -GROW_PCT ? `over ${sc.wk || TREND_WEEKS} wk` : 'a lift stalled'}</small></span></button>`
+      html`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? 'red' : 'yellow'}`}>${sc.score <= -GROW_PCT ? 'falling' : 'flat'}<small>over ${sc.wk || TREND_WEEKS} wk</small></span></button>`
   );
   const names = (xs: readonly Score[]): string => andList(xs.map(x => ML[x.m] || x.m));
   const muscles =
@@ -950,7 +952,15 @@ function musclesSec(I: Idx): TemplateResult {
   const onT = avg ? onTarget(avg) : null;
   const w = avgWait();
   const bars = avg
-    ? html`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(avg, rirOff() ? null : avg._conf, false, true)}`
+    ? html`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(
+        avg,
+        rirOff() ? null : avg._conf,
+        false,
+        {
+          all: !!(ui.dashMore && ui.dashMore['tracked']),
+          more: k => moreButton('tracked', `Show ${k} More`)
+        }
+      )}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
   const action = short
     ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? '' : 's'} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>`

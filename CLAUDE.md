@@ -25,7 +25,7 @@ stand-in cloud.
 ## How work is done (V, 2026-10-18; PENDING 316)
 
 1. One release is one pull request. GitHub runs every suite in Chromium and in WebKit (the engine of every iPhone
-   browser) and publishes the preview; V tries it on the phone and merges on GitHub's website. That run is the
+   browser) and publishes the preview; Claude merges once it is green (V, 2026-12-13, rule 5). That run is the
    gate (V, 2026-11-02): every job green on the exact head commit, read from GitHub's API: the four shards in
    Chromium, the four in WebKit, since 2.78 the rows' SQL on a Postgres server (`sqltwo`, twice) and, since 2.79, the
    app's own account code on a Supabase test project (`supabase`, OWNER.md G1). It runs the list
@@ -42,7 +42,8 @@ stand-in cloud.
    deleted (`ARCHITECTURE.md` records how it moved, phase by phase from r49). A fix keeps the rules of the modules
    (Invariants, Modules) and comes with its failing test first.
 5. Releases are stacked (each pull request on the one before), so the preview carries the whole stack and V tries
-   it once; V merges them in order. No review a stack (V, 2026-12-13: "no reviews, just do the job perfectly"):
+   it once; Claude merges them in order once every job on each head is green (V, 2026-12-13: "I am not going to
+   manually merge... Just do it correctly for me"). No review a stack (V, 2026-12-13: "no reviews, just do the job perfectly"):
    the work is right the first time, and one review at the end looks at the app as lifters use it, real-world cases
    driven through the screens, never backend cases no lifter reaches. What it confirms is fixed with a test; the rest
    is recorded in `PENDING.md`.
@@ -363,9 +364,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
   then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats answers first (V,
   2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
-  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the coach's one change; then a
+  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the coach's one change unless it is
+  about one lift, which its card and its workout say; then a
   section a question, Work Toward (goals and the PRs a rep or two away, `withinReachIn`), Strength, Records, Muscles,
-  Consistency and Body. No word or count is read from the lifts up, stuck and down, on Stats or Today's Coach (V,
+  Consistency and Body. No word or count is read from the lifts up, stuck and down, on Stats, Today's Coach or the
+  title of Today's Workout Preview (V,
   2026-12-13: a lifter is not expected to beat every lift every month, and a count of stuck lifts only discourages):
   Strength shows wins, the lifts moving up, and weak spots by muscle in strength terms (`muscleStrength`: a clear trend
   falling, or flat with a lift stalled), the muscles rising and holding in a line each; a stalled lift is said on its
@@ -475,7 +478,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   WebKit and, if they pass, publishes the preview to `gh-pages` under `preview/` (one slot: the latest pull request
   wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
   Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
-- `main` is protected: V merges on GitHub's website. Check GitHub before saying whether a pull request is merged.
+- `main` is protected (a pull request and the `test` check). Claude merges the stack in order through GitHub's API once
+  every job on each head is green (V, 2026-12-13). Check GitHub before saying whether a pull request is merged.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.

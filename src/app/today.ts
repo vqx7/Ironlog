@@ -939,9 +939,8 @@ function liftTags(exId: string): Part {
 /* The day's workout before it starts. The target alone; the full reasoning
    is a hold or hover away. A lift with no history says so once for the whole
    day, not on every row. Its trend lives on Stats (V: guidance before a
-   session, not history). Only a stall is worth a word in the title; a PR
-   last time or a load due is good news (not "5 flagged" for five green PR
-   tags). */
+   session, not history). Its title counts the exercises, never the lifts stalled (V, 2026-12-13: a count of stuck
+   lifts only discourages); a stall is a tag on its own row. */
 /** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
 function asStarted(day: Day, deload: boolean): Day {
   return {
@@ -953,11 +952,6 @@ function asStarted(day: Day, deload: boolean): Day {
 }
 
 function previewCard(day: Day, deload: boolean): TemplateResult {
-  const I = IDX();
-  const flagged = day.items.filter(it => {
-    const st = I.exStats[it.exId];
-    return st && st.stalled;
-  }).length;
   const letters = ssLetters(day.items);
   let fresh = 0;
   const rows = asStarted(day, deload).items.map((it, k) => {
@@ -995,7 +989,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
     sk: 'today:session',
     key: 'session',
     title: 'Workout Preview',
-    sub: flagged ? html`<span class="pill yellow">${flagged} stalled</span>` : `${day.items.length} exercises`,
+    sub: `${day.items.length} exercise${day.items.length === 1 ? '' : 's'}`,
     body: html`${first}${rows}`
   });
 }

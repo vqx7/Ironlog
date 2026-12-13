@@ -172,7 +172,9 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       const line = t(document.querySelector('#dashSummary .sact .st')) || t(document.querySelector('#dashSummary .vline'));
       L.state.settings.bands = keep; L.invalidate(); return { chestOver, c, line }; });
     ok(over.chestOver, 'a muscle above its target reads over on its bar while the coach\'s change is a shortfall', over);
-    ok(!(over.c.act && over.c.act.sec === 'volume') && over.line.endsWith(over.c.text), 'no shortfall: the coach\'s change is the opening, as with one (' + over.c.text + ')', over);
+    // A change about one lift is said on its card and in its workout, not as Stats' opening (V, 2026-12-13).
+    const oneLift = !!(over.c.act && over.c.act.sec === 'exercise');
+    ok(!(over.c.act && over.c.act.sec === 'volume') && (oneLift ? over.line === '' : over.line.endsWith(over.c.text)), 'no shortfall: the coach\'s change is the opening, as with one, unless it is about one lift (' + over.c.text + ')', over);
     await ev(k => { const L = window.__ironlog; const s = L.state; s.routines = k.routines; s.activeRoutineId = k.active; L.state = L.normalize(s); L.invalidate(); L.render(); }, routinesBefore);
 
     // ---------- 7. Muscles: words and sets, not percentages (Strength Return on Volume cut in 2.90) ----------

@@ -701,11 +701,12 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         }
         // The rule, read from the engine's muscle scores: a clear trend falling, or flat (not rising) with a lift stalled.
         const ruleWeak = L.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m);
-        const v = L.verdict();
-        return { pill, body, opening, act, strength, up, weak: weak.sort(), ruleWeak: ruleWeak.sort(), moving: L.liftsMoving().length, risingToday: rising ? +rising[1] : 0, v: { word: v.word, stalled: v.stalled.length, falling: v.falling.length }, coach: L.coach().text };
+        const v = L.verdict(); const co = L.coach();
+        return { pill, body, opening, act, oneLift: !!(co.act && co.act.sec === 'exercise'), strength, up, weak: weak.sort(), ruleWeak: ruleWeak.sort(), moving: L.liftsMoving().length, risingToday: rising ? +rising[1] : 0, v: { word: v.word, stalled: v.stalled.length, falling: v.falling.length }, coach: L.coach().text };
       }, lifts);
-      ok(r.act === r.coach && r.body === r.coach && ['Act now', 'One change', 'On track', 'Note'].includes(r.pill),
-        `${name}: Stats opens with the coach's one change, as Today's Coach says it, under its tone`, r);
+      // A change about one lift is said on its card and in its workout (V, 2026-12-13), so Stats' opening leaves it out.
+      ok((r.oneLift ? r.opening === '' : r.act === r.coach) && r.body === r.coach && ['Act now', 'One change', 'On track', 'Note'].includes(r.pill),
+        `${name}: Stats opens with the coach's one change, as Today's Coach says it, under its tone, unless it is about one lift`, r);
       const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\./;
       ok(!counted.test(r.opening) && !counted.test(r.strength) && !counted.test(r.pill),
         `${name}: no word or count of lifts up, stuck or down, on Stats or Today's Coach`, { opening: r.opening, strength: r.strength.slice(0, 300), pill: r.pill });

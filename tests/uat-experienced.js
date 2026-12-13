@@ -329,9 +329,9 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
       for (const [s, [w, r]] of c.sets.entries()) { await H.type('w', 0, s, w); await H.type('r', 0, s, r); await H.effort(0, s, 2); await H.tick(0, s); const m = await H.modal(); if (m) await H.ev(() => window.__ironlog.ACT.mClose()); }
       const tp = await H.ev(() => { const e = document.getElementById('tp-0'); return e ? e.innerText : null; });
       const fin = await H.finish();
-      const line = (fin.text.match(/\d+ of \d+ exercise targets? beaten/) || [''])[0];
+      const line = (fin.text.match(/Targets? beaten: [^\n]+/) || [''])[0];
       note(`6. ${c.name}: the session screen's progress line read "${tp}"`);
-      ok(line === '1 of 1 exercise target beaten', `6. ${c.name}: the recap says the target was beaten`, line || fin.text.slice(0, 400));
+      ok(/^Target beaten: [^,]+$/.test(line) && !/ of \d+ exercise targets?/.test(fin.text), `6. ${c.name}: the recap names the one target beaten`, line || fin.text.slice(0, 400));
       // What the next session asks: never less than the load just done in full.
       await H.day(addD(MON, c.day + 7)); await H.go('today'); await H.start();
       d = await H.draft();

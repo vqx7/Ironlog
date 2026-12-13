@@ -1319,14 +1319,27 @@ async function finish() {
     const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\./;
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     let s = await stats();
-    ok(s.top[0] === 'stiles' && s.top[1] === 'dashSummary' && s.act.length > 0 && !counted.test(s.sum),
-      '20. two lifts rising and two flat: Stats opens with its three tiles, then the coach\'s one change, with no word or count of lifts stuck (V, 2026-12-13)', s);
+    const co = await H.ev(() => window.__ironlog.coach());
+    const oneLift = !!(co.act && co.act.sec === 'exercise');
+    ok(s.top[0] === 'stiles' && (oneLift ? !s.sum : s.top[1] === 'dashSummary' && s.act === co.text) && !counted.test(s.sum),
+      '20. two lifts rising and two flat: Stats opens with its three tiles, then the coach\'s one change unless it is about one lift, with no word or count of lifts stuck (V, 2026-12-13)', { s, co: co.text });
     // Strength opened by its title: the bench and the press Moving Up; nothing in it counts the lifts stuck.
     await H.page.click('#sec-exercise > summary'); await wait(200);
     s = await stats();
     const weak1 = await H.ev(() => window.__ironlog.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m).sort());
     ok(s.open && JSON.stringify((s.groups['moving up'] || []).slice().sort()) === JSON.stringify(['Barbell Bench Press', 'Standing Overhead Press']) && !counted.test(s.strength) && JSON.stringify((s.groups['by muscle'] || []).slice().sort()) === JSON.stringify(weak1),
       '20. Strength: the bench and the press Moving Up, the weak spots the muscles the rule names, and no lift listed as stuck', { groups: s.groups, weak1 });
+    // Muscles opened by its title: the muscles with a target are the list; those with none wait behind Show N More.
+    await H.page.click('#sec-volume > summary'); await wait(200);
+    const musRows = () => H.ev(() => [...document.querySelectorAll('#sec-volume .mrow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    const mus0 = await musRows();
+    const more = await H.ev(() => { const b = document.querySelector('#sec-volume [data-act="dashMore"][data-k="tracked"]'); return b ? b.textContent.trim() : null; });
+    const nMore = more ? +((more.match(/^Show (\d+) More$/) || [])[1] || 0) : 0;
+    if (more) { await H.page.click('#sec-volume [data-act="dashMore"][data-k="tracked"]'); await wait(200); }
+    const mus1 = await musRows();
+    ok(mus0.length > 0 && !mus0.some(t => / tracked$/.test(t)) && nMore > 0 && mus1.filter(t => / tracked$/.test(t)).length === nMore && mus1.length === mus0.length + nMore,
+      '20. Muscles lists the muscles with a target; those with none wait behind Show N More, and a tap shows them', { mus0, more, mus1 });
+    await H.page.click('#sec-volume > summary'); await wait(150);
     // The row picked in Any Lift: its own card says it is stalled.
     // The fold's own toggle is heard before the pick redraws the screen, as a finger's next tap comes after it.
     if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) { await H.page.click('#sub-lift > summary'); await wait(250); }

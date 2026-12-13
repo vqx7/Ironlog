@@ -253,10 +253,12 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     ok(await ev(() => window.__ironlog.state.draft.ex[0].sets[0].done === false), 'and a second tap unticks it');
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.render(); });
 
-    // Workout preview: good news is not "flagged"; only stalls are counted.
+    // Workout preview: its title counts the day's exercises, never the lifts stalled or "flagged" (V, 2026-12-13: a count
+    // of stuck lifts only discourages). The demo's day has stalled lifts, so a count of them would show here.
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.ui.tab = 'today'; L.render(); });
-    const pv = await ev(() => { const d = document.querySelector('#view > [data-mkey="session"]'); return d ? d.querySelector('.sec-s').innerText : null; });
-    ok(pv && !/flagged/.test(pv) && /^(\d+ exercises|\d+ stalled)$/.test(pv), 'Workout Preview counts stalls only, never "flagged"', pv);
+    const pv = await ev(() => { const L = window.__ironlog; const d = document.querySelector('#view > [data-mkey="session"]'); const rows = d ? d.querySelectorAll('.pvi').length : 0;
+      return d ? { sub: d.querySelector('.sec-s').innerText, rows, stalled: d.querySelectorAll('.pvi .tag.yellow').length } : null; });
+    ok(pv && pv.stalled > 0 && pv.sub === `${pv.rows} exercise${pv.rows === 1 ? '' : 's'}`, 'Workout Preview counts its exercises, never stalls or "flagged", with stalled lifts on the day', pv);
     // + Workout preview is not offered on a rest day, where it cannot show.
     const rest = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const ri = R.days.findIndex(d => d.rest); L.state.settings.hidden = [...new Set([...L.state.settings.hidden, 'today:session'])]; L.ui.todayDay = ri; L.render(); const a = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.ui.todayDay = R.days.findIndex(d => !d.rest && d.items.length); L.render(); const b = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'today:session'); L.ui.todayDay = null; L.render(); return { ri, rest: a, train: b }; });
     ok(rest.ri >= 0 && !rest.rest.includes('today:session') && rest.train.includes('today:session'), '+ Workout Preview is offered on a training day, not on a rest day', rest);

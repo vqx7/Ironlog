@@ -35,7 +35,7 @@ const CLOCK = '2026-10-14T10:00:00';
       const was = new Set(L.IDX().prs.filter(p => p.big && p.date >= d56 && p.date < d28).map(p => p.exId)).size;
       const t = [...document.querySelectorAll('.stile')].find(k => /with a PR/.test(k.textContent));
       return { back: R.back, was, l: t && t.querySelector('.sts') ? t.querySelector('.sts').textContent : null, aria: t && t.getAttribute('aria-label') }; });
-    ok(r2.back && r2.l === `${r2.was} the 4\u00a0wk before` && new RegExp(`, ${r2.was} in the 4 weeks before\\.`).test(r2.aria), 'a log reaching back 8 weeks gives the 4 weeks before on the PR tile: the lifts with a PR then', r2);
+    ok(r2.back && r2.l === `${r2.was} before` && new RegExp(`, ${r2.was} in the 4 weeks before\\.`).test(r2.aria), 'a log reaching back 8 weeks gives the 4 weeks before on the PR tile: the lifts with a PR then', r2);
     ok(!P.errors.length, 'no page errors (counts)', P.errors);
     await P.ctx.close();
   }

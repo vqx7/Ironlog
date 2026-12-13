@@ -509,7 +509,9 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
    the edit was open brings it back: the save is the newer action. The recap
    is worked out before the session in progress is cleared, while its ticks
    exist: only exercises with a set done count toward targets, not one
-   with fewer sets than its target's; heavier than ever without a new
+   with fewer sets than its target's, and only the targets beaten are named,
+   never a count of those not beaten (V, 2026-12-13: a target repeated is no
+   failure); heavier than ever without a new
    best estimate is said once, quietly, not counted as a PR; the PR
    moment is its own gold block, each with what it beat. */
 function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioEntry[]): void {
@@ -562,8 +564,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   const sessPics = d.pics && d.pics.length ? [...d.pics] : undefined;
   let upd: RoutineUpdate | null = null,
     demoGone = false,
-    targets = 0,
-    beaten = 0,
+    beaten: string[] = [],
     pmDraft = 0;
   const editing = !!d.editingId;
   act(() => {
@@ -609,11 +610,12 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     }
     state.trash = state.trash.filter(t => !(t.kind === 'session' && t.id === sess.id));
     const tried = d.ex.filter(b => b.tgt && b.sets.some(x => x.done && !x.warm) && effTarget(b) === b.tgt);
-    targets = tried.length;
-    beaten = tried.filter(b => {
-      const pr = blockProgress(b);
-      return pr && pr.beat;
-    }).length;
+    beaten = tried
+      .filter(b => {
+        const pr = blockProgress(b);
+        return pr && pr.beat;
+      })
+      .map(b => EX(b.exId).name);
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });
@@ -653,7 +655,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (sess.durMin) lines.push(`${sess.durMin} minutes${pmDraft && !sess.free ? `, planned ${estMin(pmDraft)}` : ''}`);
   else if (untimed)
     lines.push('Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.');
-  if (targets) lines.push(`${beaten} of ${targets} exercise target${targets === 1 ? '' : 's'} beaten`);
+  if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
   if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
   if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
   const prList = prs.map(recapPr);

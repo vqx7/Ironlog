@@ -155,12 +155,20 @@ export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
    every screen reads (muscleStatus): no sets is none, as on the map,
    never green, and not yet this week rather than under way; on an average
    with a minimum it is below, unless on plan. */
-/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `idleOut` leaves out a muscle with no target and nothing logged. */
+/** How Stats lists the muscles: those with no target after the rest, behind `more` until `all`. */
+interface TrackedFold {
+  /** Every muscle shown, those with no target included. */
+  readonly all: boolean;
+  /** The button that shows the muscles with no target, given how many wait behind it. */
+  readonly more: (n: number) => Part;
+}
+
+/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `fold` (Stats) leaves out a muscle with no target and nothing logged, and folds the others with no target behind a button. */
 export function volumeRows(
   sets: Readonly<Record<string, number>> & { readonly _mix?: Readonly<Record<string, boolean>> },
   conf?: Readonly<Record<string, number>> | null,
   soFar?: boolean,
-  idleOut?: boolean
+  fold?: TrackedFold
 ): TemplateResult {
   const bands = state.settings.bands;
   const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map(m => Math.max(sets[m] || 0, bands[m][1] + 2)));
@@ -179,8 +187,10 @@ export function volumeRows(
     ? html`<div class="legend"><span><i class="u-bgink_op55"></i>RIR logged</span><span><i class="u-bggreen_op34"></i>assumed hard (RIR blank)</span></div>`
     : nothing;
   // Stats leaves out a muscle with no target and nothing logged: a row of 0 for a muscle no one aims at says nothing.
-  const shown = idleOut ? MK.filter(m => st[m].st !== 'track' || (sets[m] || 0) > 0) : MK;
-  return html`${head}${shown.map(m => {
+  // The others with no target wait behind a button: the muscles with a target are the answer, the rest detail.
+  const tracked = fold ? MK.filter(m => st[m].st === 'track' && (sets[m] || 0) > 0) : [];
+  const shown = fold ? MK.filter(m => st[m].st !== 'track' || (fold.all && tracked.includes(m))) : MK;
+  const rows = html`${shown.map(m => {
     const v = sets[m] || 0;
     const [lo, hi] = bands[m];
     const cls = st[m].st;
@@ -191,6 +201,7 @@ export function volumeRows(
     const tip = `${ML[m]}: ${r1(v)} hard sets${hasConf ? `, ${r1(c)} with RIR logged, ${r1(v - c)} assumed` : ''}. ${tr ? TRACKED_TIP : `Target ${lo} to ${hi}; the upper number is typical, not a ceiling.${cls === 'plan' ? ` On plan: ${ON_PLAN_TIP}` : ''}`}`;
     return html`<div class="mrow"><span class=${`plate ${plate}`}></span><span>${ML[m]}</span><div class="band" data-tip=${tip}>${tr ? nothing : html`<div class="zone" style=${`left:${(lo / maxScale) * PERCENT}%;width:${((hi - lo) / maxScale) * PERCENT}%`}></div>`}<div class=${`fill ${cls}${hasConf ? ' ghost' : ''}`} style=${`width:${Math.min(PERCENT, (v / maxScale) * PERCENT)}%`}></div>${hasConf && c > 0 ? html`<div class="fill conf" style=${`width:${Math.min(PERCENT, (c / maxScale) * PERCENT)}%`}></div>` : nothing}</div><span class="r num">${r1(v)}<span class="muted small">${tr ? ' tracked' : ` /${lo}-${hi}`}</span></span></div>`;
   })}`;
+  return html`${head}${rows}${fold && !fold.all && tracked.length ? fold.more(tracked.length) : nothing}`;
 }
 
 /* ---------- Plan ---------- */
