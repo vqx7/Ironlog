@@ -462,13 +462,14 @@ export function coachIn(M: Model): CoachLine {
   return lastWordIn(M, I, avg, mst, inj);
 }
 
-/** The weekly verdict's three words (V, 2026-11-15). */
-type VerdictWord = 'Progressing' | 'Stalled' | 'Regressing';
+/** The weekly verdict's words (V, 2026-11-15; Mixed, 2026-12-13). */
+type VerdictWord = 'Progressing' | 'Stalled' | 'Regressing' | 'Mixed';
 /** Each word's colour: the dots and pills of the screens that show it. */
 const VERDICT_TONE: Readonly<Record<VerdictWord, string>> = {
   Progressing: 'green',
   Stalled: 'yellow',
-  Regressing: 'red'
+  Regressing: 'red',
+  Mixed: 'yellow'
 };
 
 /** The weekly verdict: its word, none in a quiet week or with no lift read, its colour, and the lifts in each group it is read from. */
@@ -488,9 +489,10 @@ interface Verdict {
    skipped, on a break, taken out of the routine, too new for a trend or inside
    day-to-day noise, is in none, is never shown and never counts (V,
    2026-11-15). Progressing while the rising lifts outnumber the stalled and
-   falling together, Regressing while the falling outnumber the rising, and
-   Stalled otherwise: a majority, so one stalled lift among many rising is
-   not the week's word. No word in a rest or deload week, which is not for
+   falling together, Regressing while the falling outnumber the rising, Mixed
+   where neither holds and no lift is stalled, since Stalled there would sit
+   over a list with nothing stalled, and Stalled otherwise: a majority, so one
+   stalled lift among many rising is not the week's word. No word in a rest or deload week, which is not for
    progress, or with no lift in a group. */
 export function verdictIn(M: Model): Verdict {
   const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) => (x && x.falling && x.current ? [id] : []));
@@ -507,7 +509,9 @@ export function verdictIn(M: Model): Verdict {
         ? 'Progressing'
         : down > up
           ? 'Regressing'
-          : 'Stalled';
+          : flat
+            ? 'Stalled'
+            : 'Mixed';
   return { word, tone: word ? VERDICT_TONE[word] : 'blue', rising, stalled, falling };
 }
 

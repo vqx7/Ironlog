@@ -213,7 +213,7 @@ const res=await page.evaluate(()=>{
    v=log(['rdl']);
    ok(v.word==='Regressing'&&v.tone==='red'&&same(v.falling,['rdl'])&&!v.stalled.length&&L.stalledIds().includes('rdl'),'NEW-156: a lift falling, stalled by the stall test too: counted once, as falling, so Regressing',{v,stalledIds:L.stalledIds()});
    v=log(['bench','rdl']);
-   ok(v.word==='Stalled','NEW-156: one rising, one falling: Stalled',v);
+   ok(v.word==='Mixed'&&v.tone==='yellow','NEW-316: one rising, one falling, none stalled: Mixed, not Stalled over "Nothing stalled" (V, 2026-12-13)',v);
    v=log(['bench','rdl','dbRdl']);
    ok(v.word==='Regressing','NEW-156: one rising, two falling: Regressing',v);
    v=log(['bench','ohp','bbRow']);L.state.breaks=L.withSpan(L.state.breaks||[],{k:'deload',from:L.weekStart(T),to:L.addDays(L.weekStart(T),6)});L.invalidate();
@@ -242,7 +242,7 @@ const res=await page.evaluate(()=>{
     const db=[[30,9,8,8],[31,8,7,7],[32,7,6,6],[32,6,5,5],[32,5,4,4],[32,4,3,3]];
     const all=[...lift('bench',i=>80+1*i),...wk6.map((k,i)=>S(addDays(T,k),'dbBench',db[i].slice(1).map(r=>[db[i][0],r,2])))].sort((a,b)=>a.date.localeCompare(b.date));L.state.deloadWeek=null;reset(all);
     const c=L.coach();const v=verdictOf();L.state.settings.bands=keep;L.invalidate();
-    ok(v.word==='Stalled'&&L.IDX().exStats.dbBench.falling&&!L.IDX().exStats.dbBench.stalled&&/^DB Bench Press is falling over \d+ weeks\./.test(c.text)&&!/nothing stalled/.test(c.text)&&c.act&&c.act.ex==='dbBench','REV20-4: one lift rising and one falling, neither stalled: the coach names the falling lift, never "nothing stalled"',{word:v.word,coach:c.text});}
+    ok(v.word==='Mixed'&&L.IDX().exStats.dbBench.falling&&!L.IDX().exStats.dbBench.stalled&&/^DB Bench Press is falling over \d+ weeks\./.test(c.text)&&!/nothing stalled/.test(c.text)&&c.act&&c.act.ex==='dbBench','REV20-4, NEW-316: one lift rising and one falling, neither stalled: Mixed, and the coach names the falling lift, never "nothing stalled"',{word:v.word,coach:c.text});}
    m=mains(['ohp','incBench','bbRow','backSquat','legPress']);
    ok(m.v==='Stalled'&&/3 main lifts stalled at once/.test(m.coach),'NEW-167: two rising and the same three flat: Stalled, and the deload is asked for (a guard)',m);}
   return out;});
