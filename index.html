@@ -17647,7 +17647,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
       };
       try {
-        await sendEach();
+        if (await sendEach()) return;
       } catch (e5) {
         if (!isMoved(e5)) throw e5;
         tellTakenIn();
@@ -17661,7 +17661,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             trackEdits();
             if (storedElsewhere() === "reading") {
               tellTakenIn();
-              return;
+              return true;
             }
             ownWrite(x2.id, snap && snap.exists ? rec(snap.data()) : null);
             const m3 = cloud.meta[x2.id];
@@ -17693,10 +17693,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
                     tellTakenIn();
                     log("sync-flush", { code: "raced", ids: [x2.id] });
                     cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
-                    return;
+                    return true;
                   }
                   await pullAll(stat.conflicts);
-                  return;
+                  return true;
                 }
                 recordTimesAfter(x2.id, mine2, rd, merged, rt2);
                 cloud.editAt[x2.id] = Math.max(cloud.editAt[x2.id] || 0, ret);
@@ -17767,6 +17767,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           }
           if (!done) raced.push(x2.id);
         }
+        return false;
       }
       tellTakenIn();
       if (raced.length) {

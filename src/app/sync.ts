@@ -1057,14 +1057,15 @@ export async function cloudFlush(): Promise<void> {
       }
     };
     try {
-      await sendEach();
+      if (await sendEach()) return;
     } catch (e) {
       // Stopped at the gate (gate.ts): what was taken in before is written and shown, and the step starts again.
       if (!isMoved(e)) throw e;
       tellTakenIn();
       return;
     }
-    async function sendEach(): Promise<void> {
+    /** The documents sent one by one; true where the send stopped early (handed over to a pull, or gave up), and nothing after it in the send runs. */
+    async function sendEach(): Promise<boolean> {
       for (const x of todo) {
         let done = false;
         for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
@@ -1077,7 +1078,7 @@ export async function cloudFlush(): Promise<void> {
           // The other tab's documents began to be read while this one was (above): nothing more is sent until they are in.
           if (storedElsewhere() === 'reading') {
             tellTakenIn();
-            return;
+            return true;
           }
           ownWrite(x.id, snap && snap.exists ? rec(snap.data()) : null);
           const m = cloud.meta[x.id];
@@ -1129,10 +1130,10 @@ export async function cloudFlush(): Promise<void> {
                   tellTakenIn();
                   log('sync-flush', { code: 'raced', ids: [x.id] });
                   cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
-                  return;
+                  return true;
                 }
                 await pullAll(stat.conflicts);
-                return;
+                return true;
               }
               recordTimesAfter(x.id, mine, rd, merged, rt);
               cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
@@ -1217,6 +1218,7 @@ export async function cloudFlush(): Promise<void> {
         }
         if (!done) raced.push(x.id);
       }
+      return false;
     }
     tellTakenIn();
     /* Written first by another device every time it was tried: not synced, and tried again later, as after a
@@ -1876,8 +1878,10 @@ function stillSeen(d: Rec | null, seen: CloudSeen): boolean {
 /* The document store the sync writes through. The account backend (scripts/cloud-supabase.js) writes
    conditionally on the server, in one step. Claude's db, which only the suites still inject as their stand-in cloud
    (CLAUDE.md), writes plainly, so its conditional write here reads, compares and writes: exact for the stand-in,
-   whose documents live in one test's page or are written one request at a time. */
-function storeOf(raw: CloudDbIn): CloudDb {
+   whose documents live in one test's page or are written one request at a time. Every request goes through the gate
+   (gate.ts), so no step can send or take in past another copy's commit. */
+/** The account's store as the sync reaches it: each request through the gate; the suites' phones reach theirs through it too. */
+export function storeOf(raw: CloudDbIn): CloudDb {
   return {
     rows: raw.rows && rowsGated(raw.rows),
     errors: raw.errors,
