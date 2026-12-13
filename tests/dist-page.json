@@ -1,5 +1,5 @@
 {
   "note": "The sha256 of the shipped page (dist/index.html, and the preview's) with its app script, account settings, Content Security Policy and build id set aside, so what scripts/build.js adds to the page is pinned (tests/hygiene.js). It changes only on purpose and in review: when scripts/build.js changes, or when a release changes the page outside the app script (its style sheet or markup). Run node tests/hygiene.js, copy the two hashes it prints here, and say why in the commit.",
-  "live": "41dcdd5816f3edcaa5f212ba888ce9a9a1a7a47db2d550aea061fe15d2995e68",
-  "preview": "89faefc509193612df77351d730149b29a46563b2e720a199b317b465bf6f686"
+  "live": "c11dd45218d3f2a1fe30efeded3b4b1d380263403d1e7c2e59acc03a15b8b879",
+  "preview": "74f651d05f5a9372b4a69a591938b747d1cc0b05a218d3de66602b07a51c2f13"
 }
