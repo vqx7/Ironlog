@@ -160,7 +160,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
 
     // ---------- 10. The Guide says it ----------
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
-    ok(/Goals: on Stats, Lifts, Set a Goal/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
+    ok(/Goals: on Stats, a lift's card under Strength, Set a Goal/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
 
     const errs = P.errors ? P.errors.filter(e => !/favicon/.test(e)) : [];
     ok(!errs.length, 'no page errors' + T, errs);

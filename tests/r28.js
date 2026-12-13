@@ -28,7 +28,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const st = {}; for (const t of TABS) st[t] = await tabState(t);
     ok(st.today.keys.join() === 'session,map,week', 'Today shows Workout Preview, Muscle map, This week, in that order', st.today);
     ok(st.program.keys.join() === 'routine,library,schedule,days', 'Plan shows Routine, Add Exercises, Schedule (shown since r70, 381), Days', st.program);
-    ok(st.dash.keys.join() === 'exercise,volume,weak,consistency,body', 'Stats leads with Lifts, then Volume, Muscles, Consistency, Body', st.dash);
+    ok(st.dash.keys.join() === 'toward,exercise,records,volume,consistency,body', 'Stats leads with Work Toward, then Strength, Records, Muscles, Consistency, Body (2.90)', st.dash);
     ok(['today', 'program', 'dash', 'settings'].every(t => st[t].open.length === 0), 'Today, Plan, Stats and Settings open with every section folded', TABS.map(t => [t, st[t].open]));
     ok(st.settings.keys.includes('help') && st.settings.keys.indexOf('help') > st.settings.keys.indexOf('data') && st.settings.keys.indexOf('help') < st.settings.keys.indexOf('more'), 'Settings has Help near the bottom, after Your data', st.settings.keys);
     ok(TABS.every(t => st[t].hb === 0), 'no ? in any section header on any tab', TABS.map(t => st[t].hb));
@@ -88,21 +88,21 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await page.locator('#view > [data-mkey="exercise"] > summary .chev').click(); await wait(60);
     const lifts = await ev(() => { const d = document.querySelector('#view > [data-mkey="exercise"]'); return { open: d.open, helpShown: !d.querySelector('.ht').hidden, link: !!d.querySelector('.sec-b > .sec-help .hlink'), subs: [...d.querySelectorAll('.subsec > summary .subsec-t')].map(e => e.textContent), grips: d.querySelectorAll('.subsec .sgrip').length }; });
     ok(lifts.open && !lifts.helpShown && lifts.link, 'tapping the arrow opens Lifts, not its explanation; How this works is the first line inside', lifts);
-    ok(lifts.subs.join() === 'Recent PRs,All-Time Bests,Stalls' && lifts.grips === 0, 'inside Lifts: Recent PRs, All-Time Bests, then Stalls', lifts.subs);
-    const subStyle = await ev(() => { const e = document.querySelector('#view > [data-mkey="exercise"] .subsec'); const cs = getComputedStyle(e); return { bg: cs.backgroundColor, r: parseFloat(cs.borderTopLeftRadius) }; });
+    ok(lifts.subs.join() === '' && lifts.grips === 0, 'inside Strength with nothing logged: no fold, as there is no lift to open (2.90)', lifts.subs);
+    const subStyle = await ev(() => { const e = document.querySelector('#view > [data-mkey="records"] .subsec'); const cs = getComputedStyle(e); return { bg: cs.backgroundColor, r: parseFloat(cs.borderTopLeftRadius) }; });
     ok(!/rgba\(0, 0, 0, 0\)/.test(subStyle.bg) && subStyle.r >= 8, 'folds inside a section sit on their own surface, so they read as part of it', subStyle);
     await page.locator('#view > [data-mkey="exercise"] .hlink').click(); await wait(60);
     const ht = await ev(() => { const d = document.querySelector('#view > [data-mkey="exercise"]'); const h = d.querySelector('.ht'); return { open: d.open, shown: !h.hidden, text: h.innerText }; });
-    ok(ht.open && ht.shown && /usual RIR/.test(ht.text) && !/a blank RIR counts as 0, so it errs low\)/.test(ht.text), 'How this works shows the explanation, and it says a blank RIR reads as your usual RIR', ht.text.slice(0, 160));
+    ok(ht.open && ht.shown && ht.text.split(/\s+/).length <= 60 && /Guide/.test(ht.text), 'How this works shows the explanation, short, and points to the Guide for how it is worked out (2.90)', ht.text.slice(0, 160));
     // Volume opens on the balance chart, from the plan while nothing is logged.
     await page.locator('#view > [data-mkey="volume"] > summary').click(); await wait(300);
-    const vol = await ev(() => { const d = document.querySelector('#view > [data-mkey="volume"]'); const chips = [...d.querySelectorAll('[data-act="volMode"]')]; const ch = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return { first: chips[0].dataset.v, on: chips.find(c => c.classList.contains('on')).dataset.v, canvas: !!d.querySelector('#chRadar'), empty: /Nothing logged yet/.test(d.innerText) && /Fills in with your hard sets/.test(d.innerText), plan: /routine's plan|Planned (below|above)/.test(d.innerText), head: (d.querySelector('.headline') || {}).innerText, label: ch && ch.data.datasets[0].label, nonzero: ch && ch.data.datasets[0].data.some(v => v > 0) }; });
+    const vol = await ev(() => { const d = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return { chips: d.querySelectorAll('.chips').length, canvas: !!d.querySelector('#chRadar'), empty: /Fills in after a few workouts/.test(d.innerText), plan: /routine's plan|Planned (below|above)/.test(d.innerText), label: ch && ch.data.datasets[0].label, nonzero: ch && ch.data.datasets[0].data.some(v => v > 0) }; });
     // r29 (V): the radar reads only what was logged; before anything is logged it says so instead of showing the plan.
-    ok(vol.first === 'region' && vol.on === 'region' && vol.canvas && !vol.nonzero && vol.empty && !vol.plan, 'Volume opens on By region; with nothing logged the chart still draws, empty, says so, and never shows the plan (r29), before anything is logged', vol);
+    ok(!vol.chips && vol.canvas && !vol.nonzero && vol.empty && !vol.plan, 'Muscles opens on the radar, no switch (2.90); with nothing logged the chart still draws, empty, says so, and never shows the plan (r29)', vol);
     // After a logged session the same view reads what was done.
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.ui.folds['dash:volume'] = true; L.render(); }); await wait(300);
-    const vol2 = await ev(() => { const d = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return { plan: /routine's plan/.test(d.innerText), head: (d.querySelector('.headline') || {}).innerText, label: ch && ch.data.datasets[0].label }; });
-    ok(!vol2.plan && /regions on target|^Every region|^This week so far/.test(vol2.head) && vol2.label === 'Your Volume', 'with sessions logged it reads them instead', vol2);
+    const vol2 = await ev(() => { const d = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return { plan: /routine's plan/.test(d.innerText), bars: d.querySelectorAll('.mrow').length, label: ch && ch.data.datasets[0].label }; });
+    ok(!vol2.plan && vol2.bars > 0 && vol2.label === 'Your Volume', 'with sessions logged it reads them instead, the radar and a bar a muscle', vol2);
 
     // This week becomes This month in Month view, and back.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.ACT.wkView({ dataset: { v: 'month' } }); });
@@ -231,15 +231,15 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     // Muscles before any session: no flags for a plan that is lighter than the targets, a quiet note instead.
     for (const key of ['full3', 'db3', 'ul4']) {
-      const m = await ev(k => { const L = window.__ironlog; const r = L.routineFromTemplate(k); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.state.settings.onboarded = true; L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:weak'] = true; L.ui.folds['dash:volume'] = true; L.render();
-        const d = document.querySelector('#view > [data-mkey="weak"]'); const v = document.querySelector('#view > [data-mkey="volume"]');
-        return { sub: d.querySelector('.sec-s').innerText, tags: d.querySelectorAll(':scope > .sec-b > .card .tag').length, note: /Your routine plans fewer hard sets/.test(d.innerText), vempty: /Nothing logged yet/.test(v.innerText), flags: /Shows after a few sessions/.test(d.innerText), vnote: (v.querySelector('.card > p.small.muted:last-child') || {}).innerText || '', band: /band/i.test(v.innerText + d.innerText) }; }, key);
-      ok(m.sub === 'after a few sessions' && m.tags === 0 && m.flags && !m.note && !m.band && m.vempty, `${key}, before any session: Muscles says "after a few sessions", no flags and no plan note (r29), Volume says nothing is logged yet, no "band" jargon`, m);
+      const m = await ev(k => { const L = window.__ironlog; const r = L.routineFromTemplate(k); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.state.settings.onboarded = true; L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render();
+        const v = document.querySelector('#view > [data-mkey="volume"]');
+        return { sub: v.querySelector('.sec-s').innerText, tags: v.querySelectorAll('.tag').length, note: /Your routine plans fewer hard sets/.test(v.innerText), vempty: /Fills in after a few workouts/.test(v.innerText), band: /band/i.test(v.innerText) }; }, key);
+      ok(m.sub === 'Nothing logged yet' && m.tags === 0 && !m.note && !m.band && m.vempty, `${key}, before any session: Muscles says nothing is logged yet and fills in after a few workouts, no flags and no plan note (r29), no "band" jargon`, m);
     }
     // One session logged this week: still no average, so the radar keeps reading the plan, labelled.
     await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id: 's1', date: '2026-10-01', dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: R.days[0].items[0].exId, sets: [{ w: 100, r: 8, rir: 2 }] }] }); L.state = L.normalize(L.state); L.invalidate(); L.render(); });
-    const r1 = await ev(() => { const v = document.querySelector('#view > [data-mkey="volume"]'); const d = document.querySelector('#view > [data-mkey="weak"]'); return { plan: /this week so far/.test(v.innerText) && !!v.querySelector('#chRadar') && /The week is still going/.test(v.innerText), sub: d.querySelector('.sec-s').innerText, lifts: document.querySelector('#view > [data-mkey="exercise"] .sec-s').innerText }; });
-    ok(r1.plan && r1.lifts === '1 lift tracked', 'after one session the radar reads this week so far and says the week is still going (r29), and Lifts says 1 lift', r1);
+    const r1 = await ev(() => { const v = document.querySelector('#view > [data-mkey="volume"]'); return { plan: /This week so far/.test(v.innerText) && !!v.querySelector('#chRadar'), sub: v.querySelector('.sec-s').innerText, lifts: document.querySelector('#view > [data-mkey="exercise"] .sec-s').innerText }; });
+    ok(r1.plan && r1.lifts === 'after a few workouts', 'after one session the radar reads this week so far (r29), and Strength says it fills in after a few workouts', r1);
 
     // Auto-mark on (new installs): type the reps, pick RIR, tap the checkmark: the set stays ticked; a second tap unticks it.
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.state.settings.autoDone = true; L.state = L.normalize(L.state); L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = null; L.render(); });

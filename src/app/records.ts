@@ -111,7 +111,7 @@ export function within(next: string, was: string, max: number): string {
 }
 
 /** A check-in answer: 1 poor, 2 OK, CHECKIN_TOP good. */
-export const CHECKIN_TOP = 3;
+const CHECKIN_TOP = 3;
 
 /* Deleted sessions, cardio entries and routines are kept for 30 days so a
    mistaken delete can be restored after the tab is closed. Their ids also act

@@ -357,6 +357,45 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r139 (2026-12-13, version 2.90; Stats rebuilt around the questions a lifter asks; tracker rows NEW-316 to NEW-322)
+
+- **Why (V, 2026-12-13, with Duet's second review):** Stats explained instead of showing, read one quantity over
+  different windows (the radar's 2, 4 or 8 weeks against the flags' 4, side by side), named three numbers "best estimate", and
+  counted 72 PRs in 4 weeks on the demo, every rep PR on every set, as if a lifter set records weekly. V: "Make sure we are
+  answering key questions, problem statements, and stats/wins/streaks/PRs/bests/records ... that folks can learn
+  something from or work toward or act on", and "Are most people hitting weekly PRs?". The design V saw is the canvas
+  "Ironlog: Stats rebuilt" (Most Reliable Day cut there).
+- **What it opens with:** three tiles that answer did I train, how long have I kept it up, and is anything getting
+  stronger (`dashTiles`: the ring's own two numbers, the streak, the lifts with a PR, `liftsWithPR`, which Today's tile
+  now counts too); then the week's word with its counts and the coach's one change as the action (`dashSummary`; Mixed
+  on a tie with nothing stalled, NEW-316). A lift stalled and falling is said as falling by the coach as the word counts
+  it (coach.ts `stuck`).
+- **The sections:** Work Toward (goals with a bar, and the PRs a rep or two past the last top set by the one PR rule,
+  `withinReachIn`, REACH_REPS 2); Strength (up, stuck and down, each lift with its line and change, the rest counted as
+  holding steady; any lift's card with Best Estimate and Latest named apart, the change said once in its headline,
+  NEW-319); Records (each lift's latest PR of 4 weeks, or the latest ever, All-Time Bests, and three highlights);
+  Muscles (the radar and a bar a muscle over the same weeks, 2, 4 or 8 by a switch that sets both and the one thing to
+  do, the muscle furthest under, so the picture and its numbers never disagree, NEW-318; muscles on target counted as
+  the map counts them, `onTarget`; an area flagged injured named once as paused); Consistency (the streak, 8 weeks of
+  days with rest days dashed, 6 months or all of it by its chips, adherence on the fold and in its line, This Block vs Last with its block length, lifts
+  with a PR and the average workout, and Weight Lifted week by week, Today's lifted line opening it); Body. The PR tile
+  gives the lifts with a PR in the 4 weeks before once the log covers them.
+- **Cut, as no lifter acts on them:** This Week as a mode (on a Monday it read every muscle under; this week is Today's
+  map and Week by Week's last bar), Strength Return on Volume and the weak points list (a muscle's trend is in its Week
+  by Week line), the readiness table and its model (`readinessIn`: check-in answers grouped against PRs, too few on most
+  logs to say anything; a low check-in still offers a lighter session on the day), the sessions tile (its count is the
+  week tile's and adherence's), the radar's region table and headline (the bars under it say each muscle), the Average
+  session tile (the average workout is a row of This Block vs Last), a 0 row for a muscle no one aims at, and the
+  grid's empty weeks ahead.
+- **Put back the same day (V, 2026-12-13: "why would you eradicate time periods or evolution?"):** the first build of
+  this release also cut the radar's week switch, the weight lifted chart, the block length, the 4 weeks before and the
+  grid's range chips; a
+  time window or a change over time is not clutter, so each is back, the switch now setting the whole of Muscles.
+- **The demo (NEW-320):** lifts climbing a rep a session, most a rep every four, two stalled for five weeks and one
+  slipping, so the week's word reads as a real log does. Its eight weeks still give most of its 48 lifts a PR in any 4
+  weeks, as a lifter's first two months on a program do: NEW-328.
+- **Words (NEW-321):** every help text past 60 words rewritten (tests/wording.js 10), the detail in the Guide.
+
 ### r138 (2026-12-09, version 2.89; Swap's closest matches by movement first; tracker row NEW-147)
 
 - **Swap's closest matches (NEW-147; V, 2026-12-08 17:17: "Any other hidden Tom foolery should also be addressed"):**

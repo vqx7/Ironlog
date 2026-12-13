@@ -47,6 +47,7 @@ import {
   draftMachine,
   easing,
   EX,
+  hasTarget,
   IDX,
   isRestWeek,
   liftMachines,
@@ -56,6 +57,7 @@ import {
   loadLabel,
   loadReadOf,
   logBack,
+  muscleStatus,
   restDay,
   sortedSessions,
   toDApp,
@@ -67,6 +69,7 @@ import {
 } from './live';
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
+import { metSt } from './volume';
 import { NEW_MACHINE } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
@@ -278,8 +281,20 @@ export function prsWithin(days: number): Pr[] {
   const from = addDays(today(), -days);
   return IDX().prs.filter(x => x.date >= from && x.big);
 }
-/** Sessions and counted PRs in the last 4 weeks, and in the 4 before when the log covers them. */
-export function recent4w(): { back: boolean; sess: number; sessP: number; prs: Pr[]; prsP: number } {
+/* Muscles on target, as the map and Stats' Muscles both count them: of the muscles with a target (a tracked-only one has
+   none, so it is in neither number), those whose weekly average meets it (metSt). */
+/** The muscles with a target, and those of them on target, by the weekly average given. */
+export function onTarget(avg: Readonly<Record<string, number>>): { n: number; of: number } {
+  const st = muscleStatus(avg);
+  const tg = MK.filter(m => hasTarget(m));
+  return { n: tg.filter(m => !!st[m] && metSt(st[m])).length, of: tg.length };
+}
+/** The lifts with a counted PR among the PRs given: a lift with three PRs in a window is one lift that moved, the count Today and Stats both show. */
+export const liftsWithPR = (prs: readonly Pr[]): number => new Set(prs.map(p => p.exId)).size;
+/** "lift" or "lifts" for a count of them, as the PR tiles say it. */
+export const liftWord = (n: number): string => (n === 1 ? 'lift' : 'lifts');
+/** Sessions and counted PRs in the last 4 weeks, and the lifts with one in the 4 before when the log covers them. */
+export function recent4w(): { back: boolean; sess: number; prs: Pr[]; prsP: number } {
   // The window's days counted with today: RECENT_DAYS of them, and the RECENT_DAYS before.
   const d28 = addDays(today(), -(RECENT_DAYS - 1)),
     d56 = addDays(today(), -(2 * RECENT_DAYS - 1));
@@ -292,9 +307,8 @@ export function recent4w(): { back: boolean; sess: number; sessP: number; prs: P
   return {
     back,
     sess: ss.filter(x => in28(x.date)).length,
-    sessP: ss.filter(x => in56(x.date)).length,
     prs: P.filter(p => in28(p.date)),
-    prsP: P.filter(p => in56(p.date)).length
+    prsP: liftsWithPR(P.filter(p => in56(p.date)))
   };
 }
 
@@ -549,7 +563,7 @@ export function goalWords(
 
 /* ---------- Volume by region: what it reads ---------- */
 
-/** The weeks By region averages: picked this visit, else as remembered on this phone, else REGION_WK_DEFAULT. */
+/** The weeks Muscles averages: picked this visit, else as remembered on this phone, else REGION_WK_DEFAULT. */
 export function regionWk(): number {
   const v: unknown = ui.regionWk != null ? ui.regionWk : prefGet(REGION_KEY);
   const n = v == null ? REGION_WK_DEFAULT : +String(v);

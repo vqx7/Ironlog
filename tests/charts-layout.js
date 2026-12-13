@@ -25,7 +25,7 @@ ok(await ev(()=>window.__ironlog.ui.todayDay===6&&/Viewing Sun/i.test(document.q
 await page.click('#wkbar .w:nth-child(2)');await page.waitForTimeout(50);
 ok(await ev(()=>window.__ironlog.ui.tab==='history'&&!!window.__ironlog.ui.histOpen),'tap trained day opens History');
 // Stats charts
-await ev(()=>{const L=window.__ironlog;L.ui.tab='dash';L.ui.volMode='trend';L.ui.dashMuscle='lats';L.ui.folds['dash:volume']=true;L.ui.folds['dash:exercise']=true;L.ui.folds['dash:body']=true;L.ui.dashEx='pullup';L.render();});
+await ev(()=>{const L=window.__ironlog;L.ui.tab='dash';L.ui.folds['dash:sub:trend']=true;L.ui.folds['dash:sub:lift']=true;L.ui.dashMuscle='lats';L.ui.folds['dash:volume']=true;L.ui.folds['dash:exercise']=true;L.ui.folds['dash:body']=true;L.ui.dashEx='pullup';L.render();});
 await page.waitForTimeout(200);
 const ch=await ev(()=>{const g=id=>{const c=document.getElementById(id);const ch=c&&Chart.getChart(c);return ch;};
   const m=g('chMuscle'),e=g('chEx'),b=g('chBW');
@@ -35,14 +35,15 @@ ok(ch.m&&ch.m.length===8&&ch.m[0]==='Sep 14','muscle trend starts at first logge
 ok(ch.mData[2]===null&&ch.mData.slice(2).every(v=>v===null),'weeks ahead are empty, not zero');
 ok(ch.e&&ch.e.min===0&&ch.e.max>=42,'e1RM chart starts at first session with room ahead');
 ok(ch.b&&ch.b.min===0&&ch.b.max>=28,'bodyweight chart starts at first weigh-in');
-// load chart
-await ev(()=>{const L=window.__ironlog;L.ui.volMode='load';L.render();});await page.waitForTimeout(100);
+// weight lifted, week by week
+await ev(()=>{const L=window.__ironlog;L.ui.folds['dash:consistency']=true;L.ui.folds['dash:sub:load']=true;L.render();});await page.waitForTimeout(150);
 const vl=await ev(()=>{const c=Chart.getChart(document.getElementById('chVol'));return c&&c.data.labels;});
 ok(vl&&vl[0]==='Sep 14'&&vl[1]==='This wk','load chart starts at first week: '+JSON.stringify(vl));
 // heat
 // Past days are buttons since r25 (a tap opens the date); days ahead stay plain squares.
 const heat=await ev(()=>({n:document.querySelectorAll('.heat>*').length,fut:document.querySelectorAll('.heat>.fut').length,first:document.querySelector('.heat>*').getAttribute('data-tip')}));
-ok(heat.n===84&&heat.first.startsWith('Mon, Sep 14'),'consistency grid starts at first week: '+JSON.stringify(heat));
+// Since 2.90 the last 8 weeks, from the log's first week where it is younger: its 2 weeks here, the days ahead only this week's.
+ok(heat.n===14&&heat.fut===1&&heat.first.startsWith('Mon, Sep 14'),'consistency grid starts at first week, with no weeks ahead: '+JSON.stringify(heat));
 ok(!(await ev(()=>!!document.querySelector('.chips.rng'))),'no range chips with young data');
 await page.screenshot({path:'screenshots/n_stats_young.png',fullPage:true});
 ok(!errors.length,'A: no console errors '+errors.join('|'));
@@ -54,7 +55,7 @@ const {page,errors,ctx}=await open('index.html',{browser,clock:'2026-09-26T10:00
 const ev=(f,a)=>page.evaluate(f,a);
 await ev(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.makeDemo();const R=L.state.routines[0];
   for(let k=0;k<30;k++){const d=new Date(2026,0,5+k*5);const iso=d.toISOString().slice(0,10);L.state.sessions.push({id:'old'+k,date:iso,dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w:90+k*0.3,r:8,rir:1}]}]});}
-  L.invalidate();L.ui.tab='dash';L.ui.volMode='trend';L.ui.dashMuscle='chest';L.ui.dashEx='bench';['volume','exercise','consistency'].forEach(k=>L.ui.folds['dash:'+k]=true);L.render();});
+  L.invalidate();L.ui.tab='dash';L.ui.dashMuscle='chest';L.ui.dashEx='bench';['volume','exercise','consistency','sub:trend','sub:lift'].forEach(k=>L.ui.folds['dash:'+k]=true);L.render();});
 await page.waitForTimeout(200);
 const r=await ev(()=>({chips:[...document.querySelectorAll('.chips.rng')].map(c=>c.innerText.replace(/\n/g,' ')),m:Chart.getChart(document.getElementById('chMuscle')).data.labels.length}));
 console.log(JSON.stringify(r));
@@ -67,6 +68,11 @@ ok(ex.min===0&&ex.ticks<=8,'e1RM All from first session, readable ticks '+JSON.s
 await page.click('[data-act="chartRange"][data-id="ex"][data-v="base"]');await page.waitForTimeout(100);
 const ex2=await ev(()=>{const c=Chart.getChart(document.getElementById('chEx'));return {min:c.scales.x.min,max:c.scales.x.max};});
 ok(ex2.max-ex2.min<=8*7+28,'8 wk window on e1RM '+JSON.stringify(ex2));
+// The day grid: the last 8 weeks, and the whole log by its All chip.
+const g8=await ev(()=>({n:document.querySelectorAll('.heat>*').length,chips:[...document.querySelectorAll('[data-act="chartRange"][data-id="heat"]')].map(b=>b.textContent)}));
+await page.click('[data-act="chartRange"][data-id="heat"][data-v="all"]');await page.waitForTimeout(150);
+const gAll=await ev(()=>({n:document.querySelectorAll('.heat>*').length,first:document.querySelector('.heat>*').getAttribute('data-tip')}));
+ok(g8.n===56&&g8.chips.join()==='8 wk,6 mo,All'&&gAll.n>56&&/^Mon, Jan 5/.test(gAll.first),'the day grid shows 8 weeks, and All reaches back to the first workout '+JSON.stringify({g8,gAll}));
 await page.screenshot({path:'screenshots/n_stats_long.png',fullPage:true});
 ok(!errors.length,'B: no console errors '+errors.join('|'));
 await ctx.close();

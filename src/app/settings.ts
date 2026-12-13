@@ -856,7 +856,7 @@ function timerBody(s: Settings): TemplateResult {
 </select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
     'lt-autoAdj',
     'Adjust the Next Sets from the Last One',
-    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under it. A rep or two lost per set is normal.`
+    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
     'Keep the Screen Awake During a Session',

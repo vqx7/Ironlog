@@ -13,7 +13,7 @@ import { live } from 'lit-html/directives/live.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import { moreList, orderKeys } from './layout';
 import { estMin, min5 } from './format';
-import { numIn, today } from './util';
+import { numIn, r1, today } from './util';
 import { state, ui } from './store';
 import { trashShown } from './act';
 import { marked } from './marks';
@@ -460,6 +460,20 @@ export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boole
    own drawing, across its width in its own units, so a flat line is drawn
    with it too (a gradient laid over a line's own box needs the box to have a
    height). Its stops take their colours from the stylesheet's tokens. */
+
+/** The points of a small line chart `w` by `h`, `pad` from the top and bottom: the readings spread across, the lowest at the bottom; one reading, or all equal, across the middle. */
+export function sparkPoints(v: readonly number[], w: number, h: number, pad: number): string {
+  const lo = Math.min(...v),
+    hi = Math.max(...v);
+  return v
+    .map((y, i) => {
+      const x = v.length > 1 ? (i / (v.length - 1)) * w : w / 2;
+      const yy = h - pad - (hi > lo ? ((y - lo) / (hi - lo)) * (h - 2 * pad) : (h - 2 * pad) / 2);
+      return `${r1(x)},${r1(yy)}`;
+    })
+    .join(' ');
+}
+
 /** A line chart's gradient, `id` unique on the page, spanning 0 to `w` of the chart's own units; the line strokes url(#id). */
 export function holoLine(id: string, w: number): TemplateResult {
   return svg`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;

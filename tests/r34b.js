@@ -446,7 +446,8 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const a3 = await ev(() => {
       const L = window.__ironlog; const s = L.state; s.bodyweights = []; for (let i = 0; i < 40; i += 2) s.bodyweights.push({ id: 'bw' + i, date: L.addDays('2026-07-04', i), kg: (180 + i * 0.05) * 0.45359237 });
       L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      const m = document.getElementById('view').innerText.match(/(?:[+−-][\d.]+\s(?:lb|kg) a week|Flat)[^\n]*/); return m ? m[0] : '';
+      // Body's own lines: since 2.90 its fold also says the rate, alone, so the dates are read where they are said.
+      const m = ((document.querySelector('#view [data-mkey="body"] .sec-b') || {}).innerText || '').match(/(?:[+−-][\d.]+\s(?:lb|kg) a week|Flat)[^\n]*/); return m ? m[0] : '';
     });
     ok(/(?:a week|Flat), \w{3} \d+ to \w{3} \d+/.test(a3) && !/last \d+ days/.test(a3), 'A3: the bodyweight rate names its dates ("+0.1% per week, Jul 4 to ...")', a3);
 
@@ -457,7 +458,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
       const v = document.querySelector('#view [data-mkey="volume"]'); return v ? v.innerText : '';
     });
-    ok(/This week so far: \d+ of \d+ regions at their minimum/.test(a9) && !/This week so far: [\d.]+ hard sets/.test(a9), 'A9: Volume\'s headline counts regions at their minimum, not a second hard-set total', a9.slice(0, 200));
+    ok(/This week so far\./.test(a9) && !/This week so far: [\d.]+ hard sets/.test(a9) && !/[\d.]+ hard sets this week/.test(a9), 'A9: Muscles says this week so far once, with no second hard-set total', a9.slice(0, 200));
 
     // A14: the muscle map says "1 hard set" and gives no target to a tracked-only muscle.
     const a14 = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const tips = [...document.querySelectorAll('#view [data-tip], #view [aria-label]')].map(e => (e.getAttribute('data-tip') || '') + ' ' + (e.getAttribute('aria-label') || '')).join('\n'); return { plural1: /\b1 hard sets\b/.test(tips), neck: (tips.match(/Neck:[^\n]*/) || [''])[0] }; });

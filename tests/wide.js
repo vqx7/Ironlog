@@ -213,7 +213,7 @@ function digest(spec) {
   const ws0 = (() => { const t = new Date(today + 'T12:00:00'); const g = (t.getDay() + 6) % 7; return add(today, -g); })();
   const weeks = [...new Set([...Array.from({ length: 10 }, (_, i) => add(ws0, -7 * i)), ...((s.settings.restWeeks) || []), add(ws0, 7)])];
   // The accessors and readers with no arguments.
-  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'deloadToday', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach', 'movers', 'readiness', 'stalledIds']) call(n);
+  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'deloadToday', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach', 'movers', 'stalledIds']) call(n);
   // Identity, which values cannot show.
   const idn = [];
   for (const id of ids) { const rec = s.exercises.find(e => e.id === id); if (rec) idn.push(['EX is the record', id, L.EX(id) === rec]); }
@@ -300,7 +300,7 @@ function digest(spec) {
 // A page left open past midnight (r52), run in one page P (tests/r64.js): midnightRun reads it from Sunday into Monday,
 // before, after with Sunday's caches, and after invalidate; `after(P, j)`, when given, is run in the same moment after
 // each read j (0, 1 and 2) and its answer kept beside it.
-const MIDNIGHT_KEYS = ['deloadToday', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace', 'movers', 'stalledIds', 'readiness'];
+const MIDNIGHT_KEYS = ['deloadToday', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace', 'movers', 'stalledIds'];
 // Each read whole in the digest's encoding (the second r52 review hid a change in avgWeeks's notes from JSON), and the log after it; each lift's plan beside its suggestion.
 function midnightRead([ids, keys, S, E]) { const L = window.__ironlog; const ser = new Function(`return (${S})`)(), err = new Function(`return (${E})`)(); const o = {}; for (const k of keys) { try { o[k] = ser(k === 'recentLighter' ? L[k](28) : L[k]()); } catch (e) { o[k] = err(e); } } for (const id of ids) { try { o['p ' + id] = ser(L.planFor(id)); o['s ' + id] = ser(L.suggest(id, L.planFor(id), {})); o['d ' + id] = ser(L.daysOff(id)); } catch (e) { o['s ' + id] = err(e); } } o.idx = ser(L.IDX()); o.dix = ser(L.dateIndex()); o.log = ser(L.state); return JSON.stringify(o); }
 async function midnightRun(P, h, after) {

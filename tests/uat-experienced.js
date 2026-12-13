@@ -153,10 +153,15 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
     const tt = await H.opened();
     const hm = tt.match(/([\d.]+) hard sets logged/);
     ok(hm && +hm[1] === 6, '1. Today: 6 hard sets this week (warm-ups not counted)', hm ? hm[0] : tt.slice(0, 800));
+    // Stats reads hard sets over weeks (Muscles); this week's total is Weight Lifted's, which leaves the warm-ups out too.
+    const lifted = await H.ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); let v = 0; for (const x of L.state.sessions) if (x.date >= ws) for (const b of x.ex) for (const t of b.sets) if (!t.warm) v += t.w * t.r; return Math.round(v / 0.45359237); });
     await H.go('dash');
-    const st = await H.opened();
-    const sm = st.match(/([\d.]+) hard sets this week/);
-    ok(sm && +sm[1] === 6, '1. Stats agrees: 6 hard sets this week', sm ? sm[0] : st.slice(0, 800));
+    await H.opened();
+    // Weight Lifted opened as a lifter opens it, by its title under Consistency.
+    if (await H.ev(() => { const d = document.getElementById('sub-load'); return !!d && !d.open; })) await H.page.click('#sub-load > summary');
+    const st = await H.ev(() => (document.getElementById('sub-load') || {}).innerText || '');
+    const sm = st.match(/([\d,]+)\slb this week so far/);
+    ok(sm && +sm[1].replace(/,/g, '') === lifted, `1. Stats agrees: ${lifted} lb lifted this week, the working sets alone`, sm ? sm[0] : st.slice(0, 800));
     // The next Push day: built on 225 x 9, 9 and 235 x 6, so a load of 225 to 240; never below what was just done.
     await H.day(addD(MON, 7)); await H.go('today'); await H.start();
     d = await H.draft();

@@ -275,11 +275,13 @@ const seed = (L, unit, exId, list, rr) => {
       seed(L, 'kg', 'bbRow', [['2026-09-08', [[60, 8], [60, 8], [60, 8]]], ['2026-09-15', [[62.5, 8], [62.5, 8], [62.5, 8]]], ['2026-09-22', [[65, 8], [65, 8], [65, 8]]]], [6, 10]);
       L.state.sessions.push(...[['2026-09-09', 9], ['2026-09-16', 9.5], ['2026-09-23', 10]].map(([d, r], i) => ({ id: 'inc' + i, date: d, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'incDb', rr: [8, 12], sets: [{ w: 30, r: Math.floor(r), rir: 1, warm: false, drop: false }, { w: 30, r: Math.round(r), rir: 1, warm: false, drop: false }] }] })));
       // The lines under the opening line, Why, opened as a lifter opens them (2.70, NEW-156: they start folded).
-      L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:why'] = true; L.render();
-      const sum = document.getElementById('dashSummary').innerText; const chest = L.IDX().scores.find(x => x.m === 'chest');
-      return { sum, chest: chest || null, moving: L.IDX().exStats.bbRow.moving };
+      // Since 2.90 a lift moving is a row in Strength, its change over the weeks its line covers said under the number.
+      L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render();
+      const sec = document.getElementById('sec-exercise'); const sum = sec ? sec.innerText : ''; const chest = L.IDX().scores.find(x => x.m === 'chest');
+      const row = document.querySelector('#sec-exercise .lrow[data-ex="bbRow"] small');
+      return { sum, row: row ? row.textContent : null, chest: chest || null, moving: L.IDX().exStats.bbRow.moving };
     }, [seed.toString()]);
-    ok(!/over 6 weeks/.test(r.sum) && (!r.moving || /over [23] weeks/.test(r.sum)), '198: no "over 6 weeks" on a log 19 days old; a lift moving says the weeks it covers', r.sum.split('\n').filter(l => /Moving|weeks/.test(l)));
+    ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && (!r.moving || /^[23] wk$/.test(r.row)), '198: no "6 wk" on a log 19 days old; a lift moving says the weeks it covers', { row: r.row, moving: r.moving });
     ok(!r.chest || !r.chest.clear, '198: three sessions of incline DB are not a chest trend yet (no "Chest +4%, rising")', r.chest);
     await P.ctx.close();
   }

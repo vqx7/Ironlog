@@ -152,6 +152,8 @@ export const rtfBand = (rtf: number): PrBand =>
 
 /* A rep PR counts at 90% or more of the strongest set before it (a convention). */
 export const REP_PR_SHARE = 0.9;
+/* Stats' Within Reach: a PR this many reps past the last top set, at the same load and effort (a convention). */
+export const REACH_REPS = 2;
 
 /* Half the largest spacing loads come in (LOAD_STEPS) that a load is a whole
    number of, in the unit it was typed in, in kilograms: no weight is farther

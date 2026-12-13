@@ -79,6 +79,7 @@ import {
   liftMachinesIn,
   liftReadIn,
   machineToSaveIn,
+  withinReachIn,
   sessionWordsIn,
   stallWeeksIn,
   stallWordsIn,
@@ -114,7 +115,6 @@ import {
   fatigueStallsIn,
   liftsMovingIn,
   moversIn,
-  readinessIn,
   stalledIdsIn,
   verdictIn
 } from './coach';
@@ -268,6 +268,8 @@ export const dateIndex = live(dateIndexIn);
 export const hardCredit = live(hardCreditIn);
 export const isHard = live(isHardIn);
 export const liftRead = live(liftReadIn);
+/** The lifts a PR is within reach of, as Stats' Work Toward lists them. */
+export const withinReach = live(withinReachIn);
 export const draftMachine = live(draftMachineIn);
 export const liftMachines = live(liftMachinesIn);
 export const machineToSave = live(machineToSaveIn);
@@ -331,7 +333,6 @@ export const fatigueStalls = live(fatigueStallsIn);
 export const fatigueCall = live(fatigueCallIn);
 export const movers = live(moversIn);
 export const liftsMoving = live(liftsMovingIn);
-export const readiness = live(readinessIn);
 export const stalledIds = live(stalledIdsIn);
 export const verdict = live(verdictIn);
 export const daysOff = live(daysOffIn);

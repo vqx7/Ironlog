@@ -16,20 +16,26 @@ const CLOCK = '2026-10-14T10:00:00';
   {
     const P = await open('index.html', { browser, clock: CLOCK });
     const r = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow();
-      L.ui.tab = 'today'; L.render(); const tile = [...document.querySelectorAll('.tile')].find(t => /PRs/.test(t.textContent));
+      L.ui.tab = 'today'; L.render(); const tile = [...document.querySelectorAll('.tile')].find(t => /with a PR/.test(t.textContent));
       const today = tile && { n: tile.querySelector('.tv').textContent, l: tile.querySelector('.tl').textContent };
-      L.ui.tab = 'dash'; L.render(); const kp = [...document.querySelectorAll('.kpi')].map(k => ({ v: k.querySelector('.v').textContent, l: k.querySelector('.l').textContent }));
+      L.ui.tab = 'dash'; L.render(); const kp = [...document.querySelectorAll('.stile')].map(k => ({ v: k.querySelector('.stv').textContent, l: k.querySelector('.stl').textContent + (k.querySelector('.sts') ? ' ' + k.querySelector('.sts').textContent : '') }));
+      const head = [...document.querySelectorAll('#sec-records .sgrp')].map(g => g.textContent).find(t => /^Last \d+ Weeks/.test(t)) || '';
       const prsSub = (document.querySelector('[data-sk="dash:prs"] .sec-s, [data-sk="dash:prs"] summary') || {}).textContent || document.getElementById('view').textContent.match(/Recent PRs\s*([^A-Z]*?in 4 weeks)/)?.[1];
       const R4 = L.recent4w(); const first = L.sortedSessions()[0].date;
-      return { today, kp, prsSub, R4: { sess: R4.sess, prs: R4.prs.length, back: R4.back }, first, view: document.getElementById('view').textContent.replace(/\s+/g, ' ') }; });
-    const prT = r.kp.find(k => /^PRs, last 4 weeks/.test(k.l)), seT = r.kp.find(k => /^Sessions, last 4 weeks/.test(k.l));
-    ok(r.today && r.today.l === 'PRs, last 4 weeks' && prT && r.today.n === prT.v && +prT.v === r.R4.prs, 'Today\'s PR tile and the Stats tile: the same 4 weeks, the same number', { today: r.today, prT });
-    ok(new RegExp(`Recent PRs.{0,40}${r.R4.prs} in 4 weeks`).test(r.view), 'Recent PRs counts the same 4 weeks', r.view.match(/Recent PRs.{0,60}/));
+      return { today, kp, prsSub, head, R4: { sess: R4.sess, prs: R4.prs.length, lifts: new Set(R4.prs.map(p => p.exId)).size, back: R4.back }, first, view: document.getElementById('view').textContent.replace(/\s+/g, ' ') }; });
+    const prT = r.kp.find(k => /with a PR/.test(k.l));
+    // Since 2.90 (NEW-317) both count the lifts with a PR, each lift once, over the same 4 weeks.
+    const prT2 = r.kp.find(k => /with a PR/.test(k.l));
+    ok(r.today && /with a PR, 4\u00a0wk$/.test(r.today.l) && prT2 && r.today.n === prT2.v && +prT2.v === r.R4.lifts && r.R4.lifts < r.R4.prs, 'Today\'s PR tile and the Stats tile: the same 4 weeks, the same number of lifts', { today: r.today, prT2, R4: r.R4 });
+    ok(r.head === `Last 4 Weeks, ${r.R4.lifts} Lifts`, 'Records counts the same 4 weeks, the same lifts', r.head);
     // The demo log starts 51 days back: under 8 weeks, so no "4 weeks before".
-    ok(r.first > '2026-08-20' && !r.R4.back && seT && !/before/.test(seT.l) && !/before/.test(prT.l), 'a log under 8 weeks old gives no 4 weeks before (it would compare against a part of a month)', { first: r.first, seT, prT });
+    ok(r.first > '2026-08-20' && !r.R4.back && prT && !/before/.test(prT.l), 'a log under 8 weeks old gives no 4 weeks before (it would compare against a part of a month)', { first: r.first, prT });
     const r2 = await P.page.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions; const o = JSON.parse(JSON.stringify(s[0])); o.id = 'old1'; o.date = '2026-08-19'; s.push(o); L.state = L.normalize(L.state); L.invalidate(); L.ui.tab = 'dash'; L.render();
-      return { back: L.recent4w().back, l: [...document.querySelectorAll('.kpi .l')].map(x => x.textContent) }; });
-    ok(r2.back && r2.l.some(t => /^Sessions, last 4 weeks \(\d+ in the 4 weeks before\)$/.test(t)), 'a log reaching back 8 weeks gives the 4 weeks before', r2);
+      const R = L.recent4w(); const d56 = L.addDays(L.today(), -55), d28 = L.addDays(L.today(), -27);
+      const was = new Set(L.IDX().prs.filter(p => p.big && p.date >= d56 && p.date < d28).map(p => p.exId)).size;
+      const t = [...document.querySelectorAll('.stile')].find(k => /with a PR/.test(k.textContent));
+      return { back: R.back, was, l: t && t.querySelector('.sts') ? t.querySelector('.sts').textContent : null, aria: t && t.getAttribute('aria-label') }; });
+    ok(r2.back && r2.l === `${r2.was} the 4\u00a0wk before` && new RegExp(`, ${r2.was} in the 4 weeks before\\.`).test(r2.aria), 'a log reaching back 8 weeks gives the 4 weeks before on the PR tile: the lifts with a PR then', r2);
     ok(!P.errors.length, 'no page errors (counts)', P.errors);
     await P.ctx.close();
   }

@@ -176,6 +176,7 @@ Since r61 every number a rule uses is a named constant in `src/app/`, declared o
 
 - `PR_BANDS` 1 to 5, 6 to 10, and 11 to `E1_MAX_REPS` reps to failure (formulas): a best for its reps is judged within its band. A convention (r56.2; Numbers with no study behind them, above).
 - `REP_PR_SHARE` 0.9 (formulas): a rep PR counts at 90% or more of the strongest set before it. A convention (r30; Training blocks and trends, above).
+- `REACH_REPS` 2 (formulas): Stats' **Within Reach** lists a lift whose last top set, done with this many more reps at the same load and effort, would be a PR by the one rule (prs.ts `prOfSet`). A convention: a rep or two is what a lifter adds to a set from one session to the next (2.90).
 - `prScoreOf` (formulas): a set's score for PRs, the estimate read no further than `E1_MAX_REPS` reps to failure, the reserve read up to 4 (r72; R72-3 and R72-4; r72 conventions, above).
 - `BEST_WEEKS` 12 (formulas): a lift's best estimate now, as a goal reads it, comes from the last 12 weeks. A convention (r38, r54).
 

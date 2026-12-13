@@ -231,37 +231,33 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     await D.ctx.close();
   });
 
-  // ---- 7 and 10. Stats, By region.
+  // ---- 7 and 10. Stats, Muscles' radar. Since 2.90 the weeks are the chip pressed, said in full on the bars' line under
+  // the radar, which reads the same weeks; the radar's legend names the ring.
   if (run(7) || run(10)) await guard(async () => {
     const D = await demo('dash');
-    await D.page.evaluate(() => { const L = window.__ironlog; L.ui.volMode = 'region'; L.render(); });
     await openAll(D.page);
-    const card = await D.page.evaluate(() => { const c = document.getElementById('chRadar').closest('.card'); const p = [...c.querySelectorAll('p.small.muted')].find(x => x.querySelector('.tipi')); const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return { head: c.querySelector('.headline').textContent.trim(), line: q.textContent.trim(), tip: p.querySelector('.tipi').getAttribute('data-tip'), label: window.__ironlog.regionSrc().label }; });
+    const card = await D.page.evaluate(() => { const sec = document.getElementById('sec-volume'); const on = sec.querySelector('[data-act="regionWk"].on'); const line = [...sec.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).find(t => /^Hard sets a week over/.test(t));
+      const c = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
+      return { on: on ? on.textContent : null, line, ring: c ? c.data.datasets.map(d => d.label) : null, label: window.__ironlog.regionSrc().label, sub: sec.querySelector('summary .sec-s').textContent, short: !!sec.querySelector('.sactp') }; });
     if (run(7)) {
-      ok(card.line === '4-week average', '7. the weeks read are named short: "4-week average"', card.line);
-      ok(card.tip.startsWith('Using your average over the 4 weeks you trained of the last 5, a lighter week left out. ') && /Hard sets per region\. Dashed ring: the minimum of your weekly targets/.test(card.tip), '7. its i says the sentence in full, then how to read the chart', card.tip);
+      ok(card.on === '4 wk', '7. the weeks read are named short, on the chip pressed: "4 wk"', card.on);
+      ok(card.line === 'Hard sets a week over the 4 weeks you trained of the last 5, a lighter week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum (100%)'), '7. the line under the radar says the weeks in full, and its legend how to read the ring', card);
       ok(card.label === 'your average over the 4 weeks you trained of the last 5, a lighter week left out', '7. (a guard) the weeks read are the same', card.label);
     }
     if (run(10)) {
-      ok(card.head === 'Every region on target.', '10. every region inside its target: "Every region on target."', card.head);
-      ok(/Every region at or past its minimum, inside its target\./.test(card.tip), '10. its meaning in the card\'s i', card.tip);
+      ok(/^(\d+) of \1 on target$/.test(card.sub) && !card.short, '10. every muscle inside its target: "N of N on target" beside the title, and no muscle named short', card);
     }
     ok(!D.errors.length, '7. no page errors', D.errors);
     await D.ctx.close();
   });
 
-  // ---- 8. Stats, Muscles: the muscles rising at their volume.
+  // ---- 8. Stats, Muscles: a muscle's strength trend, in words (Strength Return on Volume cut in 2.90).
   if (run(8)) await guard(async () => {
     const D = await demo('dash');
+    await D.page.evaluate(() => { const L = window.__ironlog; L.ui.dashMuscle = 'chest'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:sub:trend'] = true; L.render(); });
     await openAll(D.page);
-    const r = await D.page.evaluate(() => { const p = [...document.querySelectorAll('#view p')].find(x => /rising/i.test(x.textContent) && x.querySelector('.tipi') || /Getting stronger on current sets/.test(x.textContent)); if (!p) return null; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); const i = p.querySelector('.tipi'); return { line: q.textContent.replace(/\s+/g, ' ').trim(), tip: i ? i.getAttribute('data-tip') : null }; });
-    const m = r && /^(\d+) muscles rising: keep the sets\.$/.exec(r.line);
-    const names = r && r.tip && /^Getting stronger on current sets: (.+)\. Keep the sets\.$/.exec(r.tip);
-    const list = names ? names[1].replace(/, and /, ', ').split(', ') : [];
-    ok(m && +m[1] === 22, '8. one line: "22 muscles rising: keep the sets."', r);
-    ok(names && m && list.length === +m[1] && ['Biceps', 'Obliques', 'Neck', 'Side Delts'].every(n => list.includes(n)), '8. its i names every one of them, and says to keep the sets as they are', { tip: r && r.tip, n: list.length });
-    const w = await D.page.evaluate(() => { const L = window.__ironlog; return L.risingWords ? [L.risingWords(['Chest']), L.risingWords(['Chest', 'Lats', 'Biceps'])] : null; });
-    ok(w && w[0].line === '1 muscle rising: keep the sets.' && w[0].tip === 'Getting stronger on current sets: Chest. Keep the sets.' && w[1].line === '3 muscles rising: keep the sets.' && w[1].tip === 'Getting stronger on current sets: Chest, Lats, and Biceps. Keep the sets.', '8. one muscle is said in the singular, and the names take the serial comma', w);
+    const h = await D.page.evaluate(() => { const p = [...document.querySelectorAll('#sub-trend p.headline')].find(x => /^Chest\./.test(x.textContent.trim())); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
+    ok(h && /Strength trend unclear|No clear strength change|Strength (rising|falling)/.test(h) && !/[+-]\d+(\.\d)?%/.test(h), '8. a muscle\'s Week by Week line says its strength trend in words, with no percentage', h);
     ok(!D.errors.length, '8. no page errors', D.errors);
     await D.ctx.close();
   });

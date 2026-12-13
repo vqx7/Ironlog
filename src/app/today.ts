@@ -128,6 +128,8 @@ import {
   measAt,
   noLog,
   nz,
+  liftsWithPR,
+  liftWord,
   recent4w,
   bestSetLine,
   rirShow,
@@ -147,6 +149,7 @@ import {
   minPart,
   section,
   slotted,
+  sparkPoints,
   subsection,
   tabFoot,
   tipButton
@@ -874,17 +877,19 @@ function resumeCard(d: NonNullable<typeof state.draft>): TemplateResult {
 
 /* ---------- under the start card ---------- */
 
-/* Counted PRs only: the latest of the last 4 weeks, and the streak. */
+/* Counted PRs only, by lift (liftsWithPR, as Stats counts them): the lifts with one in the last 4 weeks and the
+   latest, and the streak. */
 function homeTiles(): TemplateResult {
   const sk = weekStreak();
   const pr = recent4w().prs;
+  const nPR = liftsWithPR(pr);
   const last = pr[0];
   const ago = last ? daysBetween(last.date, today()) : null;
   return html`<div class="tiles">
 <button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? 'No streak yet' : sk.weeks + ' week streak'}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${
     freeMode() ? 'Weeks trained in a row' : sk.done ? 'This week done' : `Weeks with ${sk.need}+ sessions`
   }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
-<button class="tile" data-act="goDash" data-sec="bests" aria-label=${`${noLog() ? 'No PRs yet' : `${pr.length} PRs in the last ${RECENT_WEEKS} weeks`}. Open all-time bests`}><div class="tv">${nz(pr.length)}</div><div class="tl">PRs, last ${RECENT_WEEKS} weeks</div><div class="ts">${
+<button class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${nPR} ${liftWord(nPR)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(nPR)}</div><div class="tl">${liftWord(nPR)} with a PR, ${RECENT_WEEKS}\u00a0wk</div><div class="ts">${
     last
       ? `Latest: ${exName(last.exId)}, ${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago + ' days ago'}`
       : 'None yet'
@@ -1122,18 +1127,7 @@ function movingCard(): TemplateResult | null {
   if (!all.length) return null;
   const one = all.every(x => x.wk === all[0].wk);
   const spark = (v: readonly number[], k: number): TemplateResult => {
-    const lo = Math.min(...v),
-      hi = Math.max(...v);
-    const pts = v
-      .map((y, i) => {
-        const x = v.length > 1 ? (i / (v.length - 1)) * SPARK.w : SPARK.w / 2;
-        const yy =
-          SPARK.h -
-          SPARK.pad -
-          (hi > lo ? ((y - lo) / (hi - lo)) * (SPARK.h - 2 * SPARK.pad) : (SPARK.h - 2 * SPARK.pad) / 2);
-        return `${r1(x)},${r1(yy)}`;
-      })
-      .join(' ');
+    const pts = sparkPoints(v, SPARK.w, SPARK.h, SPARK.pad);
     return html`<svg class="mvline" width=${SPARK.w} height=${SPARK.h} viewBox=${`0 0 ${SPARK.w} ${SPARK.h}`} aria-hidden="true">${holoLine(`mvg${k}`, SPARK.w)}<polyline points=${pts} stroke=${`url(#mvg${k})`}></polyline></svg>`;
   };
   const rows = all.slice(0, MOVING_ROWS).map((m, k) => {

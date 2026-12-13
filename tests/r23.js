@@ -276,13 +276,16 @@ function xlsx(rows) {
     // At a glance is hidden on a new install since r28; this check shows every section.
     const t = await ev(() => { const L = window.__ironlog; L.makeDemo(); L.state.settings.hidden = []; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const wk = document.querySelector('[data-mkey="week"]'), gl = document.querySelector('[data-mkey="tiles"]');
-      return { sub: wk.querySelector('.sec-s').textContent, week: wk.innerText.replace(/\s+/g, ' '), tiles: gl.querySelectorAll('.tile').length, glance: gl.innerText.replace(/\s+/g, ' '), prTile: gl.querySelector('[data-sec="bests"]') ? 1 : 0 }; });
+      return { sub: wk.querySelector('.sec-s').textContent, week: wk.innerText.replace(/\s+/g, ' '), tiles: gl.querySelectorAll('.tile').length, glance: gl.innerText.replace(/\s+/g, ' '), prTile: gl.querySelector('[data-sec="records"]') ? 1 : 0 }; });
     ok(/sessions$/.test(t.sub) && !/sets/.test(t.sub), 'This week header: sessions only (the sets are in the card once)', t.sub);
     ok(/hard sets logged of \d+ planned/.test(t.week) && /lifted/.test(t.week) && !/vs last week|%\s*$/.test(t.week.split('lifted')[1] || ''), 'This week: hard sets against planned, and weight lifted with no percent against last week (r30: heavier loads for fewer reps read as decline)', t.week);
     ok(t.tiles === 2 && !/lifted this week/.test(t.glance) && t.prTile, 'At a Glance: the streak and PRs; weight lifted moved out', t);
-    await A.page.click('[data-mkey="tiles"] [data-sec="bests"]'); await wait(300);
-    ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sub-bests') && document.getElementById('sub-bests').open), 'the PR tile opens All-Time Bests');
-    ok(await ev(() => { const b = document.querySelector('.wklift'); return !b || b.getBoundingClientRect().height >= 44; }), 'the weight-lifted line is a 44 px tap target');
+    await A.page.click('[data-mkey="tiles"] [data-sec="records"]'); await wait(300);
+    ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sec-records') && document.getElementById('sec-records').open), 'the PR tile opens Records (2.90)');
+    await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
+    ok(await ev(() => { const b = document.querySelector('.wklift'); return !!b && b.getBoundingClientRect().height >= 44; }), 'the weight-lifted line is a 44 px tap target');
+    await A.page.click('.wklift'); await wait(300);
+    ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sub-load') && document.getElementById('sub-load').open && !!document.getElementById('chVol')), 'a tap on it opens Weight Lifted, week by week, on Stats');
     await A.ctx.close();
   }
   console.log(fails.length ? `FAILURES ${fails.length}` : 'ALL PASS');

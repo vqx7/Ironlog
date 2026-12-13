@@ -20,24 +20,15 @@ import {
 import { IDXIn, stallWordsIn } from './analytics';
 import { trendScope, trendW } from './trend';
 import { ON_PLAN_TIP, actualAvg4In, avgWaitIn, muscleStatusIn, recentLighterIn, AVG_WEEKS } from './weeks';
-import {
-  GROW_PCT,
-  atLoad,
-  lighter,
-  STALL,
-  LIGHTER_SET_SHARE,
-  LIGHT_SHARE,
-  DELOAD_GAP_DAYS,
-  TREND_WEEKS
-} from './formulas';
+import { GROW_PCT, atLoad, STALL, LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, TREND_WEEKS } from './formulas';
 import { MK, ML, isCompound, noE1 } from './library';
-import { andList, r1, PERCENT, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
+import { andList, r1, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
 import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
 import { saidLoadIn } from './loads';
-import { CHECKIN_TOP, isWork } from './records';
+import { isWork } from './records';
 
 /** The coach's one line: its colour, the advice, the reason behind an i, the action it offers, and whether it says why no weekly average shows yet (`wait`, which Stats' summary shows once, as its Volume line). */
 interface CoachLine {
@@ -435,8 +426,11 @@ export function coachIn(M: Model): CoachLine {
   /* A lift stuck at the top of its range has not run out of progress; the
      load has not gone up (lateral raises at 15 of 12-15 for weeks are not
      told to change the range). */
-  if (stalled.length) {
-    const id = stalled[0];
+  /* A lift both stalled and falling is in the week's word as falling (verdictIn), and the line beside the word says it
+     so: the falling lifts are said by lastWordIn below, never as stalled beside a count with no lift stuck. */
+  const stuck = stalled.filter(id => !verdictIn(M).falling.includes(id));
+  if (stuck.length) {
+    const id = stuck[0];
     const st = I.exStats[id];
     /* How long it has stalled, the span the stall test read (not "for
        3 weeks" of a lift flat for ten, nor of its whole stretch at the top of
@@ -448,7 +442,8 @@ export function coachIn(M: Model): CoachLine {
     if (atRangeTopIn(M, id))
       return {
         tone: 'yellow',
-        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}. It's due a step up; the session's target says how.`,
+        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}. It's due a step up.`,
+        // The line stops at the call; the step itself is the lift's next target, which See the Lift opens.
         why: 'Every set reached the top of the range. Next is more load, or a few more reps first when one step is big for the load.',
         act: { label: 'See the Lift', sec: 'exercise', ex: id }
       };
@@ -525,12 +520,7 @@ export function musTrend(sc: Pick<Score, 'clear' | 'n' | 'score' | 'wk'>): strin
     : `Strength ${sc.score >= 0 ? 'rising' : 'falling'} over ${sc.wk || TREND_WEEKS} weeks`;
 }
 
-/* ---------- READINESS ----------
-   The three check-in taps against how the session went: the share of lifts
-   that set a PR (a new best estimate or a rep PR), per answer. First sessions
-   of a lift, and work done lighter, are left out because they cannot show
-   progress; a session short of its usual, a bad day or one cut short, is in,
-   since how a session went after a poor night is what this reads. */
+/* ---------- the check-in ---------- */
 /** A check-in answer in a sentence: lower case, except OK. */
 export const chkWord = (n: string): string => (n === 'OK' ? 'OK' : n.toLowerCase());
 
@@ -540,36 +530,3 @@ export const CHK_Q: readonly (readonly [string, string, readonly string[]])[] = 
   ['energy', 'Energy', ['Low', 'OK', 'High']],
   ['joints', 'Aches', ['Sore', 'A Little', 'None']]
 ];
-
-/** Readiness and performance shows once this many sessions have check-in answers. */
-export const READINESS_MIN = 6;
-
-/* For each check-in answer, the sessions given it and the share of their
-   lifts that set a PR, as Recent PRs counts one (not any record, a
-   heavier set that was no PR among them). The sessions read
-   are those with a check-in, and each id read from IDX's byEx comes from its
-   own keys, as the ! say. */
-export function readinessIn(M: Model) {
-  const I = IDXIn(M);
-  const bySid: Record<string, { n: number; p: number }> = {};
-  const pr = new Set(I.prs.filter(p => p.big).map(p => p.sid + '|' + p.exId));
-  for (const id in I.byEx)
-    I.byEx[id]!.forEach((x, i) => {
-      if (i === 0 || lighter(x)) return;
-      const o = bySid[x.sid] || (bySid[x.sid] = { n: 0, p: 0 });
-      o.n++;
-      if (pr.has(x.sid + '|' + id)) o.p++;
-    });
-  const sess = M.s.sessions.filter(s => !s.demo && s.chk && bySid[s.id]);
-  const rows = CHK_Q.map(([k, l, names]) => ({
-    k,
-    l,
-    groups: Array.from({ length: CHECKIN_TOP }, (_, i) => CHECKIN_TOP - i).map(v => {
-      const g = sess.filter(s => s.chk![k] === v);
-      const n = g.reduce((a, s) => a + bySid[s.id].n, 0),
-        p = g.reduce((a, s) => a + bySid[s.id].p, 0);
-      return { v, name: names[v - 1], sessions: g.length, rate: n ? (p / n) * PERCENT : null };
-    })
-  }));
-  return { n: sess.length, rows };
-}

@@ -155,11 +155,12 @@ export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
    every screen reads (muscleStatus): no sets is none, as on the map,
    never green, and not yet this week rather than under way; on an average
    with a minimum it is below, unless on plan. */
-/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart. */
+/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `idleOut` leaves out a muscle with no target and nothing logged. */
 export function volumeRows(
   sets: Readonly<Record<string, number>> & { readonly _mix?: Readonly<Record<string, boolean>> },
   conf?: Readonly<Record<string, number>> | null,
-  soFar?: boolean
+  soFar?: boolean,
+  idleOut?: boolean
 ): TemplateResult {
   const bands = state.settings.bands;
   const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map(m => Math.max(sets[m] || 0, bands[m][1] + 2)));
@@ -177,7 +178,9 @@ export function volumeRows(
   const head = hasConf
     ? html`<div class="legend"><span><i class="u-bgink_op55"></i>RIR logged</span><span><i class="u-bggreen_op34"></i>assumed hard (RIR blank)</span></div>`
     : nothing;
-  return html`${head}${MK.map(m => {
+  // Stats leaves out a muscle with no target and nothing logged: a row of 0 for a muscle no one aims at says nothing.
+  const shown = idleOut ? MK.filter(m => st[m].st !== 'track' || (sets[m] || 0) > 0) : MK;
+  return html`${head}${shown.map(m => {
     const v = sets[m] || 0;
     const [lo, hi] = bands[m];
     const cls = st[m].st;

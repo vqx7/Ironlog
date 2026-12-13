@@ -504,9 +504,12 @@ const LB = 0.45359237;
       const head = (view.querySelector('.headline') || {}).innerText || '';
       const headTip = !!view.querySelector('.headline .tipi');
       // The weeks it uses: named short on the line since r69, in full in its i (V, 2026-11-03).
-      const radarP = [...view.querySelectorAll('p.small.muted')].find(p => { const i = p.querySelector('.tipi'); return i && /^Using /.test(i.dataset.tip); });
-      const radar = radarP ? { line: radarP.innerText.replace(/\s*i$/, '').trim(), tip: radarP.querySelector('.tipi').dataset.tip } : null;
-      const radarTip = [...view.querySelectorAll('.tipi')].some(b => /dashed ring/i.test(b.dataset.tip));
+      // Since 2.90 the radar's weeks are its chip, in full on the bars' line under it; its legend names the ring.
+      const on = view.querySelector('#sec-volume [data-act="regionWk"].on');
+      const radarLine = [...view.querySelectorAll('#sec-volume p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).find(x => /^Hard sets a week over/.test(x));
+      const rc = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
+      const radar = { chip: on ? on.textContent : null, line: radarLine || null };
+      const radarTip = !!rc && rc.data.datasets.some(d => d.label === 'Minimum (100%)');
       const et = [...view.querySelectorAll('table.t')].find(tb => [...tb.querySelectorAll('th')].some(th => /best estimate/i.test(th.innerText)));
       const e1 = et ? [...et.querySelectorAll('tr')].slice(1).map(tr => tr.lastElementChild.innerText.trim()) : [];
       L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
@@ -517,7 +520,7 @@ const LB = 0.45359237;
     ok(!/\b1 hard sets\b/.test(t.txt) && !/hard sets a week on average, target [\d-]+, this week [\d.]+ so far/.test(t.txt), 'Muscles reads as one short line per muscle ("1 hard set", no "so far" clause)', t.txt.match(/.{0,40}a week on average.{0,60}/));
     ok(!/Rising: hold this volume\./.test(t.txt) && (t.txt.match(/keep the sets/gi) || []).length <= 1, 'strength return on volume says "keep the sets" once, not on every rising row', (t.txt.match(/Rising[^\n]*/g) || []).slice(0, 3));
     ok((t.txt.match(/Same stretch:/g) || []).length <= 1, 'size check states the stretch, waist, and bodyweight once above the rows', (t.txt.match(/Same stretch:/g) || []).length);
-    ok(t.radar && /week average$/.test(t.radar.line) && /^Using your (4-week average|average over )/.test(t.radar.tip) && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (short since r69, in full in its i); how to read it is behind the i', t.radar);
+    ok(t.radar && /^\d wk$/.test(t.radar.chip || '') && /^Hard sets a week over (your last \d+ full weeks|the )/.test(t.radar.line || '') && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (its chip, in full on the line under it); its legend says how to read the ring', t.radar);
     ok(t.head.length < 140 && t.headTip && !/likely/.test(t.head), 'a lift\'s headline is one short line, with the rate and ranges behind an i', t.head);
     ok(t.e1.length > 0 && t.e1.every(x => /^\d+$/.test(x)), 'estimates show whole pounds (no "293.8" next to "294")', t.e1.slice(0, 8));
     ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));

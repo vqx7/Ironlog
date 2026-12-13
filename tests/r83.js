@@ -262,13 +262,13 @@ async function app(o = {}) {
       return { six, auto, four, cells, kept4, kept6, guide, brk, missed };
     });
     const pick = b => b && { from: b.from, counted: b.counted, sess: b.sess, hard: b.hard, prs: b.prs };
-    ok(JSON.stringify(pick(r.six.now)) === JSON.stringify({ from: '2026-09-28', counted: 4, sess: 3, hard: 9, prs: 2 }) && JSON.stringify(pick(r.six.last)) === JSON.stringify({ from: '2026-08-17', counted: 6, sess: 3, hard: 9, prs: 1 }),
-      '6. 6 weeks by default: this block from Sep 28, 4 full weeks counted (the lighter week left out), 3 sessions and 9 hard sets a week, 2 PRs; the last from Aug 17, 6 weeks, 1 PR', { now: pick(r.six.now), last: pick(r.six.last) });
-    ok(r.auto.auto && JSON.stringify(pick(r.auto.now)) === JSON.stringify({ from: '2026-10-12', counted: 3, sess: 3, hard: 9, prs: 2 }) && JSON.stringify(pick(r.auto.last)) === JSON.stringify({ from: '2026-08-24', counted: 6, sess: 3, hard: 9, prs: 1 }),
+    ok(JSON.stringify(pick(r.six.now)) === JSON.stringify({ from: '2026-09-28', counted: 4, sess: 3, hard: 9, prs: 1 }) && JSON.stringify(pick(r.six.last)) === JSON.stringify({ from: '2026-08-17', counted: 6, sess: 3, hard: 9, prs: 1 }),
+      '6. 6 weeks by default: this block from Sep 28, 4 full weeks counted (the lighter week left out), 3 sessions and 9 hard sets a week, its 2 PRs on 1 lift (2.90 counts lifts, NEW-317); the last from Aug 17, 6 weeks, 1 PR', { now: pick(r.six.now), last: pick(r.six.last) });
+    ok(r.auto.auto && JSON.stringify(pick(r.auto.now)) === JSON.stringify({ from: '2026-10-12', counted: 3, sess: 3, hard: 9, prs: 1 }) && JSON.stringify(pick(r.auto.last)) === JSON.stringify({ from: '2026-08-24', counted: 6, sess: 3, hard: 9, prs: 1 }),
       '6. Auto: this block starts after the lighter week (Oct 12); with no week ending the one before in reach, it runs 6 weeks to that week (Aug 24 to Oct 4, 6 full weeks and the PR 9 weeks back)', { now: pick(r.auto.now), last: pick(r.auto.last) });
-    ok(JSON.stringify(pick(r.four.now)) === JSON.stringify({ from: '2026-10-12', counted: 3, sess: 3, hard: 9, prs: 2 }) && JSON.stringify(pick(r.four.last)) === JSON.stringify({ from: '2026-09-14', counted: 3, sess: 3, hard: 9, prs: 0 }),
+    ok(JSON.stringify(pick(r.four.now)) === JSON.stringify({ from: '2026-10-12', counted: 3, sess: 3, hard: 9, prs: 1 }) && JSON.stringify(pick(r.four.last)) === JSON.stringify({ from: '2026-09-14', counted: 3, sess: 3, hard: 9, prs: 0 }),
       '6. 4 weeks: Oct 12 on, and Sep 14 to Oct 11 with its lighter week left out and no PR', { now: pick(r.four.now), last: pick(r.four.last) });
-    ok(JSON.stringify(r.cells) === JSON.stringify([['Sessions a week', '3', '3'], ['Hard sets a week', '9', '9'], ['PRs', '2', '1']]), "6. Stats' Consistency shows the two blocks side by side", r.cells);
+    ok(JSON.stringify(r.cells) === JSON.stringify([['Workouts a week', '3', '3'], ['Hard sets a week', '9', '9'], ['Lifts with a PR', '1', '1'], ['Average workout', '–', '–']]), "6. Stats' Consistency shows the two blocks side by side", r.cells);
     ok(r.kept4 === 4 && r.kept6 === false, '6. picking 4 weeks there keeps it; back to 6, the setting is absent again (older saves hash as before)', { kept4: r.kept4, kept6: r.kept6 });
     ok(/Rogerson 2024/.test(r.guide), "6. the Guide's Sources name the survey behind 6 weeks", r.guide.slice(-400));
     ok(r.missed && r.missed.now.missed === 2 && r.missed.now.counted === 2 && /2 weeks missed and a lighter week left out/.test(r.missed.line) && !/missed/.test(r.missed.lastLine), '6. a block with weeks missed says so beside its dates, as every weekly average does (the review, REV6-6); one with none says nothing', r.missed);

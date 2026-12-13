@@ -250,8 +250,8 @@ function liftedLine(): Part {
   if (!tn.now && !tn.prevFull) return nothing;
   /* No percentage against last week: weight lifted falls when loads
      go up and reps come down, so as a headline it read progress as decline
-     ("−5%" on a week of PRs). The number stays; the detail is in Stats. */
-  return html`<button class="linkbtn wklift u-m6-0-0_tdnone_taleft" data-act="goDash" data-sec="svol"><b>${tn.now ? fmtBig(tn.now) : 0} ${appU()}</b> lifted</button>`;
+     ("−5%" on a week of PRs). The number stays; a tap opens it week by week on Stats. */
+  return html`<button class="linkbtn wklift u-m6-0-0_tdnone_taleft" data-act="goDash" data-sec="load"><b>${tn.now ? fmtBig(tn.now) : 0} ${appU()}</b> lifted</button>`;
 }
 
 /** Whether This week shows the month, remembered on this device (Week or Month). */

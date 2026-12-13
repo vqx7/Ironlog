@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r138, version 2.89, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r139, version 2.90, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -42,11 +42,10 @@ stand-in cloud.
    deleted (`ARCHITECTURE.md` records how it moved, phase by phase from r49). A fix keeps the rules of the modules
    (Invariants, Modules) and comes with its failing test first.
 5. Releases are stacked (each pull request on the one before), so the preview carries the whole stack and V tries
-   it once; V merges them in order. One independent review a stack, over all of it, before the first merge (V,
-   2026-10-21), on the strongest model at full effort when the stack touches storage or sync; briefed to report
-   correctness and data-loss problems only, each with a reproduction run on the stack and on the build before it,
-   report only. Rerun each reproduction before acting; fix what it confirms, with a test; record the rest in
-   `PENDING.md`.
+   it once; V merges them in order. No review a stack (V, 2026-12-13: "no reviews, just do the job perfectly"):
+   the work is right the first time, and one review at the end looks at the app as lifters use it, real-world cases
+   driven through the screens, never backend cases no lifter reaches. What it confirms is fixed with a test; the rest
+   is recorded in `PENDING.md`.
 6. Storage and sync keep the highest bar, because a lost log cannot be rebuilt (Invariants, Data and Sync). The app has a
    handful of users, each updating to the current build (V, 2026-10-24): devices several builds apart, three phones on
    one workout and similar cases are deferred, not ruled out, and stay tracked in `PENDING.md` (337) until users or V
@@ -362,10 +361,19 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
   and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
   colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
-  then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats opens with the week's word, Progressing, Stalled or Regressing, and the coach's one
-  change, the lines it rests on folded under it; lifts in none of its groups are never shown (V, 2026-11-15, NEW-156,
-  `verdictIn`); the Volume radar is drawn from what was logged, never the routine's plan, and always
-  draws; no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
+  then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats answers first (V,
+  2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
+  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the week's word, Progressing, Stalled,
+  Regressing or Mixed, with its counts and the coach's one change; then a section a question, Work Toward (goals and the
+  PRs a rep or two away, `withinReachIn`), Strength (the lifts up, stuck and down, each with its line, and any lift's
+  card), Records, Muscles, Consistency and Body; a time window or a change over time is never cut as clutter (V,
+  2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
+  (`regionWk`), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
+  (Auto, 4, 5, 6 or 8 weeks), the day grid reaches back 6 months or all of it, and Weight Lifted shows load times reps
+  week by week, Today's lifted line opening it; lifts in none of
+  the word's groups are never listed, only counted as holding steady (V, 2026-11-15, NEW-156, `verdictIn`); the radar on
+  Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
+  the map counts them (`onTarget`); no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
   Stats; no other app is named anywhere a lifter reads, a tip or the Guide included: a number from one keeps its source in docs/EVIDENCE.md (V, 2026-12-05, NEW-280; tests/wording.js 8); no wording about shared phones, someone else or another person; no
   Comeback (former bests); no restyle without V's direction; Sunset Coast (2.77.1) is a style beside Standard, chosen in
   Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another

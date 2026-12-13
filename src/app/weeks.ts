@@ -111,10 +111,10 @@ export function firstFullWeekIn(M: Model): string | null {
 export const FIRST_WEEK_REASON = 'the week your loads are found, when sets usually end well short of failure';
 
 /** The same, as the coach, the radar's tip and Volume say it. */
-export const FIRST_WEEK_WHY = `Your first week is left out of the weekly averages: it is ${FIRST_WEEK_REASON}.`;
+const FIRST_WEEK_WHY = `Your first week is left out of the weekly averages: it is ${FIRST_WEEK_REASON}.`;
 
 /** The same for a first week back after a break of more than 4 weeks (logStartIn). */
-export const BACK_WEEK_WHY = `Your first week back after a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is left out of the weekly averages: like a first week, it is ${FIRST_WEEK_REASON}.`;
+const BACK_WEEK_WHY = `Your first week back after a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is left out of the weekly averages: like a first week, it is ${FIRST_WEEK_REASON}.`;
 
 /** The first week the weekly averages count, or null with nothing logged. */
 export function avgFirstWeekIn(M: Model): string | null {
@@ -830,7 +830,7 @@ export interface Block {
   sess: number | null;
   /** Hard sets a week over those weeks, or null with none. */
   hard: number | null;
-  /** Counted PRs (the ones marked big) on any day of it. */
+  /** The lifts with a counted PR (one marked big) on any day of it: a lift with three PRs is one lift that moved. */
   prs: number;
   /** Full weeks in it with nothing trained (not rest weeks): said beside the averages, which leave them out. */
   missed: number;
@@ -899,7 +899,7 @@ export function blocksIn(M: Model): { auto: boolean; len: number | null; now: Bl
       sess += n;
       hard += I.weekHard[w] || 0;
     }
-    const prs = I.prs.filter(p => p.big && p.date >= from && p.date <= to).length;
+    const prs = new Set(I.prs.filter(p => p.big && p.date >= from && p.date <= to).map(p => p.exId)).size;
     return {
       from,
       to,

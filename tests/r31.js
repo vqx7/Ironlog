@@ -328,8 +328,8 @@ function strongCsv(weeks, name) {
     const d = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; m.unit = m.unit === 'kg' ? 'lb' : 'kg'; const b = L.impBuild(m); return { fresh: b.sessions.length, dup: b.dup }; });
     ok(n1 > 0 && d.fresh === 0 && d.dup >= n1, 'the same file again with the other unit chosen: every session skipped as already in the log', { n1, d });
     await ev(() => window.__ironlog.ACT.mClose());
-    const t = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.folds['dash:volume'] = true; L.render(); const tb = [...document.querySelectorAll('table.t')].find(x => /Region/i.test(x.innerText)); return tb ? tb.innerText : ''; });
-    ok(/Minimum/i.test(t) && !/\d-\d{2}\b/.test(t), 'the region table gives each region\'s minimum, not a sum of ranges like 14-66', t.slice(0, 200));
+    const t = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); const c = window.Chart && window.Chart.getChart(document.getElementById('chRadar')); return c ? c.data.datasets.map(d => d.label).join(' | ') : ''; });
+    ok(/Minimum/i.test(t) && !/\d-\d{2}\b/.test(t), 'the radar gives each region\'s minimum, not a sum of ranges like 14-66', t.slice(0, 200));
     await P.browser.close();
   }
 
@@ -347,7 +347,8 @@ function strongCsv(weeks, name) {
     ok(!a.over, 'no sideways scroll at 320 px with the notice');
     await P.browser.close();
   }
-  // ---- r31.2: the By region radar averages a chosen number of weeks (V: one week says little about balance).
+  // ---- r31.2: Muscles averages a chosen number of weeks (V: one week says little about balance; 2026-12-13: a time
+  // window is not bloat). Since 2.90 the choice sets the radar, the bars and the one action together.
   {
     const P = await open('index.html', { clock: '2026-10-06T12:00:00', realStarter: true });
     const ev = (f, a) => P.page.evaluate(f, a);
@@ -355,26 +356,29 @@ function strongCsv(weeks, name) {
       // One bench session a week, 3 sets in the oldest weeks and 6 in the newest two, so the window changes the average.
       st.sessions = Array.from({ length: weeks }, (_, i) => { const d = new Date(Date.UTC(2026, 9, 1 - 7 * (weeks - 1 - i))).toISOString().slice(0, 10); const n = i >= weeks - 2 ? 6 : 3;
         return { id: 'rw' + i, date: d, dayIdx: 0, dayId: R.days[0].id, routineId: R.id, dayName: 'Upper A', ex: [{ exId: 'bench', rr: [6, 10], note: '', sets: Array.from({ length: n }, () => ({ w: 135 * LB, r: 8, rir: 1, warm: false, drop: false })) }] }; });
-      L.state = L.normalize(st); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.folds['dash:volume'] = true; L.render(); }, [LB, weeks]);
+      L.state = L.normalize(st); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); }, [LB, weeks]);
     const read = () => ev(() => { const L = window.__ironlog; const sec = document.querySelector('#view [data-mkey="volume"]') || document.body; const on = sec.querySelector('[data-act="regionWk"].on');
-      const chest = [...sec.querySelectorAll('table.t tr')].find(tr => /Chest/.test(tr.innerText)); return { chips: [...sec.querySelectorAll('[data-act="regionWk"]')].map(b => b.innerText), on: on ? on.innerText : null, text: (sec.innerText + ' ' + [...sec.querySelectorAll('.tipi')].map(i => i.getAttribute('data-tip')).join(' ')).replace(/\s+/g, ' '), chest: chest ? +chest.children[1].innerText : null, coach: L.coach().text }; }); // the weeks it uses in full are in the line's i since r69
+      const chest = [...sec.querySelectorAll('.mrow')].find(r => r.children[1] && r.children[1].textContent === 'Chest'); const n = on ? parseInt(on.textContent, 10) : 4; const avg = L.avgWeeks(n);
+      const radar = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
+      return { chips: [...sec.querySelectorAll('[data-act="regionWk"]')].map(b => b.innerText), on: on ? on.innerText : null, text: (sec.innerText + ' ' + [...sec.querySelectorAll('.tipi')].map(i => i.getAttribute('data-tip')).join(' ')).replace(/\s+/g, ' '), chest: chest ? parseFloat(chest.querySelector('.r').textContent) : null, avg: avg ? Math.round(avg.chest * 10) / 10 : null, label: L.regionSrc().label, ring: radar ? radar.data.datasets.map(d => d.label) : null, coach: L.coach().text }; });
     await seed(6);
     const a4 = await read();
-    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /your 4-week average/.test(a4.text), 'By region averages the last 2, 4, or 8 full weeks, and opens on 4', a4);
+    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /Hard sets a week over your last 4 full weeks/.test(a4.text) && a4.chest === a4.avg && a4.label === 'your 4-week average', 'Muscles averages the last 2, 4, or 8 full weeks, and opens on 4: the radar and the bars on the same weeks', a4);
+    ok(Array.isArray(a4.ring) && a4.ring.some(l => /^Minimum/.test(l)) && !a4.ring.some(l => /\d-\d{2}\b/.test(l)), 'the radar\'s ring is each region\'s minimum, not a sum of ranges like 14-66', a4.ring);
     await P.page.click('[data-act="regionWk"][data-v="2"]'); await wait(150);
     const a2 = await read();
-    ok(a2.on === '2 wk' && /your 2-week average/.test(a2.text) && a2.chest > a4.chest, '2 weeks averages the last two full weeks (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest });
-    ok(a2.coach === a4.coach, 'the choice changes the radar only, never the coach or the flags', { a4: a4.coach, a2: a2.coach });
+    ok(a2.on === '2 wk' && /over your last 2 full weeks/.test(a2.text) && a2.label === 'your 2-week average' && a2.chest === a2.avg && a2.chest > a4.chest, '2 weeks averages the last two full weeks, the radar and the bars alike (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest, label: a2.label });
+    ok(a2.coach === a4.coach, 'the choice changes Muscles only, never the coach', { a4: a4.coach, a2: a2.coach });
     await P.page.click('[data-act="regionWk"][data-v="8"]'); await wait(150);
     const a8 = await read();
     // The log began on a Thursday, so its first week is not a full week (r29), and since r54 a log's first week is left out however it began: 5 full weeks after it.
-    ok(a8.on === '8 wk' && /Using the 5 full weeks after your first week\./.test(a8.text), '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
-    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog); await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.folds['dash:volume'] = true; L.render(); });
+    ok(a8.on === '8 wk' && /the 5 full weeks after your first week/.test(a8.text) && a8.chest === a8.avg, '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
+    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog); await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
     ok((await read()).on === '8 wk', 'the choice is kept on this phone after a reload');
     await P.page.click('[data-act="regionWk"][data-v="4"]'); await wait(150);
     await ev(() => { const L = window.__ironlog; const s = L.state.sessions; s.splice(0, s.length - 1); s[0].date = '2026-10-05'; L.invalidate(); L.render(); });
     const n0 = await read();
-    ok(/this week so far/.test(n0.text) && /No full week to average yet/.test(n0.text) && n0.chips.length === 0, 'no full week yet: this week so far, it says why, and the week chips (which would change nothing) are hidden', n0);
+    ok(/This week so far/.test(n0.text) && n0.chips.length === 0 && n0.chest === null, 'no full week yet: the radar says this week so far, no bar claims an average, and the week chips (which would change nothing) are hidden', n0);
     // The reviewer's case: 10 weekly sessions, a deload week and a missed week inside the 4-week window.
     await seed(10);
     await ev(() => { const L = window.__ironlog; const s = L.state.sessions; const wk = d => L.weekStart(d);

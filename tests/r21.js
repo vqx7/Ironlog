@@ -237,7 +237,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(!/Used for pull-ups/.test(nt.body), 'Body: the explanation is a tip, not a sentence');
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
   const st = await nev(() => document.querySelector('#view .card').innerText.replace(/\s+/g, ' '));
-  ok(st.length < 100 && /No sessions yet/.test(st), 'Stats with no sessions: one short line, the rest in a tip', st);
+  ok(st.length < 100 && /No (sessions|workouts) yet/.test(st), 'Stats with no sessions: one short line, the rest in a tip', st);
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); document.querySelectorAll('#view details.sec').forEach(d => d.open = true); });
   ok(await nev(() => !/Drag ⠿ to reorder days/.test(document.getElementById('view').innerText) && !/drag into a day/.test(document.getElementById('view').innerText)), 'Plan: drag hints moved into tips');
   ok(await nev(() => !document.querySelector('#wkbar .w.add') && [...document.querySelectorAll('#wkbar .w')].every(w => w.tagName === 'BUTTON')), 'a brand-new week bar shows no + marks, but every day is still a button');

@@ -650,9 +650,10 @@ const LB = 0.45359237;
 
     // C12: a muscle whose lifts are inside day-to-day noise says so, not "too early".
     await log([[10, 10, 10], [11, 10, 10], [10, 10, 10], [10, 11, 10], [11, 10, 10]].map((p, i) => ses('cu' + i, ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'][i], 'dbCurl', [8, 12], p.map(r => [12, r]))));
-    await ev(() => { window.__ironlog.ui.tab = 'dash'; }); await openAll();
-    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const t = document.getElementById('view').innerText; const i = t.indexOf('Strength Return on Volume'); return { s: s && [s.clear, s.n, !!s.stall], text: t.slice(i, i + 700) }; });
-    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: Strength Return on Volume says biceps\' trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
+    // Since 2.90 a muscle's strength trend is said in its Week by Week headline (Strength Return on Volume was cut).
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashMuscle = 'biceps'; L.ui.folds['dash:sub:trend'] = true; }); await openAll();
+    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const h = [...document.querySelectorAll('#sub-trend p.headline')].find(e => /^Biceps\./.test(e.textContent.trim())); return { s: s && [s.clear, s.n, !!s.stall], text: h ? h.textContent.replace(/\s+/g, ' ') : '' }; });
+    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' Week by Week says its trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
 
     // C13: a range changed in Plan reaches the same lift in a blank session.
     await log([]);

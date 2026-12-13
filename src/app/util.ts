@@ -44,11 +44,6 @@ export function andList(a?: readonly (string | number | null | undefined)[] | nu
   return a.length <= 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
 }
 
-/** Choices joined as copy says them: "2 or 8", "2, 4, or 8" (the serial comma). */
-export function orList(a: readonly (string | number)[]): string {
-  return a.length <= 2 ? a.join(' or ') : a.slice(0, -1).join(', ') + ', or ' + a[a.length - 1];
-}
-
 /** A new record id: up to UID_RANDOM random base-36 characters, then the last UID_TIME of the time. */
 const UID_RANDOM = 7,
   UID_TIME = 4;

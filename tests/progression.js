@@ -264,7 +264,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter(DAY_BENCH, weeks('A', [[200, 14, 2], [200, 14, 2], [200, 14, 2]]), { maxLoad: 200 });
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && /make each rep harder/.test(s.hint), 'P-14 at the heaviest, every set at 14 on 6-10: the same 200 lb, and each rep made harder', s);
+    ok(s.rows.every(r => r.w === 200) && /make (each rep|reps) harder/.test(s.hint), 'P-14 at the heaviest, every set at 14 on 6-10: the same 200 lb, and each rep made harder', s);
     await P.ctx.close(); await P.browser.close();
     // A load step of 0 (a fixed load): reps, the same way, and never "add 0 lb".
     P = await lifter([{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2, { inc: 0 }]] }], weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]));

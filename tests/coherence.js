@@ -22,22 +22,25 @@ const readAll = () => {
   out.ring = ring ? { label: ring.getAttribute('aria-label'), value: ring.querySelector('.rv').textContent } : null;
   out.weekSub = (document.querySelector('[data-mkey="week"] .sec-s') || {}).textContent || '';
   out.wkSets = (document.getElementById('wkSets') || {}).textContent || '';
-  const prTile = [...document.querySelectorAll('.tile')].find(t => /PRs/.test(t.textContent));
+  const prTile = [...document.querySelectorAll('.tile')].find(t => /PR/.test(t.textContent));
   out.todayPR = prTile ? { n: num(prTile.querySelector('.tv').textContent), label: prTile.querySelector('.tl').textContent } : null;
   const stTile = [...document.querySelectorAll('.tile')].find(t => /streak/i.test(t.textContent));
   out.todayStreak = stTile ? num(stTile.querySelector('.tv').textContent) : null;
   L.ui.tab = 'dash'; L.render();
   document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-  out.kpis = [...document.querySelectorAll('.kpi')].map(k => ({ v: k.querySelector('.v').textContent, l: k.querySelector('.l').textContent }));
+  // Stats' three tiles (2.90): this week's workouts, the streak, the lifts with a PR.
+  out.tiles = [...document.querySelectorAll('.stile')].map(k => ({ v: k.querySelector('.stv').textContent.replace(/\s+/g, ''), l: k.querySelector('.stl').textContent }));
+  out.statsHead = (document.querySelector('#view .ph .meta') || {}).textContent || '';
+  out.recHead = ([...document.querySelectorAll('#sec-records .sgrp')].map(e => e.textContent).find(t => /^Last 4 Weeks/i.test(t)) || '');
   out.volSub = (document.querySelector('[data-mkey="volume"] .sec-s') || {}).textContent || '';
-  out.consSub = (document.querySelector('[data-mkey="consistency"] .sec-s') || {}).textContent || '';
+  // Since 2.90 Consistency says the streak as its big number (its fold says adherence).
+  out.consStreak = (document.querySelector('[data-mkey="consistency"] .sstreak .skn') || {}).textContent || '';
   out.adhLine = (document.getElementById('adhLine') || {}).textContent || '';
-  out.adhTip = ((document.querySelector('#adhLine .tipi') || { getAttribute: () => '' }).getAttribute('data-tip')) || '';
   out.dashText = document.getElementById('view').textContent.replace(/\s+/g, ' ');
   out.w = (() => { const w = L.weekStats(); return { planDays: w.planDays, doneDays: w.doneDays, got: w.got, tgt: w.tgt, rest: !!w.rest }; })();
   out.r4 = (() => {
-    if (L.recent4w) { const r = L.recent4w(); return { sess: r.sess, prs: r.prs.length, back: r.back }; }
+    if (L.recent4w) { const r = L.recent4w(); return { sess: r.sess, prs: r.prs.length, lifts: new Set(r.prs.map(p => p.exId)).size, back: r.back }; }
     const d28 = L.addDays(L.today(), -27), d56 = L.addDays(L.today(), -55); const ss = L.sortedSessions();
     return { sess: ss.filter(x => x.date >= d28).length, prs: L.IDX().prs.filter(p => p.big && p.date >= d28).length, back: ss.length > 0 && ss[0].date <= d56 };
   })();
@@ -45,18 +48,23 @@ const readAll = () => {
   return out;
 };
 
-// Stats > Lifts as a lifter reads it: each lift under Stalls with the date of its last session there, and each PR under Recent PRs with its
-// date, the shown dates read back to days.
+// Stats as a lifter reads it: each lift Strength lists as Stuck, with the date of its last session, and each PR Records lists
+// (a lift's latest of the last 4 weeks, or the latest ever) with its date, the shown dates read back to days.
 const stallsAndPRs = () => {
   const L = window.__ironlog;
   L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   const iso = {}; for (let k = 0; k < 800; k++) { const d = L.addDays(L.today(), -k); if (!(L.fmtDate(d) in iso)) iso[L.fmtDate(d)] = d; }
-  const stalls = [...document.querySelectorAll('#sub-stalls .row.spread')].map(r => ({ name: r.children[0].textContent.trim(), last: iso[r.children[1].textContent.replace(/^last /, '').trim()] }));
-  const prs = [...document.querySelectorAll('#sub-prs .row.spread')].map(r => ({ name: r.children[0].childNodes[0].textContent.trim(), date: iso[r.querySelector('.num .muted').textContent.trim()] }));
+  // The rows after the Stuck label, up to the next group's.
+  const stalls = []; let inStuck = false;
+  for (const e of (document.querySelector('#sec-exercise .sec-b > .card') || document.createElement('div')).children) {
+    if (e.classList.contains('sgrp')) inStuck = /^Stuck$/i.test(e.textContent.trim());
+    else if (inStuck && e.classList.contains('lrow')) { const st = L.IDX().exStats[e.dataset.ex]; stalls.push({ name: e.querySelector('.lrn').textContent.trim(), last: st ? st.last.date : null }); }
+  }
+  const prs = [...document.querySelectorAll('#sec-records .prrow')].map(r => ({ name: r.querySelector('b').textContent.trim(), date: iso[r.querySelector('.prv small').textContent.trim()] }));
   return { stalls, prs };
 };
-// A lift under Stalls with a PR in Recent PRs dated after its last session there.
+// A lift listed as Stuck with a PR in Records dated after its last session.
 const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name && p.date > st.last));
 
 (async () => {
@@ -69,16 +77,15 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     const s = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow(); return true; });
     const r = await P.page.evaluate(readAll);
 
-    // 1. One quantity, one number: PRs in the last 4 weeks.
-    const prKpi = r.kpis.find(k => /^PRs, last 4 weeks/.test(k.l));
-    ok(r.todayPR && prKpi && r.todayPR.n === +prKpi.v && r.todayPR.n === r.r4.prs,
-      'the PR count on Today and on Stats is the same number over the same weeks', { today: r.todayPR, stats: prKpi, r4: r.r4.prs });
-    ok(r.todayPR && /4 weeks/.test(r.todayPR.label) && /4 weeks/.test(prKpi.l),
-      'and both say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l });
-    const recent = /Recent PRs[^0-9]{0,30}(\d+) in 4 weeks/.exec(r.dashText);
-    ok(!recent || +recent[1] === r.r4.prs, 'Recent PRs counts that same window too', { recent: recent && recent[0], r4: r.r4.prs });
+    // 1. One quantity, one number: the lifts with a PR in the last 4 weeks, a lift counted once however many it set (2.90, NEW-317).
+    const prKpi = r.tiles.find(k => /PR/.test(k.l));
+    const recN = /Last 4 Weeks, (\d+) Lifts?/i.exec(r.recHead);
+    ok(r.todayPR && prKpi && r.todayPR.n === +prKpi.v && r.todayPR.n === r.r4.lifts && recN && +recN[1] === r.r4.lifts && r.r4.lifts < r.r4.prs,
+      'the lifts with a PR on Today, in Stats\' tile and over Records\' list are one number over the same weeks, fewer than the PRs set', { today: r.todayPR, stats: prKpi, records: r.recHead, r4: r.r4 });
+    ok(r.todayPR && /4\s?wk/.test(r.todayPR.label) && /4\s?wk/.test(prKpi.l),
+      'and both tiles say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l });
 
-    // 1b. History's "N PRs smashed" on each session (2.33): over the same 4 weeks they add up to Today's and Stats' count.
+    // 1b. History's "N PRs smashed" on each session (2.33): over the same 4 weeks they add up to the PRs those weeks hold.
     const histPR = await P.page.evaluate(async () => {
       const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histLimit = 1000; L.render(); await new Promise(r => setTimeout(r, 200));
       const from = L.addDays(L.today(), -27);
@@ -91,11 +98,14 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       L.ui.tab = 'today'; L.render();
       return n;
     });
-    ok(histPR === r.r4.prs, 'the PRs History says on each session in the last 4 weeks add up to Today\'s and Stats\' count', { history: histPR, r4: r.r4.prs });
+    ok(histPR === r.r4.prs, 'the PRs History says on each session in the last 4 weeks add up to the PRs those weeks hold', { history: histPR, r4: r.r4.prs });
 
-    // 2. Sessions in the last 4 weeks, said once.
-    const seKpi = r.kpis.find(k => /^Sessions, last 4 weeks/.test(k.l));
-    ok(seKpi && +seKpi.v === r.r4.sess, 'the session count on Stats is the window it names', { kpi: seKpi, r4: r.r4.sess });
+    // 2. The workouts Stats' title counts are the sessions logged; this week's are the ring's two numbers.
+    ok(new RegExp('^' + (await P.page.evaluate(() => window.__ironlog.state.sessions.length)) + ' workouts since').test(r.statsHead), 'the workouts Stats\' title counts are the sessions logged', r.statsHead);
+    const wkKpi = r.tiles.find(k => /this week/.test(k.l));
+    ok(wkKpi && wkKpi.v === r.w.doneDays + '/' + r.w.planDays && (!r.ring || r.ring.value === wkKpi.v), 'Stats\' workouts this week are the ring\'s two numbers', { tile: wkKpi, ring: r.ring, w: r.w });
+    const skKpi = r.tiles.find(k => /streak/.test(k.l));
+    ok(skKpi && +skKpi.v === r.streak.weeks && (r.todayStreak == null || r.todayStreak === r.streak.weeks), 'Stats\' streak tile is the streak Today and Consistency show', { tile: skKpi, today: r.todayStreak, streak: r.streak });
 
     // 3. The ring and This week are the same two numbers.
     ok(r.ring && new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' sessions').test(r.ring.label)
@@ -103,30 +113,22 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       'the ring on Today counts what This week counts', { ring: r.ring, w: r.w });
     ok(r.weekSub.startsWith(r.w.doneDays + ' of'), 'and This week\'s own title agrees with it', { sub: r.weekSub, w: r.w });
 
-    // 4. Hard sets this week, wherever it appears.
-    const volN = /(\d+(?:\.\d+)?) hard sets this week/.exec(r.volSub);
-    const wkN = /(\d+(?:\.\d+)?) hard sets logged/.exec(r.wkSets);
-    ok(volN && wkN && +volN[1] === +wkN[1] && +volN[1] === Math.round(r.w.got * 10) / 10,
-      'hard sets this week read the same under Volume and under This week', { vol: r.volSub, wk: r.wkSets, got: r.w.got });
+    // 4. Muscles on target, said on the map and over Stats' Muscles: one count (display.ts onTarget).
+    const mapSub = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.render(); const t = (document.querySelector('[data-mkey="map"] .sec-s') || {}).textContent || ''; L.ui.tab = 'dash'; L.render(); return t; });
+    const volT = /(\d+) of (\d+) on target/.exec(r.volSub), mapT = /(\d+) of (\d+) on target/.exec(mapSub);
+    ok(volT && mapT && volT[0] === mapT[0], 'the muscles on target over Stats\' Muscles are the map\'s count', { stats: r.volSub, map: mapSub });
 
     // 5. The streak on Today is the streak Consistency reports.
-    ok(r.todayStreak != null && r.consSub.startsWith(r.todayStreak + '-week streak'),
-      'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consSub });
+    ok(r.todayStreak != null && r.consStreak === String(r.todayStreak),
+      'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consStreak });
 
-    // 5b. Adherence, said as sessions on its line and as a percentage in its i and on the fold (r69): one count.
-    {
-      const line = /Adherence, (\d+) weeks?: (\d+) of (\d+)/.exec(r.adhLine), tip = /previous (\d+) full weeks?: (\d+)% of planned sessions \((\d+)\/(\d+)\)/.exec(r.adhTip), fold = /(\d+)% adherence/.exec(r.consSub);
-      if (line || tip || fold)
-        ok(line && tip && fold && line[1] === tip[1] && line[2] === tip[3] && line[3] === tip[4] && tip[2] === fold[1] && +tip[2] === Math.round(+tip[3] / +tip[4] * 100),
-          'adherence: the line\'s sessions, its i\'s percentage and the fold\'s are one count', { line: r.adhLine, tip: r.adhTip, fold: r.consSub });
-    }
 
     // 6. Nothing claims a number the log cannot support.
     ok(!/in the 4 weeks before/.test(r.dashText) || r.r4.back,
       'a comparison with the 4 weeks before appears only when the log covers them', { back: r.r4.back });
     // 7. A lift is not stalled beside a newer PR of its own (r53, the fifth review).
     const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.prs.length > 0 && sp.stalls.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift listed under Stalls has a PR in Recent PRs after its last session there', sp);
+    ok(sp.prs.length > 0 && sp.stalls.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift listed as Stuck has a PR in Records after its last session', sp);
     ok(!P.errors.length, 'no page errors (ordinary log)', P.errors);
     await P.ctx.close();
   }
@@ -180,11 +182,10 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     ok(!r.ring || (new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' sessions').test(r.ring.label) && r.ring.value === r.w.doneDays + '/' + r.w.planDays),
       'the ring on Today counts what This week counts, with the breaks taken off', { ring: r.ring, w: r.w });
     ok(r.weekSub.startsWith(r.w.doneDays + ' of') || /^Rest week/.test(r.weekSub), 'and This week\'s own title agrees with it', { sub: r.weekSub, w: r.w });
-    ok(r.todayStreak == null || r.consSub.startsWith(r.todayStreak + '-week streak'), 'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consSub });
-    ok(r.consSub.startsWith(r.streak.weeks + '-week streak'), 'and both are the streak the week rule counts', { streak: r.streak, cons: r.consSub });
-    const line = /Adherence, (\d+) weeks?: (\d+) of (\d+)/.exec(r.adhLine), tip = /previous (\d+) full weeks?: (\d+)% of planned sessions \((\d+)\/(\d+)\)/.exec(r.adhTip), fold = /(\d+)% adherence/.exec(r.consSub);
-    ok(line && tip && fold && line[1] === tip[1] && +line[1] === 3 && line[2] === tip[3] && line[3] === tip[4] && tip[2] === fold[1],
-      'adherence over the 3 full weeks of the last 4 that asked anything, one count on its line, its i and the fold', { line: r.adhLine, tip: r.adhTip, fold: r.consSub });
+    ok(r.todayStreak == null || r.consStreak === String(r.todayStreak), 'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consStreak });
+    ok(r.consStreak === String(r.streak.weeks), 'and both are the streak the week rule counts', { streak: r.streak, cons: r.consStreak });
+    const line = /Adherence, (\d+) weeks?: (\d+) of (\d+)/.exec(r.adhLine);
+    ok(line && +line[1] === 3, 'adherence reads the 3 full weeks of the last 4 that asked anything', { line: r.adhLine });
     ok(!P.errors.length, 'no page errors (breaks)', P.errors);
     await P.ctx.close();
   }
@@ -202,7 +203,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       s.sessions.push(ses('t', '2026-10-11', [{ exId: 'backSquat', rr: [6, 10], cut: true, sets: [set(105)] }]));
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); });
     const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Recent PRs, and neither lift is listed under Stalls beside it (the deadlift, flat, still is)', sp);
+    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Records, and neither lift is listed as Stuck beside it (the deadlift, flat, still is)', sp);
     ok(!P.errors.length, 'no page errors (a PR on a day left out of a stall)', P.errors);
     await P.ctx.close();
   }
@@ -213,16 +214,16 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
   // ago, and four days a week with Deload week tapped on a Wednesday, its Thursday and Friday done at 90 for one set.
   {
     const lighterScreens = () => { const L = window.__ironlog;
-      L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      // Each line of Stalls on its own, as it is shown: the lift rows end in dates, which run into the next line's number in the section's text.
-      const lines = [...document.querySelectorAll('#sub-stalls p')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
+      // Each line of Strength on its own, as it is shown.
+      const lines = [...document.querySelectorAll('#sec-exercise .sec-b > .card p')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
       const stalls = lines.join(' | ');
       const lw = lines.map(t => /^Last lighter week: (\d+) weeks? ago( \(a (?:rest week|week off)\))?\./.exec(t)).find(Boolean);
-      const big = lines.map(t => /^(\d+) main lifts stalled at once/.exec(t)).find(Boolean);
-      const change = [...document.querySelectorAll('#dashSummary .srow')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).find(t => /^Change/.test(t)) || '';
-      // The weeks the radar reads, in full: the i of its short line since r69.
-      const radar = ([...document.querySelectorAll('#view p .tipi')].map(e => e.getAttribute('data-tip') || '').find(t => /^Using /.test(t)) || '').replace(/\s+/g, ' ');
+      const big = lines.map(t => /^(\d+) main lifts stuck at once/.exec(t)).find(Boolean);
+      const change = (document.getElementById('dashSummary') || {}).textContent || '';
+      // The weeks the muscles' averages read, as the line over their bars says them.
+      const radar = ([...document.querySelectorAll('#sec-volume p')].map(e => e.textContent).find(t => /^Hard sets a week over /.test(t)) || '').replace(/\s+/g, ' ');
       return { lw: lw ? { weeks: +lw[1], kind: lw[2] || '' } : null, big: big ? +big[1] : 0, change, radar, none: /No lighter week in the last 12/.test(stalls) };
     };
     const logs = {
@@ -238,10 +239,10 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         L.state = L.normalize(s); L.invalidate(); L.saveNow(); }, rows);
       const r = await P.page.evaluate(lighterScreens);
       const asks = /A deload week may help/.test(r.change);
-      ok(r.big >= 3 && (r.lw || r.none), `${name}: the log has three main lifts stalled at once and Stats says when the last lighter week was`, r);
+      ok(r.big >= 3 && (r.lw || r.none), `${name}: the log has three main lifts stuck at once and Stats says when the last lighter week was`, r);
       ok(!(r.lw && r.lw.weeks <= 3 && asks), `${name}: no deload is suggested beside a lighter week Stats names in the last 3 weeks`, r);
       ok(!(r.big >= 3 && !asks) || (r.lw && r.lw.weeks <= 4), `${name}: when three main lifts are stalled and no deload is suggested, Stats names the lighter week that holds it back`, r);
-      ok(!(r.lw && !r.lw.kind && r.lw.weeks <= 4) || /a lighter week left out/.test(r.radar), `${name}: a lighter week Stats names inside the radar's 4 weeks is one the radar says it left out`, r);
+      ok(!(r.lw && !r.lw.kind && r.lw.weeks <= 4) || /a lighter week left out/.test(r.radar), `${name}: a lighter week Stats names inside the muscles' 4 weeks is one their average says it left out`, r);
       ok(!P.errors.length, `no page errors (lighter week, ${name})`, P.errors);
       await P.ctx.close();
     }
@@ -262,7 +263,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     }, shift);
     const sp = await P.page.evaluate(stallsAndPRs);
     const shown = sp.stalls.map(x => x.name);
-    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}under Stalls, as the stalled lifts the coach reads say`, { shown, ids: r.ids });
+    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}listed as Stuck, as the stalled lifts the coach reads say`, { shown, ids: r.ids });
     ok(!/has stalled/.test(r.coach) || r.ids.some(n => r.coach.includes(n + ' has stalled') || r.coach.includes(n + ' is at the top')), `${name}: the coach names as stalled only a lift Stats lists`, r);
     ok(!P.errors.length, `no page errors (a lift ${name})`, P.errors);
     await P.ctx.close();
@@ -281,11 +282,11 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         s.sessions.push(mk('a' + n++, L.addDays(ws, 0), '18:00')); }
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
       const out = {}; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      out.adh = ((document.querySelector('#adhLine .tipi') || { getAttribute: () => '' }).getAttribute('data-tip') || '') + ' ' + ((document.getElementById('adhLine') || {}).textContent || ''); // the sentence in full is the line's i since r69
+      out.adh = (document.getElementById('adhLine') || {}).textContent || '';
       out.streak = L.weekStreak().weeks; out.per = per;
       return out; });
-    const pct = /: (\d+)% of planned sessions \((\d+)\/(\d+)\)/.exec(r.adh), seen = /: (\d+) of (\d+)/.exec(r.adh);
-    ok(pct && +pct[1] === 100 && pct[2] === pct[3] && seen && seen[1] === pct[2] && seen[2] === pct[3],
+    const seen = /: (\d+) of (\d+)/.exec(r.adh);
+    ok(seen && seen[1] === seen[2] && +seen[1] > 0,
       'a week that counts for the streak counts in full for adherence, a two-a-day included', { adh: r.adh, streak: r.streak });
     ok(!P.errors.length, 'no page errors (two-a-day)', P.errors);
     await P.ctx.close();
@@ -359,14 +360,15 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const under = Object.keys(st).filter(m => st[m].st === 'under').map(m => ML[m]).sort();
         const plan = Object.keys(st).filter(m => st[m].st === 'plan').map(m => ML[m]).sort();
         const c = L.coach();
-        L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:weak'] = true; L.ui.volMode = 'avg'; L.render();
-        const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below Target').map(e => txt(e.closest('.row').querySelector('b'))).sort();
-        const rows = [...document.querySelectorAll('#view .mrow')];
+        L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render();
+        // The one thing Muscles says to do: the muscle furthest under its target.
+        const act = txt(document.querySelector('#sec-volume .sactp b'));
+        const rows = [...document.querySelectorAll('#sec-volume .mrow')];
         const rowsUnder = rows.filter(e => e.querySelector('.fill.under')).map(e => txt(e.children[1])).sort();
         const rowsPlan = rows.filter(e => e.querySelector('.fill.plan')).map(e => txt(e.children[1])).sort();
-        const vol = txt([...document.querySelectorAll('#dashSummary .srow')].find(e => /^Volume/.test(txt(e))));
-        const heads = {}; L.ui.volMode = 'trend';
-        for (const m of Object.keys(st)) { L.ui.dashMuscle = m; L.render(); heads[ML[m]] = txt([...document.querySelectorAll('#view p.headline')].find(e => /hard sets a week over/.test(e.textContent))); }
+        const volSub = txt(document.querySelector('[data-mkey="volume"] .sec-s'));
+        const heads = {}; L.ui.folds['dash:sub:trend'] = true;
+        for (const m of Object.keys(st)) { L.ui.dashMuscle = m; L.render(); heads[ML[m]] = txt([...document.querySelectorAll('#view p.headline')].find(e => /hard sets a week/.test(e.textContent))); }
         L.ui.tab = 'today'; L.ui.folds['today:map'] = true; L.ui.mapSrc = 'avg'; L.render();
         const legend = txt(document.querySelector('.bm-legend'));
         const chips = [...document.querySelectorAll('#view .row')].filter(e => /^Below Target:/.test(txt(e))).flatMap(e => [...e.querySelectorAll('.chip')].map(x => txt(x))).sort();
@@ -374,21 +376,23 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const mapSub = txt(document.querySelector('[data-mkey="map"] .sec-s')); const wk = txt(document.getElementById('wkSets'));
         const allHard = R.days.every(d => d.items.every(it => +it.rir <= 3));
         L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.render(); const head = txt(document.querySelector('#view .ph .meta'));
-        return { under, plan, coach: c.text, why: c.why || '', flagged, rowsUnder, rowsPlan, vol, heads, legend, chips, mapSub, wk, head, allHard };
+        const gap = m => L.bandOf(m)[0] - (a[m] || 0);
+        const furthest = Object.keys(st).filter(m => st[m].st === 'under' && !L.injuredSet().has(m)).sort((x, y) => gap(y) - gap(x)).map(m => ML[m])[0] || '';
+        return { under, plan, coach: c.text, why: c.why || '', act, furthest, rowsUnder, rowsPlan, volSub, heads, legend, chips, mapSub, wk, head, allHard };
       }, kind);
       const n = (re, s) => { const m = re.exec(s); return m ? +m[1] : 0; };
       const more = n(/(\d+) more below target/, r.coach);
       const coachN = /^\S[^:]*: [\d.]+ hard sets? a week, target/.test(r.coach) ? 1 + more : 0;
       ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5' ? r.under.length === 0 && r.plan.length > 0 : r.under.length === 1 && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
-      ok(JSON.stringify(r.flagged) === JSON.stringify(r.under) && JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachN === r.under.length,
-        `${name}: Muscles' flags, Volume's rows, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, flagged: r.flagged, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: coachN });
-      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle on plan, nothing stalled.' && r.plan.every(m => r.why.includes(m)) && /Every muscle on plan\./.test(r.vol))),
-        `${name}: Volume's rows, the map's legend, the coach and Stats' summary name the same muscles on plan`, { plan: r.plan, rows: r.rowsPlan, legend: r.legend, coach: r.coach, why: r.why, vol: r.vol });
+      ok(JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.act === r.furthest && (!r.act || r.under.includes(r.act)) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachN === r.under.length,
+        `${name}: Muscles' rows and its one action, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, act: r.act, furthest: r.furthest, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: coachN });
+      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle on plan, nothing stalled.' && r.plan.every(m => r.why.includes(m)))),
+        `${name}: Muscles' rows, the map's legend and the coach name the same muscles on plan`, { plan: r.plan, rows: r.rowsPlan, legend: r.legend, coach: r.coach, why: r.why });
       ok(Object.entries(r.heads).every(([m, h]) => r.under.includes(m) ? / below your .* target\./.test(h) && !/on plan/.test(h) : r.plan.includes(m) ? / below your .* target, on plan\./.test(h) : !/ below your /.test(h)),
         `${name}: each muscle's own headline says below, on plan or neither, as the rest do`, r.heads);
       const onT = /(\d+) of (\d+) on target/.exec(r.mapSub);
-      ok(onT && +onT[1] === +onT[2] - r.under.length - r.plan.length && (!/^Every muscle at target/.test(r.coach) || onT[1] === onT[2]),
-        `${name}: the map counts on target every muscle the others do not name below target or on plan, a minimum of 0 met by nothing included`, { map: r.mapSub, under: r.under.length, plan: r.plan.length, coach: r.coach });
+      ok(onT && +onT[1] === +onT[2] - r.under.length - r.plan.length && (!/^Every muscle at target/.test(r.coach) || onT[1] === onT[2]) && r.volSub === onT[0],
+        `${name}: the map and Muscles count on target every muscle the others do not name below target or on plan, a minimum of 0 met by nothing included`, { map: r.mapSub, muscles: r.volSub, under: r.under.length, plan: r.plan.length, coach: r.coach });
       const planHead = (/(\d+) planned sets a week/.exec(r.head) || [])[1], planWk = (/(\d+) hard sets planned|of (\d+) planned/.exec(r.wk) || []).slice(1).find(Boolean);
       ok(!r.allHard || (planHead && planHead === planWk), `${name}: Plan's header plans the sets a week This week does, every planned set being hard`, { head: r.head, wk: r.wk });
     }
@@ -666,8 +670,8 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     await P.ctx.close();
   }
 
-  // ---- The week's word (2.70, NEW-156): Stats' opening line and Today's Coach say one word and one change, and the
-  // lines under Why name the lifts each group holds, the rising ones as many as Today's Lifts moving counts. On the demo,
+  // ---- The week's word (2.70, NEW-156): Stats' opening line and Today's Coach say one word and one change, and
+  // Strength lists the lifts each group holds, the rising ones as many as Today's Lifts moving counts (2.90). On the demo,
   // on four main lifts rising beside three flat (NEW-167: no deload beside Progressing), and on a lift falling alone.
   {
     const logs = {
@@ -689,32 +693,35 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         L.ui.tab = 'today'; L.ui.folds['today:coach'] = true; L.ui.folds['today:moving'] = true; L.render();
         const pill = t(document.querySelector('[data-mkey="coach"] .sec-s .pill')), body = t(document.querySelector('[data-mkey="coach"] .sec-b p'));
         const rising = /(\d+) rising/.exec(t(document.querySelector('[data-mkey="moving"] .sec-s')));
-        L.ui.tab = 'dash'; L.ui.folds['dash:why'] = true; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:stalls'] = true; L.render();
-        const line = t(document.querySelector('#dashSummary .vline'));
-        // Where Stats says main lifts flat together point to fatigue: the Stuck line's red, the Stalls pill's, and Stalls' own line.
-        const stuckRow = [...document.querySelectorAll('#dashSummary .srow')].find(e => /stuck/i.test(t(e.querySelector('.sl'))));
-        const fatigue = { stuckRed: !!(stuckRow && stuckRow.querySelector('.dot.red')), pillRed: !!document.querySelector('#sub-stalls > summary .pill.red'), said: /stalled at once: likely fatigue/.test(t(document.getElementById('sub-stalls'))) };
-        const rows = Object.fromEntries([...document.querySelectorAll('#dashSummary .srow')].map(e => [t(e.querySelector('.sl')).toLowerCase(), t(e.querySelector('.st'))]));
+        L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.dashMore = { up: true }; L.render();
+        const line = t(document.querySelector('#dashSummary .vline')), act = t(document.querySelector('#dashSummary .sact .st'));
+        // Strength's groups as shown: each label and the lifts under it, then its lines.
+        const groups = {}; let g = null; const lines = [];
+        for (const e of document.querySelector('#sec-exercise .sec-b > .card').children) {
+          if (e.classList.contains('sgrp')) { g = t(e).toLowerCase(); groups[g] = []; }
+          else if (e.classList.contains('lrow') && g) groups[g].push(t(e.querySelector('.lrn')));
+          else if (e.tagName === 'P') lines.push(t(e));
+        }
         const v = L.verdict ? L.verdict() : { word: null, rising: [], stalled: [], falling: [] };
-        const names = ids => ids.map(id => L.EX(id).name);
-        // The lifts being trained with a trend that are in none of the word's groups: within the noise.
+        const names = ids => ids.map(id => L.EX(id).name).sort();
+        // The lifts being trained with a trend that are in none of the word's groups: holding steady.
         const ex = L.IDX().exStats; const grouped = new Set([...v.rising, ...v.stalled, ...v.falling, ...L.stalledIds()]);
         const noise = Object.keys(ex).filter(id => ex[id] && ex[id].current && ex[id].pct != null && !grouped.has(id)).length;
-        return { pill, body, line, rows, fatigue, risingToday: rising ? +rising[1] : 0, v: { word: v.word, rising: v.rising.length, stalled: names(L.stalledIds()), falling: names(v.falling), noise }, coach: L.coach().text };
+        return { pill, body, line, act, groups, lines, risingToday: rising ? +rising[1] : 0, v: { word: v.word, rising: v.rising.length, stalled: names(v.stalled), falling: names(v.falling), noise }, coach: L.coach().text };
       }, lifts);
-      const named = (row, list) => list.every(n => (r.rows[row] || '').includes(n)) || (list.length > 2 && /more/.test(r.rows[row] || ''));
-      ok(r.v.word && r.line === `${r.v.word}. ${r.body}` && r.pill === r.v.word && r.body === r.coach,
-        `${name}: Stats' opening line is the week's word and the coach's change, as Today's Coach says them`, r);
-      ok(r.v.rising === r.risingToday && named('stuck', r.v.stalled) && (r.v.falling.length ? named('falling', r.v.falling) : !('falling' in r.rows)),
-        `${name}: Why names the lifts the word is read from: as many rising as Today's Lifts Moving, the stalled under Stuck, the falling under Falling`, r);
-      const deload = /A deload week may help/.test(r.line), f = r.fatigue;
-      // REV20-4 and REV20-5: the line never says nothing is stalled beside a lift stalled or falling, and Moving counts
-      // as within the noise only the lifts in no group.
-      const noise = /(\d+) with a trends?, each within day-to-day noise|(\d+) with a trend, each within day-to-day noise/.exec(r.rows.moving || '');
-      ok(!((r.v.stalled.length || r.v.falling.length) && /nothing stalled/.test(r.line)) && (!noise || +(noise[1] || noise[2]) === r.v.noise),
-        `${name}: the line never says nothing is stalled beside a lift stalled or falling, and Moving counts within the noise only lifts in no group`, { line: r.line, moving: r.rows.moving, v: r.v });
-      ok(!(r.v.word === 'Progressing' && deload) && f.stuckRed === f.pillRed && f.pillRed === f.said && (!f.said || r.v.word !== 'Progressing'),
-        `${name}: no deload beside a week that is Progressing, and Stats calls lifts flat together likely fatigue in red only where the coach could ask for one`, { word: r.v.word, line: r.line, fatigue: f });
+      const counts = [r.v.rising ? `${r.v.rising} lift${r.v.rising === 1 ? '' : 's'} up` : '', r.v.stalled.length ? `${r.v.stalled.length} stuck` : '', r.v.falling.length ? `${r.v.falling.length} down` : ''].filter(Boolean);
+      const said = counts.length > 2 ? counts.slice(0, -1).join(', ') + ', and ' + counts[counts.length - 1] : counts.join(' and ');
+      ok(r.v.word && r.line === `${r.v.word}. ${said}.` && r.act === r.coach && r.pill === r.v.word && r.body === r.coach,
+        `${name}: Stats' opening line is the week's word with its counts, then the coach's change, as Today's Coach says them`, r);
+      const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify(b);
+      ok(r.v.rising === r.risingToday && (r.groups.up || []).length === r.v.rising && same(r.groups.stuck, r.v.stalled) && same(r.groups.down, r.v.falling),
+        `${name}: Strength lists the lifts the word is read from: as many up as Today's Lifts Moving, the stalled as Stuck, the falling as Down`, r);
+      const steady = r.lines.map(x => /^(\d+) lifts? holding steady/.exec(x)).find(Boolean);
+      ok(!((r.v.stalled.length || r.v.falling.length) && /nothing stalled/.test(r.coach)) && (steady ? +steady[1] === r.v.noise : r.v.noise === 0 || !r.lines.length),
+        `${name}: the coach never says nothing is stalled beside a lift stalled or falling, and Strength counts as holding steady only lifts in no group`, { coach: r.coach, lines: r.lines, v: r.v });
+      const deload = /A deload week may help/.test(r.act), fatigue = r.lines.some(x => /stuck at once: likely fatigue/.test(x));
+      ok(!(r.v.word === 'Progressing' && deload) && (!fatigue || r.v.word !== 'Progressing'),
+        `${name}: no deload beside a week that is Progressing, and Stats calls lifts flat together likely fatigue only where the week is not`, { word: r.v.word, act: r.act, fatigue });
       ok(!P.errors.length, `no page errors (the week's word, ${name})`, P.errors);
       await P.ctx.close();
     }
