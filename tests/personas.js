@@ -1328,7 +1328,8 @@ async function finish() {
     ok(s.open && JSON.stringify((s.groups['moving up'] || []).slice().sort()) === JSON.stringify(['Barbell Bench Press', 'Standing Overhead Press']) && !counted.test(s.strength) && JSON.stringify((s.groups['by muscle'] || []).slice().sort()) === JSON.stringify(weak1),
       '20. Strength: the bench and the press Moving Up, the weak spots the muscles the rule names, and no lift listed as stuck', { groups: s.groups, weak1 });
     // The row picked in Any Lift: its own card says it is stalled.
-    if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) await H.page.click('#sub-lift > summary');
+    // The fold's own toggle is heard before the pick redraws the screen, as a finger's next tap comes after it.
+    if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) { await H.page.click('#sub-lift > summary'); await wait(250); }
     await H.page.selectOption('#sub-lift select[data-bind="dashEx"]', 'bbRow'); await wait(250);
     s = await stats();
     ok(s.lift === 'Barbell Row' && /stalled/i.test(s.head), '20. the row picked in Any Lift: its card says it is stalled', { lift: s.lift, head: s.head });
