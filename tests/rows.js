@@ -2254,8 +2254,8 @@ function whereIn(St, id) {
          it stays (NEW-309).
        - A tab signed in while the other, shown, signed in, crossed and made a change: its own crossing, read before that
          change, stops once it finds that tab crossed (sign walk 38; NEW-313).
-       - The rows' notes of a later log are never written over by a pass answered after the other tab signed out and in
-         (rows_digest; RC60-2).
+       - The rows' notes and small key of a later log are never written over by a pass or a refused push answered after
+         the other tab signed out and in (rows_digest, rows_draft_stale and rows_switch_moved; RC60-2, RC62-1).
        - A pass decides the rows it reads with the notes the other tab's pass wrote meanwhile joined in (frozen_pass,
          sign walks 9290 and 10039; RC60-5), and leaves a row read before the copy its note holds to a later read: decided,
          paced walk 40 took an older copy over a deletion and a setting made since.
@@ -2276,7 +2276,12 @@ function whereIn(St, id) {
         asRead: brokenCopy('rows decided on the notes as the pass read them', `  notesJoined(N);\n`, ``),
         stale: brokenCopy('a row read before its note decided', `    if (h && heldLater(h, X)) continue;\n`, ``),
         goingOn: brokenCopy('a pass going on with the notes of the log before', `  return ep === undefined || (notesEpNow() === ep && storedEp() <= ep);\n`, `  return true;\n`),
+        laterNow: brokenCopy('a small key written over a later log\'s', `  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``),
         answerTaken: brokenCopy('a push\'s answer taken in on notes that moved', `    if (!otherTab(N.ep)) return false;\n`, ``),
+        answerAndNow: brokenCopy('a push\'s answer taken in on notes that moved, and a small key written over a later log\'s', [
+          [`    if (!otherTab(N.ep)) return false;\n`, ``],
+          [`  if (ofLaterLog(nowStored(), W.ep)) return;\n`, ``]
+        ]),
         passOn: brokenCopy('a pass going on after a send whose notes moved', `    // The notes moved while it was on its way (above sendOut): the pass stops, and says nothing of the account.\n    if (!otherTab(ep)) return;\n`, ``)
       };
       const paced = seed => ['paced_walk.js', ['rows', String(seed), '1', 'lat=60']];
@@ -2312,8 +2317,12 @@ function whereIn(St, id) {
         [ROOT, script('rows_push_kept.js', 'inagain', 'what=del'), true, 'a push answered after the other tab signed out and in undoes no deletion made there'],
         [broken.answerTaken, script('rows_push_kept.js'), false, "rows_push_kept.js fails with a push's answer taken in on notes that moved"],
         [broken.answerTaken, script('rows_push_kept.js', 'inagain', 'what=del'), false, "rows_push_kept.js inagain what=del fails with a push's answer taken in on notes that moved"],
-        [broken.answerTaken, script('rows_parts.js', 'what=note'), false, "rows_parts.js what=note fails with a push's answer taken in on notes that moved"],
+        [broken.answerAndNow, script('rows_parts.js', 'what=note'), false, "rows_parts.js what=note fails with a push's answer taken in on notes that moved and the small key written over a later log's (either alone holds it)"],
         [broken.passOn, script('rows_push_kept.js'), false, 'rows_push_kept.js fails with the pass going on after its send: signed out, it reads as saved'],
+        [ROOT, script('rows_draft_stale.js', 'what=note'), true, 'a refused push answered after the other tab signed out and in keeps the note typed in the later log'],
+        [ROOT, script('rows_switch_moved.js', 'order=answer'), true, 'the switch answered after the other tab signed out and in writes no small key over the later log\'s'],
+        [broken.laterNow, script('rows_draft_stale.js', 'what=note'), false, "rows_draft_stale.js what=note fails with the small key written over a later log's"],
+        [broken.laterNow, script('rows_switch_moved.js', 'order=answer'), false, "rows_switch_moved.js order=answer fails with the small key written over a later log's"],
         [ROOT, script('rows_skip.js'), true, 'a row read before the copy its note holds is read again, and a deletion made since stands'],
         [ROOT, script('rows_skip.js', 'what=note'), true, 'the same with a note typed since: it stands, and nothing is said of two devices'],
         [broken.stale, script('rows_skip.js'), false, 'rows_skip.js fails with a row read before its note decided'],
