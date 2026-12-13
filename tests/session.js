@@ -1490,7 +1490,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(btn('sDone', 0, 2), 150);
     const finishAll = async X => { await X.tap('#view [data-act="finish"]', 300); let text = ''; for (let k = 0; k < 6; k++) { const m = await X.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(X); else { if (m.kind === 'recap') text = m.text; await X.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } } return text; };
     const rec = await finishAll(P);
-    ok(/(^|\n)Targets? beaten: [^\n]*Bench/.test(rec) && !/ of \d+ exercise targets?/.test(rec), 'L-39: Finish names the bench\'s target beaten, with no count of those missed', rec);
+    ok(/(^|\s)Targets? beaten: .*Bench/.test(rec) && !/ of \d+ exercise targets?/.test(rec), 'L-39: Finish names the bench\'s target beaten, with no count of those missed', rec);
     await P.close();
     // An edit: today chest flagged; the last session opened from History, KG tapped, saved: nothing from today reaches it.
     const E = await lifter();

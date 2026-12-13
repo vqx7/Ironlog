@@ -485,6 +485,8 @@ const SCREENS = [
     const look = m => q(async m => {
       const L = window.__ironlog; const row = sel => { const r = [...document.querySelectorAll(sel + ' .mrow')].find(e => e.children[1] && e.children[1].textContent === L.ML[m]); return r ? r.querySelector('.r').textContent : null; };
       L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      // Since 2.90 a muscle with no target is under Show N More on Stats: it is opened as a lifter taps it.
+      const more = document.querySelector('#view [data-mkey="volume"] [data-act="dashMore"][data-k="tracked"]'); if (more) { more.click(); await new Promise(r => setTimeout(r, 100)); }
       const stats = row('#view [data-mkey="volume"]');
       L.ui.tab = 'program'; L.ui.planView = 'routine'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const plan = row('#view [data-mkey="pvol"]');
