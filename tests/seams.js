@@ -9,10 +9,10 @@
 //   3. survive the previous build reading those documents and writing them
 //      back: this build reads them to the very same documents, so two phones
 //      on two builds never rewrite each other. Where they hold records the
-//      previous build does not know (2.83: breaks, eased areas, week plans),
-//      it writes back exactly those dropped and nothing else changed, which is
-//      why an account a phone on this build syncs stops it before it writes
-//      (tests/breaks.js 14).
+//      previous build does not keep (2.84: a week's plan kept on a day other than
+//      a Monday, as the week started then), it writes back exactly those dropped
+//      and nothing else changed, which is why an account a phone on this build
+//      syncs stops it before it writes (tests/week.js 11).
 const { open } = require('./h');
 const fs = require('fs'); const path = require('path');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('ok  ', m); };
@@ -44,6 +44,8 @@ const make = (seed) => {
   // The newest fields, where a round trip through the previous build is most likely to slip (r45 review).
   if (r() < 0.4) S.bandsFit = { chest: 8, quads: 9 };
   if (r() < 0.4) S.restWeeks = [day(70), day(140)];
+  // The day the week starts and a plan kept with a week starting on it (2.84), and one kept on a Monday.
+  if (r() < 0.4) { S.weekFrom = 6; st.weekPlans = [{ id: '2026-09-28', r: '', n: 1 }, { id: '2026-10-04', r: '', n: 1 }]; }
   if (r() < 0.4) { const e = st.exercises.find(x => x.id === 'bench'); if (e) e.goal = { w: 100, r: 5 }; }
   if (r() < 0.3) { const b = blk(); if (r() < 0.6) { b.prev = ['60 x 8', '60 x 7']; b.prevOff = r() < 0.5 || undefined; b.light = r() < 0.3 || undefined; b.adj = { at: 0, w: 62.5, from: 60, r: 8, up: true, why: 'set 1 went 12 reps, past your 10' }; if (r() < 0.5) b.full = r() < 0.7 ? 1 + Math.floor(r() * 5) : odd(); } st.draft = { id: 'd' + seed, date: day(0), startedAt: Date.now() - 3600e3, dayIdx: 0, dayName: 'A', routineId: st.activeRoutineId, notes: '', ex: [b] }; } else st.draft = null;
   return st;
@@ -67,8 +69,9 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
   const P = await open('baselines/' + prev, { browser, clock: '2026-10-13T10:00:00' });
   const fn = `const make=${make};const reassemble=${reassemble};const docsOf=${docsOf};return {make,reassemble,docsOf};`;
   let idem = 0, round = 0, cross = 0, newer = 0, recs = 0; const bad = [];
-  // The lists of core the previous build does not know (chunks.ts CORE_LATER as 2.83 added them).
-  const LATER = ['breaks', 'ease', 'weekPlans'];
+  // What the previous build (2.83) does not keep of this build's core: a week's plan kept on a day other than a Monday.
+  const monday = d => new Date(d + 'T12:00:00Z').getUTCDay() === 1;
+  const prevKeeps = core => { const plans = (core.weekPlans || []).filter(x => monday(x.id)); const out = { ...core }; if (plans.length) out.weekPlans = plans; else delete out.weekPlans; return out; };
   for (let i = 0; i < N; i++) {
     const seed = 1000 + i * 7;
     const cur = await C.page.evaluate(([fn, seed]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; const raw = make(seed);
@@ -81,9 +84,10 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
     // The previous build reads this build's documents and writes them back.
     const viaPrev = await P.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, cur.docs]);
     const again = await C.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, viaPrev]);
-    const held = LATER.filter(k => cur.docs.core && cur.docs.core[k]);
-    const want = held.length ? { ...cur.docs, core: Object.fromEntries(Object.entries(cur.docs.core).filter(([k]) => !held.includes(k))) } : cur.docs;
-    if (held.length) newer++;
+    const kept = cur.docs.core ? prevKeeps(cur.docs.core) : null;
+    const dropped = !!kept && JSON.stringify(kept) !== JSON.stringify(cur.docs.core);
+    const want = dropped ? { ...cur.docs, core: kept } : cur.docs;
+    if (dropped) newer++;
     if (JSON.stringify(again) === JSON.stringify(want)) cross++; else { const d = Object.keys(want).find(k => JSON.stringify(want[k]) !== JSON.stringify(again[k])); bad.push(['cross', seed, d, JSON.stringify(want[d]).slice(0, 300), JSON.stringify(again[d]).slice(0, 300)]); }
   }
   console.log(`${N} random saves, ${recs} records; previous build: ${prev}`);

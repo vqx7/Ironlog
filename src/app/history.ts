@@ -16,8 +16,8 @@ import { fmtDate, fmtDateRow, sessTm } from './format';
 
 import { TRASH_DAYS, TRASH_MAX, sessCmp, isWork } from './records';
 import { CHK_Q, chkWord } from './coach';
-import { addDays, today, weekStart, WEEK_DAYS } from './util';
-import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp } from './live';
+import { addDays, today, WEEK_DAYS } from './util';
+import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart } from './live';
 import { loadNote } from './loads';
 import { normalize } from './normalize';
 import { HIST_PAGE, setState, state, ui } from './store';

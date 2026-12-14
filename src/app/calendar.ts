@@ -11,9 +11,9 @@
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { DAYS } from './routines';
-import { MONTHS } from './format';
-import { today, monthOf, dayOfWeek } from './util';
+import { MONTHS, WD2 } from './format';
+import { today, monthOf, dayOfWeek, WEEK_DAYS } from './util';
+import { weekFrom } from './live';
 import { firstDate } from './charts';
 import { state, ui } from './store';
 import { doneElsewhere, fmtDateLong, planAhead, sessionsOn } from './display';
@@ -65,7 +65,9 @@ export function monthPlanned(ym: string): number {
 export function calBody(ym: string, inline: boolean): TemplateResult {
   const [y = 0, mo = 1] = ym.split('-').map(Number);
   const dim = new Date(y, mo, 0).getDate();
-  const lead = dayOfWeek(`${ym}-01`);
+  // The columns start on the day the lifter's week starts.
+  const from = weekFrom(),
+    lead = (dayOfWeek(`${ym}-01`) - from + WEEK_DAYS) % WEEK_DAYS;
   const t = today();
   const cd: Record<string, number> = {};
   for (const c of state.cardio) cd[c.date] = (cd[c.date] || 0) + c.min;
@@ -113,7 +115,7 @@ export function calBody(ym: string, inline: boolean): TemplateResult {
   }<button class="ib" data-act="calMonth" data-v="1" data-inline=${inl} aria-label="Next month" ?disabled=${ym >= max}>›</button>${
     inline ? '' : html`<button class="ib" aria-label="Close" data-act="mClose">✕</button>`
   }</div>
-<div class="cal-g">${DAYS.map(d => html`<span class="wd">${d.slice(0, 2)}</span>`)}${Array.from({ length: lead }, () => html`<span></span>`)}${cells}</div>
+<div class="cal-g">${Array.from({ length: WEEK_DAYS }, (_, i) => html`<span class="wd">${WD2[(from + i) % WEEK_DAYS]}</span>`)}${Array.from({ length: lead }, () => html`<span></span>`)}${cells}</div>
 <div class="row spread u-mt10"><p class="small muted u-m0">${
     ym > cur
       ? planWords(Object.keys(plan).length)

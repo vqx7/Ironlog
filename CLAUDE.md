@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r132, version 2.83, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r133, version 2.84, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -189,7 +189,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   read as more than the build knows). An account a phone syncs asks for that phone's level before anything is written
   (`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept), so a phone on a
   build that would drop what a newer one keeps as records stops and says to update, its log kept, and syncs once
-  updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"); a new account's first layout and **Switch
+  updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"; 2.84, level 4: a week's plan kept on any weekday); a new account's first layout and **Switch
   back** write this build's level. The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
   every suite reaches it through `tests/rowsdb.js`, a real Postgres engine, so no suite keeps a copy of the
   account's rules in JavaScript. A rule added to the rows' modules or to the SQL gets a copy with that rule broken that
@@ -271,12 +271,15 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
   (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
   else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
-  plates make (r55.1). A week is read against the plan it ended with (V, 2026-12-08): this week the plan in use; a past
-  week the plan the lifter set during it after training in it (a change of routine, days or Freestyle in a week already
-  trained in keeps the new plan with that week, `keepWeekPlan` in act.ts, `weekPlans`), else what its sessions recorded
-  (`pw`; a week of Freestyle sessions alone, one), never the plan as it is now where either says, and a lift's session by the sets its plan gave
-  it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
-  A break set with Take a Break is dated days (`breaks`, the log's own list, each named by its first day or its
+  plates make (r55.1). A week is the seven days from the day the lifter's week starts (Settings > Your Training, **Week
+  Starts On**, Monday unset; `weekStartIn`, model.ts; 2.84, V 2026-12-08), everywhere a week is read; a fixed-weekday
+  routine keeps its weekdays. A week is read against the plan it ended with (V, 2026-12-08), the same on its last day and
+  every day after: this week the plan in use; a past week the plan kept with it (`weekPlans`, by the week holding its
+  middle day: a change of routine, days or Freestyle keeps the new plan with this week once trained in, and the plan in
+  use until then with every past week that recorded none, `keepWeekPlan` in act.ts), else what its routine's workouts
+  recorded (`pw`), else the plan in use; and a lift's session by the sets its plan gave it then (`ps`, r58). A PR is a PR on any day, and a change of units or gyms is never one.
+  A break set with Take a Break is dated days, a day in one break at most (where two cross, the later start takes its
+  days, `cleanBreaks`; REV48-3), and an area has one injury, two flagged on two phones being one (REV48-5) (`breaks`, the log's own list, each named by its first day or its
   workout and day, breaks.ts; 2.83, NEW-283); the rest weeks and deload week older builds kept in the settings and beside
   them are read into that list on the days no break of the lifter's own holds and kept nowhere else (V, 2026-12-08: "all
   such patterns must be rectified properly"): a rest day asks for nothing and its

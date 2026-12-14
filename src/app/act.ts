@@ -15,15 +15,16 @@ import { editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
 import { chunksOf, emptyChunk } from './chunks';
 import type { Rec } from './records';
-import { invalidate } from './live';
+import { invalidate, weekStart } from './live';
 import { asideOf, keepMachines, machineReadings, normalize, plainTemplate, trashKept } from './normalize';
 import { begunIn, clockStart } from './session';
 import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
 import type { State } from './store';
 import { fx, setState, state } from './store';
-import { addDays, today, weekStart, WEEK_DAYS } from './util';
+import { addDays, today, WEEK_DAYS } from './util';
 import { planOf } from './routines';
+import { keptWeekOf } from './weeks';
 import type { WeekPlan } from './types';
 
 /** How a change is made: its check, and the Undo step it keeps. */
@@ -177,7 +178,8 @@ function keepWeekPlan(was: Omit<WeekPlan, 'id'>): void {
   const now = planOf(state);
   if ((now.r === was.r && now.n === was.n) || !state.sessions.length) return;
   const cur = weekStart(today());
-  const kept = new Map((state.weekPlans || []).map(p => [p.id, p]));
+  // Each kept plan by the week it belongs to (weeks.ts keptWeekOf), so a change of the day the week starts keeps them.
+  const kept = new Map((state.weekPlans || []).map(p => [keptWeekOf(p.id, weekStart), p]));
   const routine = new Set<string>();
   let first = cur;
   for (const s of state.sessions) {

@@ -22,9 +22,10 @@ const LAYOUT_KEY = ROWS_KEY + '.layout';
 export const NOW_KEY = ROWS_KEY + '.now';
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
-    which a build before it drops from the documents it writes. An account whose layout asks for more is one this
+    which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's
+    week, any weekday, which a build before it drops. An account whose layout asks for more is one this
     build cannot sync, and an account this build syncs asks for its level (raiseLevel). */
-export const LEVEL = 3;
+export const LEVEL = 4;
 /** How many times the level is asked for again when another phone writes in between (raiseLevel). */
 const RAISE_TRIES = 3;
 /** The characters of the account's checksum the notes keep of each copy. */

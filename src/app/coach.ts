@@ -14,7 +14,8 @@ import {
   breakOnIn,
   isRestWeekIn,
   sortedSessionsIn,
-  unitAt
+  unitAt,
+  weekStartIn
 } from './model';
 import { IDXIn, stallWordsIn } from './analytics';
 import { trendScope, trendW } from './trend';
@@ -30,7 +31,7 @@ import {
   TREND_WEEKS
 } from './formulas';
 import { MK, ML, isCompound, noE1 } from './library';
-import { andList, r1, weekStart, PERCENT, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
+import { andList, r1, PERCENT, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
 import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
@@ -209,7 +210,7 @@ function quietWeekIn(M: Model): CoachLine | null {
   if (sp && sp.k === 'rest')
     return {
       tone: 'blue',
-      text: isRestWeekIn(M, weekStart(M.today()))
+      text: isRestWeekIn(M, weekStartIn(M, M.today()))
         ? 'Rest week. Nothing to hit this week.'
         : `Resting through ${through}.`,
       why: 'It does not count as missed: your averages, streak, and adherence skip it, and your targets pick up where they were.',

@@ -47,8 +47,18 @@ export function agoTxt(k: number): string {
   return k === 0 ? 'today' : k === 1 ? 'yesterday' : `${k} days ago`;
 }
 
-/** The week bar's day labels, Monday first. */
+/** The week bar's day labels, Monday first (dayOfWeek's order). */
 export const WD2: readonly string[] = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+/** The weekdays' full names, Monday first (dayOfWeek's order). */
+export const WEEKDAYS: readonly string[] = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
 
 /** The month names, for the month calendar. */
 export const MONTHS: readonly string[] = [

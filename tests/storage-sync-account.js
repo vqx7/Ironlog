@@ -1289,8 +1289,9 @@ async function rows_first_phase() {
   ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse(localStorage.getItem('ironlog.v1.rows') || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
 
   // ---- The account's layout asks for a build newer than this one: this build stops syncing and says to update; the log stays.
+  const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
   const layout = JSON.parse(rows.find(r => r.kind === 'meta' && r.id === 'layout').body);
-  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, decides: 'rows', level: 4 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
+  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, decides: 'rows', level: LEVEL + 1 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
   const docsBefore = JSON.stringify([...fake.rows.values()].filter(r => r.user_id === U.id).map(r => r.data.json));
   await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'typed after the switch'; }); });
   await wait(2500); await A.pull(); await A.pull();
@@ -1360,6 +1361,7 @@ async function rows_switch() {
   const docNote = id => { for (const [k, r] of fake.rows) if (k.startsWith(U.id + ' ')) { try { const j = JSON.parse(r.data.json); const x = (j.sessions || []).find(z => z.id === id); if (x) return x.notes; } catch (e) { /* a document that is not a log */ } } return null; };
 
   const A = await device();
+  const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
   await A.ev(s => { const L = window.__ironlog; L.state.sessions = s; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); }, [mk('q1', '2026-11-03', 'one'), mk('q2', '2026-10-20', 'two')]);
   await A.signIn('switch@example.com');
   const days = [(await A.more()).line];
@@ -1367,7 +1369,7 @@ async function rows_switch() {
   ok(/^Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete/.test(days[0]) && /^Rows check: 2 of 3 clean days/.test(days[1]) && (await layout()).decides === 'docs', 'Settings > "More" counts the clean days toward the switch, and the account does not switch before the third', days);
   await A.nextDay();
   const L3 = await layout(), m3 = await A.more();
-  ok(L3.decides === 'rows' && L3.level === 3 && /^Saving by rows since /.test(m3.line) && m3.back, 'on the third clean day the account switches by itself, and Settings says so with **Switch back**', { L3, m3 });
+  ok(L3.decides === 'rows' && L3.level === LEVEL && /^Saving by rows since /.test(m3.line) && m3.back, 'on the third clean day the account switches by itself, and Settings says so with **Switch back**', { L3, m3 });
   await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q1').notes = 'edited once the rows decide'; }); });
   await wait(1500); await A.settled();
   const row = (await R.rows(U.id, 'records')).find(r => r.kind === 'session' && r.id === 'q1');
@@ -1380,7 +1382,7 @@ async function rows_switch() {
   await A.page.waitForFunction(() => (document.querySelector('#toast') || {}).textContent && /Switched back/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 }).catch(() => {});
   await A.settled();
   const Lb = await layout();
-  ok(Lb.decides === 'docs' && Lb.level === 3 && Lb.hold === true && Lb.made === L3.made && docNote('q1') === 'edited once the rows decide', 'Switch back by taps: the documents hold the log again, the layout says the documents decide, at this build\'s level (no phone on a build that drops its records writes them), with hold and the same made', { Lb, doc: docNote('q1') });
+  ok(Lb.decides === 'docs' && Lb.level === LEVEL && Lb.hold === true && Lb.made === L3.made && docNote('q1') === 'edited once the rows decide', 'Switch back by taps: the documents hold the log again, the layout says the documents decide, at this build\'s level (no phone on a build that drops its records writes them), with hold and the same made', { Lb, doc: docNote('q1') });
   await B.ev(() => window.__ironlog.sync()); await wait(1500); await B.settled();
   await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q2').notes = 'typed on B after Switch back'; }); });
   await wait(2000); await B.settled();

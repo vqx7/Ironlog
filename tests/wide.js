@@ -139,6 +139,8 @@ function wide(seed, LIB) {
   if (chance(0.3)) { settings.bands = {}; for (const m of MUSCLES) if (chance(0.3)) settings.bands[m] = [int(0, 12), int(8, 22)]; }
   if (chance(0.15) && sessions.length) settings.restWeeks = [sessions[int(0, sessions.length - 1)].date, dayAt(today, -7 * int(1, 4)), ...(chance(0.3) ? ['THIS_WEEK'] : [])];
   if (chance(0.15)) settings.todayStart = 'free';
+  // The day the week starts (2.84), from the seed alone so every other draw stays as it was: one history in four.
+  if (seed % 4 === 3) settings.weekFrom = 1 + (seed % 6);
   if (chance(0.3)) settings.barKg = pick([15, 20, 25]);
   if (chance(0.15)) settings.smallPlates = true;
   if (chance(0.45)) {

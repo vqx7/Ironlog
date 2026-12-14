@@ -32,6 +32,8 @@ type Template = { key: string; name: string; who: string; hidden?: boolean; days
 
 /** The weekday names, Monday first, in the order a weekly routine's days are kept. */
 export const DAYS: readonly string[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** The days' short names in the order of a week that starts on weekday `from` (Monday 0), for columns that start there. */
+export const daysFrom = (from: number): string[] => DAYS.map((_, i) => DAYS[(from + i) % DAYS.length] ?? '');
 
 /** The most days a routine can have. */
 export const MAX_DAYS = 14;
