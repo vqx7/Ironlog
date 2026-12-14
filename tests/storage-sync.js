@@ -7,7 +7,8 @@
 // show its check fails there (PENDING, CA-1). The account is the stand-in the sync suites use (the Claude db the sync
 // takes when window.claude exists). The rules that need the real account service run on the built app against the
 // stand-in Supabase server: S-22 (Sign out) in tests/accounts.js and tests/storage-sync-account.js, the account
-// itself (S-27 to S-33) in tests/accounts.js, tests/breach.js and tests/sql.js. SYNC_ONLY=S-1,S-4 runs some rules.
+// itself (S-27 to S-33) in tests/accounts.js, tests/breach.js and tests/sql.js. S-36, the log kept in the phone's
+// database (2.85), is this suite's own. SYNC_ONLY=S-1,S-4 runs some rules.
 const { open, tab, engine } = require('./h');
 const path = require('path');
 const fails = [];
@@ -53,14 +54,22 @@ const TOAST_LOG = () => {
   hook();
 };
 /* Every write of the log to this phone's storage, with its time, and a switch that makes them fail as a full phone's
-   do (window.__full: true for every key, or a regular expression's source for the keys it matches). */
+   do (window.__full: true for every key, or a regular expression's source for the keys it matches). From 2.85 the log's
+   write on the phone is its write-ahead copy's (logstore.ts), which holds the documents written; a build before it, or
+   one with no database, writes the whole log under its key. window.__draftOf reads the workout from either. */
 const STORAGE_WATCH = () => {
   window.__writes = [];
+  window.__draftOf = v => { const o = JSON.parse(v); if (o && o.d) { const e = o.d.draft; return e && e.t ? JSON.parse(e.t).draft : null; } return o.draft; };
   const set = Storage.prototype.setItem;
   // Kept when phone()'s start-up script for o.full set it first: start-up scripts run in no set order.
   window.__full = window.__full || false;
+  /* A phone with no room refuses the log's database too (from 2.85 the log is there, its write-ahead copy in
+     localStorage): where the switch refuses the log's write-ahead key, the database's writes are refused with it. */
+  const full = () => { const f = window.__full; return f === true || (typeof f === 'string' && new RegExp(f).test('ironlog.v1.wal')); };
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (v, k) { if (full() && /-log$/.test(this.transaction.db.name)) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return put.call(this, v, k); };
   Storage.prototype.setItem = function (k, v) {
-    if (k === 'ironlog.v1') window.__writes.push({ at: Date.now(), v });
+    if (k === 'ironlog.v1' || k === 'ironlog.v1.wal') window.__writes.push({ at: Date.now(), v });
     const f = window.__full;
     if (f === true || (typeof f === 'string' && new RegExp(f).test(k))) { const e = new Error('The quota has been exceeded.'); e.name = 'QuotaExceededError'; e.code = 22; throw e; }
     return set.call(this, k, v);
@@ -172,7 +181,7 @@ async function phone(o = {}) {
   P.menu = () => P.ev(MENU);
   P.toast = () => P.ev(TOAST);
   P.toasts = () => P.ev(() => (window.__toasts || []).map(t => t.text));
-  P.stored = () => P.ev(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return localStorage.getItem(k); } }, KEY);
+  P.stored = () => P.ev(() => { try { return JSON.parse(__stored()); } catch (e) { return __stored(); } });
   P.cloud = () => P.ev(() => window.__ironlog.cloudState());
   P.sync = async () => { await P.ev(() => window.__ironlog.sync()); await wait(120); };
   P.flush = async () => { await P.ev(() => window.__ironlog.flush()); await wait(120); };
@@ -289,7 +298,7 @@ const OLD_R56 = 'baselines/r56.html';
 const sessionTwo = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: sets.map(([w, r]) => ({ w, r, rir: 1, warm: false, drop: false })) }] });
 const addSession = (P, s) => P.ev(s => { const L = window.__ironlog; L.state.sessions.push(s); L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); }, s);
 // From the next save on, the phone's storage refuses the log's key, as a full one does.
-const refuseSave = P => P.ev(() => { const KEY = window.__ironlog.KEY; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === KEY) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return o.call(this, k, v); }; });
+const refuseSave = P => P.ev(() => { const KEY = window.__ironlog.KEY; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === KEY || k === KEY + '.wal') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return o.call(this, k, v); }; });
 // A moved section's pages, checked for page errors at its end, as tests/r56-1.js checked its own.
 const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P => P.errors).filter(e => !expected || !expected.test(e)); okAs(rule)(!errors.length, 'no page errors', errors.slice(0, 4)); };
 
@@ -313,7 +322,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await P.page.type(field, '77', { delay: 60 });
     await wait(SAVE_TYPED_MS + LATE_MS + 100);
     const last = await P.ev(() => window.__lastInput);
-    const w = await P.ev(([t0]) => window.__writes.filter(x => x.at >= t0).map(x => ({ at: x.at, has: (() => { const d = JSON.parse(x.v).draft; return !!d && d.ex[0].sets[1].w != null && Math.abs(d.ex[0].sets[1].w - 77 * 0.45359237) < 0.01; })() })), [t0]);
+    const w = await P.ev(([t0]) => window.__writes.filter(x => x.at >= t0).map(x => ({ at: x.at, has: (() => { const d = window.__draftOf(x.v); return !!d && d.ex[0].sets[1].w != null && Math.abs(d.ex[0].sets[1].w - 77 * 0.45359237) < 0.01; })() })), [t0]);
     const first = w.find(x => x.has);
     ok(w.length === 1 && first, 'S-1: the typed load is saved once, after the last key', w);
     ok(first && first.at - last >= SAVE_TYPED_MS - 2, `S-1: typing is saved only once it pauses, ${SAVE_TYPED_MS} ms after the last key`, { delay: first && first.at - last });
@@ -334,15 +343,31 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await K.close();
     }
     /* A log near the browser's limit (5 MiB of local storage, about 2.5 million characters): Settings says so from 60% of
-       it, with what to do, and says nothing for a log well under it (UAT-4). */
+       it, with what to do, and says nothing for a log well under it (UAT-4). From 2.85 the log is kept in the phone's
+       database (logstore.ts), which has no such limit: there is no line, and a log past what localStorage holds is saved
+       whole and read back so (NEW-215). Without a database the log stays in localStorage, and the line with it. */
+    const BIG = n => { const L = window.__ironlog; const mk = i => ({ id: 'big' + i, date: '2026-0' + (1 + (i % 9)) + '-1' + (i % 10), dayIdx: 0, dayName: 'Day 1', notes: 'n'.repeat(2400), ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); L.act(() => { for (let i = 0; i < n; i++) L.state.sessions.push(mk(i)); }); };
+    const nearLine = K => K.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const el = document.getElementById('logNearFull'); return el ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
+    {
+      const NO_DB = () => { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); };
+      const K = await phone({ setup: async ctx => { await ctx.addInitScript(NO_DB); } });
+      const small = await nearLine(K);
+      await K.ev(BIG, 700);
+      const size = await K.ev(() => __stored().length);
+      const big = await nearLine(K);
+      ok(small === null && size > 1500000 && big === 'Your log is near this browser\'s storage limit. Sign in or export a backup, so nothing is lost when it fills.', 'S-1: without a database, a log past 60% of the browser\'s storage limit is said in Settings with what to do; one well under it is not (UAT-4)', { small, size, big });
+      await K.close();
+    }
     {
       const K = await phone();
-      const line = () => K.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const el = document.getElementById('logNearFull'); return el ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
-      const small = await line();
-      await K.ev(() => { const L = window.__ironlog; const mk = i => ({ id: 'big' + i, date: '2026-0' + (1 + (i % 9)) + '-1' + (i % 10), dayIdx: 0, dayName: 'Day 1', notes: 'n'.repeat(2400), ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); L.act(() => { for (let i = 0; i < 700; i++) L.state.sessions.push(mk(i)); }); });
-      const size = await K.ev(() => localStorage.getItem('ironlog.v1').length);
-      const big = await line();
-      ok(small === null && size > 1500000 && big === 'Your log is near this browser\'s storage limit. Sign in or export a backup, so nothing is lost when it fills.', 'S-1: a log past 60% of the browser\'s storage limit is said in Settings with what to do; one well under it is not (UAT-4)', { small, size, big });
+      await K.ev(BIG, 1100);
+      await K.page.waitForFunction(() => !window.__ironlog.logBusy(), null, { timeout: 20000 }).catch(() => {});
+      const size = await K.ev(() => __stored().length);
+      const line = await nearLine(K);
+      const ok0 = (await K.menu()).cls !== 'bad';
+      await K.page.reload(); await wait(400);
+      const back = await K.ev(() => { const S = window.__ironlog.state; const b = S.sessions.filter(x => /^big/.test(x.id)); return { n: b.length, notes: b.every(x => x.notes.length === 2400), db: !!window.__ironlog.logKept.db }; });
+      ok(size > 2600000 && ok0 && line === null && back.db && back.n === 1100 && back.notes, 'S-1: a log past what localStorage holds (2.6 million characters) is saved whole in the phone\'s database and read back so after a reload, with no line of a limit (NEW-215)', { size, ok0, line, back });
       await K.close();
     }
 
@@ -407,7 +432,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const P = await phone({ cloud: C, uid: 'u3' });
     ok(await P.synced(), 'S-3: (setup) the phone syncs with its account');
     await start(P); await wait(300);
-    await P.ev(() => { window.__full = 'ironlog\\.v1$'; });
+    await P.ev(() => { window.__full = 'ironlog\\.v1(\\.wal)?$'; });
     await tick(P, 0, 0);
     const m1 = await P.menu();
     ok(m1.cls === 'bad' && m1.txt === 'Not saving: export a backup', 'S-3: a save the full phone refuses says "Not saving: export a backup"', m1);
@@ -433,7 +458,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const P = await phone();
     await start(P); await wait(200);
     await tick(P, 0, 0);
-    await P.ev(() => { window.__toasts = []; window.__full = 'ironlog\\.v1$'; });
+    await P.ev(() => { window.__toasts = []; window.__full = 'ironlog\\.v1(\\.wal)?$'; });
     await tick(P, 0, 1); await wait(250);
     await tick(P, 0, 2); await wait(250);
     const said = (await P.toasts()).filter(t => /Not saving/.test(t));
@@ -462,7 +487,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await P.tabTo('history'); await P.page.click('#view [data-act="histToggle"][data-id="old"]'); await wait(150);
     await P.page.click('#view [data-act="histEdit"][data-id="old"]'); await wait(300);
     ok((await parked()) === w0 && (await P.ev(() => !!(window.__ironlog.state.draft || {}).editingId)), 'S-3: (setup) the saved session open for editing, the workout set aside', await parked());
-    await P.ev(() => { window.__full = 'ironlog\\.v1$'; });
+    await P.ev(() => { window.__full = 'ironlog\\.v1(\\.wal)?$'; });
     await P.page.click('#view [data-act="finish"]'); await wait(300);
     for (let k = 0; k < 3 && (await P.ev(() => !!window.__ironlog.ui.modal)); k++) { await P.page.click('#modal [data-act="mOk"]').catch(() => {}); await wait(250); }
     const back = await P.ev(() => { const d = window.__ironlog.state.draft; return d && !d.editingId ? { id: d.id, done: d.ex[0].sets.filter(x => x.done).length } : null; });
@@ -496,7 +521,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     let m = await P.menu(), d = await P.ev(DOT);
     ok(m.cls === '' && m.txt === 'Saved on this device' && !d.shown, 'S-4: simply saved on this phone: no dot, "Saved on this device"', { m, d });
     ok(!d.words, 'S-4: on a phone the words stay in the label, not beside the dot', d);
-    await P.ev(() => { window.__full = 'ironlog\\.v1$'; }); await start(P); await tick(P, 0, 0);
+    await P.ev(() => { window.__full = 'ironlog\\.v1(\\.wal)?$'; }); await start(P); await tick(P, 0, 0);
     m = await P.menu(); d = await P.ev(DOT);
     ok(m.cls === 'bad' && m.txt === 'Not saving: export a backup' && d.shown && d.bg === d.red, 'S-4: nothing being saved: a red dot, "Not saving: export a backup"', { m, d });
     await P.close();
@@ -728,7 +753,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const B2 = await tab(A2, FILE); B2.ev = (f, a) => B2.page.evaluate(f, a); await wait(300);
       await B2.ev(() => { window.__deaf = true; });
       const skew2 = Math.max(0, Date.parse(await clockOf(A2)) - Date.parse(await clockOf(B2)));
-      const timeOf = () => A2.ev(k => { try { const n = JSON.parse(localStorage.getItem(k + '.sync') || 'null'); for (const d of Object.values((n && n.recAt) || {})) if (d && d['sessions/k3'] > 0) return d['sessions/k3']; } catch (e) { return 0; } return 0; }, KEY);
+      const timeOf = () => A2.ev(k => { try { const n = JSON.parse((localStorage.getItem(k + '.notes') ?? localStorage.getItem(k + '.sync')) || 'null'); for (const d of Object.values((n && n.recAt) || {})) if (d && d['sessions/k3'] > 0) return d['sessions/k3']; } catch (e) { return 0; } return 0; }, KEY);
       const t0 = await timeOf();
       await A2.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'k3').notes = 'typed in tab A'; }); });
       // Timed: until tab A's notes hold the edit's time (never a fixed wait: a slow machine made the other case this one).
@@ -736,7 +761,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       if (timed) for (let i = 0; i < 100 && !written; i++) { written = (await timeOf()) > t0; if (!written) await wait(50); }
       await wait(skew2 + 150);
       await B2.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'k3').notes = 'typed in tab B'; }, { undo: true }); });
-      await B2.page.waitForFunction(k => { try { return JSON.parse(localStorage.getItem(k)).sessions.find(s => s.id === 'k3').notes !== 'first' && !!window.__ironlog; } catch (e) { return false; } }, KEY, { timeout: 5000 }).catch(() => {});
+      await B2.page.waitForFunction(k => { try { return JSON.parse(__stored()).sessions.find(s => s.id === 'k3').notes !== 'first' && !!window.__ironlog; } catch (e) { return false; } }, KEY, { timeout: 5000 }).catch(() => {});
       await wait(250);
       const merged = (await A2.stored()).sessions.find(s => s.id === 'k3').notes;
       await B2.ev(() => { window.__deaf = false; }); await wait(200);
@@ -976,11 +1001,13 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         const tickA = i => A.ev(i => { const L = window.__ironlog; L.act(() => { const s = L.state.draft.ex[0].sets[i]; s.w = 100; s.r = 8 - i; s.done = true; }, { inProgress: true }); }, i);
         await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; d.ex = d.ex.slice(0, 1); d.ex[0].sets.length = 3; d._rampAsked = true; L.saveNow(); });
         await tickA(0); await wait(300); await A.flush(); await wait(800);
-        const older = await A.ev(() => localStorage.getItem(window.__ironlog.KEY + '.sync'));
+        // The sync notes: under their own key from 2.85, where builds before kept them before.
+        const NK = await A.ev(() => window.__ironlog.KEY + (localStorage.getItem(window.__ironlog.KEY + '.notes') != null ? '.notes' : '.sync'));
+        const older = await A.ev(k => localStorage.getItem(k), NK);
         await tickA(1); await wait(300); await A.flush(); await wait(800);
         const two = d => d && d.ex[0].sets.filter(x => x.done).length;
         const before = { A: await A.ev(() => window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length), account: two((C.doc('u6a1', 'draft') || {}).draft) };
-        await B.ev(t => localStorage.setItem(window.__ironlog.KEY + '.sync', t), older); await wait(400);
+        await B.ev(([k, t]) => localStorage.setItem(k, t), [NK, older]); await wait(400);
         await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.ex[0].sets.splice(1, 1); }, { inProgress: true }); });
         await wait(300); await A.flush(); await wait(800); await B.ev(() => window.__ironlog.sync()); await wait(800);
         const ticked = P => P.ev(() => { const d = window.__ironlog.state.draft; return d ? d.ex[0].sets.filter(x => x.done).map(x => `${x.w}x${x.r}`).join(' ') : null; });
@@ -1134,13 +1161,14 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        sessions) that froze an older phone about half a second after each delete (measured at 6x CPU slowdown). */
     const seed = function (S) { for (let i = 1; i <= 120; i++) S.sessions.push({ id: 'w' + i, date: new Date(Date.UTC(2026, 4, 1) + i * 1.5 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [1, 2, 3, 4].map(() => ({ w: 60, r: 8, rir: 2, done: true })) }, { exId: 'backSquat', sets: [1, 2, 3, 4].map(() => ({ w: 80, r: 8, rir: 2, done: true })) }] }); S.settings.lastExport = '2026-11-11'; };
     // The bytes each write to Undo's store puts, counted as the app writes them.
-    const COUNT = () => { window.__undoPut = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { try { window.__undoPut.push(JSON.stringify(v).length); } catch (e) { window.__undoPut.push(-1); } return put.call(this, v, k); }; };
+    // Undo's database alone: from 2.85 the log's own documents are written to a database of their own too (logstore.ts).
+    const COUNT = () => { window.__undoPut = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (/-undo$/.test(this.transaction.db.name)) try { window.__undoPut.push(JSON.stringify(v).length); } catch (e) { window.__undoPut.push(-1); } return put.call(this, v, k); }; };
     const P = await phone({ seed, setup: async ctx => { await ctx.addInitScript(COUNT); } });
     await P.tabTo('history');
     const del = async id => { await P.ev(id => { window.__ironlog.ACT.histDel({ dataset: { id } }); }, id); await wait(80); await confirmOk(P); };
     for (let i = 1; i <= 20; i++) await del('w' + i);
     await wait(900);
-    const logLen = await P.ev(k => localStorage.getItem(k).length, KEY);
+    const logLen = await P.ev(() => __stored().length);
     await P.ev(() => { window.__undoPut.length = 0; });
     await del('w21'); await wait(900);
     const put = await P.ev(() => window.__undoPut.reduce((a, b) => a + b, 0));
@@ -1602,7 +1630,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await H.ev(() => { window.__offline = true; const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q1').notes = 'corrected on H'; }); });
       await wait(400);
       if (how === 'while closed') {
-        await K.ev(k => { const v = JSON.parse(localStorage.getItem(k)); v.sessions.find(s => s.id === 'q1').zz = 1; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+        // The log as stored changed while the app was closed, no edit noted: written through the save alone, and the page left as it was.
+        await K.ev(() => { const L = window.__ironlog; const was = JSON.stringify(L.state); L.state.sessions.find(s => s.id === 'q1').zz = 1; L.writeLocal(); L.state = JSON.parse(was); });
         await K.page.reload(); await wait(300);
       } else await K.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q1').zz = 1; }, { app: true }); });
       await K.settled(); await K.flush();
@@ -2452,7 +2481,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       P.ev(() => window.__ironlog.cloudInit()).catch(() => {}); await wait(900);
       await refuseSave(P);
       await P.page.click('#modal [data-act="mAlt"]'); await wait(1500);
-      const st = await P.ev(() => { const K = window.__ironlog.KEY; const n = JSON.parse(localStorage.getItem(K + '.sync')); return { inUse: window.__ironlog.state.sessions.map(x => x.id), saved: JSON.parse(localStorage.getItem(K)).sessions.map(x => x.id), notes: n.acct, on: window.__ironlog.cloudState().on, aside: window.__ironlog.asideList().map(a => a.acct) }; });
+      const st = await P.ev(() => { const K = window.__ironlog.KEY; const n = JSON.parse(localStorage.getItem(K + '.notes') ?? localStorage.getItem(K + '.sync')); return { inUse: window.__ironlog.state.sessions.map(x => x.id), saved: JSON.parse(__stored()).sessions.map(x => x.id), notes: n.acct, on: window.__ironlog.cloudState().on, aside: window.__ironlog.asideList().map(a => a.acct) }; });
       ok(st.inUse.join() === 's-b1' && st.saved.join() === 's-b1' && st.notes === 'acctB' && !st.on, 'the save of A\'s log refused: the log and its notes are put back as they were (B\'s, naming B), and the sync does not start', st);
       ok(st.aside.join() === 'acctA', 'A\'s log is still kept aside, and nothing of B\'s was kept aside in its place', st.aside);
       ok(!!(await P.shown(/could not save this account's log/)), 'and the phone says so', await P.toast());
@@ -2921,7 +2950,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-23: a log replaced while signed out drops the sync notes ---------- */
   if (run('S-23')) {
-    const NOTES = () => { const m = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return m ? { acct: m.acct || null, docs: Object.keys(m.meta || {}).length } : null; };
+    const NOTES = () => { const m = JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || 'null'); return m ? { acct: m.acct || null, docs: Object.keys(m.meta || {}).length } : null; };
     for (const how of ['Erase Everything', 'demo data loaded']) {
       const C = cloudOf();
       const P = await phone({ cloud: C, uid: 'u23', seed: S => { S.sessions.push({ id: 's', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
@@ -3016,6 +3045,190 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok((await held()).join() === '9,8', 'S-26: and a deletion made after it keeps that copy (REV15-1)', await held());
       await P.close();
     }
+  }
+
+  /* ---------- S-36: the log kept in the phone's database, a document an entry (2.85, NEW-215) ---------- */
+  /* The log was one text in localStorage, written whole at every save and refused past about 2.5 million characters. It
+     is kept in the phone's database now, one entry a document (settings and routines, the workout in progress, sessions
+     by half-month, body data by year), with the documents written recently in a write-ahead copy in localStorage,
+     written at once with every save (logstore.ts). Read here as a lifter meets it: a save writes what changed, the
+     log comes back whole, a phone updating moves its log over, a build not yet updated keeps working beside it, and a
+     write the database never took is still on the phone. */
+  if (run('S-36')) {
+    const OLD = 'baselines/r133.html';
+    const browser = await engine.launch();
+    // The page's view of the database and the write-ahead copy, as stored.
+    const dbDocs = page => page.evaluate(() => new Promise(res => { const r = indexedDB.open(window.__ironlog.LOG_DB); r.onsuccess = () => { const out = {}; const q = r.result.transaction('docs').objectStore('docs').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) { r.result.close(); return res(out); } out[c.key] = c.value; c.continue(); }; }; }));
+    const wal = page => page.evaluate(() => JSON.parse(localStorage.getItem(window.__ironlog.WAL_KEY) || 'null'));
+    const newest = w => (w ? Object.keys(w.d).filter(id => w.d[id].n === w.n).sort() : []);
+    const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes, free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: [{ w: 60, r: 8, rir: 2, warm: false, drop: false, done: true }] }] });
+    const add = (page, x) => page.evaluate(x => { const L = window.__ironlog; L.act(() => { L.state.sessions.push(x); }); }, x);
+    const ids = page => page.evaluate(() => window.__ironlog.state.sessions.map(x => x.id).sort().join());
+    const onboard = page => page.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; L.state.settings.lastExport = '2026-11-11'; }); localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); });
+
+    // A save writes the documents it changed: a set ticked, the workout's alone; a setting, core alone. The database
+    // holds each document as the phone does once the write is in.
+    {
+      const P = await phone();
+      await start(P); await tick(P, 0, 0);
+      const w1 = await wal(P.page);
+      await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'V'; }); });
+      const w2 = await wal(P.page);
+      ok(JSON.stringify(newest(w1)) === '["draft"]' && JSON.stringify(newest(w2)) === '["core"]', 'S-36: a set ticked writes the workout\'s document alone, a setting changed core alone: nothing else of the log is written', { tick: newest(w1), setting: newest(w2) });
+      await wait(400);
+      const db = await dbDocs(P.page);
+      const mine = await P.ev(() => Object.fromEntries(window.__ironlog.logKept.docs));
+      ok(Object.keys(mine).length > 1 && Object.keys(mine).every(id => db[id] && db[id].t === mine[id]) && Object.keys(db).filter(id => db[id].t != null).length === Object.keys(mine).length, 'S-36: and the database then holds every document as the phone does', { phone: Object.keys(mine), db: Object.keys(db) });
+      // A write the database never took (WebKit drops one still running when it suspends the page) is still on the phone:
+      // read back from the write-ahead copy, and written into the database at the next start.
+      await P.ev(() => { const name = window.__ironlog.LOG_DB; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (this.transaction.db.name === name) throw new DOMException('dropped', 'AbortError'); return put.call(this, v, k); }; });
+      await tick(P, 0, 1); await wait(300);
+      const dbMid = await dbDocs(P.page);
+      const ticked = d => { const x = d && d.t ? JSON.parse(d.t).draft : null; return x ? x.ex[0].sets.filter(q => q.done).length : -1; };
+      await P.page.reload(); await wait(500);
+      const back = await P.ev(() => window.__ironlog.state.draft.ex[0].sets.filter(q => q.done).length);
+      await wait(400);
+      const dbAfter = await dbDocs(P.page);
+      ok(ticked(dbMid.draft) === 1 && back === 2 && ticked(dbAfter.draft) === 2, 'S-36: a set the database never took is still on the phone after a reload, from the write-ahead copy, and in the database after it', { dbBefore: ticked(dbMid.draft), reopened: back, dbAfter: ticked(dbAfter.draft) });
+      await P.close();
+    }
+
+    // A phone updating from an older build: its log moved into the database at the first start, read back whole, and
+    // the old text left where it was. An older build opened after it reads that text, and what it saves there is joined
+    // in: its session kept, the sessions made since on this build kept, nothing read as deleted.
+    {
+      const X = await open(OLD, { browser, clock: CLOCK });
+      await onboard(X.page);
+      for (const [id, date] of [['a1', '2026-10-01'], ['a2', '2026-10-20'], ['a3', '2026-11-03']]) await add(X.page, sess(id, date));
+      const raw = await X.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY));
+      await X.page.close();
+      const N = await tab(X, FILE);
+      const moved = await N.page.evaluate(() => ({ db: !!window.__ironlog.logKept.db, moved: window.__ironlog.logKept.moved, key: localStorage.getItem(window.__ironlog.KEY) }));
+      const db = await dbDocs(N.page);
+      ok(moved.db && moved.moved === raw && moved.key === raw && Object.keys(db).some(id => /^s-2026-10/.test(id)) && (await ids(N.page)) === 'a1,a2,a3', 'S-36: updating, the log is moved into the database whole at the first start, and the old save is left as it was', { db: moved.db, keyKept: moved.key === raw, docs: Object.keys(db), ids: await ids(N.page) });
+      await add(N.page, sess('n1', '2026-11-20'));
+      await N.page.reload(); await wait(300);
+      ok((await ids(N.page)) === 'a1,a2,a3,n1', 'S-36: reopened, the log is read from the database: the session made since is there and nothing came back twice', await ids(N.page));
+      await N.page.close();
+      const O = await tab(X, OLD);
+      await add(O.page, sess('o1', '2026-11-21'));
+      await O.page.close();
+      const M = await tab(X, FILE);
+      ok((await ids(M.page)) === 'a1,a2,a3,n1,o1', 'S-36: a save an older build made after the move is joined in: its session added, the one made on this build kept, nothing deleted', await ids(M.page));
+      // A tab still on the older build, open beside this one: each save it makes is joined in at once.
+      const O2 = await tab(X, OLD);
+      await add(M.page, sess('n2', '2026-11-22'));
+      await add(O2.page, sess('o2', '2026-11-23')); await wait(300);
+      ok((await ids(M.page)) === 'a1,a2,a3,n1,n2,o1,o2', 'S-36: a tab still on the older build beside this one: its save is joined in at once, and what this tab saved meanwhile is kept', await ids(M.page));
+      await M.page.reload(); await wait(300);
+      ok((await ids(M.page)) === 'a1,a2,a3,n1,n2,o1,o2', 'S-36: and kept after a reload', await ids(M.page));
+      // Undo's days after the move, with no older build's save left to join: the old save goes, and the log stays whole.
+      await O2.page.close();
+      await M.page.evaluate(() => new Promise(res => { const r = indexedDB.open(window.__ironlog.LOG_DB); r.onsuccess = () => { const tx = r.result.transaction('meta', 'readwrite'); tx.objectStore('meta').put(Date.now() - 8 * 864e5, 'movedAt'); tx.oncomplete = () => { r.result.close(); res(); }; }; }));
+      await M.page.reload(); await wait(300);
+      const gone = await M.page.evaluate(() => ({ key: localStorage.getItem(window.__ironlog.KEY), moved: window.__ironlog.logKept.moved }));
+      ok(gone.key === null && gone.moved === '' && (await ids(M.page)) === 'a1,a2,a3,n1,n2,o1,o2', 'S-36: eight days after the move (Undo keeps 7), the old save is let go and the log stays whole', { ...gone, ids: await ids(M.page) });
+      await X.ctx.close();
+    }
+
+    // A phone short of room: the old save kept for an older build is let go to make room for the write, which goes
+    // ahead. An older build opened after reads no log there and starts empty; what it saves is joined in against
+    // nothing, so only added: no session of the log is read as deleted.
+    {
+      const X = await open(OLD, { browser, clock: CLOCK });
+      await onboard(X.page);
+      for (const [id, date] of [['b1', '2026-10-02'], ['b2', '2026-11-04']]) await add(X.page, sess(id, date));
+      await X.page.close();
+      const N = await tab(X, FILE);
+      await N.page.evaluate(() => { const K = window.__ironlog.KEY; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === K + '.wal' && localStorage.getItem(K) != null) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return set.call(this, k, v); }; });
+      await add(N.page, sess('n3', '2026-11-24'));
+      const after = await N.page.evaluate(() => ({ key: localStorage.getItem(window.__ironlog.KEY), moved: window.__ironlog.logKept.moved, saving: window.__ironlog.saveStateNow().cls !== 'bad' }));
+      await N.page.reload(); await wait(300);
+      const kept = await ids(N.page);
+      ok(after.key === null && after.moved === '' && after.saving && kept === 'b1,b2,n3', 'S-36: with the phone short of room, the old save is let go and the write goes ahead', { ...after, kept });
+      await N.page.close();
+      const O = await tab(X, OLD);
+      const oldSaw = await ids(O.page);
+      await onboard(O.page);
+      await add(O.page, sess('o3', '2026-11-25'));
+      await O.page.close();
+      const M = await tab(X, FILE);
+      ok(oldSaw === '' && (await ids(M.page)) === 'b1,b2,n3,o3', 'S-36: an older build opened after it starts empty, and what it saves is only added: nothing of the log is read as deleted', { oldSaw, now: await ids(M.page) });
+      await X.ctx.close();
+    }
+
+    // Two tabs, one hidden while the other writes more than the write-ahead copy keeps: the hidden one's next save reads
+    // the other's documents from the database first, so neither tab's sessions are lost.
+    {
+      const A = await phone({ browser });
+      await onboard(A.page);
+      const B = await tab(A, FILE); B.ev = (f, a) => B.page.evaluate(f, a); await wait(200);
+      await B.ev(() => { window.__deaf = true; });
+      await A.ev(() => { const L = window.__ironlog; L.act(() => { for (let i = 0; i < 160; i++) L.state.sessions.push({ id: 'h' + i, date: new Date(Date.UTC(2023, 0, 3) + i * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: 'n'.repeat(1800), free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: [{ w: 60, r: 8, rir: 2, warm: false, drop: false, done: true }] }] }); }); });
+      await wait(800);
+      const w = await wal(A.page);
+      const bN = await B.ev(() => window.__ironlog.logKept.n);
+      await B.ev(() => { window.__deaf = false; });
+      await add(B.page, sess('t1', '2026-11-26')); await wait(800);
+      const bIds = await B.ev(() => window.__ironlog.state.sessions.filter(x => /^h|^t1$/.test(x.id)).length);
+      const aIds = await A.ev(() => window.__ironlog.state.sessions.filter(x => /^h|^t1$/.test(x.id)).length);
+      ok(w && w.from > bN && bIds === 161 && aIds === 161, 'S-36: a tab that missed more writes than the write-ahead copy keeps reads them from the database before its own save: both tabs hold every session', { from: w && w.from, tabKnew: bN, B: bIds, A: aIds });
+      await A.close();
+    }
+
+    // A write too large for the write-ahead copy (a log past what localStorage holds, written at once): it goes to the
+    // database alone, and the other tab takes it in once it is there.
+    {
+      const A = await phone({ browser });
+      await onboard(A.page);
+      const B = await tab(A, FILE); B.ev = (f, a) => B.page.evaluate(f, a); await wait(200);
+      await A.ev(() => { const L = window.__ironlog; L.act(() => { for (let i = 0; i < 1100; i++) L.state.sessions.push({ id: 'g' + i, date: '2026-0' + (1 + (i % 9)) + '-1' + (i % 10), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: 'n'.repeat(2400), free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: [{ w: 60, r: 8, rir: 2, warm: false, drop: false, done: true }] }] }); }); });
+      await A.page.waitForFunction(() => !window.__ironlog.logBusy(), null, { timeout: 20000 }).catch(() => {});
+      await B.page.waitForFunction(() => window.__ironlog.state.sessions.length >= 1100, null, { timeout: 20000 }).catch(() => {});
+      const walLen = await A.ev(() => (localStorage.getItem(window.__ironlog.WAL_KEY) || '').length);
+      const b = await B.ev(() => window.__ironlog.state.sessions.filter(x => /^g/.test(x.id) && x.notes.length === 2400).length);
+      await add(B.page, sess('t2', '2026-11-27')); await wait(600);
+      const a = await A.ev(() => window.__ironlog.state.sessions.filter(x => /^g|^t2$/.test(x.id)).length);
+      ok(walLen < 300000 && b === 1100 && a === 1101, 'S-36: a write too large for the write-ahead copy goes to the database alone, and the other tab takes it in whole', { walLen, B: b, A: a });
+      await A.close();
+    }
+
+    // The database refusing to open at a start after the log moved in (iOS losing its connection to it, a full disk):
+    // the visit shows the log's older copy, says the log did not open and to close and reopen the app, and writes
+    // nothing, so nothing it holds can stand for the log in the database; the start after, the database open again,
+    // reads everything the database held (NEW-301; with an account, the sync stays off for that visit: tests/rows.js).
+    {
+      const refuse = () => {
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (name, v) {
+          if (localStorage.getItem('__dbRefused') !== '1' || !/-log$/.test(name)) return open.call(this, name, v);
+          const r = {};
+          setTimeout(() => { r.error = new DOMException('Connection to Indexed Database server lost', 'UnknownError'); if (r.onerror) r.onerror(); }, 0);
+          return r;
+        };
+      };
+      const P = await phone({ browser, setup: ctx => ctx.addInitScript(refuse) });
+      await add(P.page, sess('d1', '2026-11-20'));
+      // The log's keys in localStorage (its older copy, the write-ahead copy and the sync's notes), named by this visit.
+      const keys = await P.ev(() => { const L = window.__ironlog; return [L.KEY, L.WAL_KEY, L.KEY + '.notes', L.KEY + '.rownotes', L.KEY + '.rownow', L.KEY + '.sync', L.KEY + '.rows', L.KEY + '.parked']; });
+      const shot = () => P.ev(k => JSON.stringify(k.map(x => [x, localStorage.getItem(x)])), keys);
+      // The visit's own saves and notes made first (a save, the look for edits after it), so what changes after is the next visit's.
+      await wait(2000);
+      await P.ev(() => localStorage.setItem('__dbRefused', '1'));
+      const before = await shot();
+      await P.page.reload(); await wait(1500);
+      // The page as the visit shows it: one line over everything, no app started (nothing to tap).
+      const away = await P.ev(() => { const el = document.getElementById('lost'); return { lost: el ? el.innerText.replace(/\s+/g, ' ').trim() : '', started: !!window.__ironlog }; });
+      const after = await shot();
+      const unchanged = after === before;
+      if (!unchanged) console.log('note S-36: the log\'s keys the refused start changed:', JSON.stringify(JSON.parse(after).filter(([k, v]) => JSON.stringify(JSON.parse(before).find(x => x[0] === k)) !== JSON.stringify([k, v])).map(([k]) => k)));
+      await P.ev(() => localStorage.removeItem('__dbRefused'));
+      await P.page.reload(); await wait(600);
+      const back = await ids(P.page);
+      ok(/Your log did not open: close and reopen the app/.test(away.lost) && !away.started && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app over its page, starts nothing, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
+      await P.close();
+    }
+    await browser.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

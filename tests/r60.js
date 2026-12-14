@@ -378,13 +378,15 @@ const SCREENS = [
     await leave(); await wait(60);
     const e = await ev(() => {
       const L = window.__ironlog;
-      const other = JSON.parse(localStorage.getItem('ironlog.v1'));
+      const other = JSON.parse(__stored());
       other.draft.notes = 'from the other tab';
-      // The other tab's save, written where this tab has not heard it yet (a storage event comes a task later, and never to the tab that wrote).
-      localStorage.setItem('ironlog.v1', JSON.stringify(other));
+      // The other tab's save, written where this tab has not heard it yet (a storage event comes a task later, and never to the tab that wrote):
+      // from 2.85 the write-ahead copy with the other tab's workout document on top (logstore.ts), before it the log's one text.
+      if (L.logKept && L.logKept.db) { const W = JSON.parse(localStorage.getItem(L.WAL_KEY)); const n = W.n + 1; W.d.draft = { t: L.storedJson({ draft: other.draft }), n, b: 'other' }; W.n = n; W.b = 'other'; localStorage.setItem(L.WAL_KEY, JSON.stringify(W)); }
+      else localStorage.setItem('ironlog.v1', JSON.stringify(other));
       L.state.draft.ex[0].sets[2].w = 100 * 0.45359237;
       L.saveNow();
-      return new Promise(res => setTimeout(() => { const s = JSON.parse(localStorage.getItem('ironlog.v1')); res({ notes: s.draft.notes, w: s.draft.ex[0].sets[2].w, mem: L.state.draft.notes }); }, 50));
+      return new Promise(res => setTimeout(() => { const s = JSON.parse(__stored()); res({ notes: s.draft.notes, w: s.draft.ex[0].sets[2].w, mem: L.state.draft.notes }); }, 50));
     });
     ok(e.notes === 'from the other tab' && e.mem === 'from the other tab' && Math.abs(e.w / 0.45359237 - 100) < 1e-6, '8. a save made while another tab\'s save is not yet heard keeps both', e);
     ok(!P.errors.length, '8. no page errors', P.errors);
@@ -395,7 +397,7 @@ const SCREENS = [
       await C.page.evaluate(new Function('L', `{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.autoDone=false;L.state.settings.timerMode='off';L.makeDemo();${REAL}${START()}L.render();}`));
       await wait(300);
       const evC = (f, x) => C.page.evaluate(f, x);
-      await evC(() => { window.__n = 0; const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'ironlog.v1') window.__n++; return s.call(this, k, v); }; });
+      await evC(() => { window.__n = 0; const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'ironlog.v1' || k === 'ironlog.v1.wal') window.__n++; return s.call(this, k, v); }; });
       const saves = async f => { await evC(() => { window.__n = 0; }); await f(); await wait(700); return evC(() => window.__n); };
       const n1 = await saves(() => C.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'));
       await evC(() => { const L = window.__ironlog; L.state.settings.autoDone = true; L.saveNow(); });
@@ -421,7 +423,7 @@ const SCREENS = [
       await wait(900);
       await A.page.evaluate(() => document.activeElement.blur()); await wait(900);
       const pick = s => s && s.draft ? [s.draft.ex[1].sets[1].w == null ? null : Math.round(s.draft.ex[1].sets[1].w / 0.45359237), !!s.draft.ex[0].sets[0].done] : null;
-      const nowOf = pg => pg.evaluate(() => ({ mem: window.__ironlog.state, sto: JSON.parse(localStorage.getItem('ironlog.v1')) }));
+      const nowOf = pg => pg.evaluate(() => ({ mem: window.__ironlog.state, sto: JSON.parse(__stored()) }));
       const na = await nowOf(A.page), nb = await nowOf(B.page);
       const want = JSON.stringify([70, mode === 'tick']);
       const got = { A: pick(na.mem), B: pick(nb.mem), stored: pick(na.sto) };

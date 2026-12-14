@@ -9,14 +9,18 @@ import { normalize } from './normalize';
 import type { DraftLike } from './session';
 import { cloud } from './store';
 import type { Base, CloudSent, SyncNote } from './store';
-import { KEY, device, log } from './storage';
-import { storedElsewhere } from './save';
+import { log, NOTES_NOW } from './storage';
+import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
 
 /* ---------- the sync notes ---------- */
 
-/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account. */
-export const SYNC_KEY = KEY + '.sync';
+/** The key the sync notes are saved under: each document's last agreed copy, the device id and the account (taken over once from where an older build kept them, storage.ts notesTakenOver). */
+export const SYNC_KEY = NOTES_NOW.sync;
+/** The sync notes as stored now. */
+export function notesStored(): string | null {
+  return localStorage.getItem(SYNC_KEY);
+}
 /* The notes as they were saved, each entry checked field by field: a note that fails is dropped, with a line in the error log,
    so a damaged note never reads as agreement with the account (its document
    then merges as a first sync does, with nothing judged deleted); a damaged
@@ -168,6 +172,29 @@ export const epOf = (m: Rec | null): number => (m && typeof m.ep === 'number' ? 
    heard the other's notes wrote its own over them, so a session the other tab had synced lost its agreed copy, and
    the next sync read the tab's copy against the account's as an edit on two devices. Notes for another log (a later
    `ep`) or another account still replace these whole (onStorage, readStored). */
+/** The moment the notes as stored last stopped describing the log before them (above); 0 where they say none or cannot be read. */
+export function storedEp(): number {
+  try {
+    return epOf(rec(parseJson(notesStored() || 'null')));
+  } catch (e) {
+    // Notes that cannot be read say no moment: a pass goes on with its own.
+    log('tabs', e);
+    return 0;
+  }
+}
+/** Takes notes another tab stored for another log or another account (`m`, its text `text`) whole, in place of this tab's: their records, their account and their moment (above). */
+export function takeNotes(m: Rec, text: string): void {
+  const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
+  if (meta) cloud.meta = meta;
+  cloud.sent = sentIn(m.sent);
+  if (editAt) cloud.editAt = editAt;
+  cloud.recAt = recAt || {};
+  cloud.last = last;
+  // The notes' account with them: a tab that kept the account it read before acted for it on another's log.
+  cloud.acct = typeof m.acct === 'string' ? m.acct : null;
+  notesAt(epOf(m));
+  notesRead(text);
+}
 /** The notes' text as this tab last wrote or took it in: stored text unlike it was written by another tab and not yet taken in. */
 let notesSeen: string | null = null;
 /** The notes' text as this tab last wrote or took it in (above). */
@@ -241,7 +268,7 @@ export function notesCatchUp(): boolean {
   if (storedElsewhere() != null) return false;
   let text: string | null = null;
   try {
-    text = localStorage.getItem(SYNC_KEY);
+    text = notesStored();
   } catch (e) {
     // Storage unreadable now: this tab goes on with the notes it holds.
     log('tabs', e);
@@ -259,13 +286,29 @@ export function saveMeta(): boolean {
      it is saved: never while a write of it fails, and never over a save that
      could not be read at start (device.boot false: a blocked store, where a
      write fails anyway, or an unreadable save not kept aside). */
-  if (!device.ok) return false;
+  if (!logOnPhone()) return false;
   try {
-    if (epOf(rec(parseJson(localStorage.getItem(SYNC_KEY) || 'null'))) > notesEp) {
+    if (epOf(rec(parseJson(notesStored() || 'null'))) > notesEp) {
       log('tabs', new Error('newer sync notes from another tab; not written over'));
       return false;
     }
-    // Notes the other tab wrote and this one has not heard are joined in, never written over.
+    /* Notes the other tab wrote for this log and account, not yet heard here, are joined in, never written over: while
+       the log they describe is not yet taken in here, notesCatchUp does not join them, and these wait for them (they
+       are written once it is, mergeIn). Written over then, the other tab's record times were gone, and its last edit,
+       not yet sent, lost to an older copy. Notes of an earlier log or another account are not joined but replaced, so
+       these never wait for them: kept, notes this tab forgot at a sign-out went on naming the account, and the next
+       sign-in read the emptied log against them as every session deleted. */
+    const stored = notesStored();
+    const theirs = rec(parseJson(stored || 'null'));
+    if (
+      stored != null &&
+      stored !== notesSeen &&
+      theirs &&
+      epOf(theirs) === notesEp &&
+      (typeof theirs.acct === 'string' ? theirs.acct : null) === cloud.acct &&
+      storedElsewhere() != null
+    )
+      return false;
     notesCatchUp();
     const text = JSON.stringify({
       meta: cloud.meta,

@@ -68,7 +68,7 @@ const same = (a, b) => near(a.w, b.w) && a.r === b.r && near(a.rir, b.rir) && a.
     const P = await open(file, { browser, clock: '2026-10-24T10:00:00' });
     await P.page.evaluate(WORK);
     await wait(150);
-    const raw = await P.page.evaluate(() => localStorage.getItem('ironlog.v1'));
+    const raw = await P.page.evaluate(() => __stored());
     await P.ctx.close();
     const old = JSON.parse(raw);
     const od = old.draft;

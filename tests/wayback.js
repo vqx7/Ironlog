@@ -102,7 +102,7 @@ async function phone(browser, cloud, file, uid) {
   });
   await N.settle();
   const mine = await N.log(), rids = await N.rids();
-  const notes = await N.ev(() => JSON.parse(localStorage.getItem('ironlog.v1.sync') || '{}'));
+  const notes = await N.ev(() => JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || '{}'));
   ok(mine.sessions.length === 1 && mine.draft && rids.every(r => typeof r === 'string') && notes.meta && notes.meta.draft && notes.meta.draft.b && notes.meta.draft.b.draft, 'set up: a session and a workout in progress with a row id on every set, and the draft\'s note holding the agreed copy', { mine, notes: Object.keys(notes.meta || {}) });
 
   for (const OLD of OLDER) {

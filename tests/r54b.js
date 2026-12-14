@@ -381,7 +381,7 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => { const L = window.__ironlog; L.state.injuries = [{ m: 'chest', note: '' }]; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; d.ex = d.ex.filter(b => b.exId === 'bench'); for (const q of d.ex[0].sets) { q.w = 100; q.r = 8; q.done = true; } d._rampAsked = true; L.saveNow(); });
     const held = await ev(() => window.__ironlog.state.draft.ex[0].inj);
     await ev(() => window.__ironlog.ACT.finish()); await wait(400);
-    const saved = await ev(() => { const L = window.__ironlog; const ss = L.state.sessions[L.state.sessions.length - 1]; return { draft: !!L.state.draft, inj: ss.ex[0].inj, exId: ss.ex[0].exId, stored: JSON.parse(localStorage.getItem(L.KEY)).sessions.slice(-1)[0].ex[0].inj }; });
+    const saved = await ev(() => { const L = window.__ironlog; const ss = L.state.sessions[L.state.sessions.length - 1]; return { draft: !!L.state.draft, inj: ss.ex[0].inj, exId: ss.ex[0].exId, stored: JSON.parse(__stored()).sessions.slice(-1)[0].ex[0].inj }; });
     ok(held === 'chest' && !saved.draft && saved.exId === 'bench' && saved.inj === 'chest' && saved.stored === 'chest', 'chest flagged, bench held for it: Finish saves the hold on the exercise, on the phone too (r53 kept no record of it)', { held, saved });
     await ev(() => { const L = window.__ironlog; L.state.injuries = []; L.invalidate(); L.saveNow(); });
     const days = ['2026-08-27', '2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'];

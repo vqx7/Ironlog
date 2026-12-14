@@ -713,7 +713,7 @@ const stored = H => H.ev(async secret => {
       const L = window.__ironlog; const s = L.state; s.settings.onboarded = true;
       s.exercises.find(e => e.id === 'dbRearFly').name = 'My rear flyes';
       s.exercises.push({ id: 'c_rpd', name: 'Reverse Pec Deck', primary: 'rearDelts', secondary: [], equip: 'machine', bw: false, custom: true, archived: false, note: '' });
-      L.saveNow(); return localStorage.getItem('ironlog.v1');
+      L.saveNow(); return (window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1'));
     });
     await O.ctx.close();
     const old = JSON.parse(raw);

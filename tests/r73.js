@@ -84,13 +84,13 @@ async function started() {
     await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow(); });
     const r = await pg.evaluate(() => {
       const L = window.__ironlog;
-      const before = JSON.stringify(L.state), saved = localStorage.getItem(L.KEY), steps = L.undoStack.length;
+      const before = JSON.stringify(L.state), saved = __stored(), steps = L.undoStack.length;
       let threw = null;
       try { L.act(() => { L.state.sessions.pop(); L.state.settings.userName = 'half'; throw new Error('a change that fails halfway'); }, { undo: true }); } catch (e) { threw = e.message; }
-      const out = { threw, same: JSON.stringify(L.state) === before, savedSame: localStorage.getItem(L.KEY) === saved, steps: L.undoStack.length - steps };
+      const out = { threw, same: JSON.stringify(L.state) === before, savedSame: __stored() === saved, steps: L.undoStack.length - steps };
       // The next change saves only itself.
       L.act(() => { L.state.settings.userName = 'Vee'; });
-      const after = JSON.parse(localStorage.getItem(L.KEY));
+      const after = JSON.parse(__stored());
       out.next = { sessions: after.state ? after.state.sessions.length : (after.sessions || []).length, n: JSON.parse(before).sessions.length, name: (after.state || after).settings.userName };
       return out;
     });
@@ -112,7 +112,7 @@ async function started() {
       try { L.act(() => { L.state.draft.notes = 'half'; L.act(() => { L.state.sessions.pop(); L.state.settings.userName = 'half'; }); throw new Error('x'); }, { inProgress: true }); } catch (e) { /* thrown on */ }
       const mem = { sessions: L.state.sessions.length === n0, name: L.state.settings.userName === name0, notes: L.state.draft.notes === notes0 };
       L.act(() => { L.state.settings.weekStart = L.state.settings.weekStart; });
-      const saved = JSON.parse(localStorage.getItem(L.KEY)); const st = saved.state || saved;
+      const saved = JSON.parse(__stored()); const st = saved.state || saved;
       return { mem, savedSessions: st.sessions.length === n0, savedName: st.settings.userName === name0 };
     });
     ok(nest.mem.sessions && nest.mem.name && nest.mem.notes && nest.savedSessions && nest.savedName, '3. 2.27-F5: a whole-log change made inside a workout change that then fails is put back too, and the next change saves none of it (the 2.28 reviewed: the inner change stayed)', nest);

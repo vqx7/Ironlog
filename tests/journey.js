@@ -172,7 +172,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const O = await open('baselines/r24.html', { browser, touch: true, clock: '2026-09-20T10:00:00' });
   await O.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of L.state[k]) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); });
   await O.page.click('.hero [data-act="startSession"]:not([data-light])'); await O.page.waitForTimeout(150);
-  const old = await O.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].w = 50; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].done = true; d.ex[1].sets[0].r = 10; L.ACT.shortOpen(); L.ui.modal.mins = 30; L.ACT.shortApply(); L.saveNow(); return JSON.parse(localStorage.getItem('ironlog.v1')); });
+  const old = await O.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].w = 50; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].done = true; d.ex[1].sets[0].r = 10; L.ACT.shortOpen(); L.ui.modal.mins = 30; L.ACT.shortApply(); L.saveNow(); return JSON.parse(__stored()); });
   await O.ctx.close();
   const N = await open('index.html', { browser, touch: true, state: old, clock: '2026-09-20T10:00:00' });
   const ev2 = (f, a) => N.page.evaluate(f, a);
@@ -191,7 +191,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const O5 = await open(`baselines/${BV}.html`, { browser, touch: true, clock: '2026-09-20T10:00:00' });
     await O5.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of L.state[k]) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); });
     await O5.page.click('.hero [data-act="startSession"]:not([data-light])'); await O5.page.waitForTimeout(150);
-    const old5 = await O5.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].r = 8; document.querySelector('.sg [data-act="sDone"][data-b="0"][data-s="0"]').click(); d.ex[1].sets[0].r = 10; L.ACT.shortOpen(); L.ui.modal.mins = 30; L.ACT.shortApply(); L.saveNow(); return JSON.parse(localStorage.getItem('ironlog.v1')); }).catch(e => ({ err: String(e) }));
+    const old5 = await O5.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].r = 8; document.querySelector('.sg [data-act="sDone"][data-b="0"][data-s="0"]').click(); d.ex[1].sets[0].r = 10; L.ACT.shortOpen(); L.ui.modal.mins = 30; L.ACT.shortApply(); L.saveNow(); return JSON.parse(__stored()); }).catch(e => ({ err: String(e) }));
     await O5.ctx.close();
     ok(old5 && old5.draft && old5.draft.ex[1].sets[0].w == null && old5.draft.ex[1].sw != null, BV + ' session set up with a grey load stored empty', old5 && (old5.err || old5.draft && old5.draft.ex[1].sets[0]));
     const N5 = await open('index.html', { browser, touch: true, state: old5, clock: '2026-09-20T10:00:00' });

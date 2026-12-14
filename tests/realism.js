@@ -61,7 +61,7 @@ const r5 = v => Math.round(v / 5) * 5;
           if (mode === 'fill') s.settings.loadFill = 'fill';
           const R = s.routines[0]; R.days[0].items = LIFTS.map((e, i) => ({ uid: 'u' + i, exId: e.id, sets: e.sets, repMin: e.min, repMax: e.max, rir: e.rir, rest: 0, inc: 5 * LB, ss: null }));
           L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [LIFTS, mode, LB]);
-        state = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+        state = await ev(() => JSON.parse(__stored()));
         await P.ctx.close(); continue;
       }
       const deload = wk === DELOAD;
@@ -102,7 +102,7 @@ const r5 = v => Math.round(v / 5) * 5;
       // Nothing on the session or Today reads NaN or undefined.
       const bad = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return /NaN|undefined|Infinity/.test(document.getElementById('view').innerText); });
       if (bad) errors.push('week ' + wk + ': NaN or undefined on Today');
-      state = await ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+      state = await ev(() => JSON.parse(__stored()));
       if (wk === WEEKS) {
         const st = await ev(([ids, LB]) => { const L = window.__ironlog; const I = L.IDX();
           L.ui.tab = 'dash'; L.render(); const dash = document.getElementById('view').innerText;

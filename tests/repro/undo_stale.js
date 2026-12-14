@@ -13,11 +13,13 @@ await page.click('.hero [data-act="startSession"]:not([data-light])');
 await page.fill('[data-f="w"][data-b="0"][data-s="0"]','185');await page.fill('[data-f="r"][data-b="0"][data-s="0"]','8');
 await page.click('[data-act="sDone"][data-b="0"][data-s="0"]');
 await page.evaluate(()=>{window.__ironlog.state.draft._rampAsked=true;window.__ironlog.ACT.finishNow();});await page.waitForTimeout(200);
-console.log('before undo:',await page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id+'@'+s.date)));
+// Listed by date: the log's own order is the documents' (sessions by date) once it is read back from the phone.
+const byDate=()=>page.evaluate(()=>window.__ironlog.state.sessions.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(s=>s.id+'@'+s.date));
+console.log('before undo:',await byDate());
 // Settings > Undo (button in Your data)
 await page.click('[data-act="mClose"]').catch(()=>{});await page.evaluate(()=>{const L=window.__ironlog;L.ui.tab='settings';L.render();document.querySelectorAll('details').forEach(d=>d.open=true);});
 await page.click('#view [data-act="undo"]');await page.waitForTimeout(100);
-console.log('after undo:',await page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id+'@'+s.date)));
+console.log('after undo:',await byDate());
 await page.reload();await page.waitForFunction(()=>window.__ironlog);
-console.log('after reload:',await page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id+'@'+s.date)));
+console.log('after reload:',await byDate());
 await browser.close();})();

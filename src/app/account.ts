@@ -30,6 +30,7 @@ import {
 import { photoForget, photoPending, photoSignOut } from './photo';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
+import { canon } from './merge';
 import { acct, cloud, setState, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
 import { AUTH, codeOf, said } from './providers';
@@ -728,6 +729,8 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
       // Read while the account is still this phone's (signing out ends it): a photo change it has not taken, kept with "Keep on this phone".
       const keepPhoto = !remove && photoPending();
+      // The log as it has just reached the account (above), to tell a change made while the sign-out is on its way.
+      const asSent = remove ? canon(state) : '';
       try {
         await A.signOut();
       } catch (e) {
@@ -736,21 +739,27 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         return;
       }
       acct.user = null;
-      cloudStop(remove);
+      /* A change made while the sign-out's own request was on its way (a tap on a weak signal, or another tab's save
+         taken in) has not reached the account: the sync stopped as the sign-out began, so nothing sent it. The log
+         stays on the phone with it, as with a copy kept, and goes into the account at the next sign-in. Removed with the
+         sign-out, that change was in no place at all. */
+      const late = remove && canon(state) !== asSent;
+      const gone = remove && !late;
+      cloudStop(gone);
       // The profile photo is the account's: it goes from the phone with the sign-out, but for a change not yet
       // in the account that the lifter kept on this phone, sent when that account signs in here again.
       photoSignOut(keepPhoto);
       /* A session in progress kept on the phone carries on where it was, and
          the app stays as it is after it: sending someone mid-workout to the
          first page would read as the session lost. */
-      const mid = !remove && !!state.draft;
+      const mid = !gone && !!state.draft;
       if (!mid) {
         // Per device only: storage that refuses it shows the first page as before.
         prefSet(OB_OUT, '1');
         prefDel(OB_ACCT);
       }
       // The phone's copy goes with the sign-out: an empty log, saved, and no Undo back into the account's (undoForget).
-      if (remove)
+      if (gone)
         act(
           () => {
             undoForget();
@@ -763,7 +772,13 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         pageTo(0);
       }
       render();
-      toast(remove ? 'Signed out' : 'Signed out. A copy stays on this phone.');
+      toast(
+        late
+          ? 'Signed out. A change had not reached your account, so your log stays here.'
+          : remove
+            ? 'Signed out'
+            : 'Signed out. A copy stays on this phone.'
+      );
     };
     // With changes not yet in the account, say so first rather than "saved in your account".
     if (navigator.onLine === false && hasUnsent()) {

@@ -60,9 +60,10 @@ jobs:
       - name: The proof suite on its own, so a runner that dropped it could not hide it
         run: node tests/hygiene.js
       - name: Every suite in shard ${{ matrix.shard }} of 4, source and standalone build
-        # 55 since 2.36 (NEW-94): every suite passed in shard 4 of 2.36's run (a7b9424), which reached the 40 that stood
-        # before with one suite left; the shard's suites add up to about 40 minutes, so 40 stopped a passing run.
-        timeout-minutes: 55
+        # 75 since 2.85 (NEW-312): every suite run passed in shard 2 of 7b7844d's run, which reached the 55 that stood
+        # since 2.36 (NEW-94) with suites left; shard 2, which holds tests/integrity.js and its walks, took 53 minutes on
+        # 0e3a7e4. The same limit as WebKit's.
+        timeout-minutes: 75
         run: node tests/run.js --shard ${{ matrix.shard }}/4 --jobs 1
       - name: Screenshots from the run
         if: always()

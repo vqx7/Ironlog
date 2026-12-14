@@ -163,7 +163,7 @@ const SCREENS = [
     const okb = document.querySelector('#modal [data-act="mOk"]'); if (okb) { okb.click(); await new Promise(r => setTimeout(r, 80)); }
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { name, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, undo, prep || '', typed || null]);
   if (run(2)) {
   const cases = [
@@ -199,7 +199,7 @@ const SCREENS = [
     el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
-    return { name, changed: s1 !== s0, saved: localStorage.getItem(KEY) === L.storedJson(L.state), undo: L.undoStack.length - u0, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
+    return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, prep || '']);
   for (const [name, sel, value, prep] of [
     ['the height', '#view [data-bind="height"]', "6'1", "L.state.settings.unit='lb';"],

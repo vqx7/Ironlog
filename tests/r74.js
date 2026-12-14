@@ -311,7 +311,7 @@ async function finish(D, date) {
       await ev(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); L.ACT.cardioNew(); }); await wait(200);
       await D.page.fill('#cMin', '30'); await D.page.click('#modal [data-act="cardioSave"]'); await wait(300);
       await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.undo(); }); await wait(300);
-      const r = await ev(() => { const L = window.__ironlog; const saved = JSON.parse(localStorage.getItem(L.KEY));
+      const r = await ev(() => { const L = window.__ironlog; const saved = JSON.parse(__stored());
         return { sessions: L.state.sessions.map(s => s.date), cardio: L.state.cardio.map(c => c.date + ' ' + c.min), saved: (saved.cardio || []).length }; });
       ok(r.cardio.length === 1 && r.saved === 1 && !r.sessions.includes('2026-11-03'), '7. R74-1: an import, then 30 min of cardio, then Undo: the import goes and the cardio stays, saved (2.29 before: the cardio deleted too)', r);
       ok(!D.errors.length, '7. no page errors (import)', D.errors);
@@ -328,7 +328,7 @@ async function finish(D, date) {
       await ev(() => { document.getElementById('ms_waist').value = '84'; window.__ironlog.ACT.addMeas(); }); await wait(200);
       await ev(() => { document.getElementById('bwVal').value = '81'; window.__ironlog.ACT.addBW({ dataset: {} }); }); await wait(200);
       await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.undo(); }); await wait(300);
-      const r = await ev(() => { const L = window.__ironlog; const saved = JSON.parse(localStorage.getItem(L.KEY));
+      const r = await ev(() => { const L = window.__ironlog; const saved = JSON.parse(__stored());
         return { bw: L.state.bodyweights.map(b => b.date + ' ' + b.kg), meas: L.state.measurements.length, saved: saved.bodyweights.map(b => b.date) }; });
       ok(r.bw.includes('2026-11-05 81') && r.saved.includes('2026-11-05') && r.meas === 0, '7. R74-1: the year\'s first tape entry, then a weigh-in, then Undo: the tape entry goes and the weigh-in stays, saved (2.29 before: the weigh-in deleted too)', r);
       ok(!D.errors.length, '7. no page errors (tape)', D.errors);

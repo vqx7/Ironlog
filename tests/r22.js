@@ -108,7 +108,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
   // A phone holding only tape measurements signs in to an account with a log: both kept (was lost before r22).
   {
     const M = await open('index.html', { browser, clock: '2026-09-26T10:00:00' });
-    const raw = await M.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.measurements.push({ id: 'mm1', date: '2026-09-22', waist: 83 }); L.saveNow(); return localStorage.getItem('ironlog.v1'); });
+    const raw = await M.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.measurements.push({ id: 'mm1', date: '2026-09-22', waist: 83 }); L.saveNow(); return __stored(); });
     await M.ctx.close();
     const M2 = await open('index.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup, state: JSON.parse(raw) });
     await wait(1500);
@@ -218,7 +218,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
       L.state.routines.push(L.routineFromTemplate('ul4')); L.state.exercises.push({ id: 'c_test', name: 'Test Press', primary: 'chest', secondary: [], equip: 'cable', bw: false, rare: false, note: '', custom: true, archived: false });
       L.saveNow(); L.render();
       window.__refresh = () => { const L = window.__ironlog; L.state = L.normalize(JSON.parse(JSON.stringify(L.state))); L.invalidate(); L.render(); }; });
-    const saved = () => ev(() => JSON.parse(localStorage.getItem('ironlog.v1')));
+    const saved = () => ev(() => JSON.parse(__stored()));
     const okBtn = async () => { await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await wait(400); };
     // Remove a day with exercises in it.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.bRoutine = L.state.activeRoutineId; L.render(); });

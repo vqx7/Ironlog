@@ -403,7 +403,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     ok(j0.h === j1.h && j0.keys === j1.keys, '5. opened again, every session reads the same, the mark where Finish put it', [j0, j1]);
     const jNew = await ev(() => JSON.stringify(window.__ironlog.state.sessions));
     // The way back: r60 (what a revert of r61 republishes) keeps the mark it does not know, in place, and r61 reads it again.
-    const raw = await ev(() => localStorage.getItem('ironlog.v1'));
+    const raw = await ev(() => __stored());
     const O = await open(OLD, { browser, clock: '2026-10-15T10:00:00', state: JSON.parse(raw) });
     const jOld = await O.page.evaluate(() => JSON.stringify(window.__ironlog.state.sessions));
     /* Since 2.73 a set with no unit stored is given the unit its number lies on when the log is opened (the one change

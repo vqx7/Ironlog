@@ -13,7 +13,8 @@
    preview. The readers (rows, dates, names, sets, notes) are importing.ts's;
    the preview's sheet is sheetsimport.ts's. */
 
-import { APP_NAME, STORAGE_ID } from './config';
+import { liveStored } from './logstore';
+import { APP_NAME } from './config';
 import { addDays, andList, daysBetween, isDate, median, today, uid, WEEK_DAYS } from './util';
 import { KM_MI, LB, TYPED_STEP } from './units';
 import { LIB_NAMES_BEFORE, ML, equipAsSaved, onMachines } from './library';
@@ -36,7 +37,7 @@ import {
 } from './importing';
 import type { ImpRead } from './importing';
 import { cleanCardio, normalize, starterSigs } from './normalize';
-import { ENV, log, prefGet, unreadableForget, unreadableRaw } from './storage';
+import { ENV, log, unreadableForget, unreadableRaw } from './storage';
 import { arr, parseJson, rec } from './records';
 import { assemble, cloudStop } from './sync';
 import { isChunkId, realCount } from './chunks';
@@ -837,7 +838,7 @@ export function routineFromLog(
 
 /* The preview only (V): the preview keeps its own log so nothing tried
    there reaches the real one, which left its Stats empty. This copies the
-   real log in, read-only: the live app's copy on this phone when there is one
+   real log in, read-only: the live app's copy on this phone when there is one (logstore.ts liveStored)
    (Android, or both opened in the same browser tab), else the account's cloud
    copy (an iPhone keeps each home-screen app's storage apart). The one with
    more sessions wins. The live app and its table are never written. */
@@ -845,8 +846,8 @@ export function routineFromLog(
 export async function liveLogFetch(): Promise<{ st: State | null; err: unknown }> {
   let local: State | null = null;
   try {
-    const raw = prefGet(`${STORAGE_ID}.v1`);
-    if (raw) local = normalize(parseJson(raw));
+    const raw = await liveStored();
+    if (raw) local = normalize(raw);
   } catch (e) {
     log('preview-copy', e);
     local = null;
