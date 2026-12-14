@@ -25,107 +25,7 @@ const ONLY = process.env.R62_ONLY ? process.env.R62_ONLY.split(',') : null;
 const run = n => !ONLY || ONLY.includes(String(n));
 const N = +process.env.R62_N || 1000;
 
-// The starter routine's ids are made at random, so they are fixed: a failure names the same routine on every run.
-const FIX = "const m={};L.state.routines.forEach((r,i)=>{m[r.id]='R'+i;r.id='R'+i;});L.state.activeRoutineId=m[L.state.activeRoutineId]||L.state.activeRoutineId;L.state.sessions.forEach(s=>{if(m[s.routineId])s.routineId=m[s.routineId];});L.saveNow();";
-const DEMO = 'L.state.settings.onboarded=true;L.makeDemo();' + FIX;
-const KG = "L.state.settings.unit='kg';L.saveNow();";
-const DARK = "L.state.settings.theme='dark';L.saveNow();";
-const ACTIVE = 'const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);';
-const DAY = ACTIVE + 'const di=String(R.days.findIndex(x=>!x.rest&&x.items.length));';
-const START = DAY + "L.ui.tab='today';L.ACT.startSession({dataset:{day:di}});";
-const TAP = (act, ds) => `L.ACT.${act}({dataset:${JSON.stringify(ds)}});`;
-const OPEN = o => `L.openModal(${JSON.stringify(o)});`;
-const SAVED = "const sv=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0];";
-// [name, the log and tab, the taps that open the sheet, what the sheet must show]
-const SHEETS = [
-  ['the menu', DEMO, OPEN({ kind: 'menu' }), /Your data and backups/],
-  ['the Guide, closed', DEMO, OPEN({ kind: 'guide', open: '' }), /How this works|Guide/i],
-  ['the Guide, a topic open', DEMO + KG, OPEN({ kind: 'guide', open: 'rules' }), /A target is not a record/],
-  ['the calendar', DEMO, OPEN({ kind: 'calendar', ym: '2026-10' }), /October|2026/],
-  ['a rest week', DEMO, TAP('restWkOpen', {}) + OPEN({ kind: 'restwk' }), /Rest week/],
-  ['a day with two sessions', DEMO + SAVED + "{const c=JSON.parse(JSON.stringify(sv));c.id='two';c.t=(sv.t||0)+3600e3;L.state.sessions.push(c);L.state=L.normalize(L.state);L.invalidate();L.saveNow();}", SAVED + "L.openModal({kind:'daypick',date:sv.date});", /2 sessions/],
-  ['a question', DEMO, "L.openModal({kind:'confirm',title:'Delete this?',body:'It goes to Recently deleted.',okLabel:'Delete',fn:()=>{},danger:true});", /Delete this\?/],
-  ['a question with a second choice', DEMO, "L.openModal({kind:'confirm',title:'Save the sets?',body:'Two are not ticked.',okLabel:'Save',fn:()=>{},alt:{label:'Discard',fn:()=>{}}});", /Discard/],
-  ['a question with a quiet choice', DEMO, "L.openModal({kind:'confirm',title:'Keep it?',body:'Body.',okLabel:'Keep',fn:()=>{},alt:{label:'Not now',quiet:true,fn:()=>{}}});", /Not now/],
-  ['the picker, add to a session', DEMO + START, OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }), /Pick for me/],
-  ['the picker, searched', DEMO + START, OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: 'press', m: '' }), /Press/],
-  ['the picker, one muscle', DEMO + START, OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: 'biceps' }), /Curl/],
-  ['the picker, swap in a session', DEMO + START, TAP('bMenuDo', { op: 'bSwap', b: '0' }), /Swap exercise/],
-  ['the picker, add to a day', DEMO, "L.ui.tab='program';L.render();" + ACTIVE + "L.openModal({kind:'picker',mode:'addDay',day:0,title:'Add to day 1',q:'',m:''});", /New exercise/],
-  ['a new exercise', DEMO, TAP('exNew', {}), /New exercise/],
-  ['an exercise edited, more options open', DEMO, "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('bench'),incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});", /Edit exercise/],
-  ['a bodyweight exercise edited', DEMO, "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('pullup'),incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});", /Share of bodyweight/],
-  ['an exercise\'s history', DEMO, OPEN({ kind: 'exhist', exId: 'bench' }), /Bench/],
-  ['the exercise menu in a session', DEMO + START, TAP('bMenu', { b: '0' }), /New machine or gym/],
-  ['the exercise menu, the lift marked new', DEMO + START + TAP('bNew', { b: '0' }), TAP('bMenu', { b: '0' }), /Same machine as before/],
-  ['flag an injury', DEMO, OPEN({ kind: 'injury' }), /Flag an injury/],
-  ['the recap after Finish', DEMO + START + "{const b=L.state.draft.ex[0];b.sets.forEach(x=>{x.r=8;x.done=true;if(x.w==null)x.w=b.sw||40;});L.state.draft._rampAsked=true;L.state.draft._leftAsked=true;}", 'L.ACT.finishNow();await new Promise(r=>setTimeout(r,300));', /working sets/],
-  ['import, the text step', DEMO, OPEN({ kind: 'imp', step: 'input', text: '', err: '' }), /Import/],
-  ['the routine templates', DEMO, OPEN({ kind: 'templates', from: 'plan' }), /Pick a routine/],
-  ['the routine templates on a first run', 'L.saveNow();', OPEN({ kind: 'templates', from: 'welcome' }), /Your training/],
-  ['the routine templates after an import', 'L.saveNow();', OPEN({ kind: 'templates', from: 'welcome', imported: true }), /Your workouts are in/],
-  ['a new routine', DEMO, OPEN({ kind: 'routineNew' }), /New routine/],
-  ['the muscles of a lift, flat', DEMO, OPEN({ kind: 'exMus', exId: 'bench' }), /Muscles: /],
-  ['a lift goal, none set', DEMO, OPEN({ kind: 'goal', exId: 'bench' }), /Goal: /],
-  ['a lift goal, set', DEMO + "{const e=L.state.exercises.find(x=>x.id==='bench');e.goal={w:120,r:5};L.saveNow();}", OPEN({ kind: 'goal', exId: 'bench' }), /Remove goal/],
-  ['a load step', DEMO + START, TAP('bMenuDo', { op: 'bInc', b: '0' }), /Load step/],
-  ['log cardio', DEMO, OPEN({ kind: 'cardio' }), /Log cardio/],
-  ['log cardio in kg', DEMO + KG, OPEN({ kind: 'cardio' }), /km|Distance/],
-  ['type or dictate sets', DEMO + START, TAP('bMenuDo', { op: 'bQuick', b: '0' }), /type sets/],
-  ['type sets in kg with RPE', DEMO + KG + "L.state.settings.rirScale='rpe';L.saveNow();" + START, TAP('bMenuDo', { op: 'bQuick', b: '0' }), /rpe/],
-  ['heaviest available', DEMO + START, TAP('bMenuDo', { op: 'bMax', b: '0' }), /Heaviest available/],
-  ['a calibration set', DEMO + START, TAP('bMenuDo', { op: 'bCal', b: '0' }), /Calibration set/],
-  ['short on time', DEMO + START, TAP('shortOpen', {}), /Short on time/],
-  ['short on time, 30 minutes picked', DEMO + START, TAP('shortOpen', {}) + TAP('shortPick', { v: '30' }), /Short on time/],
-  ['a note on a lift', DEMO + START, TAP('bMenuDo', { op: 'bNote', b: '0' }), /Note: /],
-  ['pick for me, today', DEMO, OPEN({ kind: 'pickToday' }), /Pick for me/],
-  ['pick for me, in a session', DEMO + START, OPEN({ kind: 'pickEx' }), /Pick for me|Add/],
-  ['the backup text', DEMO, "L.openModal({kind:'text',title:'Backup text',help:'Select all and copy.',text:'{\"a\":1}',readonly:true});", /Backup text/],
-  ['install', DEMO, OPEN({ kind: 'install', how: 'menu' }), /Install|home screen/i],
-  ['the app icon', DEMO, OPEN({ kind: 'icon' }), /icon/i],
-  ['a past workout', DEMO, TAP('pastOpen', { date: '2026-10-20' }), /Log a past workout/],
-  ['report a problem', DEMO, TAP('fbOpen', {}), /Report|problem/i],
-  ['sign in', DEMO, "L.openModal({kind:'account',mode:'signin',email:'',pw:''});", /Sign in/],
-  ['the menu, dark', DEMO + DARK, OPEN({ kind: 'menu' }), /Your data and backups/],
-  // r62's second pass: the lift sheets in the states their actions leave them in.
-  ['typed sets not read', DEMO + START, TAP('bMenuDo', { op: 'bQuick', b: '0' }) + "document.querySelector('#qTxt').value='zz';L.ACT.qFill();", /Could not read that/],
-  ['typed sets, nothing typed', DEMO + START, TAP('bMenuDo', { op: 'bQuick', b: '0' }) + 'L.ACT.qFill();', /Type at least one set/],
-  ['typed sets for a timed hold', DEMO + START + "{const b=L.state.draft.ex[0];b.exId='plank';}", OPEN({ kind: 'quick', b: 0, text: '' }), /Timed hold/],
-  ['typed sets for a bodyweight lift', DEMO + START + "{const b=L.state.draft.ex[0];b.exId='pullup';}", OPEN({ kind: 'quick', b: 0, text: '' }), /added to bodyweight/],
-  ['a calibration set not filled in', DEMO + START, TAP('bMenuDo', { op: 'bCal', b: '0' }) + "document.querySelector('#calPred').value='3';L.ACT.calSave();", /Calibration set/],
-  ['a load step following the dumbbell rack', DEMO + "L.state.settings.gym={u:'lb',db:{lo:5,hi:100,st:5,fine:2.5,fineTo:25}};L.state=L.normalize(L.state);L.invalidate();delete L.EX('dbLateral').inc;L.saveNow();", OPEN({ kind: 'inc', exId: 'dbLateral' }), /Following the dumbbells/],
-  ['a bodyweight lift\'s goal', DEMO, OPEN({ kind: 'goal', exId: 'pullup' }), /Added load/],
-  ['the heaviest load of a bodyweight lift', DEMO, OPEN({ kind: 'max', exId: 'pullup' }), /added to bodyweight/],
-  ['a note with text', DEMO + START, "L.openModal({kind:'note',bi:0,title:'Note: Bench',text:'Left shoulder <tight> & sore'});", /Note: Bench/],
-  ['one lift\'s goal opened over another\'s, typed in', DEMO, OPEN({ kind: 'goal', exId: 'bench' }) + "document.querySelector('#goalW').value='999';" + OPEN({ kind: 'goal', exId: 'backSquat' }), /Goal: (?!Deleted)/],
-  // The plan sheets' states.
-  ['the routine templates on a first run, Your training open', "L.state.settings.profile={goal:'size',days:4};L.saveNow();L.ui.obProf=true;", OPEN({ kind: 'templates', from: 'welcome' }), /Fits your days/],
-  ['the routine templates, three days a week', DEMO + "L.state.settings.profile={days:3};L.saveNow();", OPEN({ kind: 'templates', from: 'plan' }), /Fits your days/],
-  ['the recap with PRs and an update offer', DEMO, "L.openModal({kind:'recap',title:'Session saved',lines:['5 exercises, 18 working sets','Bench <b> & co'],prs:[{name:'Barbell Bench Press',what:'Rep PR, 185 x 9',was:'was 8 reps'},{name:'Back Squat',what:'Heaviest yet',was:''}],note:'',upd:{dayName:'Push',text:'Add Cable Fly'},sid:'x'});", /2 new PRs[\s\S]*Update Push/i],
-  ['the recap with one PR', DEMO, "L.openModal({kind:'recap',title:'Session saved',lines:['1 exercise'],prs:[{name:'Bench',what:'Rep PR',was:'was 8'}],note:'',upd:null,sid:'x'});", /New PR/i],
-  // The exercise sheets' states.
-  ['a new exercise from the picker in a session', DEMO + START, OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }) + "L.ACT.exNewFromPicker({dataset:{}});", /Create and add to session/],
-  ['an exercise edited, shown on the body', DEMO + 'L.ui.exBody=true;', "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('bench'),incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});", /Hide body/],
-  ['a custom exercise edited', DEMO, "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('bench'),custom:true,incRaw:'2.5',maxRaw:'300',barRaw:'',bwfRaw:'',note:'Pause <1s> & go'}});", /Edit exercise/],
-  ['an exercise edited: renamed, then made bodyweight', DEMO, "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('bench'),incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});" + "{const n=document.querySelector('[data-ebind=\"name\"]');n.value='My bench';n.dispatchEvent(new Event('input',{bubbles:true}));const c=document.querySelector('[data-ebind=\"bw\"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));}", /Share of bodyweight/],
-  ['an exercise edited: a helper muscle added, the primary changed', DEMO, "L.openModal({kind:'exEdit',isNew:false,e:{...L.EX('bench'),incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});" + "L.ACT.secToggle({dataset:{m:'biceps'}});{const p=document.querySelector('[data-ebind=\"primary\"]');p.value='shoulders';p.dispatchEvent(new Event('change',{bubbles:true}));}", /Helper muscles/],
-  ['a new exercise with no muscle picked', DEMO, "L.openModal({kind:'exEdit',isNew:true,e:{id:'',name:'',primary:'',secondary:[],equip:'machine',bw:false,rare:false,perSide:false,note:'',custom:true,archived:false,incRaw:'',maxRaw:'',barRaw:'',bwfRaw:''}});", /Pick one/],
-  ['the muscles of a lift in 3D', DEMO + "L.ACT.mapView({dataset:{v:'3d'}});", OPEN({ kind: 'exMus', exId: 'bench' }), /Muscles: /],
-  // The choosing sheets' states.
-  ['Limited equipment, all on', DEMO, "L.ACT.eqOpen({dataset:{day:String(L.state.routines.find(r=>r.id===L.state.activeRoutineId).days.findIndex(x=>!x.rest&&x.items.length))}});", /Limited equipment/],
-  ['Limited equipment, bodyweight only', DEMO, "L.ACT.eqOpen({dataset:{day:String(L.state.routines.find(r=>r.id===L.state.activeRoutineId).days.findIndex(x=>!x.rest&&x.items.length))}});['barbell','dumbbell','machine','cable','smith','kettlebell','band','landmine','other'].forEach(k=>{const b=document.querySelector('#modal [data-act=\"eqToggle\"][data-k=\"'+k+'\"]');if(b&&b.getAttribute('aria-pressed')==='true')b.click();});", /Limited equipment/],
-  ['short on time, 15 minutes picked', DEMO + START, TAP('shortOpen', {}) + TAP('shortPick', { v: '15' }), /Short on time/],
-  ['pick for me, in a deload week', DEMO + "L.state.deloadWeek=(()=>{const d=new Date();const g=(d.getDay()+6)%7;d.setDate(d.getDate()-g);return d.toISOString().slice(0,10);})();L.invalidate();L.saveNow();", OPEN({ kind: 'pickToday' }), /Pick for me/],
-  ['the picker, swap in a session, one muscle', DEMO + START, TAP('bMenuDo', { op: 'bSwap', b: '0' }) + "{const sel=document.querySelector('#modal select[data-mbind=\"m\"]');sel.value=L.EX(L.state.draft.ex[0].exId).primary;sel.dispatchEvent(new Event('input',{bubbles:true}));}", /Swap exercise/],
-  ['the picker, a search typed', DEMO + START, OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }) + "{const q=document.querySelector('#pickQ');q.value='row';q.dispatchEvent(new Event('input',{bubbles:true}));}", /Row/],
-  // The app's own sheets: install in each browser's steps, and a past workout on a day already logged.
-  ['install, Safari 26', DEMO, OPEN({ kind: 'install', how: 'ios-safari26' }), /Add to Home Screen/],
-  ['install, older Safari', DEMO, OPEN({ kind: 'install', how: 'ios-safari' }), /Add to Home Screen/],
-  ['install, Chrome on an iPhone', DEMO, OPEN({ kind: 'install', how: 'ios-chrome' }), /Add to Home Screen/],
-  ['install, another iPhone browser', DEMO, OPEN({ kind: 'install', how: 'ios-other' }), /in Safari/],
-  ['a past workout on a day logged', DEMO + SAVED, SAVED + "L.ACT.pastOpen({dataset:{date:sv.date}});", /Already logged that day/],
-  ['the exercise menu of the last lift', DEMO + START, "L.ACT.bMenu({dataset:{b:String(L.state.draft.ex.length-1)}});", /Remove from session/]
-];
+const { SHEETS } = require('./sheetstates');
 
 (async () => {
   const browser = await engine.launch();
@@ -188,7 +88,7 @@ const SHEETS = [
         for (const mins of [15, 30, 45, 75]) call('shortPlan', d, mins);
         L.state.draft = JSON.parse(JSON.stringify(d)); L.invalidate();
         L.openModal({ kind: 'pickEx' }); out.push('pickEx sheet\t' + sheet());
-        L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }); out.push('picker sheet\t' + sheet());
+        L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }); out.push('picker sheet\t' + sheet());
         L.state.draft = null; L.invalidate();
       }
       // Strength as the goal, with priorities: the strength focus and the priority muscles in the ranking.
@@ -212,7 +112,7 @@ const SHEETS = [
       for (const l of lines) if (/"ERR (TypeError|ReferenceError|RangeError)/.test(l) && crashed.length < 5) crashed.push({ seed: 62000 + i, l: l.slice(0, 400) });
       for (const l of lines) if (/sheet\t/.test(l) && /\bundefined\b|\bNaN\b|\[object Object\]/.test(l) && leaked.length < 5) leaked.push({ seed: 62000 + i, l: l.slice(0, 400) });
     }
-    ok(!crashed.length && !leaked.length, `2. Pick for me, the swaps, Limited equipment and Short on time answer every call on all ${N} wide histories with no crash and nothing undefined or NaN in a sheet (${calls} calls and sheets, ${Math.round((Date.now() - t0) / 1000)} s)`, { crashed, leaked });
+    ok(!crashed.length && !leaked.length, `2. Pick for Me, the swaps, Limited Equipment and Short on Time answer every call on all ${N} wide histories with no crash and nothing undefined or NaN in a sheet (${calls} calls and sheets, ${Math.round((Date.now() - t0) / 1000)} s)`, { crashed, leaked });
     ok(!B.errors.length, '2. no page errors', B.errors.slice(0, 3));
     await B.ctx.close();
   }
@@ -257,7 +157,7 @@ const SHEETS = [
     const saved = await ev(() => { const s = window.__ironlog.state.sessions.slice(-1)[0]; return s ? s.ex.map(b => ({ exId: b.exId, sets: b.sets.map(x => [x.w == null ? null : Math.round(x.w / 0.45359237), x.r]) })) : null; });
     const bench = saved && saved.find(b => b.exId === 'bench');
     ok(!asked.length && bench && JSON.stringify(bench.sets) === '[[225,8],[225,8],[225,5]]', '3. Finish asks nothing and saves the bench as 225 x 8, 225 x 8, 225 x 5', { asked, saved });
-    ok(/Session saved/.test(recap) && !/\b0 ?[x×] ?\d/.test(recap), '3. the recap has no 0 x reps', recap.slice(0, 400));
+    ok(/Session Saved/.test(recap) && !/\b0 ?[x×] ?\d/.test(recap), '3. the recap has no 0 x reps', recap.slice(0, 400));
     ok(!P.errors.length, '3. no page errors', P.errors);
     await P.ctx.close();
   }

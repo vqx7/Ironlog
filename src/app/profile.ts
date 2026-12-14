@@ -89,11 +89,11 @@ const S = PROFILE_PLAN.strength,
    the routine picker on a first run) and Focus muscles (in Settings). */
 /** Goal's tip, effort in reps to spare while reps in reserve is off. */
 export const profGoalTip = (spare: boolean): string =>
-  `Size keeps the app's defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest. Heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1 (sources in the **Guide**). Both starts them at ${B.repMin} to ${B.repMax}; that and the ${B.rir} ${spare ? 'to spare' : 'in reserve'} are rules of thumb. Strength also favours stalled or near-best compounds in **Pick for me**. Your routine changes only with Apply.`;
+  `Size keeps the app's defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest. Heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1 (sources in the **Guide**). Both starts them at ${B.repMin} to ${B.repMax}; that and the ${B.rir} ${spare ? 'to spare' : 'in reserve'} are rules of thumb. Strength also favours stalled or near-best compounds in **Pick for Me**. Your routine changes only with Apply.`;
 /** Years lifting's tip, effort in reps to spare while reps in reserve is off. */
 export const profExpTip = (spare: boolean): string =>
   `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation}, as in the beginner plan (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? 'the reps to spare' : 'reps in reserve'} to that and keeps your ranges.`;
-export const PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies held size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for me** favours them.`;
+export const PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies held size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
 
 /* ---------- The app's own weekly targets ---------- */
 

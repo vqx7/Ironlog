@@ -219,7 +219,7 @@ export interface CloudDoc {
   json: string;
   /** The time each of its records was last edited by the lifter, by the record's key, where a device knows it. */
   rt?: Record<string, number>;
-  /** Written by "Switch back" (rowsswitch.ts): the one mark the documents guard lets through while the rows decide. */
+  /** Written by "Switch Back" (rowsswitch.ts): the one mark the documents guard lets through while the rows decide. */
   back?: true;
 }
 /** One document in the account, by path: read whole, and written whole only while it still holds what was read. */

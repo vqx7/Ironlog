@@ -36,7 +36,7 @@ const PLAN = [
   { reps: TOP },                                   // 1: every set at the top: up a step next week
   { reps: MID },                                   // 2: short of the top: same load next week
   { reps: TOP },                                   // 3: top again: up a step
-  { reps: TOP, trim: true },                       // 4: Short on time: trimmed lifts do not set the target
+  { reps: TOP, trim: true },                       // 4: Short on Time: trimmed lifts do not set the target
   { reps: TOP, deload: true },                     // 5: deload week: lighter, half the sets, sets no target
   { reps: MID },                                   // 6: back to the target from the last full session
   { reps: e => e.id === 'bench' ? [6, 6, 5] : MID(e) },   // 7: bench just under the range at one set
@@ -180,7 +180,7 @@ const PLAN = [
       let cut = {};
       if (step.trim) {
         cut = await ev((EXS) => { const L = window.__ironlog; L.ACT.shortOpen(); L.ui.modal.mins = 9; L.ACT.shortApply(); const d = L.state.draft; return Object.fromEntries(d.ex.filter(b => b.sets.length < EXS.find(e => e.id === b.exId).sets).map(b => [b.exId, b.sets.length])); }, EXS);
-        ok(Object.keys(cut).length >= 1, T + W + 'Short on time trims at least one lift', cut);
+        ok(Object.keys(cut).length >= 1, T + W + 'Short on Time trims at least one lift', cut);
         ok(await ev(() => !window.__ironlog.state.draft.ex.some(b => b.cut)), T + W + 'and marks none (r54: the log says it)');
       }
       // Type the reps and tick every set through the screen.

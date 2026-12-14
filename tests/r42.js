@@ -19,8 +19,8 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
           view: document.getElementById('view').innerText, over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth };
       });
       ok(/^Mon Oct 12 · /.test(c.eye), 'Today\'s date has no comma: Mon Oct 12' + T, c.eye);
-      ok(/· ~\d+ min$/.test(c.meta) && !/about/.test(c.meta), 'the day\'s minutes read ~N min' + T, c.meta);
-      ok(!/about \d+ min/.test(c.view), 'nothing on Today says "about N min"' + T);
+      ok(/· ~\d+\smin$/.test(c.meta) && !/about/.test(c.meta), 'the day\'s minutes read ~N min' + T, c.meta);
+      ok(!/about \d+\smin/.test(c.view), 'nothing on Today says "about N min"' + T);
       // 23 muscle groups (tests/map3d.js), less the ones with no target (hasTargetIn, r58).
       const m = c.map.match(/^(\d+) of (\d+) on target$/);
       ok(m && +m[2] === 23 - c.track && +m[1] <= +m[2], 'the Muscle map summary is a count out of the muscles with a target' + T, c.map);
@@ -33,18 +33,18 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       await ev(() => { const L = window.__ironlog; L.ui.mapSrc = 'avg'; L.render(); });
       await page.click('.hero [data-act="startSession"]'); await page.waitForTimeout(150);
       const m0 = await ev(() => document.querySelector('.ph .meta').textContent);
-      ok(/~\d+ min left/.test(m0) && !/about/.test(m0), 'the session header reads ~N min left before any set is ticked' + T, m0);
+      ok(/~\d+\smin left/.test(m0) && !/about/.test(m0), 'the session header reads ~N min left before any set is ticked' + T, m0);
       await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await page.waitForTimeout(150);
       const m1 = await ev(() => document.querySelector('.ph .meta').textContent);
-      ok(/~\d+ min left/.test(m1) && !/about/.test(m1), 'and after a set is ticked' + T, m1);
+      ok(/~\d+\smin left/.test(m1) && !/about/.test(m1), 'and after a set is ticked' + T, m1);
       // Short on time: the planned line, the estimate after trimming, and the toast.
       await ev(() => window.__ironlog.ACT.shortOpen()); await page.waitForTimeout(150);
       await page.click('[data-act="shortPick"][data-v="20"]'); await page.waitForTimeout(150);
       const sh = await ev(() => document.querySelector('#modal .sheet').innerText);
-      ok(/Planned: ~\d+ min\./.test(sh) && /~\d+ min after the change\./.test(sh) && !/about/i.test(sh), 'Short on time says ~N min, planned and after the change' + T, sh.slice(0, 300));
+      ok(/Planned: ~\d+\smin\./.test(sh) && /~\d+\smin after the change\./.test(sh) && !/about/i.test(sh), 'Short on Time says ~N min, planned and after the change' + T, sh.slice(0, 300));
       await ev(() => window.__ironlog.ACT.shortApply()); await page.waitForTimeout(100);
       const tt = await ev(() => document.getElementById('toast').textContent);
-      ok(/^Trimmed to ~\d+ min/.test(tt), 'its toast says Trimmed to ~N min' + T, tt);
+      ok(/^Trimmed to ~\d+\smin/.test(tt), 'its toast says Trimmed to ~N min' + T, tt);
       ok(!errors.length, 'no console errors' + T, errors);
       await browser.close();
     }

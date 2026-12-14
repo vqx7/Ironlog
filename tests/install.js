@@ -46,7 +46,7 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   ok(/Installing Ironlog/.test(await A.ev(() => document.getElementById('toast').innerText)), 'accepting says what happens next');
   // No prompt available (Firefox, or already dismissed): menu steps.
   await A.page.click('#installBar [data-act="install"]'); await A.page.waitForTimeout(200);
-  ok(/Install app/.test(await sheetText(A)) && /menu/.test(await sheetText(A)), 'without a browser prompt: the menu steps');
+  ok(/Install App/.test(await sheetText(A)) && /menu/.test(await sheetText(A)), 'without a browser prompt: the menu steps');
   await A.page.click('#modal [data-act="mClose"]');
   // Not now.
   await A.page.click('#installBar [data-act="installLater"]'); await A.page.waitForTimeout(150);
@@ -58,10 +58,10 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   await A.ev(() => { const L = window.__ironlog; localStorage.removeItem(L.KEY + '.installLater'); L.render(); }); await A.page.waitForTimeout(150);
   await A.page.click('#installBar [data-act="installLater"]'); await A.page.waitForTimeout(150);
   const said = await A.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
-  ok(said.startsWith('Hidden. Install stays in the menu, under Your data and backups.'), 'Not now says what it hid and where it stays: the menu, under Your data and backups (NEW-140; "at the top right" cut in 2.78.2, the menu being the one button there)', said);
+  ok(said.startsWith('Hidden. Install stays in the menu, under Your Data and Backups.'), 'Not now says what it hid and where it stays: the menu, under Your Data and Backups (NEW-140; "at the top right" cut in 2.78.2, the menu being the one button there)', said);
   await A.page.click('#saveState'); await A.page.waitForTimeout(250);
   await A.page.click('#modal [data-act="goBackup"]'); await A.page.waitForTimeout(300);
-  ok(!!(await A.ev(() => document.querySelector('#installPanel [data-act="install"]'))), 'and the path it names leads there: the menu > Your data and backups offers Install');
+  ok(!!(await A.ev(() => document.querySelector('#installPanel [data-act="install"]'))), 'and the path it names leads there: the menu > Your Data and Backups offers Install');
 
   // iPhone Safari: the Share > Add to Home Screen guide.
   const I = await dev({ ua: IPHONE_SAFARI });
@@ -76,21 +76,21 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   await I.page.click('#modal [data-act="mClose"]');
   await I.page.click('#installBar [data-act="installLater"]'); await I.page.waitForTimeout(150);
   const saidI = await I.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
-  ok(saidI.startsWith('Hidden. Add to Home Screen stays in the menu, under Your data and backups.'), 'iPhone: Not now names Add to Home Screen, as its button does (NEW-140)', saidI);
+  ok(saidI.startsWith('Hidden. Add to Home Screen stays in the menu, under Your Data and Backups.'), 'iPhone: Not now names Add to Home Screen, as its button does (NEW-140)', saidI);
   // A log of the lifter's own in the tab, signed out (REV33-2): installing does not carry it (the home-screen app keeps
   // its own storage) and an account does, so Create account is the one line, Get the app once it is dismissed, and the
   // install sheet offers the account where it says the log does not move.
   const IL = await dev({ ua: IPHONE_SAFARI });
   await IL.ev(() => { const L = window.__ironlog; for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow(); L.render(); });
   await IL.page.waitForTimeout(200);
-  ok(await IL.ev(() => !!document.getElementById('acctBar') && !document.getElementById('installBar') && document.querySelectorAll('.acctbar').length === 1), "a log of the lifter's own in the tab, signed out: Create account is the one line, not Get the app");
+  ok(await IL.ev(() => !!document.getElementById('acctBar') && !document.getElementById('installBar') && document.querySelectorAll('.acctbar').length === 1), "a log of the lifter's own in the tab, signed out: Create Account is the one line, not Get the app");
   await IL.page.click('#acctBar [data-act="acctLater"]'); await IL.page.waitForTimeout(150);
   ok(await IL.ev(() => !document.getElementById('acctBar') && !!document.getElementById('installBar') && document.querySelectorAll('.acctbar').length === 1), 'dismissed, Get the app takes its place, alone');
   await IL.page.click('#installBar [data-act="install"]'); await IL.page.waitForTimeout(200);
   const tl = await sheetText(IL);
-  ok(/does not move by itself: create an account first, then sign in in the app/.test(tl) && !!(await IL.ev(() => document.querySelector('#modal [data-act="acctOpen"][data-mode="signup"]'))), "the install sheet says the tab's log does not move and offers Create account", tl);
+  ok(/does not move by itself: create an account first, then sign in in the app/.test(tl) && !!(await IL.ev(() => document.querySelector('#modal [data-act="acctOpen"][data-mode="signup"]'))), "the install sheet says the tab's log does not move and offers Create Account", tl);
   await IL.page.click('#modal [data-act="acctOpen"][data-mode="signup"]'); await IL.page.waitForTimeout(300);
-  ok(!!(await IL.ev(() => document.querySelector('#modal [data-abind="email"]'))) && !/Add to Home Screen/.test(await sheetText(IL)), 'Create account there opens the account sheet in its place');
+  ok(!!(await IL.ev(() => document.querySelector('#modal [data-abind="email"]'))) && !/Add to Home Screen/.test(await sheetText(IL)), 'Create Account there opens the account sheet in its place');
   // iOS 26 Safari: Share is behind ⋯ beside the address (the default compact bar).
   const I26 = await dev({ ua: IPHONE_SAFARI_26 });
   await I26.page.click('#installBar [data-act="install"]'); await I26.page.waitForTimeout(200);

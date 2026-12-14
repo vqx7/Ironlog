@@ -77,7 +77,7 @@ const platesShown = D => D.page.evaluate(re => { const v = document.getElementBy
       text: /Small plates/.test(document.getElementById('view').innerText),
       barTip: (document.querySelector('#lt-barKg') || {}).getAttribute ? document.querySelector('#lt-barKg').closest('label').innerHTML : ''
     }));
-    ok(ui.gym && !ui.toggle && !ui.text, '2. Your gym has no Small plates toggle', ui);
+    ok(ui.gym && !ui.toggle && !ui.text, '2. Your Gym has no Small plates toggle', ui);
     ok(ui.gym && !/plates-per-side line/.test(ui.barTip), '2. the bar weight no longer says it is for the plates line', ui.barTip.slice(0, 400));
     // The saved setting is the lifter's: kept through a reload and a save.
     await D.page.reload(); await wait(600);

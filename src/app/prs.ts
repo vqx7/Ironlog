@@ -18,6 +18,10 @@ export const BAND_RANGES: readonly string[] = PR_BANDS.map((b, i) => `${i ? PR_B
 export const BAND_WORDS: Readonly<Record<number, string>> = Object.fromEntries(
   PR_BANDS.map((b, i) => [b.band, `${BAND_RANGES[i]} reps to failure`])
 );
+/** Each band as a PR's name says it, in title style (Best for 6 to 8 Reps to Failure), by band. */
+const BAND_NAMES: Readonly<Record<number, string>> = Object.fromEntries(
+  PR_BANDS.map((b, i) => [b.band, `${BAND_RANGES[i]} Reps to Failure`])
+);
 
 /** An estimate PR (type e1RM, the only kind these are given): its value, the
     best before it of any band, and its band. The analytics record a band with
@@ -35,9 +39,9 @@ export function prOverall(p: Pick<PrMark, 'value' | 'prevAll'>): boolean {
    of 11): Best estimate only when it beats every
    earlier set's estimate, else the best for its band of reps, in the words
    the toast uses, from this one table. */
-/** An estimate PR's name: Best estimate, or the best for its band of reps. */
+/** An estimate PR's name: Best Estimate, or the best for its band of reps. */
 export function prName(p: PrMark): string {
-  return prOverall(p) ? 'Best estimate' : `Best for ${(p.bb != null && BAND_WORDS[p.bb]) || 'its reps'}`;
+  return prOverall(p) ? 'Best Estimate' : `Best for ${(p.bb != null && BAND_NAMES[p.bb]) || 'Its Reps'}`;
 }
 
 /* ---------- the PR scorer ----------

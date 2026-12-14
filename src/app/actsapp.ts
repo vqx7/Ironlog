@@ -149,14 +149,14 @@ async function exportFile(
   confirmBox(
     'Did the file download?',
     `Look for ${filename}. If nothing appeared, the browser blocked the download. Copy the text instead.`,
-    'Yes, I have the file',
+    'Yes, I Have the File',
     () => {
       if (onSaved) onSaved();
       toast('Backup recorded');
     },
     false,
     {
-      label: 'Show the text instead',
+      label: 'Show the Text Instead',
       fn: asText
     }
   );
@@ -174,7 +174,7 @@ function exportBackup(): Promise<void> {
     'application/json',
     'Backup saved',
     markExported,
-    'Backup text',
+    'Backup Text',
     'Copy all of this and keep it somewhere safe. Paste it into **Import** on any device to restore.'
   );
 }
@@ -453,8 +453,8 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     else rerenderKeepScroll();
     toast(
       on
-        ? '**Reps in reserve** on: rate a set in its **RIR** box'
-        : '**Reps in reserve** off: every working set counts as hard',
+        ? '**Reps in Reserve** on: rate a set in its **RIR** box'
+        : '**Reps in Reserve** off: every working set counts as hard',
       true
     );
   },
@@ -589,7 +589,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   showBackup() {
     openModal({
       kind: 'text',
-      title: 'Backup text',
+      title: 'Backup Text',
       help: 'Select all and copy. Paste it into **Import** on any device to restore.',
       text: JSON.stringify({ app: STORAGE_ID, exported: new Date().toISOString(), state }),
       readonly: true,

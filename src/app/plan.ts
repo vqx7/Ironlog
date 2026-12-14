@@ -101,11 +101,11 @@ const BAR_SCALE_MIN = 24;
 /* ---------- small parts ---------- */
 
 /** What a muscle with no weekly target says where its target would be (any muscle may be given one). */
-const TRACKED_TIP = 'Tracked only: counted, with no target. Give it one in **Settings**, **Weekly set targets**.';
+const TRACKED_TIP = 'Tracked only: counted, with no target. Give it one in **Settings**, **Weekly Set Targets**.';
 
 /** An exercise's library tags (exTags): Most common and Less common, but not the one the list is filtered to. */
 export function exTagParts(e: Pick<Exercise, 'id'> & Partial<Pick<Exercise, 'custom' | 'rare'>>, skip?: string): Part {
-  return html`${isCommon(e) && skip !== 'common' ? html`<span class="tag common">Most common</span>` : nothing}${e.rare && skip !== 'rare' ? html`<span class="tag rare">Less common</span>` : nothing}`;
+  return html`${isCommon(e) && skip !== 'common' ? html`<span class="tag common">Most Common</span>` : nothing}${e.rare && skip !== 'rare' ? html`<span class="tag rare">Less Common</span>` : nothing}`;
 }
 
 /* A day's flag when it plans more than SESSION_CAP sets for one muscle
@@ -122,7 +122,7 @@ export function sessionCapNote(day: Day): Part {
     .sort((a, b) => b[1] - a[1]);
   if (!over.length) return nothing;
   const who = andList(over.map(([m, v]) => `${ML[m]} ${r1(v)}`));
-  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. One early study saw no extra growth past that (a rule of thumb; sources in the **Guide**). Move some to another day? Helper sets count half.`}>Heavy for one workout: ${who} sets</span></p>`;
+  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. One early study saw no extra growth past that (a rule of thumb; sources in the **Guide**). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
 }
 
 /* Plan against the usual ranges (V's choice). Picking a routine on a
@@ -215,13 +215,13 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
   const editor = open
     ? html`<div class="ied"><div class="grid3">
     <label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
-    <label class="field">${ex.timed ? 'Min seconds' : 'Rep min'}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
-    <label class="field">${ex.timed ? 'Max seconds' : 'Rep max'}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label>
-    <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
+    <label class="field">${ex.timed ? 'Min Seconds' : 'Rep Min'}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
+    <label class="field">${ex.timed ? 'Max Seconds' : 'Rep Max'}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label>
+    <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
     <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label>
-    <label class="field">Load step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}</div>
-    <div class="row u-mt8"><label class="field u-f1">Move to<select data-moveto=${it.uid} data-day=${String(di)}>${R.days.map(
+    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
+    ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}</div>
+    <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid} data-day=${String(di)}>${R.days.map(
       (d, i) =>
         html`<option value=${String(i)} .selected=${live(i === di && !it.pm)}>${dayLabel(R, i)}: ${d.name}</option>${
           R.schedule === 'weekly'
@@ -230,7 +230,7 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
         }`
     )}</select></label>
     <button class="btn sm u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button><button class="btn sm danger u-asflex-end" data-act="iDel" data-day=${String(di)} data-i=${String(ii)}>Remove</button></div>
-    ${nx ? html`<div class="row u-mt8"><button class=${linked ? 'btn sm noted' : 'btn sm '} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink superset' : 'Superset with next'}</button>${linked ? html`<span class="small muted">Paired with ${exName(nx.exId)}: alternate sets, rest once after the pair.</span>` : nothing}</div>` : nothing}
+    ${nx ? html`<div class="row u-mt8"><button class=${linked ? 'btn sm noted' : 'btn sm '} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>${linked ? html`<span class="small muted">Paired with ${exName(nx.exId)}: alternate sets, rest once after the pair.</span>` : nothing}</div>` : nothing}
     ${ex.note ? html`<p class="small muted">${ex.note}</p>` : nothing}</div>`
     : nothing;
   const letter = it.ss ? letters[it.ss] : undefined;
@@ -262,10 +262,10 @@ function dayPart(R: Routine, d: Day, di: number, weekly: boolean, dnd: boolean, 
   const dOpen = d.id === focus;
   const label = dayLabel(R, di);
   return html`<section class=${`day ${d.rest ? 'rest' : ''}`} data-did=${d.id}><div class="dh">${weekly ? nothing : html`<span class="dgrip" role="button" tabindex="0" data-di=${String(di)} aria-label=${`Move ${label}: drag, or use the arrow keys`} data-tip="Drag to reorder days">⠿</span>`}<span class="dlabel">${label}</span><input type="text" aria-label="Day name" data-dayname=${String(di)} maxlength=${LIMITS.name} .value=${fieldValue(d.name)}><button class="ib dfold" data-act="dFold" data-id=${d.id} aria-expanded=${String(dOpen)} aria-label=${`${dOpen ? 'Fold' : 'Unfold'} ${label}`}></button></div>
-    <div class="dmeta row spread"><span>${d.rest ? '' : dayMeta(d)}</span><label class="check-inline"><input type="checkbox" data-dayrest=${String(di)} .checked=${live(d.rest)}>Rest day</label></div><div class="dbody" ?hidden=${!dOpen}>${sessionCapNote(d)}
+    <div class="dmeta row spread"><span>${d.rest ? '' : dayMeta(d)}</span><label class="check-inline"><input type="checkbox" data-dayrest=${String(di)} .checked=${live(d.rest)}>Rest Day</label></div><div class="dbody" ?hidden=${!dOpen}>${sessionCapNote(d)}
     <ul class="items" data-day=${String(di)}>${d.items.map((it, ii) => itemPart(R, di, it, ii))}</ul>
-    ${weekly && dayParts(d).includes(2) ? html`<label class="field u-p0n10n12">Second workout's name<input type="text" data-daypm=${String(di)} maxlength=${LIMITS.name} .value=${fieldValue(d.pmName || '')} placeholder=${pmNameOf({ name: d.name })}></label>` : nothing}
-    <div class="row u-p0n10n12"><button class="btn sm" data-act="pickDay" data-day=${String(di)}>Add exercise</button>${weekly ? html`<button class="btn sm" data-act="pickDay" data-day=${String(di)} data-part="2">${dayParts(d).includes(2) ? 'Add to second workout' : 'Add a second workout'}</button>` : nothing}${weekly ? nothing : html`${dnd ? nothing : html`<button class="btn sm" data-act="dUp" data-day=${String(di)} ?disabled=${di === 0} aria-label=${`Move ${label} earlier`}>↑ Day</button><button class="btn sm" data-act="dDown" data-day=${String(di)} ?disabled=${di === R.days.length - 1} aria-label=${`Move ${label} later`}>↓ Day</button>`}<button class="btn sm danger" data-act="dDel" data-day=${String(di)} ?disabled=${R.days.length < 2}>Remove day</button>`}</div></div></section>`;
+    ${weekly && dayParts(d).includes(2) ? html`<label class="field u-p0n10n12">Second Workout's Name<input type="text" data-daypm=${String(di)} maxlength=${LIMITS.name} .value=${fieldValue(d.pmName || '')} placeholder=${pmNameOf({ name: d.name })}></label>` : nothing}
+    <div class="row u-p0n10n12"><button class="btn sm" data-act="pickDay" data-day=${String(di)}>Add Exercise</button>${weekly ? html`<button class="btn sm" data-act="pickDay" data-day=${String(di)} data-part="2">${dayParts(d).includes(2) ? 'Add to Second Workout' : 'Add a Second Workout'}</button>` : nothing}${weekly ? nothing : html`${dnd ? nothing : html`<button class="btn sm" data-act="dUp" data-day=${String(di)} ?disabled=${di === 0} aria-label=${`Move ${label} earlier`}>↑ Day</button><button class="btn sm" data-act="dDown" data-day=${String(di)} ?disabled=${di === R.days.length - 1} aria-label=${`Move ${label} later`}>↓ Day</button>`}<button class="btn sm danger" data-act="dDel" data-day=${String(di)} ?disabled=${R.days.length < 2}>Remove Day</button>`}</div></div></section>`;
 }
 
 /** Plan, as a template of the log and `ui`: the routine shown (ui.bRoutine), its days and its weekly volume. */
@@ -279,11 +279,11 @@ export function viewProgram(): TemplateResult {
   const tdays = trainDaysOf(R);
   const meta = tdays
     ? html`<b>${R.name}</b> · ${tdays} training days${weekly ? ' a week' : ` in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
-    : html`<b>${R.name}</b> · ${weekly ? 'fixed weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
-  const head = html`${pageTitle(isActive ? 'Active routine' : 'Not active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.`)}`;
+    : html`<b>${R.name}</b> · ${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
+  const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full
      width button of its own instead of a small one beside the ?. */
-  const libBtn = html`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
+  const libBtn = html`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
   const routineSec = section({
     sk: 'program:routine',
     key: 'routine',
@@ -292,36 +292,36 @@ export function viewProgram(): TemplateResult {
     body: html`<div class="stack">
     <label class="field">Routine<select data-bind="bRoutine">${state.routines.map(r => html`<option value=${r.id} .selected=${live(r.id === R.id)}>${r.name}${r.id === state.activeRoutineId ? ' (active)' : ''}${routineEmpty(r) ? ' (empty)' : ''}</option>`)}</select></label>
     <label class="field">Name<input type="text" data-bind="routineName" maxlength=${LIMITS.name} .value=${fieldValue(R.name)}></label>
-    <div class="row">${isActive ? html`<span class="pill green">Active routine</span>` : html`<button class="btn sm primary" data-act="rActive">Make active</button>`}
-      <button class="btn sm" data-act="rNew">New blank</button><button class="btn sm" data-act="rTemplate">New from a template</button><button class="btn sm" data-act="rDup">Duplicate</button><button class="btn sm danger" data-act="rDel" ?disabled=${state.routines.length < 2}>Delete</button></div></div>`
+    <div class="row">${isActive ? html`<span class="pill green">Active Routine</span>` : html`<button class="btn sm primary" data-act="rActive">Make Active</button>`}
+      <button class="btn sm" data-act="rNew">New Blank</button><button class="btn sm" data-act="rTemplate">New from a Template</button><button class="btn sm" data-act="rDup">Duplicate</button><button class="btn sm danger" data-act="rDel" ?disabled=${state.routines.length < 2}>Delete</button></div></div>`
   });
   const c = routineClutter();
   const clutter = c.length
-    ? html`<div class="callout yellow u-m10-0"><p class="u-m0-0-8">${c.length} routine${c.length > 1 ? 's are' : ' is'} empty or an exact duplicate, with no logged sessions: ${c.map(r => r.name + (routineEmpty(r) ? ' (empty)' : ' (duplicate)')).join(', ')}.</p><button class="btn sm" data-act="rClean">Remove ${c.length > 1 ? 'them' : 'it'}</button></div>`
+    ? html`<div class="callout yellow u-m10-0"><p class="u-m0-0-8">${c.length} routine${c.length > 1 ? 's are' : ' is'} empty or an exact duplicate, with no logged sessions: ${c.map(r => r.name + (routineEmpty(r) ? ' (empty)' : ' (duplicate)')).join(', ')}.</p><button class="btn sm" data-act="rClean">Remove ${c.length > 1 ? 'Them' : 'It'}</button></div>`
     : nothing;
   const libSec = section({
     sk: 'program:library',
     key: 'library',
-    title: 'Add exercises',
+    title: 'Add Exercises',
     sub: '',
     body: html`<div class="grid2"><input type="search" placeholder="Search" aria-label="Search exercises" data-bind="bLibQ" .value=${fieldValue(ui.bLibQ)}><select data-bind="bLibM" aria-label="Muscle"><option value="" .selected=${live(!ui.bLibM)}>All muscles</option>${MUSCLES.map(([k, l]) => html`<option value=${k} .selected=${live(ui.bLibM === k)}>${l}</option>`)}</select></div>
-    <label class="field u-mt8">+ adds to<select data-bind="bTarget">${R.days.map((d, i) => html`<option value=${String(i)} .selected=${live(i === ui.bTarget)}>${dayLabel(R, i)}: ${d.name}</option>`)}</select></label>
+    <label class="field u-mt8">+ Adds to Day<select data-bind="bTarget">${R.days.map((d, i) => html`<option value=${String(i)} .selected=${live(i === ui.bTarget)}>${dayLabel(R, i)}: ${d.name}</option>`)}</select></label>
     <div class="lib-panel"><ul class="lib" id="bLib">${bLibItems()}</ul></div>`
   });
   const schedSec = section({
     sk: 'program:schedule',
     key: 'schedule',
     title: 'Schedule',
-    sub: weekly ? 'Fixed weekdays' : 'Numbered cycle',
+    sub: weekly ? 'Fixed Weekdays' : 'Numbered Cycle',
     body: html`<div class="stack"><label class="field">Schedule<select data-bind="rSchedule">
-    <option value="cycle" .selected=${live(!weekly)}>Numbered cycle: Day 1, 2, 3… in order</option>
-    <option value="weekly" .selected=${live(weekly)}>Fixed weekdays: Monday to Sunday</option></select></label>
-    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order whatever the calendar says. Today opens on the day after your last session, so a missed workout waits instead of being skipped. A week plans the whole sessions the cycle brings round in 7 days, ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How this works</p></div>`
+    <option value="cycle" .selected=${live(!weekly)}>Numbered Cycle: Day 1, 2, 3… in order</option>
+    <option value="weekly" .selected=${live(weekly)}>Fixed Weekdays: Monday to Sunday</option></select></label>
+    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order whatever the calendar says. Today opens on the day after your last session, so a missed workout waits instead of being skipped. A week plans the whole sessions the cycle brings round in 7 days, ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
   });
   // The weekly count is in the header; a cycle of other than a week's days says its own count here.
   const dnd = !!(window.__libs && window.__libs.sortable);
   const focus = dayFocusId(R);
-  const daysBody = html`${!weekly && R.days.length !== WEEK_DAYS ? html`<p class="muted small u-m0-0-4">${totSets} sets a ${R.days.length}-day cycle ${tipButton('Drag the ⠿ beside a day number to reorder days; they renumber from their new position.', 'About days')}</p>` : nothing}<div id="dayList">${R.days.map((d, di) => dayPart(R, d, di, weekly, dnd, focus))}</div>${weekly ? nothing : html`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R.days.length >= MAX_DAYS}>+ Training day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R.days.length >= MAX_DAYS}>+ Rest day</button></div>`}`;
+  const daysBody = html`${!weekly && R.days.length !== WEEK_DAYS ? html`<p class="muted small u-m0-0-4">${totSets} sets a ${R.days.length}-day cycle ${tipButton('Drag the ⠿ beside a day number to reorder days; they renumber from their new position.', 'About days')}</p>` : nothing}<div id="dayList">${R.days.map((d, di) => dayPart(R, d, di, weekly, dnd, focus))}</div>${weekly ? nothing : html`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R.days.length >= MAX_DAYS}>+ Training Day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R.days.length >= MAX_DAYS}>+ Rest Day</button></div>`}`;
   const daysSec = section({
     sk: 'program:days',
     key: 'days',
@@ -335,7 +335,7 @@ export function viewProgram(): TemplateResult {
   const pvolSec = section({
     sk: 'program:pvol',
     key: 'pvol',
-    title: 'Weekly volume',
+    title: 'Weekly Volume',
     sub: pUnder
       ? html`<span class="pill yellow">${pUnder} under target</span>`
       : html`<span class="pill green">all on target</span>`,
@@ -363,26 +363,26 @@ function libCards(): TemplateResult {
     return html`<div class="card"><p class="u-m0">No exercises match. Clear the filters or create a new exercise.</p></div>`;
   return html`<div class="card">${list.map(
     e => html`<div class="hitem"><div class="row spread u-aistart_fwrnw"><div class="u-minw0"><b>${e.name}</b>${e.note ? html` ${tipButton(e.note, 'About ' + e.name)}` : nothing}<p class="small muted u-m2-0-0">${ML[e.primary]}${e.secondary.length ? ', plus ' + e.secondary.map(m => ML[m]).join(', ') : ''}</p></div><div class="row u-fnone_g4"><button class="btn sm" data-act="exEdit" data-ex=${e.id}>Edit</button><button class="ib sm" data-act="exDel" data-ex=${e.id} aria-label=${`Delete ${e.name}`}>✕</button></div></div>
-    <p class="small u-m6-0-0_dflex_fwrwrap_g4">${exTagParts(e, ui.libKind)}<span class="tag">${EQL[e.equip] || e.equip}</span>${e.custom ? html`<span class="tag blue">Custom</span>` : nothing}${e.bw ? html`<span class="tag">Bodyweight + load</span>` : nothing}<span class="tag">${loadWords(e)}</span>${e.perSide ? html`<span class="tag">Reps per side</span>` : nothing}${e.timed ? html`<span class="tag">Timed</span>` : nothing}${e.maxLoad != null ? html`<span class="tag">Max ${fmtWOf(e, liftMax(e) ?? 0)} ${liftU(e)}</span>` : nothing}</p></div>`
+    <p class="small u-m6-0-0_dflex_fwrwrap_g4">${exTagParts(e, ui.libKind)}<span class="tag">${EQL[e.equip] || e.equip}</span>${e.custom ? html`<span class="tag blue">Custom</span>` : nothing}${e.bw ? html`<span class="tag">Bodyweight + Load</span>` : nothing}<span class="tag">${loadWords(e)}</span>${e.perSide ? html`<span class="tag">Reps per Side</span>` : nothing}${e.timed ? html`<span class="tag">Timed</span>` : nothing}${e.maxLoad != null ? html`<span class="tag">Max ${fmtWOf(e, liftMax(e) ?? 0)} ${liftU(e)}</span>` : nothing}</p></div>`
   )}</div>`;
 }
 
 /** The exercise library, a page of Plan: every exercise, searchable and filtered, each editable. */
 export function viewLibrary(): TemplateResult {
-  return html`${pageTitle('Plan', 'Exercise library', `${state.exercises.filter(e => !e.archived).length} exercises, all editable`, html`<button class="btn sm" data-act="planBack">← Plan</button><button class="btn sm primary" data-act="exNew">New exercise</button>`)}
+  return html`${pageTitle('Plan', 'Exercise Library', `${state.exercises.filter(e => !e.archived).length} exercises, all editable`, html`<button class="btn sm" data-act="planBack">← Plan</button><button class="btn sm primary" data-act="exNew">New Exercise</button>`)}
   <div class="card stack"><input type="search" placeholder="Search exercises" aria-label="Search exercises" data-bind="libQ" .value=${fieldValue(ui.libQ)}>
   <div class="grid2"><select data-bind="libM" aria-label="Filter by muscle"><option value="" .selected=${live(!ui.libM)}>All muscles</option>${MUSCLES.map(([k, l]) => html`<option value=${k} .selected=${live(ui.libM === k)}>${l}</option>`)}</select>
   <select data-bind="libE" aria-label="Filter by equipment"><option value="" .selected=${live(!ui.libE)}>All equipment</option>${EQUIP.map(([k, l]) => html`<option value=${k} .selected=${live(ui.libE === k)}>${l}</option>`)}</select></div>
   <div class="row u-g6_aicenter"><div class="chips" role="group" aria-label="Show">${(
     [
       ['', 'All'],
-      ['common', 'Most common'],
-      ['rare', 'Less common']
+      ['common', 'Most Common'],
+      ['rare', 'Less Common']
     ] as const
   ).map(
     ([k, l]) =>
       html`<button class=${ui.libKind === k ? 'chip on' : 'chip '} data-act="libKind" data-v=${k} aria-pressed=${String(ui.libKind === k)}>${l}</button>`
-  )}</div>${tipButton(COMMON_TIP, 'About Most common and Less common')}</div></div>
+  )}</div>${tipButton(COMMON_TIP, 'About Most Common and Less Common')}</div></div>
   <div id="libList">${libCards()}</div>`;
 }
 
@@ -456,7 +456,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!c.length) return;
     confirmBox(
       `Remove ${c.length} routine${c.length > 1 ? 's' : ''}?`,
-      `${c.map(r => r.name).join(', ')}. ${c.every(plainTemplate) ? 'Ready-made ones can be added again from **New from a template**.' : `Any you changed stay under **Recently deleted** in **History** for ${TRASH_DAYS} days.`}`,
+      `${c.map(r => r.name).join(', ')}. ${c.every(plainTemplate) ? 'Ready-made ones can be added again from **New from a Template**.' : `Any you changed stay under **Recently Deleted** in **History** for ${TRASH_DAYS} days.`}`,
       'Remove',
       () => {
         let n = 0;
@@ -499,8 +499,8 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (state.routines.length < 2) return;
     confirmBox(
       'Delete routine?',
-      `"${R.name}" will be removed. Logged sessions are kept${plainTemplate(R) ? '; it can be added again from **New from a template**.' : `, and the routine stays under **Recently deleted** in **History** for ${TRASH_DAYS} days.`}`,
-      'Delete routine',
+      `"${R.name}" will be removed. Logged sessions are kept${plainTemplate(R) ? '; it can be added again from **New from a Template**.' : `, and the routine stays under **Recently Deleted** in **History** for ${TRASH_DAYS} days.`}`,
+      'Delete Routine',
       () => {
         const done = act(
           () => {
@@ -527,7 +527,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const R = curRoutineB();
     if (R.schedule === 'weekly' || R.days.length >= MAX_DAYS) return;
     act(() => {
-      R.days.push({ id: uid(), name: 'Training day', rest: false, items: [] });
+      R.days.push({ id: uid(), name: 'Training Day', rest: false, items: [] });
     });
     ui.bTarget = R.days.length - 1;
     ui.dayFocus = undefined;
@@ -611,7 +611,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       confirmBox(
         'Remove this day?',
         `${dayLabel(R, i)}: ${d.name} and its ${d.items.length} exercise${d.items.length > 1 ? 's' : ''} will be removed from the routine. Sessions you already logged are not affected.`,
-        'Remove day',
+        'Remove Day',
         go,
         true
       );
@@ -899,7 +899,7 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
     const v = t.value === 'weekly' ? 'weekly' : 'cycle';
     if (v === R.schedule) return;
     if (v === 'weekly' && R.days.length > WEEK_DAYS) {
-      toast(`Fixed weekdays needs exactly ${WEEK_DAYS} days. Remove ${R.days.length - WEEK_DAYS} first.`);
+      toast(`**Fixed Weekdays** needs exactly ${WEEK_DAYS} days. Remove ${R.days.length - WEEK_DAYS} first.`);
       rerenderKeepScroll();
       return;
     }

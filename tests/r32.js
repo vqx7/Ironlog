@@ -50,10 +50,10 @@ const seed = (L, unit, exId, list, rr) => {
     }, [seed.toString()]);
     ok(r.squat.n < 140 && r.squat.n >= 120, '193: squat after 140 x 4, 3, 3 and 140 x 4, 4, 3: the normal day drops (to ' + r.squat.n + ')', r.squat);
     const lw = Math.floor(r.squat.n * 0.9 / 2.5 + 1e-9) * 2.5;
-    ok(r.squat.l === lw && r.squat.d === lw, '193: the Lighter day and the deload are 90% of the normal day in whole steps (' + lw + '), never above it', r.squat);
+    ok(r.squat.l === lw && r.squat.d === lw, '193: the Lighter Day and the deload are 90% of the normal day in whole steps (' + lw + '), never above it', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
-    ok(new RegExp('Lighter day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
-    ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter day is 90 or under, never above last time', r.bench);
+    ok(new RegExp('Lighter Day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
+    ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);
     ok(r.bench.lr.every(v => v === 8), '193: and its grey reps are 8, so one tap never logs 90 x 15 on a "3 or more in reserve" day', r.bench);
     // Through the screen: start a Lighter day and tick the first squat set untyped.
     const ui = await P.page.evaluate(() => {
@@ -62,7 +62,7 @@ const seed = (L, unit, exId, list, rr) => {
       const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const rf = document.querySelector('.sg input[data-f="r"][data-b="0"][data-s="0"]');
       return { n: b.sets.length, w: wf.value || wf.placeholder, r: rf.placeholder };
     });
-    ok(ui.n === 2 && +ui.w === r.squat.l && ui.r === '6', '193: on screen, the Lighter day squat is 2 sets at ' + r.squat.l + ' for 6 (grey)', ui);
+    ok(ui.n === 2 && +ui.w === r.squat.l && ui.r === '6', '193: on screen, the Lighter Day squat is 2 sets at ' + r.squat.l + ' for 6 (grey)', ui);
     await P.ctx.close();
   }
 
@@ -335,7 +335,7 @@ const seed = (L, unit, exId, list, rr) => {
     const P = await open(FILE, { browser, clock: '2026-10-06T10:00:00' });
     const r = await P.page.evaluate(() => {
       const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render();
-      const mins = [...document.querySelectorAll('#view')].map(e => e.innerText).join(' ').match(/~(\d+) min/g) || [];
+      const mins = [...document.querySelectorAll('#view')].map(e => e.innerText).join(' ').match(/~(\d+)\smin/g) || [];
       // Three sessions with a cable exercise, then a session where the check is offered and passed over.
       const R = L.activeRoutine(); R.days[0].items = [{ uid: 'c', exId: 'latPulldown', sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 2.5, ss: null }];
       L.state.sessions = ['2026-09-20', '2026-09-27', '2026-10-01'].map((d, i) => ({ id: 'cs' + i, date: d, dayIdx: 0, dayId: R.days[0].id, dayName: 'A', routineId: R.id, notes: '', ex: [{ exId: 'latPulldown', sets: [{ w: 60, r: 10, rir: 2, warm: false, drop: false }] }] }));
@@ -433,13 +433,13 @@ const seed = (L, unit, exId, list, rr) => {
     ok(Math.abs(r.w1b.w - 100) < 1e-6 && !/building to/.test(r.w1b.text), 'W1: a 1 x 5 deadlift at 95 lb goes to 100', r.w1b);
     ok(r.w2.stalled === false, 'W2: squat 20, 20, 30, 22, 24, 24 working reps at 140 is not stalled by its one good day', r.w2);
     // Since r54 (V's one rule) a session clearly under its usual repeats the target, so this bad day is "below usual" and the target is the one it had.
-    ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100 kg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
+    ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100\skg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
     ok(r.w6b.w === 60 && r.w6b.kind === 'load' && r.w6b.aim === 15 && /15\+ reps in every set/.test(r.w6b.target), 'W6b: 15, 15, 15 then 14, 14, 14 on a 15 to 20 range, within 3% so it counts: stay at 60 and get back to 15+ in every set, not "43+ reps"', r.w6b);
     ok(r.run.w < 100 && /Drop to/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
-    ok(/Beat 24 reps over 4 sets at 100 kg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
+    ok(/Beat 24 reps over 4 sets at 100\skg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
     ok(!/·/.test(r.w7), 'W7: three sessions in 4 days get no trend word', r.w7);
-    ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5 lb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);
-    ok(r.w4 === 0, 'W4: a Lighter day\'s 90 x 12 to failure, weaker than 100 x 8, is not a PR', r.w4);
+    ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5\slb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);
+    ok(r.w4 === 0, 'W4: a Lighter Day\'s 90 x 12 to failure, weaker than 100 x 8, is not a PR', r.w4);
     ok(r.w4r3 === 0, 'W4: the same 90 x 12 with 3 in reserve is no PR either, read no further than 12 to failure (r72, R72-4, V 2026-11-04)', r.w4r3);
     await P.ctx.close();
   }
@@ -460,7 +460,7 @@ const seed = (L, unit, exId, list, rr) => {
       return ev(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; }); };
     // 100 x 9 at RIR 1 is 10 reps to failure, the same band as last time's 100 x 8: a new best estimate. Then 100 x 8 is weaker.
     const t1 = await tick(0, 100, 9), t2 = await tick(1, 100, 8);
-    ok(/New best estimate/.test(t1) && /estimated 1RM [\d.]+ kg/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
+    ok(/New best estimate/.test(t1) && /estimated 1RM [\d.]+\skg/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
     ok(!/PR|best/i.test(t2), 'W3: 100 x 8 after 100 x 9 in the same session is not announced', t2);
     await P.page.fill('.sg input[data-f="r"][data-b="0"][data-s="2"]', '105'); await P.page.dispatchEvent('.sg input[data-f="r"][data-b="0"][data-s="2"]', 'change');
     await P.page.click('[data-act="sDone"][data-b="0"][data-s="2"]'); await new Promise(r => setTimeout(r, 200));

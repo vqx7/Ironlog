@@ -57,7 +57,7 @@ const FILE = process.argv[2] || 'index.html';
     if (!(await ev(() => window.__ironlog.state.draft.ex[0].sets[0].done))) await page.click('[data-act="sDone"][data-b="0"][data-s="0"]');
     await ev(() => window.__ironlog.ACT.rirPick({ dataset: { b: '0', s: '0', v: '5' } })); await wait(150);
     const r = await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; return { next: L.effW(b, 1), adj: (document.getElementById('adj-0') || {}).innerText || '' }; });
-    ok(Math.abs(r.next - 8) < 1e-6 && /8 kg/.test(r.adj), 'incline dumbbell curls in kg, never done, Your gym not set: after 6 kg for 15 at 5 in reserve, the next sets are 8 kg, a dumbbell every kg rack has, not 8.5', r);
+    ok(Math.abs(r.next - 8) < 1e-6 && /8\skg/.test(r.adj), 'incline dumbbell curls in kg, never done, Your Gym not set: after 6 kg for 15 at 5 in reserve, the next sets are 8 kg, a dumbbell every kg rack has, not 8.5', r);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
   }
 
@@ -76,7 +76,7 @@ const FILE = process.argv[2] || 'index.html';
       next.push(await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; return { lb: Math.round(L.effW(b, 1) / 0.45359237 * 100) / 100, adj: ((document.getElementById('adj-0') || {}).innerText || '').replace(/\s+/g, ' ') }; }));
       await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
     }
-    ok(next[0].lb === 15 && /^Next sets: 15 lb per dumbbell/.test(next[0].adj) && next[1].lb === 10, 'incline dumbbell curls in lb, never done, Your gym not set: after 12 lb for 15 at 5 in reserve the next sets are 15 lb, and after 8 lb, 10 (r53: 17 and 13, five pounds on from a weight off the rack; r54 before V\'s call: 13 and 9, a 1 lb rack)', next);
+    ok(next[0].lb === 15 && /^Next sets: 15\slb per dumbbell/.test(next[0].adj) && next[1].lb === 10, 'incline dumbbell curls in lb, never done, Your Gym not set: after 12 lb for 15 at 5 in reserve the next sets are 15 lb, and after 8 lb, 10 (r53: 17 and 13, five pounds on from a weight off the rack; r54 before V\'s call: 13 and 9, a 1 lb rack)', next);
     // Between sessions, the same rack: a step from 12 or 17 lb is to the rack's next weight, from 12.5 a 2.5 lb step, and a drop from 12 to 10.
     const lbS = (id, exId, rr, sets) => ses(id, '2026-10-08', exId, rr, sets.map(([w, r, rir]) => [w * LB, r, rir]));
     const sg = async (sessions, exId, rr, opts) => { await log(sessions, { unit: 'lb' }); return ev(([exId, rr, opts]) => { const L = window.__ironlog; const s = L.suggest(exId, { ...L.planFor(exId), repMin: rr[0], repMax: rr[1] }, opts); return { lb: s.w == null ? null : Math.round(s.w / 0.45359237 * 100) / 100, text: s.text }; }, [exId, rr, opts || {}]); };
@@ -86,16 +86,16 @@ const FILE = process.argv[2] || 'index.html';
     const half = await sg([lbS('h', 'dbCurl', [8, 12], [[12.5, 12], [12.5, 12], [12.5, 12]])], 'dbCurl', [8, 12]);
     const light = await sg([lbS('l', 'dbCurl', [8, 12], [[12, 10], [12, 10], [12, 10]])], 'dbCurl', [8, 12], { light: true });
     const r = { easy, top12, top17, half, light };
-    ok(easy.lb === 15 && /The next step, 3 lb,/.test(top12.text) && /The next step, 3 lb,/.test(top17.text) && /The next step, 2\.5 lb,/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
+    ok(easy.lb === 15 && /The next step, 3\slb,/.test(top12.text) && /The next step, 3\slb,/.test(top17.text) && /The next step, 2\.5\slb,/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter Day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
     // The lightest dumbbells: a Lighter day or a deload keeps them, as nothing on the rack is lighter.
     const five = await sg([lbS('f', 'dbLateral', [12, 15], [[5, 13], [5, 13], [5, 13]])], 'dbLateral', [12, 15], { light: true });
     await log([ses('k2', '2026-10-08', 'dbLateral', [12, 15], [[2, 13], [2, 13], [2, 13]])], { unit: 'kg' });
     const two = await ev(() => { const L = window.__ironlog; return L.suggest('dbLateral', { ...L.planFor('dbLateral'), repMin: 12, repMax: 15 }, { deload: true }).w; });
-    ok(five.lb === 5 && Math.abs(two - 2) < 1e-9 && /about 5 lb per dumbbell/.test(five.text), 'a Lighter day on 5 lb lateral raises and a deload on 2 kg ones keep the lightest dumbbell, with the reps in reserve making them lighter (r53: about 0 lb, and 0 kg)', { five, two });
+    ok(five.lb === 5 && Math.abs(two - 2) < 1e-9 && /about 5\slb per dumbbell/.test(five.text), 'a Lighter Day on 5 lb lateral raises and a deload on 2 kg ones keep the lightest dumbbell, with the reps in reserve making them lighter (r53: about 0 lb, and 0 kg)', { five, two });
     // Your gym listing every pound to 15: the gym's own rack, as before.
     await log([lbS('g', 'dbCurl', [8, 12], [[12, 12], [12, 12], [12, 12]])], { unit: 'lb' });
     const gym = await ev(() => { const L = window.__ironlog; L.state.settings.gym = { u: 'lb', db: { lo: 5, hi: 50, st: 5, fine: 1, fineTo: 15 } }; L.invalidate(); const s = L.suggest('dbCurl', { ...L.planFor('dbCurl'), repMin: 8, repMax: 12 }, {}); delete L.state.settings.gym; L.invalidate(); return Math.round(s.w / 0.45359237 * 100) / 100; });
-    ok(gym === 13, 'with Your gym listing 12, 13, 14 and 15 lb dumbbells, 12 lb at the top of the range goes to 13, the gym\'s next bell', gym);
+    ok(gym === 13, 'with Your Gym listing 12, 13, 14 and 15 lb dumbbells, 12 lb at the top of the range goes to 13, the gym\'s next bell', gym);
   }
 
   // ---- A log kept in kg, then read in lb (the lifter switched units).
@@ -108,12 +108,12 @@ const FILE = process.argv[2] || 'index.html';
     await setStep('bench', 5 * LB);
     await startWith('bench');
     const b = await ev(() => { const L = window.__ironlog; const x = L.state.draft.ex[0]; return { sw: x.sw, hint: x.hint || '' }; });
-    ok(Math.round(b.sw / LB * 1000) / 1000 === 100 && /Every set at 42\.5 kg hit \d+: go to 100 lb and aim/.test(b.hint) && !/93\.7/.test(b.hint), 'bench logged at 42.5 kg, every set at the top, now shown in lb: the next load is 100 lb, on the 5 lb step, and the words say the 42.5 kg lifted and go to 100 lb (r52: 98.7 lb, "add 5 lb")', { lb: b.sw / LB, hint: b.hint });
+    ok(Math.round(b.sw / LB * 1000) / 1000 === 100 && /Every set at 42\.5\skg hit \d+: go to 100\slb and aim/.test(b.hint) && !/93\.7/.test(b.hint), 'bench logged at 42.5 kg, every set at the top, now shown in lb: the next load is 100 lb, on the 5 lb step, and the words say the 42.5 kg lifted and go to 100 lb (r52: 98.7 lb, "add 5 lb")', { lb: b.sw / LB, hint: b.hint });
     await setStep('bench', null);
     // Incline dumbbell press at 12.5 kg for 11, 10 and 10, short of the top: a target of reps, at 25 lb dumbbells, not 30.
     await log([ses('d1', '2026-10-08', 'incDb', [8, 12], [[12.5, 11], [12.5, 10], [12.5, 10]])], { unit: 'lb' });
     const d = await ev(() => { const L = window.__ironlog; return L.suggest('incDb', { ...L.planFor('incDb'), repMin: 8, repMax: 12 }, {}); });
-    ok(Math.round(d.w / LB * 1000) / 1000 === 30 && d.tgt && d.tgt.kind === 'load' && d.tgt.repMin === 8 && /30 lb per dumbbell is the nearest load in lb to what you did: aim for 8\+ reps in every set/.test(d.text), 'incline dumbbell press logged at 12.5 kg (27.6 lb) for 11, 10 and 10, shown in lb: the nearest dumbbells, 30 lb, for 8+ reps in every set, not the same reps at a 9% heavier load (r52 and r53: beat 31 reps at 30 lb)', { lb: d.w / LB, text: d.text, tgt: d.tgt });
+    ok(Math.round(d.w / LB * 1000) / 1000 === 30 && d.tgt && d.tgt.kind === 'load' && d.tgt.repMin === 8 && /30\slb per dumbbell is the nearest load in lb to what you did: aim for 8\+ reps in every set/.test(d.text), 'incline dumbbell press logged at 12.5 kg (27.6 lb) for 11, 10 and 10, shown in lb: the nearest dumbbells, 30 lb, for 8+ reps in every set, not the same reps at a 9% heavier load (r52 and r53: beat 31 reps at 30 lb)', { lb: d.w / LB, text: d.text, tgt: d.tgt });
     // Light dumbbells and the empty bar logged in kg, read in lb (the review of r54's first fix, which rounded every target of reps down: 0 lb, 5 lb for 4 kg, and 40 lb on the 45 lb bar).
     const snaps = [];
     for (const [exId, kg, rr] of [['dbLateral', 2, [10, 20]], ['dbLateral', 4, [10, 20]], ['bench', 20, [6, 10]]]) {
@@ -122,7 +122,7 @@ const FILE = process.argv[2] || 'index.html';
     }
     // The bar's kind changed on purpose in 2.29 (NEW-69, tests/r74.js section 2): 45 lb is the 20 kg bar 2% heavier,
     // under 1.5 reps by the rep formula, so the reps to beat stand there; until 2.29 they went back to the bottom.
-    ok(JSON.stringify(snaps.map(x => [x.lb, x.kind])) === '[[5,"load"],[10,"load"],[45,"reps"]]' && snaps[2].light === 45, 'logged in kg, read in lb: 2 kg dumbbells go to 5 lb and 4 kg to 10 lb, the nearest, each for the bottom of the range (13% heavier); the empty 20 kg bar goes to the 45 lb bar, the reps to beat kept (2% heavier, NEW-69), a Lighter day too, never under it (r53: the same reps at 5, 10 and 45 lb, and 40 lb on a Lighter day)', snaps);
+    ok(JSON.stringify(snaps.map(x => [x.lb, x.kind])) === '[[5,"load"],[10,"load"],[45,"reps"]]' && snaps[2].light === 45, 'logged in kg, read in lb: 2 kg dumbbells go to 5 lb and 4 kg to 10 lb, the nearest, each for the bottom of the range (13% heavier); the empty 20 kg bar goes to the 45 lb bar, the reps to beat kept (2% heavier, NEW-69), a Lighter Day too, never under it (r53: the same reps at 5, 10 and 45 lb, and 40 lb on a Lighter Day)', snaps);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
   }
 
@@ -132,10 +132,10 @@ const FILE = process.argv[2] || 'index.html';
     await log([ses('e1', '2026-10-08', 'bench', [6, 10], [[40, 8, 4], [40, 8, 4], [40, 8, 4]])], { unit: 'kg', rirScale: 'rpe' });
     await setStep('bench', 2.5);
     const r = await ev(() => { const L = window.__ironlog; const p = { ...L.planFor('bench'), repMin: 6, repMax: 10, rir: 1 }; const s = L.suggest('bench', p, {}); const b = { hint: s.text, last: s.last, basis: s.basis }; return { text: s.text, why: L.whyTarget(b) }; });
-    ok(/RPE 6 at 40 kg against a target of RPE 9/.test(r.text) && !/RIR/.test(r.why), 'on the RPE scale, an easy set\'s reason says RPE 6 against a target of RPE 9, and Why this target says no RIR (r52: "RIR 4 ... a target of 1")', r);
+    ok(/RPE 6 at 40\skg against a target of RPE 9/.test(r.text) && !/RIR/.test(r.why), 'on the RPE scale, an easy set\'s reason says RPE 6 against a target of RPE 9, and Why this target says no RIR (r52: "RIR 4 ... a target of 1")', r);
     await log([ses('e1', '2026-10-08', 'bench', [6, 10], [[40, 8, 4], [40, 8, 4], [40, 8, 4]])], { unit: 'kg', rirScale: undefined });
     const w = await ev(() => { const L = window.__ironlog; return L.suggest('bench', { ...L.planFor('bench'), repMin: 6, repMax: 10, rir: 1 }, {}).text; });
-    ok(/RIR 4 at 40 kg against a target of 1, so that load was light/.test(w), 'in whole reps in reserve the words are as before', w);
+    ok(/RIR 4 at 40\skg against a target of 1, so that load was light/.test(w), 'in whole reps in reserve the words are as before', w);
     await setStep('bench', null);
   }
 
@@ -248,7 +248,7 @@ const FILE = process.argv[2] || 'index.html';
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
     const c = await ev(() => { const L = window.__ironlog; const S = L.state; for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]]; L.invalidate(); return { text: L.coach().text, plan: L.planFor('machCurl').repMax }; });
-    ok(mc && +c.plan === 15 && /is at the top of its range at 30 kg and has stalled over the last 5 weeks: it is due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
+    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks: it is due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
   }
 
   // ---- An every-other-day routine counts 3 sessions as a week on plan (V's call, 2026-10-18, after the audit).
@@ -301,7 +301,7 @@ const FILE = process.argv[2] || 'index.html';
       L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:weak'] = true; L.ui.volMode = 'region'; L.render();
       const vol = txt([...document.querySelectorAll('#dashSummary .srow')].find(e => /^Volume/.test(txt(e))));
       const radar = txt([...document.querySelectorAll('#view p.headline')].find(e => /region/i.test(e.textContent)));
-      const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below target').length;
+      const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below Target').length;
       L.ui.volMode = 'avg'; L.render();
       const row = [...document.querySelectorAll('#view .mrow')].find(e => /^Chest/.test(txt(e)));
       L.ui.tab = 'today'; L.ui.folds['today:map'] = true; L.ui.mapSrc = 'avg'; L.render();
@@ -309,7 +309,7 @@ const FILE = process.argv[2] || 'index.html';
       return { weeks: a && a._weeks, chest: a && Math.round(a.chest * 100) / 100, st: Object.fromEntries(['chest', 'upperBack', 'lats', 'sideDelts'].map(m => [m, st[m].st])), coach: L.coach().text, vol, radar, flagged, row: row ? row.querySelector('.fill').className : '', legend };
     }, [from, opts]);
     const three = await mwf('2026-09-14', {});
-    ok(three.weeks === 3 && three.chest === 6.67 && three.st.chest === 'plan' && three.coach === 'Every muscle on plan, nothing stalled.' && /Every muscle on plan\./.test(three.vol) && three.radar === 'Every region on plan.' && three.flagged === 0 && /\bplan\b/.test(three.row) && /Below target 0/.test(three.legend) && /On plan 2/.test(three.legend), 'Strength 5 x 5 on Monday, Wednesday and Friday, every set done: over 3 weeks holding four A days, chest at 6.7 of 7 is on plan in the coach, the summary, Muscles, Volume, the radar and the map, not below target (r53 and r54 before this: "do every planned set" to a lifter doing every one)', three);
+    ok(three.weeks === 3 && three.chest === 6.67 && three.st.chest === 'plan' && three.coach === 'Every muscle on plan, nothing stalled.' && /Every muscle on plan\./.test(three.vol) && three.radar === 'Every region on plan.' && three.flagged === 0 && /\bplan\b/.test(three.row) && /Below Target 0/.test(three.legend) && /On Plan 2/.test(three.legend), 'Strength 5 x 5 on Monday, Wednesday and Friday, every set done: over 3 weeks holding four A days, chest at 6.7 of 7 is on plan in the coach, the summary, Muscles, Volume, the radar and the map, not below target (r53 and r54 before this: "do every planned set" to a lifter doing every one)', three);
     const one = await mwf('2026-09-28', {});
     ok(one.weeks === 1 && one.chest === 5 && one.coach === 'Every muscle on plan, nothing stalled.' && one.flagged === 0, 'the same after one full week, a B, A, B week: chest at 5 of 7 is on plan, five muscles read nothing below target', one);
     const cut = await mwf('2026-09-14', { cut: 4 });
@@ -330,7 +330,7 @@ const FILE = process.argv[2] || 'index.html';
       L.invalidate(); L.saveNow();
       return { days: R.days.map(d => d.rest ? 'rest' : 'train').join(' '), plan: L.weekStats().planDays };
     });
-    ok(r.days === 'train rest train rest train rest rest' && r.plan === 3, 'Build my own routine: three training days with rest days between, so a week plans 3 sessions once each day has an exercise (r53: three days and no rest, 7 a week)', r);
+    ok(r.days === 'train rest train rest train rest rest' && r.plan === 3, 'Build My Own Routine: three training days with rest days between, so a week plans 3 sessions once each day has an exercise (r53: three days and no rest, 7 a week)', r);
   }
 
   // ---- A past workout logged in a week marked as a deload is set up as a normal day (the audit: the mark does not say which day it began).
@@ -339,7 +339,7 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => window.__ironlog.ACT.pastOpen({ dataset: { date: '2026-10-13' } }));
     await page.click(`[data-act="pastGo"][data-day="${R0.i}"]`); await wait(150);
     const d = await ev(() => { const x = window.__ironlog.state.draft; return { deload: x.deload, past: x.past, name: x.dayName, sets: x.ex.map(b => b.sets.length), note: x.notes }; });
-    ok(d.past && d.deload === false && d.name === R0.name && JSON.stringify(d.sets) === JSON.stringify(R0.sets) && !d.note, 'Deload week tapped this week, then Tuesday logged as a past workout: it opens as the normal day, all its sets, not as a deload (r53: half the sets, marked deload)', { d, R0 });
+    ok(d.past && d.deload === false && d.name === R0.name && JSON.stringify(d.sets) === JSON.stringify(R0.sets) && !d.note, 'Deload Week tapped this week, then Tuesday logged as a past workout: it opens as the normal day, all its sets, not as a deload (r53: half the sets, marked deload)', { d, R0 });
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.deloadWeek = null; L.saveNow(); });
   }
 
@@ -347,7 +347,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([sesM('h1', '2026-10-13', [['bench', [6, 10], [[90, 8, 3]]]], { deload: true, free: false, dayName: 'Upper A (deload)' })], { unit: 'kg' });
     const h = await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); const b = document.querySelector('.hitem .pick'); return b ? b.innerText.replace(/\s+/g, ' ').trim() : ''; });
-    ok(/^Upper A deload Tue, Oct 13\b/.test(h) && !/\(deload\)/.test(h), 'a deload session in History reads "Upper A" with its deload tag, not "Upper A (deload) deload"', h);
+    ok(/^Upper A Deload Tue, Oct 13\b/.test(h) && !/\(deload\)/.test(h), 'a deload session in History reads "Upper A" with its deload tag, not "Upper A (deload) deload"', h);
   }
 
   ok(!P.errors.length, 'no page errors', P.errors);

@@ -1092,7 +1092,7 @@ export async function cloudFlush(): Promise<void> {
     cloudFail(e);
   }
 }
-/* "Switch back" (rowsswitch.ts): the rows have decided the log since the switch, and the documents are frozen as
+/* "Switch Back" (rowsswitch.ts): the rows have decided the log since the switch, and the documents are frozen as
    they were then (the guard, SUPABASE.md Part 9). Every document is written over with this phone's whole log, which
    equals the rows at the account's last change, each over the copy read and marked `back`, the one mark the guard
    lets through, each record's time sent beside it (`rt`) and the latest of them as the document's edit time (`et`),
@@ -1893,10 +1893,10 @@ async function takeAccount(id: string): Promise<boolean> {
   let use = false;
   if (from && mine) {
     const a = await fx.ask(
-      'A log from another account is on this phone',
+      'A log from another account is on this phone.',
       "Add it to this account, or use this account's log?\n\nUsing this account's log keeps the other one on this phone until that account signs in here again.",
-      'Add it to this account',
-      "Use this account's log"
+      'Add It to This Account',
+      "Use This Account's Log"
     );
     if (a === 'cancel') {
       // Nothing merges without an answer.

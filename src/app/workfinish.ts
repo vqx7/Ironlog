@@ -165,14 +165,14 @@ function askSetsLeft(d: Draft): boolean {
     confirmBox(
       `${left + typedWork} of ${n} sets not done`,
       `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'} ${fewer}`,
-      `Mark ${total > 1 ? 'them' : 'it'} done and save`,
+      `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
       () => {
         asked();
         markAll();
       },
       false,
       {
-        label: 'Save without them',
+        label: 'Save Without Them',
         fn: () => {
           asked();
           saveAfterRamps();
@@ -184,13 +184,13 @@ function askSetsLeft(d: Draft): boolean {
   confirmBox(
     `${left} of ${n} sets not done`,
     `Finish now and they are left out. ${fewer}`,
-    'Finish now',
+    'Finish Now',
     () => {
       asked();
       finish();
     },
     false,
-    { label: 'Keep going', fn: () => {} }
+    { label: 'Keep Going', fn: () => {} }
   );
   return true;
 }
@@ -254,7 +254,7 @@ function askRamps(d: Draft): boolean {
       saveAfterRamps();
     };
     confirmBox(
-      'These look like ramp-up sets',
+      'These look like ramp-up sets.',
       `${[...new Set(ramps.map(r => r.bi))]
         .map(bi => {
           const rs = ramps.filter(r => r.bi === bi);
@@ -263,7 +263,7 @@ function askRamps(d: Draft): boolean {
         .join(
           '; '
         )}. Lighter and easy, before your top set. Mark ${ramps.length > 1 ? 'them' : 'it'} as warm-up${ramps.length > 1 ? 's' : ''}?`,
-      `Mark as warm-up${ramps.length > 1 ? 's' : ''}`,
+      `Mark as Warm-Up${ramps.length > 1 ? 's' : ''}`,
       () => {
         const dd = state.draft;
         if (!dd) return;
@@ -282,7 +282,7 @@ function askRamps(d: Draft): boolean {
         done();
       },
       false,
-      { label: 'Keep as working sets', fn: done }
+      { label: 'Keep as Working Sets', fn: done }
     );
     return true;
   }
@@ -296,12 +296,12 @@ function askUnchecked(d: Draft): boolean {
   const list = unchecked.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`).join(', ');
   const total = unchecked.reduce((a, u) => a + u.n, 0);
   confirmBox(
-    'Some sets are not marked done',
+    'Some sets are not marked done.',
     `${total} set${total > 1 ? 's have' : ' has'} reps entered but no checkmark, so ${total > 1 ? 'they' : 'it'} will not be saved: ${list}.`,
-    `Mark ${total > 1 ? 'them' : 'it'} done and save`,
+    `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
     () => markAll(),
     false,
-    { label: 'Save without them', fn: saveAfterRamps }
+    { label: 'Save Without Them', fn: saveAfterRamps }
   );
   return true;
 }
@@ -413,7 +413,7 @@ export function finishNow(): void {
       ]
         .filter(Boolean)
         .join(' '),
-      blanks.length ? 'Add loads' : 'Add the help',
+      blanks.length ? 'Add Loads' : 'Add the Help',
       () => {
         const dr = state.draft;
         if (!dr) return;
@@ -436,7 +436,7 @@ export function finishNow(): void {
         }
       },
       false,
-      { label: 'Save anyway', fn: save }
+      { label: 'Save Anyway', fn: save }
     );
   else save();
 }
@@ -671,7 +671,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (rirTip) prefSet(RIRTIP_KEY, '1');
   openModal({
     kind: 'recap',
-    title: device.ok ? 'Session saved' : 'Not saved on this phone',
+    title: device.ok ? 'Session Saved' : 'Not Saved on This Phone',
     lines,
     prs: prList,
     note: prs.length

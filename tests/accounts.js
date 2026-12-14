@@ -67,7 +67,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const W = await device(null, false, true); await wait(600);
   const pg = D => D.ev(() => { const p = document.getElementById('obPage'); return p ? p.dataset.step : null; });
   ok((await pg(W)) === 'acct', 'first run opens on the account page, not Today');
-  ok(await W.ev(() => { const c = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signup"]'), s = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signin"]'); return !!c && !!s && c.classList.contains('primary') && c.getBoundingClientRect().height >= 44 && s.getBoundingClientRect().height >= 44; }), 'Create account is the main button, with I have an account under it');
+  ok(await W.ev(() => { const c = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signup"]'), s = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signin"]'); return !!c && !!s && c.classList.contains('primary') && c.getBoundingClientRect().height >= 44 && s.getBoundingClientRect().height >= 44; }), 'Create Account is the main button, with I Have an Account under it');
   // r31.2 (V, 2026-10-06), r33: the first page shows what the app does (since r33 a swipeable tour, tested in
   // tests/r33.js), then the account with one short line on what it is for, and Continue without an account as a plain link, not a
   // button like the others. No tagline under the wordmark (r29.4 still holds).
@@ -75,20 +75,20 @@ fs.cpSync(DIST, tmp, { recursive: true });
     return { top: t ? [...t.children].map(e => e.tagName).join(',') : null, feats: f.map(li => li.querySelector('h2').innerText.trim()), shown: f.every(li => !!li.querySelector('.obv')), ps: c ? [...c.querySelectorAll('p')].map(p => p.innerText) : [], h: c && c.querySelector('h2') ? c.querySelector('h2').textContent : null,
       notNow: n ? { btn: n.classList.contains('btn'), link: n.classList.contains('linkbtn'), h: Math.round(n.getBoundingClientRect().height), text: n.innerText.trim() } : null, fits: (document.getElementById('page')||document.documentElement).scrollHeight <= window.innerHeight + 2 }; });
   ok(obCopy.top === 'H1' && obCopy.feats.length === 5 && obCopy.shown, 'the first page shows the wordmark, then the tour of what the app does, each slide with its picture', obCopy);
-  ok(obCopy.h === 'Save your log' && obCopy.ps.length === 1 && obCopy.ps[0] === 'Backed up, on every device', 'Save your log says in one short line what the account is for', obCopy.ps);
-  ok(obCopy.notNow && !obCopy.notNow.btn && obCopy.notNow.link && obCopy.notNow.h >= 44 && obCopy.notNow.text === 'Continue without an account', 'Continue without an account is a plain link, worded for what it does, not a third button', obCopy.notNow);
+  ok(obCopy.h === 'Save Your Log' && obCopy.ps.length === 1 && obCopy.ps[0] === 'Backed up, on every device', 'Save your log says in one short line what the account is for', obCopy.ps);
+  ok(obCopy.notNow && !obCopy.notNow.btn && obCopy.notNow.link && obCopy.notNow.h >= 44 && obCopy.notNow.text === 'Continue Without an Account', 'Continue Without an Account is a plain link, worded for what it does, not a third button', obCopy.notNow);
   ok(obCopy.fits, 'the whole first page fits a 390 x 844 screen without scrolling');
   ok(await W.ev(() => getComputedStyle(document.querySelector('.tabs')).display === 'none' && getComputedStyle(document.querySelector('header.top')).display === 'none' && !document.getElementById('acctBar') && !document.querySelector('.hero')), 'the setup pages stand alone: no tabs, header, second prompt or session card');
   await W.page.click('#obPage [data-act="obAcctLater"]'); await wait(150);
-  ok((await pg(W)) === 'start' && await W.ev(() => !document.querySelector('#obPage [data-bind="userName"]') && document.querySelectorAll('#obPage [data-act="obUnit"]').length === 2 && ['obSample', 'obFree', 'obOwn'].every(a => document.querySelector(`#obPage [data-act="${a}"]`)) && !!document.querySelector('#obPage [data-act="impOpen"]')), 'Continue without an account: Set up asks the units (no name since r69), then how to start (routine, log now, build, import)');
+  ok((await pg(W)) === 'start' && await W.ev(() => !document.querySelector('#obPage [data-bind="userName"]') && document.querySelectorAll('#obPage [data-act="obUnit"]').length === 2 && ['obSample', 'obFree', 'obOwn'].every(a => document.querySelector(`#obPage [data-act="${a}"]`)) && !!document.querySelector('#obPage [data-act="impOpen"]')), 'Continue Without an Account: Set up asks the units (no name since r69), then how to start (routine, log now, build, import)');
   await W.page.reload(); await W.page.waitForFunction(() => window.__ironlog && document.getElementById('obPage') && document.getElementById('obPage').dataset.step !== undefined, null, { timeout: 15000 }); await wait(600);
-  ok((await pg(W)) === 'start', 'Continue without an account is remembered on this device after a relaunch');
+  ok((await pg(W)) === 'start', 'Continue Without an Account is remembered on this device after a relaunch');
   await W.page.click('#obPage [data-act="obAcctBack"]'); await wait(150);
   ok((await pg(W)) === 'acct', '‹ Account goes back to the account page');
   // A new person signs up from page 1: once the email is confirmed, Set up follows by itself.
   await W.page.click('#obPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
   await fill(W, 'signup', 'newbie@example.com', 'first pass 1');
-  ok((await sheet(W) || {}).mode === 'wait', 'Create account on page 1 goes to Check your email');
+  ok((await sheet(W) || {}).mode === 'wait', 'Create Account on page 1 goes to Check Your Email');
   fake.confirm('newbie@example.com');
   await W.page.click('#modal [data-act="acctWaitNow"]').catch(() => {}); await wait(1500);
   ok(await synced(W) && !(await sheet(W)) && (await pg(W)) === 'start' && !(await W.ev(() => document.querySelector('#obPage [data-act="obAcctBack"]'))), 'confirmed: signed in and on Set up, with no way back to the account page', await pg(W));
@@ -103,7 +103,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
     await W4.page.click('#obPage [data-act="obSample"]'); await wait(150);
     await W4.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await wait(300);
     const first = await W4.ev(() => ({ today: !!document.querySelector('.hero'), bar: !!document.getElementById('acctBar') }));
-    ok(first.today && !first.bar, 'r32: right after Continue without an account, Today does not offer the account again', first);
+    ok(first.today && !first.bar, 'r32: right after Continue Without an Account, Today does not offer the account again', first);
     const after = await W4.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'w4', date: L.today(), dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: null, warm: false, drop: false }] }] }); L.invalidate(); L.saveNow(); L.render(); return !!document.getElementById('acctBar'); });
     ok(after, 'r32: once a session is saved, the slim account line is back');
     await W4.ctx.close();
@@ -128,23 +128,23 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(!(await A.ev(() => document.getElementById('acctBar'))), 'Not now hides it');
   // NEW-140 (V, 2026-11-12): it says what it hid and where that stays, and the menu at the top right has both.
   const said = await A.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
-  ok(said.startsWith('Hidden. Sign in and Create account stay in the menu at the top right.'), 'Not now says what it hid and where it stays (NEW-140)', said);
+  ok(said.startsWith('Hidden. Sign In and Create Account stay in the menu at the top right.'), 'Not now says what it hid and where it stays (NEW-140)', said);
   await A.page.click('#saveState'); await wait(250);
-  ok(await A.ev(() => !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signin"]') && !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signup"]')), 'and the menu at the top right has Sign in and Create account');
+  ok(await A.ev(() => !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signin"]') && !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signup"]')), 'and the menu at the top right has Sign in and Create Account');
   await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
   await A.page.reload(); await A.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(800);
   ok(!(await A.ev(() => document.getElementById('acctBar'))), 'and it stays hidden after a relaunch');
   await openData(A);
   // r34.2: signed out, the account panel is the one line on where the log is (no second storage line).
   ok(await A.ev(() => { const p = document.getElementById('acctPanel'), i = document.getElementById('syncInfo'), d = document.getElementById('dataSec'); return !!p && !i && d.querySelector('.panel') === p && /Saved on this (phone|device) only/.test(p.innerText); }), 'Your data: the account panel is at the top, and says once where the log is');
-  ok(/Create account/.test(await text(A, '#acctPanel')) && /Sign in/.test(await text(A, '#acctPanel')), 'signed out: Your data offers Create account and Sign in');
+  ok(/Create Account/.test(await text(A, '#acctPanel')) && /Sign In/.test(await text(A, '#acctPanel')), 'signed out: Your data offers Create Account and Sign in');
   const pOut = await note(A, '#privacy');
   ok(/nothing sent without an account/.test(pOut.line) && pOut.tip.startsWith('No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner. Opening or updating the app downloads it'), 'signed out: the privacy line says nothing leaves the phone, its i every word it said before r69 and the rest', pOut);
   ok(!(await A.ev(() => window.__ironlog.cloudState().on)) && fake.log.filter(l => l.startsWith('GET /rest') || l.startsWith('POST /rest')).length === 0, 'signed out: no requests to the database');
 
   // ---- 2. Create an account.
   await A.page.click('#acctPanel [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
-  ok((await sheet(A)).mode === 'signup', 'Create account opens the sign-up sheet');
+  ok((await sheet(A)).mode === 'signup', 'Create Account opens the sign-up sheet');
   const ac = await A.ev(() => [...document.querySelectorAll('#modal input')].map(i => i.type + ':' + i.autocomplete).join(' '));
   ok(ac === 'email:email password:new-password', 'fields let the phone fill and save the password (' + ac + ')');
   await fill(A, 'signup', 'v@example.com', 'short');
@@ -165,7 +165,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // Item 61a: "I have confirmed" before the link was opened says so, and nothing is signed in.
   await A.page.click('#modal [data-act="acctWaitNow"]'); await A.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && !m.busy && m.err; }, null, { timeout: 10000 });
   sh = await sheet(A);
-  ok(sh && sh.mode === 'wait' && /Not confirmed yet/.test(sh.err) && !(await A.ev(() => window.__ironlog.acctUser())), 'before the link is opened, "I have confirmed" says not yet', sh);
+  ok(sh && sh.mode === 'wait' && /Not confirmed yet/.test(sh.err) && !(await A.ev(() => window.__ironlog.acctUser())), 'before the link is opened, "I Have Confirmed" says not yet', sh);
   ok(await A.ev(() => window.__ironlog.acctWaiting() && !Object.keys(localStorage).some(k => (localStorage.getItem(k) || '').includes('correct horse 1'))), 'while waiting, the password is held in memory only, never stored');
   await A.page.click('#modal [data-act="mClose"]');
   ok(!(await A.ev(() => window.__ironlog.acctWaiting())) && !(await A.ev(() => localStorage.getItem('ironlog.v1.acctWait'))), 'closing the sheet stops waiting and forgets the password');
@@ -237,17 +237,17 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await openData(B);
   await B.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
   const so = await B.ev(() => { const m = document.getElementById('modal'); const ok = m.querySelector('[data-act="mOk"]'), alt = m.querySelector('[data-act="mAlt"]'); return { t: m.innerText.replace(/\s+/g, ' '), ok: ok && ok.innerText.trim(), okPrimary: ok && ok.classList.contains('primary'), alt: alt && alt.innerText.trim(), altLink: alt && alt.classList.contains('linkbtn') && !alt.classList.contains('btn'), altH: alt && Math.round(alt.getBoundingClientRect().height) }; });
-  ok(so.ok === 'Sign out' && so.okPrimary && /saved in your account/.test(so.t) && !/shared/i.test(so.t), 'Sign out is the main button and says the log is in the account, with no shared-phone talk', so);
-  ok(so.alt === 'Sign out, keep a copy on this phone' && so.altLink && so.altH >= 44, 'keeping a copy on the phone is the quiet second choice, a 44 px link', so);
+  ok(so.ok === 'Sign Out' && so.okPrimary && /saved in your account/.test(so.t) && !/shared/i.test(so.t), 'Sign Out is the main button and says the log is in the account, with no shared-phone talk', so);
+  ok(so.alt === 'Sign Out, Keep a Copy on This Phone' && so.altLink && so.altH >= 44, 'keeping a copy on the phone is the quiet second choice, a 44 px link', so);
   await B.page.click('#modal [data-act="mAlt"]'); await wait(800);
   ok(!(await B.ev(() => window.__ironlog.cloudState().on)) && (await B.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sB1', 'keep: signed out, the log stays on the phone');
   ok((await pg(B)) === 'acct' && await B.ev(() => document.body.classList.contains('obmode')), 'keep: the app opens on the first page');
   await B.page.reload(); await B.page.waitForFunction(() => window.__ironlog); await B.page.waitForFunction(() => document.getElementById('obPage') || document.querySelector('.tabs:not([hidden])') && !document.body.classList.contains('obmode'), null, { timeout: 8000 }).catch(() => {}); await wait(300);
   ok((await pg(B)) === 'acct', 'keep: still the first page after the app is reopened', await B.ev(() => ({ ob: document.body.classList.contains('obmode'), flag: localStorage.getItem('ironlog.v1.signedOut'), html: document.getElementById('view').innerHTML.slice(0, 200) })));
   await B.page.click('#obPage [data-act="obAcctLater"]'); await wait(200);
-  ok((await pg(B)) === null && await B.ev(() => window.__ironlog.ui.tab === 'today' && !document.body.classList.contains('obmode')), 'keep: Continue without an account opens the log kept on the phone');
+  ok((await pg(B)) === null && await B.ev(() => window.__ironlog.ui.tab === 'today' && !document.body.classList.contains('obmode')), 'keep: Continue Without an Account opens the log kept on the phone');
   await openData(B);
-  ok(/Create account/.test(await text(B, '#acctPanel')), 'keep: Your data offers sign-in again');
+  ok(/Create Account/.test(await text(B, '#acctPanel')), 'keep: Your data offers sign-in again');
   await logOn(B, 'sB-local', 90); await wait(1500);
   ok(!sessIn(rowsOf('v@example.com')).includes('sB-local'), 'after signing out, nothing more is sent');
   await openData(C);
@@ -272,11 +272,11 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await D.page.goto(fake.base + '/ironlog/index.html' + frag); await D.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(1500);
   sh = await sheet(D);
   // Item 61b: the confirming browser asks where Ironlog is used, and syncs nothing until answered.
-  ok(sh && sh.mode === 'where' && /Email confirmed/i.test(sh.text) && /Where do you use Ironlog\?/.test(sh.text) && /home-screen app/.test(sh.text) && /Here in this browser/.test(sh.text), 'confirmation link in a browser: says it worked and asks where Ironlog is used', sh);
+  ok(sh && sh.mode === 'where' && /Email Confirmed/i.test(sh.text) && /Where do you use Ironlog\?/.test(sh.text) && /Home-Screen App/.test(sh.text) && /Here in This Browser/.test(sh.text), 'confirmation link in a browser: says it worked and asks where Ironlog is used', sh);
   ok(!(await D.ev(() => window.__ironlog.cloudState().on)), 'nothing syncs in that browser before the answer');
   await D.page.click('#modal [data-act="acctWhere"][data-v="app"]'); await wait(600);
   sh = await sheet(D);
-  ok(sh && /Switch back to the app/.test(sh.text) && /signs in by itself/.test(sh.text), '"The home-screen app": says to switch back, where it signs in by itself', sh);
+  ok(sh && /Switch Back to the App/.test(sh.text) && /signs in by itself/.test(sh.text), '"The home-screen app": says to switch back, where it signs in by itself', sh);
   ok(!(await D.ev(() => window.__ironlog.cloudState().on)) && !(await D.ev(() => window.__ironlog.acctUser())), 'that browser is signed out again and not syncing');
   ok(sessIn(rowsOf('v@example.com')).join() === before, 'nothing that browser held was uploaded', sessIn(rowsOf('v@example.com')));
   ok(!(await D.ev(() => location.hash)), 'the tokens are cleared from the address bar');
@@ -306,7 +306,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await logOn(D2, 'sD2-here', 75);
   await D2.page.goto(linkOf(await tok('auto@example.com'))); await D2.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(1200);
   await D2.page.click('#modal [data-act="acctWhere"][data-v="here"]');
-  ok(await synced(D2) && !(await sheet(D2)), '"Here in this browser": signed in and syncing');
+  ok(await synced(D2) && !(await sheet(D2)), '"Here in This Browser": signed in and syncing');
   ok(sessIn(rowsOf('auto@example.com')).includes('sD2-here'), 'that browser\'s log joins the account', sessIn(rowsOf('auto@example.com')));
   // Closing the question without answering is the safe choice: signed out, nothing sent.
   const D3 = await device();
@@ -382,7 +382,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(st.on && /Your account refused the save/.test(st.err || '') && ((await text(A, '#syncInfo')).match(/Your account refused the save/g) || []).length === 1, 'refused by the database: says the table permissions need fixing and keeps retrying', st);
   // Refused is not offline (REV34-9): the phone is online, so nothing says to wait for the connection.
   const refusedSaid = { info: await text(A, '#syncInfo'), menu: await A.ev(() => document.getElementById('saveState').getAttribute('aria-label')) };
-  ok(/Not saving/.test(refusedSaid.info) && !/back online|Waiting to save/.test(refusedSaid.info) && /Your account needs attention/.test(refusedSaid.menu), 'refused: Settings says Not saving and the reason, never "once back online", and the menu says the account needs attention', refusedSaid);
+  ok(/Not Saving/.test(refusedSaid.info) && !/back online|Waiting to save/i.test(refusedSaid.info) && /Your account needs attention/.test(refusedSaid.menu), 'refused: Settings says Not saving and the reason, never "once back online", and the menu says the account needs attention', refusedSaid);
   fake.setDeny(false);
   await A.ev(() => window.__ironlog.flush()); await wait(800);
   ok(sessIn(rowsOf('v@example.com')).includes('sA-denied') && (await A.ev(() => window.__ironlog.cloudState().status)) === 'synced', 'once fixed, sync catches up');
@@ -430,7 +430,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const Q = await device();
   await openFb(Q);
   const qs = await Q.ev(() => { const m = document.getElementById('modal'); return { t: m.innerText, box: !!m.querySelector('[data-fbind="msg"]'), signin: !!m.querySelector('[data-act="acctOpen"][data-mode="signin"]') }; });
-  ok(/Sign in to send a report/.test(qs.t) && qs.signin && !qs.box && fake.feedback.length === 0, 'signed out: Report a problem asks to sign in, and nothing can be sent', qs);
+  ok(/Sign in to send a report/.test(qs.t) && qs.signin && !qs.box && fake.feedback.length === 0, 'signed out: Report a Problem asks to sign in, and nothing can be sent', qs);
   // The server refuses a signed-out report even if the app were bypassed.
   ok(await Q.ev(async (base) => { const r = await fetch(base + '/rest/v1/feedback', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ category: 'bug', message: 'spam spam spam spam' }) }); return r.status === 401; }, fake.base) && fake.feedback.length === 0, 'the database refuses a report without an account');
   ok(/Reports you send go to the app owner/.test(await Q.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); const p = document.getElementById('privacy'); return p.innerText + ' ' + p.querySelector('.tipi').getAttribute('data-tip'); })), 'the privacy line says reports go to the app owner (in its i since r69)');

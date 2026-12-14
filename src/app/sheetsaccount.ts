@@ -17,6 +17,7 @@ import { CAMERA_ICON, MENU_ICON } from './icons';
 import { photoUrl } from './photo';
 import { closeX } from './sheetsmisc';
 import { captchaOn } from './captcha';
+import { marked } from './marks';
 
 /** The account service the menu offers: none inside Claude (retired), where the artifact keeps the log. */
 const menuAuth = () => (AUTH() && !(window.claude && typeof window.claude.use === 'function') ? AUTH() : null);
@@ -49,11 +50,11 @@ function photoHead(): TemplateResult | typeof nothing {
 /** The profile photo, large, with Change photo, Remove photo and Close; Close alone once it is gone. */
 export function photoSheet(): TemplateResult {
   const u = photoUrl();
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="phH"><div class="sheet-h"><h3 id="phH">Profile photo</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="phH"><div class="sheet-h"><h3 id="phH">Profile Photo</h3>${closeX()}</div>
     ${u ? html`\x3cimg class="pbig" src=${u} alt="Your profile photo">` : html`<p class="small muted u-m0">No profile photo.</p>`}
     <div class="row u-mt10">${
       u
-        ? html`<label class="btn">Change photo<input type="file" accept="image/*" data-photo hidden></label><button type="button" class="btn danger" data-act="photoDel">Remove photo</button>`
+        ? html`<label class="btn">Change Photo<input type="file" accept="image/*" data-photo hidden></label><button type="button" class="btn danger" data-act="photoDel">Remove Photo</button>`
         : nothing
     }<button type="button" class="btn" data-act="mClose">Close</button></div></div>`;
 }
@@ -65,26 +66,26 @@ export function menuSheet(m: { first?: true | undefined }): TemplateResult {
   const st = saveStateNow();
   const dot = st.cls ? html`<span class=${'mdot ' + st.cls} aria-hidden="true"></span>` : nothing;
   const acc = u
-    ? html`<div class="row spread u-fwrnw_g10"><div class="u-minw0"><p class="small muted u-m0">Signed in as</p><p class="u-m2-0-0_owany"><b>${u.email}</b></p></div><button class="btn sm" data-act="acctSignOut">Sign out</button></div>
-    <p class="small u-m8-0-0">${dot}${cloud.on ? st.txt : 'Not saving to your account right now.'}${cloud.on ? nothing : html` <button class="linkbtn" data-act="acctRetry">Try again</button>`}</p>`
+    ? html`<div class="row spread u-fwrnw_g10"><div class="u-minw0"><p class="small muted u-m0">Signed in as</p><p class="u-m2-0-0_owany"><b>${u.email}</b></p></div><button class="btn sm" data-act="acctSignOut">Sign Out</button></div>
+    <p class="small u-m8-0-0">${dot}${cloud.on ? st.txt : 'Not saving to your account right now.'}${cloud.on ? nothing : html` <button class="linkbtn" data-act="acctRetry">Try Again</button>`}</p>`
     : A
-      ? html`<p class="u-m0"><b>Not signed in.</b> Your log is on this phone only.</p><div class="row u-mt10"><button class="btn primary" data-act="acctOpen" data-mode="signin">Sign in</button><button class="btn" data-act="acctOpen" data-mode="signup">Create account</button></div>`
+      ? html`<p class="u-m0"><b>Not signed in.</b> Your log is on this phone only.</p><div class="row u-mt10"><button class="btn primary" data-act="acctOpen" data-mode="signin">Sign In</button><button class="btn" data-act="acctOpen" data-mode="signup">Create Account</button></div>`
       : html`<p class="small u-m0">${dot}${st.txt}</p>`;
   // Not saving says to export a backup, so the button is here, beside the dot that says it, as when a backup is due.
   const notSaving = st.cls === 'bad';
   const due =
     notSaving || backupDue()
-      ? html`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? 'Not saving.' : 'Backup due.'}</b></span><button class="btn sm" data-act="export">Export backup</button></div>`
+      ? html`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? 'Not saving.' : 'Backup due.'}</b></span><button class="btn sm" data-act="export">Export Backup</button></div>`
       : nothing;
   const item = (act: string, label: string, cat?: string) =>
     html`<button type="button" class="mnu" data-act=${act} data-cat=${cat || nothing}><span>${label}</span><span aria-hidden="true">›</span></button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuH"><div class="sheet-h">${photoHead()}<h3 id="menuH" class="u-f1">${ENV === 'preview' ? PREVIEW_NAME : APP_NAME}</h3>${
     photoUrl()
-      ? html`<button type="button" class="linkbtn u-minh44" data-act="photoDel">Remove photo</button>`
+      ? html`<button type="button" class="linkbtn u-minh44" data-act="photoDel">Remove Photo</button>`
       : nothing
   }${closeX()}</div>
   <div class="panel" id="menuAcct">${acc}</div>${due}
-  <div class="mnus">${item('fbOpen', 'Report a problem', 'bug')}${acct.reader && FB() ? item('fbInbox', 'Reports inbox') : nothing}${item('guideOpen', 'Guide')}${m.first ? nothing : html`${item('goLayout', 'Show, hide, or reorder sections')}${item('goBackup', 'Your data and backups')}`}</div>
+  <div class="mnus">${item('fbOpen', 'Report a Problem', 'bug')}${acct.reader && FB() ? item('fbInbox', 'Reports Inbox') : nothing}${item('guideOpen', 'Guide')}${m.first ? nothing : html`${item('goLayout', 'Show, Hide, or Reorder Sections')}${item('goBackup', 'Your Data and Backups')}`}</div>
   <p class="small muted u-m12-0-0">Version ${DISPLAY_VERSION}</p></div>`;
 }
 
@@ -111,22 +112,22 @@ export function fbSheet(m: FeedbackModal): TemplateResult {
   if (F && !u)
     return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || '')}
     <p class="u-m0-0n12">Sign in to send a report, so a reply can reach you.</p>
-    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign in</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create account</button></div>
-    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the details</button> and send them to the app owner.</p></div>`;
+    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button></div>
+    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
   // The count is the span's text, set whole (reportInput sets it as each letter is typed), so no part of it is lit-html's to keep.
   const n = String(m.msg || '').length;
   // Only the app's own JPEG data URL is ever shown (a security rule): m.shot comes from fbShrink's canvas, and the check keeps it so if that changes.
   const shot =
     m.shot && FB_SHOT_RE.test(m.shot)
       ? html`<div class="fbshot"><img src=${m.shot} alt="Screenshot to send"><button type="button" class="btn sm" data-act="fbShotDel">Remove</button></div>`
-      : html`<label class="btn sm fbpick">Add a screenshot<input type="file" accept="image/png,image/jpeg,image/heic,image/heif,image/webp" id="fbShot" hidden></label>`;
+      : html`<label class="btn sm fbpick">Add a Screenshot<input type="file" accept="image/png,image/jpeg,image/heic,image/heif,image/webp" id="fbShot" hidden></label>`;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || '')}<div class="stack">
   ${kinds}
   <label class="field">${FB_ASK[cat]}<textarea data-fbind="msg" maxlength=${FB_MAX} rows="5" placeholder=${FB_HINT[cat] || ''}>${m.msg || ''}</textarea><span class="fbcount small muted" id="fbCount" aria-live="polite" .textContent=${`${n} / ${FB_MAX}`}></span></label>
   <div><p class="small muted u-m0-0-6">Screenshot, optional. One image, up to ${FB_IMG_MB} MB.</p><div class="row">${shot}</div></div>
   <p class="small muted u-m0">${u ? `Replies go to ${u.email}. ` : ''}Device details are added, never your workouts. ${tipButton(FB_WHAT, 'What is attached')}</p>
   ${m.err ? html`<p class="small u-cred_m0" role="alert">${m.err}</p>` : nothing}
-  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m.busy}>${m.busy ? 'Sending' : F ? 'Send' : 'Copy report'}</button></div></div>`;
+  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m.busy}>${m.busy ? 'Sending' : F ? 'Send' : 'Copy Report'}</button></div></div>`;
 }
 
 /** The characters of a report's time shown in the inbox: its date and its time to the minute. */
@@ -150,7 +151,7 @@ function fbItem(x: FbItem): TemplateResult {
     .replace(
       'T',
       ' '
-    )}${x.reply_to ? ` · ${x.reply_to}` : ''}</span></p><p class="u-m4-0-0_wsprew_owany">${String(x.message)}</p>${shot}${ticket}<details class="small muted"><summary>Attached by the app</summary><pre class="fbctx">${JSON.stringify(x.context || {}, null, 1)}</pre></details></div></li>`;
+    )}${x.reply_to ? ` · ${x.reply_to}` : ''}</span></p><p class="u-m4-0-0_wsprew_owany">${String(x.message)}</p>${shot}${ticket}<details class="small muted"><summary>Attached by the App</summary><pre class="fbctx">${JSON.stringify(x.context || {}, null, 1)}</pre></details></div></li>`;
 }
 /** The owner's inbox: the reports, newest first, read-only. */
 export function fbInboxSheet(m: { items: FbItem[] | null; err?: string | undefined }): TemplateResult {
@@ -162,7 +163,7 @@ export function fbInboxSheet(m: { items: FbItem[] | null; err?: string | undefin
       : !it.length
         ? html`<p class="muted">No feedback yet.</p>`
         : html`<ul class="clist fbinbox">${it.map(fbItem)}</ul>`;
-  return html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="fbiH"><div class="sheet-h"><h3 id="fbiH">Feedback inbox</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
+  return html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="fbiH"><div class="sheet-h"><h3 id="fbiH">Feedback Inbox</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 }
 
 /* ---------- the account sheet ---------- */
@@ -174,13 +175,13 @@ export function fbInboxSheet(m: { items: FbItem[] | null; err?: string | undefin
    A field's value follows the sheet's (live): a new code asked for empties
    the field even while it holds what was typed. */
 function codeField(m: AccountModal): TemplateResult {
-  return html`<label class="field">Code from the email<input type="text" inputmode="numeric" autocomplete="one-time-code" data-abind="code" .value=${live(m.code || '')} enterkeyhint="go"></label><button type="button" class="btn primary fullw" data-act="acctCode" ?disabled=${!!m.busy}>Confirm with the code</button><div class="row"><button type="button" class="linkbtn tall" data-act="acctResend" ?disabled=${!!m.busy}>Send a new code</button></div>`;
+  return html`<label class="field">Code from the Email<input type="text" inputmode="numeric" autocomplete="one-time-code" data-abind="code" .value=${live(m.code || '')} enterkeyhint="go"></label><button type="button" class="btn primary fullw" data-act="acctCode" ?disabled=${!!m.busy}>Confirm with the Code</button><div class="row"><button type="button" class="linkbtn tall" data-act="acctResend" ?disabled=${!!m.busy}>Send a New Code</button></div>`;
 }
 /** What the button says while a request is out, by the page it is on (not "Working"). */
 const BUSY: Partial<Record<AcctMode, string>> = {
-  signin: 'Signing in',
-  signup: 'Creating your account',
-  forgot: 'Sending the link',
+  signin: 'Signing In',
+  signup: 'Creating Your Account',
+  forgot: 'Sending the Link',
   newpw: 'Saving'
 };
 /** The account sheet: sign in, create an account, a reset link, a new password, waiting for the confirmation, where the app is used, or a message. */
@@ -194,32 +195,32 @@ export function acctSheet(m: AccountModal): TemplateResult {
      config.ts has its key; drawn into by Turnstile once the sheet is drawn (screens.ts, afterSheet). */
   const check = captchaOn() ? html`<div data-captcha></div>` : nothing;
   const go = (label: string) =>
-    html`<button type="submit" class="btn primary fullw" data-act="acctSubmit" ?disabled=${!!m.busy}>${m.busy ? BUSY[m.mode] || 'One moment' : label}</button>`;
+    html`<button type="submit" class="btn primary fullw" data-act="acctSubmit" ?disabled=${!!m.busy}>${m.busy ? BUSY[m.mode] || 'One Moment' : label}</button>`;
   const link = (mode: AcctMode, label: string) =>
     html`<button type="button" class="linkbtn tall" data-act="acctMode" data-mode=${mode}>${label}</button>`;
   const T: Record<AcctMode, string> = {
-    signin: 'Sign in',
-    signup: 'Create account',
+    signin: 'Sign In',
+    signup: 'Create Account',
     forgot: 'Reset password',
     newpw: 'New password',
-    sent: m.title || 'Check your email',
-    wait: 'Check your email',
-    where: m.title || 'Email confirmed'
+    sent: m.title || 'Check Your Email',
+    wait: 'Check Your Email',
+    where: m.title || 'Email Confirmed'
   };
   const b =
     m.mode === 'signin'
-      ? html`${email}${pw('Password', 'current-password', false)}${err}${m.needCode ? codeField(m) : nothing}${check}${go('Sign in')}<div class="row spread">${link('forgot', 'Forgot password?')}${link('signup', 'Create an account')}</div>`
+      ? html`${email}${pw('Password', 'current-password', false)}${err}${m.needCode ? codeField(m) : nothing}${check}${go('Sign In')}<div class="row spread">${link('forgot', 'Forgot password?')}${link('signup', 'Create an Account')}</div>`
       : m.mode === 'signup'
-        ? html`${email}${pw('Password (8 or more characters)', 'new-password', true)}${err}${check}${go('Create account')}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link('signin', 'I have an account')}</div>`
+        ? html`${email}${pw('Password (8 or more characters)', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
         : m.mode === 'forgot'
-          ? html`${email}${err}${check}${go('Email me a reset link')}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link('signin', 'Back to sign in')}</div>`
+          ? html`${email}${err}${check}${go('Email me a reset link')}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link('signin', 'Back to Sign In')}</div>`
           : m.mode === 'newpw'
             ? html`${pw('New password (8 or more characters)', 'new-password', true)}${err}${go('Save new password')}`
             : m.mode === 'wait'
-              ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I have confirmed</button><div class="row">${link('signup', 'Use a different email')}</div>`
+              ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I Have Confirmed</button><div class="row">${link('signup', 'Use a Different Email')}</div>`
               : m.mode === 'where'
-                ? html`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The home-screen app</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in this browser</button>`
-                : html`<p class="u-m0">${m.msg || ''}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
+                ? html`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>`
+                : html`<p class="u-m0">${marked(m.msg || '')}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
   const title = T[m.mode] || 'Account';
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div><form class="stack" id="acctForm" novalidate>${b}</form></div>`;
 }

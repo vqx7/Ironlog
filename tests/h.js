@@ -299,4 +299,7 @@ async function wkDate(page, v) {
   }, v);
   await new Promise(r => setTimeout(r, 150));
 }
-module.exports = { open, tab, cspFix, build, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };
+/* The page joins a number to its unit with a no-break space where text is drawn (keepUnits, view.ts), so a line built
+   from the engine's or a format's words, with a plain space, is compared with the screen as the page draws it. */
+const asDrawn = s => String(s).replace(/(\d)\x20(lb|kg|km|mi|cm|min|sec)\b/g, '$1\u00a0$2');
+module.exports = { open, tab, asDrawn, cspFix, build, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

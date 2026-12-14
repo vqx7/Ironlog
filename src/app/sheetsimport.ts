@@ -22,7 +22,7 @@ import { impBuild, impMatch } from './importflow';
 
 /** A name matched this well or better, to the exercise picked, is listed under "matched" rather than "Check these". */
 const SURE_AT = 0.85;
-/** Sessions "What was read" lists, and the cardio entries the preview names. */
+/** Sessions "What Was Read" lists, and the cardio entries the preview names. */
 const SHOWN = { sessions: 40, cardio: 3, bad: 8, odd: 4 } as const;
 /** The characters of a column's name in the column picker. */
 const COL_CHARS = 30;
@@ -38,13 +38,13 @@ const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(
-    'Import workouts',
+    'Import Workouts',
     html`<p class="small muted u-m0-0-8">Notes, a spreadsheet or another app's export. You check it before it is saved.</p>
-    <label class="btn primary fullw u-posrel">Choose a file<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,text/plain,application/json" class="u-posabs_w1_h1_o0"></label>
+    <label class="btn primary fullw u-posrel">Choose a File<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,text/plain,application/json" class="u-posabs_w1_h1_o0"></label>
     <p class="small muted u-m10-0-4">or paste it</p>
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${'Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120'}>${m.text || ''}</textarea>
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : nothing}
-    <button class="btn fullw u-mt10" data-act="impRead">Read it</button>
+    <button class="btn fullw u-mt10" data-act="impRead">Read It</button>
     <p class="small muted hastip u-m10-0-0" data-tip=${WHAT_TIP}>What can I import?</p>`
   );
 }
@@ -53,7 +53,7 @@ function mapStep(m: ImpPreviewModal): TemplateResult {
   const tab = m.tab;
   const head = (tab && tab.rows[0]) || [];
   const opt = (f: string, label: string, need?: boolean) =>
-    html`<label class="field">${label}${need ? '' : html` <span class="muted">(optional)</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
+    html`<label class="field">${label}${need ? '' : html` <span class="muted">(Optional)</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
       (h, i) =>
         html`<option value=${String(i)} ?selected=${!!tab && tab.map[f] === i}>${String(h || 'Column ' + (i + 1)).slice(0, COL_CHARS)}</option>`
     )}</select></label>`;
@@ -76,7 +76,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     const top = new Set(c.map(x => x.id));
     const v = m.pick[n];
     const g = m.guess[n];
-    return html`<div class="imp-ex"><div class="imp-n">${n}</div><select data-imppick=${n} aria-label=${`${n} is`}><option value="new" ?selected=${v === 'new'}>New exercise</option>${c.map(
+    return html`<div class="imp-ex"><div class="imp-n">${n}</div><select data-imppick=${n} aria-label=${`${n} is`}><option value="new" ?selected=${v === 'new'}>New Exercise</option>${c.map(
       x => html`<option value=${x.id} ?selected=${v === x.id}>${exName(x.id)}</option>`
     )}<option disabled>──────</option>${lib
       .filter(e => !top.has(e.id))
@@ -97,7 +97,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>
   ${date0 ? html`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? ' to ' + fmtDate(dateN) : ''}</p>` : nothing}
   ${b.dup ? html`<p class="small u-m6-0-0">${b.dup} already in your log, skipped.</p>` : nothing}
-  <div class="u-mt10"><p class="small muted u-m0-0-6_fw600">Weights in the file are</p><div class="ob-units">${(
+  <div class="u-mt10"><p class="small muted u-m0-0-6_fw600">Weights in the File</p><div class="ob-units">${(
     ['lb', 'kg'] as const
   ).map(
     k =>
@@ -130,7 +130,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
   ${r.cut ? html`<p class="small u-m6-0-0_cyellow">Only the first ${IMP_MAX_ROWS.toLocaleString()} rows were read. Split the file to import the rest.</p>` : nothing}
   ${
     b.sessions.length
-      ? html`<details class="subsec u-mt8" id="impRead"><summary>What was read</summary>${b.sessions
+      ? html`<details class="subsec u-mt8" id="impRead"><summary>What Was Read</summary>${b.sessions
           .slice(0, SHOWN.sessions)
           .map(
             x =>
@@ -145,7 +145,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
           )}${b.sessions.length > SHOWN.sessions ? html`<p class="small muted">and ${b.sessions.length - SHOWN.sessions} more</p>` : nothing}</details>`
       : nothing
   }
-  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length)}>Import ${b.sessions.length} session${b.sessions.length === 1 ? '' : 's'}${b.cardio.length ? ` and ${b.cardio.length} cardio` : ''}</button>
+  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length)}>Import ${b.sessions.length} ${b.sessions.length === 1 ? 'Session' : 'Sessions'}${b.cardio.length ? ` and ${b.cardio.length} Cardio` : ''}</button>
   <button class="btn fullw u-mt6" data-act="impBack">Back</button>`
   );
 }

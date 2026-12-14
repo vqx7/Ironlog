@@ -382,14 +382,14 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await settingsOpen(P, 'dataSec');
     const panel = await P.ev(() => { const p = document.getElementById('unreadPanel'); return p ? { text: p.innerText.replace(/\s+/g, ' '), btns: [...p.querySelectorAll('button')].map(b => b.innerText.trim()) } : null; });
     ok(panel && /could not be read/.test(panel.text), 'S-2: Settings, Your data, says a save could not be read and was kept aside', panel);
-    ok(panel && JSON.stringify(panel.btns) === JSON.stringify(['Restore it', 'Show its text', 'Forget it']), 'S-2: it offers "Restore it", "Show its text" and "Forget it"', panel && panel.btns);
+    ok(panel && JSON.stringify(panel.btns) === JSON.stringify(['Restore It', 'Show Its Text', 'Forget It']), 'S-2: it offers "Restore It", "Show Its Text" and "Forget It"', panel && panel.btns);
     await P.page.click('#unreadPanel [data-act="unreadShow"]'); await wait(150);
     const shown = await P.ev(() => { const t = document.querySelector('#modal textarea'); return t ? t.value : null; });
-    ok(shown === RAW, 'S-2: "Show its text" shows the save kept aside, word for word', shown);
+    ok(shown === RAW, 'S-2: "Show Its Text" shows the save kept aside, word for word', shown);
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100);
     await P.page.click('#unreadPanel [data-act="unreadForget"]'); await wait(150);
     await confirmOk(P);
-    ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Forget it" deletes the save kept aside');
+    ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Forget It" deletes the save kept aside');
     await P.close();
 
     // No room to keep it aside: nothing is saved over it that visit, and the menu says so.
@@ -428,7 +428,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
   }
   if (run('S-3')) {
     /* UAT-7 (the acceptance review of 2.68): signed out, the phone refusing every save from the second set on. It is said
-       once, as news, the moment it starts; the menu where the red dot is offers Export backup; and Finish never says
+       once, as news, the moment it starts; the menu where the red dot is offers Export Backup; and Finish never says
        "Session saved" while nothing reaches the phone: its sheet says it was not saved here and where to export. */
     const P = await phone();
     await start(P); await wait(200);
@@ -440,12 +440,12 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(said.length === 1 && said[0] === 'Not saving: export a backup', 'S-3: signed out, the phone\'s refused save is said once, as it starts, in the menu\'s words', await P.toasts());
     await P.page.click('#saveState'); await wait(250);
     const exp = await P.ev(() => !!document.querySelector('#modal [data-act="export"]'));
-    ok(exp, 'S-3: the menu, where the red dot is, offers Export backup while the phone is not saving', exp);
+    ok(exp, 'S-3: the menu, where the red dot is, offers Export Backup while the phone is not saving', exp);
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
     await P.page.click('#view [data-act="finish"]'); await wait(300);
     for (let k = 0; k < 4; k++) { const kind = await P.ev(() => (window.__ironlog.ui.modal || {}).kind || ''); if (kind !== 'confirm') break; await P.page.click('#modal [data-act="mOk"]'); await wait(300); }
     const rc = await P.ev(() => { const m = window.__ironlog.ui.modal; const el = document.querySelector('#modal .sheet'); return m ? { kind: m.kind, title: m.title || '', text: el ? el.innerText.replace(/\s+/g, ' ') : '' } : null; });
-    ok(rc && rc.kind === 'recap' && rc.title === 'Not saved on this phone' && /Export a backup from the menu\./.test(rc.text) && !/Session saved/.test(rc.text), 'S-3: Finish on a phone not saving never says "Session saved": "Not saved on this phone", and where to export', rc);
+    ok(rc && rc.kind === 'recap' && rc.title === 'Not Saved on This Phone' && /Export a backup from the menu\./.test(rc.text) && !/Session saved/i.test(rc.text), 'S-3: Finish on a phone not saving never says "Session saved": "Not Saved on This Phone", and where to export', rc);
     await P.close();
   }
   if (run('S-3')) {
@@ -573,7 +573,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const asked2 = await E.ev(() => { const m = window.__ironlog.ui.modal; return m && m.title; });
     ok(asked2 === 'Did the file download?' && (await E.menu()).txt === DUE, 'S-5: the backup file counts only once the lifter says it downloaded', { asked2, menu: await E.menu() });
     await confirmOk(E);
-    ok((await E.menu()).txt === SAVED && (await E.ev(() => window.__ironlog.state.settings.lastExport)) === DAY, 'S-5: "Export backup", its download confirmed, makes the backup: no longer due', await E.menu());
+    ok((await E.menu()).txt === SAVED && (await E.ev(() => window.__ironlog.state.settings.lastExport)) === DAY, 'S-5: "Export Backup", its download confirmed, makes the backup: no longer due', await E.menu());
     await E.close();
     // The backup text copied counts too.
     const T = await phone({ seed: real });
@@ -650,7 +650,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await A.close();
     /* A session moved to another half-month in one tab while the other tab, not having heard it, wrote a note on it
        where it was: the later of the two changes stands, by each copy's own time, and the other copy is put aside in
-       Recently deleted, as between two phones (S-11, REV28-3); the tab that merges says so. The later change is made in
+       Recently Deleted, as between two phones (S-11, REV28-3); the tab that merges says so. The later change is made in
        the tab not hearing the other, a second after the first (the tracker's wait, so each is noted at its own time),
        and that tab merges the other's save when it saves. On 2.76 the copy with the later date was kept. */
     for (const later of ['note', 'move']) {
@@ -1037,7 +1037,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       Cp.store.set(key, JSON.stringify({ ...raw, at: raw.at + 1, w: 'other.' + raw.at, json: JSON.stringify(core) }));
       await wait(1500); await X1.sync(); await wait(600);
       const got = { cleared: await X1.ev(id => !window.__ironlog.state.trash.some(t => t.id === id), tpl.id), before: t0, after: await coreAt() };
-      ok(got.cleared && got.before !== null && got.after === got.before, 'S-6: with a second tab open, the pull clearing a ready-made routine an older build left in Recently deleted moves no edit time (2.72\'s rule, REV27-7)', got);
+      ok(got.cleared && got.before !== null && got.after === got.before, 'S-6: with a second tab open, the pull clearing a ready-made routine an older build left in Recently Deleted moves no edit time (2.72\'s rule, REV27-7)', got);
       await X1.close();
     }
   }
@@ -1246,12 +1246,12 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // A session deleted in History, by its Delete button and the confirm.
     await P.page.click('#view [data-act="histToggle"][data-id="t22"]'); await wait(150);
     const said = await P.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 't22' } }); const m = document.querySelector('#modal .sheet'); return m ? m.innerText.replace(/\s+/g, ' ') : ''; });
-    ok(said.includes(`It stays under Recently deleted for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`), 'S-8: the delete says how long Recently deleted keeps it, and how many', said);
+    ok(said.includes(`It stays under Recently Deleted for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`), 'S-8: the delete says how long Recently Deleted keeps it, and how many', said);
     await confirmOk(P);
     ok(!(await P.stored()).trash.some(t => t.id === 'old31') && (await P.stored()).trash.some(t => t.id === 'old30'), `S-8: and that deletion, a change made, drops the one past its ${TRASH_DAYS} days from the save`, (await P.stored()).trash.map(t => t.id));
     await secOpen(P, 'history:trash');
     const row = await P.ev(() => { const b = document.querySelector('#view [data-act="restore"][data-id="t22"]'); return b ? b.closest('li').innerText.replace(/\s+/g, ' ') : null; });
-    ok(row && /Day 22, .*deleted/.test(row), 'S-8: the deleted session is listed under Recently deleted in History, newest first', row);
+    ok(row && /Day 22, .*deleted/.test(row), 'S-8: the deleted session is listed under Recently Deleted in History, newest first', row);
     ok((await ids())[0] === 't22', 'S-8: newest first', await ids());
     /* One day's entries in one order on every phone, by id after the day: the account's rows carry no order of their own,
        and a phone's limits must drop the same entries wherever a list is made from them (design 3.5, REV35-15). */
@@ -1267,7 +1267,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // The 20 most recent: 21 more deletions keep 20, the oldest dropped.
     for (let i = 1; i <= 21; i++) { await P.ev(id => window.__ironlog.ACT.histDel({ dataset: { id } }), 't' + i); await wait(40); await P.page.click('#modal [data-act="mOk"]'); await wait(60); }
     const kept = await ids();
-    ok(kept.length === TRASH_MAX && kept[0] === 't21' && !kept.includes('old30'), `S-8: Recently deleted keeps the ${TRASH_MAX} most recent, newest first`, kept);
+    ok(kept.length === TRASH_MAX && kept[0] === 't21' && !kept.includes('old30'), `S-8: Recently Deleted keeps the ${TRASH_MAX} most recent, newest first`, kept);
     // The same after the app is opened again: one day's entries newest deleted first, by the moment each was deleted.
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
     ok(JSON.stringify(await ids()) === JSON.stringify(kept), 'S-8: and in that order when the app is opened again', await ids());
@@ -1303,7 +1303,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await start(P); await wait(FLUSH_MS + LATE_MS + 400);
     ok(JSON.stringify(C.ids('u9')) === JSON.stringify(['b-2025', 'b-2026', 'core', 'draft', 's-2026-10-2', 's-2026-11-1']), 'S-9: the account holds one document for core, one for the workout in progress, one per half-month of sessions, one per year of body data', C.ids('u9'));
     const core = C.doc('u9', 'core');
-    ok(core && core.settings && core.routines.length && core.exercises && core.injuries.length === 1 && Array.isArray(core.trash) && core.bodyweights.length === 0 && !core.sessions, 'S-9: core holds settings, routines, exercises, injuries and Recently deleted, and no sessions or body data', core && Object.keys(core));
+    ok(core && core.settings && core.routines.length && core.exercises && core.injuries.length === 1 && Array.isArray(core.trash) && core.bodyweights.length === 0 && !core.sessions, 'S-9: core holds settings, routines, exercises, injuries and Recently Deleted, and no sessions or body data', core && Object.keys(core));
     const s11 = C.doc('u9', 's-2026-11-1');
     ok(s11 && s11.sessions.map(x => x.id).join() === 'b' && s11.cardio && s11.cardio.map(x => x.id).join() === 'c', 'S-9: cardio rides with the sessions of its half-month', s11);
     ok(C.doc('u9', 'b-2026').bodyweights.map(x => x.id).join() === 'w2' && C.doc('u9', 'b-2025').bodyweights.map(x => x.id).join() === 'w', 'S-9: weigh-ins go in their year\'s document');
@@ -1359,7 +1359,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     /* A session moved to another half-month in its edit on phone A, while phone B, the app open and not yet caught up,
        sends a change to the half-month it moved into before B pulls (B's own send after a note, or B's write landing
        just after A's): the session stays in the log once, on its new date, on both phones and in the account, with no
-       copy put aside in Recently deleted and no clash said (REV27-3). B's own send, with no sync asked for, already
+       copy put aside in Recently Deleted and no clash said (REV27-3). B's own send, with no sync asked for, already
        leaves the account so. A send that finds a record moving between documents, here the session taken into the
        half-month B sends, hands over to a pull, which takes in every changed document: the move is two documents'
        change. On 2.76 the session moved to an earlier half-month left every document and both logs. */
@@ -1419,9 +1419,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       return { Cq, A, B };
     };
     /* A session restored from Recently deleted on phone A while phone B, not caught up, sends a change to the half-month
-       it returns to: the restore moves it out of Recently deleted into that half-month, two documents' change, so B's
-       send hands over to a pull (Recently deleted counts as holding it). Restored once on both phones and in the
-       account. On 2.76 B's send kept it in B's Recently deleted, the log dropped it there, and the restored session
+       it returns to: the restore moves it out of Recently Deleted into that half-month, two documents' change, so B's
+       send hands over to a pull (Recently Deleted counts as holding it). Restored once on both phones and in the
+       account. On 2.76 B's send kept it in B's Recently Deleted, the log dropped it there, and the restored session
        left every log. */
     {
       const gone = mk('r', '2026-11-16', 'deleted, then restored');
@@ -1432,7 +1432,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const held = P => P.ev(() => { const S = window.__ironlog.state; return { r: S.sessions.filter(q => q.id === 'r').map(q => q.date), inTrash: S.trash.some(t => t.id === 'r'), note: (S.sessions.find(q => q.id === 'y') || {}).notes }; });
       const acct = Cq.sessionsIn('u10r');
       const got = { A: await held(A), B: await held(B), account: { r: acct.filter(q => q.id === 'r').map(q => q.date), inTrash: ((Cq.doc('u10r', 'core') || {}).trash || []).some(t => t.id === 'r'), note: (acct.find(q => q.id === 'y') || {}).notes } };
-      ok([got.A, got.B, got.account].every(w => JSON.stringify(w.r) === '["2026-11-16"]' && !w.inTrash && w.note === 'a note on B'), 'S-10: a session restored on one phone while the other sends the half-month it returns to is in the log once, on both phones and in the account, and out of Recently deleted (REV29-5)', got);
+      ok([got.A, got.B, got.account].every(w => JSON.stringify(w.r) === '["2026-11-16"]' && !w.inTrash && w.note === 'a note on B'), 'S-10: a session restored on one phone while the other sends the half-month it returns to is in the log once, on both phones and in the account, and out of Recently Deleted (REV29-5)', got);
       await A.close();
     }
     /* A weigh-in deleted on phone A while phone B, not caught up, logs another in the same year: B's send merges the
@@ -1782,7 +1782,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     }
     /* A session moved to another half-month on phone A while phone B, not caught up, edited it where it was: the later
        of the two edits stands, by each copy's own record time, on both phones and in the account; the other copy is
-       put aside in Recently deleted; and the phone that finds both says "1 item was edited on two devices. The later
+       put aside in Recently Deleted; and the phone that finds both says "1 item was edited on two devices. The later
        edit was kept." (REV28-3). The phone that edited first sends first. On 2.76 the copy with the later date was
        kept, whichever edit was later, and nothing was said. */
     for (const [way, from, to] of [['earlier', '2026-11-16', '2026-10-27'], ['later', '2026-10-27', '2026-11-16']])
@@ -1822,7 +1822,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         };
         const keep = later === 'A' ? `${to} start` : `${from} edited on B`, lose = later === 'A' ? `${from} edited on B` : `${to} start`;
         ok([got.A, got.B, got.account].every(w => JSON.stringify(w.x) === JSON.stringify([keep]) && JSON.stringify(w.aside) === JSON.stringify([lose])),
-          `S-11: a session ${how}: the later edit stands, once, on both phones and in the account, and the other copy is put aside in Recently deleted (REV28-3)`, got);
+          `S-11: a session ${how}: the later edit stands, once, on both phones and in the account, and the other copy is put aside in Recently Deleted (REV28-3)`, got);
         ok(got.said.length === 1 && got.said[0] === '1 item was edited on two devices. The later edit was kept.', `S-11: (${how}) and one phone says "1 item was edited on two devices. The later edit was kept."`, got.said);
         await A.close();
       }
@@ -1857,7 +1857,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        written later on B, B's send keeping it where it was, so the account holds it twice. Each build decides the pair
        by its own rule (this one the later edit, B's note; 2.76 the later date, A's move) and writes out the other copy;
        with the two pulls at the same moment both land, and the session is in no document. A phone that finds a session
-       it held gone that way, only copies put aside of it in Recently deleted, puts its own copy back: the session is
+       it held gone that way, only copies put aside of it in Recently Deleted, puts its own copy back: the session is
        then once on both phones and in the account (REV29-2). Before, it was in no log. */
     {
       const Cm = cloudOf(), uid = 'u11b';
@@ -2044,7 +2044,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        own send runs. The finished session is not in the half-month of A's copy's date, so A's send hands over to a pull:
        A's set joins the session on Oct 8, once, nothing put aside, and A says the workout was saved on the other phone
        with what was done here added. On 2.76 A saved its copy as a session of its own on Oct 21, the finished one went
-       to Recently deleted, and A said the workout was closed. Then a workout finished on A that also moved another
+       to Recently Deleted, and A said the workout was closed. Then a workout finished on A that also moved another
        session into its half-month while B ticks: B's send reads the session, finds the move, and hands over; the moved
        session stays once on its new date. */
     {
@@ -2103,7 +2103,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => { window.__uid = 'acctB'; });
       P.ev(() => { window.__ironlog.cloudInit(); }); await wait(700);
       let m = await P.modal();
-      ok(m && m.kind === 'confirm' && /another account/.test(m.title) && m.buttons.includes('Add it to this account') && m.buttons.includes("Use this account's log") && m.buttons.includes('Cancel'), 'signing in to account B on a phone holding A\'s log asks: add it, use this account\'s log, or cancel', m);
+      ok(m && m.kind === 'confirm' && /another account/.test(m.title) && m.buttons.includes('Add It to This Account') && m.buttons.includes("Use This Account's Log") && m.buttons.includes('Cancel'), 'signing in to account B on a phone holding A\'s log asks: add it, use this account\'s log, or cancel', m);
       // A second start of the sync while the question is open waits.
       await P.ev(() => { window.__ironlog.cloudInit(); }); await wait(300);
       ok((await P.modal()) && !(await P.cloudState()).on, 'another start of the sync while the question is open changes nothing');
@@ -2517,7 +2517,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => { window.__uid = 'acctG'; }); P.ev(() => window.__ironlog.cloudInit()).catch(() => {}); await wait(1500);
       await P.flush(); await wait(1200); await P.flush();
       const g = cloud.sessionsIn('acctG');
-      ok(!(await P.modal()) && g.map(s => s.id).join() === 's-g1' && !g.some(s => s.demo) && routines('acctG').length === before, `${how === 'demo' ? 'demo data loaded' : 'the menu\'s Sign out'}, then G again: G's log comes back as it was, with no demo session and no second routine in the account (d04ec3b: ${how === 'demo' ? '29 demo sessions' : 'two "Upper / lower, 4 days"'})`, { sessions: g.length, demo: g.filter(s => s.demo).length, routines: routines('acctG') });
+      ok(!(await P.modal()) && g.map(s => s.id).join() === 's-g1' && !g.some(s => s.demo) && routines('acctG').length === before, `${how === 'demo' ? 'demo data loaded' : 'the menu\'s Sign Out'}, then G again: G's log comes back as it was, with no demo session and no second routine in the account (d04ec3b: ${how === 'demo' ? '29 demo sessions' : 'two "Upper / lower, 4 days"'})`, { sessions: g.length, demo: g.filter(s => s.demo).length, routines: routines('acctG') });
     }
 
     // ---- G6: Add it, with a workout open on this phone (W_A) and one in the log kept aside for B (W_B): W_A stays open as it
@@ -2723,7 +2723,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await H.sync();
       const reps = P => P.ev(() => { const L = window.__ironlog; const q = L.state.sessions.find(x => x.id === 'k1'); return { reps: q ? q.ex[0].sets.map(x => x.r).join() : null, aside: L.state.trash.filter(t => t.clash && t.data.ex && t.data.ex[0]).map(t => t.data.ex[0].sets.map(x => x.r).join()) }; });
       const kept = { phone: await reps(J), other: await reps(H), account: ((C5.doc('u13k', 's-2026-10-2') || { sessions: [] }).sessions.find(x => x.id === 'k1') || { ex: [{ sets: [] }] }).ex[0].sets.map(x => x.r).join() };
-      ok(kept.phone.reps === '9,9,8' && kept.other.reps === '9,9,8' && kept.account === '9,9,8' && kept.phone.aside.includes('8,8,7'), 'S-13: a session both logs hold with different contents keeps the account\'s copy on both phones and in the account, the phone\'s put aside in Recently deleted (REV25-8)', kept);
+      ok(kept.phone.reps === '9,9,8' && kept.other.reps === '9,9,8' && kept.account === '9,9,8' && kept.phone.aside.includes('8,8,7'), 'S-13: a session both logs hold with different contents keeps the account\'s copy on both phones and in the account, the phone\'s put aside in Recently Deleted (REV25-8)', kept);
       await H.close();
       /* The account's log, as 2.69 saved it, restored on a new phone, sessions deleted there before the sign-in: each
          deletion stands on both phones and in the account, Oct 31 stays on the machine Oct 24 began, and nothing is put
@@ -2919,7 +2919,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
   /* ---------- S-23: a log replaced while signed out drops the sync notes ---------- */
   if (run('S-23')) {
     const NOTES = () => { const m = JSON.parse(localStorage.getItem('ironlog.v1.sync') || 'null'); return m ? { acct: m.acct || null, docs: Object.keys(m.meta || {}).length } : null; };
-    for (const how of ['Erase everything', 'demo data loaded']) {
+    for (const how of ['Erase Everything', 'demo data loaded']) {
       const C = cloudOf();
       const P = await phone({ cloud: C, uid: 'u23', seed: S => { S.sessions.push({ id: 's', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
       ok(await P.settled(), `S-23: (setup) the phone syncs (${how})`);
@@ -2927,7 +2927,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => window.__ironlog.cloudStop()); await wait(150);
       const kept = await P.ev(NOTES);
       ok(kept && kept.docs > 0, `S-23: signed out keeping the log, the sync notes stay with it (${how})`, kept);
-      if (how === 'Erase everything') {
+      if (how === 'Erase Everything') {
         await settingsOpen(P, 'more');
         await P.ev(() => window.__ironlog.ACT.resetAll()); await wait(100); await confirmOk(P);
       } else {
@@ -2980,7 +2980,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const withDup = JSON.stringify({ ...raw, sessions: [...raw.sessions, { ...raw.sessions.find(x => x.id === 'a'), ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }, { w: 60, r: 7, rir: 2, done: true }] }] }] });
     const readDup = async tz => { const P = await phone({ tz, clock: instant, fresh: true }); const c = await P.ev(r => JSON.stringify(window.__ironlog.normalize(JSON.parse(r)).trash), withDup); await P.close(); return c; };
     const laD = await readDup('America/Los_Angeles'), tokyoD = await readDup('Asia/Tokyo');
-    ok(laD === tokyoD && /dup/.test(laD), 'S-26: and a session held twice puts the same entry in Recently deleted on both (REV13-12)', laD === tokyoD ? laD.slice(0, 120) : { losAngeles: laD.slice(0, 160), tokyo: tokyoD.slice(0, 160) });
+    ok(laD === tokyoD && /dup/.test(laD), 'S-26: and a session held twice puts the same entry in Recently Deleted on both (REV13-12)', laD === tokyoD ? laD.slice(0, 120) : { losAngeles: laD.slice(0, 160), tokyo: tokyoD.slice(0, 160) });
     /* L3-6: nothing normalize writes depends on the phone's date. A cardio row of a workout in progress saved with no
        date takes the workout's own date (the date its session saves it under), and an injury saved with no valid date
        keeps its flag with no date; read at that instant on both phones, the same log. */
@@ -3008,7 +3008,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const held = () => P.ev(() => window.__ironlog.state.trash.filter(t => /dup/.test(t.id)).map(t => t.data.ex[0].sets.map(x => x.r).join()));
       await P.tabTo('history');
       const offered = await P.ev(() => { const v = document.getElementById('view'); const el = v.querySelector('details.sec[data-sk="history:trash"]'); if (el && !el.open) el.querySelector('summary').click(); return [...v.querySelectorAll('[data-act="restore"]')].map(b => b.dataset.id).filter(id => /dup/.test(id)).length; });
-      ok((await held()).join() === '9,8' && offered === 1, 'S-26: a session held twice and dated weeks back: the copy put aside is offered in Recently deleted (REV15-1)', { held: await held(), offered });
+      ok((await held()).join() === '9,8' && offered === 1, 'S-26: a session held twice and dated weeks back: the copy put aside is offered in Recently Deleted (REV15-1)', { held: await held(), offered });
       await P.ev(() => { const L = window.__ironlog; L.ACT.histDel({ dataset: { id: 'y' } }); }); await wait(80); await confirmOk(P); await wait(200);
       ok((await held()).join() === '9,8', 'S-26: and a deletion made after it keeps that copy (REV15-1)', await held());
       await P.close();

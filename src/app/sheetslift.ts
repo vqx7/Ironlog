@@ -74,17 +74,17 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b.exId)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and chart')}${op('bMus', 'Muscles worked')}${op('wAdd', 'Add a warm-up set')}${op('dropAdd', 'Add a drop set (about 75% load)')}${op('bQuick', 'Type or dictate sets')}${op('bNote', b.note ? 'Edit note' : 'Add note')}${op('bSwap', 'Swap exercise')}${onMachines(e) ? op('machineOpen', 'Machine') : op('bNew', markedNew(d, b.exId) ? 'Same machine as before' : 'New machine or gym')}${howToLink(e)}${op('bInc', `Load step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'no limit'}`)}${rirShow(e) ? op('bCal', 'Calibration set (RIR check)') : ''}${nx ? op('bSs', linked ? 'Unlink superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move up', m.b === 0)}${op('bDown', 'Move down', !nx)}${op('fbOpen', 'Report a problem')}${op('bDel', 'Remove from session', false, 'danger')}</div>`;
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${onMachines(e) ? op('machineOpen', 'Machine') : op('bNew', markedNew(d, b.exId) ? 'Same Machine as Before' : 'New Machine or Gym')}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** Flag an injury: a joint or a muscle, and a note. */
 export function injurySheet(): TemplateResult {
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Flag an injury</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Flag an Injury</h3>${closeX()}</div>
     <p class="small muted hastip" data-tip="Every exercise that loads this muscle (directly or as a helper) or this joint is marked in your sessions: its target pauses, loads cap at last time, and it is left out of below-target advice until cleared.">Not medical advice. Sharp or lasting pain: see a clinician.</p>
     <div class="stack"><label class="field">Area<select id="injM"><optgroup label="Joints">${JOINTS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</optgroup><optgroup label="Muscles">${MUSCLES.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</optgroup></select></label>
-    <p class="small muted hastip u-m0" data-tip="Knee: squats, lunges, leg press, leg extensions, and curls. Hip: squats, hinges, hip thrusts, adductors, and abductors. Shoulder: presses, flyes, raises, pull-downs, pull-ups, dips. Elbow: curls, extensions, rows, pull-downs, dips. Wrist: curls, barbell and dumbbell presses, push-ups, front squats. A judgment from the movement, not a measurement.">Which exercises a joint flag marks</p>
-    <label class="field">Note (optional)<input type="text" id="injNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only"></label>
-    <div class="row"><button class="btn primary" data-act="injSave">Flag it</button><button class="btn" data-act="mClose">Cancel</button></div></div></div>`;
+    <p class="small muted hastip u-m0" data-tip="Knee: squats, lunges, leg press, leg extensions, and curls. Hip: squats, hinges, hip thrusts, adductors, and abductors. Shoulder: presses, flyes, raises, pull-downs, pull-ups, dips. Elbow: curls, extensions, rows, pull-downs, dips. Wrist: curls, barbell and dumbbell presses, push-ups, front squats. A judgment from the movement, not a measurement.">Which Exercises a Joint Flag Marks</p>
+    <label class="field">Note (Optional)<input type="text" id="injNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only"></label>
+    <div class="row"><button class="btn primary" data-act="injSave">Flag It</button><button class="btn" data-act="mClose">Cancel</button></div></div></div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -92,26 +92,26 @@ export function goalSheet(m: { exId: string }): TemplateResult {
   const e = EX(m.exId);
   const g = e.goal;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goalH"><div class="sheet-h"><h3 id="goalH">Goal: ${e.name}</h3>${closeX()}</div>
-    <div class="grid2"><label class="field">${e.bw ? `Added load (${liftU(e)})` : `Load (${liftU(e)}${loadNote(e)})`}<input type="text" inputmode="decimal" id="goalW" value=${g ? fmtWOf(e, loadReadOf(e, g.w, e.goalU)) : ''} placeholder=${e.bw ? '0' : ''}></label>
+    <div class="grid2"><label class="field">${e.bw ? `Added Load (${liftU(e)})` : `Load (${liftU(e)}${loadNote(e)})`}<input type="text" inputmode="decimal" id="goalW" value=${g ? fmtWOf(e, loadReadOf(e, g.w, e.goalU)) : ''} placeholder=${e.bw ? '0' : ''}></label>
     <label class="field">Reps<input type="text" inputmode="numeric" id="goalR" value=${g ? String(g.r) : ''}></label></div>
-    <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g ? html`<button class="btn danger" data-act="goalClear">Remove goal</button>` : ''}<button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g ? html`<button class="btn danger" data-act="goalClear">Remove Goal</button>` : ''}<button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
 /** A lift's load step: the smallest jump it can be loaded by (unset, Your gym's or its equipment's usual step, 367). */
 export function incSheet(m: { exId: string; plan?: DraftBlock['plan'] | undefined }): TemplateResult {
   const e = EX(m.exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Load step: ${e.name}</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Load Step: ${e.name}</h3>${closeX()}</div>
     <label class="field">Step (${liftU(e)})<input type="text" inputmode="decimal" id="incVal" value=${fmtWOf(e, incOf(e, m.plan))}></label>
     <p class="small muted">The smallest jump the equipment allows.</p>
-    ${e.inc == null && gymRack(e, m.plan) ? html`<p class="small u-m0">Following the ${rackKind(e) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in Settings > Your gym. A step saved here replaces them for this lift.</p>` : ''}
+    ${e.inc == null && gymRack(e, m.plan) ? html`<p class="small u-m0">Following the ${rackKind(e) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. A step saved here replaces them for this lift.</p>` : ''}
     <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
 /** The heaviest load the gym has for a lift, or none. */
 export function maxSheet(m: { exId: string }): TemplateResult {
   const e = EX(m.exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Heaviest available: ${e.name}</h3>${closeX()}</div>
-    <label class="field">Load (${liftU(e)}${e.bw ? ', added to bodyweight' : ''})<input type="text" inputmode="decimal" id="maxVal" value=${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) : ''} placeholder="No limit"></label>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Heaviest Available: ${e.name}</h3>${closeX()}</div>
+    <label class="field">Load (${liftU(e)}${e.bw ? ', Added to Bodyweight' : ''})<input type="text" inputmode="decimal" id="maxVal" value=${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) : ''} placeholder="No limit"></label>
     <p class="small muted">Top of the stack or biggest dumbbell. Blank for no limit.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
@@ -146,7 +146,7 @@ export function unitSheet(m: { b: number }): TemplateResult | null {
     )}</div></div>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p>${loadLong(ex)}</p>
-    ${seg('Weights in', 'liftUnit', UNIT_CHOICES, u)}${kind ? seg('Loaded with', 'liftKind', KIND_CHOICES, kind) : ''}</div>`;
+    ${seg('Weights In', 'liftUnit', UNIT_CHOICES, u)}${kind ? seg('Loaded With', 'liftKind', KIND_CHOICES, kind) : ''}</div>`;
 }
 
 /* A machine lift's machines (390 C), by the names the lifter gives them (V, 2026-11-15): the ones it was done on, the
@@ -169,7 +169,7 @@ export function machineSheet(m: { b: number; naming?: string | undefined }): Tem
     return html`<div class="mcitem"><button class=${'mcrow' + (k === now ? ' on' : '')} data-act="machinePick" data-b=${m.b} data-k=${k} aria-pressed=${String(k === now)}><span class="mcdot"></span><span class="mcl">${
       name
         ? html`<b>${name}</b>${sub ? html`<span class="mcsub">${sub}</span>` : nothing}`
-        : html`${last ?? 'New machine'}${setup ? html`<span class="mcsub">${setup}</span>` : nothing}`
+        : html`${last ?? 'New Machine'}${setup ? html`<span class="mcsub">${setup}</span>` : nothing}`
     }</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m.b} data-k=${k} aria-label=${`Name ${name || last || 'the new machine'}`}>✎</button></div>`;
   };
   const lastOf = (x: (typeof ms)[number]): string => `${fmtDate(x.date)} · ${listLabel(ex, x.w, x.u, true)} × ${x.r}`;
@@ -178,7 +178,7 @@ export function machineSheet(m: { b: number; naming?: string | undefined }): Tem
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p class="mc-h">Machine</p><div class="mclist">${ms.map(x => row(x.key, machineName(b.exId, x.key), lastOf(x)))}${unlisted}${
       canAddMachine(b.exId)
-        ? html`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m.b} data-k=${NEW_MACHINE}>Add a machine</button>`
+        ? html`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m.b} data-k=${NEW_MACHINE}>Add a Machine</button>`
         : nothing
     }</div></div>`;
 }
@@ -190,10 +190,10 @@ export function machineSheet(m: { b: number; naming?: string | undefined }): Tem
 function machineNameSheet(b: number, exId: string, key: string): TemplateResult {
   const adding = key === NEW_MACHINE && !pendingMachine(exId);
   const picks = machineNameChoices(exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? 'Add a machine' : 'This machine'}</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? 'Add a Machine' : 'This Machine'}</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(exId, key) || ''} enterkeyhint="next"></label>
     ${picks.length ? html`<div class="chips u-mt8">${picks.map(n => html`<button type="button" class="chip" data-act="machineChip" data-v=${n}>${n}</button>`)}</div>` : nothing}
-    <label class="field u-mt10">How you set it <span class="muted">(optional)</span><input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ''} enterkeyhint="done"></label>
+    <label class="field u-mt10">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ''} enterkeyhint="done"></label>
     <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b} data-k=${key}>${adding ? 'Add' : 'Save'}</button><button class="btn" data-act="machineOpen" data-b=${b}>Back</button></div></div>`;
 }
 
@@ -209,13 +209,13 @@ export function noteSheet(m: { bi: number; title: string; text?: string | undefi
     b && k
       ? html`<p class="mc-h">Machine <span class="muted">(kept for next time)</span></p>
     <label class="field">Name<input type="text" id="mcName" aria-label="Machine name" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(b.exId, k) || ''} enterkeyhint="next"></label>
-    <label class="field u-mt8">How you set it <span class="muted">(optional)</span><input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b.exId, k) || ''} enterkeyhint="next"></label>
+    <label class="field u-mt8">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b.exId, k) || ''} enterkeyhint="next"></label>
     <p class="mc-h u-mt10">Today's note</p>`
       : nothing;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>${mc}
     <p class="small muted">Shown next time. Pictures stay on this phone.</p>
     <textarea id="mNote" aria-label="Note" maxlength=${LIMITS.note} class="u-minh110" data-first>${m.text || ''}</textarea>${picStrip(m.bi)}
-    <div class="row u-mt10"><button class="btn primary" data-act="noteSave">Save note</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="noteSave">Save Note</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
 /* Sets typed or dictated (the examples in the unit in use; RPE when effort is
@@ -248,12 +248,12 @@ export function quickSheet(m: {
         ? '80x8@2 90x6@1'
         : '185x8@2 205x6@1';
   const ph = kg ? `100x5, 5, 4${tail}` : `225x5, 5, 4${tail}`;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}: type sets</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}: Type Sets</h3>${closeX()}</div>
     ${ex.timed ? html`<p class="small muted u-m0">Timed hold: the number after x is seconds, for example <b>25x45, 40</b> or <b>bw x 60, 50</b>.</p>` : ''}
     <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight (bw or bw+25)' : ''}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${off ? '' : `${rp ? 'rpe' : 'rir'} at the end applies to every set; @ gives ${effName()} per set. `}A bare number repeats the last load. Sets fill from the first one not done and are marked done.`}>More</span></p>
     <input type="text" id="qTxt" autocomplete="off" autocapitalize="off" spellcheck="false" value=${m.text || ''} placeholder=${ex.bw ? 'bw x 10, 8, 7' : ph} enterkeyhint="done">
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : ''}
-    <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill sets</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill Sets</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
 }
 
 /** A calibration set: one set taken to failure to check the reps in reserve called. */
@@ -268,14 +268,14 @@ export function calibrationSheet(m: {
   const b = blockAt(m.b);
   if (!b) return null;
   const ex = EX(b.exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration set: ${ex.name}</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
     <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
     <div class="grid2"><label class="field">Load (${ex.bw ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
-    <label class="field">Usual stop rep<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>
-    <label class="field">Reps left, your call<select id="calPred">${CAL_CALLS.map(v => html`<option value=${String(v)} ?selected=${Number(m.pred) === v}>${v}</option>`)}</select></label>
-    <label class="field">Reps to failure<input type="text" inputmode="numeric" id="calTot" value=${m.total || ''}></label></div>
+    <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>
+    <label class="field">Reps Left, Your Call<select id="calPred">${CAL_CALLS.map(v => html`<option value=${String(v)} ?selected=${Number(m.pred) === v}>${v}</option>`)}</select></label>
+    <label class="field">Reps to Failure<input type="text" inputmode="numeric" id="calTot" value=${m.total || ''}></label></div>
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : ''}
-    <div class="row u-mt10"><button class="btn primary" data-act="calSave">Save set</button><button class="btn" data-act="mClose">Cancel</button></div>
+    <div class="row u-mt10"><button class="btn primary" data-act="calSave">Save Set</button><button class="btn" data-act="mClose">Cancel</button></div>
     <p class="small muted u-m8-0-0">Saved as a set at 0 RIR, marked as a check.</p></div>`;
 }

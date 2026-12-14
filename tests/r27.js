@@ -29,8 +29,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
     await page.click('#saveState'); await wait(80);
     const menu = await ev(() => { const m = document.getElementById('modal'); return { kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, rows: [...m.querySelectorAll('.mnu')].map(b => ({ t: b.textContent.replace('›', '').trim(), h: b.getBoundingClientRect().height })), acct: m.querySelector('#menuAcct').innerText, build: /Version \d+\.\d+\b/.test(m.innerText) && !/\d{4}\.\d{2}\.\d{2}-r\d+/.test(m.innerText) }; });
-    ok(menu.kind === 'menu' && JSON.stringify(menu.rows.map(r => r.t)) === JSON.stringify(['Report a problem', 'Guide', 'Show, hide, or reorder sections', 'Your data and backups']) && menu.rows.every(r => r.h >= 48) && menu.build, 'the menu: Report a problem, Guide, Show, hide, or reorder sections (r28), Your data and backups (48 px rows), and the version (since r49 the version people see, never the build id)', menu);
-    ok(/Saved/.test(menu.acct) && !/Sign in/.test(menu.acct), 'without accounts (the source file) it says where the log is saved, and offers no sign-in', menu.acct);
+    ok(menu.kind === 'menu' && JSON.stringify(menu.rows.map(r => r.t)) === JSON.stringify(['Report a Problem', 'Guide', 'Show, Hide, or Reorder Sections', 'Your Data and Backups']) && menu.rows.every(r => r.h >= 48) && menu.build, 'the menu: Report a Problem, Guide, Show, Hide, or Reorder Sections (r28), Your Data and Backups (48 px rows), and the version (since r49 the version people see, never the build id)', menu);
+    ok(/Saved/.test(menu.acct) && !/Sign in/i.test(menu.acct), 'without accounts (the source file) it says where the log is saved, and offers no sign-in', menu.acct);
     // The close button, and the phone's Back, close it.
     await page.click('#modal [data-act="mClose"]'); await wait(60);
     ok(await ev(() => !window.__ironlog.ui.modal), 'the close button closes the menu');
@@ -38,18 +38,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await ev(() => !window.__ironlog.ui.modal && window.__ironlog.ui.tab === 'history'), 'Back closes the menu and stays on the tab');
     // Report a problem from the menu.
     await page.click('#saveState'); await wait(60); await page.click('#modal .mnu[data-act="fbOpen"]'); await wait(80);
-    ok(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'feedback' && m.cat === 'bug' && m.from === 'history'; }), 'Report a problem opens the report sheet, from the screen you were on');
+    ok(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'feedback' && m.cat === 'bug' && m.from === 'history'; }), 'Report a Problem opens the report sheet, from the screen you were on');
     await ev(() => window.__ironlog.ACT.mClose());
     // Your data and backups.
     await page.click('#saveState'); await wait(60); await page.click('#modal .mnu[data-act="goBackup"]'); await wait(120);
-    ok(await ev(() => { const L = window.__ironlog; const d = document.getElementById('dataSec'); return !L.ui.modal && L.ui.tab === 'settings' && !!d && d.open; }), 'Your data and backups closes the menu and opens Settings, Your data');
+    ok(await ev(() => { const L = window.__ironlog; const d = document.getElementById('dataSec'); return !L.ui.modal && L.ui.tab === 'settings' && !!d && d.open; }), 'Your Data and Backups closes the menu and opens Settings, Your data');
     // Settings has no Help section or Report a problem of its own.
     // r27 took Help out of Settings; r28 put it back near the bottom at V's request (tests/r28.js checks its buttons).
     ok(await ev(() => !document.querySelector('[data-mkey="feedback"]') && document.querySelectorAll('#view [data-act="fbOpen"]').length === document.querySelectorAll('#view > [data-mkey="help"] [data-act="fbOpen"]').length), 'Settings has no old feedback section; its report buttons are all in Help');
     // The Guide.
     await page.click('#saveState'); await wait(60); await page.click('#modal .mnu[data-act="guideOpen"]'); await wait(80);
     const g = await ev(() => { const m = document.getElementById('modal'); return { kind: window.__ironlog.ui.modal.kind, topics: [...m.querySelectorAll('.gsec>summary')].map(s => s.textContent), open: m.querySelectorAll('.gsec[open]').length, text: m.innerText }; });
-    ok(g.kind === 'guide' && g.topics.join('|') === 'Today|Logging a session|How targets are set|Volume and Stats|Plan and your own exercises|Sections|Your data|Sources' && g.open === 0, 'the Guide has eight topics, all folded (Sources since 2.34: studies are named there, not in tips, V 2026-11-08)', g.topics);
+    ok(g.kind === 'guide' && g.topics.join('|') === 'Today|Logging a Session|How Targets Are Set|Volume and Stats|Plan and Your Own Exercises|Sections|Your Data|Sources' && g.open === 0, 'the Guide has eight topics, all folded (Sources since 2.34: studies are named there, not in tips, V 2026-11-08)', g.topics);
     await page.click('#modal .gsec[data-g="rules"]>summary'); await wait(60);
     const rules = await ev(() => document.querySelector('#modal .gsec[data-g="rules"]').innerText);
     // Last's labels are r54's (V's one rule): fewer sets and below usual where r27 to r53 said trimmed.
@@ -68,17 +68,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await page.click('[data-bind="autoDone"] + span'); await wait(80);
     ok(await ev(c => document.querySelector('[data-bind="autoDone"]').checked !== c, lab.checked), 'tapping the label text still toggles the setting');
     await page.click('[data-bind="autoDone"] + span'); await wait(80);
-    ok(await ev(() => /RIR, reps in reserve:/.test(document.querySelector('[data-mkey="rir"]').innerText)), 'the Effort (RIR) setting says what RIR is, on screen');
+    ok(await ev(() => /Reps in Reserve \(RIR\): reps you could still have done/.test(document.querySelector('[data-mkey="rir"]').innerText)), 'the Effort (RIR) setting says what RIR is, on screen');
     // The controls keep their spoken names with an i beside the label (review, r27).
     // The time budget sits in Your training since r44.
     await ev(() => { const L = window.__ironlog; L.ui.folds['settings:profile'] = true; L.render(); }); await wait(80);
     const names = await Promise.all([
-      page.getByRole('checkbox', { name: 'Auto-mark a set done after its reps', exact: true }).count(),
-      page.getByRole('checkbox', { name: 'Keep the screen on during a session', exact: true }).count(),
-      page.getByRole('textbox', { name: 'Lifting time budget (minutes)', exact: true }).count()]);
+      page.getByRole('checkbox', { name: 'Auto-Mark a Set Done After Its Reps', exact: true }).count(),
+      page.getByRole('checkbox', { name: 'Keep the Screen Awake During a Session', exact: true }).count(),
+      page.getByRole('textbox', { name: 'Lifting Time Budget (Minutes)', exact: true }).count()]);
     ok(names.every(n => n === 1), 'screen readers still name each control by its label alone', names);
     await ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(80);
-    ok(await page.getByRole('combobox', { name: 'Movement', exact: true }).count() === 1 && await page.getByRole('combobox', { name: /^Plate helper/ }).count() === 1, 'and in the exercise editor (Movement, Plate helper)');
+    ok(await page.getByRole('combobox', { name: 'Movement', exact: true }).count() === 1 && await page.getByRole('combobox', { name: /^Plate Helper/ }).count() === 1, 'and in the exercise editor (Movement, Plate Helper)');
     await ev(() => window.__ironlog.ACT.mClose());
     // Dotted text shows its explanation on a tap (Pick for me's "How this is ranked").
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.ACT.pickToday && L.ACT.pickToday(); });
@@ -169,7 +169,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); localStorage.setItem('ironlog.v1.installLater', '1'); });
     await page.click('#saveState'); await wait(80);
     const so = await ev(() => { const m = document.getElementById('menuAcct'); return { t: m.innerText, signin: !!m.querySelector('[data-act="acctOpen"][data-mode="signin"]'), signup: !!m.querySelector('[data-act="acctOpen"][data-mode="signup"]') }; });
-    ok(/Not signed in/.test(so.t) && so.signin && so.signup, 'signed out: the menu says so and offers Sign in and Create account', so);
+    ok(/Not signed in/.test(so.t) && so.signin && so.signup, 'signed out: the menu says so and offers Sign in and Create Account', so);
     // Make an account in the stand-in, then sign in from the menu.
     fake.addUser('m@example.com', 'a strong one 77');
     await page.click('#menuAcct [data-act="acctOpen"][data-mode="signin"]'); await wait(80);
@@ -179,11 +179,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await wait(1500);
     await page.click('#saveState'); await wait(80);
     const si = await ev(() => { const m = document.getElementById('menuAcct'); return { t: m.innerText, out: !!m.querySelector('[data-act="acctSignOut"]'), dot: document.getElementById('saveState').className }; });
-    ok(/Signed in as/.test(si.t) && /m@example\.com/.test(si.t) && si.out, 'signed in from the menu: it shows the email and Sign out', si);
+    ok(/Signed in as/.test(si.t) && /m@example\.com/.test(si.t) && si.out, 'signed in from the menu: it shows the email and Sign Out', si);
     ok(/\bok\b|\bbusy\b/.test(si.dot) && /Saved to your account|Saving to your account/.test(si.t), 'the button carries the save dot, and the menu says Saved to your account (Synced before 2.78.2)', si);
     await page.click('#menuAcct [data-act="acctSignOut"]'); await wait(150);
-    const outSheet = await ev(() => { const m = window.__ironlog.ui.modal; return m && (m.kind === 'confirm' || m.kind === 'signout' || /Sign out|keep/i.test(document.getElementById('modal').innerText)); });
-    ok(outSheet, 'Sign out from the menu asks whether to keep the log on this phone');
+    const outSheet = await ev(() => { const m = window.__ironlog.ui.modal; return m && (m.kind === 'confirm' || m.kind === 'signout' || /Sign Out|keep/i.test(document.getElementById('modal').innerText)); });
+    ok(outSheet, 'Sign Out from the menu asks whether to keep the log on this phone');
     // ---- The install steps name the address the app is on, not vqx7.github.io.
     const inst = await ev(() => { const L = window.__ironlog; L.ACT.mClose(); return { host: location.host, a: L.installSheet({ kind: 'install', how: 'ios-other' }), b: L.installSheet({ kind: 'install', how: 'ios-safari26' }) }; });
     ok(inst.a.includes(inst.host) && inst.b.includes(inst.host) && !/vqx7\.github\.io/.test(inst.a + inst.b), 'the Add to Home Screen steps and picture show the address this copy is on (' + inst.host + ')', inst.host);

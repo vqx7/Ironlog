@@ -283,7 +283,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       openModal({
         kind: 'text',
-        title: 'Report details',
+        title: 'Report Details',
         help: 'Copy this into a message to the app owner, with what happened.',
         text: txt,
         readonly: true
@@ -420,7 +420,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     confirmBox(
       'Switch back?',
       'Switch back to the earlier way of saving?\n\nKeep the app open until it says done, then open it on your other devices.',
-      'Switch back',
+      'Switch Back',
       () => {
         void switchBack().then(r => {
           toast(

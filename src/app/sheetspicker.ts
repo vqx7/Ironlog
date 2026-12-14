@@ -54,16 +54,16 @@ const SHORT_CHOICES = [15, 20, 30, 45, 60, 75] as const;
 /** The lifts already where the picker adds, and the tag that says so. */
 function pickerUsed(m: PickerSheet): { set: Set<string>; label: string } {
   if (m.mode === 'addBlock' || m.mode === 'swapBlock')
-    return { set: new Set(state.draft ? state.draft.ex.map(b => b.exId) : []), label: 'In session' };
+    return { set: new Set(state.draft ? state.draft.ex.map(b => b.exId) : []), label: 'In Session' };
   if (m.mode === 'addDay') {
     const R = curRoutineB();
     const d = m.day != null ? R.days[m.day] : undefined;
-    return { set: new Set(d ? d.items.map(i => i.exId) : []), label: 'In this day' };
+    return { set: new Set(d ? d.items.map(i => i.exId) : []), label: 'In This Day' };
   }
   if (m.mode === 'swapItem') {
     const f = findItem(m.uid);
     const day = f && f.r.days[f.di];
-    return { set: new Set(day ? day.items.map(i => i.exId) : []), label: 'In this day' };
+    return { set: new Set(day ? day.items.map(i => i.exId) : []), label: 'In This Day' };
   }
   return { set: new Set(), label: '' };
 }
@@ -81,7 +81,7 @@ function injTagFor(e: ExerciseLike): Part {
    it is already, and Most common and Less common (under the Most common
    heading the tag on every row would only repeat it, so only Less common). */
 function pickRow(e: ExerciseLike, used: { set: Set<string>; label: string }, grouped?: boolean): TemplateResult {
-  return html`<button class="pick" data-act="pickDo" data-ex=${e.id}><span class="u-minw0"><b>${e.name}</b><br><span class="small muted">${ML[e.primary]}, ${EQL[e.equip] || e.equip}</span></span><span class="tags">${injTagFor(e)}${used.set.has(e.id) ? html`<span class="tag blue">${used.label}</span>` : ''}${grouped ? (e.rare ? html`<span class="tag rare">Less common</span>` : '') : exTagParts(e)}</span></button>`;
+  return html`<button class="pick" data-act="pickDo" data-ex=${e.id}><span class="u-minw0"><b>${e.name}</b><br><span class="small muted">${ML[e.primary]}, ${EQL[e.equip] || e.equip}</span></span><span class="tags">${injTagFor(e)}${used.set.has(e.id) ? html`<span class="tag blue">${used.label}</span>` : ''}${grouped ? (e.rare ? html`<span class="tag rare">Less Common</span>` : '') : exTagParts(e)}</span></button>`;
 }
 
 /** The picker's list for its search and muscle. */
@@ -137,7 +137,7 @@ export function pickerSheet(m: PickerSheet): TemplateResult {
   const d = state.draft;
   return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>
     <div class="grid2"><input type="search" placeholder="Search" data-mbind="q" value=${m.q || ''} id="pickQ" enterkeyhint="search" autocomplete="off"><select data-mbind="m" aria-label="Muscle"><option value="">All muscles</option>${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${m.m === k}>${l}</option>`)}</select></div>
-    <div class="row u-mt8"><button class="btn sm" data-act="exNewFromPicker">+ New exercise</button>${m.mode === 'addBlock' && d && !d.editingId ? html`<button class="btn sm" data-act="pickEx">Pick for me</button>` : ''}</div>
+    <div class="row u-mt8"><button class="btn sm" data-act="exNewFromPicker">+ New Exercise</button>${m.mode === 'addBlock' && d && !d.editingId ? html`<button class="btn sm" data-act="pickEx">Pick for Me</button>` : ''}</div>
     <div class="sheet-scroll" id="pickList">${pickerBody(m)}</div></div>`;
 }
 
@@ -158,17 +158,17 @@ export function pickTodaySheet(): TemplateResult {
   else if (plan)
     lead = html`<p class="small u-m0">${best.day.name} fits today better than ${plan.day.name}, next in your plan: ${plan.ready < 1 ? `${plan.day.name} leans on muscles that may still be recovering.` : 'it trains what is furthest behind this week.'} ${tipButton('Starting it moves your cycle on from there, the same as choosing it under Change day.', 'About the cycle')}</p>`;
   const sameDay = sessionsOn(today()).length > 0;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for me</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for Me</h3>${closeX()}</div>
     ${lead}${sameDay ? html`<p class="small muted u-m8-0-0">Includes the session logged today.</p>` : ''}${rk.deload ? html`<p class="small muted u-m8-0-0">Deload week: counted at ${shareWords(LIGHTER_SET_SHARE)} the sets.</p>` : ''}
     ${top.map(
       (
         x,
         k
-      ) => html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread"><b>${dayLabel(rk.R, x.i)}: ${x.day.name}</b>${k === 0 ? html`<span class="tag green">Best fit</span>` : ''}</div>
+      ) => html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread"><b>${dayLabel(rk.R, x.i)}: ${x.day.name}</b>${k === 0 ? html`<span class="tag green">Best Fit</span>` : ''}</div>
       <ul>${dayReasons(x, rk.r7).map(r => html`<li>${r}</li>`)}</ul>
-      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Start</button>${!rk.deload && x.ready < READY.lighter ? html`<button class="btn sm" data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing} data-light="1">Start lighter</button>` : ''}<button class="btn sm" data-act="pickView" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Preview</button></div></div>`
+      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Start</button>${!rk.deload && x.ready < READY.lighter ? html`<button class="btn sm" data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing} data-light="1">Start Lighter</button>` : ''}<button class="btn sm" data-act="pickView" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Preview</button></div></div>`
     )}
-    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by what each muscle got in the last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, more after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. A ranking, not a rule: how you feel wins.">How this is ranked</p></div>`;
+    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by what each muscle got in the last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, more after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. A ranking, not a rule: how you feel wins.">How This Is Ranked</p></div>`;
 }
 
 /* ---------- Pick for me, inside a session ---------- */
@@ -179,7 +179,7 @@ export function pickExSheet(): TemplateResult | null {
   if (!d) return null;
   const picks = rankExercises(d);
   const allMet = picks.length && picks.every(x => x.def <= 0);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for me</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for Me</h3>${closeX()}</div>
     <p class="small muted hastip u-m0" data-tip="From this session so far, your last 7 days against your targets, recovery, injuries, and your trends">What to add next.</p>
     ${allMet ? html`<p class="callout green u-m8-0-0">Every muscle is at target for the last 7 days.</p>` : ''}
     ${
@@ -190,13 +190,13 @@ export function pickExSheet(): TemplateResult | null {
             const mins = Math.round(
               ((p.sets * (setSecs(ex, p) + (+p.rest || 0)) + setupSecs(ex, 2)) * pace()) / MINUTE_S
             );
-            return html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread u-fwrnw_aistart"><span class="u-minw0"><b>${ex.name}</b><br><span class="small muted">${p.sets} × ${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''} · ${estMin(mins)}</span></span>${k === 0 ? html`<span class="tag green">Best fit</span>` : ''}</div>
+            return html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread u-fwrnw_aistart"><span class="u-minw0"><b>${ex.name}</b><br><span class="small muted">${p.sets} × ${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''} · ${estMin(mins)}</span></span>${k === 0 ? html`<span class="tag green">Best Fit</span>` : ''}</div>
       <ul>${exReasons(x).map(r => html`<li>${r}</li>`)}</ul>
-      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to session</button></div></div>`;
+      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to Session</button></div></div>`;
           })
         : html`<p class="small">Nothing in your library fits: every exercise is already in this session or loads an injury.</p>`
     }
-    <div class="row u-mt10"><button class="btn sm" data-act="pickSession">Browse all exercises</button></div></div>`;
+    <div class="row u-mt10"><button class="btn sm" data-act="pickSession">Browse All Exercises</button></div></div>`;
 }
 
 /* ---------- Limited equipment ---------- */
@@ -213,7 +213,7 @@ export function eqSheet(m: { day: number; equip: readonly string[]; part?: 2 | u
   const eq = new Set(m.equip);
   const pl = eqPlan(day, eq);
   const sw = pl.filter(x => x.from);
-  return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited equipment</h3>${closeX()}</div>
+  return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k, l]) => html`<button class=${'chip ' + (eq.has(k) ? 'on' : '')} data-act="eqToggle" data-k=${k} aria-pressed=${String(eq.has(k))}>${l}</button>`)}</div>
     <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${exName(x.from || '')} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
@@ -242,7 +242,7 @@ export function shortSheet(m: { mins?: number | null | undefined }): TemplateRes
           ? html`<p class="small">Nothing can come off: every set left has something typed in it, and Short on time only takes untouched sets. ${estMin(min5(pl.est))} left.</p>`
           : html`<p class="small">Everything left fits in ${m.mins} minutes as planned.</p>`;
   const trims = !!pl && pl.changes.length > 0;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Short on time</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Short on Time</h3>${closeX()}</div>
     ${
       left
         ? html`<p class="small muted u-m0-0-8">How long do you have? Planned: ${estMin(min5(left))}.</p>
@@ -250,6 +250,6 @@ export function shortSheet(m: { mins?: number | null | undefined }): TemplateRes
         : ''
     }
     ${body}
-    <div class="row u-mt12">${trims ? html`<button class="btn primary" data-act="shortApply">Trim the session</button>` : ''}<button class="btn" data-act="mClose">${trims ? 'Cancel' : 'Close'}</button></div>
-    <p class="small muted hastip u-m8-0-0" data-tip="Kept longest: priority and lagging muscles, exercises already started, and at least one exercise per muscle. The rest lose sets down to 2, then drop out, later exercises first. Trimmed work does not count against trends. **Undo** is in the message after.">What gets cut first</p></div>`;
+    <div class="row u-mt12">${trims ? html`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ''}<button class="btn" data-act="mClose">${trims ? 'Cancel' : 'Close'}</button></div>
+    <p class="small muted hastip u-m8-0-0" data-tip="Kept longest: priority and lagging muscles, exercises already started, and at least one exercise per muscle. The rest lose sets down to 2, then drop out, later exercises first. Trimmed work does not count against trends. **Undo** is in the message after.">What Gets Cut First</p></div>`;
 }

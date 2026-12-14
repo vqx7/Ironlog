@@ -84,7 +84,7 @@ async function pickPullups(P, mode) {
     await wait(250);
     await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await wait(300);
     const t = await toastNow(P);
-    ok(/Tap Make active/.test(t) && !NOTE.test(t), '3. adding a ready-made routine on Plan keeps "Tap Make active", nothing over it (2.46: the note alone)', t);
+    ok(/Tap Make Active/.test(t) && !NOTE.test(t), '3. adding a ready-made routine on Plan keeps "Tap Make Active", nothing over it (2.46: the note alone)', t);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -116,7 +116,7 @@ async function pickPullups(P, mode) {
     await P.page.click('#modal [data-act="pickDo"][data-ex="dips"]'); await wait(300);
     // The day open on Plan: the other days' lists are drawn but hidden.
     const lines = await P.page.evaluate(() => [...document.querySelectorAll('#view .bwwarn')].filter(e => e.offsetParent !== null).map(e => e.closest('[data-uid]') && e.closest('[data-uid]').textContent.slice(0, 20)));
-    ok(lines.length === 1 && /Pull-up/.test(lines[0] || ''), '5. a guard: one line on the day, under the pull-ups, the first bodyweight lift', lines);
+    ok(lines.length === 1 && /Pull-Up/.test(lines[0] || ''), '5. a guard: one line on the day, under the pull-ups, the first bodyweight lift', lines);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -132,12 +132,12 @@ async function pickPullups(P, mode) {
     await P.page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
     await pickPullups(P, 'addBlock');
     const line = await P.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; const i = d.ex.findIndex(b => b.exId === 'pullup'); const e = document.querySelector(`#blk-${i} .bwwarn`); return { editing: d.editingId, i, line: e ? e.innerText.replace(/\s+/g, ' ').trim() : '' }; });
-    ok(line.editing === 's1' && line.i >= 0 && /counts only the weight you add/.test(line.line) && /Add bodyweight/.test(line.line), '6. REV11-2: pull-ups added while editing a saved session get the line under them, with Add bodyweight (2.47: nothing said anywhere until saved)', line);
+    ok(line.editing === 's1' && line.i >= 0 && /counts only the weight you add/.test(line.line) && /Add Bodyweight/.test(line.line), '6. REV11-2: pull-ups added while editing a saved session get the line under them, with Add Bodyweight (2.47: nothing said anywhere until saved)', line);
     let sheet = '';
     if (line.line) { await P.page.click(`#blk-${line.i} .bwwarn [data-act="bwOpen"]`); await wait(200);
       sheet = await P.page.evaluate(() => { const m = document.getElementById('modal'); return m ? m.innerText.replace(/\s+/g, ' ') : ''; }); }
     const nov8 = await P.page.evaluate(() => window.__ironlog.fmtDate('2026-11-08'));
-    ok(sheet.includes(`Saved as the weigh-in for ${nov8}`), '6. and its Add bodyweight saves the weigh-in for the session\'s day, as the session\'s Bodyweight button does', sheet.slice(0, 300));
+    ok(sheet.includes(`Saved as the weigh-in for ${nov8}`), '6. and its Add Bodyweight saves the weigh-in for the session\'s day, as the session\'s Bodyweight button does', sheet.slice(0, 300));
     ok(!P.errors.length, '6. no page errors', P.errors);
     await P.ctx.close(); await P.browser.close();
   }
@@ -183,16 +183,16 @@ async function pickPullups(P, mode) {
     await P.page.click(tap); await wait(250);
     const after = await P.page.evaluate(() => { const L = window.__ironlog; const f = document.querySelector('#modal input#bwSheetVal'); return { u: document.querySelector('#modal [data-act="bodyUnit"]').textContent.trim(), set: L.state.settings.bwUnit || null, field: f && f.value, text: document.querySelector('#modal').innerText, app: L.state.settings.unit, lift: L.liftU(L.EX('bench')) }; });
     const t1 = await toastNow(P);
-    ok(before.u === 'lb' && reach === true && after.u === 'kg' && after.set === 'kg' && after.field === '90.7' && /Latest 81\.6 kg/.test(after.text) && after.app === 'lb' && after.lift === 'lb' && /^Bodyweight in kg/.test(t1),
+    ok(before.u === 'lb' && reach === true && after.u === 'kg' && after.set === 'kg' && after.field === '90.7' && /Latest 81\.6\skg/.test(after.text) && after.app === 'lb' && after.lift === 'lb' && /^Bodyweight in kg/.test(t1),
       '8. the unit beside the field, tapped: weigh-ins in kg, 200 typed in lb shown as 90.7 kg, the latest 180 lb as 81.6 kg, the app and the lifts still in lb, with Undo', { before, reach, after, t1 });
     await P.page.click('#modal [data-act="addBW"]'); await wait(250);
     const saved = await P.page.evaluate(() => { const L = window.__ironlog; const b = [...L.state.bodyweights].sort((a, b) => (a.date < b.date ? 1 : -1))[0]; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const s = document.getElementById('bwSet'); if (s) s.scrollIntoView(); return { kg: b.kg, line: s ? s.parentElement.innerText : '' }; });
     await wait(150);
     // The number typed, converted and never read again in the other unit: 200 lb exactly, read in kg as 90.7 (REV17-1).
-    ok(Math.abs(saved.kg - 200 * 0.45359237) < 1e-9 && /Latest 90\.7 kg/.test(saved.line), '8. saved as the 200 typed, converted (90.7 kg shown), and Settings reads it in kg', saved);
+    ok(Math.abs(saved.kg - 200 * 0.45359237) < 1e-9 && /Latest 90\.7\skg/.test(saved.line), '8. saved as the 200 typed, converted (90.7 kg shown), and Settings reads it in kg', saved);
     await P.page.click('#bwSet [data-act="bodyUnit"]'); await wait(250);
     const back = await P.page.evaluate(() => { const L = window.__ironlog; return { set: 'bwUnit' in L.state.settings, line: document.getElementById('bwSet').parentElement.innerText }; });
-    ok(!back.set && /Latest 200 lb/.test(back.line), '8. tapped again, weigh-ins follow the app\'s unit again and the setting is gone: 90.7 kg reads 200 lb', back);
+    ok(!back.set && /Latest 200\slb/.test(back.line), '8. tapped again, weigh-ins follow the app\'s unit again and the setting is gone: 90.7 kg reads 200 lb', back);
     await P.page.click('#toast [data-act="undo"]'); await wait(250);
     const undone = await P.page.evaluate(() => window.__ironlog.state.settings.bwUnit || null);
     ok(undone === 'kg', '8. Undo puts the scale back in kg', undone);
@@ -285,7 +285,7 @@ async function pickPullups(P, mode) {
     await wait(150);
     await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(300);
     const words = await P.page.evaluate(() => { const p = document.querySelector('#bwAsk p'); if (!p) return ''; const c = p.cloneNode(true); c.querySelectorAll('button').forEach(b => b.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); });
-    ok(words === 'Your bodyweight, for bodyweight lifts', '11. the workout asks for bodyweight in a few words, its reasons in its i', words);
+    ok(words === 'Your Bodyweight, for bodyweight lifts', '11. the workout asks for bodyweight in a few words, its reasons in its i', words);
     ok(!P.errors.length, '11. no page errors', P.errors);
     await P.ctx.close(); await P.browser.close();
   }

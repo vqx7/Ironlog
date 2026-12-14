@@ -83,7 +83,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     await tap(page, '[data-act="wkView"][data-v="month"]'); await wait(80);
     await tap(page, '[data-act="wkView"][data-v="week"]'); await wait(80);
     const d = await shown(page);
-    ok(d && d.head.toLowerCase() === 'nov 9 to nov 15' && d.title === 'This week', '1. Week, picked again after Month, opens on this week', d && { head: d.head, title: d.title });
+    ok(d && d.head.toLowerCase() === 'nov 9 to nov 15' && d.title === 'This Week', '1. Week, picked again after Month, opens on this week', d && { head: d.head, title: d.title });
     // A year ahead, where › stops.
     for (let k = 0; k < 54; k++) { await tap(page, '[data-act="wkStep"][data-v="1"]'); await wait(20); }
     const e = await shown(page);
@@ -139,7 +139,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     // This week keeps what it had: the bar, the sets line and the title.
     await tap(page, '[data-act="wkStep"][data-v="-1"]'); await wait(100);
     const c = await shown(page);
-    ok(c && c.title === 'This week' && c.band && /hard sets logged of \d+ planned/.test(c.text) && /lifted/.test(c.text), '3. this week keeps its bar, its sets against the plan and its weight lifted', c && { title: c.title, band: c.band, text: c.text.slice(0, 300) });
+    ok(c && c.title === 'This Week' && c.band && /hard sets logged of \d+ planned/.test(c.text) && /lifted/.test(c.text), '3. this week keeps its bar, its sets against the plan and its weight lifted', c && { title: c.title, band: c.band, text: c.text.slice(0, 300) });
     ok(!P.errors.length, '3. no page error', P.errors);
     await P.browser.close();
   }

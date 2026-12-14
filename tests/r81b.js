@@ -105,7 +105,7 @@ const ev = (P, fn, arg) => P.page.evaluate(fn, arg);
     raw.routines[0].days[0].items[2].sets = pick[0]; raw.routines[0].days[0].items[3].sets = pick[1];
     await load(P, raw);
     const o = await P.page.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 150)); return { m: L.dayMinutes(L.state.routines[0].days[0]), over: [...document.querySelectorAll('.overb')].map(x => x.textContent) }; });
-    ok(pick && !o.over.some(t => /~60 min, over/.test(t)), `6. a day of ${pick && pick[2]} minutes with a 60-minute budget, shown as ~60 min, is not called over it`, o);
+    ok(pick && !o.over.some(t => /~60\smin, over/.test(t)), `6. a day of ${pick && pick[2]} minutes with a 60-minute budget, shown as ~60 min, is not called over it`, o);
   }
 
   if (run(7)) {

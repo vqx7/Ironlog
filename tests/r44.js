@@ -4,7 +4,7 @@
 // targets kept and only the app's own moved, asked on Set up (skippable) and
 // in Settings. Expected numbers are worked out here from the rules, not read
 // back from the app's own helpers.
-const { open } = require('./h'); const { engine } = require('./h');
+const { open, asDrawn } = require('./h'); const { engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } else console.log('ok  ', m); };
 const CLOCK = '2026-10-13T10:00:00';
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -65,12 +65,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await openSet();
   const lay = await ev(() => { const g = [...document.querySelectorAll('#view > details.sec')].map(d => d.dataset.mkey);
     return { first: g[0], inProf: !!document.querySelector('[data-mkey="profile"] [data-bind="timeBudget"]'), inTimer: !!document.querySelector('[data-mkey="timer"] [data-bind="timeBudget"]'), sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent }; });
-  ok(lay.first === 'profile' && lay.inProf && !lay.inTimer && lay.sub === 'optional', 'Your training is the first group in Settings, with the time budget moved into it, saying optional while empty', lay);
+  ok(lay.first === 'profile' && lay.inProf && !lay.inTimer && lay.sub === 'optional', 'Your Training is the first group in Settings, with the time budget moved into it, saying optional while empty', lay);
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="days"][data-v="4"]');
   await P.page.fill('[data-mkey="profile"] [data-bind="timeBudget"]', '70'); await P.page.locator('[data-mkey="profile"] [data-bind="timeBudget"]').blur(); await wait(100);
   const s1 = await ev(() => { const L = window.__ironlog; L.render(); return { p: L.state.settings.profile, tb: L.state.settings.timeBudget, sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent, on: [...document.querySelectorAll('[data-mkey="profile"] .chip.on')].map(c => c.textContent) }; });
-  ok(same(s1.p, { goal: 'strength', days: 4 }) && s1.tb === 70 && s1.sub === 'Strength · 4 days · 70 min' && same(s1.on, ['Strength', '4']), 'a tap sets the goal and the days; the minutes are the time budget; the line under the title says them', s1);
+  ok(same(s1.p, { goal: 'strength', days: 4 }) && s1.tb === 70 && s1.sub === asDrawn('Strength · 4 days · 70 min') && same(s1.on, ['Strength', '4']), 'a tap sets the goal and the days; the minutes are the time budget; the line under the title says them', s1);
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
   ok(same(await ev(() => window.__ironlog.state.settings.profile), { days: 4 }), 'a second tap on the goal clears it');
 
@@ -109,7 +109,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await ev(() => { const L = window.__ironlog; L.ui.folds['settings:bands'] = true; L.render(); });
   await P.page.fill('[data-band="biceps"][data-bi="0"]', '12'); await P.page.locator('[data-band="biceps"][data-bi="0"]').blur();
   await P.page.fill('[data-band="biceps"][data-bi="1"]', '18'); await P.page.locator('[data-band="biceps"][data-bi="1"]').blur(); await wait(100);
-  ok(same((await bands()).biceps, [12, 18]), 'the biceps target typed in Weekly set targets', (await bands()).biceps);
+  ok(same((await bands()).biceps, [12, 18]), 'the biceps target typed in Weekly Set Targets', (await bands()).biceps);
   await ev(() => window.__ironlog.ACT.undo()); await wait(100);
   b = await bands(); const pu = await ev(() => window.__ironlog.state.settings.profile);
   ok(same(pu.focus, ['chest']) && same(b.quads, [4, 20]) && same(b.hamstrings, [4, 20]) && same(b.biceps, [12, 18]) && same(b.lats, [10, 20]), 'Undo after a typed target puts back the focus and what it moved, and keeps the typed ones', [pu, b.quads, b.biceps]);
@@ -162,9 +162,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(keptOld.length > 3 && keptOld.every(m => same(old.on[m], old.fit[m])) && Object.keys(old.rec).length === keptOld.length && keptOld.every(m => old.rec[m] === old.fit[m][0]), 'fitTargets records each floor it set; without that record, fitted targets count as typed and stay', keptOld);
   await P.page.click('[data-act="bandsDefault"]'); await wait(80);
   const dt = await ev(() => ({ b: JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)), fit: window.__ironlog.state.settings.bandsFit, t: document.getElementById('toast').innerText, dis: document.querySelector('[data-act="bandsDefault"]').disabled }));
-  ok(!diff(dt.b, want(['chest'])).length && dt.fit === undefined && /Undo/.test(dt.t) && dt.dis, 'Default targets: every target back to the defaults with the focus, the fit cleared, Undo offered, then the button off', diff(dt.b, want(['chest'])));
+  ok(!diff(dt.b, want(['chest'])).length && dt.fit === undefined && /Undo/.test(dt.t) && dt.dis, 'Default Targets: every target back to the defaults with the focus, the fit cleared, Undo offered, then the button off', diff(dt.b, want(['chest'])));
   await ev(() => window.__ironlog.ACT.undo()); await wait(80);
-  ok(same(await bands(), old.on), 'Undo of Default targets puts them back exactly');
+  ok(same(await bands(), old.on), 'Undo of Default Targets puts them back exactly');
   await ev(k => { const L = window.__ironlog; L.state.routines = L.state.routines.filter(r => r.id !== k.rid); L.state.activeRoutineId = k.was; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); }, old);
   const nf = await ev(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); const f = x => L.normalize({ ...s, settings: { ...s.settings, bandsFit: x } }).settings.bandsFit;
     return [f({ lats: 6, chest: 9.5, neck: 2, nope: 1, quads: -1, calves: 0 }), f([]), f({}), f('x')]; });
@@ -175,7 +175,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.state.settings.bands.chest = [6, 20]; L.saveNow(); L.ui.tab = 'settings'; L.render(); });
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
   const kt = await ev(() => ({ c: window.__ironlog.state.settings.bands.chest, t: document.getElementById('toast').innerText }));
-  ok(same(kt.c, [6, 20]) && /Your own Chest target stays\. Default targets in Weekly set targets puts the app's back\./.test(kt.t) && /Undo/.test(kt.t), 'a focus on a typed target leaves it and says why, with Undo for the rest', kt);
+  ok(same(kt.c, [6, 20]) && /Your own Chest target stays\. Default Targets in Weekly Set Targets puts the app's back\./.test(kt.t) && /Undo/.test(kt.t), 'a focus on a typed target leaves it and says why, with Undo for the rest', kt);
   // Undo of Default targets is exact with a target typed in between.
   const ud = await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit;
     const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id; L.fitTargets(R);
@@ -184,7 +184,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await P.page.fill('[data-band="biceps"][data-bi="0"]', '12'); await P.page.locator('[data-band="biceps"][data-bi="0"]').blur(); await wait(80);
   await ev(() => window.__ironlog.ACT.undo()); await wait(80);
   const ua = await ev(() => ({ b: JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)), f: window.__ironlog.state.settings.bandsFit }));
-  ok(!diff(ua.b, { ...ud.b0, biceps: [12, 20] }).length && same(ua.f, ud.f0), 'Undo of Default targets puts back the fitted targets and their floors, and keeps one typed since', diff(ua.b, { ...ud.b0, biceps: [12, 20] }));
+  ok(!diff(ua.b, { ...ud.b0, biceps: [12, 20] }).length && same(ua.f, ud.f0), 'Undo of Default Targets puts back the fitted targets and their floors, and keeps one typed since', diff(ua.b, { ...ud.b0, biceps: [12, 20] }));
   // r29's guard holds: a second fit to another routine is refused, never raising a minimum.
   const g = await ev(() => { const L = window.__ironlog; const before = JSON.parse(JSON.stringify(L.state.settings.bands)); const r = L.fitTargets(L.routineFromTemplate('ppl6')); return { r, same: JSON.stringify(before) === JSON.stringify(L.state.settings.bands) }; });
   ok(g.r === false && g.same, 'fitting again to another routine is refused, as in r29', g);
@@ -257,7 +257,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     L.state.sessions = []; delete L.state.settings.profile; L.invalidate(); return out; });
   ok(pk.str === 'near' && pk.size === null && pk.none === null, 'Strength: bench at its best, 6 days since and recovered, is favoured; Size or no profile, not', pk);
   ok(pk.recent === null, 'not once it was done 2 days ago', pk.recent);
-  ok(same(pk.rNone, pk.rSize), 'Pick for me ranks exactly the same with Size as with no profile', [pk.rNone, pk.rSize]);
+  ok(same(pk.rNone, pk.rSize), 'Pick for Me ranks exactly the same with Size as with no profile', [pk.rNone, pk.rSize]);
   const bN = pk.rNone.find(x => x.id === 'bench'), bS = pk.rStr.find(x => x.id === 'bench');
   ok(bS && bS.sp === 'near' && (!bN || Math.abs(bS.s - bN.s - 1.2) < 1e-6), 'with Strength, bench ranks 1.2 higher and is in the three picks', [bN, bS]);
 
@@ -270,9 +270,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const cp = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); const g = document.querySelector('.sheet').textContent; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:profile'] = true; L.render();
     // A tip's words as it shows them: a name in it is marked bold (**Guide**), the marks gone on screen.
     const tips = [...document.querySelectorAll('[data-mkey="profile"] [data-tip]')].map(e => e.dataset.tip.replace(/\*\*/g, '')).join(' '); return { g, tips }; });
-  ok(/Your training/.test(cp.g) && /Schoenfeld 2017/.test(cp.g) && /Bickel 2011/.test(cp.g) && !/—/.test(cp.g + cp.tips), 'the Guide says what the profile does and where each number comes from; no em dashes', cp.g.length);
+  ok(/Your Training/.test(cp.g) && /Schoenfeld 2017/.test(cp.g) && /Bickel 2011/.test(cp.g) && !/—/.test(cp.g + cp.tips), 'the Guide says what the profile does and where each number comes from; no em dashes', cp.g.length);
   // Since 2.34 (99, V 2026-11-08) the tips point to the Guide for sources (held above: the Guide names them) and say rule of thumb.
-  ok(/sources in the Guide/.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
+  ok(/sources in the Guide/.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your Training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.ctx.close();
 
@@ -357,7 +357,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     ok(await fe(() => !document.querySelector('#obPage #obProf')), `${tag}: nothing added to the Set up page itself`);
     await F.page.click('[data-act="obSample"]'); await F.page.waitForSelector('.sheet #obProf');
     const c0 = await fe(() => ({ open: !!document.querySelector('#obProf .chip'), p: window.__ironlog.state.settings.profile, fits: document.querySelectorAll('.tpl .pill').length }));
-    ok(c0.open === false && c0.p === undefined && c0.fits === 0, `${tag}: Your training in the routine picker starts folded and stores nothing`, c0);
+    ok(c0.open === false && c0.p === undefined && c0.fits === 0, `${tag}: Your Training in the routine picker starts folded and stores nothing`, c0);
     await F.page.click('#obProf [data-act="obProfTog"]');
     await F.page.click('#obProf [data-act="profSet"][data-k="goal"][data-v="both"]');
     await F.page.click('#obProf [data-act="profSet"][data-k="exp"][data-v="new"]');

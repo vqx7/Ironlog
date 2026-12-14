@@ -65,7 +65,7 @@ const ROOT = path.join(__dirname, '..');
     ok(!r.menu.includes(cfg.APP_VERSION) && !/\br\d{2}\b/.test(r.menu), 'and not the build id or a release number', r.menu.slice(-200));
     ok(r.settings.includes(`Version ${cfg.VERSION_LINE}`), `Diagnostics in Settings says Version ${cfg.VERSION_LINE}, so a report can be matched to the code`, (r.settings.match(/Version [^·]+/) || [])[0]);
     ok(/Something broke/.test(r.crash) && r.crash.includes(`version ${cfg.VERSION_LINE}`), 'the recovery screen says the version and the build', r.crash.slice(-160));
-    ok(r.diag.build === cfg.APP_VERSION && r.diag.version === cfg.DISPLAY_VERSION, 'Copy diagnostics carries the build and the version people see, under the same keys as a problem report', r.diag);
+    ok(r.diag.build === cfg.APP_VERSION && r.diag.version === cfg.DISPLAY_VERSION, 'Copy Diagnostics carries the build and the version people see, under the same keys as a problem report', r.diag);
     ok(r.ctx.build === cfg.APP_VERSION && r.ctx.version === cfg.DISPLAY_VERSION, 'a problem report carries both the build and the version people see', r.ctx);
     // The installed app tries its own copy of three.js first; a page from a file goes to the CDN.
     ok(r.app ? r.three === './vendor/three.module.min.js' : /^https:\/\//.test(r.three) && r.three === cfg.THREE_URLS[0], r.app ? 'the installed app loads its own copy of three.js first' : 'the source page loads three.js from the CDN', r.three);

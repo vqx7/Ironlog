@@ -60,7 +60,7 @@ const DO = {
   tick(P, o) { const d = P.state().draft; const s = d && d.ex[0] && d.ex[0].sets[o.i]; if (!s || s.done) return false; P.edit(S => { S.draft.ex[0].sets[o.i].done = true; }); return true; },
   redate(P, o) { const d = P.state().draft; if (!d || d.date === o.v) return false; P.edit(S => { S.draft.date = o.v; }); return true; },
   /* As the app's own Finish (workfinish.ts): the session takes the place of one of its id already in the log, and of its
-     copy in Recently deleted. Its fields in the order normalize writes them, as Finish builds it: a copy in another
+     copy in Recently Deleted. Its fields in the order normalize writes them, as Finish builds it: a copy in another
      order is another text of the same session, which two tabs would each write over the other's. */
   finish(P) {
     const d = P.state().draft; const s = d && P.E.draftSession(d); if (!s) return false;
@@ -68,20 +68,25 @@ const DO = {
     return true;
   },
   discard(P) { if (!P.state().draft) return false; P.edit(S => { S.draft = null; }); return true; },
+  // A tick taken back: the set is no longer one the lifter says he did.
+  untick(P, o) { const d = P.state().draft; const s = d && d.ex[0] && d.ex[0].sets[o.i]; if (!s || !s.done) return false; P.edit(S => { S.draft.ex[0].sets[o.i].done = false; }); return true; },
   wnote(P, o) { const d = P.state().draft; if (!d || d.notes === o.v) return false; P.edit(S => { S.draft.notes = o.v; }); return true; },
   // A step a case writes itself (a connection that fails part way, Undo): `o.fn(P)` says whether it did anything.
   fn(P, o) { return o.fn(P); }
 };
 /* Undo of the last change on phone P that kept an Undo step (del, restore, forgood), read as the change it makes: an
-   Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently deleted, so
+   Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently Deleted, so
    the rules above check it as they check those. */
 const UNDONE = { del: 'restore', restore: 'del', forgood: 'unforgood' };
-const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst']);
+const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst', 'switchback']);
 
 /* One history. o.switched: the account's rows decide from the start (the first phone switches it); o.switchable: a
    phone may switch it during the history (the action 'switch'); o.outside: the caller writes rows of the account itself; o.dirs: the build of each phone; o.tabs: { i: j }, phone i a tab of phone j (one storage and its locks); o.rows: the rows' database (rowsdb.js) or 'missing' or null;
    o.script: the actions to replay, or o.seed and o.steps to write them from; o.name: the account's name in the
-   rows' database. Answers { script, fails: [{ rule, id, said }], acts, C, phones, counts }. */
+   rows' database. For the sweeps a review runs (rows.js, ROWS_PART=sweep): o.noswitch, no phone switches the account
+   by the action 'switch' (it may still switch by itself at its daily check); o.backs, **Switch back** is one of the
+   actions written; o.wts, the weight of each action written ({ del: 18 }); o.notabbed, nothing two tabs did at once
+   is counted apart, to see what that still covers. Answers { script, fails: [{ rule, id, said }], acts, C, phones, counts }. */
 async function history(o) {
   const C = accountOf(o.rows === 'missing' ? { rows: { missing: true } } : o.rows ? { rows: { R: o.rows, name: o.name || 'h' } } : {});
   const clock = { t: Date.UTC(2026, 10, 22, 10) };
@@ -111,11 +116,12 @@ async function history(o) {
      keeps the later change whole. Counted apart (known) and not failed: PENDING NEW-226. With the storage events
      delivered between taps (heardAll), "before either heard" is an action taken in that moment (x.now). */
   const TABS_TWICE = 'one open workout changed in two tabs of one phone at once, or two started there';
-  const tabbed = new Set();
+  const tabbed = o.notabbed ? { add() {}, has: () => false } : new Set();
   const sameGroup = (i, j) => i !== j && !!o.tabs && ((o.tabs[i] !== undefined ? o.tabs[i] : i) === (o.tabs[j] !== undefined ? o.tabs[j] : j));
   const acts = {}; const made = new Set(['s1', 's2', 's3', 's4']); const forgood = new Map(); const raced = new Set(); const ticked = {}; const known = {}; const closed = {}; const fails = []; let round = 0, seq = 0, n = 0;
   const strict = !!o.strict, undos = phones.map(() => []);
-  let switchedAt = o.switched ? 0 : -1, switchSeq = o.switched ? 0 : -1, autoSwitched = false;
+  let switchedAt = o.switched ? 0 : -1, switchSeq = o.switched ? 0 : -1, autoSwitched = false, backDone = false;
+  const backs = [];
   /* The strict rules hold a record only where the rows decided all it went through: from the start (o.switched), or
      for a record no action touched before a switch made during the history; what the documents decided before it is
      held to the documents' rules. */
@@ -151,7 +157,7 @@ async function history(o) {
       for (const id of made) {
         const a = acts[id] || [], dels = a.filter(x => x.op === 'del' || x.op === 'discard'), last = a[a.length - 1];
         const inTrash = S.trash.some(t => t.id === id || t.id.startsWith(id + '-'));
-        if (!live.has(id) && !inTrash && !forgood.has(id) && !(S.draft && S.draft.id === id)) fail('held', id, `${id} is in no log and not in Recently deleted on ${P.name}, and no one deleted it for good`);
+        if (!live.has(id) && !inTrash && !forgood.has(id) && !(S.draft && S.draft.id === id)) fail('held', id, `${id} is in no log and not in Recently Deleted on ${P.name}, and no one deleted it for good`);
         if (closed[id] === 'open' || closed[id] === 'discarded' || (!sid(id) && raced.has(id))) continue;
         if (!dels.length && !live.has(id)) fail('kept', id, `${id} was never deleted and is not in the log on ${P.name}`);
         const lastDel = dels[dels.length - 1], rest = [...a].reverse().find(x => x.op === 'restore');
@@ -172,8 +178,8 @@ async function history(o) {
           else if (got !== ld.v) fail('date', id, `${id}: the date given last (${ld.v}) is not its date on ${P.name} (${got})`);
         }
         const notes = a.filter(x => x.op === 'note' || x.op === 'wnote'), ln = notes[notes.length - 1];
-        const touched = x => x.op !== 'note-seen' && !(sid(id) && (x.op === 'tick' || x.op === 'finish' || x.op === 'redate'));
-        if (ln && live.has(id) && !a.some(x => x.round >= ln.round && x.p !== ln.p && touched(x)) && !a.some(x => x.seq > ln.seq && x.op !== 'move' && !(sid(id) && (x.op === 'tick' || x.op === 'finish' || x.op === 'redate')))) {
+        const touched = x => x.op !== 'note-seen' && !(sid(id) && (x.op === 'tick' || x.op === 'untick' || x.op === 'finish' || x.op === 'redate'));
+        if (ln && live.has(id) && !a.some(x => x.round >= ln.round && x.p !== ln.p && touched(x)) && !a.some(x => x.seq > ln.seq && x.op !== 'move' && !(sid(id) && (x.op === 'tick' || x.op === 'untick' || x.op === 'finish' || x.op === 'redate')))) {
           const got = S.sessions.find(s => s.id === id).notes;
           if (got !== ln.v && tabbed.has(id)) known[TABS_TWICE] = (known[TABS_TWICE] || 0) + 1;
           else if (got !== ln.v) fail('edit', id, `${id}: the note typed last (${ln.v}) is not the one kept on ${P.name} (${got})`);
@@ -211,7 +217,7 @@ async function history(o) {
       }
     }
     for (const w of Object.keys(starter).filter(sid)) {
-      if (tabbed.has(w)) continue;
+      if (tabbed.has(w) || backDone) continue;
       const on = phones.filter(Q => Q.state().draft && Q.state().draft.id === w).map(Q => Q.name);
       if (closed[w] === 'finished' && on.length) fail('closed', w, `workout ${w}, finished, is still open on ${on.join(' and ')}`);
       const Q = phones[starter[w]], d = Q.state().draft;
@@ -256,11 +262,11 @@ async function history(o) {
         if (!mirrored.has(r.kind)) continue;
         const w = want.get(k), place = placeOf(r);
         if (!w) { if (place !== 'good') fail('rows', k, `the account holds a row for ${k} (${place}) and the log holds no such record`); continue; }
-        if (place !== w.place) fail('rows', k, `${k} is in ${w.place === 'log' ? 'the log' : 'Recently deleted'} on the phone and the row says ${place}`);
+        if (place !== w.place) fail('rows', k, `${k} is in ${w.place === 'log' ? 'the log' : 'Recently Deleted'} on the phone and the row says ${place}`);
         else if (r.body !== w.body) fail('rows', k, `the row of ${k} holds another copy than the log`);
         // While the documents decide, a row is timed as they time its record; once the rows decide, the row's own version is the record's time.
         else if (!rowsNow() && place === 'log' && r.t !== 0 && !over.has(k) && times.has(k) && !times.get(k).has(r.t)) fail('rows', k, `the row of ${k} is timed ${r.t}, which is not the time the documents hold for it (${[...times.get(k)].join(', ')})`);
-        else if (w.place === 'trash' && (r.gone_day !== w.day || r.gone_clash !== w.clash)) fail('rows', k, `the row of ${k} holds another day in Recently deleted than the log (${r.gone_day} against ${w.day})`);
+        else if (w.place === 'trash' && (r.gone_day !== w.day || r.gone_clash !== w.clash)) fail('rows', k, `the row of ${k} holds another day in Recently Deleted than the log (${r.gone_day} against ${w.day})`);
       }
       for (const k of want.keys()) if (!seen.has(k)) fail('rows', k, `the log holds ${k} and the account has no row for it`);
       if (S.draft && !seen.has('draft/draft') && !rowsNow()) fail('rows', 'draft/draft', 'a workout is open and the account has no row for it');
@@ -313,6 +319,10 @@ async function history(o) {
     }
     // The account switched to its rows by this phone, where it may (its log in step with the account): every other phone learns of it and crosses.
     if (x.op === 'switch') { if (switchSeq < 0 && P.E.switchNow && (await P.E.switchNow())) { switchedAt = round; switchSeq = seq; } clock.t += 1500; await P.tick(); return; }
+    /* **Switch back** from this phone (rowsswitch.ts), where the rows decide: what it answered is kept (backs). Once it is
+       done the documents decide again, which hold one open workout an account, so the rules of a workout open or
+       closed on each phone (decision 3) are the rows' alone and are checked no more. */
+    if (x.op === 'switchback') { if (P.E.switchBack && P.E.rowsDecideHere && P.E.rowsDecideHere()) { const got = await P.E.switchBack(); backs.push(got); if (got === 'done') backDone = true; } clock.t += 1500; await P.tick(); return; }
     if (x.op === 'thaw') { P.thaw(); await P.tick(); return; }
     if (x.op === 'drop') { P.drop = { kind: x.kind, when: x.when, n: 1 }; return; }
     if (x.op === 'wait') { clock.t += x.ms; for (const Q of phones) await Q.tick(); return; }
@@ -340,7 +350,7 @@ async function history(o) {
     }
     const d0 = P.state().draft, did = DO[x.op](P, x);
     if (did) {
-      const id = x.op === 'tick' || x.op === 'redate' || x.op === 'finish' || x.op === 'discard' || x.op === 'wnote' ? d0.id : x.id;
+      const id = x.op === 'tick' || x.op === 'untick' || x.op === 'redate' || x.op === 'finish' || x.op === 'discard' || x.op === 'wnote' ? d0.id : x.id;
       if (x.op === 'del' || x.op === 'restore' || x.op === 'forgood') undos[x.p % phones.length].push({ op: x.op, id: x.id });
       if (id) said(id, x.p % phones.length, x.op), (acts[id][acts[id].length - 1].v = x.v);
       // Ticks join set by set between tabs too, and a saved session field by field; what the tabs' merge keeps whole is a change of the open workout itself, made in the moment before its tab heard the other's.
@@ -361,6 +371,7 @@ async function history(o) {
         starter[x.id] = x.p % phones.length;
       }
       if (x.op === 'tick') (ticked[d0.id] = ticked[d0.id] || new Set()).add(d0.ex[0].sets[x.i].r);
+      if (x.op === 'untick' && ticked[d0.id]) ticked[d0.id].delete(d0.ex[0].sets[x.i].r);
       if (x.op === 'finish') {
         made.add(d0.id); if (closed[d0.id] !== 'discarded') closed[d0.id] = 'finished';
         if ((acts[d0.id] || []).some(y => y.op === 'finish' && sameGroup(y.p, x.p % phones.length))) tabbed.add(d0.id);
@@ -381,7 +392,9 @@ async function history(o) {
   const script = [];
   if (o.script) for (const x of o.script) await run(x);
   else {
-    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable ? [['switch', 3]] : []), ...(o.midst ? [['midst', 8]] : [])];
+    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable && !o.noswitch ? [['switch', 3]] : []), ...(o.midst ? [['midst', 8]] : []), ...(o.backs ? [['switchback', 2]] : []), ['untick', 0]];
+    // Weights given (o.wts) write histories that dwell on one kind of action; an untick is written only where weighted.
+    if (o.wts) for (const w of W) if (o.wts[w[0]] !== undefined) w[1] = o.wts[w[0]];
     const total = W.reduce((s, w) => s + w[1], 0);
     for (let step = 0; step < (o.steps || 60); step++) {
       let r = rnd() * total, op = W[0][0];
@@ -405,7 +418,7 @@ async function history(o) {
         else if (op === 'cardio') { y.id = 'c1'; y.v = 'c' + ++n; }
         else if (op === 'set') { y.v = 'u' + ++n; }
         else if (op === 'start') { if (S.draft) return false; y.id = 'k' + ++n; y.v = pick(DATES.slice(0, 6)); }
-        else if (op === 'tick') { if (!S.draft) return false; y.i = Math.floor(rnd() * 4); }
+        else if (op === 'tick' || op === 'untick') { if (!S.draft) return false; y.i = Math.floor(rnd() * 4); }
         else if (op === 'redate') { if (!S.draft) return false; y.v = pick(DATES.slice(0, 6)); }
         else if (op === 'finish' || op === 'discard') { if (!S.draft) return false; }
         else if (op === 'wnote') { if (!S.draft) return false; y.v = 'w' + ++n; }
@@ -429,7 +442,7 @@ async function history(o) {
   // What the app logs of a dropped connection, of a write another phone won, and of a record it put back is no error.
   // A document refused once the rows decide is how a phone not yet told of the switch learns of it.
   const errors = phones.flatMap(P => P.errors().filter(e => !/offline|unavailable|no answer|raced|Another device|^sync-kept|docs_frozen/.test(e)).map(e => `${P.name}: ${e}`));
-  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
+  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, backs, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
 }
 /** The shortest script found that still fails as `still` asks of its result (a rule's name, or a test of the result): actions taken out one at a time until none can go. */
 async function shrink(o, script, still) {

@@ -90,7 +90,7 @@ const NEW_TIP =
 /** What the line under a free weight's name says of a new machine or gym (above). */
 function machineTag(d: NonNullable<typeof state.draft>, exId: string): Part {
   if (onMachines(EX(exId))) return '';
-  return markedNew(d, exId) ? html` <span class="tag" data-tip=${NEW_TIP}>New machine</span>` : '';
+  return markedNew(d, exId) ? html` <span class="tag" data-tip=${NEW_TIP}>New Machine</span>` : '';
 }
 /* A machine, cable or Smith lift's own line (V's friend, 2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart): the machine it is on and how the lifter
@@ -102,7 +102,7 @@ function machineTag(d: NonNullable<typeof state.draft>, exId: string): Part {
 function machineLine(exId: string, bi: number): Part {
   if (!onMachines(EX(exId))) return '';
   const k = draftMachine(exId);
-  const name = k ? machineName(exId, k) || (k === NEW_MACHINE ? 'New machine' : null) : null;
+  const name = k ? machineName(exId, k) || (k === NEW_MACHINE ? 'New Machine' : null) : null;
   const setup = k ? machineSetup(exId, k) : null;
   if (!k || (!name && !setup)) return '';
   if (!name)
@@ -179,7 +179,7 @@ function adjLine(b: DraftBlock, bi: number): Part {
   const lb = (w: number): string =>
     `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
   if (Math.abs(a.w - a.from) < EPS)
-    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as it was</button></p>`;
+    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
   return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a.w)}</b>, ${a.up ? 'up' : 'down'} because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a.from)}</button></p>`;
 }
 
@@ -268,7 +268,7 @@ export function wkmenuSheet(): TemplateResult | null {
     html`<button class=${'btn fullw u-mt6 ' + (more?.cls || '')} data-act="bMenuDo" data-op=${o} data-date=${more?.date ?? nothing} aria-label=${more?.label ?? nothing} data-tip=${more?.tip ?? nothing}>${l}</button>`;
   const live = !d.past && !d.editingId;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
-    ${live ? html`<label class="field">Date${dateField(d)}</label>` : nothing}${d.past ? '' : op('chkOpen', 'Check-in', { label: chkSum(d) ? `Check-in: ${chkSum(d)}` : 'Check-in, optional' })}${leftMin(d) > 0 ? op('shortOpen', 'Short on time') : ''}${op('bwOpen', 'Bodyweight', { date: d.date, tip: 'Log or update your weigh-in without leaving the workout' })}${op('wkAway', 'Save for later', { tip: 'Everything is saved as you go. Today shows the workout to resume.' })}${op('discard', d.editingId ? 'Cancel edit' : 'Discard', { cls: 'danger' })}</div>`;
+    ${live ? html`<label class="field">Date${dateField(d)}</label>` : nothing}${d.past ? '' : op('chkOpen', 'Check-In', { label: chkSum(d) ? `Check-in: ${chkSum(d)}` : 'Check-in, optional' })}${leftMin(d) > 0 ? op('shortOpen', 'Short on Time') : ''}${op('bwOpen', 'Bodyweight', { date: d.date, tip: 'Log or update your weigh-in without leaving the workout' })}${op('wkAway', 'Save for Later', { tip: 'Everything is saved as you go. Today shows the workout to resume.' })}${op('discard', d.editingId ? 'Cancel Edit' : 'Discard', { cls: 'danger' })}</div>`;
 }
 
 /** The low answers of a session's check-in. */
@@ -278,7 +278,7 @@ const chkLow = (d: Draft): number => CHK_Q.filter(([k]) => (d.chk || {})[k] === 
 export function checkinSheet(): TemplateResult {
   const d = state.draft;
   const c = (d && d.chk) || {};
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chkH"><div class="sheet-h"><h3 id="chkH">Check-in</h3>${closeX()}</div>${
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chkH"><div class="sheet-h"><h3 id="chkH">Check-In</h3>${closeX()}</div>${
     d
       ? CHK_Q.map(
           ([k, l, names]) =>
@@ -300,7 +300,7 @@ export function readyCard(d: Draft, low: number): Part {
     return html`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads.</p>`;
   if (low < 2)
     return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? 'to spare' : 'in reserve'} if it feels heavy.</p>`;
-  return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make it lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, nothing to beat.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make it lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on time</button>` : ''}</div></div>`;
+  return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, nothing to beat.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ''}</div></div>`;
 }
 
 /* Bodyweight, asked once in the first session with a bodyweight lift when
@@ -310,8 +310,8 @@ export function readyCard(d: Draft, low: number): Part {
 function bwAskCard(d: Draft): Part {
   if (d.editingId || d.past || state.bodyweights.length || !d.ex.some(b => EX(b.exId).bw)) return '';
   if (prefGet(BWASK_KEY)) return '';
-  return html`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your bodyweight</b>, for bodyweight lifts ${tipButton('It counts in bodyweight lifts, for weight lifted and estimates. Logged as a weigh-in for today; add more on Today, under Body.', 'About bodyweight')}</p>
-  <div class="row"><label class="field u-f1_m0" for="bwVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField('bwVal', { placeholder: `Weight (${bodyU()})`, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap('bwVal')}<button class="btn sm primary" data-act="addBW">Save</button><button class="btn sm" data-act="bwAskNo">Not now</button></div></div>`;
+  return html`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your Bodyweight</b>, for bodyweight lifts ${tipButton('It counts in bodyweight lifts, for weight lifted and estimates. Logged as a weigh-in for today; add more on Today, under Body.', 'About bodyweight')}</p>
+  <div class="row"><label class="field u-f1_m0" for="bwVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField('bwVal', { placeholder: `Weight (${bodyU()})`, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap('bwVal')}<button class="btn sm primary" data-act="addBW">Save</button><button class="btn sm" data-act="bwAskNo">Not Now</button></div></div>`;
 }
 
 /* Cardio and mobility inside a session: saved as their own entries on Finish,
@@ -332,10 +332,10 @@ function cardioDraftCard(d: Draft): TemplateResult {
   const mins = list.reduce((a, c) => a + (c.min || 0), 0);
   return section({
     sk: 'logger:cardio',
-    title: 'Cardio and mobility',
+    title: 'Cardio and Mobility',
     sub: n ? `${n} entr${n === 1 ? 'y' : 'ies'}${mins ? `, ${mins} min` : ''}` : 'optional',
     body: html`${rows}
-  <div class="row" style=${`margin-top:${n ? CARDIO_ADD_GAP_PX : 0}px`}><button class="btn sm" data-act="cDraftAdd" data-when="pre">+ Before lifting</button><button class="btn sm" data-act="cDraftAdd" data-when="post">+ After lifting</button></div>`
+  <div class="row" style=${`margin-top:${n ? CARDIO_ADD_GAP_PX : 0}px`}><button class="btn sm" data-act="cDraftAdd" data-when="pre">+ Before Lifting</button><button class="btn sm" data-act="cDraftAdd" data-when="post">+ After Lifting</button></div>`
   });
 }
 
@@ -508,14 +508,14 @@ function blockPart(
   /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
      whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
      nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
-  return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
+  return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}${machineTag(d, b.exId)}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
           ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
-      }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration set</button> <button class="linkbtn tall" data-act="calSnooze">Not now</button></p>` : ''}
+      }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       ${b.note ? html`<p class="small bnote" id=${`bn-${bi}`}>${b.note}</p>` : html`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
@@ -523,7 +523,7 @@ function blockPart(
         b.sets,
         x => x.rid,
         (_, si) => setRow(d, b, bi, si, ex, nr, dupB)
-      )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
+      )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
         !ex.timed && b.sets.some(x => x.done && !x.warm && !x.drop)
           ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
           : ''
@@ -560,7 +560,7 @@ function logHelp(d: Draft): Part {
   const off = rirOff();
   return html`${off ? 'Every working set counts as hard. ' : marked(LOG_HELP_ON)}${rest}<br />${off ? 'To rate how many reps each set had left:' : 'Rating sets is optional:'}
     <button type="button" class="linkbtn tall" data-act="rirSwitch" data-v=${off ? 'on' : 'off'}>
-      ${marked(off ? 'Turn on **Reps in reserve**' : 'Turn off **Reps in reserve**')}
+      ${marked(off ? 'Turn On **Reps in Reserve**' : 'Turn Off **Reps in Reserve**')}
     </button>`;
 }
 
@@ -611,7 +611,7 @@ export function viewWorkout(d: Draft): TemplateResult {
     : notYet
       ? html`Not started<span id="sessLeft">${left > 0 ? ` · ${estMin(left)} left` : ''}</span>`
       : html`<span id="doneCount">${doneN}</span> <span id="doneWord">${doneN === 1 ? 'set' : 'sets'}</span> done${when ? `, ${when}` : ''}<span id="sessLeft">${left > 0 ? `, ${estMin(left)} left` : ''}</span>`;
-  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a saved session' : d.past ? 'Past workout' : 'Session in progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${d.dayName}</h2>${helpButton('log')}<button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
+  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a Saved Session' : d.past ? 'Past Workout' : 'Session in Progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${d.dayName}</h2>${helpButton('log')}<button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
     sp.n
       ? html`<div class="sprog"><div class="band" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax=${sp.n} aria-valuenow=${sp.k} aria-valuetext=${`${sp.k} of ${sp.n} sets done`}><div class="fill prog" id="sessBar" style=${`width:${sp.pct}%;--pct:${sp.pct}`}></div></div><span id="sessOf" aria-hidden="true">${sp.k} of ${sp.n}</span></div>`
       : ''
@@ -631,8 +631,8 @@ export function viewWorkout(d: Draft): TemplateResult {
     d.ex,
     b => b.bid,
     (b, bi) => blockPart(d, b, bi, letters, hintSeen, calIdx, bwAt)
-  )}<div class="row"><button class="btn u-f1" data-act="pickSession">+ Add exercise</button>${d.editingId ? '' : html`<button class="btn" data-act="pickEx">Pick for me</button>`}</div>${d.editingId ? '' : cardioDraftCard(d)}<label class="field u-mt12">Notes<textarea data-bind="draftNotes" maxlength=${LIMITS.note} .defaultValue=${d.notes || ''} .value=${fieldValue(d.notes || '')}></textarea></label>${picStrip(null)}
-  <div class="row fin-row u-mt12"><button class="btn danger" data-act="discard">${d.editingId ? 'Cancel edit' : 'Discard'}</button><button class="btn primary u-f1" data-act="finish" data-tip="Only sets marked done are saved; **Finish** asks about any with reps but no checkmark.">${d.editingId ? 'Save changes' : 'Finish and save'}</button></div>`;
+  )}<div class="row"><button class="btn u-f1" data-act="pickSession">+ Add Exercise</button>${d.editingId ? '' : html`<button class="btn" data-act="pickEx">Pick for Me</button>`}</div>${d.editingId ? '' : cardioDraftCard(d)}<label class="field u-mt12">Notes<textarea data-bind="draftNotes" maxlength=${LIMITS.note} .defaultValue=${d.notes || ''} .value=${fieldValue(d.notes || '')}></textarea></label>${picStrip(null)}
+  <div class="row fin-row u-mt12"><button class="btn danger" data-act="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button><button class="btn primary u-f1" data-act="finish" data-tip="Only sets marked done are saved; **Finish** asks about any with reps but no checkmark.">${d.editingId ? 'Save Changes' : 'Finish and Save'}</button></div>`;
 }
 
 /* ---------- drawing it again ---------- */

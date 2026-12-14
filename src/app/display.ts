@@ -69,7 +69,7 @@ import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session,
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
 export function undoLabel(): string {
   const said = undoNext();
-  return said === null ? 'Nothing to undo' : said ? `Undo: ${said}` : 'Undo the last change';
+  return said === null ? 'Nothing to Undo' : said ? `Undo: ${said}` : 'Undo the Last Change';
 }
 
 /** Whether nothing is logged yet. */
@@ -115,7 +115,7 @@ export function setStr(
     rir?: number | string | null | undefined;
   }
 ): string {
-  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${!ex.timed && x.rir != null && x.rir !== '' ? (rirScale() === 'rpe' ? ' @RPE ' + effShow(x.rir) : ' @' + effShow(x.rir)) : ''}${x.cal ? ' (RIR check)' : ''}`;
+  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${!ex.timed && x.rir != null && x.rir !== '' ? (rirScale() === 'rpe' ? ' @RPE ' + effShow(x.rir) : ' @' + effShow(x.rir)) : ''}${x.cal ? ' (RIR Check)' : ''}`;
 }
 
 /* ---------- moved with Plan and Stats ---------- */
@@ -566,7 +566,7 @@ interface RegionSrc {
   end?: string;
   empty?: boolean;
 }
-/* Volume section, "By region" mode: the balance radar and its table, the
+/* Volume section, "By Region" mode: the balance radar and its table, the
    first view of Volume (V). It reads what you logged and nothing else (V:
    the routine's plan, read until a full week was logged, made every new
    person look behind): your recent average, else this week so far, else

@@ -946,56 +946,36 @@ export function joinExercises(base: readonly Exercise[], other: readonly Exercis
 /** What a machine's key looks like: the first machine's or a session's id (machineKeys). */
 const MACHINE_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 
-/** A lift's machine names as stored: each a name in one line within LIMITS.name, under a key a machine can have, in the
-    order they came, at most LIMITS.machineNames of them; undefined when none is left. */
+/* A lift keeps at most LIMITS.machineNames entries a field. Past that, the newest are kept, in the order they came: a
+   machine added or a unit or kind picked on it is the lifter's latest, and the oldest machine's entry is the one that goes. */
+/** The newest LIMITS.machineNames entries of a lift's machine field as stored, each under a key a machine can have and
+    as `read` gives it (undefined drops it); undefined when none is left. */
+function machineField<T>(v: unknown, read: (x: unknown) => T | undefined): Record<string, T> | undefined {
+  const r = rec(v);
+  if (!r || Array.isArray(v)) return undefined;
+  const kept: [string, T][] = [];
+  for (const [k, x] of Object.entries(r)) {
+    const y = MACHINE_KEY.test(k) ? read(x) : undefined;
+    if (y !== undefined) kept.push([k, y]);
+  }
+  const out = kept.slice(-LIMITS.machineNames);
+  return out.length ? Object.fromEntries(out) : undefined;
+}
+/** A lift's machine names as stored: each a name in one line within LIMITS.name (machineField). */
 function machineNames(v: unknown): Record<string, string> | undefined {
   return machineTexts(v, LIMITS.name);
 }
-/** A line of text per machine as stored (a name, or how the machine is set): one line within `max` characters, under a
-    key a machine can have, in the order they came, at most LIMITS.machineNames of them; undefined when none is left. */
+/** A line of text per machine as stored (a name, or how the machine is set): one line within `max` characters (machineField). */
 function machineTexts(v: unknown, max: number): Record<string, string> | undefined {
-  const r = rec(v);
-  if (!r || Array.isArray(v)) return undefined;
-  const out: Record<string, string> = {};
-  let n = 0;
-  for (const [k, x] of Object.entries(r)) {
-    if (n >= LIMITS.machineNames) break;
-    const text = typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '';
-    if (!MACHINE_KEY.test(k) || !text) continue;
-    out[k] = text;
-    n++;
-  }
-  return n ? out : undefined;
+  return machineField(v, x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '') || undefined);
 }
-/** A lift's machines' units as stored: kg or lb under a key a machine can have, in the order they came, as many as it
-    may name (LIMITS.machineNames); undefined when none is left. */
+/** A lift's machines' units as stored: kg or lb (machineField). */
 function machineUnits(v: unknown): Record<string, Unit> | undefined {
-  const r = rec(v);
-  if (!r || Array.isArray(v)) return undefined;
-  const out: Record<string, Unit> = {};
-  let n = 0;
-  for (const [k, x] of Object.entries(r)) {
-    if (n >= LIMITS.machineNames) break;
-    if (!MACHINE_KEY.test(k) || (x !== 'kg' && x !== 'lb')) continue;
-    out[k] = x;
-    n++;
-  }
-  return n ? out : undefined;
+  return machineField<Unit>(v, x => (x === 'kg' || x === 'lb' ? x : undefined));
 }
-/** A lift's machines' kinds as stored: a stack or plates under a key a machine can have, in the order they came, as many
-    as it may name (LIMITS.machineNames); undefined when none is left. */
+/** A lift's machines' kinds as stored: a stack or plates (machineField). */
 function machineKinds(v: unknown): Record<string, MachineKind> | undefined {
-  const r = rec(v);
-  if (!r || Array.isArray(v)) return undefined;
-  const out: Record<string, MachineKind> = {};
-  let n = 0;
-  for (const [k, x] of Object.entries(r)) {
-    if (n >= LIMITS.machineNames) break;
-    if (!MACHINE_KEY.test(k) || (x !== 'stack' && x !== 'plates')) continue;
-    out[k] = x;
-    n++;
-  }
-  return n ? out : undefined;
+  return machineField<MachineKind>(v, x => (x === 'stack' || x === 'plates' ? x : undefined));
 }
 
 /* A routine, cleaned: called only on one whose days are a list (the reader
@@ -1318,7 +1298,8 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
     const r = rec(e);
     if (r && !have.has(e.id) && !gone.has(e.id)) exercises.push(cleanExercise(e, r, e.name));
   }
-  // A built-in the library has renamed reads by its name now where the log holds one the library gave it before; a name the lifter gave it stays.
+  /* A built-in the library has renamed reads by its name now where the log holds one the library gave it before; a name the
+     lifter gave it stays. A name in the title style is saved as the one before (merge.ts savedAs), so this rewrites no log. */
   const libName = new Map(lib.map(e => [e.id, e.name]));
   // The same for a note the library has reworded: the old text word for word reads as the library's now; an edited note stays.
   const libNote = new Map(lib.map(e => [e.id, e.note]));
@@ -1330,7 +1311,7 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
     if (note !== undefined && !e.custom && (LIB_NOTES_BEFORE[e.id] || []).includes(e.note)) e.note = note;
     /* A lift the library has refiled (LIB_EQUIP_BEFORE) reads on its equipment now where the log holds the old one,
        unless the lifter picked the old one since (equipOwn). Saved, sent and compared, it is the old one again
-       (merge.ts savedEquip), so no log is rewritten by the refile and every build's copy is one record. */
+       (merge.ts savedAs), so no log is rewritten by the refile and every build's copy is one record. */
     const equip = libEquip.get(e.id);
     if (equip !== undefined && !e.custom && !e.equipOwn && (LIB_EQUIP_BEFORE[e.id] || []).includes(e.equip))
       e.equip = equip;

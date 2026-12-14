@@ -12,7 +12,7 @@ import { DIRTY_SAID } from './format';
 import { FORM_SHEETS } from './layout';
 import { ui } from './store';
 import type { ExEdit } from './modals';
-import { drawnBeforeToday, fieldOf } from './view';
+import { drawnBeforeToday, fieldOf, fitLines } from './view';
 import { closeModal, modalFocusables, pageBack, render, renderModal, rerenderKeepScroll } from './page';
 import { toast } from './toast';
 import { picsRefresh } from './pics';
@@ -128,6 +128,11 @@ function editorSet(e: ExEdit, k: string, v: string | boolean): void {
 /** The page's own listeners, the first it adds: Back, the return to the front, a new day while on the screen, and the rest timer read again. */
 export function pageListeners(): void {
   window.addEventListener('popstate', pageBack);
+  // A phone turned, or a window made narrower: the titles fit their lines at the new width.
+  window.addEventListener('resize', () => {
+    const v = document.getElementById('view');
+    if (v) fitLines(v);
+  });
   // Back on a new day, or on the screen as one begins, the screen is drawn again for it (drawnBeforeToday).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

@@ -83,7 +83,7 @@ export function drawnBeforeToday(): boolean {
 let inDraw = 0;
 /** Whether a screen is being drawn this moment. */
 export const drawing = (): boolean => inDraw > 0;
-/** Draws a moved screen into the page's view, updating what is there in place. */
+/** Draws a moved screen into the page's view, updating what is there in place, its titles fitted to their lines. */
 export function drawScreen(view: HTMLElement, screen: TemplateResult): void {
   drawnFor = today();
   inDraw++;
@@ -92,6 +92,83 @@ export function drawScreen(view: HTMLElement, screen: TemplateResult): void {
   } finally {
     inDraw--;
   }
+  keepUnits(view);
+  fitLines(view);
+}
+
+/* A number and its unit read as one: "185 lb" never ends a line at 185 with lb starting the next. The words are the
+   screens' own, written with a plain space everywhere (the engine's sentences, labels, the suites that read them); the
+   space a line could break at is made a no-break space where the text is drawn, in this one place, for every screen and
+   sheet. A load, a distance or a time: lb, kg, km, mi, cm, min and sec after a digit. */
+/** A digit, a plain space and a unit: the space to keep. */
+const NUMBER_UNIT = /(\d) (lb|kg|km|mi|cm|min|sec)\b/g;
+/* A number and its unit are often drawn as separate text (a value bound into a template beside the unit's word), so the
+   text is read run by run: the text nodes side by side in one element, with nothing but lit's markers between them.
+   Each space between a number and its unit in a run becomes a no-break space in the node that holds it; only text is
+   changed, never a node, so lit's parts stay where they are. */
+/** Joins each number to its unit with a no-break space in the text drawn inside `root`. */
+export function keepUnits(root: Node): void {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let run: Text[] = [];
+  const join = (): void => {
+    const all = run.map(t => t.data).join('');
+    if (all.length > 2 && / (lb|kg|km|mi|cm|min|sec)\b/.test(all))
+      for (const m of all.matchAll(NUMBER_UNIT)) {
+        let at = (m.index ?? 0) + 1;
+        for (const t of run) {
+          if (at < t.data.length) {
+            t.data = t.data.slice(0, at) + '\u00a0' + t.data.slice(at + 1);
+            break;
+          }
+          at -= t.data.length;
+        }
+      }
+    run = [];
+  };
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!(n instanceof Text)) continue;
+    const last = run[run.length - 1];
+    let next = last ? last.nextSibling : null;
+    while (next && next.nodeType === Node.COMMENT_NODE) next = next.nextSibling;
+    if (last && next !== n) join();
+    run.push(n);
+  }
+  join();
+}
+
+/* A title marked data-fit (the lines it may take, two if no number is given) that runs past them at its size is drawn a
+   size smaller, step by step down to the smallest: a long name keeps to its lines where the phone's width allows, and a
+   name that fits keeps the title's size. Its lines are the rows its words take as drawn, read again whenever the
+   screen is drawn or its width changes. */
+/** Rows closer than this are one line: the words of one line sit a pixel or two apart where an inline box starts. */
+const LINE_SLOP_PX = 6;
+/** The sizes a title steps down through, each a class: a size smaller, then smaller again, then the smallest. */
+const FIT_STEPS = ['fit1', 'fit2', 'fit3'];
+/** Fits each title marked data-fit inside `root` to its lines. */
+export function fitLines(root: ParentNode): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-fit]')) {
+    const most = Number(el.dataset.fit) || 2;
+    el.classList.remove(...FIT_STEPS);
+    for (const c of FIT_STEPS) {
+      if (linesOf(el) <= most) break;
+      el.classList.remove(...FIT_STEPS);
+      el.classList.add(c);
+    }
+  }
+}
+/** The rows of text an element's words take as drawn. */
+function linesOf(el: HTMLElement): number {
+  const tops: number[] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    // A control beside the words (a note's i) is a box of its own, not a row of the title's words.
+    if (!(n.textContent || '').trim() || (n.parentElement && n.parentElement.closest('button'))) continue;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    for (const x of Array.from(r.getClientRects()))
+      if (x.width > 1 && !tops.some(t => Math.abs(t - x.top) < LINE_SLOP_PX)) tops.push(x.top);
+  }
+  return tops.length;
 }
 /* The suites read some parts as markup (tests/r44.js reads Plan's
    usual-range note): the part drawn into an
@@ -240,14 +317,14 @@ export function tipButton(text: string, label?: string): TemplateResult {
   return html`<button type="button" class="tipi" data-tip=${text} aria-label=${label || 'More'}>i</button>`;
 }
 
-/** A section's "How this works" line, which shows its explanation. */
+/** A section's "How This Works" line, which shows its explanation. */
 function howLink(key: string): TemplateResult {
   const on = ui.help.has(key);
-  return html`<div class="sec-help"><button type="button" class="hlink" data-act="help" data-h=${key} aria-expanded=${live(String(on))} aria-controls=${`help-${key}`}><span class="hi" aria-hidden="true">i</span>How this works</button></div>
+  return html`<div class="sec-help"><button type="button" class="hlink" data-act="help" data-h=${key} aria-expanded=${live(String(on))} aria-controls=${`help-${key}`}><span class="hi" aria-hidden="true">i</span>How This Works</button></div>
 `;
 }
 
-/** An explanation, hidden until its "How this works" is tapped: words, or a part with the words it marks bold. */
+/** An explanation, hidden until its "How This Works" is tapped: words, or a part with the words it marks bold. */
 export function howText(key: string, text: Part): TemplateResult {
   return html`<p class="ht" id=${`help-${key}`} ?hidden=${live(!ui.help.has(key))}>${typeof text === 'string' ? marked(text) : text}</p>
 `;
@@ -359,7 +436,7 @@ const MORE_OFFER: Readonly<Record<string, () => boolean>> = {
 
 /* The foot of a tab: the hidden sections it can show, one tap each, and the
    way to Layout. The chips say what they do ("+ Coach"), so they need
-   no heading, and the link is "Edit sections" here; the menu keeps its full
+   no heading, and the link is "Edit Sections" here; the menu keeps its full
    name (V, 2026-11-03: the app read as text heavy). */
 /** The foot of a tab: the hidden sections it can show, one tap each (with what the tab says of its own, `offer`), and the way to Layout. */
 export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boolean>>): TemplateResult | typeof nothing {
@@ -369,7 +446,7 @@ export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boole
 <div class="chips">${list.map(
     ([t, k, l]) => html`<button type="button" class="chip add" data-act="secShow" data-k=${`${t}:${k}`}>+ ${l}</button>`
   )}</div>
-<button type="button" class="linkbtn ml-c" data-act="goLayout">Edit sections</button></div>
+<button type="button" class="linkbtn ml-c" data-act="goLayout">Edit Sections</button></div>
 `;
 }
 

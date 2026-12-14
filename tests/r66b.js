@@ -276,10 +276,10 @@ const stored = H => H.ev(async secret => {
     await H.go('settings');
     await H.ev(() => window.__ironlog.ACT.resetAll()); await wait(150);
     const eq = await H.modal();
-    ok(eq && /Pictures on this phone go too/.test(eq.text), '1. Erase everything says pictures go too', eq && eq.text);
+    ok(eq && /Pictures on this phone go too/.test(eq.text), '1. Erase Everything says pictures go too', eq && eq.text);
     await H.page.click('#modal [data-act="mOk"]'); await wait(600);
     const after = await stored(H);
-    ok(after.rows.length === 0, '1. after Erase everything no picture is left on the phone', after);
+    ok(after.rows.length === 0, '1. after Erase Everything no picture is left on the phone', after);
     ok(!H.P.errors.length, '1. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -297,7 +297,7 @@ const stored = H => H.ev(async secret => {
     ok(!!(await H.page.$('#view [data-act="bDoneAll"][data-b="0"]')), '2. Done shows once a set is done and sets are left');
     await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
     let q = await H.modal();
-    ok(q && q.kind === 'confirm' && /2 sets left/.test(q.title) && /Log them as shown/.test(q.text) && /Skip them/.test(q.text), '2. one question: log the 2 left as shown, or skip them', q);
+    ok(q && q.kind === 'confirm' && /2 sets left/.test(q.title) && /Log Them as Shown/.test(q.text) && /Skip Them/.test(q.text), '2. one question: log the 2 left as shown, or skip them', q);
     await H.page.click('#modal [data-act="mOk"]'); await wait(200);
     let d = await H.draft();
     const b0 = d.ex[0];
@@ -369,7 +369,7 @@ const stored = H => H.ev(async secret => {
     const wShown = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="1"][data-s="0"]'), r = document.querySelector('[data-f="r"][data-b="1"][data-s="0"]'); return [Number(w.value || w.placeholder), Number(r.value || r.placeholder)]; });
     await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
     const q = await H.modal();
-    ok(q && /1 set left/.test(q.title) && !/target repeats/.test(q.text) && /Log them as shown/.test(q.text), '2. a warm-up alone left: one question, nothing said of the target', q);
+    ok(q && /1 set left/.test(q.title) && !/target repeats/.test(q.text) && /Log Them as Shown/.test(q.text), '2. a warm-up alone left: one question, nothing said of the target', q);
     await H.page.click('#modal [data-act="mOk"]'); await wait(200);
     d = await H.draft();
     const wu = d.ex[1].sets[0];
@@ -493,7 +493,7 @@ const stored = H => H.ev(async secret => {
     const STATES = [
       ['Today', "L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render();"],
       ['the first page', "L.ui.tab = 'today'; L.render();"],
-      ['Log a past workout', "L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); L.ACT.pastOpen({ dataset: {} });"],
+      ['Log a Past Workout', "L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); L.ACT.pastOpen({ dataset: {} });"],
       ['the account sheet', "L.state.settings.onboarded = true; L.render(); L.ACT.acctOpen({ dataset: { mode: 'signup' } });"],
       ['import', "L.state.settings.onboarded = true; L.render(); L.ACT.impOpen({ dataset: {} });"],
       // Every lift on a 5 lb step of its own in both builds: r68 gives a barbell lift a 10 lb default on purpose (367),
@@ -504,7 +504,9 @@ const stored = H => H.ev(async secret => {
       const P = await open(file, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
       await P.page.evaluate(`(L => { L.state.settings.theme = '${dark ? 'dark' : 'light'}'; ${code} })(window.__ironlog)`);
       await wait(250);
-      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || '') + ':' + e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
+      // Paired by what each button does, in order: the look is compared, while the words on them are held to the rules of
+      // the build under test (tests/wording.js), not to r65.2's.
+      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: e.dataset.act || e.tagName, t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
       await P.ctx.close();
       return got;
     };
@@ -574,11 +576,11 @@ const stored = H => H.ev(async secret => {
     // The phone's clock moved on, and the tidy it runs at start run now.
     const at = async days => { await H.ev(async t => { window.__setClock(t); await window.__ironlog.picsTidy(); }, addD(MON, days) + 'T09:00:00'); await wait(100); return (await stored(H)).rows; };
     let rows = await at(20);
-    ok(ids(rows) === [A, B, C, D].sort().join(), '7. after 20 days every picture is still on the phone (Undo and Recently deleted can still reach them)', { have: ids(rows) });
+    ok(ids(rows) === [A, B, C, D].sort().join(), '7. after 20 days every picture is still on the phone (Undo and Recently Deleted can still reach them)', { have: ids(rows) });
     rows = await at(44);
     ok(ids(rows) === [A, B, C, D].sort().join(), '7. at 44 days too', { have: ids(rows) });
     rows = await at(50);
-    ok(ids(rows) === [A, B, C].sort().join(), '7. after 45 days unnamed, the picture taken off is dropped; the one on a saved session, the one in Recently deleted and the one on a set-aside workout\'s note stay (L3-7)', { have: ids(rows), A, B, C, D });
+    ok(ids(rows) === [A, B, C].sort().join(), '7. after 45 days unnamed, the picture taken off is dropped; the one on a saved session, the one in Recently Deleted and the one on a set-aside workout\'s note stay (L3-7)', { have: ids(rows), A, B, C, D });
     rows = await at(400);
     ok(rows.some(r => r.id === A), '7. a picture the log names is never dropped, however long', { have: ids(rows) });
     // A reload reads what the tidy left: the dropped are gone, the kept still show.

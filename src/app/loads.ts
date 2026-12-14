@@ -11,10 +11,10 @@ import { DEFAULT_STEP, LB, TYPED_STEP, fromDIn, onStep, toDIn } from './units';
 
 /** The load meanings a lifter can choose in the exercise editor. */
 export const LOAD_MODES: readonly (readonly [string, string])[] = [
-  ['each', 'Per dumbbell (two dumbbells)'],
-  ['total', 'Total on the implement'],
-  ['side', 'Plates on one side'],
-  ['stack', 'Stack setting']
+  ['each', 'Per Dumbbell (Two Dumbbells)'],
+  ['total', 'Total on the Implement'],
+  ['side', 'Plates on One Side'],
+  ['stack', 'Stack Setting']
 ];
 
 /* Short words for the load: shown next to numbers and on the exercise. */

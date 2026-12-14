@@ -254,7 +254,7 @@ const plain = rows => (rows || []).map(s => `${s.w}x${s.r}`).join(',');
     await T2.ev(() => { const L = window.__ironlog; L.ACT.histDel({ dataset: { id: 'm3' } }); });
     await wait(200); await T2.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mOk(); }); await wait(800);
     const tabs = [await ids(T1), await ids(T2), await T1.ev(() => window.__ironlog.state.trash.map(t => t.id).join())];
-    ok(tabs[0] === 'f1 m1 m2' && tabs[1] === 'f1 m1 m2' && tabs[2] === 'm3', '(7) a tab still on 2.69 deletes a chest press session after the other tab updated: it stays deleted in both, in Recently deleted (REV24-3)', tabs);
+    ok(tabs[0] === 'f1 m1 m2' && tabs[1] === 'f1 m1 m2' && tabs[2] === 'm3', '(7) a tab still on 2.69 deletes a chest press session after the other tab updated: it stays deleted in both, in Recently Deleted (REV24-3)', tabs);
     // (c) Five sessions imported on 2.69 (three chest press), the app then updated: Settings' Undo takes back all five.
     const U0 = await phone(browser, cloudOf(), R115, null); pages.push(U0);
     await U0.ev(LB => {
@@ -283,7 +283,7 @@ const plain = rows => (rows || []).map(s => `${s.w}x${s.r}`).join(',');
     await W2.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
     await W2.page.click('#view [data-act="resetAll"]'); await wait(300); await W2.page.click('#modal [data-act="mOk"]'); await wait(1500);
     const erased = [await ids(W1), await ids(W2), await W1.ev(() => JSON.parse(localStorage.getItem('ironlog.v1')).sessions.length)];
-    ok(both[0] === 'f1 m1 m2 m3' && both[1] === both[0] && erased[0] === '' && erased[1] === '' && erased[2] === 0, '(7) two tabs on this build after the update: Erase everything in one leaves no session in either, nor on the phone (REV24-3)', { both, erased });
+    ok(both[0] === 'f1 m1 m2 m3' && both[1] === both[0] && erased[0] === '' && erased[1] === '' && erased[2] === 0, '(7) two tabs on this build after the update: Erase Everything in one leaves no session in either, nor on the phone (REV24-3)', { both, erased });
     // (d) Two phones on 2.69. Phone A, with no signal, corrects Oct 17's chest press (12 reps); an hour later by its
     // clock phone B takes the update and syncs; A, still on 2.69, gets its signal back. B changed nothing, so it sent
     // nothing: the correction stands on both phones and in the account.
@@ -356,7 +356,7 @@ const plain = rows => (rows || []).map(s => `${s.w}x${s.r}`).join(',');
   }
 
   /* ---- (8) The update from 2.74 (baselines/r120.html), which refiles the Preacher Curl with the barbells (2.75). The
-     refile is read on each phone and never sent (merge.ts savedEquip), so it is no edit of the lift against the copy
+     refile is read on each phone and never sent (merge.ts savedAs), so it is no edit of the lift against the copy
      the phones agreed. Two phones on 2.74; phone B, with no signal, writes a note on the Preacher Curl; phone A, later,
      turns "Timer sound" off and syncs (core, the document both records are in, is then A's later). Both take the
      update: B's note stands on both phones and in the account, A's timer too, and no clash is said (REV27-1). */

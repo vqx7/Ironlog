@@ -287,7 +287,7 @@ const SCREENS = [
     await drag('#view #bLib > li:first-child .grip', '#view .dbody:not([hidden]) ul.items > li:first-child', false);
     const s3 = await read();
     ok(s3.log.length === s2.log.length + 1 && s3.ex.includes(libEx) && s3.dom.join() === s3.log.join() && s3.lib.join() === s2.lib.join() && s3.savedSame && !s3.ghost,
-      '4. an exercise dragged from Add exercises into the day is added there once, and the list stays as it was, with no copy left in it', { libEx, s2: s2.log.length, s3 });
+      '4. an exercise dragged from Add Exercises into the day is added there once, and the list stays as it was, with no copy left in it', { libEx, s2: s2.log.length, s3 });
     // A day dragged below the next one: the days in the log's order, renumbered.
     await drag('#view #dayList > section.day:nth-child(1) .dgrip', '#view #dayList > section.day:nth-child(2)', true);
     const s4 = await read();
@@ -317,7 +317,7 @@ const SCREENS = [
       const row = sec && [...sec.querySelectorAll('.card > div')].find(e => /Shoulder/.test(e.textContent));
       return { broke: /Something broke/.test(document.getElementById('view').innerText), row: row ? row.innerText.replace(/\s+/g, ' ').trim() : null, log: L.logBuf.filter(x => x.a === 'render').length };
     });
-    ok(!r.broke && !r.log && r.row && /Injured, targets paused/.test(r.row) && !/hard set/.test(r.row), '5. Stats draws with a joint flagged as injured, listing the joint as injured with no sets or target', r);
+    ok(!r.broke && !r.log && r.row && /Injured, Targets Paused/.test(r.row) && !/hard set/.test(r.row), '5. Stats draws with a joint flagged as injured, listing the joint as injured with no sets or target', r);
     const tips = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.heightCm = 177.8; L.state.settings.unit = 'lb';
       L.state.measurements.push({ id: 'm9', date: '2026-10-20', demo: false, waist: 84 }); L.state = L.normalize(L.state); L.saveNow();
@@ -346,7 +346,7 @@ const SCREENS = [
       const ch = window.Chart && window.Chart.getChart(document.getElementById('chEx'));
       return { text: /e1RM/.test(sec.innerText), tile: tile ? tile.querySelector('.l').textContent : null, tip: tip ? tip.dataset.tip : null, head, chart: ch ? ch.data.datasets[0].label : null };
     });
-    ok(!r.text && r.tile && /^Best estimate \(lb\)/.test(r.tile) && r.tip && /estimated one-rep max \(e1RM\)/.test(r.tip) && r.head.includes('Best estimate') && r.chart === 'Best estimate (lb)',
+    ok(!r.text && r.tile && /^Best estimate \(lb\)/.test(r.tile) && r.tip && /estimated one-rep max \(e1RM\)/.test(r.tip) && r.head.includes('Best Estimate') && r.chart === 'Best estimate (lb)',
       '6. Lifts says Best estimate on its tile, its table and its chart, never e1RM, the tile\'s tip saying it is an estimated one-rep max (e1RM)', r);
     await Q.page.context().close();
   }
@@ -383,12 +383,12 @@ const SCREENS = [
     // then the plan raised to 4. Each session is read by its own plan, so none is short and the target comes from the last.
     const WK = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'];
     const up = await log(true, [100, 102.5, 105, 107.5, 110, 112.5].map((w, i) => ['u' + i, WK[i], w, [8, 8, 8], 3]));
-    ok(up.short.every(x => x === null) && up.basis == null && !/fewer sets/.test(up.text || '') && /at 112\.5 kg$/.test(up.target || ''),
+    ok(up.short.every(x => x === null) && up.basis == null && !/fewer sets/i.test(up.text || '') && /at 112\.5\skg$/.test(up.target || ''),
       '7. a plan raised from 3 sets to 4 after six sessions of 3 done to a plan of 3: none of them is short, and the target comes from the last (112.5), not the first', up);
     // The coach's two ways: a set taken off (4 to 3, after 100 x 8 x 4), five weeks of 3 to 110, then the set put back and a
     // session of 3 at 112.5: only that one is short of its plan's 4, which a session has done, so the target stays at 110.
     const back = await log(true, [[100, 4, 4], [102.5, 3, 3], [105, 3, 3], [107.5, 3, 3], [110, 3, 3], [112.5, 3, 4]].map(([w, n, ps], i) => ['b' + i, WK[i], w, Array(n).fill(8), ps]));
-    ok(back.short.slice(0, 5).every(x => x === null) && back.short[5] === 'sets' && back.basis === '2026-10-01' && /at 110 kg$/.test(back.target || ''),
+    ok(back.short.slice(0, 5).every(x => x === null) && back.short[5] === 'sets' && back.basis === '2026-10-01' && /at 110\skg$/.test(back.target || ''),
       '7. a set taken off and put back: the sessions of 3 done to a plan of 3 stay as they were, and only the session of 3 after it went back to 4 is short (the target from 110, not 100)', back);
     // Finish saves the sets the plan gave each lift on a day of the routine, and nothing in Freestyle; an edit from History
     // keeps the sets saved with it, whatever the plan says by then.
@@ -445,14 +445,14 @@ const SCREENS = [
       L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 200));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const pv = document.querySelector('#view [data-mkey="session"]');
-      const tag = pv && /Barbell Bench Press/.test(pv.innerText) ? /PR last time/.test(pv.innerText) : 'no preview';
+      const tag = pv && /Barbell Bench Press/.test(pv.innerText) ? /PR Last Time/.test(pv.innerText) : 'no preview';
       const rd = L.readiness().rows.find(x => x.k === 'sleep').groups.find(g => g.v === 3);
       return { list, live, styles, tag, rate: rd.rate };
     });
     ok(r.list.length === 1 && r.list[0].type === 'Weight PR' && !r.list[0].big, '8. the setup: 120 x 3 after 100 x 10 is a heavier set, not a PR (Heaviest yet)', r.list);
     ok(r.live == null, '8. the toast and the row\'s PR mark: a best for its reps that is weaker than an earlier set is no PR (r57 announced it as a new best estimate)', r.live);
     ok(Array.isArray(r.styles) && r.styles[1] === 'circle', '8. the Lifts chart marks no PR on the heavier set that was not one (r57 drew it as a PR diamond)', r.styles);
-    ok(r.tag === false, '8. the workout preview says no PR last time after it (r57 did)', r.tag);
+    ok(r.tag === false, '8. the workout preview says no PR Last Time after it (r57 did)', r.tag);
     ok(r.rate === 0, '8. Readiness counts it as no PR (r57: 100% of lifts set a PR)', r.rate);
     // The toast and the list read one rule, set by set: a best within its band of reps, weaker than an earlier set, is neither; one stronger than every earlier set is both (a guard).
     const pr = await Q.page.evaluate(() => {
@@ -508,7 +508,7 @@ const SCREENS = [
       '9. a target typed for traps (8 to 14) counts on Stats, Plan and the map; one typed for serratus before r58, which r57 never counted, does not', { tt, ts });
     await q(() => { const L = window.__ironlog; L.state.settings.ownTargets = [...(L.state.settings.ownTargets || []), 'serratus']; L.saveNow(); L.invalidate(); });
     const ts2 = await look('serratus');
-    ok(/\/3-6$/.test(ts2.stats || '') && ts2.st !== 'track' && /of 14 on target/.test(ts2.map), '9. given a target (Set a target), serratus counts with the numbers it had, 3 to 6', ts2);
+    ok(/\/3-6$/.test(ts2.stats || '') && ts2.st !== 'track' && /of 14 on target/.test(ts2.map), '9. given a target (Set a Target), serratus counts with the numbers it had, 3 to 6', ts2);
     await q(() => { const L = window.__ironlog; delete L.state.settings.ownTargets; L.saveNow(); L.invalidate(); });
     // Settings: a muscle with no target offers Set a target; with it set, the boxes and Track only.
     const ui1 = await q(async () => {
@@ -529,9 +529,9 @@ const SCREENS = [
       out.off = { own: L.state.settings.ownTargets || null, band: L.state.settings.bands.forearms.slice(), app: L.appBand('forearms'), undo: L.undoStack.length - u0, offer: !!rowOf('forearms').querySelector('[data-act="tgtSet"]') };
       return out;
     });
-    ok(ui1.offer && !ui1.boxes && !ui1.chestOffer && ui1.chestBoxes, '9. Weekly set targets: forearms, with no target, offers Set a target and no boxes; chest has its boxes and no such choice', ui1);
-    ok(!!ui1.after && ui1.after.boxes === 2 && ui1.after.off && ui1.after.own.join() === 'forearms' && ui1.after.saved.join() === 'forearms' && ui1.after.st === 'under', '9. Set a target gives forearms its boxes, at once, saved, and its target counts (no sets reads under it)', ui1.after);
-    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Track only takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
+    ok(ui1.offer && !ui1.boxes && !ui1.chestOffer && ui1.chestBoxes, '9. Weekly Set Targets: forearms, with no target, offers Set a Target and no boxes; chest has its boxes and no such choice', ui1);
+    ok(!!ui1.after && ui1.after.boxes === 2 && ui1.after.off && ui1.after.own.join() === 'forearms' && ui1.after.saved.join() === 'forearms' && ui1.after.st === 'under', '9. Set a Target gives forearms its boxes, at once, saved, and its target counts (no sets reads under it)', ui1.after);
+    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Track Only takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
     // Default targets takes every target the lifter gave back off, with an Undo step.
     const def = await q(async () => {
       const L = window.__ironlog; L.state.settings.ownTargets = ['forearms', 'neck']; L.saveNow(); L.invalidate();
@@ -541,14 +541,14 @@ const SCREENS = [
       const after = L.state.settings.ownTargets || null; L.ACT.undo(); await new Promise(r => setTimeout(r, 300));
       return { after, back: (L.state.settings.ownTargets || []).join() };
     });
-    ok(def.after == null && def.back === 'forearms,neck', '9. Default targets takes the targets given back off, and Undo puts them back', def);
+    ok(def.after == null && def.back === 'forearms,neck', '9. Default Targets takes the targets given back off, and Undo puts them back', def);
     // The muscle map's legend says what Tracked only means for every such muscle, not only the four tracked since r29 (the review of r58).
     const tip = await q(async () => {
       const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 150));
       const i = document.querySelector('#view .bm-legend .st-track'); return i && i.parentElement.dataset.tip.replace(/\*\*/g, ''); // as shown: the marks gone
     });
     // Reworded in 2.34 (99, V 2026-11-08: plainer, not longer); the same two things said.
-    ok(tip === 'Counted, no weekly target, so never marked under or over. Set one in Settings, Weekly set targets.', '9. the map\'s Tracked only tip covers every muscle with no target and says how to give one', tip);
+    ok(tip === 'Counted, no weekly target, so never marked under or over. Set one in Settings, Weekly Set Targets.', '9. the map\'s Tracked only tip covers every muscle with no target and says how to give one', tip);
     ok(!Q.errors.length, '9. no page errors', Q.errors);
     await Q.page.context().close();
   }

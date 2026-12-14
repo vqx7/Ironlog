@@ -114,7 +114,7 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
           return { text: t.textContent.trim(), op, fg, bg, ratio: Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100 };
         });
       });
-      if (r.length !== 2 || r.some(p => !/^\d[\d.]* (lb|kg|rep|reps|sec)$/.test(p.text) || p.op !== 1 || !(p.ratio >= 4.5))) out.push({ accent, dark, r });
+      if (r.length !== 2 || r.some(p => !/^\d[\d.]*\s(lb|kg|rep|reps|sec)$/.test(p.text) || p.op !== 1 || !(p.ratio >= 4.5))) out.push({ accent, dark, r });
       await D.browser.close();
     }
     ok(!out.length, '3. REV7-C: each pill\'s text, what a tap moves with its unit, is at full strength and 4.5 to 1 or more on its accent, in six accents light and dark', out);

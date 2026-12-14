@@ -120,7 +120,7 @@ export function calBody(ym: string, inline: boolean): TemplateResult {
       : `${n ? `${n} session${n === 1 ? '' : 's'}` : 'No sessions'}${ym === cur ? ' so far' : ''}`
   }</p>${
     ym !== cur
-      ? html`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This month</button>`
+      ? html`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>`
       : ''
   }</div>`;
 }

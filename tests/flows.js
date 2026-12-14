@@ -131,6 +131,6 @@ await fe(()=>{const L=window.__ironlog;L.makeDemo();L.ui.tab='today';L.render();
 ok(await fe(()=>!!document.getElementById('demoNote')&&!document.getElementById('obPage')),'demo loaded before setup: a short demo note instead of the setup pages');
 await F.page.click('#demoNote [data-act="demoStart"]');await F.page.waitForTimeout(150);
 const cl=await fe(()=>{const s=window.__ironlog.state;return {d:s.sessions.filter(x=>x.demo).length+s.bodyweights.filter(x=>x.demo).length+s.measurements.filter(x=>x.demo).length,w:!!document.getElementById('obPage')};});
-ok(cl.d===0&&cl.w,'Clear demo and set up: no demo data left and the setup pages are back');
+ok(cl.d===0&&cl.w,'Clear Demo and Set Up: no demo data left and the setup pages are back');
 ok(!F.errors.length,'no console errors on first run');await F.ctx.close();}
 console.log(fails.length?'FAILURES '+fails.length:'ALL PASS');await browser.close();})();

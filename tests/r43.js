@@ -205,7 +205,7 @@ const PATHS = (s, k) => {
       });
       L.invalidate(); L.ui.tab = 'today'; L.render(); return { out, raw: L.dayMinutes(day, false, true), di };
     }, [list, theme]);
-    const heroMin = () => q(() => { const t = document.querySelector('.hero .muted').textContent; const m = t.match(/~(\d+) min/); return m ? +m[1] : null; });
+    const heroMin = () => q(() => { const t = document.querySelector('.hero .muted').textContent; const m = t.match(/~(\d+)\smin/); return m ? +m[1] : null; });
     const paceNow = () => q(() => window.__ironlog.pace());
 
     let r = await setup([]);
@@ -248,9 +248,9 @@ const PATHS = (s, k) => {
       const rawItems = { items: d.ex.map(b => ({ ...b.plan, exId: b.exId, sets: b.sets.filter(x => !x.warm).length, rest: +b.plan.rest || 0 })) };
       return { left: L.remainMin(d), plan: L.draftPlanMin(d), raw: L.dayMinutes(rawItems, false, true), meta: document.querySelector('.ph .meta').textContent }; });
     ok(Math.abs(sess.plan - sess.raw * p15) <= 1 && Math.abs(sess.left - sess.raw * p15) <= 1, 'the session\'s planned minutes and minutes left follow the pace' + T, [sess, p15]);
-    ok(new RegExp(`~${min5(sess.left)} min left`).test(sess.meta), 'the session header says it as ~N min left' + T, sess.meta);
+    ok(new RegExp(`~${min5(sess.left)}\\smin left`).test(sess.meta), 'the session header says it as ~N min left' + T, sess.meta);
     const sh = await q(([raw]) => { const L = window.__ironlog; const d = L.state.draft; const budget = Math.round(raw); const pl = L.shortPlan(d, budget); return { budget, changes: pl.changes.length, est: pl.est, over: pl.over }; }, [sess.raw]);
-    ok(sh.changes > 0 && sh.est <= sh.budget, 'Short on time trims to fit your pace: a budget the model alone would fit now takes sets off' + T, sh);
+    ok(sh.changes > 0 && sh.est <= sh.budget, 'Short on Time trims to fit your pace: a budget the model alone would fit now takes sets off' + T, sh);
     await q(() => { const L = window.__ironlog; L.ACT.discardNow ? L.ACT.discardNow() : (L.state.draft = null); L.invalidate(); });
 
     // Stats: the average session, and "planned" only while estimates are the model's own.
@@ -259,7 +259,7 @@ const PATHS = (s, k) => {
     ok(t1 && !/planned/.test(t1), 'Stats: with your pace in use, no "planned" beside your average (it would be your average again)' + T, t1);
     await setup([['2026-10-01', 4], ['2026-10-05', 4], ['2026-10-08', 4]]);
     t1 = await tile();
-    ok(await paceNow() === 1 && t1 && /planned ~\d+ min/.test(t1), 'Stats: with the model in use, "planned ~N min" stays' + T, t1);
+    ok(await paceNow() === 1 && t1 && /planned ~\d+\smin/.test(t1), 'Stats: with the model in use, "planned ~N min" stays' + T, t1);
     // The Guide says it.
     const g = await q(() => { const L = window.__ironlog; L.ACT.guideOpen(); const s = document.querySelector('#modal'); s.querySelectorAll('details').forEach(d => d.open = true); const t = s.innerText; return { t: /Minutes[\s\S]{0,40}worked out from your sets, reps, and rest/.test(t) && /newest 8/.test(t), over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth }; });
     ok(g.t && !g.over, 'the Guide explains the minutes, with no overflow' + T, g);

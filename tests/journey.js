@@ -50,7 +50,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const kept = d => d.ex.reduce((a, b) => a + b.sets.filter(x => x.done || x.r != null).length, 0);
     await ev(() => { const L = window.__ironlog; L.ACT.shortOpen(); L.ui.modal.mins = 20; L.ACT.shortApply(); });
     const after4 = await D();
-    ok(kept(after4) === kept(before4) && after4.ex[0].sets.filter(x => x.done).length === 2 && after4.ex[1].sets[0].r === 11, T + 'Short on time keeps every logged and typed set', { before: kept(before4), after: kept(after4) });
+    ok(kept(after4) === kept(before4) && after4.ex[0].sets.filter(x => x.done).length === 2 && after4.ex[1].sets[0].r === 11, T + 'Short on Time keeps every logged and typed set', { before: kept(before4), after: kept(after4) });
     const n4 = id => (before4.ex.find(b => b.exId === id) || { sets: [] }).sets.length;
     ok(after4.ex.some(b => b.sets.length < n4(b.exId)) && !after4.ex.some(b => b.cut), T + 'and trims something, marking nothing (since r54 a lift with fewer sets than usual is read so from the log)');
 

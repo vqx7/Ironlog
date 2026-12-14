@@ -37,10 +37,10 @@ export function textSheet(m: TextSheet): TemplateResult {
 export function restWeekSheet(): TemplateResult {
   const cur = weekStart(today());
   const weeks: [string, string][] = [
-    [cur, 'This week'],
-    [addDays(cur, -WEEK_DAYS), 'Last week']
+    [cur, 'This Week'],
+    [addDays(cur, -WEEK_DAYS), 'Last Week']
   ];
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rwH"><div class="sheet-h"><h3 id="rwH">Rest week</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rwH"><div class="sheet-h"><h3 id="rwH">Rest Week</h3>${closeX()}</div>
     <p class="small muted u-m0-0n10">A planned week off. Not counted as missed.</p>
     <div class="stack">${weeks.map(([w, l]) => {
       const on = isRestWeek(w);
@@ -51,7 +51,7 @@ export function restWeekSheet(): TemplateResult {
 /** The sheet of a day with more than one session: each opens in History. */
 export function dayPickSheet(m: { date: string }): TemplateResult {
   const ss = sessionsOn(m.date);
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m.date)}: ${ss.length} sessions</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m.date)}: ${ss.length} Sessions</h3>${closeX()}</div>
     <div class="stack">${ss.map(
       x =>
         html`<button class="btn fullw pastday" data-act="wkOpen" data-id=${x.id}><span>${x.dayName}</span><small>${[sessTm(x), `${x.ex.length} exercise${x.ex.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}</small></button>`
@@ -60,9 +60,9 @@ export function dayPickSheet(m: { date: string }): TemplateResult {
 
 /** Cardio or mobility logged on its own, outside a session. */
 export function cardioSheet(): TemplateResult {
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Log cardio or mobility</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Log Cardio or Mobility</h3>${closeX()}</div>
     <div class="grid2"><label class="field">Date<input type="date" id="cDate" .value=${today()} max=${today()}></label><label class="field">Type<select id="cKind">${CARDIO.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></label></div>
-    <div class="grid2 u-mt8"><label class="field">Minutes<input type="text" inputmode="numeric" id="cMin"></label><label class="field">Avg heart rate<input type="text" inputmode="numeric" id="cHr" placeholder="optional"></label></div>
+    <div class="grid2 u-mt8"><label class="field">Minutes<input type="text" inputmode="numeric" id="cMin"></label><label class="field">Avg Heart Rate<input type="text" inputmode="numeric" id="cHr" placeholder="optional"></label></div>
     <label class="field u-mt8">Distance (${distU()})<input type="text" inputmode="decimal" id="cDist" placeholder="optional"></label>
     <label class="field u-mt8">Note<input type="text" id="cNote" maxlength=${LIMITS.cardioNote} placeholder="e.g. 3.2 mph, 12% incline"></label>
     <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the session. Cardio never counts as a lifting session or toward your streak.">Logged on its own.</p>

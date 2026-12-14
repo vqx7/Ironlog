@@ -1,0 +1,162 @@
+[
+  {
+    "name": "a tab open since before its phone crossed to the rows, the other tab switching the account while it ticks",
+    "row": "REV40-1",
+    "cfg": "tabsmid",
+    "rules": [],
+    "from": "seed tabsmid 155005, shrunk",
+    "script": [{"p":1,"op":"switch"},{"p":1,"op":"start","id":"k2","v":"2026-10-17"},{"p":1,"op":"tick","i":0},{"p":0,"op":"tick","i":2},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "a tab open since before the crossing, another phone holding its own workout",
+    "row": "REV40-1",
+    "cfg": "tabsmid",
+    "rules": [],
+    "from": "seed tabsmid 155051, shrunk",
+    "script": [{"p":2,"op":"off","now":true},{"p":2,"op":"start","id":"k17","v":"2026-11-20"},{"p":0,"op":"switch","now":true},{"p":0,"op":"start","id":"k18","v":"2026-11-20"},{"p":1,"op":"tick","i":1},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "a long history of two tabs and a phone, the account switched by a tab",
+    "row": "REV40-1",
+    "cfg": "tabsmid",
+    "rules": [],
+    "from": "seed tabsmid 180131",
+    "script": [{"p":2,"op":"note","id":"s1","v":"n1"},{"p":2,"op":"wait","ms":93600000},{"p":2,"op":"flush"},{"p":1,"op":"bw","id":"w1","v":60.2,"d":"2026-11-20"},{"p":1,"op":"note","id":"s1","v":"n3"},{"p":0,"op":"off"},{"p":1,"op":"switch"},{"p":1,"op":"start","id":"k4","v":"2026-11-03","now":true},{"p":0,"op":"move","id":"s2","v":"2026-11-20","now":true},{"p":2,"op":"note","id":"s1","v":"n5","now":true},{"p":1,"op":"tick","i":2},{"p":2,"op":"tick","i":0},{"p":2,"op":"del","id":"s1"},{"p":2,"op":"finish"},{"p":1,"op":"move","id":"s1","v":"2026-11-16"},{"p":2,"op":"restore","id":"s1","now":true},{"p":1,"op":"finish"},{"p":2,"op":"start","id":"k6","v":"2026-11-03"},{"p":1,"op":"set","v":"u7"},{"p":0,"op":"cardio","id":"c1","v":"c8"},{"p":0,"op":"tick","i":2},{"p":0,"op":"tick","i":2},{"p":1,"op":"off"},{"p":0,"op":"del","id":"s2"},{"p":1,"op":"move","id":"s2","v":"2026-10-27"},{"p":2,"op":"tick","i":0},{"p":0,"op":"tick","i":1},{"p":0,"op":"tick","i":3},{"p":2,"op":"wnote","v":"w9","now":true},{"p":2,"op":"tick","i":0},{"p":2,"op":"wnote","v":"w10","now":true},{"p":2,"op":"tick","i":3},{"p":0,"op":"add","id":"x11","v":"2026-10-17"},{"p":1,"op":"pull"},{"p":1,"op":"race","q":0},{"p":2,"op":"note","id":"s2","v":"n12"},{"p":1,"op":"check"},{"p":2,"op":"wnote","v":"w13"},{"p":0,"op":"check"},{"p":1,"op":"pull"},{"p":0,"op":"tick","i":2},{"p":2,"op":"redate","v":"2026-10-27"},{"p":1,"op":"check"},{"p":0,"op":"tick","i":2},{"p":1,"op":"pull"},{"p":1,"op":"cardio","id":"c1","v":"c14","now":true},{"p":0,"op":"pull"},{"p":1,"op":"finish"},{"p":0,"op":"note","id":"s2","v":"n15"},{"p":2,"op":"tick","i":0},{"p":2,"op":"check"},{"p":0,"op":"del","id":"s1"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two phones delete one session unseen on different days, the rows deciding",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "seed back 157066, shrunk",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"del","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two phones delete one session unseen on the same day, the rows deciding",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "an edge of the two-deletions rule, by hand",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"del","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two deletions a day apart, the later deleted for good",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "an edge of the two-deletions rule, by hand",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"del","id":"s4"},{"p":1,"op":"forgood","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two deletions a day apart, the earlier after an edit on its phone",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "an edge of the two-deletions rule, by hand",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"note","id":"s4","v":"edited on A"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"del","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two deletions a day apart, the later after an edit on its phone",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "an edge of the two-deletions rule, by hand",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"note","id":"s4","v":"edited on B"},{"p":1,"op":"del","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two deletions a day apart, the later restored at once",
+    "row": "REV40-4",
+    "cfg": "back",
+    "rules": [],
+    "from": "an edge of the two-deletions rule, by hand",
+    "script": [{"p":0,"op":"off"},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"del","id":"s4"},{"p":1,"op":"restore","id":"s4"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "one workout on two phones, saved on one, a set ticked late on the other, the saved session then edited on both",
+    "row": "NEW-250",
+    "cfg": "docs",
+    "rules": [],
+    "from": "the actions of NEW-250, the documents deciding throughout",
+    "script": [{"p":0,"op":"start","id":"k5","v":"2026-11-20"},{"p":0,"op":"tick","i":0},{"p":1,"op":"check"},{"p":0,"op":"finish"},{"p":1,"op":"tick","i":1},{"p":1,"op":"note","id":"k5","v":"n12"},{"p":0,"op":"note","id":"k5","v":"n14"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "after Switch back, two different workouts started on two phones at once",
+    "row": "NEW-206",
+    "cfg": "back",
+    "rules": ["sets"],
+    "from": "seed back 157023, shrunk",
+    "script": [{"p":1,"op":"note","id":"s1","v":"n1"},{"p":0,"op":"switchback"},{"p":0,"op":"start","id":"k15","v":"2026-11-20"},{"p":1,"op":"start","id":"k16","v":"2026-11-16"},{"p":1,"op":"tick","i":3},{"p":0,"op":"wnote","v":"w17"},{"p":1,"op":"wnote","v":"w18"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "after Switch back, one workout on three phones, Finish on one while another ticks",
+    "row": "337",
+    "cfg": "back3",
+    "rules": ["sets"],
+    "from": "seed back3 158009, shrunk",
+    "script": [{"p":2,"op":"switchback"},{"p":2,"op":"start","id":"k8","v":"2026-11-20"},{"p":2,"op":"tick","i":1},{"p":1,"op":"move","id":"s3","v":"2026-11-20"},{"p":0,"op":"pull"},{"p":2,"op":"pull"},{"p":0,"op":"finish"},{"p":2,"op":"tick","i":2},{"p":1,"op":"wnote","v":"w11"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "after Switch back, one workout on three phones, Finish on a phone that never opened it",
+    "row": "337",
+    "cfg": "back3",
+    "rules": ["sets"],
+    "from": "seed back3 158033, shrunk",
+    "script": [{"p":1,"op":"switchback"},{"p":0,"op":"start","id":"k5","v":"2026-10-27"},{"p":0,"op":"tick","i":1},{"p":2,"op":"check"},{"p":1,"op":"tick","i":3},{"p":2,"op":"finish"},{"p":0,"op":"wnote","v":"w9"},{"p":1,"op":"check"}]
+  },
+  {
+    "name": "a restore half landed, the documents deciding",
+    "row": "NEW-249",
+    "cfg": "docs",
+    "rules": ["rows"],
+    "from": "seed docs 176058, shrunk",
+    "script": [{"p":1,"op":"del","id":"s4"},{"p":1,"op":"drop","kind":"set","when":"after"},{"p":1,"op":"restore","id":"s4"},{"p":0,"op":"del","id":"s1"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "one phone's own lost answer to its write of the rows, then Delete for good",
+    "row": "NEW-249",
+    "cfg": "docs3",
+    "rules": ["rows"],
+    "from": "seed docs3 171015, shrunk",
+    "script": [{"p":1,"op":"drop","kind":"rows-push","when":"after"},{"p":1,"op":"del","id":"s4"},{"p":1,"op":"forgood","id":"s4"},{"p":1,"op":"check"}]
+  },
+  {
+    "name": "a deletion taken back on a phone two hours ahead, then the date moved on the other",
+    "row": "NEW-249",
+    "cfg": "docsskew",
+    "rules": ["rows"],
+    "from": "seed docsskew 173048, shrunk (NEW-245's five actions)",
+    "script": [{"p":1,"op":"del","id":"s4"},{"p":1,"op":"undo"},{"p":0,"op":"check"},{"p":0,"op":"move","id":"s4","v":"2026-11-16"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "two tabs beside a phone on 2.78.2, a workout finished and a session deleted for good",
+    "row": "NEW-249",
+    "cfg": "mixtabs",
+    "rules": ["rows"],
+    "from": "seed mixtabs 162043, shrunk",
+    "script": [{"p":0,"op":"del","id":"s3","now":true},{"p":2,"op":"start","id":"k10","v":"2026-11-16"},{"p":1,"op":"check"},{"p":1,"op":"tick","i":2},{"p":2,"op":"check"},{"p":2,"op":"finish"},{"p":1,"op":"forgood","id":"s3"},{"p":2,"op":"note","id":"k10","v":"n12"},{"p":1,"op":"note","id":"s2","v":"n13"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "a long history of two tabs and a phone, deletions restored as answers are lost",
+    "row": "NEW-249",
+    "cfg": "tabsmid",
+    "rules": ["rows"],
+    "from": "seed tabsmid 200141, after REV40's fixes",
+    "script": [{"p":2,"op":"sync","now":true},{"p":1,"op":"move","id":"s1","v":"2026-11-10"},{"p":2,"op":"drop","kind":"list","when":"after"},{"p":1,"op":"race","q":0},{"p":0,"op":"del","id":"s4"},{"p":1,"op":"del","id":"s2"},{"p":2,"op":"bw","id":"w1","v":60.2,"d":"2026-10-27"},{"p":2,"op":"note","id":"s1","v":"n3"},{"p":1,"op":"note","id":"s3","v":"n4"},{"p":1,"op":"restore","id":"s4","now":true},{"p":0,"op":"pull"},{"p":1,"op":"set","v":"u5"},{"p":2,"op":"flush","now":true},{"p":2,"op":"flush"},{"p":2,"op":"on"},{"p":1,"op":"race","q":2},{"p":1,"op":"restore","id":"s2","now":true},{"p":2,"op":"add","id":"x6","v":"2026-10-27","now":true},{"p":0,"op":"pull"},{"p":0,"op":"drop","kind":"set","when":"after"},{"p":2,"op":"pull"},{"p":2,"op":"del","id":"s4"},{"p":2,"op":"restore","id":"s4","now":true},{"p":0,"op":"on"},{"p":1,"op":"bw","id":"w1","v":60.7,"d":"2026-11-20"},{"p":2,"op":"flush"},{"p":1,"op":"race","q":2},{"p":1,"op":"sync","now":true},{"p":1,"op":"sync"},{"p":1,"op":"off"},{"p":0,"op":"del","id":"s1"},{"p":2,"op":"move","id":"s1","v":"2026-10-27"},{"p":1,"op":"undo"},{"p":1,"op":"cardio","id":"c1","v":"c8"},{"p":0,"op":"note","id":"x6","v":"n9"},{"p":2,"op":"move","id":"s1","v":"2026-11-20"},{"p":2,"op":"note","id":"x6","v":"n10"},{"p":2,"op":"sync"},{"p":1,"op":"restore","id":"s2"},{"p":0,"op":"move","id":"s4","v":"2026-11-03"},{"p":0,"op":"pull"},{"p":1,"op":"switch"},{"p":1,"op":"pull"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "a long history of two tabs and a phone, the lifter acting inside a request",
+    "row": "NEW-249",
+    "cfg": "midst-tabsmid",
+    "rules": ["rows"],
+    "from": "seed midst-tabsmid 206001, after REV40's fixes",
+    "script": [{"p":1,"op":"note","id":"s1","v":"n1","now":true},{"p":2,"op":"move","id":"s1","v":"2026-10-17"},{"p":2,"op":"note","id":"s1","v":"n2"},{"p":1,"op":"on","now":true},{"p":0,"op":"cardio","id":"c1","v":"c3"},{"p":1,"op":"note","id":"s1","v":"n4"},{"p":2,"op":"switch"},{"p":0,"op":"note","id":"s1","v":"n5"},{"p":1,"op":"wait","ms":93600000},{"p":1,"op":"start","id":"k6","v":"2026-11-10"},{"p":0,"op":"tick","i":3},{"p":1,"op":"del","id":"s4"},{"p":2,"op":"bw","id":"w1","v":60.7,"d":"2026-10-17"},{"p":2,"op":"midst","then":{"op":"start","id":"k8","v":"2026-10-17"},"kind":"set","when":"after"},{"p":1,"op":"undo"},{"p":0,"op":"pull"},{"p":0,"op":"check"},{"p":0,"op":"check","now":true},{"p":0,"op":"check"},{"p":0,"op":"off"},{"p":0,"op":"check"},{"p":1,"op":"undo"},{"p":1,"op":"tick","i":3},{"p":0,"op":"tick","i":2},{"p":2,"op":"tick","i":2},{"p":2,"op":"wait","ms":2000},{"p":0,"op":"note","id":"s1","v":"n9"},{"p":0,"op":"finish"},{"p":1,"op":"move","id":"s1","v":"2026-11-16"},{"p":2,"op":"del","id":"s1"},{"p":1,"op":"on"},{"p":1,"op":"start","id":"k10","v":"2026-10-27"},{"p":0,"op":"finish"},{"p":0,"op":"note","id":"k6","v":"n11"},{"p":1,"op":"del","id":"s3","now":true},{"p":1,"op":"tick","i":2},{"p":1,"op":"pull"},{"p":2,"op":"note","id":"s1","v":"n12"},{"p":1,"op":"tick","i":1},{"p":2,"op":"del","id":"k6"},{"p":0,"op":"redate","v":"2026-11-10"},{"p":2,"op":"move","id":"k6","v":"2026-11-10"},{"p":0,"op":"redate","v":"2026-11-20"},{"p":2,"op":"pull"},{"p":1,"op":"move","id":"s2","v":"2026-11-16"},{"p":1,"op":"restore","id":"s3"},{"p":1,"op":"on"},{"p":1,"op":"drop","kind":"list","when":"after"},{"p":2,"op":"race","q":0},{"p":2,"op":"bw","id":"w1","v":61.3,"d":"2026-11-20"},{"p":1,"op":"sync"},{"p":2,"op":"del","id":"k6"},{"p":2,"op":"check"},{"p":2,"op":"wait","ms":90000},{"p":2,"op":"move","id":"s1","v":"2026-11-20"},{"p":0,"op":"check"}]
+  },
+  {
+    "name": "beside a phone on 2.78.2, which deletes a session with its second write lost and restores it",
+    "row": "NEW-248",
+    "cfg": "mix",
+    "rules": ["held","back"],
+    "from": "seed mix 184012, shrunk",
+    "script": [{"p":1,"op":"drop","kind":"set","when":"after"},{"p":1,"op":"del","id":"s1"},{"p":1,"op":"restore","id":"s1"},{"p":0,"op":"check"}]
+  }
+]

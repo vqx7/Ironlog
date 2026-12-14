@@ -37,7 +37,7 @@ const FILE = 'index.html';
 
     // ---------- 2. The setting ----------
     const ui1 = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const b = document.querySelector('input[data-bind="rirHalf"]'); const a = document.querySelector('input[data-bind="rirAsk"]'); return b ? { checked: b.checked, label: b.closest('label').innerText.trim().replace(/\s*i$/, ''), h: b.closest('label').getBoundingClientRect().height, ask: a.closest('label').getBoundingClientRect().height } : null; });
-    ok(ui1 && !ui1.checked && ui1.label === 'Count RIR 4 to 5 as half a set' && Math.abs(ui1.h - ui1.ask) < 1, 'Settings has Count RIR 4 to 5 as half a set, off, sized like the switch above it' + T, ui1);
+    ok(ui1 && !ui1.checked && ui1.label === 'Count RIR 4 to 5 as Half a Set' && Math.abs(ui1.h - ui1.ask) < 1, 'Settings has Count RIR 4 to 5 as half a set, off, sized like the switch above it' + T, ui1);
     await ev(() => document.querySelector('input[data-bind="rirHalf"]').click()); await wait(120);
     const onSt = await ev(() => ({ s: window.__ironlog.state.settings.rirHalf, toast: document.getElementById('toast').innerText, stored: JSON.parse(localStorage.getItem(window.__ironlog.KEY)).settings.rirHalf }));
     ok(onSt.s === true && onSt.stored === true && /half a set/.test(onSt.toast), 'ticked, it is saved and says so' + T, onSt);
@@ -46,7 +46,7 @@ const FILE = 'index.html';
     const on = await read();
     // 3 hard + 3 sets at RIR 4 or 5 at half = 4.5; triceps half of that.
     ok(on.chest === 4.5 && on.hard === 4.5 && on.tri === 2.25 && on.avg === 4.5, 'on: 3 + 3 x 0.5 = 4.5 sets of chest a week, triceps 2.25, the average too' + T, on);
-    ok(on.day === 3, 'recovery and Pick for me still read 3 hard sets that day' + T, on.day);
+    ok(on.day === 3, 'recovery and Pick for Me still read 3 hard sets that day' + T, on.day);
     ok(on.best === off.best && on.best > 0, 'the best estimate is unchanged' + T, { on: on.best, off: off.best });
     // This week: a session on Thursday of this week.
     const wk = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; L.state.sessions.push({ id: 'tw', date: '2026-10-09', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [2, 4, 5].map(rir => ({ w: 185 * LB, r: 8, rir, done: true })) }] }); L.invalidate(); const got = L.weekStats().got; L.state.sessions = L.state.sessions.filter(x => x.id !== 'tw'); L.invalidate(); return got; });
@@ -65,7 +65,7 @@ const FILE = 'index.html';
 
     // ---------- 4b. The label in the lifter's own effort scale ----------
     const lbl = await ev(() => { const L = window.__ironlog; const o = {}; for (const k of ['half', 'rpe', undefined]) { if (k) L.state.settings.rirScale = k; else delete L.state.settings.rirScale; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); o[k || 'whole'] = document.querySelector('input[data-bind="rirHalf"]').closest('label').innerText.trim().replace(/\s*i$/, ''); } return o; });
-    ok(lbl.whole === 'Count RIR 4 to 5 as half a set' && lbl.half === 'Count RIR 3.5 to 5 as half a set' && lbl.rpe === 'Count RPE 5 to 6.5 as half a set', 'the setting reads in the effort scale in use (RIR, half reps, RPE)' + T, lbl);
+    ok(lbl.whole === 'Count RIR 4 to 5 as Half a Set' && lbl.half === 'Count RIR 3.5 to 5 as Half a Set' && lbl.rpe === 'Count RPE 5 to 6.5 as Half a Set', 'the setting reads in the effort scale in use (RIR, half reps, RPE)' + T, lbl);
 
     // ---------- 4c. Corrected RIR can read a call of 4 as 6: still half a set ----------
     const cal = await ev(() => {

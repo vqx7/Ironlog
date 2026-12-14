@@ -11,7 +11,7 @@ import { hashStr } from './util';
 import { unitOnGrid } from './units';
 import { arr, rec, trashKind } from './records';
 import { keptOn, keptOnSession, unkept } from './machines';
-import { equipAsSaved } from './library';
+import { equipAsSaved, nameAsSaved } from './library';
 import type { Rec } from './records';
 import type { Session } from './types';
 import type { DraftLike } from './session';
@@ -81,19 +81,26 @@ function deletedAt(f: Readonly<Fields>, k: string): boolean {
 
 /* A lift the library refiled (LIB_EQUIP_BEFORE) reads on its new equipment in memory (normalize.ts), and is saved, sent
    and compared with the old one, as every build before the refile wrote it, unless the lifter picked the old one since
-   (equipOwn): so the refile rewrites no log, and the copy a build before it holds is the same record, never a second
-   edit that clashes with the lifter's own. */
-/** The equipment field `k` of record `f` is saved and compared as: the library's old one where `f` holds the new one
-    unpicked (above), else undefined (as it is). */
-function savedEquip(f: Readonly<Fields>, k: string): string | undefined {
-  if (k !== 'equip' || typeof f.id !== 'string' || typeof f.equip !== 'string') return undefined;
-  const was = equipAsSaved({
-    id: f.id,
-    equip: f.equip,
-    custom: f.custom === true,
-    equipOwn: f.equipOwn === true ? true : undefined
-  });
-  return was !== f.equip ? was : undefined;
+   (equipOwn); a lift whose name took the title style (LIB_NAMES_SAVED) reads by it and is saved by the name before, unless
+   the lifter named it otherwise. So neither rewrites a log, and the copy an older build holds is the same record, never a
+   second edit that clashes with the lifter's own. Only a lift has a name and equipment both, so a routine, a day or
+   anything else named never reads as one. */
+/** The value field `k` of record `f` is saved and compared as: the library's equipment or name before where `f` holds
+    the present one unpicked (above), else undefined (as it is). */
+function savedAs(f: Readonly<Fields>, k: string): string | undefined {
+  if ((k !== 'equip' && k !== 'name') || typeof f.id !== 'string' || typeof f.equip !== 'string') return undefined;
+  if (k === 'equip') {
+    const was = equipAsSaved({
+      id: f.id,
+      equip: f.equip,
+      custom: f.custom === true,
+      equipOwn: f.equipOwn === true ? true : undefined
+    });
+    return was !== f.equip ? was : undefined;
+  }
+  if (typeof f.name !== 'string') return undefined;
+  const was = nameAsSaved({ id: f.id, name: f.name, custom: f.custom === true });
+  return was !== f.name ? was : undefined;
 }
 
 /* The log as it is saved and sent: as it is, with each unit its number gives left out (givenUnit). Read back, every build
@@ -101,12 +108,12 @@ function savedEquip(f: Readonly<Fields>, k: string): string | undefined {
    only gained the units its numbers give is the same document, written and sent as before, so a phone still on an
    older build never takes such a copy for an edit that beats its own delete or correction; and a unit its number does
    not give is kept and sent. */
-/** A log, or any part of it, as JSON for the phone's storage and the account: each unit its number gives left out, a refiled lift's equipment as before (savedEquip). */
+/** A log, or any part of it, as JSON for the phone's storage and the account: each unit its number gives left out, a refiled lift's equipment and a renamed lift's name as before (savedAs). */
 export function storedJson(x: unknown): string {
   return JSON.stringify(x, function (this: unknown, k: string, v: unknown): unknown {
     const f = rec(this);
     if (!f) return v;
-    return givenUnit(f, k) ? undefined : (savedEquip(f, k) ?? v);
+    return givenUnit(f, k) ? undefined : (savedAs(f, k) ?? v);
   });
 }
 
@@ -132,7 +139,7 @@ function canonOf(x: unknown, moments: boolean): string {
     Object.keys(f)
       .filter(k => f[k] !== undefined && !givenUnit(f, k) && (moments || !deletedAt(f, k)))
       .sort()
-      .map(k => JSON.stringify(k) + ':' + canonOf(savedEquip(f, k) ?? f[k], moments))
+      .map(k => JSON.stringify(k) + ':' + canonOf(savedAs(f, k) ?? f[k], moments))
       .join(',') +
     '}'
   );

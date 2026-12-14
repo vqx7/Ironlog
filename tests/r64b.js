@@ -126,7 +126,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     const tDel = Date.now();
     await A.page.click('#modal [data-act="mOk"]');
     const del = await A.answer(tDel, NET_MS + 8000, ['Deleting your account']);
-    ok(del && del.at - tDel <= NET_MS + 2500, 'Delete my account with the server not answering: it answers within the limit', del && { text: del.text, s: (del.at - tDel) / 1000 });
+    ok(del && del.at - tDel <= NET_MS + 2500, 'Delete My Account with the server not answering: it answers within the limit', del && { text: del.text, s: (del.at - tDel) / 1000 });
     ok(!del || /No answer\. Check your connection and try again\./.test(del.text), 'and it says there was no answer, in the words the app uses for that', del);
     // Within twice the limit (the library's start tries its refresh twice), it reads as signed in and waiting, not signed out.
     await until(async () => (await A.user()) && /^Offline/.test(await A.menu()), 2 * NET_MS + 5000 - (Date.now() - A.t0));
@@ -165,7 +165,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
 
   // ---- F3: Sign out while the refresh does not answer.
   const f3o = only('f3o', async () => {
-    const ok = report('F3: Sign out while stalled');
+    const ok = report('F3: Sign Out while stalled');
     const C = await stalled(ok, 'out@example.com', 'sC1');
     await wait(1000);
     await C.ev(() => window.__ironlog.ACT.acctSignOut()); await wait(150);
@@ -174,7 +174,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     const tOut = Date.now();
     await C.page.click('#modal [data-act="mAlt"]');
     const out = await C.answer(tOut, NET_MS + 8000, []);
-    ok(out && out.at - tOut <= NET_MS + 2500 && /^Signed out/.test(out.text), 'Sign out, a copy kept, with the server not answering: it signs out within the limit and says so (r63: silent for over 60 s)', { sheet, out, s: out && (out.at - tOut) / 1000 });
+    ok(out && out.at - tOut <= NET_MS + 2500 && /^Signed out/.test(out.text), 'Sign Out, a copy kept, with the server not answering: it signs out within the limit and says so (r63: silent for over 60 s)', { sheet, out, s: out && (out.at - tOut) / 1000 });
     const after = { user: await C.user(), on: (await C.cloud()).on, kept: await C.ev(() => !!localStorage.getItem('ironlog.auth')) };
     ok(!after.user && !after.on && !after.kept, 'and the phone is signed out: no account, no sync, no sign-in kept', after);
     ok(await C.has('sC1'), 'the copy kept holds the log');
@@ -263,7 +263,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await D.openData();
     const panel = await D.text('#acctPanel'), info = await D.text('#syncInfo');
     const v = { user: await D.user(), menu, panel, info };
-    ok(v.user === 'away@example.com' && menu === 'Offline, saved on this device' && /^Signed in as away@example\.com/.test(panel || '') && /Waiting to save/.test(info || '') && /It reaches your account once back online\./.test(info || ''), 'it says it is signed in and waiting, in the words a signed-in phone uses offline (r63: "Saved on this phone only. Create an account")', v);
+    ok(v.user === 'away@example.com' && menu === 'Offline, saved on this device' && /^Signed in as away@example\.com/.test(panel || '') && /Waiting to Save/.test(info || '') && /It reaches your account once back online\./.test(info || ''), 'it says it is signed in and waiting, in the words a signed-in phone uses offline (r63: "Saved on this phone only. Create an account")', v);
     ok(await D.has('sE1'), 'the log stays on the phone');
     await D.log('sE2');
     await D.ctx.setOffline(false); D.st.offline = false;
@@ -276,7 +276,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
 
   // ---- F7: Sign out with no signal says the phone is signed out.
   const f7 = only('f7', async () => {
-    const ok = report('F7: Sign out offline');
+    const ok = report('F7: Sign Out offline');
     fake.addUser('nosig@example.com', PW);
     const D = await device(ok);
     await D.signIn('nosig@example.com'); await D.synced();
@@ -288,7 +288,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await D.page.click('#modal [data-act="mAlt"]');
     const out = await D.answer(t, 10000, []);
     const after = { user: await D.user(), on: (await D.cloud()).on, kept: await D.ev(() => !!localStorage.getItem('ironlog.auth')) };
-    ok(out && out.text === 'Signed out. A copy stays on this phone.' && !after.user && !after.kept, 'Sign out, a copy kept, with no signal: it says it signed out, as it does with signal (r63: "No connection. Try again when you have signal.")', { out, after });
+    ok(out && out.text === 'Signed out. A copy stays on this phone.' && !after.user && !after.kept, 'Sign Out, a copy kept, with no signal: it says it signed out, as it does with signal (r63: "No connection. Try again when you have signal.")', { out, after });
     ok(await D.has('sF1'), 'the copy kept holds the log');
     ok(!D.st.errors.length, 'no page errors', D.st.errors.slice(0, 3));
     await D.close();

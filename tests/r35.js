@@ -29,7 +29,7 @@ const FILE = 'index.html';
     // Since r41 the change is said once, on the headline in loads, with the percentage behind its i; no tile repeats it.
     const tipOf = await ev(() => { const h = document.querySelector('#view [data-mkey="exercise"] .headline [data-tip]'); return h ? h.dataset.tip : ''; });
     ok(!lift.labels.some(l => /Change|trend|Fitted/i.test(l)), 'Stats > Lifts: no change tile and no "fitted trend" tile beside the headline' + T, lift.labels);
-    ok(/^Est\. 1RM up about \d+ lb over \d weeks/.test(lift.head.split('\n').find(l => /^Est\. 1RM /.test(l)) || '') && tipOf.includes(`Change +${Math.round(lift.pct * 10) / 10}%`), 'one change number: the headline in pounds, the same change as a percentage behind its i (' + Math.round(lift.pct * 10) / 10 + '%)' + T, { head: lift.head.slice(0, 300), tipOf });
+    ok(/^Est\. 1RM up about \d+\slb over \d weeks/.test(lift.head.split('\n').find(l => /^Est\. 1RM /.test(l)) || '') && tipOf.includes(`Change +${Math.round(lift.pct * 10) / 10}%`), 'one change number: the headline in pounds, the same change as a percentage behind its i (' + Math.round(lift.pct * 10) / 10 + '%)' + T, { head: lift.head.slice(0, 300), tipOf });
 
     // ---------- 2. One way to start ----------
     const card = await ev(() => {
@@ -39,7 +39,7 @@ const FILE = 'index.html';
     ok(card.starts === 1 && card.primary && card.change && !card.select, 'the Today card has one Start and a Change button, no list of starts or day select' + T, card);
     await ev(() => document.querySelector('.hero [data-act="startAltOpen"]').click()); await wait(80);
     const sheet = await ev(() => { const m = document.getElementById('modal'); return { title: m.querySelector('h3').textContent, opts: [...m.querySelectorAll('.ob-opt b')].map(b => b.textContent), days: [...m.querySelectorAll('[data-act="dayPick"]')].map(b => b.innerText.replace(/\s+/g, ' ')), cur: m.querySelectorAll('[data-act="dayPick"][aria-current="true"]').length, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, h: Math.min(...[...m.querySelectorAll('button')].map(b => b.getBoundingClientRect().height)) }; });
-    ok(sheet.title === 'Start something else' && sheet.opts.join('|') === 'Lighter day|Short on time|Blank session|Pick for me' && sheet.days.length >= 3 && sheet.cur === 1, 'Change: Lighter day, Short on time, Blank session, Pick for me, and the plan\'s days with today\'s marked' + T, sheet);
+    ok(sheet.title === 'Start Something Else' && sheet.opts.join('|') === 'Lighter Day|Short on Time|Blank Session|Pick for Me' && sheet.days.length >= 3 && sheet.cur === 1, 'Change: Lighter Day, Short on Time, Blank Session, Pick for Me, and the plan\'s days with today\'s marked' + T, sheet);
     ok(sheet.wide && sheet.h >= 44, 'the Change sheet fits the screen with 44 px buttons' + T, sheet.h);
     // Another day: the card shows it.
     const other = await ev(async () => { const L = window.__ironlog; const b = document.querySelectorAll('#modal [data-act="dayPick"]')[2]; b.click(); await new Promise(r => setTimeout(r, 80)); return { modal: !!L.ui.modal, day: document.querySelector('.hero').dataset.day, td: L.ui.todayDay }; });
@@ -48,16 +48,16 @@ const FILE = 'index.html';
     await ev(() => document.querySelector('.hero [data-act="startAltOpen"]').click()); await wait(60);
     await ev(() => document.querySelector('#modal [data-go="startFree"]').click()); await wait(120);
     const bl = await ev(() => { const L = window.__ironlog; return { free: !!(L.state.draft && L.state.draft.free), modal: L.ui.modal && L.ui.modal.kind }; });
-    ok(bl.free && bl.modal !== 'startAlt', 'Blank session from Change starts a freestyle session' + T, bl);
+    ok(bl.free && bl.modal !== 'startAlt', 'Blank Session from Change starts a freestyle session' + T, bl);
     // A lighter day from Change starts the day, lighter.
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.ui.todayDay = null; if (L.ui.modal) L.ACT.mClose(); L.render(); document.querySelector('.hero [data-act="startAltOpen"]').click(); });
     await wait(60);
     await ev(() => document.querySelector('#modal [data-go="startSession"][data-light="1"]').click()); await wait(120);
     const lt = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d ? { light: !!d.light, name: d.dayName } : null; });
-    ok(lt && lt.light, 'Lighter day from Change starts the day as a lighter day' + T, lt);
+    ok(lt && lt.light, 'Lighter Day from Change starts the day as a lighter day' + T, lt);
     // Blank-session mode: Change has the plan's day first.
     const fm = await ev(async () => { const L = window.__ironlog; L.state.draft = null; L.state.settings.todayStart = 'free'; L.ui.todayDay = null; L.render(); const h = document.querySelector('.hero'); const one = h.querySelectorAll('[data-act="startFree"]').length; h.querySelector('[data-act="startAltOpen"]').click(); await new Promise(r => setTimeout(r, 60)); const o = [...document.querySelectorAll('#modal .ob-opt b')].map(b => b.textContent); L.ACT.mClose(); delete L.state.settings.todayStart; return { one, o }; });
-    ok(fm.one === 1 && /^Plan: /.test(fm.o[0]) && fm.o.includes('Pick for me') && !fm.o.includes('Blank session'), 'with Today starting blank: one Start, and Change offers the plan\'s day first' + T, fm);
+    ok(fm.one === 1 && /^Plan: /.test(fm.o[0]) && fm.o.includes('Pick for Me') && !fm.o.some(o => /Blank Session/i.test(o)), 'with Today starting blank: one Start, and Change offers the plan\'s day first' + T, fm);
 
     // ---------- 3. No card asking grey or filled in ----------
     const ask = await ev(() => {
@@ -74,7 +74,7 @@ const FILE = 'index.html';
     // ---------- 4. Settings: Demo data, Diagnostics and Erase in one More group at the bottom ----------
     const st = await ev(() => { const keys = [...document.querySelectorAll('#view details.sec')].map(d => d.dataset.mkey); const more = document.querySelector('#view [data-mkey="more"]'); return { keys, last: keys[keys.length - 1], has: more ? more.querySelectorAll('[data-act="demoLoad"],[data-act="demoClear"]').length === 1 && /Version \d/.test(more.textContent) && !!more.querySelector('[data-act="resetAll"]') : false, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth }; });
     // Since r55 (V, 2026-10-19) Demo data is one button, Load or Clear, and Diagnostics shows the version until an error is logged (tests/r55.js).
-    ok(st.last === 'more' && !st.keys.some(k => ['demo', 'reset', 'diag'].includes(k)) && st.has && st.wide, 'Settings ends with one More group holding Demo data, the version and Erase everything' + T, st);
+    ok(st.last === 'more' && !st.keys.some(k => ['demo', 'reset', 'diag'].includes(k)) && st.has && st.wide, 'Settings ends with one More group holding Demo data, the version and Erase Everything' + T, st);
 
     // ---------- 5. An easy set with no heavier load that fits: more reps at the same load ----------
     const easy = await ev(async () => {
@@ -89,10 +89,10 @@ const FILE = 'index.html';
     });
     // 20 x 10 at 3 in reserve: 13 to failure, Epley 28.7; 12 reps at 1 in reserve wants 20.5, under the next dumbbell (25), so the same 20 for 12.
     ok(easy.sw === 20 && easy.adj && easy.adj.w === 20 && easy.adj.from === 20 && easy.adj.r === 12, 'curls 20 x 10 at 3 in reserve (target 1), no heavier dumbbell fits: the next sets aim for 12 at 20' + T, easy);
-    ok(/Next sets: 12 reps at 20 lb/.test(easy.line) && /3 in reserve, against a target of 1/.test(easy.line) && /Keep as it was/.test(easy.line), 'the line says 12 reps at 20 lb, why, and Keep as it was' + T, easy.line);
+    ok(/Next sets: 12 reps at 20\slb/.test(easy.line) && /3 in reserve, against a target of 1/.test(easy.line) && /Keep as It Was/.test(easy.line), 'the line says 12 reps at 20 lb, why, and Keep as It Was' + T, easy.line);
     ok(easy.rph[1] === '12' && easy.rph[2] === '12' && easy.wph.slice(1).every(v => v === '20'), 'grey reps under it read 12, loads stay 20' + T, easy);
     const kept = await ev(async () => { document.querySelector('[data-act="adjKeep"][data-b="0"]').click(); await new Promise(r => setTimeout(r, 80)); const b = window.__ironlog.state.draft.ex[0]; return { adj: !!b.adj, r1: (document.querySelector('[data-f="r"][data-b="0"][data-s="1"]') || {}).placeholder }; });
-    ok(!kept.adj && kept.r1 !== '12', 'Keep as it was puts the grey reps back' + T, kept);
+    ok(!kept.adj && kept.r1 !== '12', 'Keep as It Was puts the grey reps back' + T, kept);
 
     // ---------- 6. A superset made in a session, kept in the plan from the recap ----------
     const ss = await ev(async () => {

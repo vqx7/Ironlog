@@ -1142,7 +1142,7 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
      ranking to be worth saying. A rising muscle is progressing, whatever
      its rank (with eight muscles rising, five would otherwise read steady). A flat muscle is lagging only when one of its lifts has
      stalled (a convention). By rank alone, the bottom third read
-     "Lagging strength" in red while its lifts were gaining reps every
+     "Lagging Strength" in red while its lifts were gaining reps every
      session: sets above 12 reps to failure have no 1RM estimate, so high-rep
      isolation work shows no trend however well it is going (V: demotivating
      and not true). */
@@ -1173,6 +1173,10 @@ export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'delo
           ? 'deload'
           : '';
 }
+
+/** A session's word as its tag says it, a name in title style: Fewer Sets, Below Usual, Lighter, Deload. */
+export const sessionTag = (word: string): string =>
+  ({ 'fewer sets': 'Fewer Sets', 'below usual': 'Below Usual', lighter: 'Lighter', deload: 'Deload' })[word] ?? word;
 
 /* Each lift's word in the sessions given (History: its row says fewer
    sets where a lift had fewer than its usual, and its open panel names each

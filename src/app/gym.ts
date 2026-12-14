@@ -13,9 +13,9 @@ import { arr } from './records';
 /** How plates load on an exercise, as chosen in the exercise editor. */
 export const PLATE_MODES: readonly (readonly [string, string])[] = [
   ['auto', 'Automatic'],
-  ['bar', 'Barbell: bar plus plates per side'],
-  ['side', 'Plates per side, no bar'],
-  ['sleeve', 'One sleeve (landmine)'],
+  ['bar', 'Barbell: Bar Plus Plates per Side'],
+  ['side', 'Plates per Side, No Bar'],
+  ['sleeve', 'One Sleeve (Landmine)'],
   ['none', 'None']
 ];
 

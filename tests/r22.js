@@ -165,7 +165,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     ok(await ev(() => !document.getElementById('obPage') && window.__ironlog.state.sessions.length > 0 && getComputedStyle(document.querySelector('.tabs')).display !== 'none'), 'Look around with sample data: the whole app opens with demo data');
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await F.page.click('#demoNote [data-act="demoStart"]'); await wait(300);
-    ok(await ev(() => { const p = document.getElementById('obPage'); return p && p.dataset.step === 'start' && window.__ironlog.state.sessions.length === 0; }), 'Clear demo and set up: back on Set up with nothing left');
+    ok(await ev(() => { const p = document.getElementById('obPage'); return p && p.dataset.step === 'start' && window.__ironlog.state.sessions.length === 0; }), 'Clear Demo and Set Up: back on Set up with nothing left');
     ok(!F.errors.length, 'no console errors (first run)', F.errors);
     await F.ctx.close();
   }
@@ -233,7 +233,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(() => window.__ironlog.ACT.rDel()); await wait(100);
     await ev(() => window.__refresh()); await okBtn();
     sv = await saved();
-    ok(!sv.routines.some(r => r.id === rid) && sv.trash.some(t => t.kind === 'routine'), 'Delete routine, confirmed after a refresh: gone, in Recently deleted, saved');
+    ok(!sv.routines.some(r => r.id === rid) && sv.trash.some(t => t.kind === 'routine'), 'Delete routine, confirmed after a refresh: gone, in Recently Deleted, saved');
     // Delete a custom exercise.
     await ev(() => window.__ironlog.ACT.exDel({ dataset: { ex: 'c_test' } })); await wait(100);
     await ev(() => window.__refresh()); await okBtn();
@@ -244,7 +244,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(id => window.__ironlog.ACT.histDel({ dataset: { id } }), sid); await wait(100);
     await ev(() => window.__refresh()); await okBtn();
     sv = await saved();
-    ok(!sv.sessions.some(x => x.id === sid) && sv.trash.some(t => t.kind === 'session' && t.id === sid), 'Delete session, confirmed after a refresh: removed, in Recently deleted, saved');
+    ok(!sv.sessions.some(x => x.id === sid) && sv.trash.some(t => t.kind === 'session' && t.id === sid), 'Delete session, confirmed after a refresh: removed, in Recently Deleted, saved');
     // Edit an exercise in its sheet across a refresh.
     await ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(150);
     await ev(() => window.__refresh()); await wait(100);

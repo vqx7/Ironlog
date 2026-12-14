@@ -132,7 +132,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await D.page.click('#modal [data-act="pastGo"][data-day="0"]').catch(() => {});
     await wait(500);
     const p = await live(D);
-    ok((await modalKind(D)) == null && p && p.past, '3. Log a past workout opens it at once, the workout set aside', { modal: await modalKind(D), p });
+    ok((await modalKind(D)) == null && p && p.past, '3. Log a Past Workout opens it at once, the workout set aside', { modal: await modalKind(D), p });
     await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]').catch(() => {});
     await wait(300);
     await D.page.evaluate(() => window.__ironlog.ACT.finishNow());
@@ -218,11 +218,11 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await wait(300);
     // Back in its own account with nothing open, Today offers it until it comes back.
     const card = await D.page.evaluate(() => !!document.querySelector('#view [data-act="parkBack"]'));
-    ok(card, "7. back in its own account, Today offers the workout set aside (Bring it back)");
+    ok(card, "7. back in its own account, Today offers the workout set aside (Bring It Back)");
     await D.page.click('#view [data-act="parkBack"]').catch(() => {});
     await wait(400);
     const home = await live(D);
-    ok(home && home.id === w0.id && home.ex === w0.ex && (await D.page.evaluate(() => !!document.querySelector('#view section.block'))), '7. Bring it back opens it with every set', { w0, home });
+    ok(home && home.id === w0.id && home.ex === w0.ex && (await D.page.evaluate(() => !!document.querySelector('#view section.block'))), '7. Bring It Back opens it with every set', { w0, home });
     await D.page.evaluate(id => window.__ironlog.ACT.histEdit({ dataset: { id } }), await oldId(D));
     await wait(400);
     await D.page.evaluate(() => window.__ironlog.ACT.resetAll());
@@ -232,7 +232,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     // Since 2.38 (the review's REV7-2) Erase everything waits while a workout is set aside and another is open, and
     // keeps the copy; with nothing open it brings the workout back first and erases it with the log (tests/r84.js 4).
     const kept = await D.page.evaluate(() => { const L = window.__ironlog; return { n: Object.keys(localStorage).filter(k => k.startsWith(L.KEY + '.parked')).length, said: (document.querySelector('#toast') || {}).textContent || '' }; });
-    ok(kept.n === 1 && /set aside/.test(kept.said), '7. Erase everything with an edit open keeps a workout set aside and says why', kept);
+    ok(kept.n === 1 && /set aside/.test(kept.said), '7. Erase Everything with an edit open keeps a workout set aside and says why', kept);
     await D.browser.close();
   }
 
@@ -259,7 +259,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
       await D.page.evaluate(() => window.__ironlog.ACT.acctSignOut()); await wait(300);
       await D.page.click(`#modal [data-act="${pick}"]`).catch(() => {}); await wait(800);
       const st = await D.page.evaluate(() => ({ on: window.__ironlog.cloudState().on, said: (document.querySelector('#toast') || {}).textContent || '' }));
-      ok(st.on && (await parkedTag(D)) === 'u1' && /set aside/.test(st.said), `9. with the edit open and a workout set aside, Sign out${pick === 'mAlt' ? ', keeping a copy,' : ''} signs nothing out and says why`, st);
+      ok(st.on && (await parkedTag(D)) === 'u1' && /set aside/.test(st.said), `9. with the edit open and a workout set aside, Sign Out${pick === 'mAlt' ? ', keeping a copy,' : ''} signs nothing out and says why`, st);
       await D.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     }
     // Cancel the edit: the workout is back; Sign out now takes it to the account with the log, and signing in brings it.
@@ -267,7 +267,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     const back = await live(D);
     ok(back && back.id === w0.id && back.ex === w0.ex, '9. Cancel edit brings the workout back', { w0, back });
     await D.page.evaluate(() => window.__ironlog.ACT.acctSignOut()); await wait(300); await answer(D); await wait(1500);
-    ok(!(await D.page.evaluate(() => window.__ironlog.cloudState().on)), '9. (setting up) then Sign out signs out');
+    ok(!(await D.page.evaluate(() => window.__ironlog.cloudState().on)), '9. (setting up) then Sign Out signs out');
     await D.page.evaluate(() => sessionStorage.setItem('t.uid', 'u1'));
     await D.page.reload(); await D.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 });
     await syncing(D); await wait(1500);
@@ -315,7 +315,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await D.page.evaluate(() => window.__ironlog.ACT.resetAll()); await wait(300); await answer(D); await wait(400);
     await D.page.evaluate(() => window.__ironlog.ACT.undo()); await wait(600);
     const back = await live(D);
-    ok(back && back.id === w0.id && back.ex === w0.ex, '12. Undo after Erase everything brings back the workout in progress', { w0, back });
+    ok(back && back.id === w0.id && back.ex === w0.ex, '12. Undo after Erase Everything brings back the workout in progress', { w0, back });
     /* With an edit open and the workout set aside, Erase everything waits until the edit is saved or discarded and
        says why (2.38, the review's REV7-2: its Undo could not bring the set-aside copy back after a reload); saving the
        edit brings the workout back. */
@@ -326,7 +326,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     const e = await D.page.evaluate(() => { const L = window.__ironlog; return { n: L.state.sessions.length, editing: !!(L.state.draft && L.state.draft.editingId), said: (document.querySelector('#toast') || {}).textContent || '' }; });
     await D.page.evaluate(() => window.__ironlog.ACT.finishNow()); await wait(600);
     const back2 = await live(D);
-    ok(e.n === n0 && e.editing && /set aside/.test(e.said) && back2 && back2.id === w0.id && back2.ex === w0.ex, '12. with an edit open and the workout set aside, Erase everything erases nothing and says why; saving the edit brings the workout back', { e, w0, back2 });
+    ok(e.n === n0 && e.editing && /set aside/.test(e.said) && back2 && back2.id === w0.id && back2.ex === w0.ex, '12. with an edit open and the workout set aside, Erase Everything erases nothing and says why; saving the edit brings the workout back', { e, w0, back2 });
     await D.browser.close();
   }
 
@@ -342,7 +342,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await D.page.evaluate(id => window.__ironlog.ACT.histEdit({ dataset: { id } }), old); await wait(400);
     const backup = await D.page.evaluate(() => JSON.stringify({ ...window.__ironlog.state, draft: null }));
     const n0 = await D.page.evaluate(() => window.__ironlog.state.sessions.length);
-    for (const [name, go] of [['Erase everything', L => L.ACT.resetAll()], ['Load demo data', L => L.ACT.demoLoad()], ['Replace my data', (L, t) => L.importData(t)]]) {
+    for (const [name, go] of [['Erase Everything', L => L.ACT.resetAll()], ['Load Demo Data', L => L.ACT.demoLoad()], ['Replace my data', (L, t) => L.importData(t)]]) {
       await D.page.evaluate(([g, t]) => { const L = window.__ironlog; (0, eval)(g)(L, t); }, [go.toString(), backup]); await wait(300);
       await D.page.click('#modal [data-act="mOk"]').catch(() => {}); await wait(600);
       const st = await D.page.evaluate(() => { const L = window.__ironlog, v = localStorage.getItem(L.KEY + '.parked'); return { n: L.state.sessions.length, editing: !!(L.state.draft && L.state.draft.editingId), parked: v ? JSON.parse(v).uid : null, acct: L.cloud.acct, said: (document.querySelector('#toast') || {}).textContent || '' }; });
@@ -363,7 +363,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await D.page.reload(); await D.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(800);
     await D.page.evaluate(() => window.__ironlog.ACT.undo()); await wait(800);
     const back = await live(D);
-    ok(back && back.id === w0.id && back.ex === w0.ex, '13. with nothing open, Erase everything brings the set-aside workout back first, so Undo after a reload brings it back with every set', { w0, back });
+    ok(back && back.id === w0.id && back.ex === w0.ex, '13. with nothing open, Erase Everything brings the set-aside workout back first, so Undo after a reload brings it back with every set', { w0, back });
     await D.browser.close();
   }
 

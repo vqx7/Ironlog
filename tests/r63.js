@@ -57,24 +57,24 @@ const CSV = 'Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Distance,Seco
 const NOTE = 'Oct 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120\nsomething unreadable here\nCurls 3x10';
 // [name, an account and report service (init), the log, the taps that open it, what it must show, the part read (default the sheet)]
 const CASES = [
-  ['the menu, no account service', '', DEMO, OPEN({ kind: 'menu' }), /Report a problem/],
+  ['the menu, no account service', '', DEMO, OPEN({ kind: 'menu' }), /Report a Problem/],
   ['the menu, signed out', OUT, DEMO, SETTLE + OPEN({ kind: 'menu' }), /Not signed in/],
-  ['the menu, signed in, an owner reading reports', IN + FB(true), DEMO, SETTLE + OPEN({ kind: 'menu' }), /Signed in as[\s\S]*Reports inbox/],
+  ['the menu, signed in, an owner reading reports', IN + FB(true), DEMO, SETTLE + OPEN({ kind: 'menu' }), /Signed in as[\s\S]*Reports Inbox/],
   ['the menu, a backup due', '', DEMO + OWN, OPEN({ kind: 'menu' }), /Backup due/],
-  ['the menu, dark, in kilograms', '', DEMO + KG + "L.state.settings.theme='dark';L.saveNow();", OPEN({ kind: 'menu' }), /Your data and backups/],
+  ['the menu, dark, in kilograms', '', DEMO + KG + "L.state.settings.theme='dark';L.saveNow();", OPEN({ kind: 'menu' }), /Your Data and Backups/],
   ['sign in', OUT, DEMO, SETTLE + ACC({ mode: 'signin' }), /Forgot password/],
   ['sign in, typed, an error said', OUT, DEMO, SETTLE + ACC({ mode: 'signin', email: 'a@b.co', pw: 'secret', err: 'Wrong email or password.' }), /Wrong email or password/],
-  ['sign in, the code asked for', OUT, DEMO, SETTLE + ACC({ mode: 'signin', email: 'a@b.co', needCode: true, code: '12' }), /Confirm with the code/],
-  ['sign in, busy', OUT, DEMO, SETTLE + ACC({ mode: 'signin', email: 'a@b.co', pw: 'x', busy: true }), /Signing in/],
+  ['sign in, the code asked for', OUT, DEMO, SETTLE + ACC({ mode: 'signin', email: 'a@b.co', needCode: true, code: '12' }), /Confirm with the Code/],
+  ['sign in, busy', OUT, DEMO, SETTLE + ACC({ mode: 'signin', email: 'a@b.co', pw: 'x', busy: true }), /Signing In/],
   ['create an account', OUT, DEMO, SETTLE + ACC({ mode: 'signup' }), /8 or more characters/],
-  ['create an account, busy', OUT, DEMO, SETTLE + ACC({ mode: 'signup', email: 'a@b.co', pw: '12345678', busy: true }), /Creating your account/],
+  ['create an account, busy', OUT, DEMO, SETTLE + ACC({ mode: 'signup', email: 'a@b.co', pw: '12345678', busy: true }), /Creating Your Account/],
   ['a reset link', OUT, DEMO, SETTLE + ACC({ mode: 'forgot', email: 'a@b.co' }), /Email me a reset link/],
   ['a new password', OUT, DEMO, SETTLE + ACC({ mode: 'newpw' }), /Save new password/],
-  ['a message', OUT, DEMO, SETTLE + ACC({ mode: 'sent', title: 'Check your email', msg: 'A link <is> on its way & more.' }), /on its way/],
+  ['a message', OUT, DEMO, SETTLE + ACC({ mode: 'sent', title: 'Check Your Email', msg: 'A link <is> on its way & more.' }), /on its way/],
   ['waiting for the email', OUT, DEMO, SETTLE + ACC({ mode: 'wait', email: 'new@example.com' }), /Waiting for the confirmation/],
   ['waiting for the email, checking', OUT, DEMO, SETTLE + ACC({ mode: 'wait', email: 'new@example.com', busy: true, err: 'Not confirmed yet.' }), /Checking/],
-  ['where Ironlog is used', OUT, DEMO, SETTLE + ACC({ mode: 'where', title: 'Email confirmed' }), /home-screen app/],
-  ['a problem report, no report service', '', DEMO, TAP('fbOpen', {}), /Copy report/],
+  ['where Ironlog is used', OUT, DEMO, SETTLE + ACC({ mode: 'where', title: 'Email Confirmed' }), /Home-Screen App/],
+  ['a problem report, no report service', '', DEMO, TAP('fbOpen', {}), /Copy Report/],
   ['a problem report, signed out', OUT + FB(false), DEMO, SETTLE + TAP('fbOpen', {}), /Sign in to send a report/],
   ['a problem report, signed in', IN + FB(false), DEMO, SETTLE + TAP('fbOpen', {}), /Replies go to lifter@example.com/],
   ['a question, typed', IN + FB(false), DEMO, SETTLE + TAP('fbOpen', { cat: 'question' }) + "{const t=document.querySelector('[data-fbind=\"msg\"]');t.value='Why <this> & that?';t.dispatchEvent(new Event('input',{bubbles:true}));}", /\d+ \/ \d+/],
@@ -97,7 +97,7 @@ const CASES = [
   ['import, a Strong file read twice', '', DEMO, `await L.impStart({text:${JSON.stringify(CSV)}});` + SETTLE + "L.ACT.impGo();" + SETTLE + `L.impStart({text:${JSON.stringify(CSV)}});` + SETTLE, /already in your log/],
   ['import, a table with no weight column', '', DEMO, "L.impStart({text:'date,exercise,reps\\n2026-10-20,Bench,8'});" + SETTLE, /Which column is which/],
   ['the Guide, a topic open', '', DEMO, OPEN({ kind: 'guide', open: 'data' }), /Your data|backup/i],
-  ['the Guide, signed out', OUT + FB(false), DEMO, SETTLE + OPEN({ kind: 'guide', open: 'data' }), /With an account/],
+  ['the Guide, signed out', OUT + FB(false), DEMO, SETTLE + OPEN({ kind: 'guide', open: 'data' }), /With an Account/],
   ['a toast', '', DEMO, "L.toast('Saved <it> & more');", /Saved <it> & more/, 'toast'],
   ['a toast with Undo', '', DEMO, "L.toast('Set removed',true);", /Undo/, 'toast'],
   ['the rest timer', '', DEMO, "L.ui.tab='today';L.render();L.ACT.startSession({dataset:{day:String(L.state.routines.find(r=>r.id===L.state.activeRoutineId).days.findIndex(x=>!x.rest&&x.items.length))}});L.timer.end=Date.now()+90500;L.timer.total=90;document.getElementById('timer').hidden=false;L.ACT.tAdd();", /Rest/, 'timer'],
@@ -265,9 +265,9 @@ const CASES = [
     }
     // Each request the account sheet makes, never answered.
     const ACCT = [
-      ['signing in', { mode: 'signin' }, [['email', 'a@b.co'], ['pw', 'secret pass']], 'acctSubmit', 'Signing in'],
-      ['creating an account', { mode: 'signup' }, [['email', 'new@b.co'], ['pw', 'long enough pw']], 'acctSubmit', 'Creating your account'],
-      ['a reset link', { mode: 'forgot' }, [['email', 'a@b.co']], 'acctSubmit', 'Sending the link'],
+      ['signing in', { mode: 'signin' }, [['email', 'a@b.co'], ['pw', 'secret pass']], 'acctSubmit', 'Signing In'],
+      ['creating an account', { mode: 'signup' }, [['email', 'new@b.co'], ['pw', 'long enough pw']], 'acctSubmit', 'Creating Your Account'],
+      ['a reset link', { mode: 'forgot' }, [['email', 'a@b.co']], 'acctSubmit', 'Sending the Link'],
       ['a new password', { mode: 'newpw' }, [['pw', 'another long pw']], 'acctSubmit', 'Saving'],
       ['the code', { mode: 'signin', needCode: true }, [['email', 'a@b.co'], ['code', '123456']], 'acctCode', null],
       ['a new code', { mode: 'signin', needCode: true }, [['email', 'a@b.co']], 'acctResend', null]
@@ -294,7 +294,7 @@ const CASES = [
       await late(Q);
       const after = await sheet(Q);
       const still = await Q.page.evaluate(() => window.__ironlog.acctWaiting());
-      ok(during.mode === 'wait' && during.busy, '3. the wait for the email: I have confirmed checks', during);
+      ok(during.mode === 'wait' && during.busy, '3. the wait for the email: I Have Confirmed checks', during);
       ok(after.mode === 'wait' && !after.busy && NO.test(after.err) && still, '3. a check that never answers ends after 20 s, says why, and the wait goes on', { after, still });
       // The next check runs (a check left hanging stopped every later one before).
       await Q.page.click('#modal [data-act="acctWaitNow"]');

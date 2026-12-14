@@ -33,17 +33,17 @@ export const DSEC_ALIAS: Readonly<Record<string, string>> = {
 
 /* What Volume on Stats can show. Not Planned (V: Stats is what you did); the plan against the targets is Weekly volume on Plan. */
 export const VOL_MODES: readonly (readonly [string, string])[] = [
-  ['region', 'By region'],
-  ['week', 'This week'],
-  ['avg', 'Recent average'],
-  ['trend', 'Weekly trend'],
+  ['region', 'By Region'],
+  ['week', 'This Week'],
+  ['avg', 'Recent Average'],
+  ['trend', 'Weekly Trend'],
   ['load', 'Load']
 ];
 
 /* The layout a new install starts with (V): every section folded,
    the extras hidden, and a line at the bottom of each tab that adds them
    back in one tap. Existing logs keep their own layout: these only seed a
-   fresh state, and Settings > Layout's "Default layout" and "Reset section
+   fresh state, and Settings > Layout's "Default Layout" and "Reset section
    order" go back to them. Today leads with what a session needs (the
    workout, then the muscle map, then the week); Stats leads with Lifts.
    Plan's Schedule is shown (V 2026-11-03): it is the only place to switch
@@ -153,28 +153,28 @@ export const SEC_TABS: readonly string[] = ['today', 'program', 'dash', 'history
    always a way back. */
 /** Each hideable section: its tab, its key and its name in Settings > Layout. */
 export const HIDEABLE: readonly (readonly [string, string, string])[] = [
-  ['today', 'week', 'This week'],
-  ['today', 'tiles', 'At a glance'],
+  ['today', 'week', 'This Week'],
+  ['today', 'tiles', 'At a Glance'],
   ['today', 'coach', 'Coach'],
   ['today', 'injuries', 'Injuries'],
-  ['today', 'map', 'Muscle map'],
-  ['today', 'session', 'Workout preview'],
-  ['today', 'moving', 'Lifts moving'],
+  ['today', 'map', 'Muscle Map'],
+  ['today', 'session', 'Workout Preview'],
+  ['today', 'moving', 'Lifts Moving'],
   ['today', 'body', 'Body'],
-  ['program', 'library', 'Add exercises'],
+  ['program', 'library', 'Add Exercises'],
   ['program', 'schedule', 'Schedule'],
-  ['program', 'pvol', 'Weekly volume'],
+  ['program', 'pvol', 'Weekly Volume'],
   ['dash', 'volume', 'Volume'],
   ['dash', 'exercise', 'Lifts'],
   ['dash', 'weak', 'Muscles'],
   ['dash', 'consistency', 'Consistency'],
   ['dash', 'body', 'Body'],
-  ['history', 'cardio', 'Cardio and mobility'],
-  ['history', 'trash', 'Recently deleted'],
-  ['settings', 'timer', 'Rest timer and logging'],
+  ['history', 'cardio', 'Cardio and Mobility'],
+  ['history', 'trash', 'Recently Deleted'],
+  ['settings', 'timer', 'Rest Timer and Logging'],
   ['settings', 'rir', 'Effort (RIR)'],
-  ['settings', 'prio', 'Priority muscles'],
-  ['settings', 'bands', 'Weekly set targets'],
+  ['settings', 'prio', 'Priority Muscles'],
+  ['settings', 'bands', 'Weekly Set Targets'],
   ['settings', 'more', 'More']
 ];
 /** The hidden sections a tab's foot offers: its hideable ones that are hidden, each that would show nothing now left out (`live` says which have something to show). */

@@ -287,7 +287,7 @@ const vLog = mon => {
     const own = await next('lb', 'bench', 135, [6, 10], { step: 5 });
     ok(own === 140, '4. a guard: a 5 lb step set on the bench still steps 135 to 140', { own });
     const gym = await next('lb', 'bench', 135, [6, 10], { gym: { u: 'lb', plates: [45, 35, 25, 10, 5, 2.5] } });
-    ok(gym === 140, "4. a guard: Your gym with 2.5 lb plates still steps the bench 135 to 140", { gym });
+    ok(gym === 140, "4. a guard: Your Gym with 2.5 lb plates still steps the bench 135 to 140", { gym });
     // Back after six weeks on the default 10 lb step.
     const climb = await P.page.evaluate(() => {
       const L = window.__ironlog; const S = L.state; const LB = 0.45359237;
@@ -343,7 +343,7 @@ const vLog = mon => {
     await pg.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.dayFocus = 'Dmon'; for (const k of ['routine', 'schedule', 'days']) L.ui.folds['program:' + k] = true; L.render(); });
     await wait(150);
     const addBtn = await pg.$('#view [data-act="pickDay"][data-day="0"][data-part="2"]');
-    ok(!!addBtn && /Add a second workout/.test(await addBtn.innerText()), '5. Plan offers "Add a second workout" on a weekday');
+    ok(!!addBtn && /Add a Second Workout/.test(await addBtn.innerText()), '5. Plan offers "Add a second workout" on a weekday');
     if (addBtn) {
       await addBtn.click(); await wait(150);
       await pg.evaluate(() => { const L = window.__ironlog; L.ACT.pickDo({ dataset: { ex: 'dbCurl' } }); }); await wait(150);
@@ -407,7 +407,7 @@ const vLog = mon => {
     let c = await card(P.page);
     ok(c && c.name === 'Push' && c.day === '0' && /Planned Mon/.test(c.eye) && /Push, planned Mon, is still to do this week\./.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
-    ok(!!own && /Do today's Pull instead/.test(await own.innerText()), "6. ... with today's Pull a tap away");
+    ok(!!own && /Do Today's Pull Instead/.test(await own.innerText()), "6. ... with today's Pull a tap away");
     let b = await bar(P.page);
     ok(/miss/.test(b[0].cls), '6. ... and Monday reads missed, as it is', b[0]);
     // Push done on Tuesday, from the card.
@@ -476,10 +476,10 @@ const vLog = mon => {
         return { guide, inc };
       }, unit);
       const g = r.guide.replace(/\s+/g, ' ');
-      const steps = unit === 'lb' ? /Load steps, with none set on the exercise: 10 lb on a barbell, a Smith machine, or a machine stack; 5 lb on a dumbbell; 5 lb on anything else/ : /Load steps, with none set on the exercise: 5 kg on a barbell, a Smith machine, or a machine stack; 2 kg on a dumbbell; 2\.5 kg on anything else/;
-      ok(steps.test(g), `8. the Guide gives the load steps by equipment, in ${unit}`, g.match(/Load steps[^.]*\./));
+      const steps = unit === 'lb' ? /Load Steps, with none set on the exercise: 10\slb on a barbell, a Smith machine, or a machine stack; 5\slb on a dumbbell; 5\slb on anything else/ : /Load Steps, with none set on the exercise: 5\skg on a barbell, a Smith machine, or a machine stack; 2\skg on a dumbbell; 2\.5\skg on anything else/;
+      ok(steps.test(g), `8. the Guide gives the load steps by equipment, in ${unit}`, g.match(/Load Steps[^.]*\./));
       if (unit === 'lb') {
-        ok(/Fixed weekdays: a workout done on another day counts for its own day/.test(g) && /Add a second workout/.test(g), '8. the Guide says how fixed weekdays adapt and where the second workout is added', g.match(/Fixed weekdays[^<]{0,300}/));
+        ok(/Fixed Weekdays: a workout done on another day counts for its own day/.test(g) && /Add a Second Workout/.test(g), '8. the Guide says how fixed weekdays adapt and where the second workout is added', g.match(/Fixed Weekdays[^<]{0,300}/));
         ok(/a plain day one done on another day/.test(g), '8. the Guide names the week bar\'s plain day, a workout done on another day', g.match(/a red ring[^.]*\./));
         ok(/smallest jump the equipment allows/.test(r.inc) && !/machine or dumbbells/.test(r.inc), '8. the load step sheet fits a barbell lift, not only a machine or dumbbells', r.inc.replace(/\s+/g, ' '));
       }

@@ -31,6 +31,9 @@ const COLS = 'kind, id, body, sum, t, dev, a, gone_saw, gone_saw_dev, gone_good,
 // What a phone reads of each row when it reads the list: everything but the copy (scripts/cloud-supabase.js asks for the same; tests/rows.js checks that it does).
 const LIST = 'kind,id,sum,t,dev,a,gone_saw,gone_saw_dev,gone_good,gone_day,gone_clash,seq';
 /** A database with the rows' and the documents' tables, the documents guarded. o.sql: blocks to run in place of SUPABASE.md's (a copy with one rule broken). */
+/* One database meets at most about 1,800 statements the account refuses: PGlite then runs out of stack and every later
+   statement fails with "stack depth limit exceeded" (on 0.5.8, 1,872 refused `select 1/0` and then a plain select failed).
+   A server does not: each refused statement unwinds there. A part or a sweep that has many refused opens its own. */
 async function rowsDb(o = {}) {
   const { PGlite } = await import('@electric-sql/pglite');
   const db = new PGlite();

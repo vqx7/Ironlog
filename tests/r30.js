@@ -60,7 +60,7 @@ function strongCsv() {
     await ev(csv => window.__ironlog.impStart({ text: csv }), strongCsv()); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, push: m.pick['Triceps Pushdown (Cable - Straight Bar)'], t: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
     ok(pv.step === 'preview' && pv.push === 'pressdown', 'Strong: "Triceps Pushdown (Cable - Straight Bar)" is matched to Triceps Pressdown', pv.push);
-    ok(/Cardio: 5 entries/.test(pv.t) && /walk/i.test(pv.t) && /2 mi/.test(pv.t), 'Strong: treadmill rows are read as cardio with time and distance, not dropped', pv.t.slice(0, 400));
+    ok(/Cardio: 5 entries/.test(pv.t) && /walk/i.test(pv.t) && /2\smi/.test(pv.t), 'Strong: treadmill rows are read as cardio with time and distance, not dropped', pv.t.slice(0, 400));
     await ev(() => window.__ironlog.ACT.impGo()); await wait(200);
     const im = await ev(() => { const L = window.__ironlog; return { n: L.state.sessions.length, cardio: L.state.cardio.map(c => [c.kind, c.min, Math.round(c.dist * 100) / 100]) }; });
     ok(im.n === 17 && im.cardio.length === 5 && im.cardio.every(c => c[0] === 'walk' && c[1] === 20 && Math.abs(c[2] - 3.22) < 0.01), 'imported: 17 sessions and 5 treadmill walks of 20 min and 2 miles (stored as 3.22 km)', im);
@@ -96,7 +96,7 @@ function strongCsv() {
       out.squat = out.backSquat; L.ui.tab = 'dash'; L.render(); return { out, prTxt: document.getElementById('view').innerText }; });
     ok(/Best set/.test(ls.out.pressdown.tile) && !/estimate|e1RM/i.test(ls.out.pressdown.th) && /Top set load/.test(ls.out.pressdown.chart || ''), 'an isolation lift: best set, no e1RM column, a top-set-load chart', ls.out.pressdown);
     ok(/Best set/.test(ls.out.legPress.tile) && /Top set load/.test(ls.out.legPress.chart || ''), 'leg press for 15 reps (no 1RM past 12): best set and a chart of its top-set load, not "n/a" and no chart', ls.out.legPress);
-    ok(/Best estimate/.test(ls.out.bench.tile) && /best estimate/i.test(ls.out.bench.th) && /Best estimate/.test(ls.out.bench.chart || '') && ls.out.squat.top === ls.out.squat.tileV && ls.out.bench.tags.includes('lighter'), 'a compound lift keeps its 1RM figures, the deload session is tagged lighter in the table, and the chart\'s highest point is the tile\'s best estimate', { bench: ls.out.bench, squat: ls.out.squat });
+    ok(/Best estimate/.test(ls.out.bench.tile) && /best estimate/i.test(ls.out.bench.th) && /Best estimate/.test(ls.out.bench.chart || '') && ls.out.squat.top === ls.out.squat.tileV && ls.out.bench.tags.includes('Lighter'), 'a compound lift keeps its 1RM figures, the deload session is tagged lighter in the table, and the chart\'s highest point is the tile\'s best estimate', { bench: ls.out.bench, squat: ls.out.squat });
     ok(a.chest.clear === true || a.chest.clear === false, 'chest has a strength reading (clear or unclear, never a made-up 0)', a.chest);
 
     // Muscle trends: unclear instead of 0%. Chest from one bench press going
@@ -144,7 +144,7 @@ function strongCsv() {
     ok(r.win.before != null && Math.abs(r.win.before - r.win.after) < 1e-9, 'a lift\'s 6-week window ends at its own last session: an unrelated session leaves its trend alone', r.win);
     ok(!r.light.includes('Rep PR'), '40 x 10 after 95 x 5 is not a rep PR', r.light);
     ok(r.best.heavy === '2026-09-25' && /heaviest [^·]*, Sep 25/.test(r.best.txt || ''), 'the heaviest set shows the date it was set, not the latest session', r.best);
-    ok(r.iso && !/Best estimate/.test(r.iso) && /Best set/.test(r.iso), 'an isolation lift shows its best set, not a 1RM', r.iso);
+    ok(r.iso && !/Best estimate/i.test(r.iso) && /Best set/.test(r.iso), 'an isolation lift shows its best set, not a 1RM', r.iso);
     ok(r.bw.v0 === r.bw.v1, 'a weigh-in logged today does not change weight lifted in an earlier session', r.bw);
     ok(r.len1 === null, 'no average session length from one timed session', r.len1);
 
@@ -179,16 +179,16 @@ function strongCsv() {
       const l = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }, { light: true });
       return { w: s.w / LB, kind: s.tgt && s.tgt.kind, target: s.target, lw: l.w / LB, ltgt: l.tgt, ltext: l.text }; });
     ok(sg.kind === 'load' && sg.w < 270 && !/first 5 sets/.test(sg.target), 'history at 5 x 5, plan 3 x 6-10: a lighter load from the estimate, not 16 reps over 3 sets', sg);
-    ok(sg.lw < 270 && sg.ltgt === null && /Lighter day/.test(sg.ltext), 'a lighter day is lighter: about 90% of the load and nothing to beat', sg);
+    ok(sg.lw < 270 && sg.ltgt === null && /Lighter Day/.test(sg.ltext), 'a lighter day is lighter: about 90% of the load and nothing to beat', sg);
 
     // The check-in offers a lighter or shorter session, and Make it lighter halves what is not started.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await page.click('.hero [data-act="startSession"]:not([data-light])'); await wait(200);
     const ci = await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.chk = { sleep: 1, energy: 1, joints: 1 }; L.render(); const c = document.getElementById('readyCard'); return { has: !!c, light: !!(c && c.querySelector('[data-act="makeLight"]')), short: !!(c && c.querySelector('[data-act="shortOpen"]')), sets: d.ex.map(b => b.sets.filter(x => !x.warm).length) }; });
-    ok(ci.has && ci.light && ci.short, 'a poor check-in offers Make it lighter and Short on time', ci);
+    ok(ci.has && ci.light && ci.short, 'a poor check-in offers Make It Lighter and Short on Time', ci);
     await page.click('#readyCard [data-act="makeLight"]'); await wait(200);
     const ml = await ev(() => { const d = window.__ironlog.state.draft; return { light: d.ex.every(b => b.light) && !d.light, sets: d.ex.map(b => b.sets.filter(x => !x.warm).length), tgt: d.ex.map(b => b.tgt) }; });
-    ok(ml.light && ml.sets.every((n, i) => n === Math.max(1, Math.ceil(ci.sets[i] / 2))) && ml.tgt.every(t => t == null), 'Make it lighter: half the sets on every exercise not started, no targets to beat (r31: the exercises, not the session, are marked)', { ci: ci.sets, ml });
+    ok(ml.light && ml.sets.every((n, i) => n === Math.max(1, Math.ceil(ci.sets[i] / 2))) && ml.tgt.every(t => t == null), 'Make It Lighter: half the sets on every exercise not started, no targets to beat (r31: the exercises, not the session, are marked)', { ci: ci.sets, ml });
 
     // Finish with sets left asks first; the recap counts only exercises started.
     const fin = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex[0]; b.sets[0].w = b.sets[0].w || 60; b.sets[0].r = 8; b.sets[0].done = true; d._rampAsked = true; L.ACT.finish(); const m = L.ui.modal; return m && m.kind === 'confirm' ? m.title : null; });
@@ -230,7 +230,7 @@ function strongCsv() {
     const pk = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const legs = R.days.findIndex(d => /Legs A/.test(d.name));
       const rk = L.rankDays(); const row = rk.rows.find(r => r.i === legs); L.state.injuries = []; L.invalidate(); const rk2 = L.rankDays(); const row2 = rk2.rows.find(r => r.i === legs);
       return { inj: row && row.injS, clean: row2 && row2.injS, joints: row && row.joints, why: row ? L.dayReasons(row, rk.r7).join(' ') : '' }; });
-    ok(pk.inj > pk.clean && pk.joints.includes('j_knee') && /Loads your knee, which you flagged/.test(pk.why), 'Pick for me counts a flagged knee against leg day and says why', pk);
+    ok(pk.inj > pk.clean && pk.joints.includes('j_knee') && /Loads your knee, which you flagged/.test(pk.why), 'Pick for Me counts a flagged knee against leg day and says why', pk);
     await ev(() => { window.__ironlog.state.injuries = []; window.__ironlog.invalidate(); });
 
     // Swaps: a much harder bodyweight lift is not the pick for a lifter who does not do it.
@@ -267,7 +267,7 @@ function strongCsv() {
     // First-run pick of the beginner plan: Plan says where it is under the usual range.
     await ev(() => { const L = window.__ironlog; const r = L.routineFromTemplate('full3'); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.fitTargets(r); L.state.settings.onboarded = true; L.state.settings.hidden = []; L.ui.tab = 'program'; L.ui.folds['program:pvol'] = true; L.render(); });
     const note = await ev(() => { const n = document.getElementById('planUsual'); return n ? n.innerText : null; });
-    ok(note && /Under the usual range in this plan: .*of 10/.test(note), 'Plan, Weekly volume names muscles the fitted plan puts under the usual range', note);
+    ok(note && /Under the usual range in this plan: .*of 10/.test(note), 'Plan, Weekly Volume names muscles the fitted plan puts under the usual range', note);
     const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); return document.getElementById('view').innerText; });
     ok(!/Under the usual range/.test(st), 'and nowhere else: Stats stays measured against the plan', null);
     // kg example, Enter in Type sets, how-to link, the equipment sheet.
@@ -286,7 +286,7 @@ function strongCsv() {
     const eq1 = await ev(() => { const s = document.querySelector('#modal .sheet'); const c = document.querySelector('#modal [data-act="eqToggle"][data-k="machine"]'); return { fixed: s.classList.contains('fixed'), top: c.getBoundingClientRect().top }; });
     await page.click('#modal [data-act="eqToggle"][data-k="machine"]'); await wait(100);
     const eq2 = await ev(() => document.querySelector('#modal [data-act="eqToggle"][data-k="cable"]').getBoundingClientRect().top);
-    ok(eq1.fixed && Math.abs(eq2 - eq1.top) < 2, 'Limited equipment: the chips stay put as swaps are listed', { eq1, eq2 });
+    ok(eq1.fixed && Math.abs(eq2 - eq1.top) < 2, 'Limited Equipment: the chips stay put as swaps are listed', { eq1, eq2 });
     await ev(() => window.__ironlog.ACT.mClose());
     // Cardio distance, in km here.
     await ev(() => window.__ironlog.ACT.cardioNew()); await wait(100);

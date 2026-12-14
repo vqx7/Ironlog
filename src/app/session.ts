@@ -361,7 +361,7 @@ export function joinAdjacent<X extends Joinable>(ex: readonly X[]): X[] {
 
 /* ---------- a new machine or gym ---------- */
 
-/* "New machine or gym" in an exercise's menu marks the lift in the session
+/* "New Machine or Gym" in an exercise's menu marks the lift in the session
    in progress: every block of it then carries nw, and the rules read the
    lift as starting over from this session (liftReadIn), so a block of it
    added after the mark reads so too. Finish saves the mark on each of the

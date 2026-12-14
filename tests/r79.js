@@ -71,7 +71,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     const b = await button(pg);
     ok(b.photo && b.ph && b.src === 'data:image/jpeg;base64,' && b.w === 600 && b.h === 600, '1. the photo shows in the menu button, drawn again as a square JPEG of its middle, at its own 600 px (kept up to 1024 px since 2.70, NEW-169; 512 before and 256 until 2.60, NEW-141; tests/photo.js)', b);
     ok(/^Menu\. /.test(b.label || ''), '1. the button is still named the menu, with the save state', b.label);
-    ok(await pg.evaluate(() => !!document.querySelector('#modal .sheet-h #menuPhoto img') && document.querySelector('#modal #menuPhoto').getAttribute('aria-label') === 'Open your profile photo' && !!document.querySelector('#modal .sheet-h [data-act="photoDel"]')), '1. the open menu shows it at once in its header, tapped to change it, with Remove photo beside it');
+    ok(await pg.evaluate(() => !!document.querySelector('#modal .sheet-h #menuPhoto img') && document.querySelector('#modal #menuPhoto').getAttribute('aria-label') === 'Open your profile photo' && !!document.querySelector('#modal .sheet-h [data-act="photoDel"]')), '1. the open menu shows it at once in its header, tapped to change it, with Remove Photo beside it');
     const kept = await pg.evaluate(() => { const L = window.__ironlog; const v = localStorage.getItem(L.KEY + '.photo') || ''; return { key: v.startsWith('data:image/jpeg;base64,'), size: v.length, inLog: /data:image|"photo"/.test(JSON.stringify(L.state)), inSave: /data:image/.test(localStorage.getItem(L.KEY) || '') }; });
     ok(kept.key && kept.size < 120000 && !kept.inLog && !kept.inSave, '1. it is kept under its own key on this phone, small, and nowhere in the log or its save (so never in a backup; since 2.34 the account keeps it as a document of its own, tests/r80b.js)', kept);
     // Remove asks first, and takes it away only on the answer.
@@ -96,7 +96,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     ok((await button(pg)).photo, '1. a photo added again');
     await pg.evaluate(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); L.ACT.resetAll(); }); await wait(200);
     await pg.click('#modal [data-act="mOk"]'); await wait(500);
-    ok(!(await button(pg)).photo && (await pg.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.photo'))) === null, '1. Erase everything removes the profile photo');
+    ok(!(await button(pg)).photo && (await pg.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.photo'))) === null, '1. Erase Everything removes the profile photo');
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();
   } catch (e) { ok(false, '1. the section stopped', String(e).slice(0, 300)); }
@@ -107,7 +107,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     await D.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
     await D.page.evaluate(() => window.__ironlog.render()); await wait(200);
     const t = await line(D.page);
-    ok(t === 'Add a profile photo. Add photo ✕' || t === 'Add a profile photo. It shows at the top right on any phone you sign in on. Add photo ✕', '2. signed in with no photo, Today offers one in a slim line', t);
+    ok(t === 'Add a profile photo. Add Photo ✕' || t === 'Add a profile photo. It shows at the top right on any phone you sign in on. Add Photo ✕', '2. signed in with no photo, Today offers one in a slim line', t);
     ok(!/optional/i.test(t || ''), '2. the line does not say optional', t);
     await D.page.click('#photoBar [data-act="photoLater"]'); await wait(200);
     ok((await line(D.page)) === null, '2. Not now hides it');
@@ -153,14 +153,14 @@ const button = page => page.evaluate(() => new Promise(res => {
       const rgb = h => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
       ok(g.stops.length === 4 && g.stops.every((s, i) => s === rgb(g.tok[i])), `3. (${th}) the page's progress gradient takes its four colours from the stylesheet's tokens`, g);
       ok(/url\(.*#holoG.*\)/.test(g.ring || ''), `3. (${th}) Today's week ring is drawn with it`, g.ring);
-      ok(g.start === 'none', `3. (${th}) guards: Start session keeps the accent, no gradient`, g.start);
+      ok(g.start === 'none', `3. (${th}) guards: Start Session keeps the accent, no gradient`, g.start);
       // The week's hard sets bar, sized to the whole track.
       await pg.evaluate(() => { document.querySelectorAll('#view details.sec').forEach(d => { if (!d.open) d.querySelector('summary').click(); }); }); await wait(300);
       const bar = await pg.evaluate(() => { const f = document.querySelector('.band .fill.prog'); if (!f) return null; const s = getComputedStyle(f); return { img: s.backgroundImage, size: s.backgroundSize, w: f.getBoundingClientRect().width, track: f.parentElement.getBoundingClientRect().width }; });
       // The size is a share of the fill's own width: that share of the fill is the whole track.
       ok(bar && /linear-gradient/.test(bar.img) && /%/.test(bar.size) && Math.abs((parseFloat(bar.size) / 100) * bar.w - bar.track) < 2, `3. (${th}) the week's hard sets bar is the gradient, laid over the whole track so a part-full bar shows only the part it reached`, bar);
       const lines = await pg.evaluate(() => [...document.querySelectorAll('svg.mvline')].map(s => { const p = s.querySelector('polyline'), id = (p.getAttribute('stroke') || '').replace(/^url\(#(.*)\)$/, '$1'); const lg = id && s.querySelector('linearGradient#' + id); return { id, own: !!lg, units: lg && lg.getAttribute('gradientUnits'), x2: lg && lg.getAttribute('x2'), w: s.viewBox.baseVal.width }; }));
-      ok(lines.length > 0 && lines.every(l => l.own && l.units === 'userSpaceOnUse' && +l.x2 === l.w) && new Set(lines.map(l => l.id)).size === lines.length, `3. (${th}) each line of Lifts moving is drawn with its own gradient across its width, each id unique`, lines);
+      ok(lines.length > 0 && lines.every(l => l.own && l.units === 'userSpaceOnUse' && +l.x2 === l.w) && new Set(lines.map(l => l.id)).size === lines.length, `3. (${th}) each line of Lifts Moving is drawn with its own gradient across its width, each id unique`, lines);
       // A session's bar and the rest dial.
       await pg.click('.hero [data-act="startSession"]'); await wait(300);
       await pg.evaluate(() => { const i = document.querySelector('[data-f="r"][data-b="0"][data-s="0"]'); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').click(); }); await wait(500);
@@ -220,8 +220,8 @@ const button = page => page.evaluate(() => new Promise(res => {
     });
     ok(open1.want.length > 0 && open1.want.join() === open1.got.join(), '4. an opened session marks each lift that had a counted PR, and only those', open1);
     // Today's preview: "PR last time" is gold.
-    const today = await pg.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.histOpen = null; L.render(); document.querySelectorAll('#view details.sec').forEach(d => { if (!d.open) d.querySelector('summary').click(); }); await new Promise(r => setTimeout(r, 200)); const t = [...document.querySelectorAll('#view .tag')].filter(x => x.innerText.trim() === 'PR last time'); return { n: t.length, gold: t.every(x => x.classList.contains('gold')) }; });
-    ok(today.n > 0 && today.gold, '4. Today\'s "PR last time" is gold, as every PR is', today);
+    const today = await pg.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.histOpen = null; L.render(); document.querySelectorAll('#view details.sec').forEach(d => { if (!d.open) d.querySelector('summary').click(); }); await new Promise(r => setTimeout(r, 200)); const t = [...document.querySelectorAll('#view .tag')].filter(x => x.innerText.trim() === 'PR Last Time'); return { n: t.length, gold: t.every(x => x.classList.contains('gold')) }; });
+    ok(today.n > 0 && today.gold, '4. Today\'s "PR Last Time" is gold, as every PR is', today);
     // A ticked set that is a PR has a gold bar beside it.
     await pg.click('.hero [data-act="startSession"]'); await wait(300);
     const sg = await pg.evaluate(async () => {
@@ -259,7 +259,7 @@ const button = page => page.evaluate(() => new Promise(res => {
       ok(menu.length >= 1 && menu.every(([w, h]) => w >= 44 && h >= 44) && (await fit()), `5. (${th}) the menu's photo fits its header at 320 px, a 44 px target`, menu);
       await pg.setInputFiles('#modal #menuPhoto input[data-photo]', await pngFile(pg, 500, 500)); await photoIn(pg);
       const head = await pg.evaluate(() => { const h = document.querySelector('#modal .sheet-h'), d = h && h.querySelector('[data-act="photoDel"]'); return { fits: h ? h.scrollWidth <= h.clientWidth + 1 : false, del: d ? Math.round(d.getBoundingClientRect().height) : 0 }; });
-      ok(head.fits && head.del >= 44, `5. (${th}) with a photo, the menu's header fits Remove photo at 320 px, a 44 px target`, head);
+      ok(head.fits && head.del >= 44, `5. (${th}) with a photo, the menu's header fits Remove Photo at 320 px, a 44 px target`, head);
       const btn = await tgt('#saveState');
       ok(btn[0] && btn[0][0] >= 34 && (await fit()), `5. (${th}) with a photo, the header still fits at 320 px`, btn);
       ok(!D.errors.length, `5. (${th}) no page errors`, D.errors);

@@ -83,6 +83,32 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // r44: suites run side by side, so none runs scripts/build.js into dist/ itself (it deletes dist/ first); h.js build() does, only when a suite runs alone. Since r51 a suite may run it with --out into a directory of its own.
   const direct = files.filter(f => f !== 'h' && f !== 'run' && /scripts', 'build\.js'|build\.js'\]/.test(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8')) && !fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8').includes("'--out'"));
   ok(direct.length === 0, 'no suite runs the build into dist/ itself; they call build() from tests/h.js, or build with --out into their own directory', direct);
+  /* The page keeps a number and its unit on one line with a no-break space (keepUnits, view.ts). A plain space between them
+     in a suite's pattern never matches a screen, and a pattern that must not match holds nothing: so a suite writes \s,
+     which matches either. Patterns are read from the source's regular expressions, skipping comments and strings. */
+  const UNIT_GAP = /(?:^\/|[^A-Za-z\s\\]) (?:\((?:\?:)?)?(?:min|kg|lb|sec|km|mi|cm)(?![A-Za-z])/;
+  const patterns = src => {
+    const out = []; let i = 0;
+    const regexStart = j => { let k = j - 1; while (k >= 0 && (src[k] === ' ' || src[k] === '\t')) k--; return k < 0 || '(,=!&|?:[{;}\n+>'.includes(src[k]) || /(return|typeof)$/.test(src.slice(Math.max(0, k - 6), k + 1)); };
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '/' && src[i + 1] === '/') { const e = src.indexOf('\n', i); i = e < 0 ? src.length : e; continue; }
+      if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 2; continue; }
+      if (c === "'" || c === '"' || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c) { if (src[j] === '\\') j++; j++; } i = j + 1; continue; }
+      if (c === '/' && regexStart(i)) {
+        let j = i + 1, cls = false;
+        while (j < src.length && src[j] !== '\n') { if (src[j] === '\\') { j += 2; continue; } if (src[j] === '[') cls = true; else if (src[j] === ']') cls = false; else if (src[j] === '/' && !cls) break; j++; }
+        if (src[j] === '/') { out.push(src.slice(i, j + 1)); i = j + 1; continue; }
+      }
+      i++;
+    }
+    return out;
+  };
+  // A pattern built from text (new RegExp('...')) is read the same way, its words up to the call's close on that line.
+  const argOf = (src, i) => { let d = 1, k = i; while (k < src.length && d && src[k] !== '\n') { if (src[k] === '(') d++; else if (src[k] === ')') d--; k++; } return src.slice(i, k); };
+  const built = src => [...src.matchAll(/new RegExp\(/g)].map(m => argOf(src, m.index + m[0].length)).filter(x => /(\}|\d|\)|\+|\])\x20(?:min|kg|lb|sec|km|mi|cm)(?![A-Za-z])/.test(x));
+  const gaps = files.flatMap(f => { const t = fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'); return [...patterns(t).filter(r => UNIT_GAP.test(r)), ...built(t)].map(r => f + ': ' + r.slice(0, 80)); });
+  ok(gaps.length === 0, 'no suite looks for a plain space between a number and its unit, which the page never draws (\\s matches its no-break space)', gaps);
 }
 
 // 2. Duplicated selectors, per block.

@@ -127,7 +127,7 @@ const LB = 0.45359237;
     await typ(W(2), 300); await typ(R(2), 1);
     const m = await tick(2, false); const r2 = await row(2);
     ok(m && m.kind === 'confirm' && /300/.test(m.text) && /50/.test(m.text), 'barbell row 50 x 6 twice, then 300 x 1 ticked: the app asks before logging a load six times the session\'s sets (r54 logged it)', m);
-    ok(m && m.buttons.join('|') === 'Log it|Fix it' && !r2.done, 'the question offers Log it and Fix it, and the set waits unticked', { buttons: m && m.buttons, r2 });
+    ok(m && m.buttons.join('|') === 'Log It|Fix It' && !r2.done, 'the question offers Log it and Fix it, and the set waits unticked', { buttons: m && m.buttons, r2 });
     if (m) { await page.click('#modal [data-act="mAlt"]'); await wait(150); }
     const fx = await ev(() => { const a = document.activeElement; return { focus: a && a.matches ? a.matches('.sg input[data-f="w"][data-b="0"][data-s="2"]') : false, done: window.__ironlog.state.draft.ex[0].sets[2].done, modal: !!window.__ironlog.ui.modal }; });
     ok(fx.focus && !fx.done && !fx.modal, 'Fix it closes the question and puts the cursor in that set\'s load, the set still unticked', fx);
@@ -139,7 +139,7 @@ const LB = 0.45359237;
     await page.click('[data-act="sAdd"][data-b="0"]'); await wait(150);
     const r3 = await row(3); const line = await ev(() => { const el = document.getElementById('adj-0'); return el ? el.innerText : ''; });
     ok(r3.greyW != null && r3.greyW < 300 * LB - 1e-6 && r3.adj && r3.adj.at === 2 && !r3.adj.up, '+ Set after 300 x 1 on a 6 to 10 range: the new row takes a lighter load, as a planned row would have (r54 copied 300)', r3);
-    ok(/Next sets: \d+ lb, down because set 3 stopped at 1, under your 6-10 range/.test(line), 'and says why: ' + line, line);
+    ok(/Next sets: \d+\slb, down because set 3 stopped at 1, under your 6-10 range/.test(line), 'and says why: ' + line, line);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
   // The same with Fill in suggested loads on: the new row is filled with the lighter load, and Keep puts back the load above.
@@ -186,7 +186,7 @@ const LB = 0.45359237;
     await start('bench', 2);
     await typ(W(0), 300); await typ(R(0), 5); await tick(0);
     await typ(W(1), 30); await typ(R(1), 5); const m = await tick(1, false);
-    ok(m && m.kind === 'confirm' && /30 lb/.test(m.text), 'bench 300 x 5, then 30 x 5: the app asks first (r54 logged it)', m);
+    ok(m && m.kind === 'confirm' && /30\slb/.test(m.text), 'bench 300 x 5, then 30 x 5: the app asks first (r54 logged it)', m);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
   }
   // Guards: an unmarked ramp of warm-ups up to the working load, and a bodyweight lift's first added load, ask nothing.
@@ -208,20 +208,20 @@ const LB = 0.45359237;
     await log([]);
     const more = () => ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; const acts = [...g.querySelectorAll('[data-act]')].map(b => b.dataset.act); return { acts, text: g.querySelector('.sec-b').innerText, sub: (g.querySelector('.sec-s') || {}).textContent || '' }; });
     const a = await more();
-    ok(a.acts.includes('demoLoad') && !a.acts.includes('demoClear'), 'Settings > More with no demo data: Load demo data, and no Clear (r54 showed Clear, disabled)', a.acts);
-    ok(/Version \d/.test(a.text) && !/logged error|cloud/.test(a.text) && !a.acts.includes('diagCopy') && !a.acts.includes('diagClear'), 'no error logged: the version alone, with no cloud or error count and no Copy diagnostics or Clear log (r54 showed them all)', a);
+    ok(a.acts.includes('demoLoad') && !a.acts.includes('demoClear'), 'Settings > More with no demo data: Load Demo Data, and no Clear (r54 showed Clear, disabled)', a.acts);
+    ok(/Version \d/.test(a.text) && !/logged error|cloud/.test(a.text) && !a.acts.includes('diagCopy') && !a.acts.includes('diagClear'), 'no error logged: the version alone, with no cloud or error count and no Copy Diagnostics or Clear Log (r54 showed them all)', a);
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.saveNow(); });
     const b = await more();
     ok(b.acts.includes('demoClear') && !b.acts.includes('demoLoad') && /demo data loaded/.test(b.sub), 'demo data loaded: Clear demo data in its place, and no Load (r54 kept Load beside it)', b);
     await page.click('#view [data-act="demoClear"]'); await wait(200);
     const c = await more();
-    ok(c.acts.includes('demoLoad') && !c.acts.includes('demoClear'), 'cleared, Load demo data is back', c.acts);
+    ok(c.acts.includes('demoLoad') && !c.acts.includes('demoClear'), 'cleared, Load Demo Data is back', c.acts);
     await ev(() => { window.__ironlog.log('test', new Error('A planted error')); });
     const d = await more();
-    ok(/1 logged error/.test(d.text) && /A planted error/.test(d.text) && d.acts.includes('diagCopy') && d.acts.includes('diagClear'), 'once an error is logged, Diagnostics shows the count, the error, Copy diagnostics and Clear log (a guard: r54 showed them)', d);
+    ok(/1 logged error/.test(d.text) && /A planted error/.test(d.text) && d.acts.includes('diagCopy') && d.acts.includes('diagClear'), 'once an error is logged, Diagnostics shows the count, the error, Copy Diagnostics and Clear Log (a guard: r54 showed them)', d);
     await page.click('#view [data-act="diagClear"]'); await wait(150);
     const e = await more();
-    ok(!/logged error/.test(e.text) && !e.acts.includes('diagCopy'), 'Clear log goes back to the version alone', e);
+    ok(!/logged error/.test(e.text) && !e.acts.includes('diagCopy'), 'Clear Log goes back to the version alone', e);
     await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
   }
 
@@ -246,9 +246,9 @@ const LB = 0.45359237;
     const a = await hl(weeks(3, i => [100 + 2.5 * i, 5]), weeks(0, i => [70, [12, 11, 10, 9, 8, 8][i]]));
     ok(!a.falling && /^Down over 5 weeks in the 8 to 12 range: 70×12 to 70×8; not in the 3 to 5 range\.$/.test(a.head), 'bench up a step a week on its heavy day (3 to 5) and its light day\'s reps falling (8 to 12), the light day last: not read as falling, and the line says which range is down: ' + a.head + ' (r54: falling, "Look at recovery")', a);
     ok(/falls in each/.test(a.tip) && !/falling/i.test(a.coach) && a.chest !== 'lagging', 'its tip says the rule, the coach does not call chest strength falling, and chest is not read as lagging', a);
-    ok(/^Est\. 1RM 93\.5 → 90 → 90 kg/.test(a.trend), 'the lift\'s history line shows the light day\'s last three estimates only, the range its word reads: ' + a.trend + ' (r54 mixed in the heavy day\'s)', a.trend);
+    ok(/^Est\. 1RM 93\.5 → 90 → 90\skg/.test(a.trend), 'the lift\'s history line shows the light day\'s last three estimates only, the range its word reads: ' + a.trend + ' (r54 mixed in the heavy day\'s)', a.trend);
     const b = await hl(weeks(0, i => [100 + 2.5 * i, 5]), weeks(3, i => [70, [12, 11, 10, 9, 8, 8][i]]));
-    ok(!b.falling && /^Est\. 1RM up about [\d.]+ kg over 5 weeks in the 3 to 5 range\.$/.test(b.head), 'the heavy day last: up, the range named: ' + b.head, b);
+    ok(!b.falling && /^Est\. 1RM up about [\d.]+\skg over 5 weeks in the 3 to 5 range\.$/.test(b.head), 'the heavy day last: up, the range named: ' + b.head, b);
     // Both falling, the heavy day 2.5 kg a week lighter for four weeks (under the tenth that reads a session as done lighter)
     // and the light day's reps over two (not yet a stall there, which needs 4 sessions over 3 weeks): falling, not stalled.
     const c = await hl([[-25, 102.5, 5], [-18, 100, 5], [-11, 97.5, 5], [-4, 95, 5]], [[-15, 70, 12], [-8, 70, 10], [-1, 70, 8]]);
@@ -357,7 +357,7 @@ const LB = 0.45359237;
     await log([ses('er1', '2026-10-08', 'bench', [6, 10], [[100 * LB, 8]])]);
     await ev(() => window.__ironlog.ACT.resetAll()); await wait(150); await page.click('#modal [data-act="mOk"]'); await wait(6800);
     const ob = await ev(() => { const p = document.getElementById('obPage'); return { page: !!p, undo: !!(p && p.querySelector('[data-act="undo"]')) }; });
-    ok(ob.page && ob.undo, 'Erase everything, and 6.5 s later (the toast gone): the first page offers Undo last delete or reset (r54 offered it nowhere on that page)', ob);
+    ok(ob.page && ob.undo, 'Erase Everything, and 6.5 s later (the toast gone): the first page offers Undo last delete or reset (r54 offered it nowhere on that page)', ob);
     if (ob.undo) { await page.click('#obPage [data-act="undo"]'); await wait(400); }
     const back = await ev(() => window.__ironlog.state.sessions.map(s => s.id));
     ok(JSON.stringify(back) === '["er1"]', 'and tapping it brings the log back', back);
@@ -384,7 +384,7 @@ const LB = 0.45359237;
     const t0 = await timerOn();
     await ev(() => window.__ironlog.ACT.resetAll()); await wait(150); await page.click('#modal [data-act="mOk"]'); await wait(300);
     const t1 = await timerOn();
-    ok(t0 && !t1, 'a set ticked starts the rest timer; Erase everything stops it (r54 kept it running on the first page)', { t0, t1 });
+    ok(t0 && !t1, 'a set ticked starts the rest timer; Erase Everything stops it (r54 kept it running on the first page)', { t0, t1 });
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'lb'; L.state.settings.timerMode = 'auto'; L.saveNow(); L.render(); });
     await start('bench', 2);
     await typ(W(0), 100); await typ(R(0), 8); await tick(0);
@@ -438,7 +438,7 @@ const LB = 0.45359237;
     await wait(1500); if (await page.$('[data-act="bOpen"][data-b="0"]')) { await page.click('[data-act="bOpen"][data-b="0"]'); await wait(150); }
     await swapTo(0, 'dbRow');
     const q = await modal();
-    ok(q && q.kind === 'confirm' && /Every set of Barbell Row is logged/.test(q.title) && q.buttons.join('|') === 'Move the sets|Add One-Arm DB Row|Cancel', 'barbell row with every set ticked, then Swap to dumbbell row: asked whether to move the sets or add it (r54 added it with one set "for the sets left")', q);
+    ok(q && q.kind === 'confirm' && /Every set of Barbell Row is logged/.test(q.title) && q.buttons.join('|') === 'Move the Sets|Add One-Arm DB Row|Cancel', 'barbell row with every set ticked, then Swap to dumbbell row: asked whether to move the sets or add it (r54 added it with one set "for the sets left")', q);
     if (q) { await page.click('#modal [data-act="mOk"]'); await wait(250); }
     const mv = await ev(() => window.__ironlog.state.draft.ex.map(b => [b.exId, b.sets.filter(x => x.done).length]));
     ok(JSON.stringify(mv) === `[["dbRow",${nr}]]`, 'Move the sets: the ' + nr + ' sets are on dumbbell row now, and nothing is left on barbell row', mv);
@@ -466,7 +466,7 @@ const LB = 0.45359237;
       const hd = await ev(() => { const b = document.getElementById('blk-0'); return { head: b.querySelector('.bh .small').innerText, hint: b.querySelector('.hint') ? b.querySelector('.hint').innerText : '' }; });
       const want = sc === 'rpe' ? 'RPE 7 or less' : '3+ RIR';
       const said = sc === 'rpe' ? 'RPE 7 or less' : '3 or more reps in reserve';
-      ok(hd.head.includes('@' + want) && hd.hint.includes(said), 'a Lighter day' + (sc ? ' on the RPE scale' : '') + ': the header says @' + want + ' and the line under it ' + said + ' (r54: the plan\'s effort in the header' + (sc ? ', and "reps in reserve" on the RPE scale' : '') + ')', hd);
+      ok(hd.head.includes('@' + want) && hd.hint.includes(said), 'a Lighter Day' + (sc ? ' on the RPE scale' : '') + ': the header says @' + want + ' and the line under it ' + said + ' (r54: the plan\'s effort in the header' + (sc ? ', and "reps in reserve" on the RPE scale' : '') + ')', hd);
       await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.rirScale; L.saveNow(); L.render(); });
     }
   }
@@ -483,7 +483,7 @@ const LB = 0.45359237;
     await log([sx('f1', '2026-10-01', 'bench', [6, 10], xs(80, [9, 9, 9, 8])), sx('f2', '2026-10-05', 'bench', [6, 10], xs(80, [9, 9, 9, 9])), sx('f3', '2026-10-08', 'bench', [6, 10], xs(85, [6, 6]))]);
     await start('bench');
     const g1 = await greys(); const tg1 = await ev(() => window.__ironlog.state.draft.ex[0].target || '');
-    ok(JSON.stringify(g1) === '[9,9,9,9]' && /37\+ reps over 4 sets at 80 kg/.test(tg1), 'bench 80 x 9 x 4, then 85 x 6 and 6 stopped short: the target is at 80 kg again, and the grey reps are the 9s done there (r54 greyed the 6s done at 85)', { g1, tg1 });
+    ok(JSON.stringify(g1) === '[9,9,9,9]' && /37\+ reps over 4 sets at 80\skg/.test(tg1), 'bench 80 x 9 x 4, then 85 x 6 and 6 stopped short: the target is at 80 kg again, and the grey reps are the 9s done there (r54 greyed the 6s done at 85)', { g1, tg1 });
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
     // A guard: stopped short at the same load, its reps are the grey ones.
     await log([sx('f1', '2026-10-01', 'bench', [6, 10], xs(80, [9, 9, 9, 8])), sx('f2', '2026-10-05', 'bench', [6, 10], xs(80, [9, 9, 9, 9])), sx('f3', '2026-10-08', 'bench', [6, 10], xs(80, [10, 10]))]);
@@ -496,7 +496,7 @@ const LB = 0.45359237;
     await log([sx('g1', '2026-10-01', 'bench', [6, 10], xs(80, [8, 8, 8, 8])), sx('g2', '2026-10-05', 'bench', [6, 10], xs(80, [9, 9, 8, 8])), sx('g3', '2026-10-08', 'bench', [6, 10], xs(80, [10, 10, 10, 10, 8]))]);
     await benchStep(2.5);
     const n4 = await next('bench', P4);
-    ok(/^82\.5 kg for \d+\+ reps in every set$/.test(n4.target), 'bench 80 x 10 x 4 on a 4-set plan and a fifth set of 8: the load steps up (r54 asked 41+ reps over 4 sets): ' + n4.target, n4);
+    ok(/^82\.5\skg for \d+\+ reps in every set$/.test(n4.target), 'bench 80 x 10 x 4 on a 4-set plan and a fifth set of 8: the load steps up (r54 asked 41+ reps over 4 sets): ' + n4.target, n4);
     // Reps past the top count as the top: the target stays inside the range, and doing it is a beaten target that steps the load.
     await log([sx('h1', '2026-09-24', 'bench', [6, 10], xs(70, [9, 9, 8, 8])), sx('h2', '2026-10-01', 'bench', [6, 10], xs(70, [11, 11, 9, 10]))]);
     await benchStep(2.5);
@@ -507,7 +507,7 @@ const LB = 0.45359237;
     await finish(); let rc = null;
     for (let k = 0; k < 3; k++) { const m = await modal(); if (!m) break; if (m.kind === 'recap') { rc = m.text; break; } await page.click('#modal [data-act="mOk"]'); await wait(200); }
     const n5b = await next('bench', P4);
-    ok(/1 of 1 exercise target beaten/.test(rc || '') && /^72\.5 kg/.test(n5b.target), 'then 70 x 10 x 4: the recap counts the target beaten, and the next session steps up (r54 said 0 of 1 beaten, then stepped up)', { rc, n5b });
+    ok(/1 of 1 exercise target beaten/.test(rc || '') && /^72\.5\skg/.test(n5b.target), 'then 70 x 10 x 4: the recap counts the target beaten, and the next session steps up (r54 said 0 of 1 beaten, then stepped up)', { rc, n5b });
     await benchStep(null);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     // A weighted pull-up with no weigh-in is stepped as any loaded lift (r54 judged the step against the added load alone).
@@ -562,7 +562,7 @@ const LB = 0.45359237;
     const c1 = await ev(() => { const L = window.__ironlog; const head = document.querySelector('#view .ph .meta').innerText; const hp = document.getElementById('help-pvol'); const help = hp ? hp.textContent : '';
       L.ui.tab = 'today'; L.render(); const wk = document.getElementById('wkSets'); return { head, help, today: wk ? wk.textContent : '' }; });
     const c1n = (/(\d+) planned sets a week/.exec(c1.head) || [])[1], c1t = (/(\d+) hard sets planned|of (\d+) planned/.exec(c1.today) || []).slice(1).find(Boolean);
-    ok(c1n && c1n === c1t && /3 sessions a week from its 2 training days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header plans ' + c1n + ' sets a week, as Today\'s This week does (' + c1t + '), and Weekly volume says it counts 3 sessions a week from its 2 training days (r54: 46 beside 39, "scaled from a 4-day cycle to 7 days")', c1);
+    ok(c1n && c1n === c1t && /3 sessions a week from its 2 training days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header plans ' + c1n + ' sets a week, as Today\'s This week does (' + c1t + '), and Weekly Volume says it counts 3 sessions a week from its 2 training days (r54: 46 beside 39, "scaled from a 4-day cycle to 7 days")', c1);
     await back();
 
     // C2 and C4: a rest week marked under More options on Today.
@@ -572,8 +572,8 @@ const LB = 0.45359237;
     await page.click('#modal [data-act="restWk"]'); await wait(150); await ev(() => window.__ironlog.ACT.mClose());
     await openAll();
     const rw = await ev(() => { const L = window.__ironlog; const h = document.getElementById('help-wk'); return { rest: L.isRestWeek('2026-10-12'), help: h ? h.textContent : '', bar: [...document.querySelectorAll('#wkbar button')].map(b => b.getAttribute('aria-label')) }; });
-    ok(rw.rest && /marked under More options on Today/.test(rw.help), 'a rest week marked under More options on Today: This week\'s help says so (r54 said "marked in Settings", which has no such control)', rw.help);
-    ok(rw.bar.length === 7 && rw.bar.every(t => !/planned|missed/.test(t)) && /Mon Oct 12: rest week/.test(rw.bar[0]), 'and the week bar plans nothing in it: no day reads planned or missed, Monday reads rest week (r54: Upper A, planned, under "Rest week. Nothing planned.")', rw.bar);
+    ok(rw.rest && /marked under More Options on Today/.test(rw.help), 'a rest week marked under More options on Today: This week\'s help says so (r54 said "marked in Settings", which has no such control)', rw.help);
+    ok(rw.bar.length === 7 && rw.bar.every(t => !/planned|missed/.test(t)) && /Mon Oct 12: rest week/.test(rw.bar[0]), 'and the week bar plans nothing in it: no day reads planned or missed, Monday reads rest week (r54: Upper A, planned, under "Rest Week. Nothing planned.")', rw.bar);
     await back();
 
     // C3: Plan > New blank lays out rest days as Build my own does; an exercise added to a rest day makes it a training day by name too.
@@ -584,7 +584,7 @@ const LB = 0.45359237;
     ok(JSON.stringify(c3) === '["train","rest","train","rest","train","rest","rest"]', 'Plan > New blank: three training days with rest days between, as Build my own lays them out (r54: three training days and no rest, 7 sessions a week)', c3);
     await back();
     const c3b = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const di = R.days.findIndex(d => d.rest); L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.ui.bTarget = di; L.render(); L.ACT.libAdd({ dataset: { ex: 'dbCurl' } }); const d = R.days[di]; return { rest: d.rest, name: d.name }; });
-    ok(!c3b.rest && c3b.name === 'Training day', 'an exercise added to the starter\'s rest day: the day trains, and is named Training day, not Rest (r54 kept "Rest", shown on Today and in the week bar)', c3b);
+    ok(!c3b.rest && c3b.name === 'Training Day', 'an exercise added to the starter\'s rest day: the day trains, and is named Training day, not Rest (r54 kept "Rest", shown on Today and in the week bar)', c3b);
     await back();
 
     // C6: muscles at a minimum of 0 with nothing logged are on target on the map, as the coach says.
@@ -650,8 +650,8 @@ const LB = 0.45359237;
     // C12: a muscle whose lifts are inside day-to-day noise says so, not "too early".
     await log([[10, 10, 10], [11, 10, 10], [10, 10, 10], [10, 11, 10], [11, 10, 10]].map((p, i) => ses('cu' + i, ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'][i], 'dbCurl', [8, 12], p.map(r => [12, r]))));
     await ev(() => { window.__ironlog.ui.tab = 'dash'; }); await openAll();
-    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const t = document.getElementById('view').innerText; const i = t.indexOf('Strength return on volume'); return { s: s && [s.clear, s.n, !!s.stall], text: t.slice(i, i + 700) }; });
-    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: Strength return on volume says biceps\' trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
+    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const t = document.getElementById('view').innerText; const i = t.indexOf('Strength Return on Volume'); return { s: s && [s.clear, s.n, !!s.stall], text: t.slice(i, i + 700) }; });
+    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: Strength Return on Volume says biceps\' trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
 
     // C13: a range changed in Plan reaches the same lift in a blank session.
     await log([]);
@@ -669,7 +669,7 @@ const LB = 0.45359237;
       await ev(t => { const L = window.__ironlog; L.state.settings.hidden = []; L.ui.tab = t; L.render(); }, tab); await wait(150);
       cut.push(...await ev(t => [...document.querySelectorAll('#view summary .sec-s, #view summary .sec-t')].filter(e => e.offsetParent && e.innerText.trim() && e.scrollWidth > e.clientWidth + 1).map(e => t + ': ' + e.innerText.replace(/\s+/g, ' ')), tab));
     }
-    ok(cut.length === 0, 'at 320 px no section title or summary is cut (r54 cut Rest timer and logging\'s "auto timer" and Weekly volume\'s "4 under target")', cut);
+    ok(cut.length === 0, 'at 320 px no section title or summary is cut (r54 cut Rest Timer and Logging\'s "auto timer" and Weekly Volume\'s "4 under target")', cut);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:timer'] = true; L.render(); });
     const rows = await ev(() => [...document.querySelectorAll('#view label.check-inline')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)));
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.folds['program:days'] = true; L.render(); });
@@ -696,7 +696,7 @@ const LB = 0.45359237;
     await page.click('#modal [data-act="profSet"][data-k="goal"][data-v="strength"]'); await wait(150);
     await page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await wait(300);
     const d12 = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const it = R.days.flatMap(d => d.items).find(i => i.exId === 'bench'); return { it: it && [it.repMin, it.repMax, it.rir, it.rest], toast: document.getElementById('toast').innerText }; });
-    ok(d12.it && d12.it[0] === 3 && d12.it[1] === 6 && d12.it[3] >= 180 && /^[^.]+ is ready\./.test(d12.toast), 'Your training set to Strength in the first-run picker, then a routine picked: its bench press is at 3 to 6 reps with 3 minutes\' rest, and the toast says only that the routine is ready (r54 kept 6 to 10, and Settings then offered to apply it; since 2.78.2 the toast no longer says Your training was applied)', d12);
+    ok(d12.it && d12.it[0] === 3 && d12.it[1] === 6 && d12.it[3] >= 180 && /^[^.]+ is ready\./.test(d12.toast), 'Your Training set to Strength in the first-run picker, then a routine picked: its bench press is at 3 to 6 reps with 3 minutes\' rest, and the toast says only that the routine is ready (r54 kept 6 to 10, and Settings then offered to apply it; since 2.78.2 the toast no longer says Your Training was applied)', d12);
     await back();
 
     // Finish's way of saving an exercise is in one place since r55 (savedEx), so a first sign-in can save another device's
@@ -729,7 +729,7 @@ const LB = 0.45359237;
     // A ticked set's load changed to one far off asks, as at the tick.
     await page.fill(W(1), '1050'); await page.dispatchEvent(W(1), 'input'); await page.dispatchEvent(W(1), 'change'); await wait(150);
     const q2 = await modal();
-    ok(q2 && q2.kind === 'confirm' && q2.buttons.join('|') === 'Log it|Fix it', 'and changed afterwards to 1050, the app asks Log it or Fix it before keeping it (r54 kept it silently)', q2);
+    ok(q2 && q2.kind === 'confirm' && q2.buttons.join('|') === 'Log It|Fix It', 'and changed afterwards to 1050, the app asks Log it or Fix it before keeping it (r54 kept it silently)', q2);
     // The second review of r55: after Fix it, the load fixed ticks the set again (the reviewed r55 left it unticked, done count 0),
     // and Log it keeps the set's rest running instead of starting it over (it went from 5 s left back to the full rest).
     await page.click('#modal [data-act="mAlt"]'); await wait(150);
@@ -743,7 +743,7 @@ const LB = 0.45359237;
     await typ(W(0), 1000); await wait(150);
     const q3 = await modal(); if (q3) { await page.click('#modal [data-act="mOk"]'); await wait(150); }
     const lg = await row(0), left = await ev(() => Math.round((window.__ironlog.timer.end - Date.now()) / 1000));
-    ok(q3 && q3.buttons.join('|') === 'Log it|Fix it' && lg.done && near(lg.w, 1000 * LB) && left <= 5, 'set 1 changed to 1000 with 5 s of rest left, then Log it: logged and ticked at 1000, and the rest still has 5 s left (the reviewed r55 started it over at the full rest)', { q3: q3 && q3.buttons, lg, left });
+    ok(q3 && q3.buttons.join('|') === 'Log It|Fix It' && lg.done && near(lg.w, 1000 * LB) && left <= 5, 'set 1 changed to 1000 with 5 s of rest left, then Log it: logged and ticked at 1000, and the rest still has 5 s left (the reviewed r55 started it over at the full rest)', { q3: q3 && q3.buttons, lg, left });
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
     // A second tape save on the same day adds to the day's entry, with Undo (r54 replaced the arm and chest with the waist alone).
     await log([]);
@@ -775,7 +775,7 @@ const LB = 0.45359237;
     await log([]); await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.saveNow(); });
     await ev(t => window.__ironlog.impStart({ text: t }), 'Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;RPE;Distance;Distance Unit;Seconds;Notes;Workout Notes;Workout Duration\n2026-09-03 18:10:00;"Pull";"Deadlift (Barbell)";1;140;kg;5;;;;0;"";"";1h 2m\n2026-09-03 18:10:00;"Pull";"Running (Outdoor)";1;0;kg;0;;5,2;km;1800;"";"";1h 2m'); await wait(300);
     const dist = await ev(() => { const L = window.__ironlog; const t = (/Cardio: [^\n]*/.exec(document.getElementById('modal').innerText) || [''])[0]; L.ACT.mClose(); return t; });
-    ok(/3\.23 mi/.test(dist) && !/3\.23 km/.test(dist), 'a 5.2 km run in a kg file, previewed in a log kept in lb: "3.23 mi" (r54 said 3.23 km): ' + dist, dist);
+    ok(/3\.23\smi/.test(dist) && !/3\.23\skm/.test(dist), 'a 5.2 km run in a kg file, previewed in a log kept in lb: "3.23 mi" (r54 said 3.23 km): ' + dist, dist);
 
     // D14: the Guide says when an import makes the routine.
     const gd14 = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: { g: 'data' } }); const t = document.getElementById('modal').innerText.replace(/\s+/g, ' '); L.ACT.mClose(); return t; });

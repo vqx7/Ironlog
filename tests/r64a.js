@@ -89,10 +89,10 @@ const TODAY = '2026-10-26';
     // 20 kg bench (44.1 lb) x 9 x 3, the plan's step 10 lb: the bar (45 lb) plus 10 lb steps makes 45, 55, ...; the nearest to 44.1 is 45.
     await log(twice('bench', [8, 12], 20, 9));
     const n = await suggest('bench', p812);
-    ok(Math.abs(lb(n.w) - 45) < EPS && /45 lb is the nearest load in lb/.test(n.text), 'R-2. 20 kg bench (44.1 lb) x 9 on 10 lb steps: 45 lb, the nearest load in lb (r63: 50, "the nearest")', { lb: lb(n.w), text: n.text });
+    ok(Math.abs(lb(n.w) - 45) < EPS && /45\slb is the nearest load in lb/.test(n.text), 'R-2. 20 kg bench (44.1 lb) x 9 on 10 lb steps: 45 lb, the nearest load in lb (r63: 50, "the nearest")', { lb: lb(n.w), text: n.text });
     // Lighter day, deload and a return after six weeks: never more than last time's load, and never under the bar (CLAUDE.md,
     // Numbers; tests/r54.js): 20 kg is under the 45 lb bar shown in lb, so the bar, 45, never 50.
-    for (const [name, opts, back] of [['a Lighter day', { light: true }], ['a deload', { deload: true }], ['back after 6 weeks', {}, true]]) {
+    for (const [name, opts, back] of [['a Lighter Day', { light: true }], ['a deload', { deload: true }], ['back after 6 weeks', {}, true]]) {
       await log(twice('bench', [8, 12], 20, 9, back));
       const x = await suggest('bench', p812, opts);
       ok(Math.abs(lb(x.w) - 45) < EPS, `R-2. 20 kg bench, ${name}: the 45 lb bar, never under it and never 50 (r63: 50)`, { lb: lb(x.w), text: x.text });
@@ -107,7 +107,7 @@ const TODAY = '2026-10-26';
     // the grid in lb as 100, the nearest load to what was done; never 110 in one session (r63).
     await log(twice('kbSwing', [8, 12], 44, 12));
     const kb = await suggest('kbSwing', p812);
-    ok(Math.abs(lb(kb.w) - 100) < EPS && /100 lb is the nearest load in lb/.test(kb.text), 'R-2. 44 kg kettlebell (97 lb) x 12 x 3 on 10 lb steps: 100 lb, the nearest load in lb, within 10% (r63: 110, +13.4%)', { lb: lb(kb.w), text: kb.text });
+    ok(Math.abs(lb(kb.w) - 100) < EPS && /100\slb is the nearest load in lb/.test(kb.text), 'R-2. 44 kg kettlebell (97 lb) x 12 x 3 on 10 lb steps: 100 lb, the nearest load in lb, within 10% (r63: 110, +13.4%)', { lb: lb(kb.w), text: kb.text });
   }
 
   // ---- R-3: back after six weeks off, V's decision 1.
@@ -134,7 +134,7 @@ const TODAY = '2026-10-26';
     ok(got.every((g, i) => Math.abs(lb(g.w) - want[i]) < EPS), 'R-3. the full-strength lifter back after six weeks: 165, then 175, 180 and 185 in the three sessions after the return (decision 1; r63: 165, 175, 175, 180)', got.map(g => [lb(g.w), g.text]));
     done = [...done, three('r3', add(T0, 10), 185, 8, 1)]; await log(done, { routine: R, steps: { bench: 5 } });
     const at = await suggest('bench', plan);
-    ok(Math.abs(lb(at.w) - 185) < EPS && /Beat 24 reps over 3 sets at 185 lb/.test(at.text), 'R-3. back at 185, normal progression: 185 x 8 x 3 asks 185, beat 24 reps', { lb: lb(at.w), text: at.text });
+    ok(Math.abs(lb(at.w) - 185) < EPS && /Beat 24 reps over 3 sets at 185\slb/.test(at.text), 'R-3. back at 185, normal progression: 185 x 8 x 3 asks 185, beat 24 reps', { lb: lb(at.w), text: at.text });
     // The same return left unrated reads as 2 in reserve, what the return asked: 175 again.
     await log([...pre, three('r0', T0, 165, 10, null)], { routine: R, steps: { bench: 5 } });
     const un = await suggest('bench', plan);
@@ -215,7 +215,7 @@ const TODAY = '2026-10-26';
     const b = await suggest('bench', plan);
     ok(Math.abs(lb(b.w) - 175) < EPS && b.inj === 'chest', 'P-S2-1. a flagged bench six weeks off: 175 lb, the return\'s load, the injury kept (r63: 195)', { lb: lb(b.w), text: b.text, inj: b.inj });
     // A Lighter day and a deload at 205: 90% is 184.5, in 5 lb steps down from 205: 180, flagged or not.
-    for (const [name, opts] of [['a Lighter day', { light: true }], ['a deload', { deload: true }]]) {
+    for (const [name, opts] of [['a Lighter Day', { light: true }], ['a deload', { deload: true }]]) {
       await log(at(205, ['2026-10-12', '2026-10-19']), { inj, steps: { bench: 5 } });
       const x = await suggest('bench', plan, opts);
       await log(at(205, ['2026-10-12', '2026-10-19']), { steps: { bench: 5 } });

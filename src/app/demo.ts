@@ -323,7 +323,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     confirmBox(
       'Load demo data?',
       'Adds 8 weeks of generated sessions tagged as demo, based on your active routine. Your own logs are not changed.',
-      'Load demo data',
+      'Load Demo Data',
       () => {
         const first = demoFirstRun();
         demoKeep();

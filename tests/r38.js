@@ -32,7 +32,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
 
     // ---------- 1. Set a goal through the sheet ----------
     let v = await lifts('bench');
-    ok(v.set && v.setText === 'Set a goal' && v.line === null, 'Stats > Lifts offers Set a goal on a lift with none' + T, v);
+    ok(v.set && v.setText === 'Set a Goal' && v.line === null, 'Stats > Lifts offers Set a Goal on a lift with none' + T, v);
     await ev(() => document.querySelector('#view [data-act="goalOpen"]').click()); await wait(80);
     // A label's words are its own text, read past lit-html's markers (since r62 the sheet is drawn by lit-html, whose first child in a label is a marker).
     const sh = await ev(() => { const m = document.getElementById('modal'); return { h: m.querySelector('h3').textContent, labels: [...m.querySelectorAll('label.field')].map(l => [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()), remove: !!m.querySelector('[data-act="goalClear"]'), wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, minH: Math.min(...[...m.querySelectorAll('button.btn')].map(b => b.getBoundingClientRect().height)) }; });
@@ -51,7 +51,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     ok(bad.w0.goal === undefined && /Enter a load/.test(bad.w0.toast) && bad.w0.open, 'no load on a loaded lift is refused' + T, bad.w0);
     await ev(async () => { document.getElementById('goalW').value = '245'; document.getElementById('goalR').value = '5'; document.querySelector('#modal [data-act="goalSave"]').click(); await new Promise(r => setTimeout(r, 80)); });
     const saved = await ev(() => { const L = window.__ironlog; const g = L.EX('bench').goal; return { g, toast: document.getElementById('toast').innerText, modal: !!L.ui.modal, stored: JSON.parse(localStorage.getItem(L.KEY)).exercises.find(e => e.id === 'bench').goal }; });
-    ok(saved.g && Math.abs(saved.g.w / LB - 245) < 1e-6 && saved.g.r === 5 && !saved.modal && /Goal set: 245 lb × 5/.test(saved.toast), 'Save keeps 245 lb × 5 (in kg inside) and says so' + T, saved);
+    ok(saved.g && Math.abs(saved.g.w / LB - 245) < 1e-6 && saved.g.r === 5 && !saved.modal && /Goal set: 245\slb × 5/.test(saved.toast), 'Save keeps 245 lb × 5 (in kg inside) and says so' + T, saved);
     ok(saved.stored && Math.abs(saved.stored.w / LB - 245) < 1e-6 && saved.stored.r === 5, 'the goal is saved on the phone' + T, saved.stored);
 
     // ---------- 2. How close, and the weeks, worked out here ----------
@@ -93,10 +93,10 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     await lifts('bench');
     await ev(() => document.querySelector('#goalLine [data-act="goalOpen"]').click()); await wait(80);
     const pre = await ev(() => ({ w: document.getElementById('goalW').value, r: document.getElementById('goalR').value, remove: !!document.querySelector('#modal [data-act="goalClear"]') }));
-    ok(pre.w === '245' && pre.r === '5' && pre.remove, 'Change opens the sheet with the goal filled in and a Remove goal button' + T, pre);
+    ok(pre.w === '245' && pre.r === '5' && pre.remove, 'Change opens the sheet with the goal filled in and a Remove Goal button' + T, pre);
     await ev(async () => { document.querySelector('#modal [data-act="goalClear"]').click(); await new Promise(r => setTimeout(r, 80)); });
     const rm = await ev(() => { const L = window.__ironlog; return { g: L.EX('bench').goal, toast: document.getElementById('toast').innerText, undo: !!document.querySelector('#toast [data-act="undo"]'), setBtn: document.querySelector('#view [data-act="goalOpen"]').textContent }; });
-    ok(rm.g === undefined && /Goal removed/.test(rm.toast) && rm.undo && rm.setBtn === 'Set a goal', 'Remove goal removes it, with Undo, and Set a goal is back' + T, rm);
+    ok(rm.g === undefined && /Goal removed/.test(rm.toast) && rm.undo && rm.setBtn === 'Set a Goal', 'Remove Goal removes it, with Undo, and Set a Goal is back' + T, rm);
     await ev(() => window.__ironlog.ACT.undo()); await wait(250);
     const un = await ev(() => { const L = window.__ironlog; const g = L.EX('bench').goal; return g ? { w: g.w / 0.45359237, r: g.r } : null; });
     ok(un && Math.abs(un.w - 245) < 1e-6 && un.r === 5, 'Undo brings the goal back' + T, un);
@@ -105,7 +105,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     const kg = await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'kg'; L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const t = document.getElementById('goalLine').innerText.replace(/\s+/g, ' '); L.state.settings.unit = 'lb'; L.invalidate(); L.render(); return t; });
     // Since 2.65 (390's Release A) a goal set in lb reads in kg as a load kg plates make, the nearest 2.5 kg: 245 lb
     // (111.1 kg) is 110 kg (tests/progression.js P-42).
-    ok(/^Goal 110 kg × 5/.test(kg.trim()), 'switched to kg, the goal reads in kg, on kg plates' + T, kg);
+    ok(/^Goal 110\skg × 5/.test(kg.trim()), 'switched to kg, the goal reads in kg, on kg plates' + T, kg);
 
     // ---------- 6. Bodyweight lifts: added load, BW alone ----------
     const bw = await ev(async () => {
@@ -123,7 +123,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       return a;
     });
     const bwNeed = brz(bw.bwl + 45 * LB, 5), bwCur = brz(bw.bwl + 10 * LB, 9);
-    ok(bw.label === 'Added load (lb)' && /^Goal BW\+45 × 5: \d+% there/.test(bw.line), 'a bodyweight lift takes the added load: Goal BW+45 × 5' + T, bw);
+    ok(bw.label === 'Added Load (lb)' && /^Goal BW\+45 × 5: \d+% there/.test(bw.line), 'a bodyweight lift takes the added load: Goal BW+45 × 5' + T, bw);
     ok(bw.bwl > 0 && Math.abs(bw.gs.need - bwNeed) < 1e-6 && Math.abs(bw.gs.cur - bwCur) < 1e-6 && bw.line.includes(Math.floor(bwCur / bwNeed * 100) + '% there'), 'its estimate and need include the bodyweight at the latest weigh-in' + T, { gs: bw.gs, bwNeed, bwCur });
     ok(bw.bare.g && bw.bare.g.w === 0 && bw.bare.g.r === 12 && /^Goal BW × 12/.test(bw.bare.line), 'an empty added load on a bodyweight lift is BW alone: Goal BW × 12' + T, bw.bare);
 
@@ -160,7 +160,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
 
     // ---------- 10. The Guide says it ----------
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
-    ok(/Goals: on Stats, Lifts, set a goal/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
+    ok(/Goals: on Stats, Lifts, Set a Goal/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
 
     const errs = P.errors ? P.errors.filter(e => !/favicon/.test(e)) : [];
     ok(!errs.length, 'no page errors' + T, errs);

@@ -92,7 +92,7 @@ export interface Exposure {
 
 /* A lift's machines (390 C, V 2026-11-14). Each session of a lift was done on one machine, named by a key: the one
    it was saved with (mc, read as `named`); else the machine its stretch
-   began on, the session marked "New machine or gym" (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
+   began on, the session marked "New Machine or Gym" (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
    An unnamed session follows its stretch, never the session before it, so moving one session to another machine in
    its edit moves only that session. A lift never marked is one machine, as before. Its readings (target, PRs, bests,
    the estimate, trend, stalls, its usual) read the sessions on one machine; what counts work (sets, volume, the plan,

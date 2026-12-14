@@ -926,7 +926,7 @@ export function importData(text: string, after?: () => void): void {
   confirmBox(
     'Replace all data?',
     body,
-    'Replace my data',
+    'Replace My Data',
     () => {
       act(
         () => {
@@ -1079,9 +1079,9 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!st) {
       if (!acct.user && AUTH()) {
         confirmBox(
-          'Sign in first',
+          'Sign in first.',
           `This test version keeps a separate log. Sign in with your ${APP_NAME} account to copy your log in.\n\nYour log in ${APP_NAME} stays as it is.`,
-          'Sign in',
+          'Sign In',
           () => openModal({ kind: 'account', mode: 'signin', email: '', pw: '' })
         );
         return;
@@ -1114,7 +1114,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       confirmBox(
         'Replace the preview log?',
         `Your ${APP_NAME} log has ${n} session${n === 1 ? '' : 's'}. Copying replaces everything in this test version.\n\nYour log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
-        'Copy my log',
+        'Copy My Log',
         go
       );
     else go();
@@ -1130,7 +1130,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (raw)
       openModal({
         kind: 'text',
-        title: 'Save kept aside',
+        title: 'Save Kept Aside',
         help: 'Select all and copy it somewhere safe.',
         text: raw,
         readonly: true
@@ -1143,7 +1143,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   pasteImport() {
     openModal({
       kind: 'text',
-      title: 'Import backup text',
+      title: 'Import Backup Text',
       help: 'Paste the full backup text here.',
       text: '',
       readonly: false

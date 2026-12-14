@@ -26,7 +26,7 @@ const LB = 0.45359237;
       s.sessions = [{ id: 'h1', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: o.ex, rr: [o.lo, o.hi], sets: [0, 1, 2].map(i => ({ w: u(o.w), r: o.reps ? o.reps[i] : o.r0 || o.lo + 1, rir: 1, done: true })) }] }];
       s.draft = null; L.state = L.normalize(s);
       /* The step these cases were written on, 5 lb or 2.5 kg, set on a bar, machine or cable lift as the Plan editor
-         sets it (the default by equipment, 10 lb or 5 kg since r68, is tests/r68.js section 4); Your gym's and a
+         sets it (the default by equipment, 10 lb or 5 kg since r68, is tests/r68.js section 4); Your Gym's and a
          dumbbell rack's steps are left to the app. */
       for (const e of L.state.exercises) if (e.id === o.ex) { if (!o.gym && ['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = o.kg ? 2.5 : 5 * LB; else delete e.inc; }
       L.invalidate();
@@ -54,7 +54,7 @@ const LB = 0.45359237;
     await tick(0, 10, 4);
     let r = await read();
     ok(r.adj && r.adj.up && r.adj.w === 200 && r.ph[1] === '200' && r.ph[2] === '200', 'a set much easier than planned (185 x 10, 4 in reserve, target 1) moves the next sets up: 200, at most 10%, in 5 lb steps', r);
-    ok(/Next sets: 200 lb, up because set 1 had 4 in reserve, against a target of 1\./.test(r.line) && /Keep 185 lb/.test(r.line), 'the line says the new load, why, and offers to keep the old one', r.line);
+    ok(/Next sets: 200\slb, up because set 1 had 4 in reserve, against a target of 1\./.test(r.line) && /Keep 185\slb/.test(r.line), 'the line says the new load, why, and offers to keep the old one', r.line);
     ok(r.rph[1] === '8', 'the grey reps under it are what the estimate expects at the new load (8)', r.rph);
     await tick(1, 8, 1);
     r = await read();
@@ -80,7 +80,7 @@ const LB = 0.45359237;
       document.querySelector('[data-act="rirPick"][data-b="0"][data-s="0"][data-v="4"]').click(); await new Promise(r => setTimeout(r, 150));
     });
     r = await read();
-    ok(r.adj && r.adj.up && r.adj.w === 200 && r.ph[1] === '200' && /Next sets: 200 lb/.test(r.line), 'then 4 picked on the strip moves the next sets to 200 with the line', r);
+    ok(r.adj && r.adj.up && r.adj.w === 200 && r.ph[1] === '200' && /Next sets: 200\slb/.test(r.line), 'then 4 picked on the strip moves the next sets to 200 with the line', r);
     await ev(async () => {
       document.querySelector('.rirb[data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 120));
       document.querySelector('[data-act="rirPick"][data-b="0"][data-s="0"][data-v="1"]').click(); await new Promise(r => setTimeout(r, 150));
@@ -93,7 +93,7 @@ const LB = 0.45359237;
     await setup({ ex: 'bench', w: 185, lo: 6, hi: 10, r0: 8 });
     await tick(0, 10, 4);
     r = await read();
-    ok(/Next sets: 200 lb, up because set 1 was RPE 6, against a target of RPE 9\./.test(r.line) && !/in reserve/.test(r.line), 'with effort in RPE, the line says "set 1 was RPE 6, against a target of RPE 9"', r.line);
+    ok(/Next sets: 200\slb, up because set 1 was RPE 6, against a target of RPE 9\./.test(r.line) && !/in reserve/.test(r.line), 'with effort in RPE, the line says "set 1 was RPE 6, against a target of RPE 9"', r.line);
     await ev(() => { delete window.__ironlog.state.settings.rirScale; });
 
     // Keep: back to 185 for the rest of the session.
@@ -199,7 +199,7 @@ const LB = 0.45359237;
     // Settings has the switch, with the rule in its tip.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:timer'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     const sw = await ev(() => { const c = document.querySelector('[data-bind="autoAdj"]'); return c ? { on: c.checked, tip: c.closest('label').querySelector('[data-tip]').dataset.tip } : null; });
-    ok(sw && sw.on && /(two or more|2\+) under the range/i.test(sw.tip), 'Settings > Rest timer and logging has it on by default, its rule in the tip', sw);
+    ok(sw && sw.on && /(two or more|2\+) under the range/i.test(sw.tip), 'Settings > Rest Timer and Logging has it on by default, its rule in the tip', sw);
     await P.page.click('[data-bind="autoAdj"]'); await wait(80);
     ok(await ev(() => window.__ironlog.state.settings.autoAdj === false && !window.__ironlog.adjOn()), 'turning it off is saved');
     await P.page.click('[data-bind="autoAdj"]'); await wait(80);
@@ -224,8 +224,8 @@ const LB = 0.45359237;
       return out;
     });
     ok(!zeros.today.length && !zeros.dash.length && !zeros.history.length, 'before anything is logged, Today, Stats, and History show no bare zeros', zeros);
-    ok(zeros.ring === '–' && zeros.tiles.every(x => x === '–'), 'the week ring and At a glance show a dash', zeros);
-    ok(/^Exercise library\s*›?$/.test((zeros.lib || '').trim()), 'the Exercise library button has no line under it', zeros.lib);
+    ok(zeros.ring === '–' && zeros.tiles.every(x => x === '–'), 'the week ring and At a Glance show a dash', zeros);
+    ok(/^Exercise Library\s*›?$/.test((zeros.lib || '').trim()), 'the Exercise Library button has no line under it', zeros.lib);
     const after = await ev(() => {
       const L = window.__ironlog; L.state.sessions = [{ id: 'z1', date: '2026-10-09', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 1, done: true }] }] }];
       L.invalidate(); L.ui.tab = 'today'; L.render(); return { ring: document.querySelector('.ring .rv').textContent, tiles: [...document.querySelectorAll('.tile .tv')].map(x => x.textContent) };
@@ -243,7 +243,7 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; L.render(); const later = document.querySelector('#obPage [data-act="obAcctLater"]'); if (later) later.click(); });
     await wait(150);
     const setupPage = await ev(() => { const f = document.getElementById('obBw'); return f ? f.closest('label').innerText : null; });
-    ok(/Bodyweight\s*\(optional\)/.test(setupPage || ''), 'the Set up page asks for bodyweight, optional', setupPage);
+    ok(/Bodyweight\s*\(Optional\)/.test(setupPage || ''), 'the Set up page asks for bodyweight, optional', setupPage);
     await P.page.fill('#obBw', '180'); await P.page.dispatchEvent('#obBw', 'change'); await wait(80);
     ok(await ev(() => { const b = window.__ironlog.state.bodyweights; return b.length === 1 && b[0].date === '2026-10-10' && Math.abs(b[0].kg / 0.45359237 - 180) < 0.01; }), 'it is saved as today\'s weigh-in');
     await P.page.fill('#obBw', '181'); await P.page.dispatchEvent('#obBw', 'change'); await wait(80);
@@ -265,7 +265,7 @@ const LB = 0.45359237;
       L.state.sessions[0].ex.push({ exId: 'pushup', rr: [10, 20], sets: [{ w: 0, r: 15, rir: 1, done: true }] }); L.invalidate(); L.render(); o.noneBw = card();
       return o;
     });
-    ok(!due.d10 && due.d14 && /Weigh-in due\. Last 176\.4 lb, 14 days ago\./.test(due.text), 'every 2 weeks by default: nothing at 10 days, the card at 14, with the last weigh-in', due);
+    ok(!due.d10 && due.d14 && /Weigh-in due\. Last 176\.4\slb, 14 days ago\./.test(due.text), 'every 2 weeks by default: nothing at 10 days, the card at 14, with the last weigh-in', due);
     ok(!due.every30 && due.every7 && !due.off && !due.none && due.noneBw, 'every month, every week, off; never weighed in, the card only once bodyweight lifts are logged (r34.2)', due);
     await ev(() => { const L = window.__ironlog; L.state.bodyweights = [{ id: 'b1', date: '2026-09-20', kg: 80 }]; L.render(); });
     await P.page.fill('#bwDueVal', '178'); await P.page.click('#bwDue [data-act="addBW"]'); await wait(100);
@@ -325,7 +325,7 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:timer'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await P.page.selectOption('[data-bind="todayStart"]', 'free'); await wait(80);
     const fr = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const h = document.querySelector('.hero'); return { set: L.state.settings.todayStart, h2: h.querySelector('h2').textContent, start: !!h.querySelector('[data-act="startFree"].primary'), plan: (() => { L.ACT.startAltOpen({ dataset: { day: '0', free: '1' } }); const t = (document.querySelector('#modal [data-go="startSession"]') || {}).innerText || ''; L.ACT.mClose(); return t.trim(); })(), preview: !!document.querySelector('[data-mkey="session"]') }; });
-    ok(fr.set === 'free' && fr.h2 === 'Blank session' && fr.start && /^Plan: /.test(fr.plan) && !fr.preview, 'Today starts with a blank session: Start session is freestyle, the plan\'s day is one tap away, no plan preview', fr);
+    ok(fr.set === 'free' && fr.h2 === 'Blank Session' && fr.start && /^Plan: /.test(fr.plan) && !fr.preview, 'Today starts with a blank session: Start Session is freestyle, the plan\'s day is one tap away, no plan preview', fr);
     const fs = await ev(() => { const L = window.__ironlog; document.querySelector('.hero [data-act="startFree"]').click(); if (L.ui.modal) L.ACT.mClose(); const d = L.state.draft; d.ex.push(L.newBlock('bench', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 })); return { free: d.free, sw: d.ex[0].sw, target: d.ex[0].target }; });
     ok(fs.free === true && fs.sw === 62.5 && /62\.5/.test(fs.target), 'a freestyle session still suggests from history: 60 x 12 at the top of 8 to 12 goes to 62.5', fs);
     // In freestyle the week is measured against the lifter's own training, not an unused plan's days.
@@ -341,7 +341,7 @@ const LB = 0.45359237;
     });
     ok(fm.wk === '3 sessions' && fm.streak === 4 && fm.need === 1 && /3 sessions, 9 hard sets this week/.test(fm.sub) && /freestyle, no plan to follow/.test(fm.adh), 'freestyle: This week counts sessions (a two-a-day counts twice), the streak is weeks trained in a row, adherence has no plan', fm);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); delete L.state.settings.todayStart; L.ui.tab = 'today'; L.render(); });
-    ok(await ev(() => document.querySelector('.hero h2').textContent !== 'Blank session'), 'back on My plan\'s day, Today shows the plan as before');
+    ok(await ev(() => document.querySelector('.hero h2').textContent !== 'Blank Session'), 'back on My plan\'s day, Today shows the plan as before');
     // Two-a-days.
     const two = await ev(() => {
       const L = window.__ironlog; const s = L.state; const o = {};
@@ -382,9 +382,9 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; delete L.state.settings.restWeeks; L.saveNow(); L.ui.tab = 'today'; L.ui.heroMore = true; L.render(); });
     await P.page.click('[data-act="restWkOpen"]'); await wait(80);
     const sheet = await ev(() => [...document.querySelectorAll('#modal [data-act="restWk"]')].map(b => b.innerText));
-    ok(sheet.length === 2 && /^This week/.test(sheet[0]) && /^Last week/.test(sheet[1]), 'More options > Rest week offers this week and last week', sheet);
+    ok(sheet.length === 2 && /^This Week/.test(sheet[0]) && /^Last Week/.test(sheet[1]), 'More options > Rest Week offers this week and last week', sheet);
     await P.page.click('#modal [data-act="restWk"][data-w="2026-10-05"]'); await wait(100);
-    ok(await ev(() => JSON.stringify(window.__ironlog.state.settings.restWeeks) === '["2026-10-05"]' && /rest week/.test(document.querySelector('.hero .eyebrow').textContent)), 'marked: saved, and the Today card says rest week');
+    ok(await ev(() => JSON.stringify(window.__ironlog.state.settings.restWeeks) === '["2026-10-05"]' && /Rest Week/.test(document.querySelector('.hero .eyebrow').textContent)), 'marked: saved, and the Today card says rest week');
     await ev(() => window.__ironlog.ACT.mClose()); await ev(() => window.__ironlog.ACT.undo()); await wait(200);
     ok(await ev(() => window.__ironlog.state.settings.restWeeks === undefined), 'Undo takes it back');
     // + Drop.
@@ -412,7 +412,7 @@ const LB = 0.45359237;
       const builtIn = !!document.querySelector('#modal [data-act="exSuggest"]'); L.ACT.mClose();
       return { has, kind: m && m.kind, cat: m && m.cat, msg: m && m.msg, lib, builtIn };
     });
-    ok(sug.has && sug.kind === 'feedback' && sug.cat === 'idea' && /Add to the library: Landmine Squat Press\. Main muscle: Quads; also Front delts and Glutes\. Equipment: Landmine\./.test(sug.msg) && !sug.builtIn, 'your own exercise has Suggest for the library, which opens a suggestion to the owner with its details; library exercises do not', sug);
+    ok(sug.has && sug.kind === 'feedback' && sug.cat === 'idea' && /Add to the library: Landmine Squat Press\. Main muscle: Quads; also Front Delts and Glutes\. Equipment: Landmine\./.test(sug.msg) && !sug.builtIn, 'your own exercise has Suggest for the Library, which opens a suggestion to the owner with its details; library exercises do not', sug);
     ok(!P.errors.length, 'Today, two-a-days, rest weeks, drops: no page errors', P.errors);
     await P.ctx.close();
   }
@@ -454,7 +454,7 @@ const LB = 0.45359237;
       const adj = L.state.draft.ex[0].adj ? Math.round(L.state.draft.ex[0].adj.w / LB) : null; const rowAdj = L.state.draft.ex[1].adj;
       // Unlinking from the same menu.
       L.ACT.bMenu({ dataset: { b: '0' } }); await wait(60);
-      const un = [...document.querySelectorAll('#modal [data-act="bMenuDo"]')].find(b => /^Unlink superset/.test(b.innerText)); const unOffered = !!un;
+      const un = [...document.querySelectorAll('#modal [data-act="bMenuDo"]')].find(b => /^Unlink Superset/.test(b.innerText)); const unOffered = !!un;
       if (L.ui.modal) L.ACT.mClose();
       // Through a reload the pair is still a superset.
       L.saveNow();
@@ -479,7 +479,7 @@ const LB = 0.45359237;
       const R2 = L.activeRoutine(); const d2 = R2.days.find(d => d.id === day.id);
       return { label, linked: !!d2.items[0].ss && d2.items[0].ss === d2.items[1].ss, third: d2.items[2] ? d2.items[2].ss || null : null };
     });
-    ok(plan.label === 'Superset with next' && plan.linked && !plan.third, 'Plan: an exercise\'s Superset with next links it to the one below', plan);
+    ok(plan.label === 'Superset with Next' && plan.linked && !plan.third, 'Plan: an exercise\'s Superset with next links it to the one below', plan);
     ok(!P.errors.length, 'supersets: no page errors', P.errors);
     await P.ctx.close();
   }
@@ -514,7 +514,7 @@ const LB = 0.45359237;
     ok(t.radar && /week average$/.test(t.radar.line) && /^Using your (4-week average|average over )/.test(t.radar.tip) && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (short since r69, in full in its i); how to read it is behind the i', t.radar);
     ok(t.head.length < 140 && t.headTip && !/likely/.test(t.head), 'a lift\'s headline is one short line, with the rate and ranges behind an i', t.head);
     ok(t.e1.length > 0 && t.e1.every(x => /^\d+$/.test(x)), 'estimates show whole pounds (no "293.8" next to "294")', t.e1.slice(0, 8));
-    ok(/RIR, reps in reserve: reps you could still have done\. RIR 3 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
+    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
     ok(t.co.text.length <= 120 && !/ against a target of /.test(t.co.text), 'the coach is one short line with its reason behind Why', t.co.text);
     ok(!P.errors.length, 'less text: no page errors', P.errors);
     await P.ctx.close();
@@ -537,7 +537,7 @@ const LB = 0.45359237;
     const P = await open(FILE, { browser, touch: true, clock: '2026-10-10T12:00:00', state: st, stateOnce: false });
     const ev = (f, a) => P.page.evaluate(f, a);
     const boot = await ev(() => window.__ironlog.state.trash.map(t => t.data.name));
-    ok(boot.length === 1 && boot[0] === 'My PPL', 'on start, ready-made routines left unchanged in Recently deleted are cleared; a changed one stays', boot);
+    ok(boot.length === 1 && boot[0] === 'My PPL', 'on start, ready-made routines left unchanged in Recently Deleted are cleared; a changed one stays', boot);
     const r = await ev(async () => {
       const L = window.__ironlog; const wait = ms => new Promise(r => setTimeout(r, ms));
       // Day 1, not Day 1 of 7.
@@ -563,12 +563,12 @@ const LB = 0.45359237;
     });
     ok(/Day \d/i.test(r.eyebrow) && !/ of \d/i.test(r.eyebrow), 'the Today card says "Day 1", not "Day 1 of 7"', r.eyebrow);
     ok(r.plainYes && !r.plainNo, 'a ready-made routine is told apart from one renamed or changed', r);
-    ok(/New from a template/.test(r.msg1) && /Recently deleted/.test(r.msg2), 'deleting says the truth: a ready-made one can be added again; a changed one waits in Recently deleted', { m1: r.msg1.slice(0, 160), m2: r.msg2.slice(0, 160) });
-    ok(r.afterDel.length === 2 && r.afterDel[0] === 'Mine' && r.afterDel[1] === 'My PPL', 'only the changed routine goes to Recently deleted', r.afterDel);
+    ok(/New from a Template/.test(r.msg1) && /Recently Deleted/.test(r.msg2), 'deleting says the truth: a ready-made one can be added again; a changed one waits in Recently Deleted', { m1: r.msg1.slice(0, 160), m2: r.msg2.slice(0, 160) });
+    ok(r.afterDel.length === 2 && r.afterDel[0] === 'Mine' && r.afterDel[1] === 'My PPL', 'only the changed routine goes to Recently Deleted', r.afterDel);
     ok(r.xs === 2 && r.all, 'each item has a delete-for-good ✕, and there is Delete all for good', r);
     ok(r.afterOne === 1 && r.afterUndo === 2, 'one item deleted for good, and Undo brings it back', r);
     ok(r.asked && r.emptied === 0 && !r.section, 'Delete all for good asks first, then the section goes', r);
-    ok(!P.errors.length, 'Recently deleted: no page errors', P.errors);
+    ok(!P.errors.length, 'Recently Deleted: no page errors', P.errors);
     await P.ctx.close();
   }
 

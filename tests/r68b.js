@@ -135,7 +135,7 @@ async function finish(page) {
     ok(!/Earlier today/.test(r.light.text) && r.light.w < 135, '3. a 12-15 evening after 135 x 10 x 3 on 8-12 this morning is read against its own range', r.light);
     ok(/^Earlier today: 135×10/.test(r.same.text) && r.same.w === 135, '3. (a guard) the same range again the same day asks the morning\'s 135', r.same);
     // Its sets named as typed (since 2.66, U-1's class): 60 kg, the app in lb.
-    ok(r.unit.w === 132.3 && /^Earlier today: 60 kg×10, 60 kg×10, 60 kg×10\./.test(r.unit.text), '3. a 60 kg morning shown in lb is asked again at 132.3, as lifted, with its sets named as done, as typed', r.unit);
+    ok(r.unit.w === 132.3 && /^Earlier today: 60\skg×10, 60\skg×10, 60\skg×10\./.test(r.unit.text), '3. a 60 kg morning shown in lb is asked again at 132.3, as lifted, with its sets named as done, as typed', r.unit);
     ok(r.plank.w === 10 && /^Earlier today: /.test(r.plank.text) && !/add /.test(r.plank.text), '3. a plank held again the same day holds the same load, no step up', r.plank);
     ok(!P.errors.length, '3. no page errors', P.errors);
     await P.ctx.close();
@@ -169,7 +169,7 @@ async function finish(page) {
     const c = await card(P.page);
     ok(c && c.name === 'Arms' && c.part === '2', '5. Monday evening offers Arms, the second workout', c);
     await P.page.click('#view .hero [data-act="startSession"]'); await wait(200);
-    await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add exercise to session', q: '', m: '' }); });
+    await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }); });
     await wait(150);
     await P.page.evaluate(() => window.__ironlog.ACT.pickDo({ dataset: { ex: 'facePull' } }));
     await wait(150);
@@ -249,8 +249,8 @@ async function finish(page) {
       const one = { ...two, items: two.items.map(i => ({ ...i, pm: undefined })) };
       return { two: txt(L.sessionCapNote(two)), one: txt(L.sessionCapNote(one)) };
     });
-    ok(!/Heavy for one workout/.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
-    ok(/Heavy for one workout: Chest 16 sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
+    ok(!/Heavy for one workout/i.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
+    ok(/Heavy for One Workout: Chest 16 Sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
     await P.ctx.close();
   }
 
@@ -360,7 +360,7 @@ async function finish(page) {
     await P.page.evaluate(() => window.__ironlog.ACT.pickToday({ dataset: {} })); await wait(200);
     const cards = await P.page.evaluate(() => [...document.querySelectorAll('#modal .pcard')].map(x => ({ title: ((x.querySelector('b') || {}).textContent || '').trim(), reasons: [...x.querySelectorAll('li')].map(l => l.textContent) })));
     const sq = cards.find(x => /Legs2/.test(x.title)), push = cards.find(x => /Push/.test(x.title));
-    ok(sq && sq.reasons.some(r => /^Quads/.test(r)) && (!push || !push.reasons.some(r => /^Quads/.test(r))), '13. Pick for me: the second workout is its own card, argued from its quads; Push is not', cards);
+    ok(sq && sq.reasons.some(r => /^Quads/.test(r)) && (!push || !push.reasons.some(r => /^Quads/.test(r))), '13. Pick for Me: the second workout is its own card, argued from its quads; Push is not', cards);
     const b2 = await P.page.$('#modal .pcard [data-act="startSession"][data-part="2"]');
     if (b2) { await b2.click(); await wait(200); }
     const d = await P.page.evaluate(() => { const d = window.__ironlog.state.draft; return d && { name: d.dayName, part: d.part || null, ex: d.ex.map(b => b.exId) }; });

@@ -50,7 +50,7 @@ const BAD = 'password1234';
   const a0 = asked[asked.length - 1];
   ok(a0 && a0.pre === sha(BAD).slice(0, 5) && a0.pre.length === 5 && a0.headers['add-padding'] === 'true', 'only the first 5 characters of the password\'s SHA-1 hash are sent, with padding asked for', a0 && a0.pre);
   r = await signup(D, 'a@example.com', 'a strong one 77');
-  ok(r && r.mode === 'wait' && fake.users.has('a@example.com'), 'a password not found in a breach goes through to Check your email', r);
+  ok(r && r.mode === 'wait' && fake.users.has('a@example.com'), 'a password not found in a breach goes through to Check Your Email', r);
   // The service down: sign-up is not blocked.
   hibpDown = true;
   const D2 = await device();

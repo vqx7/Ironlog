@@ -305,7 +305,7 @@ function lastWordIn(
     return {
       tone: 'yellow',
       text: `${exNameIn(M, down.id)} is falling over ${down.wk || TREND_WEEKS} weeks. Check sleep and recovery before adding sets.`,
-      act: { label: 'See the lift', sec: 'exercise', ex: down.id }
+      act: { label: 'See the Lift', sec: 'exercise', ex: down.id }
     };
   // Someone back from a break (nothing since before the last 4 weeks) has
   // history but no recent weeks; "first full week" was wrong for them.
@@ -359,7 +359,7 @@ export function coachIn(M: Model): CoachLine {
         FATIGUE_STALLS
       )}. A deload week may help.`,
       why: `Several main lifts flat together often points to fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. Isolation and core lifts are not counted.`,
-      act: { label: 'Start a deload week', deload: true }
+      act: { label: 'Start a Deload Week', deload: true }
     };
   const inj = injuredSetIn(M);
   const avg = actualAvg4In(M);
@@ -445,13 +445,13 @@ export function coachIn(M: Model): CoachLine {
         tone: 'yellow',
         text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}: it is due a step up, not a new range. The session's target says how.`,
         why: 'Every set reached the top of the range. The next step is more load, or, when one step is large for the load, a few more reps first.',
-        act: { label: 'See the lift', sec: 'exercise', ex: id }
+        act: { label: 'See the Lift', sec: 'exercise', ex: id }
       };
     return {
       tone: 'yellow',
       text: `${exNameIn(M, id)} has stalled. Try another rep range or a close variation for a few weeks.`,
       why: STALL_WHY,
-      act: { label: 'See the lift', sec: 'exercise', ex: id }
+      act: { label: 'See the Lift', sec: 'exercise', ex: id }
     };
   }
   return lastWordIn(M, I, avg, mst, inj);
@@ -529,7 +529,7 @@ export const chkWord = (n: string): string => (n === 'OK' ? 'OK' : n.toLowerCase
 export const CHK_Q: readonly (readonly [string, string, readonly string[]])[] = [
   ['sleep', 'Sleep', ['Poor', 'OK', 'Good']],
   ['energy', 'Energy', ['Low', 'OK', 'High']],
-  ['joints', 'Aches', ['Sore', 'A little', 'None']]
+  ['joints', 'Aches', ['Sore', 'A Little', 'None']]
 ];
 
 /** Readiness and performance shows once this many sessions have check-in answers. */
