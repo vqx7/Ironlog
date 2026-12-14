@@ -26,7 +26,7 @@ import { assemble, baseOf, mergeChunk, saveNow, saveSoon } from './sync';
 import { checkFrom, checkTouched, docsNow, kept } from './logstore';
 import { editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
-import { chunkOf, chunksOf, emptyChunk, isChunkId } from './chunks';
+import { CORE_ARR, CORE_FIELDS, chunkOf, chunksOf, emptyChunk, isChunkId } from './chunks';
 import { normChunk } from './syncnotes';
 import { arr } from './records';
 import type { Rec } from './records';
@@ -55,6 +55,11 @@ interface ActOpts {
   whole?: boolean | undefined;
   /** The change touches only the session in progress, which nothing cached reads (the index, the bests, the pace are built from saved sessions): the caches stay, through every keystroke and tick. */
   inProgress?: boolean | undefined;
+  /** The change touches only what the log keeps beside its dated records (its settings, lifts, routines, injuries,
+      breaks and Recently deleted, the core document) and the workout in progress, never a saved session, cardio entry,
+      weigh-in or measurement: its save, its Undo step and its copy for a failure cover those two documents alone, at
+      the cost of them whatever the length of the log. */
+  core?: true | undefined;
   /** The app's own change, not the lifter's (a fix of a log an older build saved, made once at start): saved at once
       and sent as any change is, it moves no document's edit time, so it never outranks a lifter's edit made before it
       on another phone (sync.ts editsNoted, seenAsIs). Inside another change it is part of that one. */
@@ -71,11 +76,14 @@ interface ActOpts {
    inside drops the caches is kept for the outer one. */
 let depth = 0;
 let dropInside = false;
-/* The log as it was before the first change to the whole log made inside an outer change to the workout alone: the
-   outer change copied the workout only, so a failure puts the rest back from this. */
+/* The log as it was before the first change made inside an outer change that names the documents it touches (the
+   workout alone, or the core and the workout) and touches others: the outer change copied only its own, so a failure
+   puts the rest back from this, and its Undo step reads the rest from it. */
 let logBefore: State | null = null;
-// Whether the outer change being made copied the workout alone (inProgress).
-let outerDraftOnly = false;
+// The documents the outer change being made names as all it touches (scopeOf); null for the whole log.
+let outerScope: ReadonlySet<string> | null = null;
+// Whether a change made inside the outer one touched documents the outer one does not name (above).
+let wideInside = false;
 // Whether the change being made keeps an Undo step: one asked for inside a change that keeps none cannot be taken (the log is half changed by then), so it is said in the error log rather than lost unsaid.
 let outerUndo = false;
 /* The Undo step the newest change kept, until its message names it: the toast that reports a change is
@@ -86,13 +94,37 @@ let lastStep: (typeof undoStack)[number] | undefined;
 let outerBegun: { id: string; begun: boolean; live: boolean } | null = null;
 /** The one document a change to the workout alone touches (chunks.ts: the workout in progress's). */
 const WORKOUT_DOC: ReadonlySet<string> = new Set(['draft']);
+/** The documents a change to the log's core touches: core, and the workout, which a setting often changes too. */
+const CORE_DOCS: ReadonlySet<string> = new Set(['core', 'draft']);
+/** The documents a change names as all it touches (ActOpts inProgress and core); null for the whole log. */
+const scopeOf = (opts: ActOpts): ReadonlySet<string> | null =>
+  opts.inProgress ? WORKOUT_DOC : opts.core ? CORE_DOCS : null;
+/** The log's fields the core document and the workout's hold (chunks.ts chunksOf). */
+const CORE_KEYS: readonly string[] = ['settings', ...CORE_FIELDS, ...CORE_ARR, 'draft'];
+/** A copy of the fields of log `s` the core document and the workout's hold, for a change to them alone to fail back to
+    (put back by putCore): such a change leaves every dated list as it is (the suites check it, logstore.ts checkTouched). */
+function coreCopy(s: State): Rec {
+  const c: Rec = {};
+  for (const k of CORE_KEYS) if (k in s) c[k] = structuredClone(s[k]);
+  return c;
+}
+/** Puts the fields copied by coreCopy back on the log, a field the copy did not hold taken off. */
+function putCore(c: Rec): void {
+  for (const k of CORE_KEYS)
+    if (k in c) state[k] = c[k];
+    else delete state[k];
+}
 
 /** Changes the log with every step a change needs, in order; false when its check refused it. Inside another change it is part of that one. */
 export function act(change: () => void, opts: ActOpts = {}): boolean {
   if (opts.check && !opts.check()) return false;
   if (depth > 0) {
-    // A change to the whole log inside one to the workout alone: the log as it was before it is kept for the outer change to put back if it fails.
-    if (!opts.inProgress && outerDraftOnly && !logBefore) logBefore = structuredClone(state);
+    // A change touching more than the outer one names: the log as it was before it is kept for the outer change to put back if it fails.
+    const inner = scopeOf(opts);
+    if (outerScope && !(inner && [...inner].every(id => outerScope?.has(id)))) {
+      if (!logBefore) logBefore = structuredClone(state);
+      wideInside = true;
+    }
     if (!opts.inProgress) dropInside = true;
     if (opts.undo && !outerUndo) log('act', 'an Undo step was asked inside a change that keeps none');
     change();
@@ -114,15 +146,13 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   const planWas = opts.inProgress ? null : planOf(state);
   let named = false;
   const top0 = undoStack[undoStack.length - 1];
-  /* The step keeps only the documents the change changes: those before it, made from the log now (the workout's alone for
-     a change to the workout alone), are compared with those it leaves as it ends (stepDocs). */
+  const scope = scopeOf(opts);
+  /* The step keeps only the documents the change changes: those before it, made from the log now (those it names alone,
+     for a change that names them), are compared with those it leaves as it ends (stepDocs). */
   if (opts.undo)
-    snapshot(
-      typeof opts.undo === 'function' ? opts.undo : null,
-      new Map(Object.entries(docsNow(state, opts.inProgress ? WORKOUT_DOC : null)))
-    );
-  // In the suites, the documents before a change to the workout alone, to check it changed no other (logstore.ts).
-  const checkBase = opts.inProgress ? checkFrom(state) : null;
+    snapshot(typeof opts.undo === 'function' ? opts.undo : null, new Map(Object.entries(docsNow(state, scope))));
+  // In the suites, the documents before a change that names those it touches, to check it changed no other (logstore.ts).
+  const checkBase = scope ? checkFrom(state) : null;
   // The step this change keeps: a new entry on top, none when the snapshot could not be taken.
   const top = undoStack[undoStack.length - 1];
   const step = opts.undo && top !== top0 ? top : undefined;
@@ -134,11 +164,14 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
       if (lastStep === step) lastStep = undefined;
     });
   /* What a change that fails halfway is put back to: an exact copy of the workout in progress for a
-     change to it alone, else of the whole log, so the next change never saves a half-changed log. */
+     change to it alone, of the core and the workout for one to them, else of the whole log, so the next change never
+     saves a half-changed log. */
   const draftWas = opts.inProgress ? structuredClone(state.draft) : null;
-  const logWas = opts.inProgress ? null : structuredClone(state);
+  const coreWas = scope === CORE_DOCS ? coreCopy(state) : null;
+  const logWas = scope ? null : structuredClone(state);
   outerUndo = !!opts.undo;
-  outerDraftOnly = !!opts.inProgress;
+  outerScope = scope;
+  wideInside = false;
   depth++;
   let inside = false;
   outerBegun = begunBefore();
@@ -146,8 +179,11 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   if (opts.app) editsNoted();
   // Whether kept names were written and the log taken as seen with them (below): put back as seen if the change fails.
   let seen = false;
-  // The log as it was before a change to the whole log made inside this one to the workout alone (logBefore).
+  // The log as it was before a change made inside this one touched documents it does not name (logBefore).
   let wideFrom: State | null = null;
+  // The log's documents as a change that names its documents found them before it named sessions it does not (below).
+  const namedFrom: { docs: Record<string, string> | null } = { docs: null };
+  let wide = false;
   try {
     change();
     /* A session the change would move to another machine stays where it was (normalize.ts keepMachines); for a change
@@ -156,7 +192,13 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
        before the first is written (editsNoted), and the log is taken as seen with them at once (seenAsIs), before
        anything more of the change (its clock) is made. */
     const was = readings || (logBefore && !opts.whole ? machineReadings(logBefore) : null);
-    if (was) named = keepMachines(state, was, editsNoted);
+    /* Sessions named are documents a change that names its own did not: the log's documents are made, as the first is
+       about to be written, for its Undo step to read the rest from (the change touched none of them). */
+    if (was)
+      named = keepMachines(state, was, () => {
+        editsNoted();
+        if (scope && !logBefore && opts.undo && !namedFrom.docs) namedFrom.docs = docsNow(state);
+      });
     if (named) {
       seenAsIs();
       seen = true;
@@ -169,8 +211,10 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   } catch (e) {
     if (logWas) setState(logWas);
     else {
+      // The dated lists as they were before a change made inside touched them, then this change's own documents.
       if (logBefore) setState(logBefore);
-      state.draft = draftWas;
+      if (coreWas) putCore(coreWas);
+      else state.draft = draftWas;
     }
     // The log put back is the one last taken as seen, not the one with the names.
     if (seen) seenAsIs();
@@ -186,11 +230,14 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
     depth--;
     inside = dropInside;
     dropInside = false;
+    wide = wideInside;
+    wideInside = false;
+    outerScope = null;
     logBefore = null;
   }
   if (!opts.inProgress || inside || named) invalidate();
-  // A change to the workout alone touched its document alone: its save writes that one (sync.ts saveNow).
-  const only = opts.inProgress && !inside && !named ? WORKOUT_DOC : undefined;
+  // A change that names the documents it touches touched those alone: its save writes them (sync.ts saveNow).
+  const only = scope && !wide && !named ? scope : undefined;
   /* The step finds what the change changed from the documents the change left, which its save then writes, so the log
      is made into documents once. */
   let next: Record<string, string> | undefined;
@@ -199,8 +246,11 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
        document before it is the log's as it stood before that inner change, which the workout's change had not touched,
        with the workout's as the step began. Such a change is made inside one only after logBefore is kept; were it not,
        the documents as last saved stand in, so no document reads as new to the change and is taken away by its Undo. */
-    if (!only && opts.inProgress)
-      step.base = new Map([...(wideFrom ? Object.entries(docsNow(wideFrom)) : kept.docs), ...step.base]);
+    if (!only && scope)
+      step.base = new Map([
+        ...(wideFrom ? Object.entries(docsNow(wideFrom)) : namedFrom.docs ? Object.entries(namedFrom.docs) : kept.docs),
+        ...step.base
+      ]);
     next = docsNow(state, only);
     stepDocs(step, next, !only);
   }

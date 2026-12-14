@@ -418,7 +418,7 @@ function gymSave(g: Gym): void {
       else delete state.settings.gym;
       gymRefresh();
     },
-    { undo: true }
+    { core: true, undo: true }
   );
   rerenderKeepScroll();
 }
@@ -1101,29 +1101,38 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         ? v
         : null;
     if (!a || !ACCENTS.some(([k]) => k === a)) return;
-    act(() => {
-      if (a === ACCENT0) delete state.settings.accent;
-      else state.settings.accent = a;
-    });
+    act(
+      () => {
+        if (a === ACCENT0) delete state.settings.accent;
+        else state.settings.accent = a;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   prio(t) {
     const k = t.dataset.m;
     const m = MK.find(x => x === k);
     if (!m) return;
-    act(() => {
-      const p = state.settings.priorities;
-      state.settings.priorities = p.includes(m) ? p.filter(x => x !== m) : [...p, m];
-    });
+    act(
+      () => {
+        const p = state.settings.priorities;
+        state.settings.priorities = p.includes(m) ? p.filter(x => x !== m) : [...p, m];
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   hideToggle(t) {
     const k = t.dataset.k || '';
     if (!HIDEABLE_KEYS.has(k)) return;
-    act(() => {
-      const h = state.settings.hidden;
-      state.settings.hidden = h.includes(k) ? h.filter(x => x !== k) : [...h, k];
-    });
+    act(
+      () => {
+        const h = state.settings.hidden;
+        state.settings.hidden = h.includes(k) ? h.filter(x => x !== k) : [...h, k];
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   layoutDefault() {
@@ -1132,15 +1141,18 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         state.settings.hidden = DEFAULT_HIDDEN.slice();
         state.settings.secOrder = defaultOrder();
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast('Default layout on every tab', true);
   },
   layoutAll() {
-    act(() => {
-      state.settings.hidden = [];
-    });
+    act(
+      () => {
+        state.settings.hidden = [];
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast('Every section shown');
   },
@@ -1149,7 +1161,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.settings.secOrder = defaultOrder();
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast('Section order reset on every tab', true);
@@ -1166,7 +1178,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             delete state.settings.gym;
             gymRefresh();
           },
-          { undo: true }
+          { core: true, undo: true }
         );
       rerenderKeepScroll();
     };
@@ -1228,7 +1240,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         delete state.settings.gym;
         gymRefresh();
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast('Your gym cleared: the usual steps apply', true);
@@ -1272,6 +1284,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (k === 'focus') moved = profMoveBands(old, np || {});
       },
       {
+        core: true,
         undo: (): boolean => {
           if (was) state.settings.profile = was;
           else delete state.settings.profile;
@@ -1317,7 +1330,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               syncDraftPlan({ r: now, di: x.di, it: x.it });
             }
           },
-          { check: () => !!now && now.id === R.id, undo: true }
+          { core: true, check: () => !!now && now.id === R.id, undo: true }
         );
         if (!done) return;
         rerenderKeepScroll();
@@ -1350,6 +1363,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         delete state.settings.ownTargets;
       },
       {
+        core: true,
         undo: (): boolean => {
           if (fit) state.settings.bandsFit = fit;
           else delete state.settings.bandsFit;
@@ -1369,10 +1383,13 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   tgtSet(t) {
     const m = MK.find(x => x === t.dataset.m);
     if (!m || hasTarget(m)) return;
-    act(() => {
-      const o = state.settings.ownTargets || [];
-      state.settings.ownTargets = MK.filter(x => x === m || o.includes(x));
-    });
+    act(
+      () => {
+        const o = state.settings.ownTargets || [];
+        state.settings.ownTargets = MK.filter(x => x === m || o.includes(x));
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   // A target the lifter gave taken off: tracked only again, its numbers the app's, with an Undo step.
@@ -1387,7 +1404,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const a = appBand(m);
         state.settings.bands[m] = [a[0], a[1]];
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(`${ML[m]} is tracked only`, true);
@@ -1472,34 +1489,46 @@ const checked = (t: Field): boolean => t instanceof HTMLInputElement && t.checke
 export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   unit(t) {
     const u = t.value === 'kg' ? 'kg' : 'lb';
-    act(() => {
-      state.settings.unit = u;
-    });
+    act(
+      () => {
+        state.settings.unit = u;
+      },
+      { core: true }
+    );
     unitWords();
     render();
   },
   theme(t) {
     const v = t.value;
     if (v !== 'system' && v !== 'dark' && v !== 'light') return;
-    act(() => {
-      state.settings.theme = v;
-    });
+    act(
+      () => {
+        state.settings.theme = v;
+      },
+      { core: true }
+    );
     render();
   },
   style(t) {
     const v = STYLES.find(([k]) => k === t.value);
-    act(() => {
-      // Standard removes the style, so the accent stored under it shows again as it was.
-      if (v) state.settings.style = v[0];
-      else delete state.settings.style;
-    });
+    act(
+      () => {
+        // Standard removes the style, so the accent stored under it shows again as it was.
+        if (v) state.settings.style = v[0];
+        else delete state.settings.style;
+      },
+      { core: true }
+    );
     render();
   },
   rirMode(t) {
     const v = t.value === 'off' || t.value === 'cal' ? t.value : 'on';
-    act(() => {
-      state.settings.rirMode = v;
-    });
+    act(
+      () => {
+        state.settings.rirMode = v;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(
       v === 'off'
@@ -1511,18 +1540,24 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   },
   rirScale(t) {
     const v = t.value;
-    act(() => {
-      if (v === 'half' || v === 'rpe') state.settings.rirScale = v;
-      else delete state.settings.rirScale;
-    });
+    act(
+      () => {
+        if (v === 'half' || v === 'rpe') state.settings.rirScale = v;
+        else delete state.settings.rirScale;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   rirAsk(t) {
     const on = checked(t);
-    act(() => {
-      if (on) state.settings.rirAsk = true;
-      else delete state.settings.rirAsk;
-    });
+    act(
+      () => {
+        if (on) state.settings.rirAsk = true;
+        else delete state.settings.rirAsk;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   rirHalf(t) {
@@ -1532,7 +1567,7 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
         if (on) state.settings.rirHalf = true;
         else delete state.settings.rirHalf;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(
@@ -1544,104 +1579,143 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   },
   timerMode(t) {
     const v = t.value === 'manual' || t.value === 'off' ? t.value : 'auto';
-    act(() => {
-      state.settings.timerMode = v;
-    });
+    act(
+      () => {
+        state.settings.timerMode = v;
+      },
+      { core: true }
+    );
     if (v === 'off') stopTimer();
     rerenderKeepScroll();
   },
   timerSound(t) {
     const on = checked(t);
-    act(() => {
-      state.settings.timerSound = on;
-    });
+    act(
+      () => {
+        state.settings.timerSound = on;
+      },
+      { core: true }
+    );
     if (on) primeAudio();
   },
   timerCompact(t) {
     const on = checked(t);
-    act(() => {
-      state.settings.timerCompact = on;
-    });
+    act(
+      () => {
+        state.settings.timerCompact = on;
+      },
+      { core: true }
+    );
     timerRefresh();
   },
   autoDone(t) {
     const on = checked(t);
-    act(() => {
-      state.settings.autoDone = on;
-    });
+    act(
+      () => {
+        state.settings.autoDone = on;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   weekFrom(t) {
     const v = +t.value;
-    act(() => {
-      const w = weekFromOf(v);
-      if (w) state.settings.weekFrom = w;
-      else delete state.settings.weekFrom;
-    });
+    act(
+      () => {
+        const w = weekFromOf(v);
+        if (w) state.settings.weekFrom = w;
+        else delete state.settings.weekFrom;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   bwEvery(t) {
     const v = +t.value;
-    act(() => {
-      const k = bwEveryKept(v);
-      if (k !== undefined) state.settings.bwEvery = k;
-      else delete state.settings.bwEvery;
-    });
+    act(
+      () => {
+        const k = bwEveryKept(v);
+        if (k !== undefined) state.settings.bwEvery = k;
+        else delete state.settings.bwEvery;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   todayStart(t) {
     const free = t.value === 'free';
-    act(() => {
-      if (free) state.settings.todayStart = 'free';
-      else delete state.settings.todayStart;
-    });
+    act(
+      () => {
+        if (free) state.settings.todayStart = 'free';
+        else delete state.settings.todayStart;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   autoAdj(t) {
     const on = checked(t);
-    act(() => {
-      if (on) delete state.settings.autoAdj;
-      else state.settings.autoAdj = false;
-    });
+    act(
+      () => {
+        if (on) delete state.settings.autoAdj;
+        else state.settings.autoAdj = false;
+      },
+      { core: true }
+    );
   },
   askedShow(t) {
     const on = checked(t);
-    act(() => {
-      if (on) state.settings.askedShow = true;
-      else delete state.settings.askedShow;
-    });
+    act(
+      () => {
+        if (on) state.settings.askedShow = true;
+        else delete state.settings.askedShow;
+      },
+      { core: true }
+    );
   },
   wakeLock(t) {
     const on = checked(t);
-    act(() => {
-      state.settings.wakeLock = on;
-    });
+    act(
+      () => {
+        state.settings.wakeLock = on;
+      },
+      { core: true }
+    );
     if (on && state.draft) wakeOn();
     else if (!on) wakeOff();
   },
   timeBudget(t) {
     const n = numIn(t.value);
-    act(() => {
-      state.settings.timeBudget =
-        n == null || n < LIMITS.budgetMin[0] ? null : Math.min(Math.round(n), LIMITS.budgetMin[1]);
-    });
+    act(
+      () => {
+        state.settings.timeBudget =
+          n == null || n < LIMITS.budgetMin[0] ? null : Math.min(Math.round(n), LIMITS.budgetMin[1]);
+      },
+      { core: true }
+    );
   },
   barKg(t) {
     const n = numIn(t.value);
-    act(() => {
-      // Within the bar's bound in kilograms, the one a save keeps, not 110 in lb and 50 in kg as typed (typedBoundIn).
-      state.settings.barKg = n == null || n <= 0 ? null : typedBoundApp(n, LIMITS.barKg);
-      // Kept with the unit its field shows it in, the app's.
-      if (state.settings.barKg != null) state.settings.barU = appU();
-      else delete state.settings.barU;
-    });
+    act(
+      () => {
+        // Within the bar's bound in kilograms, the one a save keeps, not 110 in lb and 50 in kg as typed (typedBoundIn).
+        state.settings.barKg = n == null || n <= 0 ? null : typedBoundApp(n, LIMITS.barKg);
+        // Kept with the unit its field shows it in, the app's.
+        if (state.settings.barKg != null) state.settings.barU = appU();
+        else delete state.settings.barU;
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
   },
   bwGoalPct(t) {
     const n = numIn(t.value);
-    act(() => {
-      state.settings.bwGoalPct = n == null ? null : Math.min(Math.max(n, -LIMITS.bwRatePct), LIMITS.bwRatePct);
-    });
+    act(
+      () => {
+        state.settings.bwGoalPct = n == null ? null : Math.min(Math.max(n, -LIMITS.bwRatePct), LIMITS.bwRatePct);
+      },
+      { core: true }
+    );
   }
 };
 
@@ -1655,17 +1729,20 @@ export function bandInput(t: Field): void {
     () => {
       state.settings.bands[m][i] = Math.min(Math.max(Math.round(n * 2) / 2, 0), LIMITS.weeklySets);
     },
-    { soon: true }
+    { core: true, soon: true }
   );
 }
 /** A weekly set target left (data-band, on change): never a minimum above the maximum. */
 export function bandChange(t: Field): void {
   const m = MK.find(x => x === t.dataset.band);
   if (!m) return;
-  act(() => {
-    const b = state.settings.bands[m];
-    if (b[0] > b[1]) b.reverse();
-  });
+  act(
+    () => {
+      const b = state.settings.bands[m];
+      if (b[0] > b[1]) b.reverse();
+    },
+    { core: true }
+  );
   rerenderKeepScroll();
 }
 /** A Your gym field left (data-gym, on change). */

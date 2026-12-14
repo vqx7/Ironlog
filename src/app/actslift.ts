@@ -109,7 +109,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
       }
       if (!ed) for (const b of d.ex) if (b.exId === b0.exId) refreshBlock(b);
     },
-    { undo: true }
+    { core: true, undo: true }
   );
   rerenderKeepScroll();
   const named = k === NEW_MACHINE ? name : machineName(e.id, k);
@@ -157,27 +157,30 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      suggestion switch between grey and filled, typed loads stay as typed. */
   loadAsk(t) {
     const fill = t.dataset.v === 'fill';
-    act(() => {
-      if (fill) state.settings.loadFill = 'fill';
-      else delete state.settings.loadFill;
-      const d = state.draft;
-      // Filled in, a row takes what it showed in grey (a load typed above it, else the suggestion), and follows a correction above like carried rows do.
-      if (d)
-        for (const b of d.ex)
-          b.sets.forEach((x, i) => {
-            if (x.done || x.warm || x.drop || x.r != null || x.rir != null) return;
-            if (fill && x.w == null) {
-              const g = greyW(b, i, d.date);
-              if (g != null) {
-                setLoad(x, g, greyU(b, i, d.date));
-                if (g !== b.sw) carried.add(x);
+    act(
+      () => {
+        if (fill) state.settings.loadFill = 'fill';
+        else delete state.settings.loadFill;
+        const d = state.draft;
+        // Filled in, a row takes what it showed in grey (a load typed above it, else the suggestion), and follows a correction above like carried rows do.
+        if (d)
+          for (const b of d.ex)
+            b.sets.forEach((x, i) => {
+              if (x.done || x.warm || x.drop || x.r != null || x.rir != null) return;
+              if (fill && x.w == null) {
+                const g = greyW(b, i, d.date);
+                if (g != null) {
+                  setLoad(x, g, greyU(b, i, d.date));
+                  if (g !== b.sw) carried.add(x);
+                }
+              } else if (!fill && appMade(b, x)) {
+                setLoad(x, null, null);
+                carried.delete(x);
               }
-            } else if (!fill && appMade(b, x)) {
-              setLoad(x, null, null);
-              carried.delete(x);
-            }
-          });
-    });
+            });
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(fill ? 'Loads filled in' : 'Loads in grey');
   },
@@ -232,7 +235,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (renamed) nameMachine(e, key, name);
         if (reset) setMachine(e, key, setup);
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     openModal({ kind: 'machine', b });
     rerenderKeepScroll();
@@ -285,7 +288,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             else blockWords(x);
           }
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(`${e.name} in ${to}`, true);
@@ -321,7 +324,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             else blockWords(x);
           }
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(`${e.name} on ${to === 'plates' ? 'plates' : 'a stack'}`, true);
@@ -432,15 +435,18 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     closeModal();
     // Kept as entered, in the unit the field shows it in.
-    act(() => {
-      if (n != null && n > 0) {
-        e.maxLoad = kg(sh, Math.min(n, liftU(sh) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
-        e.maxLoadU = liftU(sh);
-      } else {
-        delete e.maxLoad;
-        delete e.maxLoadU;
-      }
-    });
+    act(
+      () => {
+        if (n != null && n > 0) {
+          e.maxLoad = kg(sh, Math.min(n, liftU(sh) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
+          e.maxLoadU = liftU(sh);
+        } else {
+          delete e.maxLoad;
+          delete e.maxLoadU;
+        }
+      },
+      { core: true }
+    );
     refreshEx(e.id);
     rerenderKeepScroll();
     const now = EX(e.id);
@@ -488,7 +494,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (goal.w > 0 && gu) e.goalU = gu;
         else delete e.goalU;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     closeModal();
     rerenderKeepScroll();
@@ -506,7 +512,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         delete e.goal;
         delete e.goalU;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     closeModal();
     rerenderKeepScroll();
@@ -542,12 +548,15 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const inc = typedBoundOf(sh, n, LIMITS.step);
     closeModal();
     // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
-    act(() => {
-      e.inc = inc;
-      if (inc > 0) e.incU = liftU(sh);
-      else delete e.incU;
-      stepOnPlans(state.routines, e.id, inc);
-    });
+    act(
+      () => {
+        e.inc = inc;
+        if (inc > 0) e.incU = liftU(sh);
+        else delete e.incU;
+        stepOnPlans(state.routines, e.id, inc);
+      },
+      { core: true }
+    );
     refreshEx(e.id);
     rerenderKeepScroll();
     toast(`Load step for ${e.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
@@ -662,7 +671,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             if (renamed) nameMachine(e, key, named);
             if (reset) setMachine(e, key, setup);
           },
-          { undo: true }
+          { core: true, undo: true }
         );
         rerenderKeepScroll();
         // Says what changed: the name, or else the setup alone.

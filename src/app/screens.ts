@@ -171,7 +171,7 @@ function saveSecOrder(keys0: string[]): void {
     () => {
       state.settings.secOrder[ui.tab] = out;
     },
-    { soon: true }
+    { core: true, soon: true }
   );
 }
 /* A screen places its sections from the saved order itself, and its drawn

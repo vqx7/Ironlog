@@ -407,13 +407,13 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   iUp(t) {
     const d = curRoutineB().days[num(t.dataset.day)];
     if (!d) return;
-    act(() => move(d.items, num(t.dataset.i), num(t.dataset.i) - 1));
+    act(() => move(d.items, num(t.dataset.i), num(t.dataset.i) - 1), { core: true });
     rerenderKeepScroll();
   },
   iDown(t) {
     const d = curRoutineB().days[num(t.dataset.day)];
     if (!d) return;
-    act(() => move(d.items, num(t.dataset.i), num(t.dataset.i) + 1));
+    act(() => move(d.items, num(t.dataset.i), num(t.dataset.i) + 1), { core: true });
     rerenderKeepScroll();
   },
   iDel(t) {
@@ -424,7 +424,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         [gone] = d.items.splice(num(t.dataset.i), 1);
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     if (gone) toast(`${exName(gone.exId)} removed`, true);
@@ -434,19 +434,25 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = R.days[ui.bTarget];
     const exId = t.dataset.ex;
     if (!d || !exId) return;
-    act(() => {
-      d.items.push(newItem(exId));
-      Object.assign(d, trainOn(d));
-    });
+    act(
+      () => {
+        d.items.push(newItem(exId));
+        Object.assign(d, trainOn(d));
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`Added to ${dayLabel(R, ui.bTarget)}`);
   },
   rActive() {
     const id = ui.bRoutine;
     if (typeof id !== 'string') return;
-    act(() => {
-      state.activeRoutineId = id;
-    });
+    act(
+      () => {
+        state.activeRoutineId = id;
+      },
+      { core: true }
+    );
     ui.todayDay = null;
     render();
     toast('Active routine changed');
@@ -468,7 +474,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             for (const r of cc) toTrash('routine', r);
             state.routines = state.routines.filter(r => !ids.has(r.id));
           },
-          { check: () => routineClutter().length > 0, undo: true }
+          { core: true, check: () => routineClutter().length > 0, undo: true }
         );
         if (!done) return;
         if (!state.routines.find(r => r.id === ui.bRoutine)) ui.bRoutine = state.activeRoutineId;
@@ -488,9 +494,12 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       d.id = uid();
       for (const it of d.items) it.uid = uid();
     }
-    act(() => {
-      state.routines.push(r);
-    });
+    act(
+      () => {
+        state.routines.push(r);
+      },
+      { core: true }
+    );
     ui.bRoutine = r.id;
     render();
   },
@@ -510,7 +519,11 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             const first = state.routines[0];
             if (state.activeRoutineId === R.id && first) state.activeRoutineId = first.id;
           },
-          { check: () => !!state.routines.find(r => r.id === R.id) && state.routines.length >= 2, undo: true }
+          {
+            core: true,
+            check: () => !!state.routines.find(r => r.id === R.id) && state.routines.length >= 2,
+            undo: true
+          }
         );
         if (!done) {
           rerenderKeepScroll();
@@ -526,9 +539,12 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   dAdd() {
     const R = curRoutineB();
     if (R.schedule === 'weekly' || R.days.length >= MAX_DAYS) return;
-    act(() => {
-      R.days.push({ id: uid(), name: 'Training Day', rest: false, items: [] });
-    });
+    act(
+      () => {
+        R.days.push({ id: uid(), name: 'Training Day', rest: false, items: [] });
+      },
+      { core: true }
+    );
     ui.bTarget = R.days.length - 1;
     ui.dayFocus = undefined;
     rerenderKeepScroll();
@@ -537,9 +553,12 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   dAddRest() {
     const R = curRoutineB();
     if (R.schedule === 'weekly' || R.days.length >= MAX_DAYS) return;
-    act(() => {
-      R.days.push({ id: uid(), name: 'Rest', rest: true, items: [] });
-    });
+    act(
+      () => {
+        R.days.push({ id: uid(), name: 'Rest', rest: true, items: [] });
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`Day ${R.days.length} added as rest`);
   },
@@ -567,7 +586,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const R = curRoutineB();
     const i = num(t.dataset.day);
     if (!(i >= 1)) return;
-    act(() => move(R.days, i, i - 1));
+    act(() => move(R.days, i, i - 1), { core: true });
     ui.todayDay = null;
     rerenderKeepScroll();
   },
@@ -575,7 +594,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const R = curRoutineB();
     const i = num(t.dataset.day);
     if (!(i < R.days.length - 1)) return;
-    act(() => move(R.days, i, i + 1));
+    act(() => move(R.days, i, i + 1), { core: true });
     ui.todayDay = null;
     rerenderKeepScroll();
   },
@@ -601,7 +620,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         rerenderKeepScroll();
         return;
       }
-      act(() => R2.days.splice(j, 1), { undo: true });
+      act(() => R2.days.splice(j, 1), { core: true, undo: true });
       if (ui.bTarget >= R2.days.length) ui.bTarget = R2.days.length - 1;
       ui.todayDay = null;
       rerenderKeepScroll();
@@ -624,9 +643,12 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!day) return;
     // linkToggle changes the items only when a link can be made or undone, so the change is checked for first.
     let changed = false;
-    act(() => {
-      changed = linkToggle(day.items, f.i, x => x);
-    });
+    act(
+      () => {
+        changed = linkToggle(day.items, f.i, x => x);
+      },
+      { core: true }
+    );
     if (changed) rerenderKeepScroll();
   },
   /* An exercise any record still names (a routine, a session, the workout open or set aside, or anything in Recently
@@ -659,7 +681,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               if (!e.custom && !state.settings.removedLib.includes(id)) state.settings.removedLib.push(id);
             }
           },
-          { check: () => state.exercises.some(x => x.id === id), undo: true }
+          { core: true, check: () => state.exercises.some(x => x.id === id), undo: true }
         );
         rerenderKeepScroll();
         if (done) toast('Exercise deleted', true);
@@ -704,7 +726,7 @@ function itemInput(t: Field): void {
       () => {
         delete f.it.jump;
       },
-      { soon: true }
+      { core: true, soon: true }
     );
     return;
   }
@@ -732,7 +754,7 @@ function itemInput(t: Field): void {
       else if (k === 'repMin') f.it.repMin = clamp(Math.round(n), 1, LIMITS.repRange);
       else if (k === 'repMax') f.it.repMax = clamp(Math.round(n), 1, LIMITS.repRange);
     },
-    { soon: true }
+    { core: true, soon: true }
   );
 }
 
@@ -746,20 +768,23 @@ function itemChange(t: Field): void {
   const f = findItem(t.dataset.uid);
   const k = t.dataset.it;
   let range = '';
-  act(() => {
-    if (!f) return;
-    if ((k === 'repMin' || k === 'repMax') && +f.it.repMin > +f.it.repMax) {
-      if (k === 'repMin') f.it.repMax = f.it.repMin;
-      else f.it.repMin = f.it.repMax;
-      range = repSpan(f.it.repMin, f.it.repMax, '-');
-    }
-    if (k !== 'sets') {
-      // The caches go first, so the workout in progress reads the plan as it now is.
-      invalidate();
-      syncDraftPlan(f);
-      if (k === 'inc') refreshEx(f.it.exId);
-    }
-  });
+  act(
+    () => {
+      if (!f) return;
+      if ((k === 'repMin' || k === 'repMax') && +f.it.repMin > +f.it.repMax) {
+        if (k === 'repMin') f.it.repMax = f.it.repMin;
+        else f.it.repMin = f.it.repMax;
+        range = repSpan(f.it.repMin, f.it.repMax, '-');
+      }
+      if (k !== 'sets') {
+        // The caches go first, so the workout in progress reads the plan as it now is.
+        invalidate();
+        syncDraftPlan(f);
+        if (k === 'inc') refreshEx(f.it.exId);
+      }
+    },
+    { core: true }
+  );
   if (range) toast(`Range set to ${range}`);
   rerenderKeepScroll();
 }
@@ -777,7 +802,7 @@ export function planInput(t: Field): boolean {
         () => {
           d.name = within(t.value, d.name, LIMITS.name);
         },
-        { soon: true }
+        { core: true, soon: true }
       );
     return true;
   }
@@ -791,7 +816,7 @@ export function planInput(t: Field): boolean {
           if (v) d.pmName = v;
           else delete d.pmName;
         },
-        { soon: true }
+        { core: true, soon: true }
       );
     return true;
   }
@@ -802,7 +827,7 @@ export function planInput(t: Field): boolean {
       () => {
         R.name = within(t.value, R.name, LIMITS.name);
       },
-      { soon: true }
+      { core: true, soon: true }
     );
     return true;
   }
@@ -824,9 +849,12 @@ export function planChange(t: Field): boolean {
   if (t.dataset.dayname != null) {
     const d = curRoutineB().days[num(t.dataset.dayname)];
     if (d)
-      act(() => {
-        d.name = within(t.value, d.name, LIMITS.name);
-      });
+      act(
+        () => {
+          d.name = within(t.value, d.name, LIMITS.name);
+        },
+        { core: true }
+      );
     rerenderKeepScroll();
     return true;
   }
@@ -843,7 +871,7 @@ export function planChange(t: Field): boolean {
       () => {
         d.rest = on;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast(
@@ -864,13 +892,16 @@ export function planChange(t: Field): boolean {
     const from = f.r.days[f.di];
     const dest = f.r.days[to];
     if (!from || !dest || (to === f.di && pm === !!f.it.pm)) return true;
-    act(() => {
-      from.items.splice(f.i, 1);
-      if (pm) f.it.pm = true;
-      else delete f.it.pm;
-      dest.items.push(f.it);
-      Object.assign(dest, trainOn(dest));
-    });
+    act(
+      () => {
+        from.items.splice(f.i, 1);
+        if (pm) f.it.pm = true;
+        else delete f.it.pm;
+        dest.items.push(f.it);
+        Object.assign(dest, trainOn(dest));
+      },
+      { core: true }
+    );
     rerenderKeepScroll();
     toast(`Moved to ${dayLabel(f.r, to)}${pm ? `, ${pmNameOf(dest)}` : ''}`);
     return true;
@@ -887,10 +918,13 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   },
   routineName(t) {
     const R = curRoutineB();
-    act(() => {
-      R.name = within(t.value, R.name, LIMITS.name);
-      if (!R.name.trim()) R.name = 'Routine';
-    });
+    act(
+      () => {
+        R.name = within(t.value, R.name, LIMITS.name);
+        if (!R.name.trim()) R.name = 'Routine';
+      },
+      { core: true }
+    );
     if (nameTaken(R.name, R.id)) toast('Another routine has the same name');
     render();
   },
@@ -915,7 +949,7 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
           }
         R.schedule = v;
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     ui.todayDay = null;
     rerenderKeepScroll();
@@ -979,13 +1013,16 @@ export function dropItem(evt: DragEnd): void {
     const a = R.days[from],
       b = R.days[to];
     if (!a || !b || !a.items[oi]) return;
-    act(() => {
-      const [it] = a.items.splice(oi, 1);
-      if (it) {
-        b.items.splice(ni, 0, it);
-        Object.assign(b, trainOn(b));
-      }
-    });
+    act(
+      () => {
+        const [it] = a.items.splice(oi, 1);
+        if (it) {
+          b.items.splice(ni, 0, it);
+          Object.assign(b, trainOn(b));
+        }
+      },
+      { core: true }
+    );
   });
 }
 
@@ -1000,7 +1037,7 @@ export function dropDay(evt: DragEnd): void {
   after(() => {
     const R = curRoutineB();
     if (!R.days[oi] || ni < 0 || ni >= R.days.length) return;
-    act(() => move(R.days, oi, ni));
+    act(() => move(R.days, oi, ni), { core: true });
     ui.todayDay = null;
     ui.bTarget = 0;
     const d = R.days[ni];
@@ -1023,10 +1060,13 @@ export function dropLib(evt: DragEnd): void {
     const R = curRoutineB();
     const d = R.days[to];
     if (isNaN(to) || !exId || !d) return;
-    act(() => {
-      d.items.splice(ni, 0, newItem(exId));
-      Object.assign(d, trainOn(d));
-    });
+    act(
+      () => {
+        d.items.splice(ni, 0, newItem(exId));
+        Object.assign(d, trainOn(d));
+      },
+      { core: true }
+    );
     toast(`${exName(exId)} added to ${dayLabel(R, to)}`);
   });
 }
@@ -1037,7 +1077,7 @@ export function dayKey(dg: HTMLElement, up: boolean): void {
   const i = num(dg.dataset.di);
   const j = i + (up ? -1 : 1);
   if (R.schedule === 'weekly' || !R.days[i] || j < 0 || j >= R.days.length) return;
-  act(() => move(R.days, i, j));
+  act(() => move(R.days, i, j), { core: true });
   ui.todayDay = null;
   ui.bTarget = 0;
   rerenderKeepScroll();

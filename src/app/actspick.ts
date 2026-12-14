@@ -118,10 +118,13 @@ function pickAddDay(m: PickerModal, id: string): void {
     rerenderKeepScroll();
     return;
   }
-  act(() => {
-    d.items.push(m.pm && R.schedule === 'weekly' ? { ...newItem(id), pm: true } : newItem(id));
-    Object.assign(d, trainOn(d));
-  });
+  act(
+    () => {
+      d.items.push(m.pm && R.schedule === 'weekly' ? { ...newItem(id), pm: true } : newItem(id));
+      Object.assign(d, trainOn(d));
+    },
+    { core: true }
+  );
   rerenderKeepScroll();
   // Bodyweight, if this lift counts it and none is logged, is asked on Plan under the lift, not here (the message rule).
   toast(`${exName(id)} added to ${dayLabel(R, di)}${m.pm ? ', second workout' : ''}`);
@@ -134,12 +137,15 @@ function pickSwapItem(m: PickerModal, id: string): void {
   if (f) {
     const day = f.r.days[f.di];
     const q = swapPlan(f.it, f.it.exId, id, f.r, day ? day.id : undefined);
-    act(() => {
-      Object.assign(f.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
-      if (q.jump != null) f.it.jump = q.jump;
-      else delete f.it.jump;
-      f.it.exId = id;
-    });
+    act(
+      () => {
+        Object.assign(f.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
+        if (q.jump != null) f.it.jump = q.jump;
+        else delete f.it.jump;
+        f.it.exId = id;
+      },
+      { core: true }
+    );
   }
   closeModal();
   rerenderKeepScroll();
@@ -663,14 +669,17 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     const saved = savedExercise(e);
     if (saved.machineKind && (kindSet || !kindable(saved))) delete saved.machineKind;
-    act(() => {
-      if (m.isNew) state.exercises.push(saved);
-      else {
-        const i = state.exercises.findIndex(x => x.id === e.id);
-        if (i >= 0) state.exercises[i] = saved;
-      }
-      if (stepEntered) stepOnPlans(state.routines, saved.id, saved.inc ?? null);
-    });
+    act(
+      () => {
+        if (m.isNew) state.exercises.push(saved);
+        else {
+          const i = state.exercises.findIndex(x => x.id === e.id);
+          if (i >= 0) state.exercises[i] = saved;
+        }
+        if (stepEntered) stepOnPlans(state.routines, saved.id, saved.inc ?? null);
+      },
+      { core: true }
+    );
     // After the change, so the session's blocks read the exercise as saved.
     if (!m.isNew) refreshEx(e.id);
     // Created from a picker: it goes straight where the picker was adding or swapping, instead of back to the list for a second tap.

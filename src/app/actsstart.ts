@@ -372,10 +372,13 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      session, the starter stays one tap away as the plan, and the default
      targets stay, with nothing said over the exercise picker. */
   obFree() {
-    act(() => {
-      state.settings.onboarded = true;
-      state.settings.todayStart = 'free';
-    });
+    act(
+      () => {
+        state.settings.onboarded = true;
+        state.settings.todayStart = 'free';
+      },
+      { core: true }
+    );
     startFree();
   },
   histRepeat(t) {

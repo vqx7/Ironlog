@@ -45,9 +45,12 @@ const fullRoutine = (r: NewRoutine): Routine => ({
 function rNewDo(nm: string): void {
   const blank = state.routines.find(r => routineEmpty(r) && r.id !== state.activeRoutineId);
   if (blank) {
-    act(() => {
-      blank.name = nm || blank.name;
-    });
+    act(
+      () => {
+        blank.name = nm || blank.name;
+      },
+      { core: true }
+    );
     ui.bRoutine = blank.id;
     render();
     toast('Reused your empty routine');
@@ -59,9 +62,12 @@ function rNewDo(nm: string): void {
     schedule: 'cycle',
     days: NEW_DAYS.map(x => ({ id: uid(), name: x ? 'Rest' : 'Training Day', rest: !!x, items: [] }))
   };
-  act(() => {
-    state.routines.push(r);
-  });
+  act(
+    () => {
+      state.routines.push(r);
+    },
+    { core: true }
+  );
   ui.bRoutine = r.id;
   render();
 }
@@ -88,21 +94,24 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const same = state.routines.find(x => routineSig(x) === routineSig(r));
     if (from === 'welcome') {
       let pa: ReturnType<typeof profApplyList> = [];
-      act(() => {
-        // First run: the untouched starter routine is replaced by the pick, not
-        // kept beside it. A routine with sessions logged against it always stays.
-        if (same) state.activeRoutineId = same.id;
-        else {
-          state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-          state.routines.push(r);
-          state.activeRoutineId = r.id;
-        }
-        fitTargets(state.routines.find(x => x.id === state.activeRoutineId));
-        // Your training, set in this sheet, applied as its Apply does (else Strength set here leaves the pick's plans as they were, and Settings then offers to apply it).
-        pa = profApplyList(activeRoutine());
-        for (const x of pa) Object.assign(x.it, x.ch);
-        state.settings.onboarded = true;
-      });
+      act(
+        () => {
+          // First run: the untouched starter routine is replaced by the pick, not
+          // kept beside it. A routine with sessions logged against it always stays.
+          if (same) state.activeRoutineId = same.id;
+          else {
+            state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+            state.routines.push(r);
+            state.activeRoutineId = r.id;
+          }
+          fitTargets(state.routines.find(x => x.id === state.activeRoutineId));
+          // Your training, set in this sheet, applied as its Apply does (else Strength set here leaves the pick's plans as they were, and Settings then offers to apply it).
+          pa = profApplyList(activeRoutine());
+          for (const x of pa) Object.assign(x.it, x.ch);
+          state.settings.onboarded = true;
+        },
+        { core: true }
+      );
       ui.todayDay = null;
       ui.tab = 'today';
       pageTo(0);
@@ -119,9 +128,12 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       toast('You already have this routine unchanged. Opened it instead.');
       return;
     }
-    act(() => {
-      state.routines.push(r);
-    });
+    act(
+      () => {
+        state.routines.push(r);
+      },
+      { core: true }
+    );
     ui.bRoutine = r.id;
     render();
     toast(`${r.name} added. Tap **Make Active** to use it.`);
@@ -197,7 +209,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         fixSupersets(day.items);
         if (day.items.length) Object.assign(day, trainOn(day));
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     render();
     toast(`${u.dayName} updated`, true);

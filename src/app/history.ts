@@ -346,7 +346,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         state.trash = state.trash.filter(y => y !== x);
       },
-      { undo: true }
+      { core: true, undo: true }
     );
     rerenderKeepScroll();
     toast('Deleted for good', true);
@@ -363,7 +363,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           () => {
             state.trash = [];
           },
-          { undo: true }
+          { core: true, undo: true }
         );
         render();
         toast('**Recently Deleted** cleared', true);
