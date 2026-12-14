@@ -92,6 +92,10 @@ await page.click('[data-op="bSwap"]');await page.waitForTimeout(80);
 const cm=await ev(()=>{const out=[];let on=false;for(const el of document.querySelectorAll('#pickList > *')){if(el.classList.contains('pick-grp')){on=/Closest matches/i.test(el.innerText);continue;}if(on&&el.matches('.pick'))out.push(el.querySelector('b').innerText);}return out;});
 const pec=cm.indexOf('Pec Deck Fly'),cab=cm.findIndex(n=>/Cable/.test(n));
 ok(pec>=0&&(cab<0||pec<cab),'Cable Fly\'s closest matches have Pec Deck Fly, ahead of the cable lifts: '+cm.join(', '));
+// A fly is replaced by a fly, not a press that shares its helper muscles, however often the press is logged: the demo's
+// log holds many sessions of Barbell Bench Press and none of the other flies (NEW-147, which listed the press third).
+const flies=cm.map(n=>/\bfly|flye|pec deck/i.test(n));
+ok(cm.length===3&&flies.every(Boolean),'Cable Fly\'s closest matches are three flies, none a press however often it is logged: '+cm.join(', '));
 await page.click('#modal [data-act="mClose"]');
 // discard from the Workout sheet at the top
 await ev(()=>(document.getElementById('page')||document.documentElement).scrollTo(0, 0));

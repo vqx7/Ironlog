@@ -127,11 +127,8 @@ const EX_RANK = {
   sets: 3
 } as const;
 
-/** How a replacement is ranked (Swap's closest matches and Limited equipment). */
+/** How a replacement is scored within its place in Swap's order (swapCandsIn): Swap's closest matches and Limited equipment. */
 const SWAP_RANK = {
-  /** A much harder bodyweight lift the lifter does not already do. */
-  tooHard: 4,
-  pattern: 1.5,
   /** Logged before: 1, and 0.1 a session up to 6. */
   logged: 1,
   loggedStep: 0.1,
@@ -140,8 +137,7 @@ const SWAP_RANK = {
   side: 0.3,
   common: 0.3,
   equip: 0.4,
-  stalled: 0.5,
-  injured: 5
+  stalled: 0.5
 } as const;
 
 /** Short on time's order (Short on time, docs/EVIDENCE.md): priority muscles first, then lagging ones, then compound lifts, then the earlier exercise; and the steps taken by the end of each of its three passes, past which it stops (a guard against a loop). */
@@ -697,19 +693,24 @@ function canDoIn(M: Model, e: Pick<Exercise, 'id'>, repMin: number | string | un
 }
 
 /* Closest same-muscle replacements, used by Swap and Limited equipment.
-   Same main muscle and same kind of set (timed or reps) are required; then
-   shared helper muscles, lifts already logged, and like-for-like setup. A
-   cable and a machine set by a pin in its stack are one setup: both keep
-   the load on through the whole range and step by the stack, and Swap is
+   Same main muscle and same kind of set (timed or reps) are required. Then a
+   lift held back comes last: one loading a flagged injury, and a much harder
+   bodyweight lift the lifter does not already do. Then the same movement
+   comes first, so a fly is replaced by a fly and never by a press that shares
+   its helper muscles, however often the press is logged. Within those, the
+   score: shared helper muscles, lifts already logged, and like-for-like
+   setup. A cable and a machine set by a pin in its stack are one setup: both
+   keep the load on through the whole range and step by the stack, and Swap is
    often reached for because the cables are taken, so Cable Fly's closest
    match is Pec Deck Fly rather than another fly on the same cables. */
-function swapScoreIn(M: Model, o: ExerciseLike, e: Exercise, repMin: number | string | undefined): number {
+/** How far back a replacement is held (swapCandsIn): 0 none, 1 a much harder bodyweight lift the lifter does not already do, 2 one loading a flagged injury, 3 both. */
+function swapHeldIn(M: Model, o: ExerciseLike, e: Exercise, repMin: number | string | undefined): number {
+  return (exInjuryIn(M, e) ? 2 : 0) + (HARD_EX.has(e.id) && !HARD_EX.has(o.id) && !canDoIn(M, e, repMin) ? 1 : 0);
+}
+/** A replacement's score within its place in Swap's order (above). */
+function swapScoreIn(M: Model, o: ExerciseLike, e: Exercise): number {
   const I = IDXIn(M);
   let s = e.secondary.filter(x => o.secondary.includes(x)).length;
-  // A much harder bodyweight lift never wins over an easier match unless the lifter already does it.
-  if (HARD_EX.has(e.id) && !HARD_EX.has(o.id) && !canDoIn(M, e, repMin)) s -= SWAP_RANK.tooHard;
-  const po = patternOf(o);
-  if (po && po === patternOf(e)) s += SWAP_RANK.pattern;
   const n = (I.byEx[e.id] || []).length;
   if (n) s += SWAP_RANK.logged + Math.min(n, SWAP_RANK.loggedCap) * SWAP_RANK.loggedStep;
   if (!!e.bw === !!o.bw) s += SWAP_RANK.bw;
@@ -718,7 +719,6 @@ function swapScoreIn(M: Model, o: ExerciseLike, e: Exercise, repMin: number | st
   if (e.equip === o.equip || (loadMode(e) === 'stack' && loadMode(o) === 'stack')) s += SWAP_RANK.equip;
   const st = I.exStats[e.id];
   if (st && st.stalled) s -= SWAP_RANK.stalled;
-  if (exInjuryIn(M, e)) s -= SWAP_RANK.injured;
   return s;
 }
 
@@ -731,6 +731,7 @@ export function swapCandsIn(
   repMin?: number | string
 ): { e: Exercise; s: number }[] {
   const o = EXIn(M, origId);
+  const po = patternOf(o);
   return M.s.exercises
     .filter(
       e =>
@@ -741,8 +742,14 @@ export function swapCandsIn(
         (!equip || equip.has(e.equip)) &&
         !(exclude && exclude.has(e.id))
     )
-    .map(e => ({ e, s: swapScoreIn(M, o, e, repMin) }))
-    .sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name));
+    .map(e => ({
+      e,
+      held: swapHeldIn(M, o, e, repMin),
+      other: po && po === patternOf(e) ? 0 : 1,
+      s: swapScoreIn(M, o, e)
+    }))
+    .sort((a, b) => a.held - b.held || a.other - b.other || b.s - a.s || a.e.name.localeCompare(b.e.name))
+    .map(({ e, s }) => ({ e, s }));
 }
 
 /** One item of a day under Limited equipment: kept (`to` its own lift), swapped (`from` the lift it replaces, `hard` when much harder), or left out (`to` null). */
