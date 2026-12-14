@@ -126,7 +126,7 @@ Open types: 8
 
 Builds named in comments: 90
 
-Marks in r52's moved code (from baselines/r51.html): 3 casts, 66 non-null assertions
+Marks in r52's moved code (from baselines/r51.html): 3 casts, 64 non-null assertions
 Marks in r56's moved code (from baselines/r55.html): 2 casts, 1 non-null assertions
 r129 (2.80): 3 casts from 4 in r52's moved code: the log's map of exercises, its lookup now `exStoredIn` (the record as stored) beside `EXIn`, the lift as on the machine it is on (model.ts), counted with the code written since (Casts: 50 from 49); no cast added.
 r73 (2.28): 8 open types from 9: a sync document's write typed as the document it is (`CloudDoc`, store.ts) where the store's `set` took any record. 1 non-null assertion from 2 in r56's moved code: the device id `takeLease` asserted, gone with the lease the backend never had (2.27-F1).

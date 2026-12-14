@@ -296,7 +296,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       // later set is a PR only when it is stronger (a 315 x 1 from 2024 makes a later 255 x 5 no Weight PR); the tip had
       // said an old best never stops a new set counting as one.
       const otip = await pg.evaluate(() => { const b = document.querySelector('#modal [data-tip]'); return b ? b.getAttribute('data-tip') : ''; });
-      ok(!/never stops/.test(otip) && /a later set is a PR only when it is stronger/.test(otip), '7. R70-7: the sheet\'s tip says a later set is a PR only when it is stronger than the old best', otip);
+      ok(!/never stops/.test(otip) && /a later set is a PR only when it(?:'s| is) stronger/i.test(otip), '7. R70-7: the sheet\'s tip says a later set is a PR only when it is stronger than the old best', otip);
       await pg.fill('#modal input[data-pbind="date"]', '2024-03-01'); await pg.dispatchEvent('#modal input[data-pbind="date"]', 'change'); await wait(150);
       await pg.click('#modal [data-act="pastGo"]'); await wait(300);
       const pk = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'picker' ? m.title : null; });

@@ -663,8 +663,10 @@ const stored = H => H.ev(async secret => {
       for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
       await wait(150);
       const recap = await H.ev(() => (document.getElementById('modal') || {}).innerText || '');
-      const said = (recap.match(/\d+ of \d+ exercise targets? beaten/) || [''])[0];
-      ok(c.line.test(line) && said === (c.beat ? '1 of 1 exercise target beaten' : '0 of 1 exercise target beaten'), `9. ${c.name}: ${c.beat ? 'beaten' : 'not beaten'}, on the screen and in the recap`, { line, said });
+      // The recap names a target beaten and says nothing of one missed (V, 2026-12-13).
+      const said = (recap.match(/Targets? beaten: [^\n]+/) || [''])[0];
+      const named = await H.ev(id => window.__ironlog.EX(id).name, c.ex);
+      ok(c.line.test(line) && (c.beat ? said === `Target beaten: ${named}` : said === '' && !/ of \d+ exercise targets?/.test(recap)), `9. ${c.name}: ${c.beat ? 'beaten' : 'not beaten'}, on the screen and in the recap`, { line, said, named });
       // Beaten is never said of a target the next session asks again: a week on, the target has moved.
       if (c.beat) {
         await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); window.__setClock('2026-11-09T09:00:00'); L.invalidate(); L.ui.tab = 'today'; L.render(); }); await wait(150);

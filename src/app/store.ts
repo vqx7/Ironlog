@@ -118,7 +118,6 @@ interface Ui {
   openItem: unknown;
   dashEx: unknown;
   dashMuscle: string;
-  volMode: string;
   histOpen: unknown;
   modal: Modal | null;
   /** Which sections are open this visit, by their key (view.ts's isOpen). */
@@ -145,7 +144,7 @@ interface Ui {
   wkView?: 'week' | 'month' | undefined;
   /** The Monday of the week This week shows when stepped away from this one; absent for this week. */
   wkWs?: string | undefined;
-  /** The weeks Volume by region averages, picked this visit. */
+  /** The weeks Stats' Muscles averages, picked this visit. */
   regionWk?: number | undefined;
   /** A number typed in a weigh-in field (its id) carried across a switch of the scale's unit, in kg exactly. */
   bwKept?: { id: string; kg: number } | undefined;
@@ -153,6 +152,8 @@ interface Ui {
   dayFocus?: string | undefined;
   /** Stats' bests list shown whole. */
   bestsAll?: boolean | undefined;
+  /** Stats' lists shown whole this visit, by their key (the lifts up, the PRs of 4 weeks). */
+  dashMore?: Partial<Record<string, boolean>> | undefined;
   /** The workout stepped away from to Today with Save for later, by its id, so a workout that replaces it (finished and another started elsewhere) opens as any does; any other way back to the tab clears it. */
   away?: string | null | undefined;
 }
@@ -182,7 +183,6 @@ export const ui: Ui = {
   openItem: null,
   dashEx: null,
   dashMuscle: 'chest',
-  volMode: 'region',
   histOpen: null,
   modal: null,
   folds: {},

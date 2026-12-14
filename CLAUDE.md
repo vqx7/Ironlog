@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r138, version 2.89, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r139, version 2.90, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -25,7 +25,7 @@ stand-in cloud.
 ## How work is done (V, 2026-10-18; PENDING 316)
 
 1. One release is one pull request. GitHub runs every suite in Chromium and in WebKit (the engine of every iPhone
-   browser) and publishes the preview; V tries it on the phone and merges on GitHub's website. That run is the
+   browser) and publishes the preview; Claude merges once it is green (V, 2026-12-13, rule 5). That run is the
    gate (V, 2026-11-02): every job green on the exact head commit, read from GitHub's API: the four shards in
    Chromium, the four in WebKit, since 2.78 the rows' SQL on a Postgres server (`sqltwo`, twice) and, since 2.79, the
    app's own account code on a Supabase test project (`supabase`, OWNER.md G1). It runs the list
@@ -42,11 +42,11 @@ stand-in cloud.
    deleted (`ARCHITECTURE.md` records how it moved, phase by phase from r49). A fix keeps the rules of the modules
    (Invariants, Modules) and comes with its failing test first.
 5. Releases are stacked (each pull request on the one before), so the preview carries the whole stack and V tries
-   it once; V merges them in order. One independent review a stack, over all of it, before the first merge (V,
-   2026-10-21), on the strongest model at full effort when the stack touches storage or sync; briefed to report
-   correctness and data-loss problems only, each with a reproduction run on the stack and on the build before it,
-   report only. Rerun each reproduction before acting; fix what it confirms, with a test; record the rest in
-   `PENDING.md`.
+   it once; Claude merges them in order once every job on each head is green (V, 2026-12-13: "I am not going to
+   manually merge... Just do it correctly for me"). No review a stack (V, 2026-12-13: "no reviews, just do the job perfectly"):
+   the work is right the first time, and one review at the end looks at the app as lifters use it, real-world cases
+   driven through the screens, never backend cases no lifter reaches. What it confirms is fixed with a test; the rest
+   is recorded in `PENDING.md`.
 6. Storage and sync keep the highest bar, because a lost log cannot be rebuilt (Invariants, Data and Sync). The app has a
    handful of users, each updating to the current build (V, 2026-10-24): devices several builds apart, three phones on
    one workout and similar cases are deferred, not ruled out, and stay tracked in `PENDING.md` (337) until users or V
@@ -362,10 +362,23 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
   and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
   colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
-  then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats opens with the week's word, Progressing, Stalled or Regressing, and the coach's one
-  change, the lines it rests on folded under it; lifts in none of its groups are never shown (V, 2026-11-15, NEW-156,
-  `verdictIn`); the Volume radar is drawn from what was logged, never the routine's plan, and always
-  draws; no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
+  then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats answers first (V,
+  2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
+  4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the coach's one change unless it is
+  about one lift, which its card and its workout say; then a
+  section a question, Work Toward (goals and the PRs a rep or two away, `withinReachIn`), Strength, Records, Muscles,
+  Consistency and Body. No word or count is read from the lifts up, stuck and down, on Stats, Today's Coach or the
+  title of Today's Workout Preview (V,
+  2026-12-13: a lifter is not expected to beat every lift every month, and a count of stuck lifts only discourages):
+  Strength shows wins, the lifts moving up, and weak spots by muscle in strength terms (`muscleStrength`: a clear trend
+  falling, or flat with a lift stalled), the muscles rising and holding in a line each; a stalled lift is said on its
+  own card and in its workout; a time window or a change over time is never cut as clutter (V,
+  2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
+  (`regionWk`), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
+  (Auto, 4, 5, 6 or 8 weeks), the day grid reaches back 6 months or all of it, and Weight Lifted shows load times reps
+  week by week, Today's lifted line opening it; the radar on
+  Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
+  the map counts them (`onTarget`); no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
   Stats; no other app is named anywhere a lifter reads, a tip or the Guide included: a number from one keeps its source in docs/EVIDENCE.md (V, 2026-12-05, NEW-280; tests/wording.js 8); no wording about shared phones, someone else or another person; no
   Comeback (former bests); no restyle without V's direction; Sunset Coast (2.77.1) is a style beside Standard, chosen in
   Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another
@@ -465,7 +478,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   WebKit and, if they pass, publishes the preview to `gh-pages` under `preview/` (one slot: the latest pull request
   wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
   Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
-- `main` is protected: V merges on GitHub's website. Check GitHub before saying whether a pull request is merged.
+- `main` is protected (a pull request and the `test` check). Claude merges the stack in order through GitHub's API once
+  every job on each head is green (V, 2026-12-13). Check GitHub before saying whether a pull request is merged.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.

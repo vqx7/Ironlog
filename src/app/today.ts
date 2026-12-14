@@ -86,7 +86,6 @@ import {
   liftsMoving,
   restDay,
   suggest,
-  verdict,
   weekStart,
   weekStats,
   weekStreak
@@ -128,6 +127,8 @@ import {
   measAt,
   noLog,
   nz,
+  liftsWithPR,
+  liftWord,
   recent4w,
   bestSetLine,
   rirShow,
@@ -147,6 +148,7 @@ import {
   minPart,
   section,
   slotted,
+  sparkPoints,
   subsection,
   tabFoot,
   tipButton
@@ -716,7 +718,7 @@ function secondNote(R: Routine, wd: number): string {
 
 /** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
 const startsHelp = (): TemplateResult =>
-  html`<b>Change</b> picks another workout or another way to do this one. <b>Short on Time</b> fits your minutes and keeps the main work at full effort. <b>Pick for Me</b> ranks your days for today and says why. <b>Limited Equipment</b> swaps out what your gym doesn't have. <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, from any day, and it ends by itself. None of it counts against your stats.`;
+  html`<b>Change</b>: another workout, or another way to do this one. <b>Short on Time</b> fits your minutes, main work at full effort. <b>Pick for Me</b> ranks your days for today. <b>Limited Equipment</b> swaps what your gym lacks. <b>Skip It</b> lets this one go. <b>Take a Break</b>: a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(rirScale(), LIGHT_RIR)}), rest days, or an injury, ending by itself. None of it counts against your stats.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -874,17 +876,19 @@ function resumeCard(d: NonNullable<typeof state.draft>): TemplateResult {
 
 /* ---------- under the start card ---------- */
 
-/* Counted PRs only: the latest of the last 4 weeks, and the streak. */
+/* Counted PRs only, by lift (liftsWithPR, as Stats counts them): the lifts with one in the last 4 weeks and the
+   latest, and the streak. */
 function homeTiles(): TemplateResult {
   const sk = weekStreak();
   const pr = recent4w().prs;
+  const nPR = liftsWithPR(pr);
   const last = pr[0];
   const ago = last ? daysBetween(last.date, today()) : null;
   return html`<div class="tiles">
 <button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? 'No streak yet' : sk.weeks + ' week streak'}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${
     freeMode() ? 'Weeks trained in a row' : sk.done ? 'This week done' : `Weeks with ${sk.need}+ sessions`
   }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
-<button class="tile" data-act="goDash" data-sec="bests" aria-label=${`${noLog() ? 'No PRs yet' : `${pr.length} PRs in the last ${RECENT_WEEKS} weeks`}. Open all-time bests`}><div class="tv">${nz(pr.length)}</div><div class="tl">PRs, last ${RECENT_WEEKS} weeks</div><div class="ts">${
+<button class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${nPR} ${liftWord(nPR)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(nPR)}</div><div class="tl">${liftWord(nPR)} with a PR, ${RECENT_WEEKS}\u00a0wk</div><div class="ts">${
     last
       ? `Latest: ${exName(last.exId)}, ${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago + ' days ago'}`
       : 'None yet'
@@ -935,9 +939,8 @@ function liftTags(exId: string): Part {
 /* The day's workout before it starts. The target alone; the full reasoning
    is a hold or hover away. A lift with no history says so once for the whole
    day, not on every row. Its trend lives on Stats (V: guidance before a
-   session, not history). Only a stall is worth a word in the title; a PR
-   last time or a load due is good news (not "5 flagged" for five green PR
-   tags). */
+   session, not history). Its title counts the exercises, never the lifts stalled (V, 2026-12-13: a count of stuck
+   lifts only discourages); a stall is a tag on its own row. */
 /** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
 function asStarted(day: Day, deload: boolean): Day {
   return {
@@ -949,11 +952,6 @@ function asStarted(day: Day, deload: boolean): Day {
 }
 
 function previewCard(day: Day, deload: boolean): TemplateResult {
-  const I = IDX();
-  const flagged = day.items.filter(it => {
-    const st = I.exStats[it.exId];
-    return st && st.stalled;
-  }).length;
   const letters = ssLetters(day.items);
   let fresh = 0;
   const rows = asStarted(day, deload).items.map((it, k) => {
@@ -983,7 +981,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   });
   const first = fresh
     ? html`<p class="small muted u-m0-0n10">${fresh === day.items.length ? 'First time' : `${fresh} new`}: start lighter than you think and stop while the reps still move well. Warm up on the first big lift. ${tipButton(
-        'No history yet, so there is no target. Pick a load you think you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when the reps start to slow. On a barbell or other big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works the load out, catching up quickly over the first few.',
+        'No history yet, so no target. Pick a load you could lift for the top of the rep range with a rep or two to spare, erring light, and stop when reps slow. On a big lift, do 1 or 2 lighter sets of 5 first. From the next session the app works out the load.',
         'About first sessions'
       )}</p>`
     : nothing;
@@ -991,7 +989,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
     sk: 'today:session',
     key: 'session',
     title: 'Workout Preview',
-    sub: flagged ? html`<span class="pill yellow">${flagged} stalled</span>` : `${day.items.length} exercises`,
+    sub: `${day.items.length} exercise${day.items.length === 1 ? '' : 's'}`,
     body: html`${first}${rows}`
   });
 }
@@ -1102,7 +1100,7 @@ const TODAY_OFFER: Readonly<Record<string, () => boolean>> = {
   'today:injuries': () => (state.injuries || []).length > 0,
   'today:moving': () => liftsMoving().length > 0
 };
-/** The coach's tone in words, beside its title when the week has no verdict word: a quiet week, or no lift read yet. */
+/** The coach's tone in words, beside its title. */
 const TONE_WORDS: Readonly<Record<string, string>> = {
   red: 'Act now',
   yellow: 'One change',
@@ -1122,18 +1120,7 @@ function movingCard(): TemplateResult | null {
   if (!all.length) return null;
   const one = all.every(x => x.wk === all[0].wk);
   const spark = (v: readonly number[], k: number): TemplateResult => {
-    const lo = Math.min(...v),
-      hi = Math.max(...v);
-    const pts = v
-      .map((y, i) => {
-        const x = v.length > 1 ? (i / (v.length - 1)) * SPARK.w : SPARK.w / 2;
-        const yy =
-          SPARK.h -
-          SPARK.pad -
-          (hi > lo ? ((y - lo) / (hi - lo)) * (SPARK.h - 2 * SPARK.pad) : (SPARK.h - 2 * SPARK.pad) / 2);
-        return `${r1(x)},${r1(yy)}`;
-      })
-      .join(' ');
+    const pts = sparkPoints(v, SPARK.w, SPARK.h, SPARK.pad);
     return html`<svg class="mvline" width=${SPARK.w} height=${SPARK.h} viewBox=${`0 0 ${SPARK.w} ${SPARK.h}`} aria-hidden="true">${holoLine(`mvg${k}`, SPARK.w)}<polyline points=${pts} stroke=${`url(#mvg${k})`}></polyline></svg>`;
   };
   const rows = all.slice(0, MOVING_ROWS).map((m, k) => {
@@ -1147,7 +1134,7 @@ function movingCard(): TemplateResult | null {
     title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
-    helpBody: `The lifts **Stats** and the coach say are clearly rising, strongest first. Each line is the lift's trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, leaving out lighter and deload sessions, and the set beside it is the heaviest of its latest session. Tap a lift to open it in **Stats**.`,
+    helpBody: `Lifts clearly rising, strongest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }
@@ -1179,15 +1166,13 @@ function todayRest(o: {
     body: homeTiles()
   });
   const c = coach();
-  // The week's word heads the coach's change, as Stats' opening line says them (verdictIn).
-  const v = verdict();
+  /* The coach's tone, never a word read from counts of lifts up and stuck (V, 2026-12-13): no one is expected to beat
+     every lift every week, and a count of stuck lifts only discourages. */
   const coachSec = section({
     sk: 'today:coach',
     key: 'coach',
     title: 'Coach',
-    sub: v.word
-      ? html`<span class=${`pill ${v.tone}`}>${v.word}</span>`
-      : html`<span class=${`pill ${c.tone}`}>${TONE_WORDS[c.tone] || 'Note'}</span>`,
+    sub: html`<span class=${`pill ${c.tone}`}>${TONE_WORDS[c.tone] || 'Note'}</span>`,
     body: html`<p class="u-m0">${c.text}${c.why ? html` ${tipButton(c.why, 'Why')}` : nothing}</p>${coachButton(c)}`
   });
   const inj = injuryCard();

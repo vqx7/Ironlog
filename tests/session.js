@@ -1490,7 +1490,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(btn('sDone', 0, 2), 150);
     const finishAll = async X => { await X.tap('#view [data-act="finish"]', 300); let text = ''; for (let k = 0; k < 6; k++) { const m = await X.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(X); else { if (m.kind === 'recap') text = m.text; await X.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } } return text; };
     const rec = await finishAll(P);
-    ok(/1 of \d exercise targets? beaten/.test(rec) && !/ 0 of/.test(' ' + rec), 'L-39: Finish counts the bench\'s target beaten', rec);
+    ok(/(^|\s)Targets? beaten: .*Bench/.test(rec) && !/ of \d+ exercise targets?/.test(rec), 'L-39: Finish names the bench\'s target beaten, with no count of those missed', rec);
     await P.close();
     // An edit: today chest flagged; the last session opened from History, KG tapped, saved: nothing from today reaches it.
     const E = await lifter();
@@ -3105,6 +3105,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P);
       await P.page.fill(field('w', 0, 0), '185'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       await P.page.fill(field('w', 0, 1), '1855'); await blur(P); await wait(150);
+      // Its tick asks about it, so no note says it first: one message, the question (V, 2026-11-10, Messages).
+      const note = await P.page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; });
+      ok49(!/well above last time/.test(note), 'a slipped digit its tick will ask about is not also told in a note under the question', note);
       const a = await P.rows(0);
       ok49(a[1].w === '1855' && a[2].w === '~185' && a[3].w === '~185', 'a slipped digit (1855 after 185) stays in its own row: the rows under it still show 185 in grey', a);
       await P.page.fill(field('r', 0, 3), '8'); await wait(150);

@@ -55,7 +55,9 @@ import {
   USUAL_BEFORE,
   NEW_LEVEL,
   RIR_TREND,
-  DRIFT_N
+  DRIFT_N,
+  REACH_REPS,
+  TREND_MIN
 } from './formulas';
 import { sameExOnce } from './machines';
 import { trendScope, trendW, liftTrendIn, stallLeftOut, stallReads, stallScopesIn, stallStretch } from './trend';
@@ -65,7 +67,7 @@ import { fmtDateFrom, missedTag } from './format';
 import { LIMITS, isWork } from './records';
 import { hardCreditIn, isHardIn, loadOfIn, noBodyIn, prLoadIn, rirEffIn, rirEstIn, tonnageIn } from './setread';
 import { atUsualLoad, atUsualWork, idxShort } from './usual';
-import { idxPRsIn, prBestOf } from './prs';
+import { idxPRsIn, prAdd, prBestOf, prOfSet, prSoFar } from './prs';
 
 /** The sessions and the lighter ones in a week (idxAutoLighter, idxLightWeeks). */
 type WeekCount = { n: number; l: number };
@@ -1273,4 +1275,48 @@ export function lastOf(
 // Counted once per change and kept with the analytics (dateIndex), not scanned from every session for each of 104 weeks, twice a render.
 export function weekSessionsIn(M: Model, ws: string): number {
   return dateIndexIn(M).weekN[ws] || 0;
+}
+
+/** A lift a PR is within reach of (withinReachIn): its last top set, and the reps more at that load that make one, with its kind. */
+interface Reach {
+  id: string;
+  p: ExPoint;
+  k: number;
+  type: Pr['type'];
+}
+/* The lifts being trained now whose next session can set a PR with a rep or two more than their last top set, at its
+   load and effort, judged by the one PR rule against the sessions on the machine in use (prOfSet): something to work
+   toward that a set in the next session makes, never a prediction. A last session done lighter, a timed hold, a
+   lift with no reps logged and one with fewer sessions than a trend needs are left out. Smallest gap first, then by name. */
+/** The lifts a PR is within REACH_REPS reps of, as Stats' Work Toward lists them. */
+export function withinReachIn(M: Model): Reach[] {
+  const I = IDXIn(M);
+  const out: Reach[] = [];
+  for (const [id, st] of Object.entries(I.exStats)) {
+    const ex = EXIn(M, id);
+    if (!st || !st.current || !st.fresh || ex.timed) continue;
+    const xs = liftReadIn(M, id);
+    // Within reach of a record needs a record to be near: a lift's first sessions set its baseline, every set a PR.
+    if (xs.length < TREND_MIN.sessions) continue;
+    const last = xs[xs.length - 1];
+    if (!last || last.light || last.deload) continue;
+    // The top set: the heaviest, then the most reps at it.
+    const p = last.pts
+      .filter(q => q.r > 0)
+      .reduce<ExPoint | null>(
+        (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),
+        null
+      );
+    if (!p) continue;
+    const h = prSoFar();
+    for (const x of xs) if (!x.dropOnly) prAdd(h, x);
+    for (let k = 1; k <= REACH_REPS; k++) {
+      const pr = prOfSet(ex, h, [], { ...p, r: p.r + k }, noBodyIn(M, ex));
+      if (pr) {
+        out.push({ id, p, k, type: pr.type });
+        break;
+      }
+    }
+  }
+  return out.sort((a, b) => a.k - b.k || EXIn(M, a.id).name.localeCompare(EXIn(M, b.id).name));
 }

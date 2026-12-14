@@ -254,12 +254,13 @@ const PATHS = (s, k) => {
     await q(() => { const L = window.__ironlog; L.ACT.discardNow ? L.ACT.discardNow() : (L.state.draft = null); L.invalidate(); });
 
     // Stats: the average session, and "planned" only while estimates are the model's own.
-    const tile = async () => q(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); const k = [...document.querySelectorAll('.kpi')].find(x => /Average session/.test(x.textContent)); return k ? k.textContent : null; });
+    // Since 2.90 the average workout is a row of This Block vs Last, beside the block before; the plan's minutes stay on Today and Plan.
+    const tile = async () => q(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:consistency'] = true; L.ui.folds['dash:sub:block'] = true; L.render(); const k = [...document.querySelectorAll('#sub-block tr')].find(x => /Average workout/.test(x.textContent)); return k ? { row: k.textContent.replace(/\s+/g, ' '), stats: document.getElementById('view').textContent } : null; });
     let t1 = await tile();
-    ok(t1 && !/planned/.test(t1), 'Stats: with your pace in use, no "planned" beside your average (it would be your average again)' + T, t1);
+    ok(t1 && /\d+\smin/.test(t1.row) && !/planned ~\d+\smin/.test(t1.stats), 'Stats: with your pace in use, the average workout in minutes and no "planned" beside it (it would be your average again)' + T, t1 && t1.row);
     await setup([['2026-10-01', 4], ['2026-10-05', 4], ['2026-10-08', 4]]);
     t1 = await tile();
-    ok(await paceNow() === 1 && t1 && /planned ~\d+\smin/.test(t1), 'Stats: with the model in use, "planned ~N min" stays' + T, t1);
+    ok(await paceNow() === 1 && t1 && /\d+\smin/.test(t1.row) && !/planned ~\d+\smin/.test(t1.stats), 'Stats: with the model in use, the average workout in minutes, the plan\'s minutes left to Today and Plan' + T, t1 && t1.row);
     // The Guide says it.
     const g = await q(() => { const L = window.__ironlog; L.ACT.guideOpen(); const s = document.querySelector('#modal'); s.querySelectorAll('details').forEach(d => d.open = true); const t = s.innerText; return { t: /Minutes[\s\S]{0,40}worked out from your sets, reps, and rest/.test(t) && /newest 8/.test(t), over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth }; });
     ok(g.t && !g.over, 'the Guide explains the minutes, with no overflow' + T, g);

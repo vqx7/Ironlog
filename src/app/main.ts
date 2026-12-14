@@ -79,7 +79,6 @@ import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
-import { REGION_WKS, VOL_MODES } from './layout';
 import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
 import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
@@ -166,6 +165,7 @@ import {
   liftMachines,
   liftMax,
   liftRead,
+  withinReach,
   liftsMoving,
   liftU,
   lighterLoad,
@@ -199,7 +199,6 @@ import {
   rackTol,
   rankDays,
   rankExercises,
-  readiness,
   recentExIds,
   recentLighter,
   recovery,
@@ -308,7 +307,6 @@ import {
   prsWithin,
   recent4w,
   regionSrc,
-  regionWk,
   routineClutter,
   sessionLength,
   sessionsOn,
@@ -338,7 +336,7 @@ import {
 import { updateStart } from './update';
 import { bwEvery, profApplyList, profMoveBands, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './plan';
-import { bestsBoard, exHeadline, goalLine, risingWords, whtrLine } from './stats';
+import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
 import { bwDueCard, obActive, obGate, obTour, parseHeight } from './today';
 import {
@@ -630,7 +628,6 @@ function exposeForTests(): void {
     loadReadOf,
     typedBoundOf,
     typedBoundApp,
-    VOL_MODES,
     liveLogFetch,
     regionSrc,
     fitTargets,
@@ -831,8 +828,6 @@ function exposeForTests(): void {
     joinExercises,
     toastPending,
     noteOnce,
-    regionWk,
-    REGION_WKS,
     SAFETY_TXT,
     libFiltered,
     nameMatch,
@@ -924,7 +919,6 @@ function exposeForTests(): void {
     injuredSet,
     prLoad,
     statsUpTo,
-    readiness,
     bwRef,
     weekRoutine,
     logBack,
@@ -947,12 +941,13 @@ function exposeForTests(): void {
     templateSigsBefore,
     bandOf,
     picsTidy,
-    risingWords,
     // A set as the app writes it, by the lift's id: Today's Lifts moving is checked against it.
     // A suite gives a number alone: read in the unit its 0.05 steps say, as a load the app made is.
     setShortOf: (id: string, w: number, r: number): string => setShort(EX(id), { w, r, u: unitOnGrid(w) }),
     // Today's Lifts moving, so tests/engine.js compares the page's answer with the engine's in Node.
     liftsMoving,
+    // Stats' Within Reach, the same way.
+    withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.
     noBody,
     // The tape row's sentence and the one count of minutes left.

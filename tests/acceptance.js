@@ -41,11 +41,17 @@ ok(/^total$/i.test(f('JM Press').head.trim())&&/^Total weight, bar included\.$/.
 ok(/^Reps per side:/.test(f('Cable Woodchop').side),'woodchop: reps per side');
 await startDay('Back');lb=await labels();
 ok(/^added$/i.test(f('Pull-up').head.trim())&&/^Weight you add\. 0 for bodyweight\.$/.test(await sheetWords('Pull-up')),'pull-up: an "Added" column, only what you add in its sheet');
-// mix-up warning
-const w0=await ev(()=>{const b=window.__ironlog.state.draft.ex[0];return window.__ironlog.IDX().exStats[b.exId].last.topW;});
-await page.fill('[data-f="w"][data-b="1"][data-s="0"]','500');await page.locator('[data-f="w"][data-b="1"][data-s="0"]').blur();await page.waitForTimeout(150);
+// mix-up warning: a load 1.8 times last time's, in the lift's own unit, is a per-dumbbell or per-side mix-up the tick takes
+// with no question, so the note says it; one past twice the heaviest is asked about at the tick, so no note says it first.
+const mix=await ev(()=>{const L=window.__ironlog;const b=L.state.draft.ex[1];const e=L.EX(b.exId);const top=L.IDX().exStats[b.exId].last.topW;const k=L.liftU(e)==='lb'?1/0.45359237:1;return {near:String(Math.round(top*k*1.8)),far:String(Math.round(top*k*2.6))};});
+await page.fill('[data-f="w"][data-b="1"][data-s="0"]',mix.near);await page.locator('[data-f="w"][data-b="1"][data-s="0"]').blur();await page.waitForTimeout(150);
 const toast=await ev(()=>document.getElementById('toast').hidden?'':document.getElementById('toast').innerText);
-ok(/well above last time/.test(toast)&&/logged as/.test(toast),'far-off load prompts a units check',toast);
+ok(/well above last time/.test(toast)&&/logged as/.test(toast),'a load 1.8 times last time\'s prompts a units check',{toast,mix});
+// The note is said once per exercise per workout (keyed by the workout's id): a new id, so the next load is judged afresh.
+await ev(()=>{const L=window.__ironlog;L.state.draft.id+='x';document.getElementById('toast').hidden=true;});
+await page.fill('[data-f="w"][data-b="1"][data-s="1"]',mix.far);await page.locator('[data-f="w"][data-b="1"][data-s="1"]').blur();await page.waitForTimeout(150);
+const toast2=await ev(()=>document.getElementById('toast').hidden?'':document.getElementById('toast').innerText);
+ok(!/well above last time/.test(toast2),'a load its tick will ask about is not told in a note first',{toast2,mix});
 // long press on a tip button: tip shows, action does not fire
 await ev(()=>(document.getElementById('page')||document.documentElement).scrollTo(0, 0));
 const lp=await ev(async()=>{const btn=document.querySelector('[data-act="sAdd"][data-b="0"]');const n0=window.__ironlog.state.draft.ex[0].sets.length;const r=btn.getBoundingClientRect();const o={bubbles:true,cancelable:true,pointerType:'touch',clientX:r.x+5,clientY:r.y+5,pointerId:7,isPrimary:true};

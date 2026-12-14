@@ -486,15 +486,14 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       toast('Hidden. **Settings**, **Layout** brings it back.');
       return;
     }
-    if (raw === 'svol') ui.volMode = 'load';
-    if (m && MK.some(k => k === m)) {
-      ui.dashMuscle = m;
-      if (sec === 'volume') ui.volMode = 'trend';
-    }
+    // A muscle opens its weeks one by one, under Muscles.
+    const muscle = m && MK.some(k => k === m) ? m : null;
+    if (muscle) ui.dashMuscle = muscle;
+    const sub = raw !== sec ? raw : sec === 'volume' && muscle ? 'trend' : null;
     if (ex) ui.dashEx = ex;
     if (sec) {
       ui.folds['dash:' + sec] = true;
-      if (raw !== sec) ui.folds['dash:sub:' + raw] = true;
+      if (sub) ui.folds['dash:sub:' + sub] = true;
     }
     ui.tab = 'dash';
     pageTo(0);
@@ -504,7 +503,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const el = document.getElementById('sec-' + sec);
         if (el) {
           if (el instanceof HTMLDetailsElement) el.open = true;
-          const inner = raw !== sec ? document.getElementById('sub-' + raw) : null;
+          const inner = sub ? document.getElementById('sub-' + sub) : null;
           if (inner instanceof HTMLDetailsElement) inner.open = true;
           const tgt = inner || el;
           if (tgt.scrollIntoView) tgt.scrollIntoView({ block: 'start' });

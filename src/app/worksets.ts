@@ -1342,6 +1342,8 @@ export function mixCheck(bi: number, si: number): void {
   if (!(last > 0) || longBreak(lastX, d.date)) return;
   const r = +(s.w ?? 0) / last;
   if (r >= MIX_RANGE[0] && r <= MIX_RANGE[1]) return;
+  // A load its tick will ask about is said there, in the question, so no note goes over that question.
+  if (!s.done && oddLoad(b, si, d.date) != null) return;
   const key = d.id + ':' + bi;
   if (mixSeen.has(key)) return;
   mixSeen.add(key);

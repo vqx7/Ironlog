@@ -83,7 +83,7 @@ export function notesTakenOver(): void {
 const LOGK = KEY + '.log';
 /** Week or Month in This week on Today, per device. */
 export const WKVIEW_KEY = KEY + '.wkView';
-/** How many weeks Stats' By region averages, per device. */
+/** How many weeks Stats' Muscles averages, per device. */
 export const REGION_KEY = KEY + '.regionWk';
 /** The muscle map's view, flat or 3D, per device. */
 export const MAPVIEW_KEY = KEY + '.mapView';

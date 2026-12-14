@@ -135,7 +135,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(/RPE 6 at 40\skg against a target of RPE 9/.test(r.text) && !/RIR/.test(r.why), 'on the RPE scale, an easy set\'s reason says RPE 6 against a target of RPE 9, and Why this target says no RIR (r52: "RIR 4 ... a target of 1")', r);
     await log([ses('e1', '2026-10-08', 'bench', [6, 10], [[40, 8, 4], [40, 8, 4], [40, 8, 4]])], { unit: 'kg', rirScale: undefined });
     const w = await ev(() => { const L = window.__ironlog; return L.suggest('bench', { ...L.planFor('bench'), repMin: 6, repMax: 10, rir: 1 }, {}).text; });
-    ok(/RIR 4 at 40\skg against a target of 1, so that load was light/.test(w), 'in whole reps in reserve the words are as before', w);
+    ok(/RIR 4 at 40\skg against a target of 1, so that was light/.test(w), 'in whole reps in reserve the words are as before', w);
     await setStep('bench', null);
   }
 
@@ -178,10 +178,11 @@ const FILE = process.argv[2] || 'index.html';
         });
       S.sessions = out; S.draft = null; L.state = L.normalize(S); L.invalidate(); L.saveNow();
       L.ui.tab = 'dash'; L.render();
-      const vol = [...document.querySelectorAll('#dashSummary .srow')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).find(t => /^Volume/.test(t)) || '';
-      return { n: out.length, vol, coach: L.coach().text, label: L.regionSrc().label };
+      // Since 2.90 Muscles names the one muscle furthest under its target, and nothing when none is.
+      const short = document.querySelector('#sec-volume .sactp');
+      return { n: out.length, short: short ? short.textContent : null, coach: L.coach().text, label: L.regionSrc().label };
     });
-    ok(built.n === 12 && /Every muscle at or above target/.test(built.vol) && !/Add /.test(built.coach) && built.label === 'the 2 full weeks after your first week', 'the starter routine followed set for set for three weeks, its first week finding loads: every muscle at or above target, no "add sets", and the radar says it uses the 2 full weeks after the first (r53: muscles below target from the first week\'s sets)', built);
+    ok(built.n === 12 && built.short === null && !/Add /.test(built.coach) && built.label === 'the 2 full weeks after your first week', 'the starter routine followed set for set for three weeks, its first week finding loads: every muscle at or above target, no "add sets", and the radar says it uses the 2 full weeks after the first (r53: muscles below target from the first week\'s sets)', built);
     // The same routine with only its first week logged, the week of 5 October: no average yet, and the words say when one comes.
     const first = await ev(() => {
       const L = window.__ironlog; const S = L.state;
@@ -197,8 +198,9 @@ const FILE = process.argv[2] || 'index.html';
       // Since 2.70 (NEW-156) the coach's change opens Stats, after the week's word, and the lines under it fold under Why.
       L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:why'] = true; L.ui.volMode = 'avg'; L.render();
       const rows = [...document.querySelectorAll('#dashSummary .srow')].map(txt);
-      const line = txt(document.querySelector('#dashSummary .vline'));
-      const recent = txt([...document.querySelectorAll('#view [data-mkey="volume"] p')].find(e => /Averaged over|An average/.test(e.textContent)));
+      // Since 2.90 the coach's change is Stats' whole opening.
+      const line = txt(document.querySelector('#dashSummary .sact .st'));
+      const recent = txt([...document.querySelectorAll('#view [data-mkey="volume"] p')].find(e => /Hard sets a week over|An average/.test(e.textContent)));
       L.ui.volMode = 'trend'; L.ui.dashMuscle = 'chest'; L.render();
       const head = txt([...document.querySelectorAll('#view p.headline')].find(e => /^Chest\./.test(txt(e))));
       return { line, volume: rows.find(t => /^Volume/.test(t)) || '', change: rows.find(t => /^Change/.test(t)) || null, recent, head };
@@ -211,7 +213,7 @@ const FILE = process.argv[2] || 'index.html';
         out.push({ id: 'x' + w + 'd' + i, date, dayIdx: i, dayId: day.id, dayName: day.name, routineId: R.id, notes: '', ex: day.items.map(it => ({ exId: it.exId, rr: [+it.repMin, +it.repMax], sets: Array.from({ length: +it.sets }, () => ({ w: 40, r: +it.repMin, rir: +it.rir, done: true })) })) }); });
       S.sessions = out; L.state = L.normalize(S); L.invalidate(); L.saveNow(); return true; });
     const r3 = w3 && await said();
-    ok(/^Averaged over the 1 full week after your first week\./.test(r3.recent), 'in its third week Recent average says it is the 1 full week after the first, as the radar does (r53: "the 1 week with training in the last 4")', r3);
+    ok(/^Hard sets a week over the 1 full week after your first week\./.test(r3.recent), 'in its third week Muscles says it is the 1 full week after the first, as the radar does (r53: "the 1 week with training in the last 4")', r3);
   }
 
   // ---- "Add sets" only when the plan itself is short of the target (the audit V asked for).
@@ -234,7 +236,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(/: do every planned set, to 3 or fewer reps in reserve\./.test(r) && !/Add \d+ sets? a week/.test(r), 'a plan that reaches every target, with planned sets skipped: the coach says to do every planned set, not to add sets (r53: "Add a set a week to" a lift the plan already has enough of)', r);
     // The same on the RPE scale: the line says the effort as RPE, as the engine's reasons do since r54.
     const rp = await ev(() => { const L = window.__ironlog; L.state.settings.rirScale = 'rpe'; L.invalidate(); const c = L.coach(); L.state.settings.rirScale = undefined; L.invalidate(); return { text: c.text, why: c.why || '' }; });
-    ok(/: do every planned set, to RPE 7 or harder\./.test(rp.text) && /counts as hard at RPE 7 or harder, so a planned set skipped, or ended at RPE 6 or easier/.test(rp.why) && !/reps in reserve/.test(rp.text + rp.why), 'on the RPE scale that line and its tip say RPE 7 or harder, not reps in reserve', rp);
+    ok(/: do every planned set, to RPE 7 or harder\./.test(rp.text) && /sets skipped or ended at RPE 6 or easier\. A set counts as hard at RPE 7 or harder/.test(rp.why) && !/reps in reserve/.test(rp.text + rp.why), 'on the RPE scale that line and its tip say RPE 7 or harder, not reps in reserve', rp);
   }
 
   // ---- How long a lift has stalled, from the stall's own stretch (the audit V asked for: "3 weeks" was said of a lift flat for ten).
@@ -248,7 +250,7 @@ const FILE = process.argv[2] || 'index.html';
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
     const c = await ev(() => { const L = window.__ironlog; const S = L.state; for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]]; L.invalidate(); return { text: L.coach().text, plan: L.planFor('machCurl').repMax }; });
-    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks: it is due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
+    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. It's due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
   }
 
   // ---- An every-other-day routine counts 3 sessions as a week on plan (V's call, 2026-10-18, after the audit).
@@ -298,22 +300,20 @@ const FILE = process.argv[2] || 'index.html';
       S.sessions = out; S.draft = null; L.state = L.normalize(S); L.invalidate(); L.saveNow();
       const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
       const a = L.actualAvg4(); const st = L.muscleStatus(a);
-      L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:weak'] = true; L.ui.volMode = 'region'; L.render();
-      const vol = txt([...document.querySelectorAll('#dashSummary .srow')].find(e => /^Volume/.test(txt(e))));
-      const radar = txt([...document.querySelectorAll('#view p.headline')].find(e => /region/i.test(e.textContent)));
-      const flagged = [...document.querySelectorAll('#view .tag')].filter(e => e.textContent === 'Below Target').length;
-      L.ui.volMode = 'avg'; L.render();
+      // Since 2.90 Muscles names the one muscle furthest under its target (`.sactp`), its bars the rest.
+      L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render();
+      const short = txt(document.querySelector('#sec-volume .sactp'));
       const row = [...document.querySelectorAll('#view .mrow')].find(e => /^Chest/.test(txt(e)));
       L.ui.tab = 'today'; L.ui.folds['today:map'] = true; L.ui.mapSrc = 'avg'; L.render();
       const legend = txt(document.querySelector('.bm-legend'));
-      return { weeks: a && a._weeks, chest: a && Math.round(a.chest * 100) / 100, st: Object.fromEntries(['chest', 'upperBack', 'lats', 'sideDelts'].map(m => [m, st[m].st])), coach: L.coach().text, vol, radar, flagged, row: row ? row.querySelector('.fill').className : '', legend };
+      return { weeks: a && a._weeks, chest: a && Math.round(a.chest * 100) / 100, st: Object.fromEntries(['chest', 'upperBack', 'lats', 'sideDelts'].map(m => [m, st[m].st])), coach: L.coach().text, short, row: row ? row.querySelector('.fill').className : '', legend };
     }, [from, opts]);
     const three = await mwf('2026-09-14', {});
-    ok(three.weeks === 3 && three.chest === 6.67 && three.st.chest === 'plan' && three.coach === 'Every muscle on plan, nothing stalled.' && /Every muscle on plan\./.test(three.vol) && three.radar === 'Every region on plan.' && three.flagged === 0 && /\bplan\b/.test(three.row) && /Below Target 0/.test(three.legend) && /On Plan 2/.test(three.legend), 'Strength 5 x 5 on Monday, Wednesday and Friday, every set done: over 3 weeks holding four A days, chest at 6.7 of 7 is on plan in the coach, the summary, Muscles, Volume, the radar and the map, not below target (r53 and r54 before this: "do every planned set" to a lifter doing every one)', three);
+    ok(three.weeks === 3 && three.chest === 6.67 && three.st.chest === 'plan' && three.coach === 'Every muscle on plan, nothing stalled.' && three.short === '' && /\bplan\b/.test(three.row) && /Below Target 0/.test(three.legend) && /On Plan 2/.test(three.legend), 'Strength 5 x 5 on Monday, Wednesday and Friday, every set done: over 3 weeks holding four A days, chest at 6.7 of 7 is on plan in the coach, the summary, Muscles, Volume, the radar and the map, not below target (r53 and r54 before this: "do every planned set" to a lifter doing every one)', three);
     const one = await mwf('2026-09-28', {});
-    ok(one.weeks === 1 && one.chest === 5 && one.coach === 'Every muscle on plan, nothing stalled.' && one.flagged === 0, 'the same after one full week, a B, A, B week: chest at 5 of 7 is on plan, five muscles read nothing below target', one);
+    ok(one.weeks === 1 && one.chest === 5 && one.coach === 'Every muscle on plan, nothing stalled.' && one.short === '', 'the same after one full week, a B, A, B week: chest at 5 of 7 is on plan, five muscles read nothing below target', one);
     const cut = await mwf('2026-09-14', { cut: 4 });
-    ok(cut.st.chest === 'under' && cut.st.upperBack === 'plan' && /^Chest: 6\.3 hard sets a week, target 7-20\. Your plan has 7\.5: do every planned set/.test(cut.coach) && cut.flagged === 1, 'one bench set skipped on an A day in those weeks: chest is below target and the coach says to do every planned set, while upper back, every set done, stays on plan', cut);
+    ok(cut.st.chest === 'under' && cut.st.upperBack === 'plan' && /^Chest: 6\.3 hard sets a week, target 7-20\. Your plan has 7\.5: do every planned set/.test(cut.coach) && /^→ ?Chest 0\.7 sets a week short of 7\./.test(cut.short), 'one bench set skipped on an A day in those weeks: chest is below target and the coach says to do every planned set, while upper back, every set done, stays on plan', cut);
     const swap = await mwf('2026-09-14', { swap: 6 });
     ok(swap.st.chest === 'under' && /^Chest: /.test(swap.coach), 'an A day due and B trained instead in those weeks: the A day\'s chest sets were due and not done, so chest reads below target', swap);
     const free = await mwf('2026-09-14', { free: true });

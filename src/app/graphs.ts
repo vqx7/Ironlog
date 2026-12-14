@@ -101,7 +101,7 @@ export function rangeKey(id: string, def?: string): string {
   return RANGES.some(r => r[0] === k) && typeof k === 'string' ? k : def || 'base';
 }
 /** A weekly chart's weeks, oldest first, each marked when it is still ahead. */
-export function weekWindow(first: string | null, id: string, base?: number): { wk: string; fut: boolean }[] {
+function weekWindow(first: string | null, id: string, base?: number): { wk: string; fut: boolean }[] {
   const b = base || CHART_WEEKS;
   const cur = weekStart(today());
   if (!first) return [];
@@ -726,7 +726,7 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
   }
 }
 
-/** The balance radar, built from the same source the table on screen uses. */
+/** The balance radar, built from the one window every weekly average on Stats reads (regionSrc). */
 function radarChart({ blue, green }: Pal): void {
   const regs = regionBalance(regionSrc().src);
   // Drawn up to CS.radarMax, the real share in the table and the tooltip.

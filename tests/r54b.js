@@ -469,7 +469,7 @@ const FILE = process.argv[2] || 'index.html';
     ok(lt.stalled === true && /Stalled over the last 4 weeks\. Try another rep range or a variation\./.test(lt.head) && /has stalled\. Try another rep range or a close variation/.test(lt.coach) && !/top of (its|the) range/.test(lt.head + lt.coach), 'both days flat, last done on the light day at 60 x 12 x 3, the bottom of its 12 to 15: Stats and the coach say stalled, try another range, not at the top of the range (it read the heavy day\'s 6 to 10)', lt);
     await log(two(() => 60, 10));
     const hv = await reads();
-    ok(hv.stalled === true && /Stalled at the top of the range: due a step up\./.test(hv.head) && /is at the top of its range at 100\skg and has stalled over the last 4 weeks: it is due a step up/.test(hv.coach), 'both days flat, last done on the heavy day at 100 x 10 x 3, the top of its 6 to 10: Stats and the coach say at the top of the range, due a step up, as before this fix', hv);
+    ok(hv.stalled === true && /Stalled at the top of the range: due a step up\./.test(hv.head) && /is at the top of its range at 100\skg and has stalled over the last 4 weeks\. It's due a step up/.test(hv.coach), 'both days flat, last done on the heavy day at 100 x 10 x 3, the top of its 6 to 10: Stats and the coach say at the top of the range, due a step up, as before this fix', hv);
     await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); for (const d of R.days) d.items = d.items.filter(i => i.uid !== 'lb1'); L.saveNow(); });
   }
 

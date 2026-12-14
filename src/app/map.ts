@@ -31,7 +31,7 @@ import { andList, r1, today } from './util';
 import { actualAvg4, hasTarget, IDX, muscleStatus, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
-import { noLog } from './display';
+import { noLog, onTarget } from './display';
 import { section, tipButton } from './view';
 import { toast } from './toast';
 import { rerenderKeepScroll } from './page';
@@ -807,7 +807,7 @@ export function mapCard(): TemplateResult {
       src === 'avg' && avg
         ? `${hsw(x.v)} on average over ${avgWeeksTxt(avg)}`
         : `${r1(x.v)} hard set${r1(x.v) === 1 ? '' : 's'} so far this week`
-    }${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Weekly Trend</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+    }${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
     const low = MK.filter(m => hasTarget(m) && lowSt(S(m)));
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
@@ -827,12 +827,8 @@ export function mapCard(): TemplateResult {
       const n = MK.filter(m => hasTarget(m) && metSt(S(m))).length;
       return `${n} of ${N} on target so far`;
     }
-    const sa = muscleStatus(avg);
-    const inA = MK.filter(m => {
-      const q = sa[m];
-      return hasTarget(m) && !!q && metSt(q);
-    }).length;
-    return `${inA} of ${N} on target`;
+    const t = onTarget(avg);
+    return `${t.n} of ${t.of} on target`;
   })();
   const v3 = mapView() === '3d';
   B3.status = st;

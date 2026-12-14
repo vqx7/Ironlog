@@ -118,7 +118,7 @@ Since r61 every number a rule uses is a named constant in `src/app/`, declared o
 - `STALL` sessions: 6, days: 21, min: 4, noProgress: 3 (formulas): the stall test's last 6 sessions, widened to 21 days, at least 4, and no PR in the last 3. Conventions (r30 to r32; Moving and stalls, above).
 - `DRIFT_N` 3 (formulas): the readings over a lift's last 3 sessions, RIR climbing at one load and back sets fading. A convention, release not recorded.
 - `FATIGUE_STALLS` 3 (coach): main lifts stalled at once that suggest a deload week. A convention, in every build kept since r11 (the release that set it is not recorded) (only compound lifts with an estimate count, r31, Second review conventions, above). Since 2.70 (NEW-167) not in a week whose word is Progressing: lifts flat together point to fatigue only while progress has stopped broadly, the premise of the convention itself.
-- The week's word (2.70, NEW-156, `verdictIn`): a rule, no number. Progressing while the lifts rising outnumber those stalled and falling together, Regressing while the falling outnumber the rising, Stalled otherwise; it reads the app's own rising (`GROW_PCT`), falling and stall tests (`STALL`), above, over the lifts being trained now.
+- The week's word (2.70, NEW-156, `verdictIn`): a rule, no number. Not shown since 2.90 (V, 2026-12-13); the coach still reads it to decide its one change. Progressing while the lifts rising outnumber those stalled and falling together, Regressing while the falling outnumber the rising, Stalled otherwise; it reads the app's own rising (`GROW_PCT`), falling and stall tests (`STALL`), above, over the lifts being trained now.
 - `DELOAD_GAP_DAYS` 28 (formulas): no deload is suggested within 4 weeks of a lighter week. A convention (r30).
 - `LIGHTER_LOAD` 0.9, `LIGHTER_READING` 0.93 and `LIGHTER_REF` 3 (formulas): a session reads lighter when its heaviest load is 10% or more under its previous three and its reading 7% or more under. Conventions (r30; Training blocks and trends, above).
 - `USUAL_SHARE` 0.97 (analytics): a session within 97% of its usual reading (or of its reps a set, with no reading) is at its usual level. A convention (r30, r53; Training blocks and trends and One rule for every session, above).
@@ -176,6 +176,7 @@ Since r61 every number a rule uses is a named constant in `src/app/`, declared o
 
 - `PR_BANDS` 1 to 5, 6 to 10, and 11 to `E1_MAX_REPS` reps to failure (formulas): a best for its reps is judged within its band. A convention (r56.2; Numbers with no study behind them, above).
 - `REP_PR_SHARE` 0.9 (formulas): a rep PR counts at 90% or more of the strongest set before it. A convention (r30; Training blocks and trends, above).
+- `REACH_REPS` 2 (formulas): Stats' **Within Reach** lists a lift whose last top set, done with this many more reps at the same load and effort, would be a PR by the one rule (prs.ts `prOfSet`). A convention: a rep or two is what a lifter adds to a set from one session to the next (2.90).
 - `prScoreOf` (formulas): a set's score for PRs, the estimate read no further than `E1_MAX_REPS` reps to failure, the reserve read up to 4 (r72; R72-3 and R72-4; r72 conventions, above).
 - `BEST_WEEKS` 12 (formulas): a lift's best estimate now, as a goal reads it, comes from the last 12 weeks. A convention (r38, r54).
 

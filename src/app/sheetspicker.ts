@@ -168,7 +168,7 @@ export function pickTodaySheet(): TemplateResult {
       <ul>${dayReasons(x, rk.r7).map(r => html`<li>${r}</li>`)}</ul>
       <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Start</button>${!rk.deload && x.ready < READY.lighter ? html`<button class="btn sm" data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing} data-light="1">Start Lighter</button>` : ''}<button class="btn sm" data-act="pickView" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Preview</button></div></div>`
     )}
-    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by what each muscle got in the last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, more after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. A ranking, not a rule: how you feel wins.">How This Is Ranked</p></div>`;
+    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by each muscle's last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, longer after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. How you feel wins.">How This Is Ranked</p></div>`;
 }
 
 /* ---------- Pick for me, inside a session ---------- */

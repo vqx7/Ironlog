@@ -102,22 +102,27 @@ async function finish(P) {
   const m = await P.modal();
   return m && m.kind === 'recap' ? m.text : null;
 }
-// Stats, Lifts, as a lifter opens it: the section and its Recent PRs and All-time bests opened by their titles, each
-// line then read as shown.
+// Stats, Records, as a lifter opens it (2.90): the section and its All-Time Bests opened by their titles, each line
+// then read as shown. A PR row is one lift, its latest PR in the last 4 weeks (NEW-317): the lift, its tag, the set
+// and its date.
 async function stats(P) {
   const m = await P.modal();
   if (m && m.kind === 'recap') await P.tap('#modal button:has-text("Done")', 200);
   await P.tap('#tabs [data-tab="dash"]', 300);
-  for (const sel of ['#sec-exercise', '#sub-prs', '#sub-bests'])
+  for (const sel of ['#sec-records', '#sub-bests'])
     if (await P.ev(sel => { const d = document.querySelector(sel); return !!d && !d.open; }, sel)) { await P.tap(`${sel} > summary`, 200); }
   return P.ev(() => {
     const txt = el => (el ? el.innerText.replace(/\s+/g, ' ').trim() : null);
-    const prs = document.querySelector('#sub-prs');
-    const rows = prs ? [...prs.querySelectorAll('.sec-b .row')].map(r => txt(r)) : [];
+    const sec = document.querySelector('#sec-records');
+    const card = sec && sec.querySelector('.sec-b > .card');
+    const valOf = v => [...v.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n.nodeName !== 'SMALL')).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    const rows = card ? [...card.querySelectorAll('.prrow')].map(r => [txt(r.querySelector('b')), txt(r.querySelector('.prk')), valOf(r.querySelector('.prv')), txt(r.querySelector('.prv small'))].join(' ')) : [];
+    const head = card && [...card.querySelectorAll('.sgrp')].find(g => /^Last \d+ Weeks/.test(g.textContent));
     const bests = document.querySelector('#sub-bests');
     const board = bests ? [...bests.querySelectorAll('.bx')].map(b => { if (!b.open) b.querySelector('summary').click(); return { ex: b.dataset.ex, lines: [...b.querySelectorAll('summary .bs')].map(txt), est: txt(b.querySelector('p.small')), table: [...b.querySelectorAll('table tr')].slice(1).map(tr => [...tr.querySelectorAll('td')].map(txt)) }; }) : [];
-    const kpi = [...document.querySelectorAll('#view .kpi')].map(k => ({ v: txt(k.querySelector('.v')), l: txt(k.querySelector('.l')) })).find(k => /^PRs, last 4 weeks/.test(k.l || ''));
-    return { prs: rows, prsText: txt(prs && prs.querySelector('.sec-b')), prsSub: txt(prs && prs.querySelector('summary .sec-s')), board, bestsText: txt(bests && bests.querySelector('.sec-b')), kpi };
+    const t = [...document.querySelectorAll('#view .stile')].find(k => /with a PR/.test(k.textContent));
+    const kpi = t ? { v: txt(t.querySelector('.stv')), l: txt(t.querySelector('.stl')) } : null;
+    return { prs: rows, prsText: txt(card), prsSub: head ? head.textContent.replace(/\s+/g, ' ').trim() : null, board, bestsText: txt(bests && bests.querySelector('.sec-b')), kpi };
   });
 }
 
@@ -132,7 +137,7 @@ async function stats(P) {
     let rc = await finish(P);
     ok(/Your first session: these are your starting numbers\./.test(rc || '') && !/NEW PR|PR,/.test(rc || ''), 'B-1: the recap says "Your first session: these are your starting numbers." and names no PR', rc);
     let st = await stats(P);
-    ok(/No PRs yet\. Your first session of an exercise sets the baseline\./.test(st.prsText || ''), 'B-1: Recent PRs: "No PRs yet. Your first session of an exercise sets the baseline."', st.prsText);
+    ok(/No PRs yet\. A lift's first workout sets its baseline\./.test(st.prsText || ''), 'B-1: Records: "No PRs yet. A lift\'s first workout sets its baseline."', st.prsText);
     await P.close();
     // A lift new to a log with history: its first session makes no PR either, and the recap says there were none.
     P = await lifter({ items: [['bench', 3, 6, 10], ['dbLateral', 2, 10, 15], ['cableCurl', 2, 10, 15]] });
@@ -673,13 +678,13 @@ async function stats(P) {
     // At a glance, shown from the chip at the foot of Today where a new install keeps it hidden.
     const tile = async () => {
       if (await P.ev(() => !!document.querySelector('#view [data-act="secShow"][data-k="today:tiles"]'))) await P.tap('#view [data-act="secShow"][data-k="today:tiles"]', 250);
-      return P.ev(() => { const t = [...document.querySelectorAll('#view .tile')].find(x => /PRs, last 4 weeks/.test(x.textContent)); return t ? { v: t.querySelector('.tv').textContent.trim(), aria: t.getAttribute('aria-label') } : null; });
+      return P.ev(() => { const t = [...document.querySelectorAll('#view .tile')].find(x => /with a PR/.test(x.textContent)); return t ? { v: t.querySelector('.tv').textContent.trim(), aria: t.getAttribute('aria-label') } : null; });
     };
     let tl = await tile();
-    ok(tl && tl.v === '1' && /^1 PRs in the last 4 weeks/.test(tl.aria), 'B-14: Today\'s tile counts Oct 15\'s PR and not Oct 14\'s, 28 days before: 1', tl);
+    ok(tl && tl.v === '1' && /^1 lift with a PR in the last 4 weeks/.test(tl.aria), 'B-14: Today\'s tile counts Oct 15\'s PR and not Oct 14\'s, 28 days before: 1 lift', tl);
     let st = await stats(P);
-    ok(st.kpi && st.kpi.v === '1' && st.kpi.l === 'PRs, last 4 weeks' && /^1 in 4 weeks$/.test(st.prsSub || ''), 'B-14: Stats says the same 1, with no "was" (the log does not cover the 28 days before), and Recent PRs "1 in 4 weeks"', { kpi: st.kpi, sub: st.prsSub });
-    ok(st.prs.length === 2, 'B-14, B-15: Recent PRs still lists both (it lists, the count counts the window)', st.prs);
+    ok(st.kpi && st.kpi.v === '1' && st.kpi.l === 'lift with a PR, 4 wk' && /^Last 4 Weeks, 1 Lift$/.test(st.prsSub || ''), 'B-14: Stats says the same 1, and Records "Last 4 Weeks, 1 Lift"', { kpi: st.kpi, sub: st.prsSub });
+    ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 195×8 Oct 15$/.test(st.prs[0]), 'B-14: Records lists the lift once, by its PR in the window (2.90, NEW-317)', st.prs);
     await P.tap('#tabs [data-tab="history"]', 250);
     const hist = await P.ev(() => [...document.querySelectorAll('#view .prb')].map(b => b.getAttribute('aria-label')));
     ok(hist.length === 2 && hist.every(a => a === '1 PR smashed'), 'B-14: History marks each of the two sessions "1 PR smashed"', hist);
@@ -691,18 +696,18 @@ async function stats(P) {
     await P.tap('#tabs [data-tab="today"]', 250);
     tl = await tile();
     st = await stats(P);
-    ok(tl && tl.v === '2' && st.kpi && st.kpi.v === '2' && /^2 in 4 weeks$/.test(st.prsSub || ''), 'B-14: a Weight PR today makes 2 on Today, on Stats and in Recent PRs', { tl, kpi: st.kpi, sub: st.prsSub });
+    ok(tl && tl.v === '1' && st.kpi && st.kpi.v === '1' && /^Last 4 Weeks, 1 Lift$/.test(st.prsSub || '') && /^Barbell Bench Press Weight PR 200×8 Nov 11$/.test(st.prs[0] || ''), 'B-14: a Weight PR today on the same lift is still 1 lift on Today and on Stats, and Records shows its newest PR', { tl, kpi: st.kpi, sub: st.prsSub, prs: st.prs });
     await P.close();
   }
 
-  /* ---------- B-15: Recent PRs, newest first, fifteen at most ---------- */
+  /* ---------- B-15: Records, one row a lift, its newest PR ---------- */
   if (run('B-15')) {
     // Seventeen weekly sessions, each 5 lb heavier for the same reps: each a counted Weight PR after the first.
     const log = []; for (let k = 0; k < 17; k++) log.push([new Date(Date.UTC(2026, 6, 15 + 7 * k)).toISOString().slice(0, 10), [['bench', [[150 + 5 * k, 8, 2]]]]]);
     const P = await lifter({ items: [['bench', 1, 6, 10]], log });
     const st = await stats(P);
-    ok(st.prs.length === 15 && /Weight PR 230×8 Nov 4$/.test(st.prs[0]) && /Weight PR 160×8 Jul 29$/.test(st.prs[14]), 'B-15: 16 PRs, the 15 newest listed, newest first: 230 x 8 on Nov 4 down to 160 x 8 on Jul 29', st.prs);
-    ok(st.prs.every(x => /^Barbell Bench Press Weight PR \d+×8 [A-Z][a-z]{2} \d+$/.test(x)), 'B-15: each line the lift, its tag, the set and its date', st.prs.slice(0, 3));
+    // Since 2.90 (NEW-317) a lift is one row, its latest PR: sixteen PRs on one lift read as one lift that moved.
+    ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 230×8 Nov 4$/.test(st.prs[0]), 'B-15: 16 PRs on one lift: one row, the lift, its tag, its newest set and its date', st.prs);
     await P.close();
   }
 
@@ -872,6 +877,10 @@ async function stats(P) {
       const ss = L.sortedSessions(); const first = ss[0];
       // A much heavier bench, long before the lift's last session.
       first.ex.push({ exId: 'bench', rr: [3, 5], sets: [{ w: 315 * lb, r: 3, rir: 0, done: true }] });
+      // The last session's first lift set its heaviest there: a set past every one before it (a lift held between steps,
+      // as most of the demo's are since 2.90, would otherwise have tied it earlier).
+      const lastS = ss[ss.length - 1], b0 = lastS.ex[0], top = Math.max(...ss.flatMap(x => x.ex.filter(b => b.exId === b0.exId).flatMap(b => b.sets.map(t => t.w || 0))));
+      b0.sets.push({ w: top + 5 * lb, r: 5, rir: 1, done: true });
       L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
       const exps = L.IDX().byEx.bench || [];
       return { old: L.bestLine('bench'), oldDate: first.date, newestExposure: exps.length ? exps[exps.length - 1].date : null,

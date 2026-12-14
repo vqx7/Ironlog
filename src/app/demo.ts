@@ -1,18 +1,21 @@
 /* Demo data (V, of an earlier demo: it "feels shitty and demotivates
-   users"). It is a lifter who follows the active routine and the app's own
-   double progression: every set adds a rep each session until all reach the
-   top of the range, then the load goes up one real step (progStep) and the
-   reps start again near the bottom. Every planned session is done, RIR sits
-   at the plan's, so Stats shows steady PRs, lifts moving, and volume on
-   target, which is what following the routine looks like. Today is left
-   open, so the next workout is ready to start. Seeded, so the same routine
-   always gives the same demo.
+   users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?").
+   It is an intermediate lifter who follows the active routine and the app's
+   own double progression: a set adds reps until all reach the top of the
+   range, then the load goes up one real step (progStep) and the reps start
+   again lower. As in a real log, lifts move at different speeds: some climb
+   a rep a session, most a rep every few, a couple have stalled for the last
+   few weeks and one has slipped. Every planned session is done, RIR sits at
+   the plan's, so Stats shows what following a routine looks like: a few lifts
+   moving, a few stuck, volume on target. Today is left open, so the next
+   workout is ready to start. Seeded, so the same routine always gives the
+   same demo.
 
    Looked at before setting up (V): whatever is changed while looking
    around is put back once the demo is cleared (storage.ts, demoKeep and
    demoRestore), so a real start begins on the default layout. */
 
-import { addDays, isNum, mulberry, today, uid, WEEK_DAYS } from './util';
+import { addDays, daysBetween, isNum, mulberry, today, uid, WEEK_DAYS } from './util';
 import { IN, LB } from './units';
 import { isCompound, loadMode } from './library';
 import { platesMode } from './library';
@@ -66,6 +69,13 @@ const LIFTER = {
   repPct: 2.5,
   seed: 11
 } as const;
+/* How a lift moves, by the order it first appears in the routine, as an intermediate's lifts do (V, 2026-12-13: no
+   one PRs on every exercise every month): a few climbing a rep a session, most slowly (a rep every slowEvery sessions,
+   so a month often passes with none), stalled for the last stallDays, or slipping a rep a session over the last
+   fallDays; at most stallMax lifts stall and fallMax slip, the rest move slowly. */
+type Pace = 'climb' | 'slow' | 'stall' | 'fall';
+const PACES: readonly Pace[] = ['slow', 'climb', 'slow', 'slow', 'stall', 'slow', 'slow', 'climb', 'slow', 'fall'];
+const PACE = { slowEvery: 10, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 } as const;
 /** The marked deload week, and the week with one day missed, in days back from this week (V's choice). */
 const BACK = { deload: 21, missed: 42 } as const;
 /** A deload's sessions: the reps in reserve. */
@@ -95,6 +105,7 @@ interface Prog {
   reps: number[] | null;
   lv: number;
   n: number;
+  pace?: Pace;
 }
 
 /** A block of a demo session as cleanSess reads it: the lift and its sets. */
@@ -168,8 +179,22 @@ function deloadBlocks(items: readonly PlanItem[], prog: Record<string, Prog>): D
   });
 }
 
-/** A training day's blocks, each lift a step along its progression (below). */
-function demoBlocks(items: readonly PlanItem[], prog: Record<string, Prog>, rnd: () => number): DemoBlock[] {
+/** A lift's pace, by how many lifts came before it and how many already stall or slip. */
+function paceOf(prog: Record<string, Prog>): Pace {
+  const all = Object.values(prog);
+  const p = PACES[all.length % PACES.length] || 'slow';
+  if (p === 'stall' && all.filter(g => g.pace === 'stall').length >= PACE.stallMax) return 'slow';
+  if (p === 'fall' && all.filter(g => g.pace === 'fall').length >= PACE.fallMax) return 'slow';
+  return p;
+}
+
+/** A training day's blocks, each lift a step along its progression at its pace (below), on `date`. */
+function demoBlocks(
+  items: readonly PlanItem[],
+  prog: Record<string, Prog>,
+  rnd: () => number,
+  date: string
+): DemoBlock[] {
   const BW = LIFTER.bw;
   return items.map(it => {
     const e = EX(it.exId);
@@ -191,8 +216,15 @@ function demoBlocks(items: readonly PlanItem[], prog: Record<string, Prog>, rnd:
     // session from the bottom: parked at the top it read as a stall.
     const known = BASE_LB[it.exId];
     const pureBw = e.bw && !e.assist && !(known != null && known > 0);
+    const pace = g ? g.pace || 'climb' : paceOf(prog);
+    const back = daysBetween(date, today());
     if (!g) {
-      g = prog[key] = Object.assign(startOf(e, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0 });
+      g = prog[key] = Object.assign(startOf(e, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace });
+    } else if ((pace === 'stall' && back <= PACE.stallDays) || (pace === 'fall' && back <= PACE.fallDays)) {
+      // Stalled: the same reps again; slipping: a rep fewer each session, never under the range.
+      if (pace === 'fall') g.lv = Math.max(lo, g.lv - 1);
+    } else if (pace === 'slow' && !pureBw && ++g.n % PACE.slowEvery !== 0) {
+      // A rep every few sessions: the same reps in between.
     } else if (pureBw) {
       g.n++;
       if (g.n % 2 === 1) g.lv = Math.min(hi, g.lv + 1);
@@ -281,7 +313,7 @@ export function makeDemo(): void {
         );
         continue;
       }
-      const ex = demoBlocks(d.items, prog, rnd);
+      const ex = demoBlocks(d.items, prog, rnd, date);
       state.sessions.push(
         cleanSess(
           { id: uid(), date, dayIdx: di, dayId: d.id, dayName: d.name, routineId: R.id, ex, notes: '', demo: true },

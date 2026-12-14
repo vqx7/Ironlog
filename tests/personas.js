@@ -274,15 +274,13 @@ async function finish() {
     ok(m && +m[1] === 1 && +m[3] === typed.length, `1. Today's week: 1 session, ${typed.length} hard sets`, m ? m[0] : t2.slice(0, 1500));
     // Chest this week: 1 for a set where chest is the lift's main muscle, a half where it helps (Pelland 2025).
     const chest = await ev(ids => { const L = window.__ironlog; return ids.reduce((a, id) => { const e = L.EX(id); return a + (e.primary === 'chest' ? 1 : (e.secondary || []).includes('chest') ? 0.5 : 0); }, 0); }, typed.map(t => t.id));
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
+    // Chest this week, by a tap on the muscle map (Stats reads 4 weeks from 2.90; this week is Today's).
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'week'; L.ui.folds['today:map'] = true; L.render(); });
     await wait(80);
-    const vol = await opened();
-    const hardWk = vol.match(/([\d.]+) hard sets this week/);
-    ok(hardWk && +hardWk[1] === typed.length, `1. Stats: ${typed.length} hard sets this week, as Today says`, hardWk && hardWk[0]);
-    // The Volume rows for this week (its chip tapped), as drawn: a muscle's name and its sets.
-    await page.click('#view [data-act="volMode"][data-v="week"]'); await wait(120);
-    const cm = await ev(() => { const r = [...document.querySelectorAll('#view .mrow')].find(x => (x.children[1] || {}).textContent === 'Chest'); return r ? parseFloat(r.querySelector('.r.num').textContent) : null; });
-    ok(cm != null && Math.abs(+cm - chest) < 1e-9, `1. Stats: chest this week is ${chest} (1 a direct set, a half a helping one)`, cm != null ? cm : await ev(() => [...document.querySelectorAll('#view .mrow')].map(x => x.innerText.replace(/\s+/g, ' ')).slice(0, 30)));
+    // The chest is two shapes with the sternum between them, so the tap goes on one of them, as a finger would.
+    await page.locator('#view [data-act="mapSel"][data-m="chest"] > :not(title)').first().click(); await wait(120);
+    const cm = await ev(() => { const d = document.querySelector('.bm-detail p'); const m = d && /([\d.]+) hard sets? so far this week/.exec(d.textContent); return m ? +m[1] : null; });
+    ok(cm != null && Math.abs(+cm - chest) < 1e-9, `1. the map: chest this week is ${chest} (1 a direct set, a half a helping one)`, cm != null ? cm : await ev(() => (document.querySelector('.bm-detail') || {}).textContent));
     // A week later, the same day: last time's loads in grey, last time's sets beside each row, and reps to beat (the sets were inside the range).
     await H.day(addD(T0, 7));
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
@@ -702,8 +700,10 @@ async function finish() {
     const prs = await H.ev(([lp, sq]) => { const n = bi => [...document.querySelectorAll(`#view [data-act="sDone"][data-b="${bi}"]`)].filter(b => b.closest('.sg') && b.closest('.sg').dataset.pr).length; return { lp: n(lp), sq: n(sq) }; }, [lp, sq]);
     ok(prs.lp === 0, '9. 500 x 10 on the new leg press is no PR (the old gym\'s 390 x 10 is another machine)', prs);
     const fin = await H.finish();
-    // The squat matched its last (240 x 6 at 2 in reserve), so the recap has no PR at all, and one target, the squat's: the leg press had none to beat.
-    ok(/No PRs this time/.test(fin.recap.text || '') && /of 1 exercise target/.test(fin.recap.text || ''), '9. the recap: no PRs, and one target (the squat\'s), the new leg press having none', fin.recap.text);
+    /* The squat matched its last (240 x 6 at 2 in reserve), so the recap has no PR at all and names no target beaten: the
+       squat's was matched, not beaten, and the leg press on its new machine had none to beat, however heavy against the
+       old gym's. A target missed is never counted (V, 2026-12-13). */
+    ok(/No PRs this time/.test(fin.recap.text || '') && !/beaten/i.test(fin.recap.text || '') && !/ of \d+ exercise targets?/.test(fin.recap.text || ''), '9. the recap: no PRs, and no target named beaten, the squat matched and the new leg press having none', fin.recap.text);
     // A week later: the leg press asks from 500 x 10 (the new gym's session), the squat from its own last.
     await H.day(addD(T0, 7));
     await H.start();
@@ -1098,16 +1098,12 @@ async function finish() {
     ok(saved && JSON.stringify(saved.chk) === '{"sleep":3,"energy":2,"joints":3}' && saved.sets === 1, '15. Finish saves the set and the check-in', saved);
     // Stats, read by taps. The 4 full weeks before this one (Oct 5 to Nov 1) planned 3 sessions each; one was missed.
     const want = { done: 11, need: 12 };
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
     for (const k of ['consistency', 'volume']) { await page.click(`#view > [data-mkey="${k}"] > summary`); await wait(150); }
-    const adh = await ev(() => { const p = document.getElementById('adhLine'); const c = p.cloneNode(true); c.querySelectorAll('.tipi').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); });
-    ok(adh === `Adherence, 4 weeks: ${want.done} of ${want.need}`, '15. adherence as sessions: 11 of the 12 planned in the 4 full weeks before', adh);
-    await page.$eval('#adhLine .tipi', e => e.scrollIntoView({ block: 'center' })); await wait(120);
-    await page.click('#adhLine .tipi'); await wait(100);
-    const tip = await ev(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
-    ok(tip === `Adherence, previous 4 full weeks: ${Math.round(want.done / want.need * 100)}% of planned sessions (${want.done}/${want.need})`, '15. a tap on its i: the percentage, 92%', tip);
-    const reg = await ev(() => { const c = document.getElementById('chRadar') && document.getElementById('chRadar').closest('.card'); const p = c && [...c.querySelectorAll('p.small.muted')].find(x => x.querySelector('.tipi')); if (!p) return null; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return { line: q.textContent.trim(), tip: p.querySelector('.tipi').getAttribute('data-tip') }; });
-    ok(reg && reg.line === '4-week average' && reg.tip.startsWith('Using your 4-week average. '), '15. By region: "4-week average", every week of the four trained, said in full in its i', reg);
+    const adh = await ev(() => { const p = document.getElementById('adhLine'); if (!p) return ''; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return q.textContent.replace(/\s+/g, ' ').trim(); });
+    ok(adh === `Adherence, 4 weeks: ${want.done} of ${want.need}`, '15. adherence as workouts: 11 of the 12 planned in the 4 full weeks before', adh);
+    const reg = await ev(() => { const p = [...document.querySelectorAll('#sec-volume p')].find(x => /^Hard sets a week over /.test(x.textContent)); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
+    ok(reg === 'Hard sets a week over your last 4 full weeks.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
     /* Read on down Stats (NEW-138; V, 2026-11-12: the top bar is not to scroll with you and be a blocker): the top bar
        has gone up with the page and takes none of the screen. */
     await page.mouse.move(195, 500); await page.mouse.wheel(0, 900); await wait(800);
@@ -1292,9 +1288,9 @@ async function finish() {
     await H.P.ctx.close();
   }
 
-  // ---- 20. The week's word (2.70, NEW-156 and NEW-166): a lifter whose bench and press go up a step a week while the
-  // row and the leg press stay flat logs today's session, reads Stats, opens Why, takes the leg press out of the routine
-  // and reads Stats again. Every step a tap or typing.
+  // ---- 20. Wins and weak spots (2.90, V 2026-12-13): a lifter whose bench and press go up a step a week while the row
+  // and the leg press stay flat logs today's session, reads Stats, opens Strength and the row's card, takes the leg press
+  // out of the routine and reads Stats again. Every step a tap or typing.
   if (run(20)) {
     const T0 = '2026-11-16';
     const H = await phone(T0);
@@ -1307,21 +1303,51 @@ async function finish() {
     const d0 = await H.draft();
     for (const [id, w, r, up] of lifts) { const b = d0.ex.findIndex(x => x.exId === id); for (const s of [0, 1, 2]) { await H.type('w', b, s, w + up * 5); await H.type('r', b, s, r); await H.effort(b, s, 2); await H.quiet(); await H.tick(b, s); } }
     await H.finish();
+    // Stats as drawn (2.90): what comes first, the coach's change, and Strength's groups where it is open: Moving Up's
+    // lifts, and By Muscle's weak spots by muscle key.
     const stats = () => H.ev(() => {
       const t = e => e.innerText.replace(/\s+/g, ' ').trim();
-      const line = document.querySelector('#dashSummary .vline'), why = document.querySelector('#dashSummary details');
-      // A row shown: one under a closed fold has no text drawn.
-      const rows = [...document.querySelectorAll('#dashSummary .srow')].map(t).filter(Boolean);
-      return { line: line ? t(line) : '', whyOpen: !!(why && why.open), rows, first: (document.querySelector('#view .card, #view .kpis') || {}).id || '' };
+      const sum = document.getElementById('dashSummary'), act = document.querySelector('#dashSummary .sact .st');
+      const top = [...document.querySelectorAll('#view .stiles, #view .card')].slice(0, 2).map(e => e.id || e.className);
+      const sec = document.getElementById('sec-exercise');
+      const groups = {}; let g = null;
+      if (sec && sec.open) for (const e of sec.querySelector('.sec-b > .card').children) {
+        if (e.classList.contains('sgrp')) groups[g = t(e).toLowerCase()] = [];
+        else if (g && e.classList.contains('lrow')) groups[g].push(e.dataset.m || t(e.querySelector('.lrn')));
+      }
+      const pick = document.querySelector('#sub-lift select[data-bind="dashEx"]');
+      return { sum: sum ? t(sum) : '', act: act ? t(act) : '', top, groups, strength: sec && sec.open ? t(sec.querySelector('.sec-b > .card')) : '', open: !!(sec && sec.open), lift: pick && pick.closest('details').open ? pick.options[pick.selectedIndex].text : '', head: t(document.querySelector('#sub-lift .headline') || document.createElement('p')) };
     });
+    const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\./;
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     let s = await stats();
-    ok(s.first === 'dashSummary' && /^Stalled\. \S/.test(s.line) && !s.whyOpen && !s.rows.length, '20. two lifts rising and two flat: Stats opens with "Stalled." and the coach\'s one change, the lines behind it folded', s);
-    // A build before 2.70 has no fold to tap: each check below then fails rather than the run stopping.
-    if (await H.page.$('#dashSummary details > summary')) { await H.page.click('#dashSummary details > summary'); await wait(150); }
+    const co = await H.ev(() => window.__ironlog.coach());
+    const oneLift = !!(co.act && co.act.sec === 'exercise');
+    ok(s.top[0] === 'stiles' && (oneLift ? !s.sum : s.top[1] === 'dashSummary' && s.act === co.text) && !counted.test(s.sum),
+      '20. two lifts rising and two flat: Stats opens with its three tiles, then the coach\'s one change unless it is about one lift, with no word or count of lifts stuck (V, 2026-12-13)', { s, co: co.text });
+    // Strength opened by its title: the bench and the press Moving Up; nothing in it counts the lifts stuck.
+    await H.page.click('#sec-exercise > summary'); await wait(200);
     s = await stats();
-    ok(s.whyOpen && s.rows.some(x => /^Moving/i.test(x) && /Bench Press/.test(x) && /Overhead Press/.test(x)) && s.rows.some(x => /^Stuck/i.test(x) && /Barbell Row/.test(x) && /Leg Press/.test(x)) && !s.rows.some(x => /^Falling/i.test(x)),
-      '20. Why opens on a tap: Moving names the bench and the press, Stuck the row and the leg press', s.rows);
+    const weak1 = await H.ev(() => window.__ironlog.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m).sort());
+    ok(s.open && JSON.stringify((s.groups['moving up'] || []).slice().sort()) === JSON.stringify(['Barbell Bench Press', 'Standing Overhead Press']) && !counted.test(s.strength) && JSON.stringify((s.groups['by muscle'] || []).slice().sort()) === JSON.stringify(weak1),
+      '20. Strength: the bench and the press Moving Up, the weak spots the muscles the rule names, and no lift listed as stuck', { groups: s.groups, weak1 });
+    // Muscles opened by its title: the muscles with a target are the list; those with none wait behind Show N More.
+    await H.page.click('#sec-volume > summary'); await wait(200);
+    const musRows = () => H.ev(() => [...document.querySelectorAll('#sec-volume .mrow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    const mus0 = await musRows();
+    const more = await H.ev(() => { const b = document.querySelector('#sec-volume [data-act="dashMore"][data-k="tracked"]'); return b ? b.textContent.trim() : null; });
+    const nMore = more ? +((more.match(/^Show (\d+) More$/) || [])[1] || 0) : 0;
+    if (more) { await H.page.click('#sec-volume [data-act="dashMore"][data-k="tracked"]'); await wait(200); }
+    const mus1 = await musRows();
+    ok(mus0.length > 0 && !mus0.some(t => / tracked$/.test(t)) && nMore > 0 && mus1.filter(t => / tracked$/.test(t)).length === nMore && mus1.length === mus0.length + nMore,
+      '20. Muscles lists the muscles with a target; those with none wait behind Show N More, and a tap shows them', { mus0, more, mus1 });
+    await H.page.click('#sec-volume > summary'); await wait(150);
+    // The row picked in Any Lift: its own card says it is stalled.
+    // The fold's own toggle is heard before the pick redraws the screen, as a finger's next tap comes after it.
+    if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) { await H.page.click('#sub-lift > summary'); await wait(250); }
+    await H.page.selectOption('#sub-lift select[data-bind="dashEx"]', 'bbRow'); await wait(250);
+    s = await stats();
+    ok(s.lift === 'Barbell Row' && /stalled/i.test(s.head), '20. the row picked in Any Lift: its card says it is stalled', { lift: s.lift, head: s.head });
     // The leg press taken out of the routine on Plan: its row opened, then Remove.
     await H.page.click('#tabs [data-tab="program"]'); await wait(200);
     const item = '#view .it button.imain[data-act="toggleItem"]';
@@ -1338,8 +1364,9 @@ async function finish() {
     await H.quiet();
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     s = await stats();
-    ok(gone && /^Progressing\. \S/.test(s.line) && s.rows.some(x => /^Stuck/i.test(x) && /Barbell Row/.test(x) && !/Leg Press/.test(x)) && !s.rows.some(x => /Leg Press/.test(x)),
-      '20. with the leg press taken out of the routine, it is read no more: Progressing, and Stuck names only the row', { gone, s });
+    const stalledNow = await H.ev(() => window.__ironlog.stalledIds());
+    ok(gone && !stalledNow.includes('legPress') && !Object.values(s.groups).some(x => x.includes('Leg Press')) && !counted.test(s.strength) && !counted.test(s.sum),
+      '20. with the leg press taken out of the routine, it is read no more: not stalled, and nowhere in Strength', { gone, stalledNow, s });
     ok(!H.P.errors.length, '20. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -1521,8 +1548,8 @@ async function finish() {
     await H.day(M4);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); (document.getElementById('page') || document.documentElement).scrollTo(0, 0); });
     await page.click('#view > [data-mkey="consistency"] > summary'); await wait(150);
-    const cons = await ev(() => { const sec = document.querySelector('#view > [data-mkey="consistency"]'); const sum = sec.querySelector('summary').innerText.replace(/\s+/g, ' '); const p = document.getElementById('adhLine').cloneNode(true); p.querySelectorAll('.tipi').forEach(x => x.remove()); return { sum, adh: p.textContent.replace(/\s+/g, ' ').trim() }; });
-    ok(/8-week streak · 100% adherence/.test(cons.sum) && cons.adh === 'Adherence, 3 weeks: 9 of 9', '23. back from the holiday: an 8-week streak at 100%, adherence 9 of 9 over the 3 weeks that asked', cons);
+    const cons = await ev(() => { const sec = document.querySelector('#view > [data-mkey="consistency"]'); const sum = sec.querySelector('summary').innerText.replace(/\s+/g, ' '); const p = document.getElementById('adhLine').cloneNode(true); p.querySelectorAll('.tipi').forEach(x => x.remove()); return { sum, streak: sec.querySelector('.sstreak .skn').textContent, adh: p.textContent.replace(/\s+/g, ' ').trim() }; });
+    ok(cons.streak === '8' && /100% adherence/.test(cons.sum) && cons.adh === 'Adherence, 3 weeks: 9 of 9', '23. back from the holiday: an 8-week streak, adherence 9 of 9 over the 3 weeks that asked', cons);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(100);
     // A sore knee: Injury, the knee on the body, 1 Week, Flag Knee. The squat stays at last time's 225 (230 otherwise).
     await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);

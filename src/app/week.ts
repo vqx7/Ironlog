@@ -250,8 +250,8 @@ function liftedLine(): Part {
   if (!tn.now && !tn.prevFull) return nothing;
   /* No percentage against last week: weight lifted falls when loads
      go up and reps come down, so as a headline it read progress as decline
-     ("−5%" on a week of PRs). The number stays; the detail is in Stats. */
-  return html`<button class="linkbtn wklift u-m6-0-0_tdnone_taleft" data-act="goDash" data-sec="svol"><b>${tn.now ? fmtBig(tn.now) : 0} ${appU()}</b> lifted</button>`;
+     ("−5%" on a week of PRs). The number stays; a tap opens it week by week on Stats. */
+  return html`<button class="linkbtn wklift u-m6-0-0_tdnone_taleft" data-act="goDash" data-sec="load"><b>${tn.now ? fmtBig(tn.now) : 0} ${appU()}</b> lifted</button>`;
 }
 
 /** Whether This week shows the month, remembered on this device (Week or Month). */
@@ -384,7 +384,7 @@ ${howText('wk', "A rest week you set with **Take a Break** on **Today**. It does
 ${cardioLine(w)}
 <div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? `${w.tgt} hard sets planned this week.` : `${w.got} hard sets logged of ${w.tgt} planned${w.tgt > 0 ? ` (${Math.round(w.pct)}%)` : ''}.`}</p>${helpButton('wk')}</div>
 ${liftedLine()}
-${howText('wk', `${countWords()} The bar at the top of every tab is this week. A filled day is one you lifted, a coloured outline is cardio only, and a grey ring is a workout planned ahead${w.weekly ? '. A red ring is a planned workout you missed, and a plain day is one you did on another day' : ''}. Tap a filled day to open it in **History**, today or a day ahead to see its workout here, or an empty past day (marked +) to log a workout for it.${w.weekly ? '' : ' The row above the bar is your cycle: green is done this round, and outlined is next.'}`)}`;
+${howText('wk', `${countWords()} The bar at the top of every tab is this week. Filled: you lifted. Coloured outline: cardio only. Grey ring: a workout planned ahead${w.weekly ? '. Red ring: a planned workout missed. Plain: done on another day' : ''}. Tap a filled day to open it in **History**, today or a day ahead to see its workout, or an empty past day (marked +) to log one.${w.weekly ? '' : ' The row above the bar is your cycle: green is done this round, outlined is next.'}`)}`;
 }
 
 /** This week on Today: the week (or the month) and what it holds. */

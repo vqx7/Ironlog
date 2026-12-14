@@ -25,20 +25,16 @@ export const DSEC_FOLDED: readonly string[] = ['consistency', 'body'];
 // land on the section that absorbed them, opening the matching fold inside it.
 export const DSEC_ALIAS: Readonly<Record<string, string>> = {
   stalls: 'exercise',
-  prs: 'exercise',
-  bests: 'exercise',
-  rank: 'weak',
-  svol: 'volume'
+  lift: 'exercise',
+  prs: 'records',
+  bests: 'records',
+  weak: 'volume',
+  rank: 'volume',
+  trend: 'volume',
+  size: 'volume',
+  block: 'consistency',
+  load: 'consistency'
 };
-
-/* What Volume on Stats can show. Not Planned (V: Stats is what you did); the plan against the targets is Weekly volume on Plan. */
-export const VOL_MODES: readonly (readonly [string, string])[] = [
-  ['region', 'By Region'],
-  ['week', 'This Week'],
-  ['avg', 'Recent Average'],
-  ['trend', 'Weekly Trend'],
-  ['load', 'Load']
-];
 
 /* The layout a new install starts with (V): every section folded,
    the extras hidden, and a line at the bottom of each tab that adds them
@@ -51,7 +47,7 @@ export const VOL_MODES: readonly (readonly [string, string])[] = [
 export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body', 'program:pvol'];
 const DEFAULT_ORDER: Readonly<Record<string, readonly string[]>> = {
   today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body'],
-  dash: ['exercise', 'volume', 'weak', 'consistency', 'body']
+  dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
 };
 
 /** A fresh copy of the default order, to store and edit. parseJson gives an unknown value;
@@ -115,12 +111,12 @@ export const ACCENT0 = 'ember';
    always did. A style brings its own colours, its accent among them, so the accent stored waits under it, unchanged. */
 export const STYLES: readonly (readonly [NonNullable<Settings['style']>, string])[] = [['sunset', 'Sunset Coast']];
 
-/* The weeks the radar averages (V: one week says little about
-   balance): the last 2, 4 or 8 full weeks, 4 unless changed, kept per
-   device. Fewer full weeks logged than chosen: those, said so; none yet:
-   this week so far, said so. This week on its own is Volume's This week. */
+/* The weeks Stats' Muscles averages (V: one week says little about balance; 2026-12-13: a time window is not
+   bloat): the last 2, 4 or 8 full weeks, 4 unless changed, kept per device. The radar, the bars and the one action
+   read the same weeks, so the picture and the numbers under it never disagree. Fewer full weeks logged than chosen:
+   those, said so; none yet: this week so far, said so. */
 export const REGION_WKS: readonly (readonly [number, string])[] = [2, 4, 8].map(n => [n, `${n} wk`] as const);
-/** The weeks the radar averages until another is picked. */
+/** The weeks Muscles averages until another is picked: the weeks the coach and Today's map read. */
 export const REGION_WK_DEFAULT = 4;
 
 /* Weigh-ins on a cadence (V: at the start, then every two weeks or so,
@@ -164,9 +160,10 @@ export const HIDEABLE: readonly (readonly [string, string, string])[] = [
   ['program', 'library', 'Add Exercises'],
   ['program', 'schedule', 'Schedule'],
   ['program', 'pvol', 'Weekly Volume'],
-  ['dash', 'volume', 'Volume'],
-  ['dash', 'exercise', 'Lifts'],
-  ['dash', 'weak', 'Muscles'],
+  ['dash', 'toward', 'Work Toward'],
+  ['dash', 'exercise', 'Strength'],
+  ['dash', 'records', 'Records'],
+  ['dash', 'volume', 'Muscles'],
   ['dash', 'consistency', 'Consistency'],
   ['dash', 'body', 'Body'],
   ['history', 'cardio', 'Cardio and Mobility'],

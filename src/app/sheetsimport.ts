@@ -34,7 +34,7 @@ const frame = (t: string, body: TemplateResult) =>
   html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 
 /** What the first step's tip says can be imported. */
-const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: a file, or copy the cells and paste them, with columns such as date, exercise, weight, and reps. Another app: export your workouts as a CSV file from its settings, then choose that file here. Handwritten: photograph the page, open it in Photos, press and hold the writing, tap Copy, and paste it here. A backup file from ${APP_NAME} restores your whole log instead.`;
+const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(

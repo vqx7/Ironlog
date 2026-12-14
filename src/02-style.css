@@ -227,7 +227,6 @@
 .u-cred{color:var(--red)!important}
 .u-cred_m0{color:var(--red)!important;margin:0!important}
 .u-cred_m8-0-0{color:var(--red)!important;margin:8px 0 0!important}
-.u-cred_mt8{color:var(--red)!important;margin-top:8px!important}
 .u-cyellow{color:var(--yellow)!important}
 .u-cyellow_mt6{color:var(--yellow)!important;margin-top:6px!important}
 .u-diflex_aicenter_minh44{display:inline-flex!important;align-items:center!important;min-height:44px!important}
@@ -240,8 +239,6 @@
 .u-fwrnw_g10{flex-wrap:nowrap!important;gap:10px!important}
 .u-g6_aicenter{gap:6px!important;align-items:center!important}
 .u-g6_fnone{gap:6px!important;flex:none!important}
-.u-h12_van1{height:12px!important;vertical-align:-1px!important}
-.u-h14_van2{height:14px!important;vertical-align:-2px!important}
 .u-lsnone_m0_p0{list-style:none!important;margin:0!important;padding:0!important}
 .u-lsnone_m8-0-0_p0{list-style:none!important;margin:8px 0 0!important;padding:0!important}
 .u-m0{margin:0!important}
@@ -272,10 +269,10 @@
 .u-m5-0-0{margin:5px 0 0!important}
 .u-m6-0{margin:6px 0!important}
 .u-m6-0-0{margin:6px 0 0!important}
+.u-m6-0-0_tdnone_taleft{margin:6px 0 0!important;text-decoration:none!important;text-align:left!important}
 .u-m6-0-0_cyellow{margin:6px 0 0!important;color:var(--yellow)!important}
 .u-m6-0-0_dflex_fwrwrap_g4{margin:6px 0 0!important;display:flex!important;flex-wrap:wrap!important;gap:4px!important}
 .u-m6-0-0_pl18{margin:6px 0 0!important;padding-left:18px!important}
-.u-m6-0-0_tdnone_taleft{margin:6px 0 0!important;text-decoration:none!important;text-align:left!important}
 .u-m8-0-0{margin:8px 0 0!important}
 .u-m8-0n2_fw650{margin:8px 0 2px!important;font-weight:650!important}
 .u-mb0{margin-bottom:0!important}
@@ -306,6 +303,7 @@
 .u-taright_fnone{text-align:right!important;flex:none!important}
 .u-w70{width:70px!important}
 .u-wsnw{white-space:nowrap!important}
+.u-tc{text-align:center!important}
 [hidden]{display:none!important}
 /* Content inside <details> is rendered through the browser's own shadow slot,
    which the rule above cannot reach, so padded inputs stuck out of their card. */
@@ -930,7 +928,6 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .ob-opt.primary{background:var(--volt);border-color:var(--volt);color:var(--on-volt)}
 .ob-opt.primary span{color:var(--on-volt);opacity:.8}
 .ob-opt input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .imp-ex{padding:8px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .imp-n{font-weight:650;overflow-wrap:anywhere}
 .ob-splash{min-height:60vh;display:flex;align-items:center;justify-content:center}
@@ -987,6 +984,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .chartbox{position:relative;height:220px;margin-top:10px}
 .chips.rng{justify-content:flex-end;margin:8px 0 0;gap:4px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:13px}
+.wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wkpick{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
 .wkpick .chips{gap:4px}.wkpick .chip{min-height:44px;padding:0 13px;font-size:13.5px}
 .chartbox.tall{height:320px}
@@ -1201,12 +1199,64 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .mvline polyline{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .mvset{text-align:right;font-weight:750;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .srow:last-child{border-bottom:0}
-/* Stats' opening line: the week's word and the coach's one change, with the lines it rests on folded under it (Why). */
+/* Stats' opening line: the week's word and its counts, then the coach's one change as a row of its own (2.90). */
 .vline{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;align-items:start;margin:0;padding:13px 16px;font-size:15px;line-height:1.45}
-#dashSummary>.subsec{margin:0;padding:0;background:none;border-top:1px solid var(--line-soft);border-radius:0}
-#dashSummary>.subsec>summary{min-height:44px;padding:0 16px}
-#dashSummary>.subsec .subsec-t{font:600 11px var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-#dashSummary>.subsec>.sec-b{padding:0}
+.vline .scount{padding:0;min-height:0;font-weight:500;text-decoration-color:var(--muted)}
+.srow.sact{grid-template-columns:22px minmax(0,1fr) 10px;border-top:1px solid var(--line-soft);border-bottom:0;align-items:center;min-height:44px;margin:0}
+.srow.static.sact{grid-template-columns:22px minmax(0,1fr)}
+.sarr{width:22px;height:22px;border-radius:50%;background:var(--volt);color:var(--on-volt);display:grid;place-items:center;font-weight:800;font-size:13px;line-height:1}
+/* Stats' three tiles (2.90): workouts this week, the streak, the lifts with a PR; each opens its section. */
+.stiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line-soft);border:1px solid var(--card-b);border-radius:var(--r-lg);overflow:hidden;margin-top:12px}
+.stile{-webkit-appearance:none;appearance:none;border:0;margin:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;background:var(--surface);padding:12px 12px 13px;min-height:44px;display:flex;flex-direction:column;justify-content:flex-start}
+.stv{font:800 34px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.005em}
+.stv small{font:600 14px var(--font);color:var(--muted)}
+.stl{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.3}
+.sts{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3;font-variant-numeric:tabular-nums}
+/* A group's label inside a Stats card: Up, Stuck, Down, Your Goals, Within Reach, Highlights. */
+.sgrp{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font:600 11px var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.sgrp:first-child{margin-top:0}
+.sgrp .dot{margin-top:0}
+/* A lift's row in Strength: its name, its line, its change; the row opens its card. */
+.lrow{-webkit-appearance:none;appearance:none;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(72px,auto);gap:10px;align-items:center;width:100%;min-height:48px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.lrn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lspark polyline{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lspark.green polyline{stroke:var(--green)}.lspark.yellow polyline{stroke:var(--yellow)}.lspark.red polyline{stroke:var(--red)}
+.lrc{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lrc.green{color:var(--green)}.lrc.red{color:var(--red)}
+.lrc small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+/* A goal's or a PR within reach's row in Work Toward: the lift, where it stands, and a bar for a goal. */
+.tgrow{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.tgn{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+.tgn b{font-weight:650}
+.tgn span{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tgn .tgk{color:var(--ink);font-weight:700}
+.tgw{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.tgbar{display:block;position:relative;height:8px;border-radius:4px;background:var(--surface-2);margin-top:7px;overflow:hidden}
+.tgfill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--volt)}
+.tgfill.tgdone{background:var(--green)}
+/* A PR's row in Records: its mark, the lift and its kind, what was lifted and when. */
+.prrow{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.prm{width:38px;height:38px;border-radius:50%;background:var(--volt-soft);color:var(--volt-line);display:grid;place-items:center;font:800 15px var(--display)}
+.prrow b{font-weight:650}
+.prk{display:block;font-size:12.5px;color:var(--muted)}
+.prv{font:800 20px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prv small{display:block;font:500 11.5px var(--font);color:var(--muted);margin-top:3px}
+.shl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.shli{background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35}
+.shli b{display:block;font-weight:700}
+.shk{display:block;font:600 11px var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
+.shs{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.shli:last-child:nth-child(odd){grid-column:1/-1}
+.sactp{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;margin:12px 0 0;font-size:14px;line-height:1.4}
+/* The streak in Consistency: the weeks large, the best and the plan beside them. */
+.sstreak{display:flex;align-items:flex-end;gap:14px;margin:0 0 12px}
+.skn{font:800 60px/.9 var(--display);font-variant-numeric:tabular-nums}
+.skt{font-size:14px;line-height:1.35}
+.skt span{display:block;color:var(--muted)}
+.heat>.hrest{background:transparent;border:1.5px dashed var(--line)}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis.k3>.kpi{padding:12px 12px 13px;grid-column:auto}
+.kpis.k3 .v{font-size:30px}
 .srow.static{cursor:default;grid-template-columns:8px 64px minmax(0,1fr)}
 .srow .sl{font:600 11px var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding-top:3px}
 .srow .st{font-size:14px;line-height:1.45}

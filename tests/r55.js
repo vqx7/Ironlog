@@ -457,7 +457,7 @@ const LB = 0.45359237;
     for (let k = 0; k < 3; k++) { const m = await modal(); if (!m) break; if (m.kind === 'recap') { rc2 = m.text; break; } await page.click('#modal [data-act="mOk"]'); await wait(200); }
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const nx2 = await ev(() => window.__ironlog.suggest('bench', { sets: 4, repMin: 6, repMax: 10, rir: 2, rest: 120, inc: 2.5 }, {}).target);
-    ok(pr && !pr.beat && /Fewer sets than usual: the target stays/.test(pr.text) && !/target beaten/.test(rc2 || '') && nx2 === tg0, 'bench 100 x 8 x 4 twice, then two sets removed and 100 x 10 x 2 done: the screen says the target stays, the recap counts nothing beaten, and the next target is the same ' + tg0 + ' (r54 said "Beaten" and "1 of 1 exercise target beaten")', { pr, rc2, tg0, nx2 });
+    ok(pr && !pr.beat && /Fewer sets than usual: the target stays/.test(pr.text) && !/targets? beaten/i.test(rc2 || '') && nx2 === tg0, 'bench 100 x 8 x 4 twice, then two sets removed and 100 x 10 x 2 done: the screen says the target stays, the recap counts nothing beaten, and the next target is the same ' + tg0 + ' (r54 said "Beaten" and "1 of 1 exercise target beaten")', { pr, rc2, tg0, nx2 });
     // A lighter day's header says the effort the day asks for, as the target line does, in the lifter's scale.
     await log([ses('lt1', '2026-10-08', 'bbRow', [6, 10], [[135 * LB, 8], [135 * LB, 8], [135 * LB, 8]])]);
     for (const sc of [undefined, 'rpe']) {
@@ -507,7 +507,8 @@ const LB = 0.45359237;
     await finish(); let rc = null;
     for (let k = 0; k < 3; k++) { const m = await modal(); if (!m) break; if (m.kind === 'recap') { rc = m.text; break; } await page.click('#modal [data-act="mOk"]'); await wait(200); }
     const n5b = await next('bench', P4);
-    ok(/1 of 1 exercise target beaten/.test(rc || '') && /^72\.5\skg/.test(n5b.target), 'then 70 x 10 x 4: the recap counts the target beaten, and the next session steps up (r54 said 0 of 1 beaten, then stepped up)', { rc, n5b });
+    // The recap names the targets beaten, never a count of those missed (V, 2026-12-13).
+    ok(/(^|\n)Target beaten: [^\n]*Bench/.test(rc || '') && /^72\.5\skg/.test(n5b.target), 'then 70 x 10 x 4: the recap names the bench\'s target beaten, and the next session steps up (r54 said 0 of 1 beaten, then stepped up)', { rc, n5b });
     await benchStep(null);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     // A weighted pull-up with no weigh-in is stepped as any loaded lift (r54 judged the step against the added load alone).
@@ -650,9 +651,10 @@ const LB = 0.45359237;
 
     // C12: a muscle whose lifts are inside day-to-day noise says so, not "too early".
     await log([[10, 10, 10], [11, 10, 10], [10, 10, 10], [10, 11, 10], [11, 10, 10]].map((p, i) => ses('cu' + i, ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'][i], 'dbCurl', [8, 12], p.map(r => [12, r]))));
-    await ev(() => { window.__ironlog.ui.tab = 'dash'; }); await openAll();
-    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const t = document.getElementById('view').innerText; const i = t.indexOf('Strength Return on Volume'); return { s: s && [s.clear, s.n, !!s.stall], text: t.slice(i, i + 700) }; });
-    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: Strength Return on Volume says biceps\' trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
+    // Since 2.90 a muscle's strength trend is said in its Week by Week headline (Strength Return on Volume was cut).
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashMuscle = 'biceps'; L.ui.folds['dash:sub:trend'] = true; }); await openAll();
+    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const h = [...document.querySelectorAll('#sub-trend p.headline')].find(e => /^Biceps\./.test(e.textContent.trim())); return { s: s && [s.clear, s.n, !!s.stall], text: h ? h.textContent.replace(/\s+/g, ' ') : '' }; });
+    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' Week by Week says its trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
 
     // C13: a range changed in Plan reaches the same lift in a blank session.
     await log([]);

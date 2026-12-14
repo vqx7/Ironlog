@@ -74,12 +74,13 @@ const SCREENS = [
   ['dash', 'Stats, a new install', 'L.state.settings.onboarded=true;'],
   ['dash', 'Stats, demo data', DEMO],
   ['dash', 'Stats, kg, RPE, calibrated, a bodyweight goal, cardio', DEMO + "const s=L.state;s.settings.unit='kg';s.settings.rirScale='rpe';s.settings.rirMode='cal';s.settings.bwGoalPct=-0.5;s.cardio.push({id:'c1',date:'2026-10-20',kind:'walk',min:30,hr:120,when:'post',note:'',demo:false},{id:'c2',date:'2026-09-21',kind:'bike',min:45,hr:null,when:'solo',note:'',demo:false});"],
-  ['dash', 'Stats, This week', DEMO, "L.ui.volMode='week';L.render();"],
-  ['dash', 'Stats, Recent average, RIR off', DEMO + "L.state.settings.rirMode='off';", "L.ui.volMode='avg';L.render();"],
-  ['dash', 'Stats, Weekly trend', DEMO, "L.ui.volMode='trend';L.ui.dashMuscle='chest';L.render();"],
-  ['dash', 'Stats, Weekly trend of a muscle only tracked', DEMO, "L.ui.volMode='trend';L.ui.dashMuscle=[...L.TRACK_ONLY][0];L.render();"],
-  ['dash', 'Stats, Load', DEMO, "L.ui.volMode='load';L.render();"],
-  ['dash', 'Stats, By region over 8 weeks', DEMO, 'L.ui.regionWk=8;L.render();'],
+  ['dash', 'Stats, RIR off', DEMO + "L.state.settings.rirMode='off';"],
+  ['dash', 'Stats, Week by Week', DEMO, "L.ui.folds['dash:sub:trend']=true;L.ui.dashMuscle='chest';L.render();"],
+  ['dash', 'Stats, Week by Week of a muscle only tracked', DEMO, "L.ui.folds['dash:sub:trend']=true;L.ui.dashMuscle=[...L.TRACK_ONLY][0];L.render();"],
+  ['dash', 'Stats, more lifts shown', DEMO, "L.ui.dashMore={up:true,prs:true};L.render();"],
+  ['dash', 'Stats, Muscles over 8 weeks', DEMO, 'L.ui.regionWk=8;L.render();'],
+  ['dash', 'Stats, Weight Lifted', DEMO, "L.ui.folds['dash:consistency']=true;L.ui.folds['dash:sub:load']=true;L.render();"],
+  ['dash', 'Stats, a block length picked', DEMO + "L.state.settings.blockWeeks='auto';", "L.ui.folds['dash:consistency']=true;L.ui.folds['dash:sub:block']=true;L.render();"],
   ['dash', 'Stats, an isolation lift', DEMO, pickEx('!L.isCompound(e)&&!L.noE1(e)&&!e.timed')],
   ['dash', 'Stats, a lift with no 1RM', DEMO, pickEx('L.noE1(e)')],
   ['dash', 'Stats, a bodyweight lift with no weigh-ins', DEMO + 'L.state.bodyweights=[];', pickEx('e.bw')],
@@ -200,9 +201,9 @@ const SCREENS = [
     ok(r.min === 12 && r.max === 12 && r.shown === '12', '2. a rep minimum typed above the maximum raises the maximum, shown at once', r);
   }
   // Stats' taps change what it shows, never the log.
-  for (const [name, sel] of [['volMode', '[data-act="volMode"][data-v="week"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['bestsAll', '[data-act="bestsAll"]']]) {
+  for (const [name, sel] of [['dashMore', '[data-act="dashMore"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['chartRange', '[data-act="chartRange"]'], ['bestsAll', '[data-act="bestsAll"]']]) {
     const r = await ev(async ([name, sel]) => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.bestsAll = false; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
+      const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashMore = {}; L.ui.regionWk = 4; L.ui.bestsAll = false; L.ui.dashEx = 'bench'; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const el = document.querySelector('#view ' + sel); if (!el) return { name, missing: sel };
       const s0 = JSON.stringify(L.state); const saved0 = __stored();
@@ -313,11 +314,12 @@ const SCREENS = [
       L.state.injuries = [{ id: 'i1', m: 'j_shoulder', date: '2026-10-01', note: '' }]; L.state = L.normalize(L.state); L.saveNow();
       L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 100));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const sec = document.querySelector('#view [data-mkey="weak"]');
-      const row = sec && [...sec.querySelectorAll('.card > div')].find(e => /Shoulder/.test(e.textContent));
-      return { broke: /Something broke/.test(document.getElementById('view').innerText), row: row ? row.innerText.replace(/\s+/g, ' ').trim() : null, log: L.logBuf.filter(x => x.a === 'render').length };
+      const sec = document.querySelector('#view [data-mkey="volume"]');
+      const row = sec && [...sec.querySelectorAll('.card p')].find(e => /Shoulder/.test(e.textContent));
+      const bar = sec && [...sec.querySelectorAll('.mrow')].some(e => /Shoulder/.test(e.textContent));
+      return { broke: /Something broke/.test(document.getElementById('view').innerText), row: row ? row.innerText.replace(/\s+/g, ' ').trim() : null, bar, log: L.logBuf.filter(x => x.a === 'render').length };
     });
-    ok(!r.broke && !r.log && r.row && /Injured, Targets Paused/.test(r.row) && !/hard set/.test(r.row), '5. Stats draws with a joint flagged as injured, listing the joint as injured with no sets or target', r);
+    ok(!r.broke && !r.log && r.row && /^Injured, targets paused: .*Shoulder/.test(r.row) && !r.bar, '5. Stats draws with a joint flagged as injured, naming the joint as injured with no sets or target', r);
     const tips = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.heightCm = 177.8; L.state.settings.unit = 'lb';
       L.state.measurements.push({ id: 'm9', date: '2026-10-20', demo: false, waist: 84 }); L.state = L.normalize(L.state); L.saveNow();
@@ -337,7 +339,7 @@ const SCREENS = [
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const r = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow();
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); await new Promise(r => setTimeout(r, 200));
+      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.ui.folds['dash:sub:lift'] = true; L.render(); await new Promise(r => setTimeout(r, 200));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const sec = document.querySelector('#view [data-mkey="exercise"]');
       const tile = [...sec.querySelectorAll('.kpi')].find(k => /Best/.test(k.textContent));
@@ -446,14 +448,12 @@ const SCREENS = [
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const pv = document.querySelector('#view [data-mkey="session"]');
       const tag = pv && /Barbell Bench Press/.test(pv.innerText) ? /PR Last Time/.test(pv.innerText) : 'no preview';
-      const rd = L.readiness().rows.find(x => x.k === 'sleep').groups.find(g => g.v === 3);
-      return { list, live, styles, tag, rate: rd.rate };
+      return { list, live, styles, tag };
     });
     ok(r.list.length === 1 && r.list[0].type === 'Weight PR' && !r.list[0].big, '8. the setup: 120 x 3 after 100 x 10 is a heavier set, not a PR (Heaviest yet)', r.list);
     ok(r.live == null, '8. the toast and the row\'s PR mark: a best for its reps that is weaker than an earlier set is no PR (r57 announced it as a new best estimate)', r.live);
     ok(Array.isArray(r.styles) && r.styles[1] === 'circle', '8. the Lifts chart marks no PR on the heavier set that was not one (r57 drew it as a PR diamond)', r.styles);
     ok(r.tag === false, '8. the workout preview says no PR Last Time after it (r57 did)', r.tag);
-    ok(r.rate === 0, '8. Readiness counts it as no PR (r57: 100% of lifts set a PR)', r.rate);
     // The toast and the list read one rule, set by set: a best within its band of reps, weaker than an earlier set, is neither; one stronger than every earlier set is both (a guard).
     const pr = await Q.page.evaluate(() => {
       const L = window.__ironlog; const s = L.state;
@@ -484,7 +484,9 @@ const SCREENS = [
     // How Stats' Recent average and Plan's Weekly volume show a muscle, the map's count, and the muscle's status.
     const look = m => q(async m => {
       const L = window.__ironlog; const row = sel => { const r = [...document.querySelectorAll(sel + ' .mrow')].find(e => e.children[1] && e.children[1].textContent === L.ML[m]); return r ? r.querySelector('.r').textContent : null; };
-      L.ui.tab = 'dash'; L.ui.volMode = 'avg'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      // Since 2.90 a muscle with no target is under Show N More on Stats: it is opened as a lifter taps it.
+      const more = document.querySelector('#view [data-mkey="volume"] [data-act="dashMore"][data-k="tracked"]'); if (more) { more.click(); await new Promise(r => setTimeout(r, 100)); }
       const stats = row('#view [data-mkey="volume"]');
       L.ui.tab = 'program'; L.ui.planView = 'routine'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const plan = row('#view [data-mkey="pvol"]');

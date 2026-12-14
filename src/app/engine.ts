@@ -822,7 +822,7 @@ function sgEasyIn(M: Model, C: SuggestCtx): Suggestion | null {
         return {
           top,
           w: nw,
-          text: `${lastS} ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === 'rpe' ? 'RPE ' : ''}${effAt(sc, tgtRir)}, so that load was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, '-')} reps.`,
+          text: `${lastS} ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === 'rpe' ? 'RPE ' : ''}${effAt(sc, tgtRir)}, so that was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, '-')} reps.`,
           lastR,
           basis,
           last: lastS,
@@ -985,7 +985,7 @@ function sgNoStep(C: SuggestCtx): Suggestion | null {
     const tip = maxed
       ? noAdd && !abW
         ? ` Every set reached ${ext}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.`
-        : ` Every set reached ${ext}+ ${at}, so make each rep harder instead: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds and pause at the stretch, go one arm or one leg at a time, or finish with a drop set. Add a note when you change it so the numbers stay comparable.`
+        : ` Every set reached ${ext}+ ${at}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.`
       : below
         ? ` ${lead}, so build the reps up to ${plan.repMin} or more.`
         : ` ${lead}, so keep adding reps past ${plan.repMax}${noHelp ? '; the lift without the machine, with load added, comes after' : ''}.`;
@@ -1087,7 +1087,7 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
         return {
           top,
           w: top,
-          text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M, unitOfIn(M, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M, nw - top)} ${UIn(M)}, is large`} for this load, so build every set to ${Z} here first; then the new load starts inside your range.`,
+          text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M, unitOfIn(M, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M, nw - top)} ${UIn(M)}, is large`} for this load, so build every set to ${Z} here first.`,
           lastR,
           basis,
           last: lastS,
@@ -1101,7 +1101,7 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
     return {
       top,
       w: nw,
-      text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ', which is the heaviest available,' : ''} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. That step is large for this load, so fewer reps than the range is expected at first` : ''}.`,
+      text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ', which is the heaviest available,' : ''} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ''}.`,
       lastR,
       basis,
       last: lastS,
@@ -1430,5 +1430,5 @@ export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift): string {
   M = liftModelIn(M, ex);
   // In the lifter's effort scale.
   const sc = effScaleOf(M.s.settings);
-  return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps. Adding load today is reasonable.`;
+  return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps. Room to add load today.`;
 }
