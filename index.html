@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-S8FAbJynVyMJIEwZhds89JF25agb/leVUlpcisPzucM=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-oMk87jHTwiiclONmSFCMFUksPjN3grrrqObRbTvz7Ys=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-S8FAbJynVyMJIEwZhds89JF25agb/leVUlpcisPzucM=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-rPrGqsGkoP7+t7B+qdYArz36rZ4uApQy0NFAdK58VKU=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.13-r139">
+<meta name="app-build" content="2026.12.13-r140">
 <title>Ironlog</title>
 <script>window.IRONLOG_APP=true;window.__installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installEvt=e;if(window.ironlogInstallReady)window.ironlogInstallReady();});
@@ -2518,8 +2518,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.90";
-  var APP_VERSION = "2026.12.13-r139";
+  var DISPLAY_VERSION = "2.91";
+  var APP_VERSION = "2026.12.13-r140";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -3041,7 +3041,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     stack: { lb: 10, kg: 5 },
     each: { lb: 5, kg: 2 }
   };
-  var onStep = (v3, step) => Math.abs(v3 / step - Math.round(v3 / step)) < EPS_SAME;
+  var onStep = (v3, step2) => Math.abs(v3 / step2 - Math.round(v3 / step2)) < EPS_SAME;
   var TYPED_STEP = 0.05;
   function unitOnGrid(kg2) {
     const a2 = Math.abs(kg2);
@@ -3302,8 +3302,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       b2
     ]);
   }
-  function mergeExercises(base, local, remote, remoteWins, stat, match) {
-    const B5 = new Map(blockKeys(base || [])), L2 = new Map(blockKeys(local)), R2 = new Map(blockKeys(remote));
+  function mergeExercises(base, local2, remote, remoteWins, stat, match) {
+    const B5 = new Map(blockKeys(base || [])), L2 = new Map(blockKeys(local2)), R2 = new Map(blockKeys(remote));
     const bo = [...B5.keys()].join("|"), lo = [...L2.keys()].join("|"), ro = [...R2.keys()].join("|");
     let order;
     if (!base) order = [...R2.keys()];
@@ -3337,18 +3337,18 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return o3;
   }
-  function mergeWorkout(base, local, remote, remoteWins, stat) {
-    const out = { ...local, ex: mergeExercises(base.ex, local.ex, remote.ex, remoteWins, stat, "place") };
-    mergeFields(rec(out) || {}, rec(base), rec(local) || {}, rec(remote) || {}, ["ex", "id"], remoteWins, stat);
+  function mergeWorkout(base, local2, remote, remoteWins, stat) {
+    const out = { ...local2, ex: mergeExercises(base.ex, local2.ex, remote.ex, remoteWins, stat, "place") };
+    mergeFields(rec(out) || {}, rec(base), rec(local2) || {}, rec(remote) || {}, ["ex", "id"], remoteWins, stat);
     for (const b2 of out.ex) {
       const a2 = b2.adj;
       const i5 = a2 && typeof a2.rid === "string" ? b2.sets.findIndex((x2) => x2.rid === a2.rid) : -1;
       if (a2 && i5 >= 0 && i5 !== a2.at) b2.adj = { ...a2, at: i5 };
     }
-    const O = rec(out) || {}, Bf = rec(base) || {}, Lf = rec(local) || {}, Rf = rec(remote) || {};
+    const O = rec(out) || {}, Bf = rec(base) || {}, Lf = rec(local2) || {}, Rf = rec(remote) || {};
     mergeFields(O, Bf, Lf, Rf, ["ex", "id", "cardio", "begunAt"], remoteWins, stat);
     let first = null;
-    for (const t4 of [local.begunAt, remote.begunAt])
+    for (const t4 of [local2.begunAt, remote.begunAt])
       if (typeof t4 === "number" && t4 > 0 && (first == null || t4 < first)) first = t4;
     if (first != null) O.begunAt = first;
     const cardio = merge3List(cardioBase(Bf.cardio), Lf.cardio, Rf.cardio, remoteWins, stat);
@@ -3376,21 +3376,21 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       })
     };
   }
-  function mergeSession(base, local, remote, remoteWins, stat) {
+  function mergeSession(base, local2, remote, remoteWins, stat) {
     const out = {
-      ...local,
-      ex: mergeExercises(base ? base.ex : null, local.ex, remote.ex, remoteWins, stat, "content")
+      ...local2,
+      ex: mergeExercises(base ? base.ex : null, local2.ex, remote.ex, remoteWins, stat, "content")
     };
     mergeFields(
       rec(out) || {},
       base ? rec(base) : null,
-      rec(local) || {},
+      rec(local2) || {},
       rec(remote) || {},
       ["ex", "id", "t"],
       remoteWins,
       stat
     );
-    const t4 = remote.t ?? local.t;
+    const t4 = remote.t ?? local2.t;
     if (t4 !== void 0) out.t = t4;
     else delete out.t;
     return out;
@@ -5229,10 +5229,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const rdays = arr(r4.days) || [];
     const schedule = r4.schedule === "weekly" && rdays.length <= WEEK_DAYS ? "weekly" : "cycle";
     const src = rdays.slice(0, MAX_DAYS);
-    const count = schedule === "weekly" ? WEEK_DAYS : Math.max(1, src.length);
+    const count2 = schedule === "weekly" ? WEEK_DAYS : Math.max(1, src.length);
     const days = [];
     const seen = /* @__PURE__ */ new Set();
-    for (let i5 = 0; i5 < count; i5++) {
+    for (let i5 = 0; i5 < count2; i5++) {
       const d0 = src[i5];
       const d3 = rec(d0);
       if (!d3) {
@@ -6504,13 +6504,13 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       try {
         const out = [];
         const q = db.transaction("kv").objectStore("kv").openCursor();
-        const step = (c4) => {
+        const step2 = (c4) => {
           if (!c4) return res(out);
           const R2 = rec(c4.value);
           if (typeof c4.key === "string" && R2) out.push([c4.key, R2]);
           c4.continue();
         };
-        q.onsuccess = () => step(q.result);
+        q.onsuccess = () => step2(q.result);
         q.onerror = () => res(out);
       } catch (e5) {
         log("aside", e5);
@@ -8679,9 +8679,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return out;
   }
   function roundLoadIn(M3, kg2, down) {
-    const step = DEFAULT_STEP[UIn(M3)];
+    const step2 = DEFAULT_STEP[UIn(M3)];
     const d3 = toDIn(M3, kg2);
-    return fromDIn(M3, Math.max(step, (down ? Math.floor(d3 / step + EPS) : Math.round(d3 / step)) * step));
+    return fromDIn(M3, Math.max(step2, (down ? Math.floor(d3 / step2 + EPS) : Math.round(d3 / step2)) * step2));
   }
 
   // src/app/bests.ts
@@ -9395,22 +9395,22 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (at2 == null)
       return { kind: "step", first: null, below: () => null, floor: () => null, above: () => null, has: () => false };
-    const step = incOfIn(M3, ex, plan, at2);
-    const anchor = inHand ? unitAnchorIn(M3, ex, at2, step) : null;
+    const step2 = incOfIn(M3, ex, plan, at2);
+    const anchor = inHand ? unitAnchorIn(M3, ex, at2, step2) : null;
     const from = anchor ?? at2;
-    const tk = anchor == null || !(step > 0) ? EPS_SAME : Math.max(EPS_SAME, rackTolIn(M3) / step);
-    const k2 = (w2) => (w2 - from) / step;
+    const tk = anchor == null || !(step2 > 0) ? EPS_SAME : Math.max(EPS_SAME, rackTolIn(M3) / step2);
+    const k2 = (w2) => (w2 - from) / step2;
     return {
       kind: "step",
       first: null,
-      below: (w2) => step > 0 ? from + (Math.ceil(k2(w2) - tk) - 1) * step : null,
-      floor: (w2) => step > 0 ? from + Math.floor(k2(w2) + tk) * step : null,
-      above: (w2) => step > 0 ? from + (Math.floor(k2(w2) + tk) + 1) * step : null,
-      has: (w2) => step > 0 && Math.abs(k2(w2) - Math.round(k2(w2))) < tk
+      below: (w2) => step2 > 0 ? from + (Math.ceil(k2(w2) - tk) - 1) * step2 : null,
+      floor: (w2) => step2 > 0 ? from + Math.floor(k2(w2) + tk) * step2 : null,
+      above: (w2) => step2 > 0 ? from + (Math.floor(k2(w2) + tk) + 1) * step2 : null,
+      has: (w2) => step2 > 0 && Math.abs(k2(w2) - Math.round(k2(w2))) < tk
     };
   }
-  function unitAnchorIn(M3, ex, at2, step) {
-    const su = inUnitIn(M3, step);
+  function unitAnchorIn(M3, ex, at2, step2) {
+    const su = inUnitIn(M3, step2);
     if (ex.timed || !otherIn(M3, ex, at2) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
     const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
     return kgOfIn(M3, o3 + Math.round((inUnitIn(M3, at2) - o3) / su) * su);
@@ -9538,11 +9538,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (!base.last || base.w == null) return base;
     const word2 = opts.deload || opts.light ? lightWord(opts) : `Back after ${Math.round(off2 / WEEK_DAYS)} weeks`;
-    const step = incOfIn(M3, ex, plan);
+    const step2 = incOfIn(M3, ex, plan);
     const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
     const bl = bwRefLoadIn(M3, ex);
     const lbl = (w3) => `${loadLabelIn(M3, ex, w3)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const hs = step > 0 ? toDIn(M3, step) : DEFAULT_STEP[UIn(M3)];
+    const hs = step2 > 0 ? toDIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
     const dw = ex.assist ? -fromDIn(
       M3,
       Math.ceil(toDIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
@@ -9680,7 +9680,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const last = exps[exps.length - 1], ws = last.pts;
     const stx = all.length < every.length ? statsUpToIn(M3, exId, all) : IDXIn(M3).exStats[exId] || {};
     const top = workLoad(ws, +plan.repMin);
-    const step = incOfIn(M3, ex, plan, top);
+    const step2 = incOfIn(M3, ex, plan, top);
     const abW = ["abs", "obliques"].includes(ex.primary);
     const cap = capOfIn(M3, ex, plan, top);
     const noHelp = !!ex.assist && top >= -EPS;
@@ -9731,7 +9731,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       ws,
       stx,
       top,
-      step,
+      step: step2,
       noAdd,
       abW,
       cap,
@@ -9852,7 +9852,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       ex,
       plan,
       top,
-      step,
+      step: step2,
       noAdd,
       atCap,
       capW,
@@ -9867,7 +9867,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       tgtRir,
       early
     } = C2;
-    if (step > 0 && !atCap && !noAdd && !noE1(ex) && !(ex.bw && !(bwRefLoadIn(M3, ex) > 0)) && planPts.length && planPts.every((p3) => p3.rir != null && p3.rir >= tgtRir + CLEARLY_OFF && p3.r >= plan.repMin)) {
+    if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && !(ex.bw && !(bwRefLoadIn(M3, ex) > 0)) && planPts.length && planPts.every((p3) => p3.rir != null && p3.rir >= tgtRir + CLEARLY_OFF && p3.r >= plan.repMin)) {
       const est = bestFit(topPts, (p3) => Math.min(p3.rir, E1_MAX_RIR))?.est ?? null;
       const bwNow = bwRefLoadIn(M3, ex);
       const topLoad = top + bwNow;
@@ -9876,13 +9876,13 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           e1inv(est, Math.round((+plan.repMin + +plan.repMax) / 2) + Math.min(tgtRir, E1_MAX_RIR)),
           topLoad * jumpCap(ex, topLoad, early)
         ) - bwNow;
-        let k2 = Math.floor((want - top) / step + EPS_SAME);
+        let k2 = Math.floor((want - top) / step2 + EPS_SAME);
         const easy5 = planPts.every((p3) => p3.rir >= RIR_CALL_TOP);
         if (k2 < 1 && easy5) k2 = 1;
         const onR = offGrid(M3, ex, plan, top) != null;
-        const rk = onR ? heavierLoadIn(M3, ex, plan, top, want) ?? (easy5 ? top + step : null) : null;
+        const rk = onR ? heavierLoadIn(M3, ex, plan, top, want) ?? (easy5 ? top + step2 : null) : null;
         if (onR ? rk != null : k2 >= 1) {
-          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step) : capW(top + k2 * step);
+          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step2) : capW(top + k2 * step2);
           const rr = r1(planPts.reduce((a2, p3) => a2 + p3.rir, 0) / planPts.length);
           const sc = effScaleOf(M3.s.settings);
           return {
@@ -9902,8 +9902,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return null;
   }
   function sgPastRangeIn(M3, C2) {
-    const { ex, plan, top, step, noAdd, atCap, capW, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir, early } = C2;
-    if (step > 0 && !atCap && !noAdd && !noE1(ex) && topPts.length && topPts.every((p3) => p3.r >= +plan.repMax + CLEARLY_OFF)) {
+    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir, early } = C2;
+    if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && topPts.length && topPts.every((p3) => p3.r >= +plan.repMax + CLEARLY_OFF)) {
       const est = bestFit(topPts, (p3) => p3.rq)?.est ?? null;
       const bwNow = bwRefLoadIn(M3, ex);
       const topLoad = top + bwNow;
@@ -9912,12 +9912,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           e1inv(est, Math.round((+plan.repMin + +plan.repMax) / 2) + Math.min(tgtRir, E1_MAX_RIR)),
           topLoad * jumpCap(ex, topLoad, early)
         ) - bwNow;
-        const k2 = Math.floor((want - top) / step + EPS_SAME);
+        const k2 = Math.floor((want - top) / step2 + EPS_SAME);
         const one = progStepIn(M3, ex, plan, topLoad, top);
         const onR = offGrid(M3, ex, plan, top) != null;
         const rk = onR ? heavierLoadIn(M3, ex, plan, top, want) : null;
-        if (onR ? rk != null && rk - top > one + EPS_SAME : k2 >= 1 && k2 * step > one + EPS_SAME) {
-          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step) : capW(top + k2 * step);
+        if (onR ? rk != null && rk - top > one + EPS_SAME : k2 >= 1 && k2 * step2 > one + EPS_SAME) {
+          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step2) : capW(top + k2 * step2);
           const minR = Math.min(...topPts.map((p3) => p3.r));
           return {
             top,
@@ -9936,15 +9936,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return null;
   }
   function sgBelowRangeIn(M3, C2) {
-    const { ex, plan, last, done, inRR, top, step, noAdd, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir } = C2;
-    if (step > 0 && !noAdd && topPts.length && topPts.every((p3) => p3.r < +plan.repMin)) {
+    const { ex, plan, last, done, inRR, top, step: step2, noAdd, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir } = C2;
+    if (step2 > 0 && !noAdd && topPts.length && topPts.every((p3) => p3.r < +plan.repMin)) {
       const gap = +plan.repMin - Math.max(...topPts.map((p3) => p3.r));
       const at2 = done.indexOf(last);
       const prev = at2 >= 1 ? done[at2 - 1] : null;
       const prevAt = prev ? prev.pts.filter((p3) => Math.abs(p3.w - top) < EPS_SAME) : [];
       const sumR = (a2) => a2.reduce((x2, p3) => x2 + p3.r, 0);
       const rising = prevAt.length > 0 && sumR(topPts.slice(0, prevAt.length)) > sumR(prevAt);
-      const justUp = !!prev && prev.topW < top - EPS_SAME && top - prev.topW <= step * JUST_UP.steps + EPS_SAME;
+      const justUp = !!prev && prev.topW < top - EPS_SAME && top - prev.topW <= step2 * JUST_UP.steps + EPS_SAME;
       const repeat = !!prev && Math.abs(prev.topW - top) < EPS_SAME && prevAt.every((p3) => p3.r < +plan.repMin) && !rising;
       let shortRun = 0;
       for (let k2 = at2; k2 >= 0; k2--) {
@@ -9959,8 +9959,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         const bwNow = bwRefLoadIn(M3, ex);
         if (est != null) {
           const want = e1inv(est, +plan.repMin + Math.min(tgtRir, E1_MAX_RIR)) - bwNow;
-          const k2 = Math.ceil((top - want) / step - EPS_SAME);
-          const nw = k2 >= 1 && offGrid(M3, ex, plan, top) ? lighterLoadIn(M3, ex, plan, top, want) : top - k2 * step;
+          const k2 = Math.ceil((top - want) / step2 - EPS_SAME);
+          const nw = k2 >= 1 && offGrid(M3, ex, plan, top) ? lighterLoadIn(M3, ex, plan, top, want) : top - k2 * step2;
           if (k2 >= 1 && nw < top - EPS_SAME && (nw > 0 || ex.bw && (nw >= 0 || ex.assist))) {
             const bestR = Math.max(...topPts.map((p3) => p3.r));
             return {
@@ -9982,8 +9982,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return null;
   }
   function sgNoStep(C2) {
-    const { plan, top, step, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, lbl, prevBest, tp } = C2;
-    if (atCap || !(step > 0) || noAdd) {
+    const { plan, top, step: step2, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, lbl, prevBest, tp } = C2;
+    if (atCap || !(step2 > 0) || noAdd) {
       const where = atCap ? "the heaviest load available" : noAdd ? "your bodyweight" : "a fixed load (load step 0)";
       const at2 = noHelp ? "with no help" : `at ${where}`, lead = noHelp ? "With no help left" : `That is ${where}`;
       const below = topPts.every((p3) => p3.r < +plan.repMin);
@@ -10259,10 +10259,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         easier: null,
         back: Math.round(off2 / WEEK_DAYS)
       };
-    const step = incOfIn(M3, ex, plan, at2);
+    const step2 = incOfIn(M3, ex, plan, at2);
     const cap = capOfIn(M3, ex, plan, at2);
-    if (step > 0 && !noAdd && topPts.every((p3) => p3.r >= plan.repMax) && !atCapOfIn(M3, ex, plan, at2, cap)) {
-      const nw = cap != null ? Math.min(at2 + step, cap) : at2 + step;
+    if (step2 > 0 && !noAdd && topPts.every((p3) => p3.r >= plan.repMax) && !atCapOfIn(M3, ex, plan, at2, cap)) {
+      const nw = cap != null ? Math.min(at2 + step2, cap) : at2 + step2;
       return {
         prev: L0.prev,
         prevOff: L0.prevOff,
@@ -12282,6 +12282,99 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     prefDel(PHOTO_ASKED);
   }
 
+  // src/app/gate.ts
+  var GATE_KEY = KEY + ".gate";
+  var WORK_LOCK = KEY + ".work";
+  var LOCK_MS = 1e4;
+  var MOVED_TRIES = 3;
+  var ME = Math.random().toString(36).slice(2, 10);
+  var count = 0;
+  var held2 = null;
+  var inStep = false;
+  var movedSeen = false;
+  var local = Promise.resolve();
+  function stored() {
+    return prefGet(GATE_KEY) || "";
+  }
+  var Moved = class extends Error {
+    /** The code the sync's failure handling reads (sync.ts cloudFail, rows.ts) to leave a step that moved alone. */
+    code = "moved";
+    constructor() {
+      super("Another copy of the app changed the account notes; the step starts again.");
+    }
+  };
+  var isMoved = (e5) => e5 instanceof Moved || !!e5 && typeof e5 === "object" && "code" in e5 && e5.code === "moved";
+  function gateHolds() {
+    if (!inStep || stored() === held2) return true;
+    movedSeen = true;
+    return false;
+  }
+  var gateMoved = () => movedSeen;
+  function gateAgain() {
+    movedSeen = false;
+    held2 = stored();
+  }
+  function gateMove(always = false) {
+    if (!inStep && !always) return;
+    const m3 = `${Date.now()}.${ME}.${++count}`;
+    if (prefSet(GATE_KEY, m3) && inStep) held2 = m3;
+  }
+  function gateCheck() {
+    if (!gateHolds()) throw new Moved();
+  }
+  async function gated(ask2) {
+    gateCheck();
+    const r4 = await ask2();
+    gateCheck();
+    return r4;
+  }
+  async function accountWork(fn, ifFree = false) {
+    const mine2 = local.then(() => locked(fn, ifFree));
+    local = mine2.catch((e5) => {
+      return e5;
+    });
+    return mine2;
+  }
+  async function locked(fn, ifFree) {
+    const L2 = typeof navigator !== "undefined" ? navigator.locks : void 0;
+    const run2 = async () => {
+      inStep = true;
+      movedSeen = false;
+      held2 = stored();
+      try {
+        return await fn();
+      } finally {
+        inStep = false;
+        held2 = null;
+      }
+    };
+    if (!L2 || typeof L2.request !== "function") return run2();
+    if (ifFree) {
+      let out;
+      await L2.request(WORK_LOCK, { ifAvailable: true }, async (lock) => {
+        if (lock) out = await run2();
+      });
+      return out;
+    }
+    if (typeof AbortController === "undefined") return await L2.request(WORK_LOCK, () => run2());
+    const stop = new AbortController();
+    const t4 = setTimeout(() => {
+      stop.abort();
+    }, LOCK_MS);
+    let ran = false;
+    try {
+      return await L2.request(WORK_LOCK, { signal: stop.signal }, () => {
+        clearTimeout(t4);
+        ran = true;
+        return run2();
+      });
+    } catch (e5) {
+      clearTimeout(t4);
+      if (ran || !e5 || typeof e5 !== "object" || !("name" in e5) || e5.name !== "AbortError") throw e5;
+      return run2();
+    }
+  }
+
   // src/app/md5.ts
   var SHIFT = [
     7,
@@ -12431,7 +12524,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var walSeen = null;
   var walNow = { n: 0, b: "", from: 0, d: {} };
   var inDb = /* @__PURE__ */ new Map();
-  var held2 = (id, m3) => !after(m3, inDb.get(id));
+  var held3 = (id, m3) => !after(m3, inDb.get(id));
   var mine = /* @__PURE__ */ new Map();
   function lose(id, m3) {
     if (m3.was == null) kept.docs.delete(id);
@@ -12588,12 +12681,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return new Promise((res, rej) => {
       const out = /* @__PURE__ */ new Map();
       const q = tx.objectStore(store).openCursor();
-      const step = (c4) => {
+      const step2 = (c4) => {
         if (!c4) return res(out);
         if (typeof c4.key === "string") out.set(c4.key, c4.value);
         c4.continue();
       };
-      q.onsuccess = () => step(q.result);
+      q.onsuccess = () => step2(q.result);
       q.onerror = () => rej(q.error || new Error("the database could not be read"));
     });
   }
@@ -12815,14 +12908,14 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const id in changed) putOver(docs, id, { t: changed[id] ?? null, ...m3 });
     void ended(tx).then((ok) => {
       if (ok) {
-        for (const id in changed) if (!held2(id, m3)) inDb.set(id, m3);
+        for (const id in changed) if (!held3(id, m3)) inDb.set(id, m3);
       }
       bulkDone(ok);
     });
     const d3 = {};
     for (const id in w2.d) {
       const e5 = w2.d[id];
-      if (e5 && !held2(id, e5)) d3[id] = e5;
+      if (e5 && !held3(id, e5)) d3[id] = e5;
     }
     try {
       walWrite({ n: n3, b: TAB, from: n3, d: d3 });
@@ -12903,7 +12996,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       return;
     }
     const w2 = walRead();
-    const todo = Object.entries(w2.d).filter(([id, e5]) => !held2(id, e5));
+    const todo = Object.entries(w2.d).filter(([id, e5]) => !held3(id, e5));
     if (!todo.length) return;
     writing = true;
     let tx;
@@ -12920,9 +13013,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       writing = false;
       if (ok) {
         for (const [id, e5] of todo) {
-          if (!held2(id, e5)) inDb.set(id, { n: e5.n, b: e5.b });
+          if (!held3(id, e5)) inDb.set(id, { n: e5.n, b: e5.b });
           const my = mine.get(id);
-          if (my && held2(id, my)) mine.delete(id);
+          if (my && held3(id, my)) mine.delete(id);
         }
         tidyWal();
       } else if (retryT == null)
@@ -12953,7 +13046,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const id in w2.d) {
       const e5 = w2.d[id];
       if (!e5) continue;
-      if (held2(id, e5)) from = Math.max(from, e5.n);
+      if (held3(id, e5)) from = Math.max(from, e5.n);
       else d3[id] = e5;
     }
     try {
@@ -13004,7 +13097,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const [id, m3] of mine) {
       const e5 = w2.d[id];
       if (!e5 && m3.n <= w2.from) continue;
-      if (held2(id, m3) || e5 && (e5.n > m3.n || e5.n === m3.n && e5.b === m3.b)) continue;
+      if (held3(id, m3) || e5 && (e5.n > m3.n || e5.n === m3.n && e5.b === m3.b)) continue;
       lose(id, m3);
     }
   }
@@ -13036,7 +13129,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const asOf = wBefore ? { w: wBefore, wt: before2 } : { w: w2, wt };
       const out = /* @__PURE__ */ new Map();
       for (const [id, e5] of docs) {
-        if (!held2(id, e5)) inDb.set(id, { n: e5.n, b: e5.b });
+        if (!held3(id, e5)) inDb.set(id, { n: e5.n, b: e5.b });
         if (e5.t != null) out.set(id, e5.t);
       }
       for (const id in w2.d) {
@@ -13056,7 +13149,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           kept.b = asOf.w.b;
           walSeen = asOf.wt;
           walNow = asOf.w;
-          for (const [id, m3] of mine) if (held2(id, m3)) mine.delete(id);
+          for (const [id, m3] of mine) if (held3(id, m3)) mine.delete(id);
         }
       };
     } catch (e5) {
@@ -13241,6 +13334,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     try {
       writeLocal();
       device.ok = true;
+      gateMove();
     } catch (e5) {
       device.ok = false;
       log("storage", e5);
@@ -13251,7 +13345,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
 
   // src/app/rowsnotes.ts
   var ROWS_KEY = NOTES_NOW.rows;
-  var ROWS_LOCK = NOTES_BEFORE.rows;
   var LAYOUT_KEY = NOTES_BEFORE.rows + ".layout";
   var NOW_KEY = NOTES_NOW.now;
   var rowsStored = () => prefGet(ROWS_KEY);
@@ -13286,7 +13379,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var off = null;
   var blocked = false;
   var decide = false;
-  var held3 = false;
+  var held4 = false;
   var layoutBody = null;
   var layoutFor = null;
   var layoutText = null;
@@ -13297,14 +13390,14 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const was = blocked;
     blocked = needsNewer(L2);
     decide = !!L2 && L2.decides === "rows" && !blocked;
-    held3 = !!L2 && L2.hold;
+    held4 = !!L2 && L2.hold;
     layoutFor = cloud.uid;
     if (cloud.uid) {
       const text = JSON.stringify({
         acct: cloud.uid,
         decides: L2 ? L2.decides : "docs",
         level: L2 ? L2.level : 1,
-        ...held3 ? { hold: true } : {}
+        ...held4 ? { hold: true } : {}
       });
       if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
       layoutText = text;
@@ -13512,67 +13605,23 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return out;
   }
   var heldLater = (x2, y2) => x2.t !== y2.t ? x2.t > y2.t : x2.a !== y2.a ? x2.a > y2.a : (x2.saw ?? -1) > (y2.saw ?? -1);
-  function rowsJoined(N2, other, base) {
-    const same = (x2, y2) => x2 === y2 || !!x2 && !!y2 && heldText(x2) === heldText(y2);
-    let moved = false;
-    for (const k2 of /* @__PURE__ */ new Set([...Object.keys(N2.rows), ...Object.keys(other.rows)])) {
-      const b2 = base ? base.rows[k2] : void 0, m3 = N2.rows[k2], t4 = other.rows[k2];
-      if (same(t4, b2)) continue;
-      moved = true;
-      if (same(m3, b2) || !m3 || t4 && heldLater(t4, m3)) {
-        if (t4) N2.rows[k2] = t4;
-        else delete N2.rows[k2];
-      }
-    }
-    if (moved) N2.n = Math.min(N2.n, other.n);
-  }
-  function notesJoined(N2) {
-    const stored = rowsStored();
-    if (stored === null || stored === written) return;
-    const other = notesIn(N2.acct, N2.ep, stored);
-    if (other) rowsJoined(N2, other, written === null ? null : notesIn(N2.acct, N2.ep, written));
-  }
-  function ofLaterLog(text, ep) {
-    try {
-      const m3 = rec(parseJson(text || "null"));
-      return !!m3 && typeof m3["ep"] === "number" && m3["ep"] > ep;
-    } catch (e5) {
-      log("rows-notes", e5);
-      return false;
-    }
-  }
-  function notesOut(N2, own3 = true) {
-    if (!logOnPhone()) return;
-    if (ofLaterLog(rowsStored(), N2.ep)) return;
-    const stored = rowsStored();
-    if (stored !== null && stored !== written) {
-      const other = notesIn(N2.acct, N2.ep, stored);
-      if (other) {
-        rowsJoined(N2, other, written === null ? null : notesIn(N2.acct, N2.ep, written));
-        N2.chk.removed = Math.max(N2.chk.removed, other.chk.removed);
-        for (const k2 in other.gone) N2.gone[k2] ??= other.gone[k2] ?? 0;
-        for (const f3 of other.find)
-          if (!N2.find.some((x2) => x2.at === f3.at && x2.key === f3.key && x2.why === f3.why)) {
-            N2.find.push(f3);
-            N2.chk.diffs++;
-            N2.chk.clean = 0;
-            dayNow(N2, today()).diffs++;
-          }
-        N2.find.sort((a2, b2) => a2.at < b2.at ? -1 : a2.at > b2.at ? 1 : 0);
-        while (N2.find.length > FIND_MAX) N2.find.shift();
-      }
-    }
+  function notesOut(N2) {
+    if (!logOnPhone() || !gateHolds()) return;
+    const stored2 = rowsStored();
     const rows2 = {};
     for (const k2 in N2.rows) {
       const h3 = N2.rows[k2];
       if (h3) rows2[k2] = heldText(h3);
     }
     const text = JSON.stringify({ ...N2, rows: rows2 });
-    if (text === stored) {
-      if (own3) written = text;
+    if (text === stored2) {
+      written = text;
       return;
     }
-    if (prefSet(ROWS_KEY, text) && own3) written = text;
+    if (prefSet(ROWS_KEY, text)) {
+      written = text;
+      gateMove();
+    }
   }
   var forgets = /* @__PURE__ */ new Set();
   function rowsOnForget(f3) {
@@ -13753,28 +13802,24 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return { n: keys.length, sum: md5(text) };
   }
   function notesFor(acct2, ep) {
-    const stored = rowsStored();
+    const stored2 = rowsStored();
     let read = false;
-    if (!notes || notes.acct !== acct2 || notes.ep !== ep || stored !== written) {
-      notes = notesIn(acct2, ep, stored) || fresh(acct2, ep);
-      written = stored;
+    if (!notes || notes.acct !== acct2 || notes.ep !== ep || stored2 !== written) {
+      notes = notesIn(acct2, ep, stored2) || fresh(acct2, ep);
+      written = stored2;
       read = true;
     }
     return { N: notes, read };
   }
-  function notesRemoved(acct2, ep, keys, busy) {
-    const stored = rowsStored();
-    const N2 = notesIn(acct2, ep, stored);
+  function notesRemoved(acct2, ep, keys) {
+    const stored2 = rowsStored();
+    const N2 = notesIn(acct2, ep, stored2);
     if (!N2 || !N2.n) return;
     N2.chk.removed += keys.length;
     const now3 = Date.now();
     for (const k2 of keys) N2.gone[k2] ??= now3;
-    if (!busy) {
-      notes = N2;
-      written = stored;
-    } else if (notes && notes.acct === acct2 && notes.ep === ep)
-      for (const k2 of keys) notes.gone[k2] ??= now3;
-    notesOut(N2, !busy);
+    notes = N2;
+    notesOut(N2);
   }
   var notesNow = () => notes;
   function ctxSet(c4) {
@@ -13885,11 +13930,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const kept2 = mine2 ? layoutOf(layoutText) : null;
     blocked = needsNewer(kept2);
     decide = !!kept2 && kept2.decides === "rows" && !blocked;
-    held3 = !!kept2 && kept2.hold;
+    held4 = !!kept2 && kept2.hold;
   }
   function rowsHeld() {
     keptRead();
-    return held3;
+    return held4;
   }
   var rowsAsked = () => asked;
 
@@ -14010,9 +14055,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function photoMine(N2) {
     if (photoPending()) return null;
     const n3 = photoNote();
-    const held6 = photoHeld();
-    const at2 = n3 ? n3.et : 0, len = held6 === null ? -1 : held6.length;
-    if (!N2.ph || N2.ph.at !== at2 || N2.ph.len !== len) N2.ph = { at: at2, len, s: sumOf(JSON.stringify(held6)) };
+    const held7 = photoHeld();
+    const at2 = n3 ? n3.et : 0, len = held7 === null ? -1 : held7.length;
+    if (!N2.ph || N2.ph.at !== at2 || N2.ph.len !== len) N2.ph = { at: at2, len, s: sumOf(JSON.stringify(held7)) };
     return { kind: "photo", id: "photo", doc: "photo", rk: "", s: N2.ph.s, place: "log", photo: true, at: at2 };
   }
   function logNow(N2) {
@@ -14043,7 +14088,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       (w2) => now3 - w2.at <= WRITER_MS && w2.dev !== cloud.devId && !N2.rows["device/" + w2.dev]
     );
   }
-  function inStep(m3, h3) {
+  function inStep2(m3, h3) {
     if (!m3) return !h3 || placeOf2(h3) === "good";
     if (!h3 || placeOf2(h3) !== m3.place || h3.s !== m3.s) return false;
     if (m3.place === "log") return timeOf(m3) <= h3.t;
@@ -14119,7 +14164,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const day = today();
     let L2 = logNow(N2);
     for (const k2 in N2.wait)
-      if (inStep(L2.mine.get(k2), N2.rows[k2])) {
+      if (inStep2(L2.mine.get(k2), N2.rows[k2])) {
         delete N2.wait[k2];
         tried.delete(k2);
       }
@@ -14129,7 +14174,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (rowless || L2.mine.has(k2) || !h3 || placeOf2(h3) === "good") delete N2.gone[k2];
     }
     const differs = () => {
-      for (const k2 of keysOf(N2, L2)) if (!inStep(L2.mine.get(k2), N2.rows[k2])) return true;
+      for (const k2 of keysOf(N2, L2)) if (!inStep2(L2.mine.get(k2), N2.rows[k2])) return true;
       return false;
     };
     const daily = N2.chk.day !== day || N2.devDay !== day;
@@ -14159,7 +14204,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const forced = /* @__PURE__ */ new Set();
       for (const k2 of keysOf(N2, L2)) {
         const m3 = L2.mine.get(k2), h3 = N2.rows[k2];
-        if (inStep(m3, h3)) {
+        if (inStep2(m3, h3)) {
           delete N2.wait[k2];
           delete N2.gone[k2];
           tried.delete(k2);
@@ -14200,7 +14245,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       for (const r4 of out) {
         const k2 = keyOf(r4.kind, r4.id);
         const m3 = L2.mine.get(k2);
-        if (inStep(m3, N2.rows[k2])) {
+        if (inStep2(m3, N2.rows[k2])) {
           delete N2.wait[k2];
           tried.delete(k2);
           continue;
@@ -14292,7 +14337,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const d3 = N2.rows["draft/draft"];
     if (d3 ? d3.s !== sumOf(state.draft ? bodyOf(state.draft) : "null") : !!state.draft) return false;
     const L2 = logNow(N2);
-    for (const k2 of keysOf(N2, L2)) if (!inStep(L2.mine.get(k2), N2.rows[k2])) return false;
+    for (const k2 of keysOf(N2, L2)) if (!inStep2(L2.mine.get(k2), N2.rows[k2])) return false;
     return true;
   }
   function mirrorForget() {
@@ -14395,17 +14440,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   var newEp = () => {
     notesEp = Math.max(Date.now(), notesEp + 1);
+    gateMove(true);
     rowsForget();
   };
   var epOf = (m3) => m3 && typeof m3.ep === "number" ? m3.ep : 0;
-  function storedEp() {
-    try {
-      return epOf(rec(parseJson(notesStored() || "null")));
-    } catch (e5) {
-      log("tabs", e5);
-      return 0;
-    }
-  }
   function takeNotes(m3, text) {
     const { meta, editAt, recAt, last } = notesIn2(m3, "tabs");
     if (meta) cloud.meta = meta;
@@ -14473,15 +14511,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return true;
   }
   function saveMeta() {
-    if (!logOnPhone()) return false;
+    if (!logOnPhone() || !gateHolds()) return false;
     try {
       if (epOf(rec(parseJson(notesStored() || "null"))) > notesEp) {
         log("tabs", new Error("newer sync notes from another tab; not written over"));
         return false;
       }
-      const stored = notesStored();
-      const theirs = rec(parseJson(stored || "null"));
-      if (stored != null && stored !== notesSeen && theirs && epOf(theirs) === notesEp && (typeof theirs.acct === "string" ? theirs.acct : null) === cloud.acct && storedElsewhere() != null)
+      const stored2 = notesStored();
+      const theirs = rec(parseJson(stored2 || "null"));
+      if (stored2 != null && stored2 !== notesSeen && theirs && epOf(theirs) === notesEp && (typeof theirs.acct === "string" ? theirs.acct : null) === cloud.acct && storedElsewhere() != null)
         return false;
       notesCatchUp();
       const text = JSON.stringify({
@@ -14497,6 +14535,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       });
       localStorage.setItem(SYNC_KEY, text);
       notesSeen = text;
+      gateMove();
       return true;
     } catch (e5) {
       log("sync-meta", e5);
@@ -15027,7 +15066,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     ctx2 = c4;
     rowsOnForget(syncForget);
   }
-  var PAGE2 = 500, WRITE_ROWS2 = 200, WRITE_BYTES2 = 4e5, DRAFT_TRIES = 3, LOCK_MS = 1e4;
+  var PAGE2 = 500, WRITE_ROWS2 = 200, WRITE_BYTES2 = 4e5, DRAFT_TRIES = 3;
   var now = null;
   var nowText = null;
   var heldSaid = false;
@@ -15091,25 +15130,18 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       crossed: m3["crossed"] === true
     };
   }
-  function crossedStored(acct2, ep) {
-    try {
-      const m3 = rec(parseJson(nowStored() || "null"));
-      return !!m3 && m3["acct"] === acct2 && m3["ep"] === ep && m3["crossed"] === true;
-    } catch (e5) {
-      log("rows-now", e5);
-      return false;
-    }
-  }
   function nowOut(W2) {
-    if (!logOnPhone()) return;
-    if (ofLaterLog(nowStored(), W2.ep)) return;
+    if (!logOnPhone() || !gateHolds()) return;
     const text = JSON.stringify(W2);
     if (text === nowText) return;
-    if (prefSet(NOW_KEY, text)) nowText = text;
+    if (prefSet(NOW_KEY, text)) {
+      nowText = text;
+      gateMove();
+    }
   }
   function nowFor(acct2, ep) {
-    const stored = nowStored();
-    if (now && now.acct === acct2 && now.ep === ep && stored === nowText) return now;
+    const stored2 = nowStored();
+    if (now && now.acct === acct2 && now.ep === ep && stored2 === nowText) return now;
     const was = now && now.acct === acct2 && now.ep === ep ? now : null;
     now = nowIn(acct2, ep);
     if (was)
@@ -15201,7 +15233,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     return null;
   }
-  function inStep2(m3, h3) {
+  function inStep3(m3, h3) {
     if (!m3) return !h3 || placeOf2(h3) === "good";
     if (!h3 || placeOf2(h3) !== m3.place || h3.s !== m3.s) return false;
     return m3.place === "log" || h3.day === (m3.day || "") && h3.clash === (m3.clash === true);
@@ -15365,7 +15397,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       marks,
       same: !m3 && theirs === "good" || !!m3 && m3.place === theirs && m3.s === X.s && (m3.place === "log" || X.day === (m3.day || "") && X.clash === !!m3.clash),
       // Changed here only as the app writes on its own (a name it keeps), or not at all.
-      mineAsAgreed: inStep2(m3, h3) || !L2.lifter,
+      mineAsAgreed: inStep3(m3, h3) || !L2.lifter,
       /* The account's row moved only by the app's own writes (its time and device the note's, only their count raised:
          a name the app kept, a newer build's reading), or holds the note's copy in the note's place under another
          version (deleted and put back elsewhere, or written again by the app): no one edited it there. */
@@ -15438,10 +15470,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     S4.status("connecting");
     try {
       const began = Date.now();
-      await oneTab(() => syncOnce(R2, acct2, C2.ep()));
+      await syncOnce(R2, acct2, C2.ep());
       counted().ms = Date.now() - began;
     } catch (e5) {
-      log("rows-sync", e5);
+      if (!isMoved(e5)) log("rows-sync", e5);
       if (/rows_limit/.test(said3(e5)))
         S4.status("offline", "Your account is full. Export a backup and delete old demo data.");
       else S4.fail(e5);
@@ -15451,33 +15483,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const m3 = rec(e5)?.["message"];
     return typeof m3 === "string" ? m3 : String(e5);
   };
-  async function oneTab(fn) {
-    const L2 = typeof navigator !== "undefined" ? navigator.locks : void 0;
-    if (!L2 || typeof L2.request !== "function" || typeof AbortController === "undefined") return fn();
-    const stop = new AbortController();
-    const t4 = setTimeout(() => {
-      stop.abort();
-    }, LOCK_MS);
-    let ran = false;
-    try {
-      await L2.request(ROWS_LOCK + ".sync", { signal: stop.signal }, async () => {
-        clearTimeout(t4);
-        ran = true;
-        await fn();
-      });
-    } catch (e5) {
-      clearTimeout(t4);
-      if (ran || rec(e5)?.["name"] !== "AbortError") throw e5;
-      log("rows-lock", e5);
-      await fn();
-    }
-  }
-  function otherTab(ep) {
+  function otherTab() {
     if (device.away) return false;
     const other = storedElsewhere();
     if (other === "reading") return false;
     if (other && ctx2) ctx2.mergeStored(other);
-    return ep === void 0 || notesEpNow() === ep && storedEp() <= ep;
+    return true;
   }
   var tally = null;
   function counted() {
@@ -15502,14 +15513,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
   }
   async function passOnce(R2, acct2, ep, S4, sd) {
-    if (!otherTab(ep)) return;
+    if (!otherTab()) return;
     const { N: N2 } = notesFor(acct2, ep);
     const W2 = nowFor(acct2, ep);
     if (W2.n < N2.n) N2.n = W2.n;
     if (!W2.crossed) {
-      const c4 = await cross(R2, N2, W2, sd);
-      if (c4 === "elsewhere") return passOnce(R2, acct2, ep, S4, sd);
-      if (!c4) return;
+      if (!await cross(R2, N2, W2, sd)) return;
     }
     for (let round = 0; round < DRAFT_TRIES; round++) {
       releaseHeld(W2, sd);
@@ -15520,7 +15529,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       }
       if (blockedNow()) return;
       if (editsPending()) trackEdits();
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       const from = N2.n;
       takeRows(N2, W2, got.rows, sd);
       for (const k2 in W2.out) {
@@ -15537,9 +15546,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         return;
       }
       writeAll(N2, W2);
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       const again3 = await sendOut(R2, N2, W2, sd);
-      if (!otherTab(ep)) return;
+      if (!otherTab()) return;
       writeAll(N2, W2);
       if (!again3) break;
     }
@@ -15598,7 +15607,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function takeRows(N2, W2, rows2, sd) {
     if (!rows2.size) return;
     otherTab();
-    notesJoined(N2);
     const mine2 = mineNow2();
     const takes2 = [];
     const lost = [];
@@ -15702,7 +15710,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const mine2 = mineNow2();
     for (const k2 of keys) {
       const m3 = mine2.get(k2), h3 = N2.rows[k2];
-      if (!m3 || !m3.rk || !h3 || h3.t <= 0 || !MIRRORED.has(m3.kind) || !inStep2(m3, h3)) continue;
+      if (!m3 || !m3.rk || !h3 || h3.t <= 0 || !MIRRORED.has(m3.kind) || !inStep3(m3, h3)) continue;
       (cloud.recAt[m3.doc] ??= {})[m3.rk] = h3.t;
     }
   }
@@ -15755,7 +15763,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const k2 of keys) {
       const m3 = mine2.get(k2), h3 = N2.rows[k2];
       const lost = W2.out[k2]?.lost ? W2.out[k2] : void 0;
-      if (inStep2(m3, h3) && !lost) continue;
+      if (inStep3(m3, h3) && !lost) continue;
       if (k2 === PHOTO_KEY2 && !photoPending() && h3 && !lost) continue;
       const r4 = rowOut(k2, m3, h3, lost);
       if (r4) out.push(r4);
@@ -15820,7 +15828,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         turnOff(NO_TABLE);
         return false;
       }
-      if (!otherTab(N2.ep)) return false;
+      if (!otherTab()) return false;
       layoutTaken(ans["layout"]);
       if (!rowsDecide()) {
         nowOut(W2);
@@ -15991,8 +15999,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (await oneLook(R2, got.rows, docs)) got = await pullSince(R2, 0);
     if (!got) return false;
     if (editsPending()) trackEdits();
-    if (!otherTab(W2.ep)) return false;
-    if (crossedStored(W2.acct, W2.ep)) return "elsewhere";
+    if (!otherTab()) return false;
     const seen = N2.rows;
     N2.rows = {};
     N2.wait = {};
@@ -16464,7 +16471,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     let clashes = 0;
     for (const k2 of keys) {
       const m3 = mine2.get(k2), h3 = N2.rows[k2], d3 = theirs.get(k2);
-      if (k2 === PHOTO_KEY2 || inStep2(m3, h3)) continue;
+      if (k2 === PHOTO_KEY2 || inStep3(m3, h3)) continue;
       if (k2 === ORDER_KEY) {
         order = orderOf(state);
         continue;
@@ -16477,7 +16484,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         theirsVer: { t: d3 ? timeIn(d3.doc, d3.rk) : 0, dev: d3 ? writerOf(d3.doc) : "", a: 0 },
         same: !m3 && !d3 || !!m3 && !!d3 && m3.place === d3.place && m3.s === d3.s && (m3.place === "log" || (m3.day || "") === (d3.day || "") && !!m3.clash === !!d3.clash),
         mineAsAgreed: !L2.lifter,
-        theirsAsAgreed: inStep2(d3, h3),
+        theirsAsAgreed: inStep3(d3, h3),
         mineBack: putBack(m3, h3),
         theirsBack: putBack(d3, h3),
         join: false
@@ -16595,7 +16602,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     try {
       return await trySwitch();
     } catch (e5) {
-      if (!/rows_moved/.test(String(rec(e5)?.["message"] || e5))) log("rows-switch", e5);
+      if (!isMoved(e5) && !/rows_moved/.test(String(rec(e5)?.["message"] || e5))) log("rows-switch", e5);
       return false;
     }
   }
@@ -16658,12 +16665,18 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return true;
   }
   async function switchBack() {
-    try {
-      return await tryBack();
-    } catch (e5) {
-      log("rows-back", e5);
-      return "failed";
-    }
+    const C2 = ctxNow();
+    if (!C2) return "failed";
+    let r4 = "failed";
+    await C2.step(async () => {
+      try {
+        r4 = await tryBack();
+      } catch (e5) {
+        if (!isMoved(e5)) log("rows-back", e5);
+        r4 = "failed";
+      }
+    });
+    return r4;
   }
   async function tryBack() {
     const R2 = cloud.db && cloud.db.rows;
@@ -16818,12 +16831,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var WHY_MAX = 120;
   var running = null;
   var again2 = false;
-  async function oneTab2(fn) {
-    const L2 = typeof navigator !== "undefined" ? navigator.locks : void 0;
-    if (!L2 || typeof L2.request !== "function") return fn();
-    await L2.request(ROWS_LOCK, { ifAvailable: true }, async (lock) => {
-      if (lock) await fn();
-    });
+  async function oneTab(fn) {
+    await accountWork(fn, true);
   }
   function rowsStart(c4) {
     ctxSet(c4);
@@ -16836,10 +16845,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       again2 = true;
       return;
     }
-    running = oneTab2(async () => {
+    running = oneTab(async () => {
       await mirrorPass();
       await gatePass();
     }).catch((e5) => {
+      if (isMoved(e5)) return;
       log("rows", e5);
       if (!netFault(e5)) turnOff(said2(e5).slice(0, WHY_MAX));
     }).finally(() => {
@@ -16856,7 +16866,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const now3 = rowsLogKeys();
     const gone2 = [...before2].filter((k2) => !now3.has(k2));
     if (!gone2.length) return;
-    notesRemoved(cloud.uid, C2.ep(), gone2, !!running);
+    notesRemoved(cloud.uid, C2.ep(), gone2);
   }
   function rowsDiag() {
     if (!cloud.on || !cloud.db || !cloud.db.rows) return null;
@@ -16901,7 +16911,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var MSG_MAX = 200, STACK_LINES = 4, STACK_MAX = 400, BROWSER_MAX = 160, SCREEN_MAX = 40, AREA_MAX = 24;
   var REPEAT_LEN = 40;
   var sent = /* @__PURE__ */ new Set();
-  var held4 = [];
+  var held5 = [];
   var stopped = false;
   var cut = (t4, n3) => Array.from(t4).slice(0, n3).join("");
   var QUOTES = /['"`‘’“”«»]/;
@@ -16924,7 +16934,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const E2 = rec(err);
     const stackText = E2 && typeof E2["stack"] === "string" ? E2["stack"] : "";
     const fault = area === "uncaught" || area === "promise" || !!stackText;
-    if (!fault || netFault(err)) return null;
+    if (!fault || netFault(err) || isMoved(err)) return null;
     const raw = E2 && typeof E2["message"] === "string" ? E2["message"] : typeof err === "string" ? err : String(err);
     const message = cut(scrub(raw).trim(), MSG_MAX);
     if (!message) return null;
@@ -16977,20 +16987,20 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   function errlogFlush() {
     if (!target()) return;
-    while (held4.length) {
-      const row = held4.shift();
+    while (held5.length) {
+      const row = held5.shift();
       if (row) send2(row);
     }
   }
   function errlogChecked(signedIn) {
-    if (!signedIn) held4.length = 0;
+    if (!signedIn) held5.length = 0;
   }
   function errlogStart() {
     onLog((area, err) => {
       const row = shapeOf(area, err);
       if (!row) return;
       if (target()) send2(row);
-      else if (!stopped && !acct.checked && held4.length < MAX_HELD) held4.push(row);
+      else if (!stopped && !acct.checked && held5.length < MAX_HELD) held5.push(row);
     });
   }
 
@@ -17130,9 +17140,35 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     );
     return true;
   }
-  var cq = (fn) => cloud.chain = cloud.chain.then(fn, () => {
-    return fn();
-  });
+  var cq = (fn) => cloud.chain = cloud.chain.then(
+    () => step(fn),
+    () => {
+      return step(fn);
+    }
+  );
+  async function step(fn) {
+    return accountWork(async () => {
+      for (let n3 = 0; ; n3++) {
+        let out;
+        try {
+          out = await fn();
+        } catch (e5) {
+          if (!isMoved(e5)) throw e5;
+        }
+        if (!gateMoved()) return out;
+        if (n3 >= MOVED_TRIES || freshRead() === "stop") return void 0;
+        gateAgain();
+      }
+    });
+  }
+  function freshRead() {
+    const other = storedElsewhere();
+    if (other === "reading") return "stop";
+    if (other) mergeIn(other, false);
+    if (notesMoved() === "stop") return "stop";
+    notesCatchUp();
+    return "go";
+  }
   function withTimeout(pr, ms, area = "sync-late") {
     let t4;
     return Promise.race([
@@ -17170,6 +17206,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     return cloud.db.doc(`data/users/${cloud.uid}/${id}`);
   }
   function cloudFail(e5) {
+    if (isMoved(e5)) return;
     const E2 = rec(e5);
     const c4 = codeOf(e5);
     if (E2 && /docs_frozen/.test(String(E2.message))) {
@@ -17243,8 +17280,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (id.startsWith("b-")) return { a: { bodyweights: hl(D2.bodyweights), measurements: hl(D2.measurements) } };
     return { a: { sessions: hl(D2.sessions), cardio: hl(D2.cardio) } };
   }
-  function mergeChunk(id, base, local, remote, remoteWins, stat) {
-    const l4 = normChunk(id, local || emptyChunk(id)) || {}, r4 = normChunk(id, remote || emptyChunk(id)) || {};
+  function mergeChunk(id, base, local2, remote, remoteWins, stat) {
+    const l4 = normChunk(id, local2 || emptyChunk(id)) || {}, r4 = normChunk(id, remote || emptyChunk(id)) || {};
     if (id === "core") {
       const out2 = { ...l4 };
       const ba2 = base && base.a || null, bf = base && base.f || {}, bs = base && base.s || {};
@@ -17346,8 +17383,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       }
     };
   }
-  function recordTimesAfter(id, local, remote, merged, theirs) {
-    const L2 = recordKeys(id, normChunk(id, local || emptyChunk(id)), Hx), R2 = recordKeys(id, normChunk(id, remote || emptyChunk(id)), Hx), M3 = recordKeys(id, normChunk(id, merged || emptyChunk(id)), Hx);
+  function recordTimesAfter(id, local2, remote, merged, theirs) {
+    const L2 = recordKeys(id, normChunk(id, local2 || emptyChunk(id)), Hx), R2 = recordKeys(id, normChunk(id, remote || emptyChunk(id)), Hx), M3 = recordKeys(id, normChunk(id, merged || emptyChunk(id)), Hx);
     const was = cloud.recAt[id] || {}, times = {};
     let gone2 = null;
     const unknownSince = () => -(gone2 ??= laterThanSeen(Date.now()));
@@ -17375,10 +17412,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function sessionFromCloud(d3, legB) {
     if (d3.editingId || state.sessions.some((q) => q.id === d3.id)) return true;
     const id = chunkOf(d3.date);
-    const ep0 = notesEpNow();
     const sn = await withTimeout(ref(id).get(), SYNC_MS.net, "sync-read");
     trackEdits();
-    if (notesEpNow() !== ep0 || notesMoved()) return false;
     const sb = sn && sn.exists ? rec(sn.data()) : null;
     ownWrite(id, sb);
     const data = sb && typeof sb.json === "string" ? parseJson(sb.json) : null;
@@ -17431,17 +17466,17 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       photoTook(remote ? remote.url : null, remote ? remote.et : 0, me);
       return;
     }
-    const held6 = photoHeld();
+    const held7 = photoHeld();
     if (n3 && n3.up) {
       if (remote && remote.et > n3.et) photoTook(remote.url, remote.et, me);
-      else await photoSend(held6, n3.et, d3, me);
+      else await photoSend(held7, n3.et, d3, me);
       return;
     }
     if (remote) {
-      if (remote.url !== held6 || !n3 || n3.et !== remote.et) photoTook(remote.url, remote.et, me);
+      if (remote.url !== held7 || !n3 || n3.et !== remote.et) photoTook(remote.url, remote.et, me);
       return;
     }
-    if (held6) await photoSend(held6, n3 ? n3.et : Date.now(), null, me);
+    if (held7) await photoSend(held7, n3 ? n3.et : Date.now(), null, me);
   }
   function photoTook(url, et, me) {
     const was = photoHeld();
@@ -17572,18 +17607,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     cloudStop();
     return true;
   }
-  function movedFrom(ep0) {
-    const moved = notesMoved();
-    if (moved || notesEpNow() === ep0) return moved;
-    pulled = false;
-    return goneElsewhere() ? "stop" : "pull";
-  }
   async function cloudFlush() {
     if (!cloud.on || !syncMayStart()) return;
     const moved = notesMoved();
     if (moved === "stop") return;
     if (moved === "pull") return pullAll(0);
-    const ep0 = notesEpNow();
     if (rowsDecideHere()) return rowSync();
     if (rowsBackDue()) return crossBackOrSync();
     notesCatchUp();
@@ -17629,132 +17657,128 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
           lostNote(dn.lost);
         }
       };
-      for (const x2 of todo) {
-        let done = false;
-        for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
-          const knew = cloud.meta[x2.id]?.h;
-          const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
-          trackEdits();
-          const moved2 = movedFrom(ep0);
-          if (moved2) {
-            tellTakenIn();
-            if (moved2 === "pull") await pullAll(stat.conflicts);
-            return;
-          }
-          if (cloud.meta[x2.id]?.h !== knew) continue;
-          if (storedElsewhere() === "reading") {
-            tellTakenIn();
-            return;
-          }
-          ownWrite(x2.id, snap && snap.exists ? rec(snap.data()) : null);
-          const m3 = cloud.meta[x2.id];
-          let json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
-          const b2 = snap && snap.exists ? rec(snap.data()) : null;
-          const seen = seenOf(b2);
-          let took = null;
-          if (b2 && typeof b2.json === "string" && (!m3 || hashStr(b2.json) !== m3.h)) {
-            let rd = null;
-            try {
-              rd = parseJson(b2.json);
-            } catch (e5) {
-              log("sync-parse", e5);
+      try {
+        if (await sendEach()) return;
+      } catch (e5) {
+        if (!isMoved(e5)) throw e5;
+        tellTakenIn();
+        return;
+      }
+      async function sendEach() {
+        for (const x2 of todo) {
+          let done = false;
+          for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
+            const snap = await withTimeout(ref(x2.id).get(), SYNC_MS.net, "sync-read");
+            trackEdits();
+            if (storedElsewhere() === "reading") {
+              tellTakenIn();
+              return true;
             }
-            if (rd) {
-              const ret = Number(b2.et) || Number(b2.at);
-              const remoteWins = ret > (cloud.editAt[x2.id] || 0), rt2 = timesIn(b2.rt);
-              const mine2 = parseJson(json);
-              const clashed = stat.conflicts, lostBefore = stat.lost.length;
-              const merged = mergeChunk(x2.id, baseFor(x2.id, m3, legB), mine2, rd, clashRule(x2.id, rt2, remoteWins), stat);
-              const prev = x2.id === "draft" ? state.draft : null;
-              const mergedDraft = x2.id === "draft" ? draftOf(merged) : null;
-              const alone = x2.id === "draft" ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || await sessionFromCloud(prev, legB) : !movesBetweenDocs(x2.id, mine2, merged);
-              if (!alone) {
-                stat.conflicts = clashed;
-                stat.lost.length = lostBefore;
-                if (++handedOver > HAND_OVERS) {
-                  handedOver = 0;
-                  tellTakenIn();
-                  log("sync-flush", { code: "raced", ids: [x2.id] });
-                  cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
-                  return;
+            ownWrite(x2.id, snap && snap.exists ? rec(snap.data()) : null);
+            const m3 = cloud.meta[x2.id];
+            let json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
+            const b2 = snap && snap.exists ? rec(snap.data()) : null;
+            const seen = seenOf(b2);
+            let took = null;
+            if (b2 && typeof b2.json === "string" && (!m3 || hashStr(b2.json) !== m3.h)) {
+              let rd = null;
+              try {
+                rd = parseJson(b2.json);
+              } catch (e5) {
+                log("sync-parse", e5);
+              }
+              if (rd) {
+                const ret = Number(b2.et) || Number(b2.at);
+                const remoteWins = ret > (cloud.editAt[x2.id] || 0), rt2 = timesIn(b2.rt);
+                const mine2 = parseJson(json);
+                const clashed = stat.conflicts, lostBefore = stat.lost.length;
+                const merged = mergeChunk(x2.id, baseFor(x2.id, m3, legB), mine2, rd, clashRule(x2.id, rt2, remoteWins), stat);
+                const prev = x2.id === "draft" ? state.draft : null;
+                const mergedDraft = x2.id === "draft" ? draftOf(merged) : null;
+                const alone = x2.id === "draft" ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || await sessionFromCloud(prev, legB) : !movesBetweenDocs(x2.id, mine2, merged);
+                if (!alone) {
+                  stat.conflicts = clashed;
+                  stat.lost.length = lostBefore;
+                  if (++handedOver > HAND_OVERS) {
+                    handedOver = 0;
+                    tellTakenIn();
+                    log("sync-flush", { code: "raced", ids: [x2.id] });
+                    cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
+                    return true;
+                  }
+                  await pullAll(stat.conflicts);
+                  return true;
                 }
-                await pullAll(stat.conflicts);
-                return;
+                recordTimesAfter(x2.id, mine2, rd, merged, rt2);
+                cloud.editAt[x2.id] = Math.max(cloud.editAt[x2.id] || 0, ret);
+                if (x2.id === "draft" && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
+                const agreed = x2.id === "draft" && m3 && m3.b ? m3.b.draft : null;
+                const before2 = rowsLogKeys();
+                applyChunk(x2.id, merged);
+                rowsRemoved(before2);
+                undoKeeps(stat.lost.splice(lostBefore));
+                adopted = true;
+                writeTakenIn();
+                took = { h: hashStr(b2.json), at: Number(b2.at), b: baseOf(x2.id, rd) };
+                if (x2.id === "draft" && dn) {
+                  const remoteDraft = draftOf(rec(rd));
+                  if (changedSince(prev, agreed)) dn.kept = keepLost2(prev, mergedDraft, agreed, remoteWins) || dn.kept;
+                  if (changedSince(remoteDraft, agreed))
+                    dn.lost = keepLost2(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
+                  if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again3 = true;
+                }
+                if (x2.id === "core" && absorbLegacy(legacyBody(rec(rd)))) moreBody2 = true;
+                resyncLocalH();
+                json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
+                if (hashStr(json) === hashStr(b2.json)) {
+                  cloud.meta[x2.id] = took;
+                  saveMeta();
+                  done = true;
+                  continue;
+                }
               }
-              recordTimesAfter(x2.id, mine2, rd, merged, rt2);
-              cloud.editAt[x2.id] = Math.max(cloud.editAt[x2.id] || 0, ret);
-              if (x2.id === "draft" && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
-              const agreed = x2.id === "draft" && m3 && m3.b ? m3.b.draft : null;
-              const before2 = rowsLogKeys();
-              applyChunk(x2.id, merged);
-              rowsRemoved(before2);
-              undoKeeps(stat.lost.splice(lostBefore));
-              adopted = true;
-              writeTakenIn();
-              took = { h: hashStr(b2.json), at: Number(b2.at), b: baseOf(x2.id, rd) };
-              if (x2.id === "draft" && dn) {
-                const remoteDraft = draftOf(rec(rd));
-                if (changedSince(prev, agreed)) dn.kept = keepLost2(prev, mergedDraft, agreed, remoteWins) || dn.kept;
-                if (changedSince(remoteDraft, agreed))
-                  dn.lost = keepLost2(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
-                if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again3 = true;
-              }
-              if (x2.id === "core" && absorbLegacy(legacyBody(rec(rd)))) moreBody2 = true;
-              resyncLocalH();
-              json = storedJson(chunksOf(state)[x2.id] || emptyChunk(x2.id));
-              if (hashStr(json) === hashStr(b2.json)) {
+            }
+            if (json.length > DOC_MAX) {
+              tooBig.push(x2.id);
+              log("sync-flush", { code: "too_big", id: x2.id, len: json.length });
+              done = true;
+              continue;
+            }
+            const at2 = Date.now();
+            const rt = timesOut(x2.id, parseJson(json));
+            const doc = {
+              v: 1,
+              at: at2,
+              et: cloud.editAt[x2.id] || (m3 ? m3.at : at2),
+              w: writeMark(),
+              json,
+              // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
+              ...rt ? { rt } : {}
+            };
+            cloud.sent[x2.id] = {
+              w: doc.w,
+              uid: cloud.uid || "",
+              from: m3 ? m3.h : "",
+              note: { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) }
+            };
+            saveMeta();
+            const wrote = await withTimeout(ref(x2.id).setIf(doc, seen), SYNC_MS.net, "sync-write");
+            delete cloud.sent[x2.id];
+            if (wrote) {
+              cloud.meta[x2.id] = { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) };
+              saveMeta();
+              done = true;
+            } else {
+              log("sync-race", { id: x2.id, tries: tries + 1 });
+              if (took) {
                 cloud.meta[x2.id] = took;
                 saveMeta();
-                done = true;
-                continue;
               }
             }
           }
-          if (json.length > DOC_MAX) {
-            tooBig.push(x2.id);
-            log("sync-flush", { code: "too_big", id: x2.id, len: json.length });
-            done = true;
-            continue;
-          }
-          const at2 = Date.now();
-          const rt = timesOut(x2.id, parseJson(json));
-          const doc = {
-            v: 1,
-            at: at2,
-            et: cloud.editAt[x2.id] || (m3 ? m3.at : at2),
-            w: writeMark(),
-            json,
-            // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
-            ...rt ? { rt } : {}
-          };
-          cloud.sent[x2.id] = {
-            w: doc.w,
-            uid: cloud.uid || "",
-            from: m3 ? m3.h : "",
-            note: { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) }
-          };
-          saveMeta();
-          const wrote = await withTimeout(ref(x2.id).setIf(doc, seen), SYNC_MS.net, "sync-write");
-          const late = movedFrom(ep0);
-          if (late) {
-            tellTakenIn();
-            if (late === "pull") await pullAll(stat.conflicts);
-            return;
-          }
-          delete cloud.sent[x2.id];
-          if (wrote) {
-            cloud.meta[x2.id] = { h: hashStr(json), at: at2, b: baseOf(x2.id, parseJson(json)) };
-            saveMeta();
-            done = true;
-          } else {
-            log("sync-race", { id: x2.id, tries: tries + 1 });
-            if (took) {
-              cloud.meta[x2.id] = took;
-              saveMeta();
-            }
-          }
+          if (!done) raced.push(x2.id);
         }
-        if (!done) raced.push(x2.id);
+        return false;
       }
       tellTakenIn();
       if (raced.length) {
@@ -17781,9 +17805,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function writeBack() {
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
-    const ep0 = notesEpNow();
     const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
-    if (movedFrom(ep0)) return false;
     const read = /* @__PURE__ */ new Map();
     for (const d3 of snap.docs) if (d3.exists && isChunkId(d3.id)) read.set(d3.id, rec(d3.data()));
     const mine2 = chunksOf(state);
@@ -17802,7 +17824,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         back: true
       };
       if (!await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, "sync-write")) return false;
-      if (movedFrom(ep0)) return false;
       cloud.meta[id] = { h: hashStr(json), at: at2, b: baseOf(id, parseJson(json)) };
     }
     const pd = snap.docs.find((d3) => d3.id === PHOTO_DOC && d3.exists);
@@ -17825,7 +17846,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     const db = cloud.db;
     if (!db || !cloud.uid) return false;
     let snap;
-    const ep0 = notesEpNow();
     try {
       snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -17833,7 +17853,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       cloudFail(e5);
       return false;
     }
-    if (movedFrom(ep0)) return false;
     trackEdits();
     const meta = {};
     const parts = {};
@@ -18034,10 +18053,10 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     log("sync-kept", { back: back2.map(([k2]) => k2) });
   }
-  function putBackSince(held6, agreedTrash2, thereTrash) {
+  function putBackSince(held7, agreedTrash2, thereTrash) {
     const ids = new Set(agreedTrash2), there = new Set(thereTrash);
     return new Set(
-      [...held6.keys()].filter((k2) => {
+      [...held7.keys()].filter((k2) => {
         const id = k2.slice(k2.indexOf("/") + 1);
         return ids.has(id) && there.has(id);
       })
@@ -18053,19 +18072,19 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     for (const a2 of aside) putAside(state.trash, a2.x, a2.kind);
     setState(normalize(state));
   }
-  function mergeChanged(local, remote, rids, legB, stat, adoptedIds, leg) {
-    let parts = { ...local };
+  function mergeChanged(local2, remote, rids, legB, stat, adoptedIds, leg) {
+    let parts = { ...local2 };
     let draftIn = false, draftMerged = false, draftRemoteWins = false;
     let any = false;
     for (const id of rids) {
       const r4 = remote[id], m3 = cloud.meta[id];
       if (m3 && r4.h === m3.h) continue;
       if (id === "draft") draftIn = true;
-      const lJson = storedJson(local[id] || emptyChunk(id));
+      const lJson = storedJson(local2[id] || emptyChunk(id));
       const localDirty = !m3 || hashStr(lJson) !== m3.h;
       if (!localDirty) {
         parts[id] = rec(r4.data);
-        recordTimesAfter(id, local[id], r4.data, parts[id], r4.rt);
+        recordTimesAfter(id, local2[id], r4.data, parts[id], r4.rt);
         adoptedIds.add(id);
         any = true;
         continue;
@@ -18082,12 +18101,12 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       parts[id] = mergeChunk(
         id,
         baseFor(id, m3, legB),
-        local[id] || emptyChunk(id),
+        local2[id] || emptyChunk(id),
         r4.data,
         clashRule(id, r4.rt, r4.et > (cloud.editAt[id] || 0)),
         stat
       );
-      recordTimesAfter(id, local[id], r4.data, parts[id], r4.rt);
+      recordTimesAfter(id, local2[id], r4.data, parts[id], r4.rt);
       cloud.editAt[id] = Math.max(cloud.editAt[id] || 0, r4.et);
       cloud.meta[id] = { h: r4.h, at: r4.at, b: baseOf(id, r4.data) };
       any = true;
@@ -18098,11 +18117,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   async function cloudPull() {
     return pullAll(0);
   }
-  var PULL_AGAIN = 2;
-  var agreedNow = () => JSON.stringify(
-    Object.keys(cloud.meta).sort().map((k2) => [k2, cloud.meta[k2]?.h])
-  );
-  async function pullAll(said4, again3 = 0) {
+  async function pullAll(said4) {
     if (!cloud.on || !cloud.db || !syncMayStart()) return;
     if (notesMoved() === "stop") {
       conflictNote({ conflicts: said4 });
@@ -18118,7 +18133,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (rowsStop()) return;
     setCloud("connecting");
-    const ep0 = notesEpNow();
     const began = Date.now();
     const gate2 = rowsGate();
     if (!Object.keys(cloud.meta).length) {
@@ -18126,7 +18140,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (rowsDecideHere()) return rowSync();
     }
     let snap;
-    const knew = agreedNow();
     try {
       snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, "sync-pull");
     } catch (e5) {
@@ -18153,18 +18166,6 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     if (other != null) mergeIn(other, false);
     notesCatchUp();
-    const moved = movedFrom(ep0);
-    if (moved === "stop") {
-      conflictNote({ conflicts: said4 });
-      return;
-    }
-    if (moved === "pull") return pullAll(said4, again3);
-    if (agreedNow() !== knew) {
-      if (again3 < PULL_AGAIN) return pullAll(said4, again3 + 1);
-      conflictNote({ conflicts: said4 });
-      cloudFail({ code: "raced", message: "Another device was saving at the same moment." });
-      return;
-    }
     writers = writersOf(snap.docs);
     const ph = snap.docs.find((x2) => x2.id === PHOTO_DOC && x2.exists);
     const photo = ph ? rec(ph.data()) : null;
@@ -18185,9 +18186,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       return;
     }
     trackEdits();
-    const local = chunksOf(state);
-    const held6 = heldNow();
-    const back2 = putBackSince(held6, agreedTrash(), remote["core"] ? trashIds(remote["core"].data) : []);
+    const local2 = chunksOf(state);
+    const held7 = heldNow();
+    const back2 = putBackSince(held7, agreedTrash(), remote["core"] ? trashIds(remote["core"].data) : []);
     const first = !Object.keys(cloud.meta).length;
     const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
     let draftMerged = false, draftRemoteWins = false;
@@ -18209,7 +18210,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         keptDraft = mergeFirstLink(mine2, rState, rids, remote);
       }
     } else {
-      const got = mergeChanged(local, remote, rids, legB, stat, adoptedIds, leg);
+      const got = mergeChanged(local2, remote, rids, legB, stat, adoptedIds, leg);
       parts = got.parts;
       draftIn = got.draftIn;
       draftMerged = got.draftMerged;
@@ -18225,7 +18226,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       rowsRemoved(before2);
       undoKeeps(stat.lost);
       putCopiesAside(aside);
-      keepLastCopies(held6, back2);
+      keepLastCopies(held7, back2);
       absorbLegacy(leg);
       if (draftMerged) {
         const remoteDraft = remote.draft ? draftOf(rec(remote.draft.data)) : null;
@@ -18278,24 +18279,39 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   }
   function storeOf(raw) {
     return {
-      rows: raw.rows,
+      rows: raw.rows && rowsGated(raw.rows),
       errors: raw.errors,
-      collection: (p3) => raw.collection(p3),
+      collection: (p3) => {
+        const c4 = raw.collection(p3);
+        return { get: () => gated(() => c4.get()) };
+      },
       doc(path) {
         const d3 = raw.doc(path);
         return {
-          get: () => d3.get(),
-          async setIf(doc, seen) {
-            if (typeof d3.setIf === "function") return d3.setIf(doc, seen);
-            if (typeof d3.set !== "function") throw new Error("The cloud store cannot write.");
-            const now3 = await d3.get();
-            if (!stillSeen(now3 && now3.exists ? rec(now3.data()) : null, seen)) return false;
-            await d3.set(doc);
-            return true;
-          }
+          get: () => gated(() => d3.get()),
+          setIf: (doc, seen) => gated(() => setIfOn(d3, doc, seen))
         };
       }
     };
+  }
+  function rowsGated(R2) {
+    const G = {
+      push: (rows2, top) => gated(() => R2.push(rows2, top)),
+      pull: (since, most) => gated(() => R2.pull(since, most)),
+      digest: () => gated(() => R2.digest()),
+      list: (since, most) => gated(() => R2.list(since, most))
+    };
+    const g2 = R2.guarded;
+    if (typeof g2 === "function") G.guarded = () => gated(() => g2.call(R2));
+    return G;
+  }
+  async function setIfOn(d3, doc, seen) {
+    if (typeof d3.setIf === "function") return d3.setIf(doc, seen);
+    if (typeof d3.set !== "function") throw new Error("The cloud store cannot write.");
+    const now3 = await d3.get();
+    if (!stillSeen(now3 && now3.exists ? rec(now3.data()) : null, seen)) return false;
+    await d3.set(doc);
+    return true;
   }
   async function cloudProvider() {
     if (window.claude && typeof window.claude.use === "function") {
@@ -18319,10 +18335,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     while (starting) await starting;
   }
   var cloudFirstPull = () => cloud.on && firstPull;
-  async function oneTab3(fn) {
-    const L2 = typeof navigator !== "undefined" ? navigator.locks : void 0;
-    if (L2 && typeof L2.request === "function") return await L2.request(KEY + ".account", () => fn());
-    return fn();
+  async function oneTab2(fn) {
+    return accountWork(fn);
   }
   function readStored() {
     let m3 = null, text = null;
@@ -18491,7 +18505,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const pv = await cloudProvider();
       if (!pv) return;
       const db = pv.db, id = pv.userId;
-      const go = await oneTab3(async () => {
+      const go = await oneTab2(async () => {
         const now3 = await cloudProvider();
         return !!now3 && now3.userId === id && await takeAccount(id);
       });
@@ -18634,9 +18648,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     }
     const other = otherTabTimes();
     trackEdits();
-    const held6 = heldNow();
+    const held7 = heldNow();
     const back2 = putBackSince(
-      held6,
+      held7,
       base ? base.trash.map((t4) => t4.id) : [],
       incoming.trash.map((t4) => t4.id)
     );
@@ -18670,7 +18684,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       if (changedSince(dr0, agreed)) kept2 = keepLost2(dr0, state.draft, agreed, true, true);
       if (changedSince(incoming.draft, agreed)) keepLost2(incoming.draft, state.draft, agreed, true, true);
     }
-    keepLastCopies(held6, back2);
+    keepLastCopies(held7, back2);
     from.take();
     notesCatchUp();
     clearTimer(saveT);
@@ -18792,7 +18806,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       unsent: hasUnsent,
       pulledAt: () => readBegan,
       stop: rowsStop,
-      writers: () => writers
+      writers: () => writers,
+      step: (fn) => cq(fn)
     });
     rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: (t4) => mergeIn(t4, false), writeBack, crossBack });
     onOtherSave(
@@ -18862,11 +18877,11 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       snapshot(typeof opts.undo === "function" ? opts.undo : null, new Map(Object.entries(docsNow(state, scope))));
     const checkBase = scope ? checkFrom(state) : null;
     const top = undoStack[undoStack.length - 1];
-    const step = opts.undo && top !== top0 ? top : void 0;
-    lastStep = step;
-    if (step)
+    const step2 = opts.undo && top !== top0 ? top : void 0;
+    lastStep = step2;
+    if (step2)
       queueMicrotask(() => {
-        if (lastStep === step) lastStep = void 0;
+        if (lastStep === step2) lastStep = void 0;
       });
     const draftWas = opts.inProgress ? structuredClone(state.draft) : null;
     const coreWas = scope === CORE_DOCS ? coreCopy(state) : null;
@@ -18906,7 +18921,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         else state.draft = draftWas;
       }
       if (seen) seenAsIs();
-      if (step && undoStack[undoStack.length - 1] === step) {
+      if (step2 && undoStack[undoStack.length - 1] === step2) {
         undoStack.pop();
         undoPersist();
       }
@@ -18924,14 +18939,14 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (!opts.inProgress || inside || named2) invalidate();
     const only = scope && !wide && !named2 ? scope : void 0;
     let next2;
-    if (step && !("pre" in step) && step.base) {
+    if (step2 && !("pre" in step2) && step2.base) {
       if (!only && scope)
-        step.base = new Map([
+        step2.base = new Map([
           ...wideFrom ? Object.entries(docsNow(wideFrom)) : namedFrom.docs ? Object.entries(namedFrom.docs) : kept.docs,
-          ...step.base
+          ...step2.base
         ]);
       next2 = docsNow(state, only);
-      stepDocs(step, next2, !only);
+      stepDocs(step2, next2, !only);
     }
     if (only) checkTouched(checkBase, state, only);
     if (opts.soon && !opts.app) saveSoon(only);
@@ -19065,9 +19080,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       return typeof id === "string" ? [{ id }] : [];
     });
     const days = ids.filter((id) => id.startsWith("s-"));
-    const held6 = /* @__PURE__ */ new Set();
+    const held7 = /* @__PURE__ */ new Set();
     for (const side of [P2, Q])
-      for (const id of days) for (const k2 of ["sessions", "cardio"]) for (const x2 of idsIn2(side[id]?.[k2])) held6.add(x2.id);
+      for (const id of days) for (const k2 of ["sessions", "cardio"]) for (const x2 of idsIn2(side[id]?.[k2])) held7.add(x2.id);
     const trashOf = (side) => (arr(side["core"]?.["trash"]) || []).flatMap((x2) => {
       const t4 = rec(x2);
       return t4 && typeof t4["id"] === "string" && typeof t4["kind"] === "string" ? [{ id: t4["id"], kind: t4["kind"] }] : [];
@@ -19077,7 +19092,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
       const dated = (k2) => [
         ...days.flatMap((id) => idsIn2(side[id]?.[k2])),
         ...state[k2].filter(
-          (x2) => !days.includes(chunkOf(x2.date)) && !held6.has(x2.id) && !binned.has((k2 === "sessions" ? "session" : "cardio") + " " + x2.id)
+          (x2) => !days.includes(chunkOf(x2.date)) && !held7.has(x2.id) && !binned.has((k2 === "sessions" ? "session" : "cardio") + " " + x2.id)
         )
       ];
       const core = ids.includes("core") ? side["core"] || {} : null;
@@ -19727,17 +19742,17 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function machineNameChoices(exId) {
     const e0 = state.exercises.find((x2) => x2.id === exId);
     const here = new Set(Object.values(e0 ? machineNamesOf(e0) : {}).map((n3) => n3.toLowerCase()));
-    const count = /* @__PURE__ */ new Map();
+    const count2 = /* @__PURE__ */ new Map();
     for (const e5 of state.exercises)
       if (e5.id !== exId)
         for (const name of Object.values(machineNamesOf(e5))) {
           const k2 = name.toLowerCase();
           if (here.has(k2)) continue;
-          const c4 = count.get(k2);
+          const c4 = count2.get(k2);
           if (c4) c4.n++;
-          else count.set(k2, { name, n: 1 });
+          else count2.set(k2, { name, n: 1 });
         }
-    return [...count.values()].sort((a2, b2) => b2.n - a2.n || a2.name.localeCompare(b2.name)).slice(0, MACHINE_CHOICES).map((c4) => c4.name);
+    return [...count2.values()].sort((a2, b2) => b2.n - a2.n || a2.name.localeCompare(b2.name)).slice(0, MACHINE_CHOICES).map((c4) => c4.name);
   }
 
   // src/app/marks.ts
@@ -21381,13 +21396,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function dayAxis(base, win) {
     const span = win.max - win.min;
-    const step = Math.max(WEEK_DAYS, Math.ceil(span / CS.dayTicks / WEEK_DAYS) * WEEK_DAYS);
+    const step2 = Math.max(WEEK_DAYS, Math.ceil(span / CS.dayTicks / WEEK_DAYS) * WEEK_DAYS);
     return {
       type: "linear",
       min: win.min,
       max: win.max,
       ticks: {
-        stepSize: step,
+        stepSize: step2,
         includeBounds: false,
         maxRotation: 0,
         // A label that would run into the one beside it is left out (a net: whole weeks rarely crowd).
@@ -21748,7 +21763,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         const left = (_2, i5) => !!outOf2[i5];
         const pts = vals.map((v3, i5) => ({ x: xs[i5], y: v3 }));
         const outKinds = ["Deload", "Lighter"].filter((k2) => outOf2.includes(k2));
-        const held6 = exps.map((x2) => x2.held).filter(kept2);
+        const held7 = exps.map((x2) => x2.held).filter(kept2);
         const ds = [
           {
             label: e1Mode ? `Best estimate (${liftU(exE)})` : `Top set load (${liftU(exE)}${loadNote(exE)})`,
@@ -21761,8 +21776,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
             pointRadius: isPR.filter(kept2).map((x2) => x2 ? CS.prRadius : CS.pointRadius),
             pointStyle: isPR.filter(kept2).map((x2) => x2 ? "rectRot" : "circle"),
             pointBorderWidth: isPR.filter(kept2).map((x2) => x2 ? 2 : 1),
-            pointBackgroundColor: prType.filter(kept2).map((t4, i5) => held6[i5] ? surf : t4 === "e1RM" || t4 === "WeightE1" ? green : t4 ? surf : blue),
-            pointBorderColor: isPR.filter(kept2).map((x2, i5) => held6[i5] ? red : x2 ? green : blue)
+            pointBackgroundColor: prType.filter(kept2).map((t4, i5) => held7[i5] ? surf : t4 === "e1RM" || t4 === "WeightE1" ? green : t4 ? surf : blue),
+            pointBorderColor: isPR.filter(kept2).map((x2, i5) => held7[i5] ? red : x2 ? green : blue)
           },
           ...outKinds.length ? [
             {
@@ -21797,7 +21812,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
             title: (its) => its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : "",
             afterLabel: (it) => {
               if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ""}: not in the trend`;
-              if (it.datasetIndex === 0 && held6[it.dataIndex]) return "Injury: held at last time's load";
+              if (it.datasetIndex === 0 && held7[it.dataIndex]) return "Injury: held at last time's load";
               const t4 = prType.filter(kept2)[it.dataIndex];
               return it.datasetIndex === 0 && t4 ? prWords2[t4] || "Rep PR: more reps at a load than ever before" : "";
             }
@@ -22413,7 +22428,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
 
   // src/app/park.ts
   var who = () => cloud.acct || "";
-  function held5() {
+  function held6() {
     const r4 = parkedRec();
     return r4 && typeof r4["uid"] === "string" ? { uid: r4["uid"], draft: r4["draft"], at: typeof r4["at"] === "number" ? r4["at"] : null } : null;
   }
@@ -22429,7 +22444,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return d3 ? ` Kept until ${fmtDate(d3.until)}.` : "";
   }
   function parkTidy() {
-    const h3 = held5();
+    const h3 = held6();
     if (!h3) return;
     if (h3.at == null) {
       prefSet(PARKED_KEY, JSON.stringify({ uid: h3.uid, draft: h3.draft, at: Date.now() }));
@@ -22448,17 +22463,17 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   var backHere = null;
   function letGo() {
     if (backHere == null) return;
-    if (heldId(held5()) === backHere) prefDel(PARKED_KEY);
+    if (heldId(held6()) === backHere) prefDel(PARKED_KEY);
     backHere = null;
   }
   var hooked = false;
   var waiting3 = () => {
-    const h3 = held5();
+    const h3 = held6();
     return h3 && backHere != null && heldId(h3) === backHere ? null : h3;
   };
   var parkedHeld = () => waiting3() != null;
   var parkedNames = (exId) => {
-    const h3 = held5();
+    const h3 = held6();
     const d3 = h3 ? rec(h3.draft) : null;
     const ex = d3 ? arr(d3["ex"]) : null;
     return !!ex && ex.some((b2) => rec(b2)?.["exId"] === exId);
@@ -22469,12 +22484,12 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   };
   function parkDraft() {
     const d3 = state.draft;
-    if (!d3 || d3.editingId || held5() != null) return false;
+    if (!d3 || d3.editingId || held6() != null) return false;
     return prefSet(PARKED_KEY, JSON.stringify({ uid: who(), draft: d3, at: Date.now() }));
   }
   function unpark() {
     if (state.draft || !parkedHere()) return false;
-    const h3 = held5();
+    const h3 = held6();
     const d3 = h3 ? normalize({ draft: h3.draft }).draft : null;
     if (!d3) {
       log("park", "a set-aside workout could not be read");
@@ -24122,11 +24137,11 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return nx >= 0 ? nx : d3.ex.findIndex((x2, j3) => blockUntouched(x2) && open(x2, j3));
   }
   function liftsOn(d3) {
-    const held6 = (x2) => {
+    const held7 = (x2) => {
       const j3 = d3.ex.indexOf(x2);
       return j3 >= 0 && setIdx(W.onSet, j3) >= 0 && (W.foldWait.has(x2) || blkIsOpen(j3, x2));
     };
-    const left = (x2) => (!blockDone(x2) || held6(x2)) && !blkIsShut(d3.ex.indexOf(x2), x2);
+    const left = (x2) => (!blockDone(x2) || held7(x2)) && !blkIsShut(d3.ex.indexOf(x2), x2);
     const i5 = blkIdx(W.onLift);
     const at2 = i5 >= 0 ? d3.ex[i5] : void 0;
     const nx = at2 && !left(at2) ? nextLift(d3, i5) : -1;
@@ -24300,7 +24315,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const most = pageMost();
     const y1 = Math.max(0, Math.min(most, y0 + a2 - ft - sm - sp));
     const vEnd = y0 + a2 - y1;
-    const held6 = Math.max(0, top0 - a2);
+    const held7 = Math.max(0, top0 - a2);
     let calm = false;
     try {
       calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24340,7 +24355,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       }
       const k2 = Math.max(0, Math.min(1, (now3 - t0) / FOLD_MS.glide));
       const e5 = 1 - (1 - k2) ** GLIDE_EASE;
-      a1.style.marginTop = `${m0 + held6 * (1 - e5)}px`;
+      a1.style.marginTop = `${m0 + held7 * (1 - e5)}px`;
       const v3 = top0 + (vEnd - top0) * e5;
       pageTo(Math.max(0, pageY() + a1.getBoundingClientRect().top - v3));
       if (k2 < 1) {
@@ -28314,14 +28329,14 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
       return;
     }
     const t0 = performance.now(), dur = SCENE.turnMs;
-    const step = (t4) => {
+    const step2 = (t4) => {
       const k2 = Math.min(1, (t4 - t0) / dur);
       const e5 = 1 - Math.pow(1 - k2, SCENE.ease);
       B3.yaw = from + d3 * e5;
       map3dDraw();
-      if (k2 < 1) B3.anim = requestAnimationFrame(step);
+      if (k2 < 1) B3.anim = requestAnimationFrame(step2);
     };
-    B3.anim = requestAnimationFrame(step);
+    B3.anim = requestAnimationFrame(step2);
   }
   function map3dDraw() {
     const hb = b3Host();
@@ -29992,17 +30007,17 @@ ${onList()}</div>`;
     const r4 = +(s3.r ?? greyR(b2, si) ?? 0) || 0;
     const btn = (f3, dir, off2, label, txt) => b`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f3} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off2}>${txt}</button>`;
     const lw = s3.w != null ? s3.w : effW(b2, si, d3.date);
-    const step = fmtWOf(ex, tapStep(ex, b2.plan, lw ?? null));
+    const step2 = fmtWOf(ex, tapStep(ex, b2.plan, lw ?? null));
     const by = ex.timed ? String(STEP_SECONDS) : "1";
     const pill = (f3, v3, unit, dn, up, less, more) => b`<span class="stepr-c"><span class="stepr-g">${btn(f3, "-1", dn, less, "−")}<span class="stepr-v" aria-hidden="true"><b>${v3} ${unit}</b></span>${btn(f3, "1", up, more, "+")}</span></span>`;
     return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${said4}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
       "w",
-      step,
+      step2,
       liftU(ex),
       stepTo(b2, si, -1, d3.date) == null,
       stepTo(b2, si, 1, d3.date) == null,
-      `${step} ${liftU(ex)} lighter`,
-      `${step} ${liftU(ex)} heavier`
+      `${step2} ${liftU(ex)} lighter`,
+      `${step2} ${liftU(ex)} heavier`
     )}${pill("r", by, ex.timed ? "sec" : by === "1" ? "rep" : "reps", r4 <= 0, r4 >= LIMITS.reps, ex.timed ? `${by} seconds fewer` : "one rep fewer", ex.timed ? `${by} seconds more` : "one rep more")}</div></div>`;
   }
   function progressLine(b2, bi) {
@@ -31500,17 +31515,22 @@ ${JSON.stringify(ctx3, null, 1)}`;
         }
         const keepPhoto = !remove && photoPending();
         const asSent = remove ? canon(state) : "";
-        try {
-          await A2.signOut();
-        } catch (e5) {
-          log("auth", e5);
-          toast(failed(e5, "Could not sign out"));
-          return;
-        }
-        acct.user = null;
-        const late = remove && canon(state) !== asSent;
-        const gone2 = remove && !late;
-        cloudStop(gone2);
+        const ok = await accountWork(async () => {
+          try {
+            await A2.signOut();
+          } catch (e5) {
+            log("auth", e5);
+            toast(failed(e5, "Could not sign out"));
+            return null;
+          }
+          acct.user = null;
+          const late2 = remove && canon(state) !== asSent;
+          const gone3 = remove && !late2;
+          cloudStop(gone3);
+          return { gone: gone3, late: late2 };
+        });
+        if (!ok) return;
+        const { gone: gone2, late } = ok;
         photoSignOut(keepPhoto);
         const mid2 = !gone2 && !!state.draft;
         if (!mid2) {
@@ -32163,13 +32183,13 @@ ${JSON.stringify(ctx3, null, 1)}`;
     };
   }
   async function liveLogFetch() {
-    let local = null;
+    let local2 = null;
     try {
       const raw = await liveStored();
-      if (raw) local = normalize(raw);
+      if (raw) local2 = normalize(raw);
     } catch (e5) {
       log("preview-copy", e5);
-      local = null;
+      local2 = null;
     }
     let remote = null, err = null;
     if (typeof window.ironlogLiveDocs === "function" && acct.user) {
@@ -32193,7 +32213,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       }
     }
     const both = [];
-    for (const x2 of [local, remote]) if (x2) both.push(x2);
+    for (const x2 of [local2, remote]) if (x2) both.push(x2);
     const best = both.sort((a2, b2) => realCount(b2) - realCount(a2))[0] || null;
     return { st: best && realCount(best) ? best : null, err };
   }
@@ -32602,8 +32622,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const known = BASE_LB[it.exId];
     const lb = known != null && known > 0 || e5.bw && known === 0 ? known || 0 : eqBase(e5);
     if (e5.assist) return { w: -LIFTER.help * LB, reps: null };
-    const step = progStep(e5, it, lb * LB) || LIFTER.step * LB;
-    let w2 = lb > 0 ? Math.max(step, Math.round(lb * LB * LIFTER.near / step) * step) : 0;
+    const step2 = progStep(e5, it, lb * LB) || LIFTER.step * LB;
+    let w2 = lb > 0 ? Math.max(step2, Math.round(lb * LB * LIFTER.near / step2) * step2) : 0;
     if (w2 > 0 && platesMode(e5) === "bar" && loadMode(e5) === "total") {
       const bar2 = exBarKg(e5);
       if (w2 < bar2 - BAR_EPS) w2 = bar2;
@@ -32671,10 +32691,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         if (g2.n % 2 === 1) g2.lv = Math.min(hi, g2.lv + 1);
       } else if (repsAt(g2.lv, it.sets).every((r4) => r4 >= hi) && (e5.assist || g2.w > 0 || !e5.bw)) {
         const was = (e5.bw ? BW * LB : 0) + g2.w;
-        const step = progStep(e5, it, e5.assist ? BW * LB : was) || LIFTER.step * LB;
-        if (e5.assist) g2.w = Math.min(0, g2.w + step);
-        else g2.w = g2.w + step;
-        g2.lv = Math.max(lo, hi - Math.max(1, Math.round(step / Math.max(was, step) * PCT / LIFTER.repPct)));
+        const step2 = progStep(e5, it, e5.assist ? BW * LB : was) || LIFTER.step * LB;
+        if (e5.assist) g2.w = Math.min(0, g2.w + step2);
+        else g2.w = g2.w + step2;
+        g2.lv = Math.max(lo, hi - Math.max(1, Math.round(step2 / Math.max(was, step2) * PCT / LIFTER.repPct)));
       } else g2.lv++;
       const reps = repsAt(g2.lv, it.sets);
       g2.reps = reps;
@@ -36745,7 +36765,7 @@ Or skip the sets left.${repeats}`,
       const top = Math.max(safe, h3 ? h3.getBoundingClientRect().bottom : 0);
       return [top, bottomBarsTop()];
     };
-    const step = () => {
+    const step2 = () => {
       raf = 0;
       if (!W.blockDrag) return;
       if (y2 != null) {
@@ -36756,14 +36776,14 @@ Or skip the sets left.${repeats}`,
         else if (y2 > bot - edge) v3 = Math.ceil((y2 - (bot - edge)) / edge * DRAG.speedPx);
         if (v3) pageBy(Math.max(-DRAG.maxPx, Math.min(DRAG.maxPx, v3)));
       }
-      raf = requestAnimationFrame(step);
+      raf = requestAnimationFrame(step2);
     };
     return {
       start() {
         y2 = null;
         document.addEventListener("touchmove", mv, { passive: true });
         document.addEventListener("pointermove", mv, { passive: true });
-        if (!raf) raf = requestAnimationFrame(step);
+        if (!raf) raf = requestAnimationFrame(step2);
       },
       stop() {
         document.removeEventListener("touchmove", mv);
@@ -37477,20 +37497,20 @@ Or skip the sets left.${repeats}`,
   }
   function installSheet(m3) {
     const how = m3.how || "";
-    const step = (n3, body2) => b`<li><span class="stepn">${n3}</span><span>${body2}</span></li>`;
+    const step2 = (n3, body2) => b`<li><span class="stepn">${n3}</span><span>${body2}</span></li>`;
     const ios = /^ios/.test(how);
-    const add = step(2, b`Tap <b>Add to Home Screen</b> ${markup(ADD_ICON)}, then <b>Add</b>.`);
+    const add = step2(2, b`Tap <b>Add to Home Screen</b> ${markup(ADD_ICON)}, then <b>Add</b>.`);
     let body;
     if (how === "ios-safari26")
-      body = b`<ol class="isteps">${step(1, b`Tap <b>⋯</b> right of the address, then <b>Share</b> ${markup(SHARE_ICON)}.`)}${add}</ol>`;
+      body = b`<ol class="isteps">${step2(1, b`Tap <b>⋯</b> right of the address, then <b>Share</b> ${markup(SHARE_ICON)}.`)}${add}</ol>`;
     else if (how === "ios-safari")
-      body = b`<ol class="isteps">${step(1, b`Tap <b>Share</b> ${markup(SHARE_ICON)} in the bar at the bottom.`)}${add}</ol>`;
+      body = b`<ol class="isteps">${step2(1, b`Tap <b>Share</b> ${markup(SHARE_ICON)} in the bar at the bottom.`)}${add}</ol>`;
     else if (how === "ios-chrome")
-      body = b`<ol class="isteps">${step(1, b`Tap <b>Share</b> ${markup(SHARE_ICON)} at the right of the address bar.`)}${add}</ol>`;
+      body = b`<ol class="isteps">${step2(1, b`Tap <b>Share</b> ${markup(SHARE_ICON)} at the right of the address bar.`)}${add}</ol>`;
     else if (how === "ios-other")
-      body = b`<ol class="isteps">${step(1, b`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step(2, b`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
+      body = b`<ol class="isteps">${step2(1, b`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step2(2, b`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
     else
-      body = b`<ol class="isteps">${step(1, b`Open your browser's menu (⋮ or ⋯).`)}${step(2, b`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
+      body = b`<ol class="isteps">${step2(1, b`Open your browser's menu (⋮ or ⋯).`)}${step2(2, b`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
     const tip = (ios ? "An iPhone installs web apps only from the Share menu; Apple allows no install button. If **Add to Home Screen** is not in the list, scroll down or tap **More**. Keep **Open as Web App** on if it is shown. " : "") + `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or export a backup here and import it there.`;
     const hasLog = state.sessions.some((x2) => !x2.demo) && !acct.user;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? "Add to Home Screen" : `Install ${APP_NAME}`}</h3>${tipButton(tip, "About installing")}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${hasLog ? AUTH() && !window.claude ? b`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>` : b`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>` : ""}<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
