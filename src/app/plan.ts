@@ -278,9 +278,9 @@ export function viewProgram(): TemplateResult {
   const weekly = R.schedule === 'weekly';
   const tdays = trainDaysOf(R);
   const meta = tdays
-    ? html`<b>${R.name}</b> · ${tdays} training days${weekly ? ' a week' : ` in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
-    : html`<b>${R.name}</b> · ${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
-  const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag the ⠿ handle to reorder or move exercises between days; the arrows and "Move to" do the same. Tap an exercise to edit sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load increment, or to superset it with the next exercise. The library button manages every exercise, including your own. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys); they renumber from their new position. On every tab, the ⠿ beside a section title moves that section, and the order is remembered.`)}`;
+    ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
+    : html`${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
+  const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag an exercise by its ⠿ to reorder it or move it to another day; the arrows and "Move to" do the same. Tap an exercise to change its sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, and load step, or to superset it with the next one. The library button is where you manage every exercise, your own included. In a numbered cycle, drag a day by the ⠿ beside its number to reorder days (or focus the ⠿ and use the arrow keys), and they renumber. On every tab, the ⠿ beside a section's title moves the section, and the app remembers the order.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full
      width button of its own instead of a small one beside the ?. */
   const libBtn = html`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
@@ -326,7 +326,6 @@ export function viewProgram(): TemplateResult {
     sk: 'program:days',
     key: 'days',
     title: 'Days',
-    sub: `${R.days.length} day${R.days.length === 1 ? '' : 's'}`,
     body: daysBody
   });
   const pv = plannedSets(R);
@@ -340,7 +339,7 @@ export function viewProgram(): TemplateResult {
       ? html`<span class="pill yellow">${pUnder} under target</span>`
       : html`<span class="pill green">all on target</span>`,
     help: 'pvol',
-    helpBody: `Hard sets per muscle this routine plans for a week${weekly ? '' : `: ${plannedPerWeek(R)} sessions a week from its ${trainDaysOf(R)} training days`}. Direct work counts 1 set, secondary involvement counts ${HELPER_CREDIT}. The shaded zone is your weekly target (editable in **Settings**).`,
+    helpBody: `The hard sets a week this routine plans for each muscle${weekly ? '' : `: ${plannedPerWeek(R)} sessions a week from its ${trainDaysOf(R)} training days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which you can change in **Settings**.`,
     body: html`${volumeRows(pv)}${planEvidenceNote(pv)}`
   });
   return html`${slotted('program', [

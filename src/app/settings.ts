@@ -240,7 +240,7 @@ function profSub(): string {
   if (p.focus) a.push(p.focus.map(m => ML[m]).join(', '));
   if (state.settings.timeBudget) a.push(`${state.settings.timeBudget} min`);
   if (weekFrom()) a.push(`week starts ${WEEKDAYS[weekFrom()]}`);
-  return a.join(' · ') || 'optional';
+  return a.join(' · ') || 'not set';
 }
 function profSettings(): TemplateResult {
   const s = state.settings;
@@ -286,14 +286,14 @@ const asRack = (d: DbTyped | null | undefined): DbRack | null =>
 
 function gymSub(): string {
   const g = gymOf();
-  if (!g) return 'usual steps';
+  if (!g) return 'not set';
   const L = dbListOf(g.db);
   const parts: string[] = [];
   if (L) parts.push(`dumbbells ${fmtG(L[0] ?? 0)} to ${fmtG(L[L.length - 1] ?? 0)} ${g.u}`);
   if (g.kb) parts.push(`${g.kb.length} kettlebell${g.kb.length === 1 ? '' : 's'}`);
   if (g.plates) parts.push('plates');
   if (g.stack) parts.push(`stacks by ${fmtG(g.stack)}`);
-  return parts.join(', ') || 'usual steps';
+  return parts.join(', ') || 'not set';
 }
 /** The unit Your gym's weights are labelled in: chosen there (until anything is saved), else the app's. */
 function gymUnit(): 'lb' | 'kg' {
@@ -338,7 +338,7 @@ function gymSettings(): TemplateResult {
   const pair = !!typed && !half && (typed.fine == null) !== (typed.fineTo == null);
   return html`${howText(
     'gym',
-    `What your gym has, so suggested loads are ones you can pick up. Blank keeps the usual steps (${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells read from what you log). A step set on an exercise or in your plan still wins for that lift.`
+    `Tell the app what your gym has, and it suggests only loads you can pick up. Left blank, loads go up by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step you set on a lift or in your plan still wins for that lift.`
   )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -872,7 +872,7 @@ function timerBody(s: Settings): TemplateResult {
 
 /** Priority muscles: a chip for each muscle. */
 function priorityBody(s: Settings): TemplateResult {
-  return html`${howText('prio', 'Flagged as **Your Priority** under **Muscles** in **Stats**, and favoured by **Pick for Me**.')}
+  return html`${howText('prio', 'Each shows as **Your Priority** under **Muscles** in **Stats**, and **Pick for Me** favours it.')}
 <div class="card chips">${MUSCLES.map(
     ([k, l]) =>
       html`<button class=${s.priorities.includes(k) ? 'chip on' : 'chip'} data-act="prio" data-m=${k}>${l}</button>`
@@ -884,7 +884,7 @@ function priorityBody(s: Settings): TemplateResult {
 function bandsBody(s: Settings): TemplateResult {
   return html`${howText(
     'bands',
-    'Fractional hard sets per week: direct work 1, helper muscles 0.5. 10 to 20 for major muscles fits the dose-response data; the upper number is typical, not a ceiling, and more still helps a little at more cost. The muscles lifters train directly for size have a target to start; glutes, rear delts, calves, and abs start lower, a rule of thumb, as compound lifts work them too. Every other muscle is tracked only, counted with no target, until you give it one with **Set a Target** or name it a focus (any but serratus, rotator cuff, neck, and tibialis). Raise one or two muscles for a specialisation block, or set focus muscles in **Your Training**. **Default Targets** puts every one back.'
+    'Hard sets a week, with direct work counting 1 and helper muscles 0.5. For major muscles, 10 to 20 fits what the studies show. The top number is typical, not a ceiling: more still helps a little, at more cost. The muscles lifters train directly for size start with a target. Glutes, rear delts, calves, and abs start lower, as a rule of thumb, since compound lifts work them too. Every other muscle is counted with no target until you give it one with **Set a Target** or make it a focus (any but serratus, rotator cuff, neck, and tibialis). To specialise, raise one or two muscles, or set focus muscles in **Your Training**. **Default Targets** puts them all back.'
   )}
 <div class="card">
 <table class="t">
@@ -1243,7 +1243,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast('Your gym cleared: the usual steps apply', true);
+    toast(`Your gym cleared: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg`, true);
   },
   /* Your training: a tap on a choice sets it, a tap on the one set
      clears it. Focus moves only the app's own weekly targets, with Undo. */

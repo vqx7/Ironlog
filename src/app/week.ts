@@ -241,7 +241,7 @@ function cycleStrip(R: Routine): TemplateResult {
 const countWords = (): string =>
   rirOff()
     ? 'Each working set counts once.'
-    : `Each set counts once; a set at RIR ${HARD_RIR + 1} or more is not hard and does not count.`;
+    : `Each set counts once, but a set at RIR ${HARD_RIR + 1} or more isn't hard and doesn't count.`;
 
 /* Weight lifted this week, against last week to this point: This week owns
    everything about this week, At a glance the longer view. */
@@ -378,13 +378,13 @@ ${howText('wk', `${countWords()} Muscle targets are on the **Muscle Map** and in
   if (w.rest)
     return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w.got ? `${r1(w.got)} hard sets logged.` : 'Nothing planned.'}</p>${helpButton('wk')}</div>
 ${cardioLine(w)}${liftedLine()}
-${howText('wk', 'A rest week you set with **Take a Break** on **Today**. It does not count as missed: your averages, streak, and adherence skip it.')}`;
+${howText('wk', "A rest week you set with **Take a Break** on **Today**. It doesn't count as missed: your averages, streak, and adherence skip it.")}`;
   return html`${tog}${head}${w.weekly ? nothing : cycleStrip(w.R)}
 <div class="band" data-tip=${noLog() ? `${w.tgt} hard sets planned` : `${w.got} hard sets logged of ${w.tgt} planned`}><div class="fill prog" style=${`width:${w.pct}%;--pct:${w.pct}`}></div></div>
 ${cardioLine(w)}
 <div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? `${w.tgt} hard sets planned this week.` : `${w.got} hard sets logged of ${w.tgt} planned${w.tgt > 0 ? ` (${Math.round(w.pct)}%)` : ''}.`}</p>${helpButton('wk')}</div>
 ${liftedLine()}
-${howText('wk', `${countWords()} The bar at the top of every tab is this calendar week: filled is a day you lifted, a coloured outline is cardio only, a grey ring is a workout planned ahead${w.weekly ? ', a red ring is a planned workout that was missed, and a plain day is one done on another day' : ''}. Tap a filled day to open it in **History**; tap today or a day ahead to see its workout here; tap an empty past day (marked +) to log a workout for it.${w.weekly ? '' : ' The row above the bar is your cycle: green is done this round, outlined is next.'}`)}`;
+${howText('wk', `${countWords()} The bar at the top of every tab is this week. A filled day is one you lifted, a coloured outline is cardio only, and a grey ring is a workout planned ahead${w.weekly ? '. A red ring is a planned workout you missed, and a plain day is one you did on another day' : ''}. Tap a filled day to open it in **History**, today or a day ahead to see its workout here, or an empty past day (marked +) to log a workout for it.${w.weekly ? '' : ' The row above the bar is your cycle: green is done this round, and outlined is next.'}`)}`;
 }
 
 /** This week on Today: the week (or the month) and what it holds. */

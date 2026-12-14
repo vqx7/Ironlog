@@ -35,6 +35,10 @@
 //      the other app"): not a tip, the Guide, a label or a message. A number taken from another app's published data
 //      keeps its source in docs/EVIDENCE.md, which no lifter reads. Read from the source, every text scripts/copy.js
 //      lists, so a state no walk reaches is read too.
+//   9  A screen says a thing once, in plain words (V, 2026-12-08: "Yes rewrite per your rec"): Stats has no row of
+//      buttons over sections of the same names; Plan's header says a cycle's length once and its Days section does not
+//      say it again; a muscle to watch, Your Gym and Your Training not set are said so, not "flagged", "usual steps" or
+//      "optional"; and the Deload in Take a Break says what its 90% is of.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -492,6 +496,23 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     const APPS = /\b(Strong|Hevy|StrengthLog|Strength Log|Fitbod|JEFIT|Jefit|Liftosaur|Boostcamp|Alpha Progression|RP Hypertrophy|Juggernaut|MyFitnessPal|Strava|Gravitus|FitNotes|StrongLifts|Stronglifts|Setgraph|RepCount)\b/;
     const named = list.filter(e => APPS.test(e.text)).map(e => `${e.file}:${e.line}: ${e.text.match(APPS)[0]}: ${e.text.slice(0, 120)}`);
     ok(!named.length, `8. no other workout app is named in anything a lifter reads (${list.length} texts read)`, named);
+  }
+  if (run(9)) {
+    const P = await phone(demo);
+    const ev = (f, a) => P.page.evaluate(f, a);
+    // Stats: no row of buttons whose names are its sections' titles.
+    const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); const titles = new Set([...document.querySelectorAll('#view details.sec > summary .sec-t')].map(e => e.textContent.trim())); return { titles: titles.size, repeated: [...document.querySelectorAll('#view button')].filter(b => titles.has(b.textContent.trim())).map(b => b.textContent.trim()) }; });
+    ok(st.titles > 3 && !st.repeated.length, '9. Stats has no row of buttons repeating its sections\' names', st);
+    // Plan, a 4-day cycle of training days: its length said once in the header, and nothing of days on the Days section's line.
+    const pl = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); L.act(() => { R.schedule = 'cycle'; R.days = R.days.filter(d => !d.rest).slice(0, 4); while (R.days.length < 4) R.days.push({ ...R.days[0], id: 'x' + R.days.length }); }); L.ui.tab = 'program'; L.render(); const meta = document.querySelector('#view .ph .meta'); const days = document.querySelector('[data-mkey="days"] .sec-s'); return { name: R.name, meta: meta ? meta.textContent : '', days: days ? days.textContent : '' }; });
+    ok(!pl.meta.includes(pl.name) && (pl.meta.match(/\b4\b/g) || []).length === 1 && !/day/.test(pl.days), "9. Plan's header says a 4-day cycle's length once, leaving the routine's name to its Routine section, and the Days section's line says nothing of days", pl);
+    // Muscles with something to watch, and Your Gym and Your Training not set, in plain words.
+    const mu = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); const w = document.querySelector('[data-mkey="weak"] .sec-s'); L.ui.tab = 'settings'; L.render(); const g = document.querySelector('[data-sk="settings:gym"] .sec-s'), y = document.querySelector('[data-sk="settings:profile"] .sec-s'); return { weak: w ? w.textContent : '', gym: g ? g.textContent : '', you: y ? y.textContent : '' }; });
+    ok(!/flagged/.test(mu.weak) && /to watch|all good/.test(mu.weak) && mu.gym === 'not set' && mu.you === 'not set', '9. Muscles says what it counts as "to watch" or "all good", and Your Gym and Your Training say "not set"', mu);
+    // Take a Break's Deload: its 90% is of the weight.
+    const dl = await ev(async () => { window.__ironlog.ACT.brkOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 300)); const k = document.querySelector('#modal .k-deload'); return k ? k.textContent.replace(/\s+/g, ' ').trim() : null; });
+    ok(!!dl && /about \d+% of the weight/.test(dl), "9. Take a Break's Deload says what its 90% is of", dl);
+    await P.browser.close();
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

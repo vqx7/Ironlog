@@ -901,7 +901,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         if ((d.notes || '') === (d.note0 || ''))
           d.notes =
-            d.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% loads.`;
+            d.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% of the weight.`;
         for (const b of todo) {
           b.light = true;
           const work = b.sets.filter(x => !x.warm);

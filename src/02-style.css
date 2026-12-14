@@ -512,11 +512,11 @@ html[data-env="preview"] .tabs::before{content:"PREVIEW";position:absolute;top:-
    box. What sits inside is set on soft filled surfaces. Folds inside a
    section are .subsec: a hairline and a smaller title. */
 .sec{background:transparent;border:0;border-top:1px solid transparent;border-radius:0;margin:0;overflow:visible}
-.hero+.sec,.ph+.sec,.jump+.sec,.sec:first-child{border-top:0}
+.hero+.sec,.ph+.sec,.sec:first-child{border-top:0}
 /* A section's line is drawn by its summary, over the section's own (clear) top border, so the section keeps its size:
    WebKit left a details element's own border in the old colour after the theme changed on a drawn page (NEW-21, r67). */
 .sec>summary::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--line-soft);pointer-events:none}
-.hero+.sec>summary::before,.ph+.sec>summary::before,.jump+.sec>summary::before,.sec:first-child>summary::before{content:none}
+.hero+.sec>summary::before,.ph+.sec>summary::before,.sec:first-child>summary::before{content:none}
 .sec>summary{position:relative;list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:66px;padding:12px 0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .sec>summary::-webkit-details-marker{display:none}
 /* The title keeps its width and the summary takes the rest, wrapping to a
@@ -1004,10 +1004,7 @@ table.t td.r,table.t th.r{text-align:right}
 table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
-.jump{position:sticky;top:0;z-index:15;display:flex;gap:6px;overflow-x:auto;padding:8px 16px;margin:0 -16px;background:var(--glass);-webkit-backdrop-filter:saturate(170%) blur(18px);backdrop-filter:saturate(170%) blur(18px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.jump::-webkit-scrollbar{display:none}
-.jump .chip{flex:none;min-height:32px;font-size:13px}
-.sec[id^="sec-"]{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}
+.sec[id^="sec-"]{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
 .bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
 .bw-entry .btn{min-height:44px}
 /* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
