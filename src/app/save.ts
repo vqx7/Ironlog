@@ -17,11 +17,11 @@ const savedHooks: (() => void)[] = [];
 export function onSaved(f: () => void): void {
   savedHooks.push(f);
 }
-/** Writes the log to this device: its documents that changed (logstore.ts), or without a database its whole text, noted as the last saved, the base another tab's write is merged against; throws as setItem does. */
-export function writeLocal(): void {
+/** Writes the log to this device: its documents that changed (logstore.ts; among `only`, the documents the changes since the last save touched, when given; `made`, those documents made already), or without a database its whole text, noted as the last saved, the base another tab's write is merged against; throws as setItem does. */
+export function writeLocal(only?: ReadonlySet<string> | null, made?: Readonly<Record<string, string>>): void {
   if (kept.db) {
     // A write to the database alone (logstore.ts bulkWrite) runs what follows a save once it is in (savedNow, below).
-    if (!writeLog(state)) return;
+    if (!writeLog(state, only, made)) return;
   } else {
     const j = storedJson(state);
     localStorage.setItem(KEY, j);
