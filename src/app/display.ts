@@ -48,6 +48,7 @@ import {
   EX,
   IDX,
   isRestWeek,
+  restDay,
   liftRead,
   liftU,
   loadLabel,
@@ -59,9 +60,11 @@ import {
   toDOf,
   listLabel,
   liftMachines,
-  weeksAvg
+  weeksAvg,
+  easing
 } from './live';
 import { state, ui } from './store';
+import { skipsIn } from './breaks';
 import { NEW_MACHINE } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
@@ -695,19 +698,20 @@ export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): s
 
 /* The cycle day that falls on each date from today on. After a session the
    calendar walks the cycle one day per day, rest days included; a missed day
-   waits (Today offers the next training day, whatever the date). With
-   `restWeeks`, a rest week marked ahead holds the cycle where it is: its
-   dates have no day, and the week after it starts where the cycle stood, as
-   the lifter's next session will (329's look-ahead, V 2026-10-25: "do what is
-   sensible"). */
-/** The cycle's day index on each of the next `days` dates (a cycle routine); with `restWeeks`, none on a rest week's dates, the cycle held through them. */
-export function cycleProjection(R: Routine, days?: number, restWeeks?: boolean): Record<string, number> {
+   waits (Today offers the next training day, whatever the date). A rest day
+   taken (Take a Break, or a rest week an older build marked) holds the cycle where
+   it is: its date has no day, and the day after it goes on where the cycle
+   stood, as the lifter's next session will (329's look-ahead, V 2026-10-25:
+   "do what is sensible"). A workout skipped today moves the cycle on today, so
+   the next one is ready now. */
+/** The cycle's day index on each of the next `days` dates (a cycle routine), none on a rest day, the cycle held through it. */
+export function cycleProjection(R: Routine, days?: number): Record<string, number> {
   const n = R.days.length;
   const t = today();
   const cs = cycleState(R);
   const out: Record<string, number> = {};
   let idx: number, start: string;
-  if (cs.lastDate === t) {
+  if (cs.lastDate === t && !cs.skipped) {
     idx = (cs.last + 1) % n;
     start = addDays(t, 1);
   } else if (cs.restToday) {
@@ -719,7 +723,7 @@ export function cycleProjection(R: Routine, days?: number, restWeeks?: boolean):
   }
   for (let k = 0; k < (days || WEEK_DAYS); k++) {
     const d = addDays(start, k);
-    if (restWeeks && isRestWeek(weekStart(d))) continue;
+    if (restDay(d)) continue;
     out[d] = idx;
     idx = (idx + 1) % n;
   }
@@ -740,7 +744,8 @@ export function weekPlan(R: Routine): Record<string, PlannedDay> {
   if (R.schedule === 'weekly') {
     for (let i = 0; i < WEEK_DAYS; i++) {
       const day = R.days[i];
-      if (day) out[addDays(cur, i)] = { di: i, day };
+      // A rest day plans nothing, as a rest week does.
+      if (day && !restDay(addDays(cur, i))) out[addDays(cur, i)] = { di: i, day };
     }
     return out;
   }
@@ -753,6 +758,17 @@ export function weekPlan(R: Routine): Record<string, PlannedDay> {
     if (di != null && day) out[d] = { di, day };
   }
   return out;
+}
+
+/* Back from an injury with Ease Back In (model.ts easingIn): a lift that loads the area starts its first session since
+   lighter (half the sets, about 90%), unless the session already is a deload or a lighter day. One rule for the session,
+   Today's card and its Workout preview. */
+/** Whether lift `exId` starts lighter as it eases back after an injury, on the session's date or today. */
+export function easesBack(
+  exId: string,
+  opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
+): boolean {
+  return !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), (opts && opts.before) || today());
 }
 
 /* A fixed-weekday routine's week, slot by slot (V's rulings of 2026-11-02): each weekday's
@@ -772,11 +788,14 @@ export function weekSlots(R: Routine): WeekSlot[] {
   if (R.schedule !== 'weekly') return [];
   const cur = weekStart(today());
   const plan = weekPlan(R);
+  // A workout skipped is not owed this week: it has no slot, so it is neither offered nor missed.
+  const sk = weekSkipped(R);
   const out: WeekSlot[] = [];
   for (let i = 0; i < WEEK_DAYS; i++) {
     const p = plan[addDays(cur, i)];
     if (!p) continue;
-    for (const part of dayParts(p.day)) out.push({ di: i, part, day: dayWorkout(p.day, part), doneOn: null });
+    for (const part of dayParts(p.day))
+      if (!sk.has(`${i}:${part}`)) out.push({ di: i, part, day: dayWorkout(p.day, part), doneOn: null });
   }
   const end = addDays(cur, WEEK_DAYS - 1);
   const mine = state.sessions
@@ -788,6 +807,18 @@ export function weekSlots(R: Routine): WeekSlot[] {
       part = partOf(s);
     const slot = out.find(x => x.di === di && x.part === part && !x.doneOn);
     if (slot) slot.doneOn = s.date;
+  }
+  return out;
+}
+
+/** This week's workouts skipped on a fixed-weekday routine, each as its day and workout ("2:1"); none on a cycle. */
+export function weekSkipped(R: Routine): Set<string> {
+  const out = new Set<string>();
+  if (R.schedule !== 'weekly') return out;
+  const cur = weekStart(today());
+  for (const k of skipsIn(state.breaks, R.id, cur, addDays(cur, SUNDAY))) {
+    const di = R.days.findIndex(d => d.id === k.day);
+    if (di >= 0) out.add(`${di}:${k.part || 1}`);
   }
   return out;
 }
@@ -805,7 +836,9 @@ function weekOffer(R: Routine, wd: number): { di: number; part: 1 | 2; kind: 'be
   if (behind) return { di: behind.di, part: behind.part, kind: 'behind' };
   const mine = todo.find(x => x.di === wd);
   if (mine) return { di: wd, part: mine.part, kind: 'today' };
-  if (!slots.some(x => x.di === wd)) return null;
+  // A rest day with nothing behind keeps its card; today's workout skipped moves on as one done would.
+  const skippedToday = [...weekSkipped(R)].some(k => k.startsWith(`${wd}:`));
+  if (!slots.some(x => x.di === wd) && !skippedToday) return null;
   const next = todo.find(x => x.di > wd);
   return next ? { di: next.di, part: next.part, kind: 'ahead' } : null;
 }
@@ -871,19 +904,19 @@ export function doneElsewhere(): Record<string, { name: string; on: string }[]> 
    in use plans on each date after today up to a date, by weekday on a weekly
    routine, and on a cycle by walking it from today as the week bar does
    (cycleProjection: every day in turn, rest days included, as if each were
-   done). A rest week marked ahead plans nothing, and a cycle waits through
+   done). A rest day taken ahead plans nothing, and a cycle waits through
    it. */
-/** The routine in use's planned day on each date from tomorrow to `to`, a rest week's dates left out. */
+/** The routine in use's planned day on each date from tomorrow to `to`, rest days taken left out. */
 export function planAhead(to: string): Record<string, PlannedDay> {
   const R = activeRoutine();
   const t = today();
   const out: Record<string, PlannedDay> = {};
   const n = to > t ? daysBetween(t, to) : 0;
   if (!n || !R.days.length) return out;
-  const pj = R.schedule === 'weekly' ? null : cycleProjection(R, n + 2, true);
+  const pj = R.schedule === 'weekly' ? null : cycleProjection(R, n + 2);
   for (let k = 1; k <= n; k++) {
     const d = addDays(t, k);
-    if (isRestWeek(weekStart(d))) continue;
+    if (restDay(d)) continue;
     const di = pj ? pj[d] : dayOfWeek(d);
     const day = di == null ? undefined : R.days[di];
     if (di != null && day) out[d] = { di, day };

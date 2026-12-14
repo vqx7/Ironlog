@@ -37,7 +37,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { history, told } = require('./simlib');
-const { phoneOf } = require('./sim');
+const { phoneOf, sourceAt } = require('./sim');
 const { rowsDb, LIST } = require('./rowsdb');
 const ROOT = path.join(__dirname, '..');
 const PART = process.env.ROWS_PART || '';
@@ -48,19 +48,12 @@ const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAI
 const OLD = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
 // The source of 2.77.1 (build r124), the build before the rows: a phone that has not updated yet.
 const BEFORE = 'a90bfabc59c70793de70a0137cf3885f8f3c7e53';
+// The source of 2.82 (build r131), the build before this one.
+const PREV = '49e6708c6dcc120a8dde94f1b86f20f888e00984';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
-/** The app's source at commit `sha`, unpacked once into the temporary directory; fetched when this clone does not hold the commit. */
-function sourceAt(sha) {
-  const dir = path.join(os.tmpdir(), 'ironlog-src-' + sha.slice(0, 10));
-  if (fs.existsSync(path.join(dir, 'src', 'app', 'sync.ts'))) return dir;
-  // GitHub's WebKit and Chromium jobs run in a container as another user than the checkout's owner, and git then refuses the repository unless told it is safe.
-  const git = a => execFileSync('git', ['-c', 'safe.directory=' + ROOT, '-c', 'safe.directory=*', ...a], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
-  try { git(['cat-file', '-e', sha + '^{commit}']); } catch (e) { git(['fetch', '--quiet', '--depth', '1', 'origin', sha]); }
-  fs.mkdirSync(dir, { recursive: true });
-  execFileSync('tar', ['-x', '-C', dir], { input: git(['archive', sha, 'src/app']) });
-  return dir;
-}
+// The level this build asks an account for (rowsnotes.ts LEVEL): a build below it stops and says to update.
+const LEVEL = 3;
 /** A copy of this checkout's source with `from` replaced by `to` wherever a module of src/app/ holds it: the rows with one rule broken. A rule kept in two places is broken in both (`from` a list of pairs). */
 function brokenCopy(name, from, to) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-broken-'));
@@ -181,7 +174,7 @@ const CASES = {
       if (d.findings.length) out.push(`${P.name} recorded ${d.findings.length} findings: ${d.findings[0].why}`);
     }
     const rows = await r.C.rows();
-    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"docs"/.test(x.body) && /"level":1/.test(x.body))) out.push('the account has no layout row that says the documents decide');
+    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"docs"/.test(x.body) && x.body.includes('"level":' + LEVEL))) out.push('the account has no layout row that says the documents decide');
     if (rows.filter(x => x.kind === 'device').length !== 2) out.push('the account does not hold one device row a phone');
     return out;
   },
@@ -287,7 +280,7 @@ const CASES = {
      this build stops syncing, says to update, writes nothing more to the account, and keeps the lifter's changes. */
   async 'an account that asks for a newer build: the phone stops syncing and says to update'(dir, R) {
     const out = [];
-    for (const want of [{ decides: 'docs', level: 3 }, { decides: 'cubes', level: 1 }]) {
+    for (const want of [{ decides: 'docs', level: LEVEL + 1 }, { decides: 'cubes', level: 1 }]) {
       const name = acct(), r = await history({ dirs: [dir, dir], rows: R, name, outside: true, script: [{ p: 0, op: 'check' }] });
       const [A, B] = r.phones, tag = JSON.stringify(want) + ': ';
       const layout = JSON.parse((await r.C.rows()).find(x => x.kind === 'meta').body);
@@ -475,15 +468,15 @@ const CASES = {
     if (pushes > 1) out.push(`the mirroring phone wrote the workout's row ${pushes} times, the second after the read that said the rows decide`);
     return out;
   },
-  /* A build that can decide by the rows still writes an account's first rows as the first phase: its first layout
-     says level 1, so every phone still on the first phase's build syncs that account as before. */
-  async 'the first layout says level 1, whatever the level of the build that writes it'(dir, R) {
-    const lv2 = copyWith(dir, [[/(export )?const LEVEL = \d+;/, 'export const LEVEL = 2;']]);
+  /* A build writes an account's first layout at its own level, as it raises any layout below it (raiseLevel): a phone
+     on a build that would drop what this one keeps as records stops before it writes the account. */
+  async 'the first layout says the level of the build that writes it'(dir, R) {
+    const lv7 = copyWith(dir, [[/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
     try {
-      const name = acct(), r = await history({ dirs: [lv2, lv2], rows: R, name, script: [{ p: 0, op: 'check' }] });
+      const name = acct(), r = await history({ dirs: [lv7, lv7], rows: R, name, script: [{ p: 0, op: 'check' }] });
       const L = JSON.parse(((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout') || { body: 'null' }).body);
-      return L && L.level === 1 && L.decides === 'docs' && L.gen === 1 ? [] : [`the first layout a build of level 2 writes is ${JSON.stringify(L)}`];
-    } finally { fs.rmSync(lv2, { recursive: true, force: true }); }
+      return L && L.level === 7 && L.decides === 'docs' && L.gen === 1 ? [] : [`the first layout a build of level 7 writes is ${JSON.stringify(L)}`];
+    } finally { fs.rmSync(lv7, { recursive: true, force: true }); }
   },
   async 'a write or a read of the rows that gets no answer is made again at the next sync'(dir, R) {
     const out = [];
@@ -1331,11 +1324,11 @@ const EDGE = {
     }
     return out;
   },
-  /* Two tabs of a phone on this build beside a phone on 2.78.2, the documents deciding: once the log in a tab compares
-     equal to what is stored, it is what is stored, so nothing is sent again and again; an Undo with nothing left to
-     take back changes nothing (REV39-4, the strict rule quiet). */
-  async 'two tabs beside 2.78.2 stop writing once every copy agrees'(dir, R) {
-    const docs = sourceAt(DOCS_DECIDE);
+  /* Two tabs of a phone beside another phone, the documents deciding: once the log in a tab compares equal to what is
+     stored, it is what is stored, so nothing is sent again and again; an Undo with nothing left to take back changes
+     nothing (REV39-4, the strict rule quiet; found beside a phone on 2.78.2, which stops beside this build). */
+  async 'two tabs beside another phone stop writing once every copy agrees'(dir, R) {
+    const docs = dir;
     const script = [{ p: 1, op: 'del', id: 's1' }, { p: 1, op: 'restore', id: 's1' }, { p: 2, op: 'set', v: 'u3' }, { p: 1, op: 'move', id: 's1', v: '2026-10-27' }, { p: 0, op: 'move', id: 's2', v: '2026-10-27' }, { p: 1, op: 'add', id: 'x4', v: '2026-11-10' }, { p: 2, op: 'check', now: true }, { p: 0, op: 'del', id: 'x4' }, { p: 0, op: 'move', id: 's2', v: '2026-11-20' }, { p: 1, op: 'undo' }, { p: 0, op: 'check' }];
     const r = await history({ dirs: [dir, dir, docs], tabs: { 1: 0 }, rows: R, name: acct(), strict: true, script });
     const n = r.C.writes.length;
@@ -1706,7 +1699,7 @@ function cfgOpts(cfg, src, docs) {
   const o = SWEEP_CFG[cfg.replace(/^midst-/, '')];
   if (!o) throw new Error(`no configuration ${cfg}; the configurations: ${Object.keys(SWEEP_CFG).join(', ')}`);
   const base = o.mixed
-    ? { dirs: o.mixed.map(x => (x === 'this' ? src : docs())), tabs: o.tabs, switchable: true, noswitch: true }
+    ? { dirs: o.mixed.map(x => (x === 'this' ? src : docs())), tabs: o.tabs, switchable: true, noswitch: true, update: src }
     : { dirs: Array(o.dirs).fill(src), tabs: o.tabs, switched: o.switched, switchable: o.switchable, noswitch: o.noswitch, backs: o.backs, skews: o.skews };
   return { ...base, strict: true, midst: cfg.startsWith('midst-') };
 }
@@ -1904,23 +1897,36 @@ function whereIn(St, id) {
     {
       let docs = null;
       try { docs = sourceAt(DOCS_DECIDE); } catch (e) { ok(false, 'the source of 2.78.2 could not be read from git', String((e && e.message) || e).slice(0, 300)); }
-      /* This build beside a phone still on 2.78.2, the documents deciding. 2.78.2 keeps no moment of a deletion and
-         writes Recently deleted back without it, so it is no edit there: a restore, an Undo of the delete and a Delete
-         for good made on this build stand on both phones, nothing is said, and the two builds write nothing more once
-         they agree (REV38-2). */
+      /* A phone on 2.78.2 holds the account, the documents deciding, and this build signs in beside it. This build asks
+         the account for its own level before it writes (raiseLevel), so the older phone stops, says to update and
+         writes nothing more, its log kept. Updated, what it did while stopped stands on both phones beside what this
+         build did: 2.78.2 keeps no moment of a deletion, and its entries of Recently deleted, read here, are no edit
+         (REV38-2), so a restore, an Undo of the delete and a Delete for good made on this build stand, nothing is said,
+         and nothing more is written once the two agree. */
       const S = (p, op, more) => ({ p, op, ...more });
       const MIX = {
-        'a restore after the older phone deleted another': [[S(0, 'del', { id: 's2' }), S(1, 'del', { id: 's1' }), S(0, 'restore', { id: 's2' }), S(0, 'check')], 'log'],
-        'a restore after the older phone synced': [[S(0, 'del', { id: 's2' }), S(0, 'sync'), S(1, 'sync'), S(0, 'restore', { id: 's2' }), S(0, 'check')], 'log'],
-        'an Undo of the delete after a setting changed on the older phone': [[S(0, 'del', { id: 's2' }), S(1, 'set', { v: 'renamed on B' }), S(0, 'undo'), S(0, 'check')], 'log'],
-        'a Delete for good after the older phone synced': [[S(0, 'del', { id: 's2' }), S(0, 'sync'), S(1, 'sync'), S(0, 'forgood', { id: 's2' }), S(0, 'check')], 'nowhere']
+        'a restore after the older phone deleted another': [[S(1, 'del', { id: 's2' }), S(0, 'del', { id: 's1' }), S(1, 'restore', { id: 's2' })], 'log'],
+        'a restore after the older phone synced': [[S(1, 'del', { id: 's2' }), S(1, 'sync'), S(0, 'sync'), S(1, 'restore', { id: 's2' })], 'log'],
+        'an Undo of the delete after a setting changed on the older phone': [[S(1, 'del', { id: 's2' }), S(0, 'set', { v: 'renamed on A' }), S(1, 'undo')], 'log'],
+        'a Delete for good after the older phone synced': [[S(1, 'del', { id: 's2' }), S(1, 'sync'), S(0, 'sync'), S(1, 'forgood', { id: 's2' })], 'nowhere']
       };
       for (const [name, [script, want]] of docs ? Object.entries(MIX) : []) {
-        const r = await history({ dirs: [ROOT, docs], rows: R, name: acct(), script });
+        const r = await history({ dirs: [docs, ROOT], rows: R, name: acct(), script: [] });
+        const O = r.phones[0], out = [];
+        const byOld = () => r.C.writes.filter(x => x.who === 'A').length + r.C.calls.filter(c => c.who === 'A' && c.name === 'push').length;
+        const was = byOld();
+        for (const x of script) await r.run(x);
+        await rounds(r, 2);
+        if (O.E.cloud.status !== 'offline' || !/^Update the app/.test(O.E.cloud.err || '')) out.push(`the phone on 2.78.2 reads "${O.E.cloud.status}: ${O.E.cloud.err}", not that it must be updated`);
+        if (byOld() !== was) out.push(`the phone on 2.78.2 wrote to the account ${byOld() - was} times once this build had signed in`);
+        // Updated, the same phone with what it kept.
+        const U = phoneOf(ROOT, { name: 'A', clock: r.clock, storage: O.ls, seed: 201 }).start();
+        U.signIn(r.C); r.phones[0] = U;
+        await r.check();
         const n = r.C.writes.length;
         await rounds(r, 2);
-        const out = [...said(r), ...holds(r, 's2', want), ...(r.C.writes.length > n ? [`${r.C.writes.length - n} more documents written once both phones agreed`] : [])];
-        ok(out.length === 0, `this build beside 2.78.2, the documents deciding: ${name} stands on both phones (${told(script)})`, out.slice(0, 4));
+        out.push(...said(r), ...holds(r, 's2', want), ...(r.C.writes.length > n ? [`${r.C.writes.length - n} more documents written once both phones agreed`] : []));
+        ok(out.length === 0, `a phone on 2.78.2 beside this build stops, and updated, ${name} stands on both phones (${told(script)})`, out.slice(0, 4));
       }
     }
     if (old) {
@@ -1973,7 +1979,7 @@ function whereIn(St, id) {
       ['a copy put aside that the step itself moved read as Undo\'s own', `asideOf(t, id) && ![pre, post, state].some(S => S.trash.some(x => x.id === t.id));`, `asideOf(t, id) && !state.trash.some(x => x.id === t.id);`, ['Undo of an action on a copy put aside brings it back after the session changed elsewhere']],
       ['a take rebuilding Recently deleted without each entry\'s moment', `            ...(typeof at === 'number' && Number.isFinite(at) && at > 0 ? { at } : {})\n`, ``, ['a take keeps the moment of every deletion, and the limit drops the oldest']],
       ['a stored base read only as saved now', `  return !!R && deletedAt(R, 'at') && typeof R.at === 'number' && bh === hashStr(canonOf(unkept(x), true));`, `  return false;`, ['a phone updated from the preview of 2026-11-28 reads its stored bases of Recently deleted']],
-      ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside 2.78.2 stop writing once every copy agrees']],
+      ['an Undo that takes back nothing leaving the log changed in memory', `    setState(normalize(parseJson(was)));\n`, ``, ['two tabs beside another phone stop writing once every copy agrees']],
       ['a put-back at a crossing read from the documents alone', `    const known = h && placeOf(h) === 'trash' ? h : undefined;`, `    const known = false ? h : undefined;`, ['a copy only put back never beats an edit at a crossing after a Switch back stopped half way']],
       ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
       ['two tabs\' copies of one session kept whole', `    const J = tabsJoin(base, state, incoming, other, stat);`, `    const J = { mine: state, theirs: incoming, joined: [] };`, ['two tabs changing one session in the same moment keep every set']],
@@ -2066,7 +2072,7 @@ function whereIn(St, id) {
       const r = await history({ dirs: [ROOT, ROOT], rows: R, name, outside: true, strict: true, switched: true, script: [S6(0, 'check')] });
       const [A] = r.phones;
       const L = JSON.parse((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout').body);
-      await R.call(name, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...L, level: 3, gen: L.gen + 1 }), t: r.clock.t + 1000, dev: 'dev-new', a: 0 }]]);
+      await R.call(name, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...L, level: LEVEL + 1, gen: L.gen + 1 }), t: r.clock.t + 1000, dev: 'dev-new', a: 0 }]]);
       await r.run(S6(0, 'note', { id: 's1', v: 'typed after the account asked for more' }));
       await A.sync();
       const row = (await r.C.rows()).find(x => x.kind === 'session' && x.id === 's1');
@@ -2279,15 +2285,18 @@ function whereIn(St, id) {
         out.push(...said(r));
         return out;
       },
-      // A phone on 2.78.2 (its own row at level 1) holds the switch as a device on an older version.
+      /* A phone on 2.78.2 that synced the account (its own row at level 1) holds the switch as a device on an older
+         version, though it stops syncing once a phone updated to this build raises the account's level: until it is
+         updated, or forgotten. */
       async 'a device on 2.78 holds the switch'(dir) {
-        const old = sourceAt(DOCS_DECIDE);
-        const r = await history({ dirs: [dir, old], rows: R, name: acct(), strict: false, script: [S6(0, 'check')] });
+        const r = await history({ dirs: [sourceAt(PREV), sourceAt(DOCS_DECIDE)], rows: R, name: acct(), strict: false, script: [] });
+        await day(r, ['A', 'B']); await day(r, ['A', 'B']);
+        const A = phoneOf(dir, { name: 'A', clock: r.clock, storage: r.phones[0].ls, seed: 103 }).start(); A.signIn(r.C); r.phones[0] = A;
         await day(r, ['A', 'B']); await day(r, ['A', 'B']); await day(r, ['A', 'B']);
-        const d = r.phones[0].E.rowsDiag();
-        const out = [];
-        if ((await decides(r)) !== 'docs') out.push('switched while a phone on 2.78 syncs the account');
-        if (!d || !d.hold || !/^Waiting for a device on an older version, last seen /.test(d.hold.text)) out.push('the line does not say so: ' + line(r.phones[0]));
+        const d = A.E.rowsDiag(), out = [];
+        if (!/^Update the app/.test(r.phones[1].E.cloud.err || '')) out.push('the phone on 2.78 still syncs: ' + r.phones[1].E.cloud.status);
+        if ((await decides(r)) !== 'docs') out.push('switched while a phone on 2.78 had synced the account');
+        if (!d || !d.hold || !/^Waiting for a device on an older version, last seen /.test(d.hold.text)) out.push('the line does not say so: ' + line(A));
         return out;
       },
       // A phone on 2.77.1, which writes no row of its own, is seen by the documents it writes, and holds the switch.
@@ -2468,7 +2477,7 @@ function whereIn(St, id) {
         const got = await A.E.switchBack();
         if (got !== 'done') return ['Switch back said ' + got];
         const L = await layoutOf(r);
-        if (L.decides !== 'docs' || L.level !== 1 || L.hold !== true || L.made !== before.made || L.gen !== before.gen + 1) out.push('the layout written back is ' + JSON.stringify(L));
+        if (L.decides !== 'docs' || L.level !== LEVEL || L.hold !== true || L.made !== before.made || L.gen !== before.gen + 1) out.push('the layout written back is ' + JSON.stringify(L));
         const docs = r.C.all('u');
         const inDocs = id => Object.values(docs).flatMap(d => (d && d.sessions) || []).find(x => x.id === id);
         if (!inDocs('s1') || inDocs('s1').notes !== 'after the switch') out.push('the documents do not hold what the rows decided');
@@ -2480,8 +2489,9 @@ function whereIn(St, id) {
         out.push(...said(r));
         return out;
       },
-      // A phone on 2.78.2, stopped by the switch, syncs the account again once it is switched back, and leaves the layout as written.
-      async 'after Switch back a phone on 2.78.2 syncs again and keeps the layout'(dir) {
+      /* A phone on 2.78.2, stopped by the switch, stays stopped after Switch back, which writes this build's level: it
+         writes nothing, keeps what it typed and leaves the layout as written; updated, what it typed reaches the account. */
+      async 'after Switch back a phone on 2.78.2 stays stopped until it is updated'(dir) {
         const out = [];
         const old = sourceAt(DOCS_DECIDE);
         const r = await history({ dirs: [dir, dir, old], rows: R, name: acct(), strict: false, switched: true, script: [S6(0, 'note', { id: 's1', v: 'after the switch' }), S6(0, 'check')] });
@@ -2489,9 +2499,18 @@ function whereIn(St, id) {
         if (O.E.cloud.status !== 'offline') out.push('the phone on 2.78.2 did not stop at the switch: ' + O.E.cloud.status);
         if ((await A.E.switchBack()) !== 'done') return ['Switch back failed'];
         const L = await layoutOf(r);
-        await r.run(S6(2, 'note', { id: 's3', v: 'typed on 2.78.2' })); await r.check();
-        for (const P of r.phones) for (const [id, v] of [['s1', 'after the switch'], ['s3', 'typed on 2.78.2']]) { const s = P.state().sessions.find(x => x.id === id); if (!s || s.notes !== v) out.push(`${P.name} does not hold "${v}"`); }
-        if (JSON.stringify(await layoutOf(r)) !== JSON.stringify(L)) out.push('the phone on 2.78.2 wrote the layout again: ' + JSON.stringify(await layoutOf(r)));
+        const w = r.C.writes.length, pushed = r.C.calls.filter(c => c.who === 'C' && c.name === 'push').length;
+        await r.run(S6(2, 'add', { id: 'x9', v: '2026-11-12' }));
+        await rounds(r, 3);
+        if (O.E.cloud.status !== 'offline' || !/^Update the app/.test(O.E.cloud.err || '')) out.push(`after Switch back the phone on 2.78.2 reads "${O.E.cloud.status}: ${O.E.cloud.err}", not that it must be updated`);
+        if (r.C.writes.slice(w).some(x => x.who === 'C') || r.C.calls.filter(c => c.who === 'C' && c.name === 'push').length !== pushed) out.push('the phone on 2.78.2 wrote to the account after Switch back');
+        if (!O.state().sessions.some(s => s.id === 'x9')) out.push('the phone on 2.78.2 does not keep what it typed while stopped');
+        // Updated, the same phone with what it kept.
+        const U = phoneOf(dir, { name: 'C', clock: r.clock, storage: O.ls, seed: 211 }).start();
+        U.signIn(r.C); r.phones[2] = U;
+        await r.check();
+        for (const P of r.phones) for (const [id, v] of [['s1', 'after the switch'], ['x9', null]]) { const s = P.state().sessions.find(x => x.id === id); if (!s || (v !== null && s.notes !== v)) out.push(`${P.name} does not hold ${id}${v ? ` "${v}"` : ''}`); }
+        if (JSON.stringify(await layoutOf(r)) !== JSON.stringify(L)) out.push('the layout is not as Switch back wrote it: ' + JSON.stringify(await layoutOf(r)));
         return out;
       }
     };
@@ -2514,9 +2533,9 @@ function whereIn(St, id) {
     const backRun = async (dir, only) => { const out = []; for (const [n, f] of Object.entries(backCases)) { if (only && !only.includes(n)) continue; for (const x of await f(dir)) out.push(n + ': ' + x); } return out; };
     for (const n of Object.keys(backCases)) { const out = await backRun(ROOT, [n]); ok(out.length === 0, `Switch back: ${n}`, out.slice(0, 3)); }
     const BROKEN_BACK = [
-      ['Switch back without made', `      made,\n      decides: 'docs',`, `      made: null,\n      decides: 'docs',`, ['after Switch back a phone on 2.78.2 syncs again and keeps the layout']],
+      ['Switch back without made', `      made,\n      decides: 'docs',`, `      made: null,\n      decides: 'docs',`, ['switched back from one phone, the other crosses back with what it typed', 'after Switch back a phone on 2.78.2 stays stopped until it is updated']],
       ['Switch back without hold', `      at: top,\n      hold: true\n`, `      at: top\n`, ['switched back from one phone, the other crosses back with what it typed']],
-      ['Switch back at level 2', `      level: BACK_LEVEL,`, `      level: 2,`, ['after Switch back a phone on 2.78.2 syncs again and keeps the layout']],
+      ['Switch back at a level below this build\'s', `      decides: 'docs',\n      level: LEVEL,`, `      decides: 'docs',\n      level: 1,`, ['switched back from one phone, the other crosses back with what it typed', 'after Switch back a phone on 2.78.2 stays stopped until it is updated']],
       ['the other phone not crossing back', `  if (!(await S.crossBack())) return;\n`, ``, ['switched back from one phone, the other crosses back with what it typed']]
     ];
     for (const [name, from, to, which] of BROKEN_BACK) {
@@ -2560,7 +2579,7 @@ function whereIn(St, id) {
       ['the photo has no row', `  if (photo && (photoHeld() !== null || N.rows['photo/photo'])) mine.set('photo/photo', photo);`, ``, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the mirror writes the workout again after a read that says the rows decide', `      if (rowsDecide()) return;
     }`, `    }`, ['a phone still mirroring never writes the workout over the account\'s once the rows decide']],
-      ['the first layout written at the build\'s level', `level: FIRST_LEVEL, gen: 1`, `level: LEVEL, gen: 1`, ['the first layout says level 1, whatever the level of the build that writes it']],
+      ['the first layout written at level 1', `level: LEVEL, gen: 1`, `level: 1, gen: 1`, ['the first layout says the level of the build that writes it']],
       ['the rows\' notes are kept at "Sign out"', `  // Notes storage would not forget name the log they were for, and are not read for another.
   prefDel(ROWS_KEY);`, ``, ['"Sign out" then signed in again changes nothing in the account']]
     ];
@@ -2585,11 +2604,21 @@ function whereIn(St, id) {
     for (const [name, P] of Object.entries(PROBES).filter(([, v]) => v && v.script)) {
       const script = () => (typeof P.script === 'function' ? P.script() : P.script);
       const dirs = P.mixed ? P.mixed.map(x => (x === 'this' ? ROOT : docsTree())) : Array(P.dirs || 2).fill(ROOT);
-      const r = await history({ dirs, tabs: P.tabs, skews: P.skews, rows: R, name: acct(), strict: true, script: script(), ...(P.mode === 'rows' ? { switched: true } : { switchable: true, noswitch: true }) });
+      const r = await history({ dirs, tabs: P.tabs, skews: P.skews, rows: R, name: acct(), strict: true, script: script(), ...(P.mode === 'rows' ? { switched: true } : { switchable: true, noswitch: true }), ...(P.mixed ? { update: ROOT } : {}) });
       PROBES.notes.splice(0); n++;
-      if (!P.rules) { ok(said(r).length === 0, `probe ${name}, the documents deciding${P.mixed ? ' beside 2.78.2' : ''}: the strict rules hold`, said(r)); continue; }
-      const got = rulesOf(r);
-      ok(r.errors.length === 0 && got.join() === [...P.rules].sort().join(), `probe ${name}, the documents deciding${P.mixed ? ' beside 2.78.2' : ''}: fails ${P.rules.join(', ')} and no other rule, the documents' limit ${P.row} holds`, { got, errors: r.errors.slice(0, 2) });
+      /* A phone on 2.78.2 stops beside this build and says to update (raiseLevel, 2.83). Updated, it fails no rule
+         beyond its row's: a limit of the documents beside 2.78.2 (P.rules) is still reached where the base the older
+         phone wrote before it stopped is read after its update (mixr-n241, NEW-241), and with the rows deciding below,
+         none. */
+      if (P.mixed) {
+        const got = rulesOf(r);
+        ok(r.errors.length === 0 && r.updated.length > 0 && got.every(x => (P.rules || []).includes(x)), `probe ${name} beside 2.78.2: the older phone stops and says to update; updated, it fails no rule beyond its row's (${P.row || 'none'}: ${(P.rules || []).join(', ') || 'no rule'})`, { said: said(r), updated: r.updated });
+        if (!P.rules) continue;
+      } else if (!P.rules) { ok(said(r).length === 0, `probe ${name}, the documents deciding: the strict rules hold`, said(r)); continue; }
+      else {
+        const got = rulesOf(r);
+        ok(r.errors.length === 0 && got.join() === [...P.rules].sort().join(), `probe ${name}, the documents deciding: fails ${P.rules.join(', ')} and no other rule, the documents' limit ${P.row} holds`, { got, errors: r.errors.slice(0, 2) });
+      }
       const w = await history({ dirs: Array(dirs.length).fill(ROOT), tabs: P.tabs, skews: P.skews, rows: R, name: acct(), strict: true, switched: true, script: script() });
       PROBES.notes.splice(0);
       ok(said(w).length === 0, `probe ${name} with the rows deciding${P.mixed ? ', every phone on this build' : ''}: the strict rules hold (${P.row})`, said(w));
@@ -2599,8 +2628,9 @@ function whereIn(St, id) {
     const rowName = id => (/^\d+$/.test(id) ? 'PENDING ' + id : id);
     for (const c of H) {
       const r = await history({ ...cfgOpts(c.cfg, ROOT, docsTree), rows: R, name: acct(), script: c.script });
-      if (!c.rules.length) { ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r)); continue; }
-      ok(r.errors.length === 0 && rulesOf(r).join() === [...c.rules].sort().join(), `${c.name} (${c.from}): fails ${c.rules.join(', ')} and no other rule, the limit ${rowName(c.row)} holds`, { got: rulesOf(r), errors: r.errors.slice(0, 2) });
+      if (/^(midst-)?mix/.test(c.cfg)) ok(r.errors.length === 0 && r.updated.length > 0 && rulesOf(r).every(x => c.rules.includes(x)), `${c.name} (${c.from}; ${rowName(c.row)}): the phone on 2.78.2 stops and says to update; updated, it fails no rule beyond its row's (${c.rules.join(', ') || 'no rule'})`, { said: said(r), updated: r.updated });
+      else if (!c.rules.length) { ok(said(r).length === 0, `${c.name} (${c.from}; ${rowName(c.row)}): the strict rules hold`, said(r)); continue; }
+      else ok(r.errors.length === 0 && rulesOf(r).join() === [...c.rules].sort().join(), `${c.name} (${c.from}): fails ${c.rules.join(', ')} and no other rule, the limit ${rowName(c.row)} holds`, { got: rulesOf(r), errors: r.errors.slice(0, 2) });
       // After a Switch back the documents decide again, so the rows deciding throughout is another history.
       if (c.script.some(x => x.op === 'switchback')) continue;
       const w = await history({ ...rowsOpts(c.cfg, ROOT, Math.max(...c.script.map(x => x.p + 1))), rows: R, name: acct(), script: c.script });

@@ -10,6 +10,7 @@ import { MK, SLOW_RECOVERY, noE1, onMachines } from './library';
 import { addDays, daysBetween, median, r1, weekStart, EPS, EPS_SAME, WEEK_DAYS, PERCENT, MILLIONTHS } from './util';
 import {
   EXIn,
+  deloadDayIn,
   activeRoutineIn,
   exInjuryIn,
   exStoredIn,
@@ -117,7 +118,7 @@ export function IDXIn(M: Model): Idx {
     const p = routinePlanIn(M, id, null, dayOf[x.sid]);
     return p ? +p.sets : null;
   });
-  const lightWk = idxLightWeeks(sessions, byEx, M.s.deloadWeek);
+  const lightWk = idxLightWeeks(sessions, byEx, d => deloadDayIn(M, d));
   const prs: Pr[] = [];
   const exStats: Record<string, ExStat> = {};
   for (const id of Object.keys(byEx)) {
@@ -475,7 +476,8 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
         topRir,
         topReps,
         drop,
-        deload: !!ss.deload,
+        // A session on a deload day is one, marked before or after it was saved.
+        deload: !!ss.deload || deloadDayIn(M, ss.date),
         light: !!ss.light || !!b.light,
         held: !!b.inj,
         rr: b.rr || null,
@@ -672,14 +674,14 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>): Record<string, WeekCo
    week's; else a deload week of half the sets at full load is averaged in as
    a week under target). Per week: its sessions, those lighter, and
    the run of deload sessions done lighter at its end, a deload session
-   being one tagged deload or any in the week marked as one (a blank or
+   being one tagged deload or any on a deload day (a blank or
    Freestyle session there is not tagged). Sessions in date order, as
    sortedSessionsIn gives them. */
 /** Each week's sessions, lighter sessions and closing run of lighter deload sessions, and whether a session was lighter. */
 export function lighterTally(
   sessions: readonly Session[],
   byEx: Partial<Record<string, Exposure[]>>,
-  deloadWeek: string | null
+  deloadOn: (d: string) => boolean
 ): { weeks: Record<string, { all: number; light: number; tail: number }>; lighter: (sid: string) => boolean } {
   const lifts: Record<string, number> = {},
     done: Record<string, number> = {};
@@ -696,7 +698,7 @@ export function lighterTally(
     w.all++;
     if (lit(x.id)) {
       w.light++;
-      w.tail = x.deload || k === deloadWeek ? w.tail + 1 : 0;
+      w.tail = x.deload || deloadOn(x.date) ? w.tail + 1 : 0;
     } else w.tail = 0;
   }
   return { weeks, lighter: lit };
@@ -714,10 +716,10 @@ export function lighterTally(
 function idxLightWeeks(
   sessions: readonly Session[],
   byEx: Record<string, Exposure[]>,
-  deloadWeek: string | null
+  deloadOn: (d: string) => boolean
 ): Record<string, boolean> {
   const lightWk: Record<string, boolean> = {};
-  const T = lighterTally(sessions, byEx, deloadWeek).weeks;
+  const T = lighterTally(sessions, byEx, deloadOn).weeks;
   for (const k in T) if (T[k].light * 2 > T[k].all || T[k].tail >= 2) lightWk[k] = true;
   return lightWk;
 }

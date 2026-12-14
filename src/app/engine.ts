@@ -86,12 +86,16 @@ export const KIN = { days: 120, compound: 0.8, isolation: 0.9 } as const;
    90% of last time's top load at last time's reps would ask about 125 after
    140 x 4, 3, 3 (normal day: drop to 122.5), and after 100 x 15 one tap would
    log 90 x 15 on a "3 or more in reserve" day. Injury, a first session and timed holds keep their own lines. */
-/** How a suggestion is asked for: for a past session's date (`before`), as a deload, or as a lighter day. */
+/** How a suggestion is asked for: for a past session's date (`before`), as a deload, or as a lighter day, one eased
+    back into after an injury (Ease Back In) among them. */
 type SuggestOpts = {
   before?: string | null | undefined;
   deload?: boolean | undefined;
   light?: boolean | undefined;
+  ease?: boolean | undefined;
 };
+/** A lighter session's name in the engine's lines: a deload, a lift easing back after an injury, else a lighter day. */
+const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
 
 /** What suggestCore works out once for a lift and hands to each of its cases in turn. */
 interface SuggestCtx {
@@ -233,12 +237,12 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       ...base,
       w: lw,
       lastR: Array<number>(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${opts.deload ? 'Deload' : 'Lighter Day'}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
+      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${lightWord(opts)}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
     };
   }
   if (!base.last || base.w == null) return base;
   // Never above last time's working load either: after 25 lb x 12 the normal day may ask 30, and a deload at 25 is not lighter.
-  const word = opts.deload ? 'Deload' : opts.light ? 'Lighter Day' : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
+  const word = opts.deload || opts.light ? lightWord(opts) : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
   const step = incOfIn(M, ex, plan);
   const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
   const bl = bwRefLoadIn(M, ex);
@@ -1333,7 +1337,7 @@ function suggestTimedIn(
       prev: L0.prev,
       prevOff: L0.prevOff,
       w: at,
-      text: `${lastS} ${opts.deload ? 'Deload' : 'Lighter Day'}: same load, hold about two thirds as long, and stop well before shaking.`,
+      text: `${lastS} ${lightWord(opts)}: same load, hold about two thirds as long, and stop well before shaking.`,
       lastR,
       basis,
       last: lastS,

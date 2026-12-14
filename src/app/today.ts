@@ -18,7 +18,20 @@ import type { DirectiveResult } from 'lit-html/directive.js';
 import { act } from './act';
 import { bodyField, bodyFieldKg, bodyUnitTap } from './bwnudge';
 import { APP_NAME } from './config';
-import { LOCKUP, SUN_ART } from './icons';
+import {
+  CARRY_ICON,
+  DD_ICON,
+  DELOAD_ICON,
+  INJURY_ICON,
+  LOCKUP,
+  PAUSE_ICON,
+  REST_ICON,
+  SUN_ART,
+  SWAP_ICON,
+  X_ICON
+} from './icons';
+import { spanDays } from './breaks';
+import { DUE_LOOK } from './weeks';
 import { MEAS, injLabel } from './library';
 import {
   DAYS,
@@ -65,8 +78,10 @@ import {
   freeMode,
   fromDApp,
   IDX,
-  isDeloadWeek,
-  isRestWeek,
+  deloadToday,
+  breakOn,
+  deloadDue,
+  restDay,
   liftsMoving,
   suggest,
   verdict,
@@ -81,6 +96,7 @@ import { keptUntil, parkedHere } from './park';
 import {
   ACCT_LATER,
   BWSNOOZE_KEY,
+  DELOAD_ASK_KEY,
   ENV,
   ICON_NOTE,
   INSTALL_LATER,
@@ -118,7 +134,9 @@ import {
   setShort,
   undoLabel,
   weekSlots,
-  offeredDay
+  weekSkipped,
+  offeredDay,
+  easesBack
 } from './display';
 import {
   fieldValue,
@@ -162,11 +180,9 @@ const HEIGHT_READ = { feet: 8, metres: 3 } as const;
 const CM_M = 100;
 /** The body card lists the newest BODY_SHOWN.weights weigh-ins and BODY_SHOWN.tape tape entries. */
 const BODY_SHOWN = { weights: 5, tape: 3 } as const;
-/** How long the deload week's toast and the build-your-own toast stay, in milliseconds: long enough for their two sentences. */
-const DELOAD_TOAST_MS = 6000,
-  BUILD_TOAST_MS = 7000;
-import { LIGHTER_SET_SHARE, LIGHT_SHARE, RECENT_WEEKS } from './formulas';
-import { PICK_DAYS } from './analytics';
+/** How long the build-your-own toast stays, in milliseconds: long enough for its two sentences. */
+const BUILD_TOAST_MS = 7000;
+import { LIGHTER_SET_SHARE, LIGHT_SHARE, RECENT_WEEKS, lighterSets } from './formulas';
 import { DEMO_WEEKS } from './importing';
 import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
 import { toast } from './toast';
@@ -588,14 +604,76 @@ export function bwDueCard(): Part {
 /* ---------- the start card ---------- */
 
 function changeBtn(di: number, free: boolean, part?: 1 | 2): TemplateResult {
-  return html`<button class="btn sm" data-act="startAltOpen" data-day=${di} data-free=${free ? '1' : nothing} data-part=${part === 2 ? '2' : nothing}>Change</button>`;
+  return html`<button class="btn sm dd" data-act="startAltOpen" data-day=${di} data-free=${free ? '1' : nothing} data-part=${part === 2 ? '2' : nothing}>${markup(SWAP_ICON)}Change${markup(DD_ICON)}</button>`;
 }
-/* More options on either card, so a freestyler on the blank-session card
-   can mark a rest week, a deload, an injury, or cardio from Today. */
-function moreBtn(deload: boolean): Part {
-  return html`<button class="btn sm" data-act="heroMore" aria-expanded=${String(!!ui.heroMore)}>${ui.heroMore ? 'Fewer Options' : 'More Options'}</button>${
-    deload && !ui.heroMore ? html`<span class="tag blue">Deload Week On</span>` : nothing
-  }`;
+/* Take a Break: one button for a deload, a rest or an injury, outlined in the break's colour while one is on. */
+function breakBtn(): TemplateResult {
+  const b = breakOn(today());
+  return html`<button class=${'btn sm dd' + (b ? ` on ${b.k === 'rest' ? 'k-rest' : 'k-deload'}` : '')} data-act="brkOpen" data-k=${b ? b.k : nothing}>${markup(PAUSE_ICON)}Take a Break${markup(DD_ICON)}</button>`;
+}
+/** The card's buttons: Change and Take a Break, then its ? where it has one. */
+function cardRow(di: number, free: boolean, part?: 1 | 2, help?: boolean): TemplateResult {
+  return html`<div class="row u-mt8">${changeBtn(di, free, part)}${breakBtn()}${help ? html`<span class="u-mlauto">${helpButton('starts')}</span>` : nothing}</div>`;
+}
+/* A break on today, said where the card's date line was: its kind, with its icon and colour, and the day of it. */
+/** The break on today as the card says it (Deload, Day 2/7), or null. */
+function breakPill(): TemplateResult | null {
+  const b = breakOn(today());
+  if (!b) return null;
+  const n = spanDays(b);
+  const i = spanDays({ from: b.from, to: today() });
+  const K =
+    b.k === 'rest'
+      ? { cls: 'k-rest', icon: REST_ICON, name: 'Rest' }
+      : { cls: 'k-deload', icon: DELOAD_ICON, name: 'Deload' };
+  return html`<p class=${'kpill ' + K.cls}>${markup(K.icon)}${K.name} · ${n === 1 ? 'Today' : `Day ${i}/${n}`}</p>`;
+}
+/* One line on the card that asks something (V, 2026-12-07: what matters stands out), in its colour and icon, the first
+   that applies: an injury whose week or two is up, a workout carried over from earlier in the week, then the deload ask. */
+/** A banner on the card: its kind's class and icon, the words, its buttons, and an X when it can be put off. */
+function banner(cls: string, icon: string, title: string, sub: string, go: TemplateResult, x?: string): TemplateResult {
+  return html`<div class=${'kban ' + cls}><span class="kic">${markup(icon)}</span><span class="kt"><b>${title}</b>${sub ? html`<span>${sub}</span>` : nothing}</span><span class="kgo">${go}</span>${
+    x ? html`<button type="button" class="kx" data-act=${x} aria-label="Not Now">${markup(X_ICON)}</button>` : nothing
+  }</div>`;
+}
+/** The card's banner (above), or nothing. */
+function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; kind: string } | null): Part {
+  const t = today();
+  const back = (state.injuries || [])
+    .filter(x => x.ask && x.ask <= t)
+    .sort((a, b) => ((a.ask || '') < (b.ask || '') ? -1 : 1))[0];
+  if (back)
+    return banner(
+      'k-inj',
+      INJURY_ICON,
+      injLabel(back.m),
+      'Ready to come back?',
+      html`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
+    );
+  if (offer && offer.kind === 'behind') {
+    const own = weekSlots(R).find(x => x.di === wd && !x.doneOn);
+    return html`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? '2' : nothing}>Skip It</button>${
+      own
+        ? html`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own.part === 2 ? '2' : nothing}>Do ${own.day.name} Instead</button>`
+        : nothing
+    }</span></span></div>`;
+  }
+  const due = deloadDue();
+  if (due && !askedOff(due.n))
+    return banner(
+      'k-deload',
+      DELOAD_ICON,
+      'Deload due',
+      `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} straight weeks of training`,
+      html`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
+      'deloadAskNo'
+    );
+  return nothing;
+}
+/** Whether the deload ask was put off on this device during the run of weeks it is about now. */
+function askedOff(n: number): boolean {
+  const d = prefGet(DELOAD_ASK_KEY);
+  return !!d && d >= addDays(weekStart(today()), -WEEK_DAYS * n);
 }
 /** When a workout was done this week, in a word: today, yesterday, or its weekday. */
 function doneWhen(d: string): string {
@@ -620,6 +698,11 @@ function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: '
       .map(x => x.doneOn || '')
       .sort()
       .pop() || today();
+  // Today's own let go with Skip It has no slot: said as skipped, or as done when it was done today anyway.
+  if (!own.length) {
+    const doneNow = state.sessions.some(x => x.date === today() && x.routineId === R.id && sessDayIdx(R, x) === wd);
+    return `${(R.days[wd] || { name: '' }).name} ${doneNow ? 'done today' : 'skipped'}. Next up: ${name}, planned ${DAYS[o.di]}.`;
+  }
   const ownName = (own[0] || { day: { name: '' } }).day.name;
   return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o.di]}.`;
 }
@@ -631,17 +714,9 @@ function secondNote(R: Routine, wd: number): string {
     : '';
 }
 
-function moreRow(deload: boolean, playable: boolean, di: number, part?: 1 | 2): Part {
-  if (!ui.heroMore) return nothing;
-  const t = today();
-  const rw = isRestWeek(weekStart(t)) || isRestWeek(addDays(weekStart(t), -WEEK_DAYS));
-  return html`<div class="row u-mt8"><button class=${`btn sm ${deload ? 'noted' : ''}`} data-act="deloadToggle" aria-pressed=${String(deload)}>${
-    deload ? 'Deload Week: On' : 'Deload Week'
-  }</button>${playable ? html`<button class="btn sm" data-act="eqOpen" data-day=${di} data-part=${part === 2 ? '2' : nothing}>Limited Equipment</button>` : nothing}<button class=${`btn sm ${rw ? 'noted' : ''}`} data-act="restWkOpen">Rest Week</button><button class="btn sm" data-act="injAdd">Flag an Injury</button><button class="btn sm" data-act="cardioNew">Log Cardio</button></div>`;
-}
 /** The help under Today's start: what each way to change the day does, its effort in the lifter's scale. */
 const startsHelp = (): TemplateResult =>
-  html`In <b>Change</b>: <b>Lighter Day</b>: every exercise on the day, ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the loads, ${effLeast(rirScale(), LIGHT_RIR)}, and no target to beat: a one-day deload. For a day you are run down or sore, or slept badly. It does not count against your trends. <b>Short on Time</b>: tell it your minutes; it keeps priority and lagging muscles and your main lifts at full effort and trims the rest. <b>Pick for Me</b>: ranks your routine's days for today from what each muscle got in the last ${PICK_DAYS} days, how recently it was trained hard, injuries, and where you are in the cycle, then says why. <b>Blank Session</b>: log anything; your cycle stays put. <b>Deload Week</b> (More options): a whole week of ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% loads. <b>Limited Equipment</b> (More options): today's workout with each exercise your gym cannot do swapped for the closest match it can.`;
+  html`<b>Change</b> picks another workout or another way to do this one: <b>Short on Time</b> fits your minutes, the main work at full effort; <b>Pick for Me</b> ranks your days for today and says why; <b>Limited Equipment</b> swaps what your gym lacks; <b>Skip It</b> lets this one go. <b>Take a Break</b> sets a deload (${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads, ${effLeast(rirScale(), LIGHT_RIR)}), rest days or an injury, from any day, ending by itself. None of it counts against your stats.`;
 
 /** The set-aside workout card's line, with the last day it is kept (park.ts). */
 function parkLine(): string {
@@ -707,7 +782,7 @@ export function viewToday(): TemplateResult {
   if (offer && offer.kind !== 'today') note = offerNote(R, wd, offer);
   else if (offer && offer.part === 2) note = secondNote(R, wd);
   else if (cs && chosen == null) {
-    if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} done today.`;
+    if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} ${cs.skipped ? 'skipped' : 'done'} today.`;
     else if (cs.restToday)
       note = html`<strong>Scheduled rest today</strong> (${dayLabel(R, cs.restIdx)} of your cycle). ${(R.days[cs.next] || { name: '' }).name} is ready any time.`;
   } else if (
@@ -718,12 +793,19 @@ export function viewToday(): TemplateResult {
     /* A weekly routine offers today's day again once it is done (the day is
        the weekday), so it says so, as a cycle's card does. */
     note = `${day.name || dayLabel(R, wd)} done today.`;
+  // Today's workout skipped with nothing after it this week: the card keeps it, said as skipped.
+  else if (weekly && chosen == null && !offer && weekSkipped(R).has(`${wd}:${part}`)) note = `${day.name} skipped.`;
   const playable = !day.rest && day.items.length > 0;
-  const deload = isDeloadWeek();
+  const deload = deloadToday();
+  // A break on today (Take a Break): its pill in the date line's place; a rest day's start is Train Anyway, not the big orange one.
+  const pill = breakPill();
+  const restNow = restDay(t);
   /* Freestyle by default (V): for a lifter who never follows a plan,
      Today opens on a blank session (Settings > Rest timer and logging). The
      plan's day stays one tap away, and Change day shows it as before. */
   const free = state.settings.todayStart === 'free' && chosen == null;
+  // Freestyle follows no routine, so nothing of the routine's is carried over on its card.
+  const banner0 = cardBanner(R, wd, free ? null : offer);
   const welcome = welcomeCard();
   const above = welcome === nothing ? topLine() : welcome;
   // Stepped away from a workout with Save for later: its card takes the start card's place, so Today offers no second start.
@@ -746,39 +828,36 @@ export function viewToday(): TemplateResult {
             ? `${s.doneDays} session${s.doneDays === 1 ? '' : 's'}, ${r1(s.got)} hard sets this week`
             : 'Nothing yet this week.';
         })();
-    return html`${above}<section class="hero" data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · Freestyle${deload ? ' · Deload Week' : ''}</p><h2>Blank Session</h2>
+    return html`${above}<section class=${'hero' + (restNow ? ' resting' : '')} data-day="free">${sunArt()}<div class="hero-top"><div class="hero-t">${pill || html`<p class="eyebrow">${todayEye()} · Freestyle</p>`}<h2>Blank Session</h2>
 <p class="muted small u-m0">${w}</p></div></div>
-<button class="btn primary fullw big" data-act="startFree">Start Session</button>
-<div class="row u-mt8">${changeBtn(di, true)}${moreBtn(deload)}</div>${moreRow(deload, false, di)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
+${banner0}<button class=${'btn fullw big' + (restNow ? '' : ' primary')} data-act="startFree">${restNow ? 'Train Anyway' : 'Start Session'}</button>
+${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
   }
-  const sets = deload
-    ? `${day.items.reduce((a, it) => a + Math.max(1, Math.ceil(it.sets / 2)), 0)} sets (deload)`
-    : `${daySets(day)} sets`;
-  /* One way to start (V): Start, and Change for everything else (a
-     lighter day, short on time, a blank session, Pick for me, another day of
-     the plan), so the card is not five buttons and a list deep. Lighter and
-     Short on time answer different problems: Lighter is for a body that
-     needs less today (every exercise, half the sets, about 90% loads); Short
-     on time is for a clock that allows less (full effort on what matters
-     most, the rest trimmed to your minutes). Deload, equipment, injury and
-     cardio are occasional, so they sit behind More. An active deload still
-     shows in the eyebrow and on its button. */
-  return html`${above}<section class="hero" data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${todayEye()} · ${eyebrow}${
-    deload ? ' · Deload Week' : isRestWeek(weekStart(t)) ? ' · Rest Week' : ''
-  }</p><h2>${day.name}</h2>
+  // The day as Start will begin it: a deload day's lifts, and any lift easing back after an injury, at their lighter sets.
+  const started = asStarted(day, deload);
+  const sets = `${daySets(started)} sets`;
+  /* One way to start (V): Start, with two buttons under it so the card is not five buttons and a list deep. Change
+     is another way to train today: short on time, limited equipment, Pick for me, a blank session, skipping the
+     workout, cardio, another day of the plan. Take a Break is training less or not at all: a deload (a day of one is
+     the old Lighter day: every exercise, fewer sets, lighter loads), rest days, an injury. Short on time answers a
+     clock that allows less (full effort on what matters most, the rest trimmed to your minutes); a deload answers a
+     body that needs less. A break on today takes the date line's place. */
+  return html`${above}<section class=${'hero' + (restNow ? ' resting' : '')} data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t">${
+    pill || html`<p class="eyebrow">${todayEye()} · ${eyebrow}</p>`
+  }<h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${'Routine: ' + R.name}>${
     playable
-      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(day, deload))}`
+      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}`
       : day.rest
         ? 'Rest Day'
         : 'No exercises planned'
   }</p></div>${heroRing(weekStats())}</div>
-${note !== nothing ? html`<p class="hero-note small">${note}</p>` : nothing}${
+${banner0 !== nothing ? banner0 : note !== nothing ? html`<p class="hero-note small">${note}</p>` : nothing}${
     playable
-      ? html`<button class="btn primary fullw big" data-act="startSession" data-day=${di} data-part=${part === 2 ? '2' : nothing}>${deload ? 'Start Deload Session' : 'Start Session'}</button>`
+      ? html`<button class=${'btn fullw big' + (restNow ? '' : ' primary')} data-act="startSession" data-day=${di} data-part=${part === 2 ? '2' : nothing}>${restNow ? 'Train Anyway' : deload ? 'Start Deload Session' : 'Start Session'}</button>`
       : html`<p class="small u-m10-0-0">${day.rest ? 'Rest day.' : 'Nothing planned for this day.'}</p>`
-  }<div class="row u-mt8">${changeBtn(di, false, part)}${moreBtn(deload)}<span class="u-mlauto"></span>${helpButton('starts')}</div>
-${howText('starts', startsHelp())}${moreRow(deload, playable, di, part)}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
+  }${cardRow(di, false, part, true)}
+${howText('starts', startsHelp())}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
 }
 
 /** Sunset Coast's art at the foot of the start card, when that style is on; nothing in Standard. */
@@ -803,11 +882,7 @@ function homeTiles(): TemplateResult {
   const ago = last ? daysBetween(last.date, today()) : null;
   return html`<div class="tiles">
 <button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? 'No streak yet' : sk.weeks + ' week streak'}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${
-    freeMode()
-      ? 'Weeks trained in a row'
-      : sk.thisWeek >= sk.need
-        ? 'This week done'
-        : `Weeks with ${sk.need}+ sessions`
+    freeMode() ? 'Weeks trained in a row' : sk.done ? 'This week done' : `Weeks with ${sk.need}+ sessions`
   }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
 <button class="tile" data-act="goDash" data-sec="bests" aria-label=${`${noLog() ? 'No PRs yet' : `${pr.length} PRs in the last ${RECENT_WEEKS} weeks`}. Open all-time bests`}><div class="tv">${nz(pr.length)}</div><div class="tl">PRs, last ${RECENT_WEEKS} weeks</div><div class="ts">${
     last
@@ -816,11 +891,12 @@ function homeTiles(): TemplateResult {
   }</div></button>
 </div>`;
 }
-/* The coach's one action: a deload week, or the section of Stats it is about.
+/* The coach's one action: Take a Break on a deload, or the section of Stats it is about.
    (The coach names no lighter day of its own: CoachLine has no such action.) */
 function coachButton(c: ReturnType<typeof coach>): Part {
   if (!c.act) return nothing;
-  if (c.act.deload) return html`<button class="btn sm u-mt8" data-act="deloadToggle">${c.act.label}</button>`;
+  if (c.act.deload)
+    return html`<button class="btn sm u-mt8" data-act="brkOpen" data-k="deload">${c.act.label}</button>`;
   return html`<button class="btn sm u-mt8" data-act="goDash" data-sec=${c.act.sec ?? nothing} data-m=${c.act.m || nothing} data-ex=${c.act.ex || nothing}>${c.act.label}</button>`;
 }
 /* Injuries: one line per flagged muscle or joint. Exercises that load it are
@@ -862,6 +938,16 @@ function liftTags(exId: string): Part {
    session, not history). Only a stall is worth a word in the title; a PR
    last time or a load due is good news (not "5 flagged" for five green PR
    tags). */
+/** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
+function asStarted(day: Day, deload: boolean): Day {
+  return {
+    ...day,
+    items: day.items.map(it =>
+      deload || easesBack(it.exId, { before: today() }) ? { ...it, sets: lighterSets(+it.sets) } : it
+    )
+  };
+}
+
 function previewCard(day: Day, deload: boolean): TemplateResult {
   const I = IDX();
   const flagged = day.items.filter(it => {
@@ -870,10 +956,11 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   }).length;
   const letters = ssLetters(day.items);
   let fresh = 0;
-  const rows = day.items.map((it, k) => {
+  const rows = asStarted(day, deload).items.map((it, k) => {
     const ex = EX(it.exId);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const sg = suggest(it.exId, it, { deload, before: today() });
+    const ease = easesBack(it.exId, { deload, before: today() });
+    const sg = suggest(it.exId, it, { deload, before: today(), ...(ease ? { light: true, ease: true } : {}) });
     // A lift back after a long break starts as a first session does, but it is not new: its line says the time away.
     const none = !sg.last && !sg.inj && !sg.target && !sg.away;
     if (none) fresh++;
@@ -1130,31 +1217,6 @@ function field(id: string): HTMLInputElement | null {
 }
 /** Today's taps that change the log, each through `act`, and those that change only what Today shows or what this device remembers. */
 export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
-  heroMore() {
-    ui.heroMore = !ui.heroMore;
-    rerenderKeepScroll();
-  },
-  deloadToggle() {
-    if (isDeloadWeek()) {
-      act(() => {
-        state.deloadWeek = null;
-      });
-      render();
-      toast('Deload week off');
-      return;
-    }
-    act(() => {
-      state.deloadWeek = weekStart(today());
-    });
-    ui.tab = 'today';
-    pageTo(0);
-    render();
-    toast(
-      `Deload week until Sunday: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% loads.`,
-      false,
-      DELOAD_TOAST_MS
-    );
-  },
   /* Every tile, summary row and map detail lands on its section, opened even if it was folded. */
   goWeek() {
     ui.folds['today:week'] = true;
@@ -1322,18 +1384,6 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       },
       true
     );
-  },
-  injClear(t) {
-    const id = t.dataset['id'];
-    const x = (state.injuries || []).find(i => i.id === id);
-    act(
-      () => {
-        state.injuries = (state.injuries || []).filter(i => i.id !== id);
-      },
-      { undo: true }
-    );
-    render();
-    toast(`${x ? injLabel(x.m) : 'Injury'} cleared`, true);
   },
   /* Each says what it hid and where that stays, from where the lifter is: the menu at the top right (V, 2026-11-12: "Hidden. Settings > Your data has
      it." read as the log and named nothing). */

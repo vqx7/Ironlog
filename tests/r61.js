@@ -273,6 +273,17 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
         if (before === 'r120.html') for (const e of was.exercises || []) if (e && e.id === 'preacher' && e.equip === 'machine') e.equip = 'barbell';
         // 2.82 reads each library lift whose name took the title style by that name (Pull-up as Pull-Up), saved as before (NEW-279).
         if (before === 'r130.html') for (const e of was.exercises || []) if (e && !e.custom && libWas[e.id] === e.name && libNow[e.id] !== e.name) e.name = libNow[e.id];
+        /* 2.83 reads the rest weeks and the deload week 2.82 kept into the log's own breaks, and keeps them nowhere else
+           (NEW-290): they sort among the breaks 2.82 kept beside them, each of which is then one of this build's, field
+           for field, its id added. */
+        if (before === 'r131.html') {
+          if (was.settings) delete was.settings.restWeeks;
+          was.deloadWeek = null;
+          const fields = b => JSON.stringify(Object.keys(b).filter(k => k !== 'id').sort().map(k => [k, b[k]]));
+          const kept = new Set((JSON.parse(read).breaks || []).map(fields));
+          for (const b of was.breaks || []) if (!kept.has(fields(b)) && changed.length < 6) changed.push({ p: 'log.breaks', was: JSON.stringify(b), now: 'none with its fields' });
+          delete was.breaks;
+        }
         walk(was, JSON.parse(read), 'log');
       }
       ok(leaves > N5 * 1000 && !changed.length, `4. a log the build before (${before}) saved keeps every value it wrote, read by this build (${N5} wide histories, ${leaves} values): a migration only adds`, changed);

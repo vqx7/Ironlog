@@ -4,7 +4,7 @@
 const {open}=require(require('path').join(__dirname,'..','h.js'));const P=require('path').join(__dirname,'..','..','index.html');
 (async()=>{
 const {browser,page}=await open(P,{clock:'2026-09-20T10:00:00'});
-await page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;const R=L.state.routines[0];L.state.sessions.push({id:'S',date:'2026-09-18',dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w:100,r:8,rir:2}]}]});L.invalidate();L.ACT.deloadToggle();L.ACT.deloadToggle();});
+await page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;const R=L.state.routines[0];L.state.sessions.push({id:'S',date:'2026-09-18',dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w:100,r:8,rir:2}]}]});L.invalidate();L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});});
 await page.evaluate(()=>window.__ironlog.ACT.histEdit({dataset:{id:'S'}}));await page.waitForTimeout(100);
 if(await page.evaluate(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='confirm'))await page.click('[data-act="mOk"]');
 console.log('draft editing:',await page.evaluate(()=>window.__ironlog.state.draft&&window.__ironlog.state.draft.editingId));

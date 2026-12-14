@@ -44,15 +44,16 @@ async function started() {
     await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
     const sheet = () => pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; });
     // Untyped: Escape closes the sheet, as before.
-    await pg.evaluate(() => window.__ironlog.openModal({ kind: 'injury' })); await wait(200);
+    // The injury sheet, in Take a Break since 2.83 (NEW-283).
+    await pg.evaluate(() => window.__ironlog.ACT.brkOpen({ dataset: { k: 'injury' } })); await wait(200);
     await pg.keyboard.press('Escape'); await wait(200);
     ok(await sheet() === null, '1. 2.27-F6: Escape closes a sheet nothing was typed in (a guard)');
     // Typed: Escape keeps it, says so, and the text is still there.
-    await pg.evaluate(() => window.__ironlog.openModal({ kind: 'injury' })); await wait(200);
+    await pg.evaluate(() => window.__ironlog.ACT.brkOpen({ dataset: { k: 'injury' } })); await wait(200);
     await pg.fill('#injNote', 'left elbow, pressing only'); await wait(100);
     await pg.keyboard.press('Escape'); await wait(300);
     const r = await pg.evaluate(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, text: (document.getElementById('injNote') || {}).value, toast: (document.getElementById('toast') || {}).innerText || '' }));
-    ok(r.kind === 'injury' && r.text === 'left elbow, pressing only', '1. 2.27-F6: Escape keeps a sheet with something typed in it, the text still there (2.27: closed, the text gone)', r);
+    ok(r.kind === 'brk' && r.text === 'left elbow, pressing only', '1. 2.27-F6: Escape keeps a sheet with something typed in it, the text still there (2.27: closed, the text gone)', r);
     ok(/Save or cancel first/.test(r.toast), '1. 2.27-F6: and says what a tap outside says', r);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();
@@ -240,7 +241,7 @@ async function started() {
     const r = await pg.evaluate(() => { const f = document.getElementById('obBw'); return { ph: f ? f.getAttribute('placeholder') : 'no field', tags: [...document.querySelectorAll('.ob-opt span')].map(x => x.textContent) }; });
     ok(r.ph === null || r.ph === '', '8. 393: the first page\'s bodyweight field has no sentence in it (2.27: "lb, for pull-ups, dips, and push-ups")', r);
     ok(!r.tags.some(t => /as you go|your exercises/.test(t)), '8. the start options carry no taglines (2.27: "Add Exercises as you go", "Your days, your exercises")', r.tags);
-    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); L.openModal({ kind: 'injury' }); }); await wait(300);
+    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); L.ACT.brkOpen({ dataset: { k: 'injury' } }); }); await wait(300);
     const inj = await pg.evaluate(() => [...document.querySelectorAll('#modal p')].map(p => p.textContent.trim()).filter(Boolean));
     await pg.evaluate(() => { const L = window.__ironlog; L.ACT.mClose(); L.openModal({ kind: 'imp', step: 'input', text: '', err: '' }); }); await wait(300);
     const imp = await pg.evaluate(() => [...document.querySelectorAll('#modal p')].map(p => p.textContent.trim()).filter(Boolean));

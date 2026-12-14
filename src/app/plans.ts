@@ -66,6 +66,7 @@ interface FinishedDraft {
     exId: string;
     swappedFrom?: string | null | undefined;
     full?: number | undefined;
+    light?: boolean | undefined;
     plan: Partial<Plan> & { ss?: string | null | undefined };
     sets: { done?: boolean | undefined; warm?: boolean | undefined }[];
   }[];
@@ -125,8 +126,9 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
       swap.push({ from: b.swappedFrom, to: b.exId, plan });
     } else {
       const { ss: _s, ...p } = b.plan;
+      // A lift done lighter (the session, or the lift easing back after an injury) goes in at its full count.
       const sets =
-        d.deload || d.light
+        d.deload || d.light || b.light
           ? (b.full ?? planForIn(M, b.exId, R, d.dayId, false, d.date, d.part === 2 ? 2 : 1).sets)
           : p.sets;
       add.push({ exId: b.exId, plan: { ...p, sets: Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets) } });

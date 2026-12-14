@@ -130,6 +130,19 @@ async function history(o) {
   const said = (id, p, op) => { (acts[id] = acts[id] || []).push({ p, op, round, seq: ++seq }); };
   const versions = new Map(); const seenFindings = new Set();
   const pushes = () => C.calls.filter(c => c.name === 'push').length;
+  /* A phone on a build the account asks more of says to update and stops (raiseLevel, 2.83): in a mixed fleet
+     (o.update, the source of this build) the lifter updates it before the rules are read, and it syncs again from what
+     it kept, what it did while stopped included. */
+  const dirs = [...o.dirs], updated = [];
+  const updateStopped = () => {
+    if (!o.update) return;
+    for (let i = 0; i < phones.length; i++) {
+      const P = phones[i];
+      if (dirs[i] === o.update || !/^Update the app/.test((P.E.cloud && P.E.cloud.err) || '')) continue;
+      const U = phoneOf(o.update, { name: P.name, clock, storage: P.ls, seed: 151 + i, skew: skews[i], group: groupOf(i), env: o.env }).start();
+      U.signIn(C); phones[i] = U; dirs[i] = o.update; updated.push(P.name);
+    }
+  };
   /** Every phone online and synced until a whole round of syncs writes nothing; false when that never came. */
   const settle = async () => {
     for (const P of phones) { P.off = false; P.drop = null; if (P.frozen) P.thaw(); }
@@ -137,11 +150,13 @@ async function history(o) {
       const w = C.writes.length, r = pushes();
       clock.t += 61000;
       for (const P of phones) { await heardAll(); await P.tick(); await P.sync(); switchedNow(); }
+      updateStopped();
       if (i > 0 && C.writes.length === w && pushes() === r) return true;
     }
     return false;
   };
   const check = async () => {
+    updateStopped();
     const quiet = await settle();
     const fail = (rule, id, text) => { if (!fails.some(f => f.rule === rule && f.id === id)) fails.push({ rule, id, said: text, round }); };
     if (!quiet) fail('quiet', '', 'the phones never stopped writing');
@@ -442,7 +457,7 @@ async function history(o) {
   // What the app logs of a dropped connection, of a write another phone won, and of a record it put back is no error.
   // A document refused once the rows decide is how a phone not yet told of the switch learns of it.
   const errors = phones.flatMap(P => P.errors().filter(e => !/offline|unavailable|no answer|raced|Another device|^sync-kept|docs_frozen/.test(e)).map(e => `${P.name}: ${e}`));
-  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, backs, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
+  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, backs, updated, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
 }
 /** The shortest script found that still fails as `still` asks of its result (a rule's name, or a test of the result): actions taken out one at a time until none can go. */
 async function shrink(o, script, still) {

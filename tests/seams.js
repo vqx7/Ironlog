@@ -8,7 +8,11 @@
 //   2. split into sync documents and reassemble to the same documents;
 //   3. survive the previous build reading those documents and writing them
 //      back: this build reads them to the very same documents, so two phones
-//      on two builds never rewrite each other.
+//      on two builds never rewrite each other. Where they hold records the
+//      previous build does not know (2.83: breaks, eased areas, week plans),
+//      it writes back exactly those dropped and nothing else changed, which is
+//      why an account a phone on this build syncs stops it before it writes
+//      (tests/breaks.js 14).
 const { open } = require('./h');
 const fs = require('fs'); const path = require('path');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('ok  ', m); };
@@ -62,7 +66,9 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
   const C = await open('index.html', { browser, clock: '2026-10-13T10:00:00' });
   const P = await open('baselines/' + prev, { browser, clock: '2026-10-13T10:00:00' });
   const fn = `const make=${make};const reassemble=${reassemble};const docsOf=${docsOf};return {make,reassemble,docsOf};`;
-  let idem = 0, round = 0, cross = 0, recs = 0; const bad = [];
+  let idem = 0, round = 0, cross = 0, newer = 0, recs = 0; const bad = [];
+  // The lists of core the previous build does not know (chunks.ts CORE_LATER as 2.83 added them).
+  const LATER = ['breaks', 'ease', 'weekPlans'];
   for (let i = 0; i < N; i++) {
     const seed = 1000 + i * 7;
     const cur = await C.page.evaluate(([fn, seed]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; const raw = make(seed);
@@ -75,13 +81,16 @@ const docsOf = (L, S) => JSON.parse(JSON.stringify(L.chunksOf(S)));
     // The previous build reads this build's documents and writes them back.
     const viaPrev = await P.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, cur.docs]);
     const again = await C.page.evaluate(([fn, docs]) => { const { make, reassemble, docsOf } = new Function(fn)(); const L = window.__ironlog; return docsOf(L, reassemble(L, docs)); }, [fn, viaPrev]);
-    if (JSON.stringify(again) === JSON.stringify(cur.docs)) cross++; else { const d = Object.keys(cur.docs).find(k => JSON.stringify(cur.docs[k]) !== JSON.stringify(again[k])); bad.push(['cross', seed, d, JSON.stringify(cur.docs[d]).slice(0, 300), JSON.stringify(again[d]).slice(0, 300)]); }
+    const held = LATER.filter(k => cur.docs.core && cur.docs.core[k]);
+    const want = held.length ? { ...cur.docs, core: Object.fromEntries(Object.entries(cur.docs.core).filter(([k]) => !held.includes(k))) } : cur.docs;
+    if (held.length) newer++;
+    if (JSON.stringify(again) === JSON.stringify(want)) cross++; else { const d = Object.keys(want).find(k => JSON.stringify(want[k]) !== JSON.stringify(again[k])); bad.push(['cross', seed, d, JSON.stringify(want[d]).slice(0, 300), JSON.stringify(again[d]).slice(0, 300)]); }
   }
   console.log(`${N} random saves, ${recs} records; previous build: ${prev}`);
   ok(recs > N * 15, `the saves hold real logs (${recs} sessions, weigh-ins, and cardio entries)`);
   ok(idem === N, `normalize is idempotent on every save, key order included (${idem}/${N})`, bad.filter(b => b[0] === 'idem'));
   ok(round === N, `sync documents reassemble to the same documents (${round}/${N})`, bad.filter(b => b[0] === 'round'));
-  ok(cross === N, `the previous build (${prev}) writes this build's documents back unchanged (${cross}/${N})`, bad.filter(b => b[0] === 'cross').slice(0, 2));
+  ok(cross === N && newer > 0 && newer < N, `the previous build (${prev}) writes this build's documents back unchanged, but for the records it does not know, which ${newer} of them hold and it drops, nothing else changed (${cross}/${N})`, bad.filter(b => b[0] === 'cross').slice(0, 2));
   ok(!C.errors.length && !P.errors.length, 'no page errors', [C.errors, P.errors]);
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

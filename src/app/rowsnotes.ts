@@ -21,8 +21,12 @@ const LAYOUT_KEY = ROWS_KEY + '.layout';
     keeps it has told this one what else to forget. */
 export const NOW_KEY = ROWS_KEY + '.now';
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
-    an account switches to them. An account whose layout asks for more is one this build cannot sync. */
-export const LEVEL = 2;
+    an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
+    which a build before it drops from the documents it writes. An account whose layout asks for more is one this
+    build cannot sync, and an account this build syncs asks for its level (raiseLevel). */
+export const LEVEL = 3;
+/** How many times the level is asked for again when another phone writes in between (raiseLevel). */
+const RAISE_TRIES = 3;
 /** The characters of the account's checksum the notes keep of each copy. */
 const SUM_LEN = 12;
 /** The rows of one read, and of one write; a write also stays under WRITE_BYTES of copies. */
@@ -53,7 +57,10 @@ export const KIND: Readonly<Record<string, string>> = {
   measurements: 'measurement',
   routines: 'routine',
   exercises: 'exercise',
-  injuries: 'injury'
+  injuries: 'injury',
+  breaks: 'break',
+  ease: 'ease',
+  weekPlans: 'weekplan'
 };
 /** The kinds this build writes rows of from the log's records: a row of any other kind is left as it is. */
 export const MIRRORED = new Set([...Object.values(KIND), 'setting', 'core', 'photo']);
@@ -742,13 +749,43 @@ async function gate(): Promise<boolean> {
       off = NO_TABLE;
       return false;
     }
-    heed(layoutOf(p['layout']));
+    const L = layoutOf(p['layout']);
+    heed(L);
+    if (L && !blocked && L.level < LEVEL) await raiseLevel(R, ansNum(p['top']));
   } catch (e) {
     log('rows-gate', e);
   } finally {
     asking--;
   }
   return blocked;
+}
+/* An account a phone on this build syncs asks for this build's level, before any of its documents are written: a phone
+   on an older build then stops syncing and says to update (heed) rather than write the log in a way that drops what
+   this build keeps as records (LEVEL), and syncs again, its log kept, once updated. Written as one row guarded by the
+   account's last change, every field of the layout as read kept but its level; another phone's write in between is
+   read again and the level asked for again, a few times, and else at the next sync. */
+/** Asks the account to have phones on a build of this level or later, from the change number `top` it was read at. */
+async function raiseLevel(R: CloudRows, top: number): Promise<void> {
+  for (let i = 0; i < RAISE_TRIES; i++) {
+    const L = layoutNow();
+    if (!L) return;
+    const body = JSON.stringify({ ...L, level: LEVEL });
+    try {
+      const A = rec(
+        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: Date.now(), dev: cloud.devId || '', a: 0 }], top))
+      );
+      if (A) heed(layoutOf(A['layout']));
+      return;
+    } catch (e) {
+      // Another phone wrote a row since this one read the account: read again, and ask again from there.
+      if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) throw e;
+      const p = rec(await soon(R.pull(PAST_ALL, 1)));
+      const L2 = p ? layoutOf(p['layout']) : null;
+      heed(L2);
+      if (!p || !L2 || blocked || L2.level >= LEVEL) return;
+      top = ansNum(p['top']);
+    }
+  }
 }
 /** Asks the account for its layout now and takes it in: true where it answers that its documents decide, at a level this build syncs, false where it says otherwise, null where its answer holds no layout this build can read. A request that gets no answer throws, for the caller to handle as its sync handles any failed request. */
 export async function docsDecideNow(): Promise<boolean | null> {

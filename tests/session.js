@@ -980,9 +980,10 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     let ok = okAs('L-23');
     const { browser, page, errors } = await open(FILE, { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const ev = (f, a) => page.evaluate(f, a);
-    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
-    // r35: a lighter day starts from the card's Change sheet.
-    const start = async (light) => { await fresh(); if (light) { await page.click('.hero [data-act="startAltOpen"]'); await page.waitForTimeout(80); await page.click('#modal [data-go="startSession"][data-light="1"]'); } else await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120); };
+    const fresh = async () => { await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.onboarded = true; if (!L.state.sessions.length) L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.state.deloadWeek = null; delete L.state.breaks; L.ui.tab = 'today'; L.ui.todayDay = 0; L.ui.modal = null; document.getElementById('modal').hidden = true; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); };
+    // r35: a lighter day starts from the card's Change sheet; since 2.83 it is a one-day deload in Take a Break (1 Day, Start,
+    // then the card's start).
+    const start = async (light) => { await fresh(); if (light) { await page.click('.hero [data-act="brkOpen"]'); await page.waitForTimeout(80); await page.click('#modal [data-act="brkLen"][data-n="1"]'); await page.waitForTimeout(40); await page.click('#modal [data-act="brkGo"]'); await page.waitForTimeout(120); } await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120); };
     const work = (bi) => ev(b => { const x = window.__ironlog.state.draft.ex[b]; return x ? x.sets.filter(s => !s.warm && !s.drop).length : -1; }, bi);
     // Swap block bi through the real picker, to the first exercise it lists that is not already in the session.
     const swap = async (bi) => {
@@ -1066,12 +1067,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
     // 9. Deload week: a swap keeps the deload count.
     await fresh();
-    await ev(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.render(); });
+    await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.render(); });
     await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(120);
     const n9 = await work(0);
     await swap(0);
     ok(await work(0) === n9 && await ev(() => !!window.__ironlog.state.draft.deload), `a deload session's swap keeps its ${n9} sets`);
-    await ev(() => { window.__ironlog.state.deloadWeek = null; });
+    await ev(() => { delete window.__ironlog.state.breaks; window.__ironlog.invalidate(); });
 
     ok = okAs('L-28');
     // 10. Finishing a trimmed, swapped session: nothing is marked, and the lifts trimmed below their usual read so from the log (r54).
@@ -1202,19 +1203,21 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.close();
   }
 
-  /* ---------- L-34: a lighter day from Today ---------- */
+  /* ---------- L-34: a lighter day from Today (a one-day deload in Take a Break since 2.83, V's call) ---------- */
   if (run('L-34')) {
     const P = await lifter({ settings: { autoDone: false } });
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
-    await P.tap('#view .hero [data-act="startAltOpen"]', 250);
-    const label = await P.ev(() => (document.querySelector('#modal [data-go="startSession"][data-light="1"]') || {}).innerText || '');
-    await P.tap('#modal [data-go="startSession"][data-light="1"]', 300);
+    await P.tap('#view .hero [data-act="brkOpen"]', 250);
+    await P.tap('#modal [data-act="brkLen"][data-n="1"]', 100);
+    const label = await P.ev(() => (document.querySelector('#modal [data-act="brkGo"]') || {}).innerText || '');
+    await P.tap('#modal [data-act="brkGo"]', 250);
+    await P.tap('#view .hero [data-act="startSession"]', 300);
     const d = await P.draft(), b0 = await P.rows(0), b1 = await P.rows(1);
-    ok(d && d.light && d.dayName === 'Push (lighter)', 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" on Today\'s Change sheet starts the day lighter: "Push (lighter)"', d && { light: d.light, name: d.dayName });
+    ok(d && d.deload && d.dayName === 'Push (deload)' && /^Start 1-Day Deload$/.test(label.trim()), 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" in Take a Break, then the card\'s start, starts the day as a deload: "Push (deload)"', d && { deload: d.deload, name: d.dayName });
     ok(b0.length === 2 && b1.length === 1, 'L-34: every lift with half its sets, rounded up (3 to 2, 2 to 1)', [b0.length, b1.length]);
     ok(b0.every(x => x.w === '~165' && x.r === '~6') && b1[0].w === '~15' && b1[0].r === '~10', 'L-34: at about 90% loads in whole steps (185 to 165, 20 to 15) for the bottom of the range, nothing to beat', { b0, b1 });
     await wkOp(P, 'chkOpen', 250); for (const k of ['sleep', 'energy']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
-    ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a lighter day');
+    ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a deload day');
     await P.close();
   }
 
@@ -3441,6 +3444,43 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const bad = await split();
       ok55(!bad.length, `at ${w} px no number is split from its unit at the end of a line`, [bad.length, ...bad.slice(0, 4)]);
     }
+    await P.close();
+  }
+
+  /* ---------- L-56: a field's text is the lifter's (REV44-1, the independent review of 2.82 and 2.83): the no-break space
+     L-55's rule puts between a number and its unit where text is drawn is never put into a field the app reads back. A
+     note typed in a workout, opened again and saved with nothing typed; the backup text to copy, pasted back in; a
+     lift's Notes and Cues with a word added: each saved as typed. Fails on 2.82 (a note saved with two no-break
+     spaces) ---------- */
+  if (run('L-56')) {
+    const ok56 = okAs('L-56');
+    const P = await lifter({ settings: { autoDone: false } });
+    const NOTE = 'Seat 4, 20 kg plates a side, rest 2 min';
+    const nbsp = t => [...(t || '')].filter(c => c === '\u00a0').length;
+    await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions[0].notes = 'Felt good, added 5 lb, 90 sec rests'; L.state.exercises.find(e => e.id === 'bench').note = 'Use the 20 kg bar'; }); });
+    await start(P);
+    const openNote = async () => { await P.tap('#view [data-act="bMenu"][data-b="0"]', 200); await P.tap('#modal [data-op="bNote"]', 250); };
+    await openNote(); await P.page.fill('#mNote', NOTE); await P.tap('#modal [data-act="noteSave"]', 250);
+    await openNote(); await P.tap('#modal [data-act="noteSave"]', 250);
+    const n2 = await P.ev(() => window.__ironlog.state.draft.ex[0].note);
+    ok56(n2 === NOTE, 'a note opened again and saved with nothing typed is the note as typed', { saved: JSON.stringify(n2), nbsp: nbsp(n2) });
+    await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft = null; }); L.ui.tab = 'settings'; L.render(); }); await wait(150);
+    const before = await P.ev(() => JSON.stringify(window.__ironlog.state.sessions.map(x => x.notes)));
+    await P.ev(() => window.__ironlog.ACT.showBackup({ dataset: {} })); await wait(250);
+    const text = await P.ev(() => document.getElementById('mText').value);
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100);
+    await P.ev(() => window.__ironlog.ACT.pasteImport({ dataset: {} })); await wait(200);
+    await P.page.fill('#mText', text); await P.tap('#modal [data-act="importText"]', 400);
+    if (await P.ev(() => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'confirm'; })) await P.tap('#modal [data-act="mOk"]', 400);
+    const after = await P.ev(() => JSON.stringify(window.__ironlog.state.sessions.map(x => x.notes)));
+    ok56(nbsp(text) === 0 && after === before, 'the backup text to copy is the log, and pasted back its notes are as typed', { nbsp: nbsp(text), same: after === before });
+    await P.ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(250);
+    await P.ev(() => { const d = document.querySelector('#modal details.more'); if (d) d.open = true; }); await wait(80);
+    await P.page.click('#modal textarea[data-ebind="note"]'); await P.page.keyboard.press('End'); await P.page.keyboard.type(' today'); await wait(80);
+    await P.tap('#modal [data-act="exSave"]', 300);
+    const en = await P.ev(() => window.__ironlog.state.exercises.find(e => e.id === 'bench').note);
+    ok56(en === 'Use the 20 kg bar today', "a lift's Notes and Cues with a word added is saved as typed", JSON.stringify(en));
+    ok56(!P.errors.length, 'no page errors', P.errors);
     await P.close();
   }
 

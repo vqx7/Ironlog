@@ -54,6 +54,8 @@ export const OB_ACCT = KEY + '.obAcct',
 /** A weigh-in asked about on this device: snoozed until a date (Later), and the session's first ask answered (Not now). */
 export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
+/** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
+export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */
 export const RIRTIP_KEY = KEY + '.rirTip';
 /** A workout in progress set aside while an earlier one is edited or logged: this phone's, with its account. */

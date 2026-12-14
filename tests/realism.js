@@ -65,7 +65,7 @@ const r5 = v => Math.round(v / 5) * 5;
         await P.ctx.close(); continue;
       }
       const deload = wk === DELOAD;
-      if (deload) await ev(() => { const L = window.__ironlog; L.state.deloadWeek = L.weekStart(L.today()); L.saveNow(); });
+      if (deload) await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.saveNow(); });
       await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); });
       await P.page.waitForTimeout(120);
       const plan = await ev(([LB]) => { const L = window.__ironlog; return L.state.draft.ex.map((b, bi) => ({ id: b.exId, bi, n: b.sets.filter(x => !x.warm).length, warm: b.sets.map(x => !!x.warm), tgt: b.target || '', aim: b.tgt && b.tgt.kind === 'load' ? b.tgt.repMin : null, hint: b.hint || '', sw: b.sw == null ? null : b.sw / LB })); }, [LB]);
@@ -98,7 +98,7 @@ const r5 = v => Math.round(v / 5) * 5;
       }
       await ev(() => window.__ironlog.ACT.finish()); await P.page.waitForTimeout(120);
       for (let k = 0; k < 4; k++) { if (!(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await P.page.waitForTimeout(120); }
-      await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); if (L.state.deloadWeek) L.state.deloadWeek = null; L.saveNow(); });
+      await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); delete L.state.breaks; L.saveNow(); });
       // Nothing on the session or Today reads NaN or undefined.
       const bad = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return /NaN|undefined|Infinity/.test(document.getElementById('view').innerText); });
       if (bad) errors.push('week ' + wk + ': NaN or undefined on Today');

@@ -2608,7 +2608,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       S.bodyweights.push({ id: 'wMine', date: '2026-11-04', kg: 81 }); S.cardio.push({ id: 'cMine', date: '2026-11-04', kind: 'run', min: 25 });
       S.exercises.push({ ...S.exercises.find(e => e.id === 'bench'), id: 'myPress', name: 'My press', custom: true });
       S.routines.push({ ...JSON.parse(JSON.stringify(S.routines[0])), id: 'myRoutine', name: 'My routine' }, { ...L.routineFromTemplate(L.TEMPLATES[0].key), id: 'tplAsCame' });
-      S.settings.lastExport = '2026-11-11';
+      S.settings.lastExport = '2026-11-11'; S.settings.smallPlates = true;
     } });
     ok(!(await B.cloud()).on, 'S-13: (setup) the second phone is not signed in yet');
     const undo0 = await B.ev(() => window.__ironlog.undoStack.length);
@@ -2623,6 +2623,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // A ready-made routine left as it came goes in too at a first sign-in (the other account's join, S-14, leaves it
     // out), since the phone may be training on it and a spare routine is one tap to delete (V, 2026-11-11, NEW-127).
     ok(core.routines.some(r => r.id === 'tplAsCame'), 'S-13: a ready-made routine the phone kept as it came is kept too (NEW-127)', core.routines.map(r => r.name));
+    // A setting made on the phone alone, which the account never set, is the lifter's choice too (V, 2026-12-08: nothing
+    // the phone made is dropped at a first sign-in).
+    ok(core.settings.smallPlates === true, 'S-13: a setting made on the phone alone (Small plates) is kept', core.settings);
     const onB = await B.ev(() => ({ s: window.__ironlog.state.sessions.filter(s => !s.demo).map(s => s.id).sort(), undo: window.__ironlog.undoStack.length }));
     ok(JSON.stringify(onB.s) === '["acct","mine"]', 'S-13: the phone holds both logs\' sessions', onB);
     ok(onB.undo <= undo0, 'S-13: the sign-in leaves no Undo step to take it back', { before: undo0, after: onB.undo });

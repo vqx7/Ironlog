@@ -10,7 +10,7 @@ import { act } from './act';
 import { isCompound } from './library';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords, MISSED_SAID } from './format';
-import { e1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
+import { e1, lighterSets, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
@@ -61,7 +61,7 @@ import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
-import { fmtE, setShort, rirShow, wasE } from './display';
+import { easesBack, fmtE, setShort, rirShow, wasE } from './display';
 import { drawing } from './view';
 import {
   W,
@@ -613,11 +613,15 @@ export function newBlock(
   plan: DraftBlock['plan'],
   opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
 ): DraftBlock {
-  const sg = suggest(exId, plan, opts);
+  const ease = easesBack(exId, opts);
+  const p = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
+  const sg = suggest(exId, p, ease ? { ...opts, light: true, ease: true } : opts);
   return {
     bid: uid(),
     exId,
-    plan: { ...plan },
+    // Easing back: lighter, its full count kept, so a lift added this way goes into the routine at its own sets.
+    ...(ease ? { light: true, full: +plan.sets } : {}),
+    plan: p,
     note: '',
     lastNote: lastNoteOf(exId, opts && opts.before),
     inj: sg.inj || null,
@@ -632,7 +636,7 @@ export function newBlock(
     lastR: sg.lastR,
     basis: sg.basis || undefined,
     sw: sg.w == null ? null : sg.w,
-    sets: Array.from({ length: +plan.sets || DEFAULT_PLAN.sets }, () => {
+    sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => {
       const row = newRow();
       madeLoad(row, fillLoads() ? (sg.w ?? null) : null);
       return row;

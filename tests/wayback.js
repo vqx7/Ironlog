@@ -13,7 +13,8 @@
 //       undone): the set is there, every row keeps its id, and the log kept
 //       aside is still kept.
 // `node tests/wayback.js <older page> ...` runs it against other builds
-// (default: baselines/r130.html, the build a revert of 2.82 republishes, r129, which a revert of 2.81 would, r128,
+// (default: baselines/r131.html, the build a revert of 2.83 republishes, r130, which a revert of 2.82 would, r129,
+// which a revert of 2.81 would, r128,
 // which a revert of 2.80 would, r127,
 // then r69, the build a revert of r70
 // republished, r68, r67, r66, r65.2, r65,
@@ -22,7 +23,7 @@
 const { open, engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 800) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const OLDER = process.argv.length > 2 ? process.argv.slice(2) : ['baselines/r130.html', 'baselines/r129.html', 'baselines/r128.html', 'baselines/r127.html', 'baselines/r69.html', 'baselines/r68.html', 'baselines/r67.html', 'baselines/r66.html', 'baselines/r65-2.html', 'baselines/r65.html', 'baselines/r64.html', 'baselines/r63.html', 'baselines/r62.html', 'baselines/r61.html', 'baselines/r60.html', 'baselines/r59.html', 'baselines/r58.html', 'baselines/r57.html', 'baselines/r56-2.html', 'baselines/r56-1.html', 'baselines/r56.html', 'baselines/r55.html'];
+const OLDER = process.argv.length > 2 ? process.argv.slice(2) : ['baselines/r131.html', 'baselines/r130.html', 'baselines/r129.html', 'baselines/r128.html', 'baselines/r127.html', 'baselines/r69.html', 'baselines/r68.html', 'baselines/r67.html', 'baselines/r66.html', 'baselines/r65-2.html', 'baselines/r65.html', 'baselines/r64.html', 'baselines/r63.html', 'baselines/r62.html', 'baselines/r61.html', 'baselines/r60.html', 'baselines/r59.html', 'baselines/r58.html', 'baselines/r57.html', 'baselines/r56-2.html', 'baselines/r56-1.html', 'baselines/r56.html', 'baselines/r55.html'];
 const CLOCK = '2026-10-21T10:00:00';
 
 // One stand-in cloud: documents by path, shared by every page opened with it, with a count of writes.

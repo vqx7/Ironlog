@@ -31,8 +31,6 @@ import type { Rec } from './records';
 import { mirrorInStep } from './rowsmirror';
 import { lookAtSwitch, rowSync, rowsSwitched, rowsUnsent, writeDocsBack } from './rowsync';
 
-/** The level the layout says once switched back: the first phase's, so a phone on a build of that phase syncs the account again. */
-const BACK_LEVEL = 1;
 /** How many times Switch back reads again and tries again when another phone writes in between. */
 const BACK_TRIES = 3;
 
@@ -120,7 +118,8 @@ async function trySwitch(): Promise<boolean> {
 /* Switch back (V's design, 5.1): the account goes back to its documents deciding, from this phone. Its rows sync ends
    with nothing unsent, so its log is the rows at the account's last change; it writes that log over every document
    (writeDocsBack); then one write of the layout, made only while the account's last change is still that one, says the
-   documents decide again, at the first phase's level, with `hold` so no phone switches the account again, and `made`
+   documents decide again, at this build's level (no phone on a build that drops its records writes them), with `hold`
+   so no phone switches the account again, and `made`
    kept so no phone takes the rows as begun again. A row written by another phone in between refuses that write whole:
    the rows are read again and the documents written again. Until the layout says so, no phone reads the documents, so
    a stop half way harms nothing and a tap again starts over. */
@@ -154,7 +153,7 @@ async function tryBack(): Promise<'done' | 'unsent' | 'failed'> {
       ...L,
       made,
       decides: 'docs',
-      level: BACK_LEVEL,
+      level: LEVEL,
       gen: ansNum(L['gen']) + 1,
       at: top,
       hold: true

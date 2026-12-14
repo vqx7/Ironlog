@@ -357,13 +357,14 @@ const FILE = process.argv[2] || 'index.html';
   }
 
   // ---- A blank session in a week marked as a deload is a deload (PENDING 311 c: r53 started it untagged, at full sets).
+  // The week is marked with Take a Break, which holds a deload as dated days.
   {
     await log(['2026-09-24', '2026-10-01', '2026-10-08'].map((d, i) => ses('fd' + i, d, 'bench', [6, 10], x(100, [8, 8, 8]))));
-    await ev(() => { const L = window.__ironlog; if (!L.isDeloadWeek()) L.ACT.deloadToggle(); L.ACT.startFree(); }); await wait(150);
+    await ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); L.state.breaks = [{ k: 'deload', from: ws, to: L.addDays(ws, 6) }]; L.invalidate(); L.saveNow(); L.ACT.startFree(); }); await wait(150);
     await page.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(150);
-    const fd = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex[0]; return { week: L.isDeloadWeek(), deload: d.deload, name: d.dayName, ex: b && b.exId, rows: b ? b.sets.length : null, plan: L.planFor('bench', null, d.dayId).sets, full: b ? b.full : null, sw: b ? b.sw : null }; });
+    const fd = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex[0]; return { week: L.deloadToday(), deload: d.deload, name: d.dayName, ex: b && b.exId, rows: b ? b.sets.length : null, plan: L.planFor('bench', null, d.dayId).sets, full: b ? b.full : null, sw: b ? b.sw : null }; });
     ok(fd.week && fd.deload === true && /deload/i.test(fd.name) && fd.ex === 'bench' && fd.rows === Math.ceil(fd.plan / 2) && fd.full === fd.plan && fd.sw < 100, 'a deload week marked, then a blank session: it is a deload, and bench added to it comes in at half its sets (' + fd.rows + ' of ' + fd.plan + ') and under 100 kg', fd);
-    await ev(() => { const L = window.__ironlog; L.state.draft = null; if (L.isDeloadWeek()) L.ACT.deloadToggle(); L.saveNow(); L.render(); });
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.breaks; L.invalidate(); L.saveNow(); L.render(); });
   }
 
   // ---- A goal reads every set of the last 12 weeks, a lighter day's too, as the bests do (PENDING 311 e: r53 left those days out).

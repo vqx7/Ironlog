@@ -124,8 +124,8 @@ async function demoSession(day) {
   if (run(3)) {
     const D = await demoSession('2026-11-03');
     const pg = D.page;
-    await pg.click('[data-act="heroMore"]'); await wait(300);
-    await pg.click('[data-act="eqOpen"]'); await wait(300);
+    await pg.click('.hero [data-act="startAltOpen"]'); await wait(300);
+    await pg.click('#modal [data-act="altGo"][data-go="eqOpen"]'); await wait(300);
     const chips = await pg.$$eval('[data-act="eqToggle"]', bs => bs.map(b => [b.dataset.k, b.getAttribute('aria-pressed')]));
     for (const [k, on] of chips) if (!['dumbbell', 'bodyweight'].includes(k) && on === 'true') { await pg.click(`[data-act="eqToggle"][data-k="${k}"]`); await wait(60); }
     const kept = await pg.$$eval('[data-act="eqToggle"][aria-pressed="true"]', bs => bs.map(b => b.dataset.k));

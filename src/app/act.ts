@@ -22,7 +22,9 @@ import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
 import type { State } from './store';
 import { fx, setState, state } from './store';
-import { addDays, today } from './util';
+import { addDays, today, weekStart, WEEK_DAYS } from './util';
+import { planOf } from './routines';
+import type { WeekPlan } from './types';
 
 /** How a change is made: its check, and the Undo step it keeps. */
 interface ActOpts {
@@ -90,6 +92,8 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   fx.undoToastHide();
   // Where the sessions that name no machine read before the change, so the change moves none of them (keepMachines).
   const readings = opts.inProgress || opts.whole ? null : machineReadings(state);
+  // The plan before the change, so a change to it is kept with this week (keepWeekPlan).
+  const planWas = opts.inProgress ? null : planOf(state);
   let named = false;
   const top0 = undoStack[undoStack.length - 1];
   if (opts.undo) snapshot(typeof opts.undo === 'function' ? opts.undo : null);
@@ -129,6 +133,7 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
       seenAsIs();
       seen = true;
     }
+    if (planWas) keepWeekPlan(planWas);
     // The workout's clock starts with the change that begins it, whichever tap began it (session.ts).
     clockAfter(outerBegun);
     followsAfter(outerBegun);
@@ -160,6 +165,31 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
   // Saved, the app's own change is taken as seen: no edit time moves (seenAsIs).
   if (opts.app) seenAsIs();
   return true;
+}
+
+/* A week is read against the plan it ended with (weeks.ts weekPlanIn), as part of the change that moves the plan
+   (another routine, days added or taken off, Freestyle on or off), so a week reads the same on the Sunday it ends, the
+   Monday after and every day since, on every phone. This week, once trained in, keeps the new plan. Each past week that
+   recorded no plan of its own (no workout of a routine in it: Blank Sessions alone, or nothing) was read against the plan
+   in use until now, so it keeps that one; a week of a routine's workouts keeps the plan they recorded (`pw`). */
+/** Keeps the plans weeks ended with when the change just made moved the plan in use from `was`. */
+function keepWeekPlan(was: Omit<WeekPlan, 'id'>): void {
+  const now = planOf(state);
+  if ((now.r === was.r && now.n === was.n) || !state.sessions.length) return;
+  const cur = weekStart(today());
+  const kept = new Map((state.weekPlans || []).map(p => [p.id, p]));
+  const routine = new Set<string>();
+  let first = cur;
+  for (const s of state.sessions) {
+    const w = weekStart(s.date);
+    if (w < first) first = w;
+    if (s.routineId && !s.free) routine.add(w);
+  }
+  for (let w = first; w < cur; w = addDays(w, WEEK_DAYS))
+    if (!routine.has(w) && !kept.has(w)) kept.set(w, { id: w, r: was.r, n: was.n });
+  const end = addDays(cur, WEEK_DAYS - 1);
+  if (state.sessions.some(x => x.date >= cur && x.date <= end)) kept.set(cur, { id: cur, r: now.r, n: now.n });
+  state.weekPlans = [...kept.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /* The workout in progress before a change, for its clock after it (session.ts clockStart): which workout, and whether

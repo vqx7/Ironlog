@@ -153,8 +153,6 @@ interface Ui {
   dayFocus?: string | undefined;
   /** Stats' bests list shown whole. */
   bestsAll?: boolean | undefined;
-  /** More options opened on Today's start card. */
-  heroMore?: boolean | undefined;
   /** The workout stepped away from to Today with Save for later, by its id, so a workout that replaces it (finished and another started elsewhere) opens as any does; any other way back to the tab clears it. */
   away?: string | null | undefined;
 }

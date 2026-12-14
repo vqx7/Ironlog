@@ -481,14 +481,15 @@ async function stats(P) {
 
   /* ---------- B-10: a PR is a PR on any day ---------- */
   if (run('B-10')) {
-    // A Lighter day: half the sets and lighter loads, and still a PR when the set is one.
+    // A one-day deload (Lighter Day until 2.83): half the sets and lighter loads, and still a PR when the set is one.
     let P = await lifter();
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
-    await P.tap('#view .hero [data-act="startAltOpen"]', 120); await P.tap('#modal [data-go="startSession"][data-light="1"]', 300);
-    const light = await P.ev(() => !!window.__ironlog.state.draft.light);
+    await P.tap('#view .hero [data-act="brkOpen"]', 150); await P.tap('#modal [data-act="brkLen"][data-n="1"]', 80); await P.tap('#modal [data-act="brkGo"]', 200);
+    await P.tap('#view .hero [data-act="startSession"]', 300);
+    const light = await P.ev(() => !!window.__ironlog.state.draft.deload);
     await logSet(P, 0, 0, 195, 8);
     let t = await P.prToasts();
-    ok(light && /^Weight PR: Barbell Bench Press, 195×8/.test(t[0] || '') && (await P.gold(0, 0)), 'B-10: on a Lighter Day, 195 x 8 is a Weight PR, said as on any day', { light, t });
+    ok(light && /^Weight PR: Barbell Bench Press, 195×8/.test(t[0] || '') && (await P.gold(0, 0)), 'B-10: on a one-day deload, 195 x 8 is a Weight PR, said as on any day', { light, t });
     await P.close();
 
     // A past workout dated before every session of the lift is its first by date: 195 x 8 then is no PR, though

@@ -4,11 +4,11 @@
    app's state, and what reads the analytics, a lift's plan from its own
    sessions and Finish's offer to change the routine, is in plans.ts. */
 
-import type { Day, Plan, PlanItem, Profile, Routine } from './types';
+import type { Day, Plan, PlanItem, Profile, Routine, WeekPlan } from './types';
 import type { ExerciseLike, Model } from './model';
 import { uid, EPS, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
 import { STEP_LB } from './units';
-import { EXIn, activeRoutineIn, profIn, rirHalfOnIn } from './model';
+import { EXIn, activeOf, activeRoutineIn, profIn, rirHalfOnIn } from './model';
 import { isCompound, libExercises, profHeavy } from './library';
 import { HARD_RIR, RIR_CALL_TOP, HALF_SET, HELPER_CREDIT, lighterSets } from './formulas';
 
@@ -346,6 +346,18 @@ export function plannedPerWeek(R: RoutineLike): number {
   // A fixed-weekday routine plans each day's workouts: two on a day that holds a second.
   if (R.schedule === 'weekly') return R.days.reduce((a, d) => a + dayParts(d).length, 0);
   return n ? Math.max(1, Math.floor(n * weekFactor(R) + EPS)) : 0;
+}
+
+/** The plan a log is on, as its weeks are read against it (weeks.ts): the routine in use and the workouts it plans a
+    week, one at least; in Freestyle no routine ('') and one a week. */
+export function planOf(s: {
+  routines: readonly Routine[];
+  activeRoutineId: string;
+  settings: { todayStart?: 'free' | undefined };
+}): Omit<WeekPlan, 'id'> {
+  if (s.settings.todayStart === 'free') return { r: '', n: 1 };
+  const R = activeOf(s.routines, s.activeRoutineId);
+  return { r: R.id, n: Math.max(1, plannedPerWeek(R)) };
 }
 
 /* What a session records at Finish of the routine it was logged against: the

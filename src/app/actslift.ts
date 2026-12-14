@@ -6,7 +6,7 @@
 
 import type { DraftSet, Exercise, MachineKind } from './types';
 import { isDate, isNum, numIn, today, uid } from './util';
-import { JK, MK, injLabel, onMachines } from './library';
+import { onMachines } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
 import { setLoad } from './session';
@@ -35,7 +35,7 @@ import { fmtDate } from './format';
 import { state, ui } from './store';
 import { act } from './act';
 import { goalWords, machineName, machineSetup, newMachineKey, pendingMachine } from './display';
-import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { toast } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
@@ -578,41 +578,6 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     rerenderKeepScroll();
     toast('Cardio logged');
-  },
-  restWkOpen() {
-    openModal({ kind: 'restwk' });
-  },
-  restWk(t) {
-    const ws = t.dataset.w;
-    if (!ws || !isDate(ws)) return;
-    const r = (state.settings.restWeeks || []).slice();
-    const on = r.includes(ws);
-    act(
-      () => {
-        const next = on ? r.filter(x => x !== ws) : [...r, ws].sort();
-        if (next.length) state.settings.restWeeks = next;
-        else delete state.settings.restWeeks;
-      },
-      { undo: true }
-    );
-    renderModal();
-    rerenderKeepScroll();
-    toast(on ? 'Rest week cleared' : 'Rest week marked', true);
-  },
-  injAdd() {
-    openModal({ kind: 'injury' });
-  },
-  injSave() {
-    const m = fieldText('injM');
-    const note = fieldText('injNote').slice(0, LIMITS.note).trim();
-    if (!MK.some(k => k === m) && !JK.some(k => k === m)) return;
-    closeModal();
-    act(() => {
-      state.injuries = (state.injuries || []).filter(x => x.m !== m);
-      state.injuries.push({ id: uid(), m, note, date: today() });
-    });
-    render();
-    toast(`${injLabel(m)} flagged`);
   },
   bMenu(t) {
     openModal({ kind: 'bmenu', b: Number(t.dataset.b) });

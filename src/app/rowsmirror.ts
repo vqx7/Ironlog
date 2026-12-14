@@ -40,9 +40,7 @@ import type { Mine } from './rowslog';
 
 /** How long a record the account holds differently is left alone before the log's copy is sent over it (below), in milliseconds. */
 const WAIT_MS = 60000;
-/** The level an account's first layout says: the first phase's, whatever this build's own, so a phone still on a
-    first-phase build syncs the account as before. */
-const FIRST_LEVEL = 1;
+
 /** What was last sent as it stood for a record the account then did not take, by key: the same is not sent as it stands again (it waits, then goes over the account's). */
 const tried = new Map<string, string>();
 
@@ -179,7 +177,8 @@ export async function mirrorPass(): Promise<void> {
     if (!still()) return;
     if (!N.made) {
       // The account's first rows: its layout, with an id of its own, so a copy restored later is known as one.
-      const layout = JSON.stringify({ made: uid(), decides: 'docs', level: FIRST_LEVEL, gen: 1, at: 0 });
+      // At this build's level, so a phone on a build that drops what this one keeps never writes the account (LEVEL).
+      const layout = JSON.stringify({ made: uid(), decides: 'docs', level: LEVEL, gen: 1, at: 0 });
       const row: RowIn = { kind: 'meta', id: 'layout', body: layout, t: Date.now(), dev: cloud.devId || '', a: 0 };
       if (!(await send(R, N, [row]))) {
         turnOff(NO_TABLE);

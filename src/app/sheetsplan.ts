@@ -7,12 +7,11 @@
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { TEMPLATES, dayLabel, dayParts, dayWorkout, routineFromTemplate } from './routines';
-import { activeRoutine, dayMinutes, isDeloadWeek, prof, cycleState } from './live';
+import { TEMPLATES, dayLabel, dayParts, dayWorkout, nextTrainIdx, routineFromTemplate } from './routines';
+import { activeRoutine, dayMinutes, prof, cycleState } from './live';
 import {} from './display';
 import { estMin, min5 } from './format';
-import { WEEK_DAYS, pctOf, shareWords } from './util';
-import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
+import { WEEK_DAYS } from './util';
 import { ui } from './store';
 import { profFields } from './settings';
 import { closeX } from './sheetsmisc';
@@ -93,7 +92,6 @@ export function startAltSheet(m: {
   const part: 1 | 2 = m.part === 2 && d0 && dayParts(d0).includes(2) ? 2 : 1;
   const day = d0 ? (R.schedule === 'weekly' ? dayWorkout(d0, part) : d0) : undefined;
   const playable = !!day && !day.rest && day.items.length > 0;
-  const deload = isDeloadWeek();
   const weekly = R.schedule === 'weekly';
   const wd = (new Date().getDay() + MONDAY_FIRST) % WEEK_DAYS;
   const cs = weekly ? null : cycleState(R);
@@ -104,19 +102,23 @@ export function startAltSheet(m: {
   const opts: TemplateResult[] = [];
   if (day && m.free && playable)
     opts.push(opt('startSession', `Plan: ${day.name}`, `${day.items.length} exercises from your plan`, { day: di }));
-  if (!m.free && playable && !deload)
-    opts.push(
-      opt(
-        'startSession',
-        'Lighter Day',
-        `Every exercise, ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% loads`,
-        { day: di, light: true }
-      )
-    );
   if (!m.free && playable)
     opts.push(opt('startShort', 'Short on Time', 'Your minutes; the main work stays at full effort', { day: di }));
-  if (!m.free) opts.push(opt('startFree', 'Blank Session', 'Add exercises as you go; your plan stays where it is'));
+  if (!m.free && playable) opts.push(opt('eqOpen', 'Limited Equipment', 'Swaps what your gym lacks', { day: di }));
   opts.push(opt('pickToday', 'Pick for Me', 'The day that fits today best, and why'));
+  if (!m.free) opts.push(opt('startFree', 'Blank Session', 'Add exercises as you go; your plan stays where it is'));
+  /* Skip It (V, 2026-12-07): this workout let go. On a fixed-weekday routine it is not owed this week; on a cycle
+     the next one is ready now. */
+  if (!m.free && playable && day)
+    opts.push(
+      opt(
+        'skipIt',
+        'Skip It',
+        weekly ? `${day.name} won't count as missed` : `On to ${(R.days[nextTrainIdx(R, di)] || { name: '' }).name}`,
+        { day: di }
+      )
+    );
+  opts.push(opt('cardioNew', 'Log Cardio', 'Cardio or mobility on its own'));
   // Each of a day's workouts on a fixed-weekday routine, its second as its own choice.
   const days = R.days.flatMap((d, i) =>
     (weekly && dayParts(d).length > 1 ? dayParts(d) : [1 as const]).map(p => {

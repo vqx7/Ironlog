@@ -164,7 +164,7 @@ import {
   draftMachine,
   injuredSet,
   invalidate,
-  isDeloadWeek,
+  deloadToday,
   isHard,
   isRestWeek,
   lastLighterWeek,
@@ -238,6 +238,11 @@ import {
   trimPlan,
   verdict,
   weekNeed,
+  restDay,
+  breakOn,
+  spans,
+  deloadDue,
+  easing,
   weekRecorded,
   weekRoutine,
   weeksAvg,
@@ -306,6 +311,9 @@ import {
   sizeWhat,
   tonnageNow,
   weekPlan,
+  weekSlots,
+  weekSkipped,
+  planAhead,
   bestSet
 } from './display';
 import { markupOf, viewStart } from './view';
@@ -354,6 +362,19 @@ import type { State } from './store';
 import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
+import {
+  skipOf,
+  skipsIn,
+  sortedBreaks,
+  spanDays,
+  spanOn,
+  spansOf,
+  withEnded,
+  withGaps,
+  withSkip,
+  withSpan,
+  withoutDays
+} from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
 
 declare global {
@@ -599,6 +620,14 @@ function exposeForTests(): void {
     swapPlan,
     planSetsPerWeek,
     weekNeed,
+    restDay,
+    breakOn,
+    spans,
+    deloadDue,
+    easing,
+    weekSlots,
+    weekSkipped,
+    planAhead,
     stepRead,
     e1inv,
     rtfAt,
@@ -846,7 +875,19 @@ function exposeForTests(): void {
     exName,
     planCredit,
     gymOf,
-    isDeloadWeek,
+    deloadToday,
+    // Take a Break's lists (breaks.ts), plain functions tests/engine.js compares with the page's.
+    spansOf,
+    spanOn,
+    spanDays,
+    withoutDays,
+    withSpan,
+    withEnded,
+    withGaps,
+    withSkip,
+    skipOf,
+    sortedBreaks,
+    skipsIn,
     freeMode,
     injuredSet,
     prLoad,
