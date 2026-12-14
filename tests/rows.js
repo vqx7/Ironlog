@@ -2649,35 +2649,42 @@ function whereIn(St, id) {
       for (const P of r.phones) if (!/, 0 differences, /.test(line(P))) out.push(`${P.name}: ${line(P)}`);
       return out;
     };
-    // The same, with the documents read inside the phone's own pass: the record gone is still noted, and still a difference (REV32-4).
-    gateCases['a record gone with no delete during a pass is still a difference'] = async dir => {
+    /* The same, with a read of the documents asked for during the phone's own pass (REV32-4). Since 2.91 one copy's
+       account work runs at a time (gate.ts), so the read waits for the pass and runs after it: the record gone is still
+       noted, and still a difference. Awaited inside the pass, as before 2.91, it would wait on the pass forever. */
+    gateCases['a record gone with no delete, read while a pass runs, is still a difference'] = async dir => {
       const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: false, outside: true, switchable: true, script: [S6(0, 'check')] });
       const [A] = r.phones;
       const k = [...r.C.store.keys()].find(x => { const d = JSON.parse(r.C.store.get(x)); return typeof d.json === 'string' && JSON.parse(d.json).sessions && JSON.parse(d.json).sessions.some(z => z.id === 's1'); });
       const d = JSON.parse(r.C.store.get(k)), j = JSON.parse(d.json);
       j.sessions = j.sessions.filter(z => z.id !== 's1');
       r.C.store.set(k, JSON.stringify({ ...d, json: JSON.stringify(j), at: r.clock.t, w: A.E.cloud.devId + '.zzzz' }));
-      let once = true;
-      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && once) { once = false; await A.E.cq(A.E.cloudPull); } };
+      let pull = null;
+      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && !pull) pull = A.E.cq(A.E.cloudPull); };
       await r.run(S6(0, 'note', { id: 's2', v: 'typed on A' }));
       A.hook = null; await A.settle();
-      if (once || A.state().sessions.some(x => x.id === 's1')) return ['the read of the documents did not run inside the pass'];
+      if (!pull) return ['no read of the documents was asked for during the pass'];
+      await pull; await A.settle();
+      if (A.state().sessions.some(x => x.id === 's1')) return ['the read of the documents asked for during the pass did not run after it'];
       await r.check(); await r.check();
       return /1 difference, 1 removed with no delete/.test(line(A)) ? [] : ['not a difference: ' + line(A)];
     };
-    // The same, read by the other tab of the phone while this tab's pass is under way: the pass keeps what that tab noted.
-    gateCases['a record gone with no delete, read by the other tab during a pass, is still a difference'] = async dir => {
+    // The same, read by the other tab of the phone, asked for while this tab's pass runs: it runs after the pass, and the
+    // pass after it keeps what that tab noted.
+    gateCases['a record gone with no delete, read by the other tab while a pass runs, is still a difference'] = async dir => {
       const r = await history({ dirs: [dir, dir, dir], tabs: { 1: 0 }, rows: R, name: acct(), strict: false, outside: true, switchable: true, script: [S6(0, 'check')] });
       const [A, B] = r.phones;
       const k = [...r.C.store.keys()].find(x => { const d = JSON.parse(r.C.store.get(x)); return typeof d.json === 'string' && JSON.parse(d.json).sessions && JSON.parse(d.json).sessions.some(z => z.id === 's1'); });
       const d = JSON.parse(r.C.store.get(k)), j = JSON.parse(d.json);
       j.sessions = j.sessions.filter(z => z.id !== 's1');
       r.C.store.set(k, JSON.stringify({ ...d, json: JSON.stringify(j), at: r.clock.t, w: A.E.cloud.devId + '.zzzz' }));
-      let once = true;
-      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && once) { once = false; await B.E.cq(B.E.cloudPull); } };
+      let pull = null;
+      A.hook = async (kind, when) => { if (kind === 'rows-pull' && when === 'after' && !pull) pull = B.E.cq(B.E.cloudPull); };
       await r.run(S6(0, 'note', { id: 's2', v: 'typed on A' }));
       A.hook = null; await A.settle();
-      if (once || B.state().sessions.some(x => x.id === 's1')) return ['the other tab did not read the documents during the pass'];
+      if (!pull) return ['the other tab was not asked to read the documents during the pass'];
+      await pull; await B.settle(); await A.settle();
+      if (B.state().sessions.some(x => x.id === 's1')) return ['the other tab\'s read asked for during the pass did not run after it'];
       await r.check(); await r.check();
       return /1 difference, 1 removed with no delete/.test(line(A)) ? [] : ['not a difference: ' + line(A)];
     };
@@ -2693,8 +2700,6 @@ function whereIn(St, id) {
       ['a device seen only by its documents not counted', `if (!holders.some(x => x.dev === w.dev)) holders.push`, `if (false) holders.push`, ['a device that writes no row of its own holds the switch']],
       ['clean days counted however long ago', `    if (n === 0 && daysBetween(D.d, day) > RECENT_DAYS) return 0;\n`, ``, ['clean days long past do not count']],
       ['a device row not written again after a difference', `  if (gone) D.gone++;\n  N.devDay = null;`, `  if (gone) D.gone++;`, ['a difference found after the day was checked holds the switch that day']],
-      ['a record gone noted by the other tab written over by the pass', `      for (const k in other.gone) N.gone[k] ??= other.gone[k] ?? 0;\n`, ``, ['a record gone with no delete, read by the other tab during a pass, is still a difference']],
-      ['a record gone during a pass not known to the pass', `    for (const k of keys) notes.gone[k] ??= now;`, `    for (const k of keys) void k;`, ['a record gone with no delete during a pass is still a difference']],
       ['a stale copy sent over a mark that names it', `      const stale = !!m && !!h && placeOf(h) !== 'log' && (m.s === h.s || m.s === h.gs) && m.place !== placeOf(h);`, `      const stale = false;`, ['a record deleted for good on one phone, the other not yet caught up, is no difference']],
       ['a record gone with no delete sent as a plain delete', `      if (!m && N.gone[k] !== undefined) N.wait[k] ??= N.gone[k] ?? now;\n`, ``, ['a record deleted on another phone keeps the count; one gone with no delete restarts it']],
       ['every difference ever found counted once the rows decide', `const diffs = notes.find.filter(f => Date.parse(f.at) >= since).length;`, `const diffs = notes.chk.diffs;`, ['after the switch the line counts the differences found since it']],
