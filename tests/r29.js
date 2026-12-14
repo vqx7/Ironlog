@@ -249,6 +249,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       // Nothing that trains the neck, so one tracked-only muscle has no sets.
       L.state.sessions.forEach(x => { x.ex = x.ex.filter(b => { const e = L.EX(b.exId); return e.primary !== 'neck' && !(e.secondary || []).includes('neck'); }); }); L.invalidate();
       L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:sub:trend'] = true; L.render();
+      // Since 2.90 the muscles with no target wait behind Show N More: shut, none shows; opened, as a tap opens it, they do.
+      const shut = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].filter(r => / tracked$/.test(r.textContent)).length;
+      const more = document.querySelector('#view [data-mkey="volume"] [data-act="dashMore"][data-k="tracked"]'); if (more) more.click();
       const rows = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')];
       const row = n => rows.find(r => r.children[1] && r.children[1].textContent === n);
       // Stats leaves out a muscle with no target and nothing logged (2.90): traps, tracked only, has sets in the demo.
@@ -259,9 +262,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       L.ui.dashMuscle = 'chest'; L.render();
       const ch2 = window.Chart && window.Chart.getChart(document.getElementById('chMuscle'));
       const chestLines = ch2 ? ch2.data.datasets.filter(x => /_band/.test(x.label)).length : -1;
-      return { idle, neckTxt: neck && neck.textContent, neckZone: neck && !!neck.querySelector('.zone'), chestTxt: chest && chest.textContent, chestZone: chest && !!chest.querySelector('.zone'), neckLines, chestLines };
+      return { shut, more: !!more, idle, neckTxt: neck && neck.textContent, neckZone: neck && !!neck.querySelector('.zone'), chestTxt: chest && chest.textContent, chestZone: chest && !!chest.querySelector('.zone'), neckLines, chestLines };
     });
-    ok(tr.idle && /tracked/.test(tr.neckTxt) && !tr.neckZone && /\/\d+-\d+/.test(tr.chestTxt) && tr.chestZone, 'Muscles\' bars: a tracked-only muscle with sets shows "tracked" and no target zone, one with none is left out; others keep theirs', tr);
+    ok(tr.shut === 0 && tr.more && tr.idle && /tracked/.test(tr.neckTxt) && !tr.neckZone && /\/\d+-\d+/.test(tr.chestTxt) && tr.chestZone, 'Muscles\' bars: a tracked-only muscle with sets is behind Show N More, then shows "tracked" and no target zone, one with none is left out; others keep theirs', tr);
     ok(tr.neckLines === 0 && tr.chestLines > 0, 'the weekly trend draws target lines only for muscles with a target', tr);
     // Pick for me never chases a "deficit" on a muscle with no target; one the lifter gives a target counts there too (339 e, r58).
     const px = await ev(() => { const L = window.__ironlog; const s = L.state.settings; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const d = R.days.find(x => !x.rest); const pick = () => L.rankExercises({ ex: [], date: L.today(), dayId: d.id }).map(x => x.m);
