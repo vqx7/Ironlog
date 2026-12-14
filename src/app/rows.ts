@@ -16,10 +16,10 @@
 import { cloud } from './store';
 import { log } from './storage';
 import { netFault } from './providers';
+import { accountWork, isMoved } from './gate';
 import {
   LAYOUT_ROW,
   NO_TABLE,
-  ROWS_LOCK,
   blockedNow,
   rowsDecide,
   ctxNow,
@@ -46,13 +46,9 @@ let again = false;
 
 /* ---------- what the document sync calls ---------- */
 
-/** Runs a pass in one tab of this phone at a time (Web Locks): two tabs hold one log and one set of notes, and two passes at once would each write the notes the other read. A tab that finds another's pass under way does nothing: that pass is mirroring the same log. Where the browser has no Web Locks the pass runs at once, as before them. */
+/** Runs a pass as account work (gate.ts): one copy's at a time, after this copy's own steps. A copy that finds another's account work under way does nothing: the pass that follows its sync mirrors the same log. */
 async function oneTab(fn: () => Promise<void>): Promise<void> {
-  const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (!L || typeof L.request !== 'function') return fn();
-  await L.request(ROWS_LOCK, { ifAvailable: true }, async lock => {
-    if (lock) await fn();
-  });
+  await accountWork(fn, true);
 }
 /** Starts the rows: what the document sync tells them (Ctx). */
 export function rowsStart(c: Ctx): void {
@@ -73,6 +69,8 @@ export function rowsSoon(): void {
     await gatePass();
   })
     .catch((e: unknown) => {
+      // Stopped at the gate: the next sync's pass reads the notes as stored.
+      if (isMoved(e)) return;
       log('rows', e);
       // No answer, or a sign-in the sync itself will say is lost, is no fault of the rows: the next sync tries again. Anything else stops them for this visit.
       if (!netFault(e)) turnOff(said(e).slice(0, WHY_MAX));
@@ -92,7 +90,7 @@ export function rowsRemoved(before: Set<string>): void {
   const now = rowsLogKeys();
   const gone = [...before].filter(k => !now.has(k));
   if (!gone.length) return;
-  notesRemoved(cloud.uid, C.ep(), gone, !!running);
+  notesRemoved(cloud.uid, C.ep(), gone);
 }
 /** The device that keeps the account from switching, as Settings > "More" says it under the rows' line: the words,
     and the device's id for **Forget it**. */

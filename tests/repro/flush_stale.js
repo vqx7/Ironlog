@@ -14,6 +14,7 @@ const dir = L.sourceOf(src0, 262144);
   const R = await rowsDb();
   const C = accountOf({ rows: { R, name: 'rc55p3' + N } });
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
+  const until = L.untilOf(clock);
   const G = tabGroup();
   const A = await phoneOf(dir, { name: 'A', clock, seed: 311, group: G }).start(S => { S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s3', '2026-10-27'), mkSession('s4', '2026-10-28'), mkSession('s5', '2026-09-12')); S.settings.onboarded = true; });
   clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); await A.settle();
@@ -34,7 +35,9 @@ const dir = L.sourceOf(src0, 262144);
     clock.t += 2000;
     A.edit(S => { S.sessions.find(x => x.id === ids[k]).notes = 'corrected in tab A'; });
     await turns(10);
-    clock.t += 2000; await A.tick(); await A.sync(); await A.settle(); await turns(30);
+    // From 2.91 tab A's account work waits for tab B's under the one lock, for at most 10 s (gate.ts LOCK_MS): the clock runs
+    // on until tab A goes on, and the gate keeps tab B from taking in or writing what it read before.
+    clock.t += 2000; await until(A, A.tick()); await until(A, A.sync()); await A.settle(); await turns(30);
     note(`read ${k + 1} of tab B on its way; tab A corrected ${ids[k]} and saved it to the account:`, acct().note(ids[k]));
     clock.t += 3000; holding = false; open();
     await turns(6);

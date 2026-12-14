@@ -357,6 +357,36 @@ document code. In 2.78 the documents still decide what the log is, and nothing c
 - **Found by the histories and not changed here (NEW-206, NEW-207, NEW-209):** with one workout open on two phones
   the documents can drop a ticked set around Finish; older than this release; the rows are designed to end it.
 
+### r140 (2026-12-13, version 2.91; one copy's account work at a time; tracker rows NEW-323 to NEW-326, RC62-3)
+
+- **The plan V gave the go for (claude/ironlog-2.90-sync-plan.md; V, 2026-12-13: "finish the job"):** RC55 to
+  RC62 each found a step of account work that read the log and the notes, waited for the account, and then wrote or took
+  in what it had read after the other tab had moved on, and each was closed by a check of its own at its own line. One
+  rule now closes the class (`gate.ts`): one Web Lock for every step of account work across a phone's copies of the app
+  (`accountWork`, `LOCK_MS` 10 s before a copy frozen holding it is passed), and one gate mark, written by every commit
+  and every change of the log the notes describe, read as a step begins, checked before each request and after each
+  answer inside `storeOf` (`gated`) and at each commit (`gateHolds`). A step that finds it moved stops (`Moved`) and
+  starts again from the log and the notes as stored (`step`, `freshRead`, `MOVED_TRIES` 3).
+- **The checks it replaced, taken out:** the send's read again after the other tab's notes overtook it (RC55-1,
+  `knew`) and the pull's (`PULL_AGAIN`, RC54-8, RC55-2); `movedFrom` and the notes it kept apart (RC58-1, RC58-2, RC59-1,
+  RC59-3, RC60-1, RC60-3); `rowsJoined`, `notesJoined` and `ofLaterLog` (NEW-309, RC60-2, RC60-5's first half, RC62-1,
+  RC62-2); `crossedStored` (NEW-313); `otherTab`'s epoch and the rows push's late checks (NEW-314, RC59-2, RC60-4,
+  RC61-1); the rows' own lock (`ROWS_LOCK`); and the rows' notes write for a pass beside the sync (`own`, `busy`,
+  REV32-4), which one copy's account work at a time cannot reach. `heldLater` stays (RC60-5's second half). Each
+  script that showed one of them passes on this build and fails on a copy with the gate turned off, or with commits
+  that move no mark (tests/rows.js, "the rows' rules that need a whole sequence of taps"); sign walk 38 and rows_parts
+  pass even with the gate and the lock both off, so they stay as checks of the build alone.
+- **Found while building (NEW-323 to NEW-326):** the suites' phones set the account's store directly, past the gate, so
+  every overtaking script ran without it (NEW-323): sync.ts exports `storeOf` and tests/sim.js reaches the account
+  through it. The send's loop, moved into `sendEach` for the gate, returned from itself where it handed over to a pull or
+  gave up, and the send went on to say synced (NEW-324, storage-sync S-10 failed on the first commit): `sendEach` says it
+  stopped. Scripts that made a step of account work at a moment of their own (a sign-out, the switch, the other tab's
+  sync inside a pass's read) now make it as the app does, under the lock, and those whose tab saved during the other's
+  held read run the clock past `LOCK_MS` (NEW-325). A sign walk left a sign-out that never reached its request waiting
+  for good, which now holds the lock (NEW-326): it goes on.
+- **A known limit:** a tab on 2.85 to 2.90, which has no gate, signing out while a 2.91 tab is mid-step is not caught by
+  the mark; the deferred class of devices several builds apart (337).
+
 ### r139 (2026-12-13, version 2.90; Stats rebuilt around the questions a lifter asks; tracker rows NEW-316 to NEW-322)
 
 - **Why (V, 2026-12-13, with Duet's second review):** Stats explained instead of showing, read one quantity over

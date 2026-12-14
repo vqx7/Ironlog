@@ -107,7 +107,11 @@ const dir = L.sourceOf(src0, 262144, DIAG);
   if (B.starting) await until(B, B.starting);
   await until(B, B.settle()); await L.turns(60);
   L.note('B shown, the switch answered:', JSON.stringify({ switched, on: B.E.cloud.on, status: B.E.cloud.status, logB: L.ids(B), keys: keys(), overs, toastsB: B.toasts.slice(-2) }));
-  L.ok(switched === true, '(setup) the switch was made', switched);
+  // From 2.91 the switch answered after the other tab signed out and in stops at the gate (gate.ts) and says it did not
+  // switch; the account took it all the same, and every phone learns it from the layout at its next read.
+  const lay = (await C.rows()).find(r => r.kind === 'meta' && r.id === 'layout');
+  const decides = lay && lay.body ? JSON.parse(lay.body).decides : null;
+  L.ok(decides === 'rows', '(setup) the account took the switch', { switched, decides });
   // Back to A: the signal back; then both tabs shown and synced in turn.
   B.vis('hidden'); await until(B, B.settle()); await L.turns(30); B.freeze();
   clock.t += 5000; A.thaw(); A.hook = slow; A.show(); await L.turns(60);

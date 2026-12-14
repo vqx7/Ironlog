@@ -107,11 +107,16 @@ async function signOut(T, remove, mid) {
   if (E.cloud.on && !T.off) { try { await E.cq(E.cloudFlush); } catch (e) { /* the app logs it */ } }
   if (remove && (!E.cloud.on || E.hasUnsent())) remove = false; // the box, answered Keep on This Phone and Sign Out
   const asSent = remove ? E.canon(E.state) : '';
-  try { await T.net('auth', 'before'); if (mid) await mid(); await T.net('auth', 'after'); } catch (e) { /* no answer: signed out all the same */ }
-  T.localStorage.removeItem(AUTHK);
-  // A change made while the request was on its way keeps the log on the phone (account.ts out(), RC57-2).
-  const gone = remove && E.canon(E.state) === asSent;
-  E.cloudStop(gone);
+  // From 2.91 the sign-out is account work, under the one lock (account.ts out(), gate.ts); a build before it runs it at once.
+  const work = E.accountWork || (fn => fn());
+  const gone = await work(async () => {
+    try { await T.net('auth', 'before'); if (mid) await mid(); await T.net('auth', 'after'); } catch (e) { /* no answer: signed out all the same */ }
+    T.localStorage.removeItem(AUTHK);
+    // A change made while the request was on its way keeps the log on the phone (account.ts out(), RC57-2).
+    const g = remove && E.canon(E.state) === asSent;
+    E.cloudStop(g);
+    return g;
+  });
   if (gone) E.act(() => { E.undoForget(); E.setState(E.normalize(null)); }, { whole: true });
   return gone;
 }

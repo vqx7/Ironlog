@@ -36,21 +36,27 @@ const dir = L.sourceOf(src0, 262144);
   await turns(10);
   clock.t += 2000; B.E.trackEdits && B.E.trackEdits();
   const send = B.E.cq(B.E.cloudFlush);
+  // From 2.91 a send stopped at the gate starts again from the log as stored, and may need no read: only the reads made can be overtaken.
+  let made = 0;
   for (let k = 0; k < N; k++) {
     for (let i = 0; i < 300 && !holding; i++) await turn();
     if (!holding) { note('tab B made no read number', k + 1); break; }
     clock.t += 2000;
     A.edit(S => { S.sessions.find(x => x.id === ids[k]).notes = 'corrected in tab A'; });
     await turns(10);
-    clock.t += 2000; await A.tick(); await A.sync(); await A.settle(); await turns(30);
+    // From 2.91 tab A's account work waits for tab B's under the one lock, for at most 10 s (gate.ts LOCK_MS): the clock runs
+    // on until tab A goes on, and the gate keeps tab B from taking in or writing what it read before.
+    clock.t += 2000; await until(A, A.tick()); await until(A, A.sync()); await A.settle(); await turns(30);
     note(`read ${k + 1} of tab B's send on its way; tab A corrected ${ids[k]} and saved it to the account:`, acct().note(ids[k]));
+    made++;
     clock.t += 1000; holding = false; open();
     await turns(6);
   }
+  ok(made >= 1, "(setup) a save of tab A fell into a read of tab B's send", made);
   await send; await turns(60);
   B.hook = null;
   note("tab B's send ended: reads", reads, 'status', B.E.cloud.status, B.E.cloud.err || '');
-  const all = ['s4', ...ids.slice(0, N)];
+  const all = ['s4', ...ids.slice(0, made)];
   const want = id => (id === 's4' ? 'corrected in tab B' : 'corrected in tab A');
   const view = () => JSON.stringify({ tabA: all.map(id => nt(A, id)), tabB: all.map(id => nt(B, id)), account: all.map(id => acct().note(id)) });
   note("once tab B's send has ended:", view());

@@ -27,6 +27,7 @@ import {
   signInAgain,
   withTimeout
 } from './sync';
+import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
@@ -731,21 +732,28 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const keepPhoto = !remove && photoPending();
       // The log as it has just reached the account (above), to tell a change made while the sign-out is on its way.
       const asSent = remove ? canon(state) : '';
-      try {
-        await A.signOut();
-      } catch (e) {
-        log('auth', e);
-        toast(failed(e, 'Could not sign out'));
-        return;
-      }
-      acct.user = null;
-      /* A change made while the sign-out's own request was on its way (a tap on a weak signal, or another tab's save
+      /* The sign-out is account work (gate.ts): another copy's step under way ends first, and the log it describes
+         changes (cloudStop) with no step of any copy between. */
+      const ok = await accountWork(async () => {
+        try {
+          await A.signOut();
+        } catch (e) {
+          log('auth', e);
+          toast(failed(e, 'Could not sign out'));
+          return null;
+        }
+        acct.user = null;
+        /* A change made while the sign-out's own request was on its way (a tap on a weak signal, or another tab's save
          taken in) has not reached the account: the sync stopped as the sign-out began, so nothing sent it. The log
          stays on the phone with it, as with a copy kept, and goes into the account at the next sign-in. Removed with the
          sign-out, that change was in no place at all. */
-      const late = remove && canon(state) !== asSent;
-      const gone = remove && !late;
-      cloudStop(gone);
+        const late = remove && canon(state) !== asSent;
+        const gone = remove && !late;
+        cloudStop(gone);
+        return { gone, late };
+      });
+      if (!ok) return;
+      const { gone, late } = ok;
       // The profile photo is the account's: it goes from the phone with the sign-out, but for a change not yet
       // in the account that the lifter kept on this phone, sent when that account signs in here again.
       photoSignOut(keepPhoto);

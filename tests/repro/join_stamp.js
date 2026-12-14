@@ -20,6 +20,7 @@ const ok = (c, what, extra) => { if (!c) fails++; console.log((c ? 'ok   ' : 'FA
 const note = (...a) => console.log('note', ...a);
 const turn = () => new Promise(r => setImmediate(r));
 const turns = async n => { for (let k = 0; k < n; k++) await turn(); };
+const { untilOf } = require(path.join(STACK, 'tests', 'repro', 'rc55lib'));
 (async () => {
   const { rowsDb } = require(path.join(STACK, 'tests', 'rowsdb'));
   const R = await rowsDb();
@@ -71,7 +72,10 @@ const turns = async n => { for (let k = 0; k < n; k++) await turn(); };
     clock.t += 5000;
     B.edit(S => { S.sessions.find(x => x.id === 's4').notes = 'tab B, second'; });
     await turns(5);
-    clock.t += 3000; await B.tick(); await B.sync(); await B.settle();
+    // From 2.91 tab B's account work waits for frozen tab A's under the one lock, for at most 10 s (gate.ts LOCK_MS): the
+    // clock runs on until tab B goes on, and the gate keeps tab A from writing or taking in what it read before.
+    const until = untilOf(clock);
+    clock.t += 3000; await until(B, B.tick()); await until(B, B.sync()); await B.settle();
     note('tab B sent its correction:', acctNote('s4'));
     // Tab B corrects s4 again: the last edit, saved on the phone, not yet sent.
     clock.t += 20000;

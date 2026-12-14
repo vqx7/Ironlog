@@ -3,7 +3,7 @@
 A hypertrophy and strength tracker for one lifter, V, used on a phone at the gym. It ships as a standalone
 installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org, working
 offline, with the log on the phone and an optional account that syncs it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r139, version 2.90, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r140, version 2.91, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -88,7 +88,8 @@ stand-in cloud.
   `logstore.ts` (where the log is kept on the phone, 2.85: the database, a document an entry, and the write-ahead copy in
   localStorage), `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
   it that the account's rows share: `save.ts` (the save on the phone), `syncnotes.ts` (the sync notes), `edits.ts` (the
-  lifter's edits noted), `twoplaces.ts` (one workout open on two phones) and `firstjoin.ts` (a first sign-in's join);
+  lifter's edits noted), `twoplaces.ts` (one workout open on two phones), `firstjoin.ts` (a first sign-in's join) and
+  `gate.ts` (the one lock and gate every step of account work passes, 2.91);
   they reach the screens only through `fx` in `store.ts`, which `main.ts`
   fills at start (`render`, `toast`, `ask`, `confirm`, the session's effects a moved screen calls, and, for `act`, hiding a toast's Undo once a later change is made, r64), and run
   nothing on import (`storageStart()`, `syncStart()`). The screens move here from r57 (phase 5): `view.ts` (the
@@ -190,21 +191,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   and that tab's notes are taken in with its log (`mergeIn`), not before (`onStorage`, as `notesCatchUp`; NEW-307,
   RC54-1). A large write keeps in the copy what the database lacks, and is published again once in (`publishAgain`;
   RC54-2, RC54-3). A read of the database whose copy changed meanwhile is taken as of the copy before it (`logFromDb`;
-  RC55-4). A send or a pull whose read the other tab's notes overtook reads again, a pull overtaken every time taking
-  nothing in (RC55-1, RC55-2); a tab's notes wait while the other tab's, for this log and account, are not yet taken in
-  with its log, and go over notes of an earlier log or another account at once (`saveMeta`; RC55-3, RC56-1); and the
-  rows' notes another tab's pass wrote meanwhile are joined row by row (`rowsJoined`; NEW-309). Notes of a later log (the
-  other tab signed out, or in) are taken whole with the log they describe, by a sync before it reads or sends and by a
-  sign-in, and a sync whose account they no longer name stops (`notesMoved`, `readStored`; RC57-1); a rows pass whose
-  notes moved so meanwhile stops (`otherTab`; NEW-314), and a crossing another tab made while this one read stands
-  (`crossedStored`; NEW-313). A sync whose notes moved to another log for its account while it ran notes nothing it
-  read or wrote in them and goes on from a pull on them, a first sign-in's join where they agree nothing (`movedFrom`;
-  RC58-1, RC58-2): a pull, a crossing back and Switch Back's writes take in and note nothing, a pull settling the photo
-  only once the log is taken in (RC59-1, RC59-3, RC60-1, RC60-3); the rows' notes and small key of a later log are never
-  written over (`ofLaterLog`; RC60-2, RC62-1, RC62-2); and a rows pass decides what it reads with the notes the other
-  tab's pass wrote meanwhile joined in, a row read before the copy its note holds left to a later read (`notesJoined`;
-  RC60-5). A rows push answered after its notes moved is taken in against none of them, nothing more is sent, and the
-  pass stops, saying nothing of the account (`otherTab` in `sendOut` and `passOnce`; RC59-2, RC60-4, RC61-1).
+  RC55-4). A tab's notes wait while the other tab's, for this log and account, are not yet taken in with its log, and go
+  over notes of an earlier log or another account at once (`saveMeta`; RC55-3, RC56-1). Notes of a later log (the other
+  tab signed out, or in) are taken whole with the log they describe, by a step before it reads or sends and by a
+  sign-in, and a sync whose account they no longer name stops (`notesMoved`, `readStored`; RC57-1).
   A change names the documents it touches where it touches few (`act`): the workout's alone (`inProgress`), or the log's
   core (settings, lifts, routines, injuries, breaks, Recently deleted) and the workout (`core`, 2.87), never a dated
   record; its save makes only those into text (`docsIn`), the look for edits reads only those of every change since the
@@ -215,6 +205,17 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   before and after it: those before made from the log as the change begins (only those it names, where it names them),
   compared as it ends with those it leaves (`stepDocs`), which its save then writes; Undo reads steps of either form, an
   older build's whole copies of the log too (2.86).
+- **One copy's account work at a time (2.91, `gate.ts`):** every step of account work (a send or a pull of the
+  documents, a rows pass, a sign-in's first read, Sign Out, Switch back) runs under one Web Lock across a phone's copies
+  of the app (`accountWork`), a copy frozen holding it given up after `LOCK_MS`; taps never wait for it. Every step reads
+  the gate mark as it begins, checks it before each request and after each answer (`gated`, inside `storeOf`, so no
+  request goes round it), and commits (the sync's notes, the rows' notes and small key, the log taken in) only while it
+  holds (`gateHolds`); each commit, and each change of the log the notes describe (a sign-in, a sign-out, notes
+  forgotten), writes a new mark (`gateMove`). A step whose mark another copy moved stops (`Moved`), writing and taking in
+  nothing it read, and starts again from the log and the notes as stored (`step`, `freshRead`), at most `MOVED_TRIES`
+  times. This one rule replaced the checks RC55 to RC62 added one by one (docs/ARCHIVE.md lists them and the scripts that
+  still hold each: `tests/rows.js`, with the gate turned off in a copy that must fail, and `tests/integrity.js`). A row
+  read before the copy its note holds is still left to a later read (`heldLater`; RC60-5).
 - **Sync across builds:** settings keys keep one order across builds; records keep unknown fields in the order they
   came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
   nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.

@@ -12,11 +12,10 @@ import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
 import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
 import { logOnPhone } from './save';
+import { gateHolds, gateMove } from './gate';
 
 /** The key the rows' notes are saved under (taken over once from where an older build kept them, storage.ts notesTakenOver). */
 const ROWS_KEY = NOTES_NOW.rows;
-/** The name of the lock one pass at a time across a phone's tabs holds, as older builds name it. */
-export const ROWS_LOCK = NOTES_BEFORE.rows;
 /** The key the account's layout is kept under, so a build that must not sync knows it when the app is opened: the account's, read by every build. */
 const LAYOUT_KEY = NOTES_BEFORE.rows + '.layout';
 /** The key of the rows' sync's small key (rowsync.ts): whose log, the change number read, the writes with no answer,
@@ -138,6 +137,8 @@ export interface Ctx {
   pulledAt(): number;
   stop(): void;
   writers(): Readonly<Record<string, { dev: string; at: number }>>;
+  /** Runs `fn` as one step of the sync's queue: account work under the one lock, started again where another copy moved the gate (gate.ts). */
+  step(fn: () => Promise<unknown>): Promise<unknown>;
 }
 let ctx: Ctx | null = null;
 /** The notes in memory, for the account and log they were read for. */
@@ -436,90 +437,25 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
 /** Whether held row `x` is later than `y`: by version, then by its deletion's mark (a deletion keeps the copy's version). */
 export const heldLater = (x: Held, y: Held): boolean =>
   x.t !== y.t ? x.t > y.t : x.a !== y.a ? x.a > y.a : (x.saw ?? -1) > (y.saw ?? -1);
-/* Another tab's pass moved the notes on since this pass read them (`base`): a row only the other pass changed keeps its
-   note, one only this pass changed keeps this pass's, and one both changed the later. Where the other pass changed any,
-   the read position is the earlier of the two, so rows read by one pass alone are read again. Written over, the other
-   tab's note of a row it had just deleted was lost, so a restore made here read as no change, and lost to that deletion. */
-/** Joins into notes `N` the rows' notes `other` wrote since this pass read `base` (above). */
-function rowsJoined(N: Notes, other: Notes, base: Notes | null): void {
-  const same = (x: Held | undefined, y: Held | undefined): boolean =>
-    x === y || (!!x && !!y && heldText(x) === heldText(y));
-  let moved = false;
-  for (const k of new Set([...Object.keys(N.rows), ...Object.keys(other.rows)])) {
-    const b = base ? base.rows[k] : undefined,
-      m = N.rows[k],
-      t = other.rows[k];
-    if (same(t, b)) continue;
-    moved = true;
-    if (same(m, b) || !m || (t && heldLater(t, m))) {
-      if (t) N.rows[k] = t;
-      else delete N.rows[k];
-    }
-  }
-  if (moved) N.n = Math.min(N.n, other.n);
-}
-/** Joins into `N` the rows' notes another tab's pass wrote since this pass read them (rowsJoined), before a row read is
-    decided against them: decided on its notes as read, a row that tab saved and noted meanwhile had no note here, or
-    an older one, and a deletion made since of what it saved read as deleted on one side and changed on the other,
-    which takes the row back. */
-export function notesJoined(N: Notes): void {
-  const stored = rowsStored();
-  if (stored === null || stored === written) return;
-  const other = notesIn(N.acct, N.ep, stored);
-  if (other) rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
-}
-/** Whether `text`, the rows' notes or small key as stored, is of a log later than `ep`: another tab signed out, or in, since. */
-export function ofLaterLog(text: string | null, ep: number): boolean {
-  try {
-    const m = rec(parseJson(text || 'null'));
-    return !!m && typeof m['ep'] === 'number' && m['ep'] > ep;
-  } catch (e) {
-    // Notes that cannot be read describe no log: written over, as any reader of them makes them again.
-    log('rows-notes', e);
-    return false;
-  }
-}
 /** Writes the notes, only while the log's own save succeeds: notes saved ahead of the log would describe a log the phone does not hold. Notes not written (the phone is full) are made again from the account at the next start. */
-export function notesOut(N: Notes, own = true): void {
-  if (!logOnPhone()) return;
-  /* Notes of a later log are never written over, as the document sync's are not (saveMeta): those of the log before,
-     written by a pass or a crossing whose request was answered after the other tab signed out and in, read there as no
-     notes at all, and that log's next pass decided every row it read with none, bringing deletions back. */
-  if (ofLaterLog(rowsStored(), N.ep)) return;
-  /* The notes were written since this pass read them, by another tab of this phone or by this tab's own count of a
-     record a sync removed (rowsRemoved): what was recorded is kept, never written over. A pass waits at most for
-     another tab's lock (rowsync.ts oneTab), so a tab frozen mid-pass comes back to notes another tab's pass moved on:
-     each row's note is joined (rowsJoined). */
+export function notesOut(N: Notes): void {
+  // Committed through the gate (gate.ts): a step whose view another copy moved writes nothing.
+  if (!logOnPhone() || !gateHolds()) return;
   const stored = rowsStored();
-  if (stored !== null && stored !== written) {
-    const other = notesIn(N.acct, N.ep, stored);
-    if (other) {
-      rowsJoined(N, other, written === null ? null : notesIn(N.acct, N.ep, written));
-      N.chk.removed = Math.max(N.chk.removed, other.chk.removed);
-      for (const k in other.gone) N.gone[k] ??= other.gone[k] ?? 0;
-      for (const f of other.find)
-        if (!N.find.some(x => x.at === f.at && x.key === f.key && x.why === f.why)) {
-          N.find.push(f);
-          N.chk.diffs++;
-          N.chk.clean = 0;
-          dayNow(N, today()).diffs++;
-        }
-      N.find.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-      while (N.find.length > FIND_MAX) N.find.shift();
-    }
-  }
   const rows: Record<string, string> = {};
   for (const k in N.rows) {
     const h = N.rows[k];
     if (h) rows[k] = heldText(h);
   }
   const text = JSON.stringify({ ...N, rows });
-  // `own` false: written from outside a pass while one is under way (rowsRemoved). The pass must then find the stored notes are not the ones it read, and keep what this write recorded.
   if (text === stored) {
-    if (own) written = text;
+    written = text;
     return;
   }
-  if (prefSet(ROWS_KEY, text) && own) written = text;
+  if (prefSet(ROWS_KEY, text)) {
+    written = text;
+    gateMove();
+  }
 }
 /** What the other parts of the rows forget with the notes: what they kept of the log and of the account. */
 const forgets = new Set<() => void>();
@@ -753,21 +689,16 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
   }
   return { N: notes, read };
 }
-/** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). `busy`: a pass is under way in this tab, and keeps them when it writes (notesOut). */
-export function notesRemoved(acct: string, ep: number, keys: readonly string[], busy: boolean): void {
+/** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). A pass never runs beside the sync in one tab (gate.ts), so the next pass reads them with the notes. */
+export function notesRemoved(acct: string, ep: number, keys: readonly string[]): void {
   const stored = rowsStored();
   const N = notesIn(acct, ep, stored);
   if (!N || !N.n) return;
   N.chk.removed += keys.length;
   const now = Date.now();
   for (const k of keys) N.gone[k] ??= now;
-  if (!busy) {
-    notes = N;
-    written = stored;
-  } else if (notes && notes.acct === acct && notes.ep === ep)
-    // The pass under way compares with the notes it holds: it must know these records went, or it would mark them deleted as its own.
-    for (const k of keys) notes.gone[k] ??= now;
-  notesOut(N, !busy);
+  notes = N;
+  notesOut(N);
 }
 /** The notes in memory; null before a pass read them for this account and log. */
 export const notesNow = (): Notes | null => notes;

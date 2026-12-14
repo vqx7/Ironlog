@@ -31,6 +31,8 @@ function bundleOf(dir) {
           "export { act, undoStep, toTrash } from './act';",
           // The sign-in's start and Sign Out's last steps, for tests/repro/signlib.js's account service.
           "export { cloudInit } from './sync';",
+          // A build with the gate (2.91) reaches the account through it, as the app does (sync.ts storeOf).
+          fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export function storeOf') ? "export { storeOf } from './sync';" : '',
           "export { undoForget } from './storage';",
           has('syncnotes') ? "export { notesEpNow, notesSeenNow } from './syncnotes';" : '',
           "export { normalize } from './normalize';",
@@ -42,6 +44,8 @@ function bundleOf(dir) {
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          // A build with the one lock for account work (2.91): Sign Out runs under it, as account.ts runs it.
+          has('gate') ? "export { accountWork } from './gate';" : '',
           // A build whose start stops where its log cannot be reached (storage.ts LOST_LINE, main.ts): the phones' start stops there too.
           fs.readFileSync(path.join(app, 'storage.ts'), 'utf8').includes('export const LOST_LINE') ? "export { LOST_LINE } from './storage';" : '',
           // A build whose sign-in asks first whether the sync may start this visit (2.85): the phones' sign-in asks it too.
@@ -174,7 +178,9 @@ function phoneOf(dir, o = {}) {
   const M = Object.create(Math); M.random = rnd;
   const mod = { exports: {} };
   new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
-  const E = (P.E = mod.exports);
+  /* The switch runs as the app runs it, inside the rows' pass, one step of account work (rows.ts gatePass): a script that
+     makes it at a moment of its own makes it so too, on a build with the one lock (2.91, gate.ts). */
+  const E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
   // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
   E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
   P.window = window; P.localStorage = localStorage; P.document = document;
@@ -224,7 +230,8 @@ function phoneOf(dir, o = {}) {
   /** Signed in to the account: the sync on, its first pull still to come (as cloudInit leaves it), unless the build's cloudInit would not turn it on this visit (syncMayStart: a visit whose log's database did not open, 2.85). */
   P.signIn = (acct, uid = 'u') => {
     if (P.lost || (E.syncMayStart && !E.syncMayStart())) return P;
-    E.cloud.db = acct.dbFor(P.name, net); E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P;
+    const db = acct.dbFor(P.name, net);
+    E.cloud.db = E.storeOf ? E.storeOf(db) : db; E.cloud.uid = uid; E.cloud.acct = uid; E.cloud.on = true; return P;
   };
   /** Waits for the rows' pass, which runs outside the sync's queue, to end. */
   P.settle = async () => {

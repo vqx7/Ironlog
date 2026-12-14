@@ -33,6 +33,7 @@ import { arr, rec } from './records';
 import type { Rec } from './records';
 import { mirrorInStep } from './rowsmirror';
 import { lookAtSwitch, rowSync, rowsSwitched, rowsUnsent, writeDocsBack } from './rowsync';
+import { isMoved } from './gate';
 
 /** How many times Switch back reads again and tries again when another phone writes in between. */
 const BACK_TRIES = 3;
@@ -46,8 +47,9 @@ export async function switchNow(): Promise<boolean> {
   } catch (e) {
     /* No answer, or the account refused: the switch is tried again at the next check. One that reached the account
        with its answer lost is learnt from the next read's layout, and this phone then crosses as any other does.
-       Refused because another phone wrote a row since this one read the account (rows_moved) is no fault. */
-    if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) log('rows-switch', e);
+       Refused because another phone wrote a row since this one read the account (rows_moved), or stopped at the gate
+       (gate.ts), is no fault. */
+    if (!isMoved(e) && !/rows_moved/.test(String(rec(e)?.['message'] || e))) log('rows-switch', e);
     return false;
   }
 }
@@ -129,12 +131,20 @@ async function trySwitch(): Promise<boolean> {
    a stop half way harms nothing and a tap again starts over. */
 /** Switch back from this phone (above): 'done', 'unsent' when something could not be saved first, or 'failed' (nothing changed in what decides). */
 export async function switchBack(): Promise<'done' | 'unsent' | 'failed'> {
-  try {
-    return await tryBack();
-  } catch (e) {
-    log('rows-back', e);
-    return 'failed';
-  }
+  const C = ctxNow();
+  if (!C) return 'failed';
+  // One step of account work (gate.ts): no other copy's step runs between its sync, its writes and the layout.
+  let r: 'done' | 'unsent' | 'failed' = 'failed';
+  await C.step(async () => {
+    try {
+      r = await tryBack();
+    } catch (e) {
+      // Stopped at the gate: the step starts again from the notes as stored.
+      if (!isMoved(e)) log('rows-back', e);
+      r = 'failed';
+    }
+  });
+  return r;
 }
 /** Switch back itself (switchBack). */
 async function tryBack(): Promise<'done' | 'unsent' | 'failed'> {

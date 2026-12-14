@@ -11,6 +11,7 @@ import { rec } from './records';
 import { acct, cloud, ui } from './store';
 import { log, logCut, onLog } from './storage';
 import { netFault } from './providers';
+import { isMoved } from './gate';
 
 /** The area this module's own failures are kept under on the phone: never sent. */
 const OWN = 'errlog';
@@ -72,7 +73,7 @@ function shapeOf(area: string, err: unknown): ErrRow | null {
   const E = rec(err);
   const stackText = E && typeof E['stack'] === 'string' ? E['stack'] : '';
   const fault = area === 'uncaught' || area === 'promise' || !!stackText;
-  if (!fault || netFault(err)) return null;
+  if (!fault || netFault(err) || isMoved(err)) return null;
   const raw = E && typeof E['message'] === 'string' ? E['message'] : typeof err === 'string' ? err : String(err);
   const message = cut(scrub(raw).trim(), MSG_MAX);
   if (!message) return null;

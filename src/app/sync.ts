@@ -53,7 +53,18 @@ import { rowsAsked, rowsBlocked, rowsDecideHere, rowsForget, rowsGate } from './
 import { backLog, crossBackOrSync, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
 import { rowsLogKeys } from './rowslog';
 import { acct, cloud, fx, setState, state, ui } from './store';
-import type { Base, CloudDb, CloudDbIn, CloudDoc, CloudRef, CloudSeen, CloudStatus, State, SyncNote } from './store';
+import type {
+  Base,
+  CloudDb,
+  CloudDbIn,
+  CloudDoc,
+  CloudRef,
+  CloudRows,
+  CloudSeen,
+  CloudStatus,
+  State,
+  SyncNote
+} from './store';
 import {
   KEY,
   capturePost,
@@ -97,6 +108,7 @@ import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH
 import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
 import type { Kept } from './twoplaces';
 import { firstJoin, joinLogs, madeHere } from './firstjoin';
+import { MOVED_TRIES, accountWork, gateAgain, gateMoved, gated, isMoved } from './gate';
 
 /** Sync's timings, in milliseconds: a save once the taps pause, a flush once
     they pause (the edit notes' own wait is the tracker's, edits.ts), the wait for any answer from the account,
@@ -304,12 +316,43 @@ function absorbLegacy(L: { bodyweights: unknown[]; measurements: unknown[] }): b
   );
   return true;
 }
-/** Queues a sync step after the ones in flight, so reads and writes never interleave. */
+/** Queues a sync step after the ones in flight, so reads and writes never interleave; each runs as account work (step). */
 export const cq = (fn: () => unknown): Promise<unknown> =>
-  (cloud.chain = cloud.chain.then(fn, () => {
-    // A step that failed does not stop the queue: the next step runs anyway, and each reports its own errors (cloudFail).
-    return fn();
-  }));
+  (cloud.chain = cloud.chain.then(
+    () => step(fn),
+    () => {
+      // A step that failed does not stop the queue: the next step runs anyway, and each reports its own errors (cloudFail).
+      return step(fn);
+    }
+  ));
+/* One step of account work, under the one lock and through the gate (gate.ts). Where another copy moved the gate while
+   it waited, it wrote and took in nothing after that, and it starts again from the notes and the log as stored, at most
+   MOVED_TRIES times; the next sync goes on after that. */
+async function step(fn: () => unknown): Promise<unknown> {
+  return accountWork(async () => {
+    for (let n = 0; ; n++) {
+      let out: unknown;
+      try {
+        out = await fn();
+      } catch (e) {
+        // Stopped at the gate (gateMoved says so): started again below from the notes and the log as stored.
+        if (!isMoved(e)) throw e;
+      }
+      if (!gateMoved()) return out;
+      if (n >= MOVED_TRIES || freshRead() === 'stop') return undefined;
+      gateAgain();
+    }
+  });
+}
+/** Takes the log and the notes as stored before a step starts again: another copy's save merged in, notes of another log taken whole. 'stop' where the step must not run now (that copy's documents still being read, or the notes name another account). */
+function freshRead(): 'stop' | 'go' {
+  const other = storedElsewhere();
+  if (other === 'reading') return 'stop';
+  if (other) mergeIn(other, false);
+  if (notesMoved() === 'stop') return 'stop';
+  notesCatchUp();
+  return 'go';
+}
 /** A promise, or a timeout error after ms; a failure that comes after the timeout is logged under `area`, so a slow one keeps its own reason. */
 export function withTimeout<T>(pr: Promise<T>, ms: number, area = 'sync-late'): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -356,6 +399,8 @@ function ref(id: string): CloudRef {
   return cloud.db.doc(`data/users/${cloud.uid}/${id}`);
 }
 function cloudFail(e: unknown): void {
+  // Stopped at the gate: started again by its queue (step), with nothing said.
+  if (isMoved(e)) return;
   const E = rec(e);
   const c = codeOf(e);
   /* The account's documents refused the write: its rows decide now (SUPABASE.md, Part 9). The layout is read, and the
@@ -649,13 +694,10 @@ function timesOut(id: string, chunk: unknown): Record<string, number> | undefine
 async function sessionFromCloud(d: DraftLike, legB: Base | null): Promise<boolean> {
   if (d.editingId || state.sessions.some(q => q.id === d.id)) return true;
   const id = chunkOf(d.date);
-  const ep0 = notesEpNow();
   const sn = await withTimeout(ref(id).get(), SYNC_MS.net, 'sync-read');
   // An edit made while the account was read is noted with its time before anything below reads or takes the log
   // (the rule above resyncLocalH).
   trackEdits();
-  // The notes moved to another log while it was read (above movedFrom): nothing is taken in, and the send hands over.
-  if (notesEpNow() !== ep0 || notesMoved()) return false;
   const sb = sn && sn.exists ? rec(sn.data()) : null;
   ownWrite(id, sb);
   const data = sb && typeof sb.json === 'string' ? parseJson(sb.json) : null;
@@ -942,25 +984,12 @@ function goneElsewhere(): boolean {
   cloudStop();
   return true;
 }
-/* A request of a sync begun on the notes of log `ep0` may come back after they moved to another log: heard from the other
-   tab (onStorage takes them whole) or found here (notesMoved). What it read or wrote then is no agreement of the log
-   they describe, and noted in them it said the account held a document that log never had, so the next pull read its
-   sessions as deleted here and deleted them from the account. */
-/** Whether the notes moved to another log since a sync began on log `ep0` (above): 'stop' or 'pull' as notesMoved says, null where they did not. */
-function movedFrom(ep0: number): 'stop' | 'pull' | null {
-  const moved = notesMoved();
-  if (moved || notesEpNow() === ep0) return moved;
-  pulled = false;
-  return goneElsewhere() ? 'stop' : 'pull';
-}
 /** Writes every document that changed here to the account; one the account changed meanwhile is merged first, or taken in with every other changed one by a pull (above). */
 export async function cloudFlush(): Promise<void> {
   if (!cloud.on || !syncMayStart()) return;
   const moved = notesMoved();
   if (moved === 'stop') return;
   if (moved === 'pull') return pullAll(0);
-  // The log whose notes this send works on (above movedFrom).
-  const ep0 = notesEpNow();
   // An account whose rows decide is synced by its rows (rowsync.ts); its documents are never written again here.
   if (rowsDecideHere()) return rowSync();
   if (rowsBackDue()) return crossBackOrSync();
@@ -1027,176 +1056,169 @@ export async function cloudFlush(): Promise<void> {
         lostNote(dn.lost);
       }
     };
-    for (const x of todo) {
-      let done = false;
-      for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
-        /* Read before write. If another device changed this document since we last agreed on it, merge record by
+    try {
+      if (await sendEach()) return;
+    } catch (e) {
+      // Stopped at the gate (gate.ts): what was taken in before is written and shown, and the step starts again.
+      if (!isMoved(e)) throw e;
+      tellTakenIn();
+      return;
+    }
+    /** The documents sent one by one; true where the send stopped early (handed over to a pull, or gave up), and nothing after it in the send runs. */
+    async function sendEach(): Promise<boolean> {
+      for (const x of todo) {
+        let done = false;
+        for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
+          /* Read before write. If another device changed this document since we last agreed on it, merge record by
            record instead of overwriting, or take it in by a pull (above cloudFlush). */
-        const knew = cloud.meta[x.id]?.h;
-        const snap = await withTimeout(ref(x.id).get(), SYNC_MS.net, 'sync-read');
-        // An edit made while the account was read is noted with its time before the edit time is read below (the
-        // rule above resyncLocalH).
-        trackEdits();
-        // The notes moved to another log while it was read (above movedFrom): nothing more is sent on the notes before.
-        const moved = movedFrom(ep0);
-        if (moved) {
-          tellTakenIn();
-          if (moved === 'pull') await pullAll(stat.conflicts);
-          return;
-        }
-        /* The other tab synced this document while it was read: the copy read is older than the one the notes now say the
-           account holds, and merged against them it read as the account's change and undid that tab's save. It is read
-           again. */
-        if (cloud.meta[x.id]?.h !== knew) continue;
-        // The other tab's documents began to be read while this one was (above): nothing more is sent until they are in.
-        if (storedElsewhere() === 'reading') {
-          tellTakenIn();
-          return;
-        }
-        ownWrite(x.id, snap && snap.exists ? rec(snap.data()) : null);
-        const m = cloud.meta[x.id];
-        /* Sets logged while that read was in flight are in state, not in the
+          const snap = await withTimeout(ref(x.id).get(), SYNC_MS.net, 'sync-read');
+          // An edit made while the account was read is noted with its time before the edit time is read below (the
+          // rule above resyncLocalH).
+          trackEdits();
+          // The other tab's documents began to be read while this one was (above): nothing more is sent until they are in.
+          if (storedElsewhere() === 'reading') {
+            tellTakenIn();
+            return true;
+          }
+          ownWrite(x.id, snap && snap.exists ? rec(snap.data()) : null);
+          const m = cloud.meta[x.id];
+          /* Sets logged while that read was in flight are in state, not in the
            copy taken before it. Work from the current document, or the merge
            below would write the older copy back and lose them. */
-        let json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
-        const b = snap && snap.exists ? rec(snap.data()) : null;
-        // The write below goes through only while the account's copy is still this one.
-        const seen = seenOf(b);
-        // The account's copy as taken in here, when it was: the base of the next merge if the write finds it changed.
-        let took: SyncNote | null = null;
-        /* Changed in the cloud means its content differs from what we last
+          let json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
+          const b = snap && snap.exists ? rec(snap.data()) : null;
+          // The write below goes through only while the account's copy is still this one.
+          const seen = seenOf(b);
+          // The account's copy as taken in here, when it was: the base of the next merge if the write finds it changed.
+          let took: SyncNote | null = null;
+          /* Changed in the cloud means its content differs from what we last
            agreed on. Timestamps are not compared: they come from each device's
            own clock, and one running behind made a newer write look older. */
-        if (b && typeof b.json === 'string' && (!m || hashStr(b.json) !== m.h)) {
-          let rd: unknown = null;
-          try {
-            rd = parseJson(b.json);
-          } catch (e) {
-            log('sync-parse', e);
-          }
-          if (rd) {
-            const ret = Number(b.et) || Number(b.at);
-            const remoteWins = ret > (cloud.editAt[x.id] || 0),
-              rt = timesIn(b.rt);
-            const mine = parseJson(json);
-            const clashed = stat.conflicts,
-              lostBefore = stat.lost.length;
-            const merged = mergeChunk(x.id, baseFor(x.id, m, legB), mine, rd, clashRule(x.id, rt, remoteWins), stat);
-            // The workout here before this flush took anything in, for what is said after it; each merge reads the one here now.
-            const prev = x.id === 'draft' ? state.draft : null;
-            const mergedDraft = x.id === 'draft' ? draftOf(merged) : null;
-            /* Merged alone only while no record moves between documents with it (above cloudFlush). This copy of the
+          if (b && typeof b.json === 'string' && (!m || hashStr(b.json) !== m.h)) {
+            let rd: unknown = null;
+            try {
+              rd = parseJson(b.json);
+            } catch (e) {
+              log('sync-parse', e);
+            }
+            if (rd) {
+              const ret = Number(b.et) || Number(b.at);
+              const remoteWins = ret > (cloud.editAt[x.id] || 0),
+                rt = timesIn(b.rt);
+              const mine = parseJson(json);
+              const clashed = stat.conflicts,
+                lostBefore = stat.lost.length;
+              const merged = mergeChunk(x.id, baseFor(x.id, m, legB), mine, rd, clashRule(x.id, rt, remoteWins), stat);
+              // The workout here before this flush took anything in, for what is said after it; each merge reads the one here now.
+              const prev = x.id === 'draft' ? state.draft : null;
+              const mergedDraft = x.id === 'draft' ? draftOf(merged) : null;
+              /* Merged alone only while no record moves between documents with it (above cloudFlush). This copy of the
                workout lost (closed or replaced): the session it may have become on the other phone is read first,
                before anything here changes, so its sets join that session rather than making a second one of its id,
                and a read that fails (the connection gone mid-flush) leaves the workout here as it was, for the retry. */
-            const alone =
-              x.id === 'draft'
-                ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || (await sessionFromCloud(prev, legB))
-                : !movesBetweenDocs(x.id, mine, merged);
-            if (!alone) {
-              /* This document's merge is dropped, to be made again by the pull, which says its clashes; those of the
+              const alone =
+                x.id === 'draft'
+                  ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || (await sessionFromCloud(prev, legB))
+                  : !movesBetweenDocs(x.id, mine, merged);
+              if (!alone) {
+                /* This document's merge is dropped, to be made again by the pull, which says its clashes; those of the
                  documents taken in before it are said with them (or at once, when the send gives up). */
-              stat.conflicts = clashed;
-              stat.lost.length = lostBefore;
-              if (++handedOver > HAND_OVERS) {
-                handedOver = 0;
-                tellTakenIn();
-                log('sync-flush', { code: 'raced', ids: [x.id] });
-                cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
-                return;
+                stat.conflicts = clashed;
+                stat.lost.length = lostBefore;
+                if (++handedOver > HAND_OVERS) {
+                  handedOver = 0;
+                  tellTakenIn();
+                  log('sync-flush', { code: 'raced', ids: [x.id] });
+                  cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
+                  return true;
+                }
+                await pullAll(stat.conflicts);
+                return true;
               }
-              await pullAll(stat.conflicts);
-              return;
-            }
-            recordTimesAfter(x.id, mine, rd, merged, rt);
-            cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
-            if (x.id === 'draft' && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
-            const agreed = x.id === 'draft' && m && m.b ? m.b.draft : null;
-            const before = rowsLogKeys();
-            applyChunk(x.id, merged);
-            rowsRemoved(before);
-            // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
-            undoKeeps(stat.lost.splice(lostBefore));
-            adopted = true;
-            writeTakenIn();
-            took = { h: hashStr(b.json), at: Number(b.at), b: baseOf(x.id, rd) };
-            if (x.id === 'draft' && dn) {
-              // The copy that lost (this device's, dirty here, or the account's, which a later edit here replaced) keeps its sets.
-              const remoteDraft = draftOf(rec(rd));
-              if (changedSince(prev, agreed)) dn.kept = keepLost(prev, mergedDraft, agreed, remoteWins) || dn.kept;
-              if (changedSince(remoteDraft, agreed))
-                dn.lost = keepLost(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
-              if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again = true;
-            }
-            if (x.id === 'core' && absorbLegacy(legacyBody(rec(rd)))) moreBody = true;
-            // What was taken in is taken as seen at once, so an edit made at the next wait is all the tracker finds
-            // (the rule above resyncLocalH).
-            resyncLocalH();
-            json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
-            if (hashStr(json) === hashStr(b.json)) {
-              cloud.meta[x.id] = took;
-              saveMeta();
-              done = true;
-              continue;
+              recordTimesAfter(x.id, mine, rd, merged, rt);
+              cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
+              if (x.id === 'draft' && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
+              const agreed = x.id === 'draft' && m && m.b ? m.b.draft : null;
+              const before = rowsLogKeys();
+              applyChunk(x.id, merged);
+              rowsRemoved(before);
+              // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
+              undoKeeps(stat.lost.splice(lostBefore));
+              adopted = true;
+              writeTakenIn();
+              took = { h: hashStr(b.json), at: Number(b.at), b: baseOf(x.id, rd) };
+              if (x.id === 'draft' && dn) {
+                // The copy that lost (this device's, dirty here, or the account's, which a later edit here replaced) keeps its sets.
+                const remoteDraft = draftOf(rec(rd));
+                if (changedSince(prev, agreed)) dn.kept = keepLost(prev, mergedDraft, agreed, remoteWins) || dn.kept;
+                if (changedSince(remoteDraft, agreed))
+                  dn.lost = keepLost(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
+                if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again = true;
+              }
+              if (x.id === 'core' && absorbLegacy(legacyBody(rec(rd)))) moreBody = true;
+              // What was taken in is taken as seen at once, so an edit made at the next wait is all the tracker finds
+              // (the rule above resyncLocalH).
+              resyncLocalH();
+              json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
+              if (hashStr(json) === hashStr(b.json)) {
+                cloud.meta[x.id] = took;
+                saveMeta();
+                done = true;
+                continue;
+              }
             }
           }
-        }
-        // One document over the size cap must not stop the others from syncing.
-        if (json.length > DOC_MAX) {
-          tooBig.push(x.id);
-          log('sync-flush', { code: 'too_big', id: x.id, len: json.length });
-          done = true;
-          continue;
-        }
-        const at = Date.now();
-        /* Sent with the time of the last edit made to it, here or in the copy taken in (editAt). A document this
+          // One document over the size cap must not stop the others from syncing.
+          if (json.length > DOC_MAX) {
+            tooBig.push(x.id);
+            log('sync-flush', { code: 'too_big', id: x.id, len: json.length });
+            done = true;
+            continue;
+          }
+          const at = Date.now();
+          /* Sent with the time of the last edit made to it, here or in the copy taken in (editAt). A document this
            phone took from the account under an older build has none: it is sent with the time of the copy last
            agreed, never this moment, which made a change the app made on its own (a newer build's reading of an old
            log) outrank a lifter's edit made before it on another phone. A document never agreed is new here: this
            moment. */
-        const rt = timesOut(x.id, parseJson(json));
-        const doc: CloudDoc = {
-          v: 1,
-          at,
-          et: cloud.editAt[x.id] || (m ? m.at : at),
-          w: writeMark(),
-          json,
-          // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
-          ...(rt ? { rt } : {})
-        };
-        // Kept until the answer comes, so a write applied whose answer is lost is known as this device's own (ownWrite).
-        cloud.sent[x.id] = {
-          w: doc.w,
-          uid: cloud.uid || '',
-          from: m ? m.h : '',
-          note: { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) }
-        };
-        saveMeta();
-        const wrote = await withTimeout(ref(x.id).setIf(doc, seen), SYNC_MS.net, 'sync-write');
-        // Answered after the notes moved to another log (above movedFrom): not noted in them.
-        const late = movedFrom(ep0);
-        if (late) {
-          tellTakenIn();
-          if (late === 'pull') await pullAll(stat.conflicts);
-          return;
-        }
-        delete cloud.sent[x.id];
-        if (wrote) {
-          cloud.meta[x.id] = { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) };
+          const rt = timesOut(x.id, parseJson(json));
+          const doc: CloudDoc = {
+            v: 1,
+            at,
+            et: cloud.editAt[x.id] || (m ? m.at : at),
+            w: writeMark(),
+            json,
+            // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
+            ...(rt ? { rt } : {})
+          };
+          // Kept until the answer comes, so a write applied whose answer is lost is known as this device's own (ownWrite).
+          cloud.sent[x.id] = {
+            w: doc.w,
+            uid: cloud.uid || '',
+            from: m ? m.h : '',
+            note: { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) }
+          };
           saveMeta();
-          done = true;
-        } else {
-          /* Another device wrote it between the read and this write (landing over that write would take its
+          const wrote = await withTimeout(ref(x.id).setIf(doc, seen), SYNC_MS.net, 'sync-write');
+          delete cloud.sent[x.id];
+          if (wrote) {
+            cloud.meta[x.id] = { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) };
+            saveMeta();
+            done = true;
+          } else {
+            /* Another device wrote it between the read and this write (landing over that write would take its
              sets off every phone, unsaid). What was taken in from the copy read is
              merged here now, so that copy is the base the next read is merged against. */
-          log('sync-race', { id: x.id, tries: tries + 1 });
-          if (took) {
-            cloud.meta[x.id] = took;
-            saveMeta();
+            log('sync-race', { id: x.id, tries: tries + 1 });
+            if (took) {
+              cloud.meta[x.id] = took;
+              saveMeta();
+            }
           }
         }
+        if (!done) raced.push(x.id);
       }
-      if (!done) raced.push(x.id);
+      return false;
     }
     tellTakenIn();
     /* Written first by another device every time it was tried: not synced, and tried again later, as after a
@@ -1233,10 +1255,7 @@ export async function cloudFlush(): Promise<void> {
 async function writeBack(): Promise<boolean> {
   const db = cloud.db;
   if (!db || !cloud.uid) return false;
-  // The log whose notes this writes for (above movedFrom): moved meanwhile, nothing more is written or noted.
-  const ep0 = notesEpNow();
   const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
-  if (movedFrom(ep0)) return false;
   const read = new Map<string, Rec | null>();
   for (const d of snap.docs) if (d.exists && isChunkId(d.id)) read.set(d.id, rec(d.data()));
   const mine = chunksOf(state);
@@ -1255,7 +1274,6 @@ async function writeBack(): Promise<boolean> {
       back: true
     };
     if (!(await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, 'sync-write'))) return false;
-    if (movedFrom(ep0)) return false;
     cloud.meta[id] = { h: hashStr(json), at, b: baseOf(id, parseJson(json)) };
   }
   // The profile photo too, as the rows hold it, with its own change time: its document still holds the one of the switch.
@@ -1286,8 +1304,6 @@ async function crossBack(): Promise<boolean> {
   const db = cloud.db;
   if (!db || !cloud.uid) return false;
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
-  // The log whose notes this crossing works on (above movedFrom): moved while it read, nothing read is taken in.
-  const ep0 = notesEpNow();
   try {
     snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
   } catch (e) {
@@ -1295,7 +1311,6 @@ async function crossBack(): Promise<boolean> {
     cloudFail(e);
     return false;
   }
-  if (movedFrom(ep0)) return false;
   /* An edit made while the documents were read is noted now, with its time, as the pull notes one (cloudPull): the
      crossing below decides it as this phone's change, which it is, and never takes the documents' copy over it. */
   trackEdits();
@@ -1652,17 +1667,8 @@ export async function cloudPull(): Promise<void> {
   // Never called with an argument: the queue (cq) hands each step what the step before it returned.
   return pullAll(0);
 }
-/** How many times a pull reads the account again when the other tab synced while its read was on its way (pullAll). */
-const PULL_AGAIN = 2;
-/** What the notes say the account holds, by document, to tell whether another tab synced meanwhile (pullAll). */
-const agreedNow = (): string =>
-  JSON.stringify(
-    Object.keys(cloud.meta)
-      .sort()
-      .map(k => [k, cloud.meta[k]?.h])
-  );
-/** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own; `again`, how many times it has read the account again. */
-async function pullAll(said: number, again = 0): Promise<void> {
+/** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own. */
+async function pullAll(said: number): Promise<void> {
   if (!cloud.on || !cloud.db || !syncMayStart()) return;
   // Moved to another log for this account, the notes are taken and this pull goes on, on them (above notesMoved).
   if (notesMoved() === 'stop') {
@@ -1679,8 +1685,6 @@ async function pullAll(said: number, again = 0): Promise<void> {
   }
   if (rowsStop()) return;
   setCloud('connecting');
-  // The log whose notes this pull works on (above movedFrom).
-  const ep0 = notesEpNow();
   const began = Date.now();
   // The account's layout is asked for beside its documents: what it says stops this sync below, or its send (cloudFlush).
   const gate = rowsGate();
@@ -1691,7 +1695,6 @@ async function pullAll(said: number, again = 0): Promise<void> {
     if (rowsDecideHere()) return rowSync();
   }
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
-  const knew = agreedNow();
   try {
     snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
   } catch (e) {
@@ -1725,26 +1728,6 @@ async function pullAll(said: number, again = 0): Promise<void> {
   }
   if (other != null) mergeIn(other, false);
   notesCatchUp();
-  /* The notes moved to another log while this read was on its way, heard from the other tab or found here (above
-     movedFrom): nothing read is taken in against them, and the account is read again on the notes taken. Taken in, a first sign-in's read overtaken by a Sign Out put the
-     account's log back on the phone signed out, and the next sign-in read it as this phone's own. */
-  const moved = movedFrom(ep0);
-  if (moved === 'stop') {
-    conflictNote({ conflicts: said });
-    return;
-  }
-  if (moved === 'pull') return pullAll(said, again);
-  /* The other tab synced while this read was on its way: the account holds what it saved there, which this read may not,
-     and read against the other tab's notes that read's older copies looked changed in the account and were taken in,
-     undoing that tab's saves in both tabs and, sent back, in the account. The account is read again, and a read
-     overtaken every time takes nothing in. */
-  if (agreedNow() !== knew) {
-    if (again < PULL_AGAIN) return pullAll(said, again + 1);
-    // Overtaken every time: nothing read is taken in, and the sync reads again at its next try.
-    conflictNote({ conflicts: said });
-    cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
-    return;
-  }
   writers = writersOf(snap.docs);
   /* The profile photo, from the same listing: a document of its own, so nothing below reads it. It is settled once the
      log is taken in, since its write is a request: made before, the notes could move to another log while it was on
@@ -1895,27 +1878,46 @@ function stillSeen(d: Rec | null, seen: CloudSeen): boolean {
 /* The document store the sync writes through. The account backend (scripts/cloud-supabase.js) writes
    conditionally on the server, in one step. Claude's db, which only the suites still inject as their stand-in cloud
    (CLAUDE.md), writes plainly, so its conditional write here reads, compares and writes: exact for the stand-in,
-   whose documents live in one test's page or are written one request at a time. */
-function storeOf(raw: CloudDbIn): CloudDb {
+   whose documents live in one test's page or are written one request at a time. Every request goes through the gate
+   (gate.ts), so no step can send or take in past another copy's commit. */
+/** The account's store as the sync reaches it: each request through the gate; the suites' phones reach theirs through it too. */
+export function storeOf(raw: CloudDbIn): CloudDb {
   return {
-    rows: raw.rows,
+    rows: raw.rows && rowsGated(raw.rows),
     errors: raw.errors,
-    collection: p => raw.collection(p),
+    collection: p => {
+      const c = raw.collection(p);
+      return { get: () => gated(() => c.get()) };
+    },
     doc(path) {
       const d = raw.doc(path);
       return {
-        get: () => d.get(),
-        async setIf(doc, seen) {
-          if (typeof d.setIf === 'function') return d.setIf(doc, seen);
-          if (typeof d.set !== 'function') throw new Error('The cloud store cannot write.');
-          const now = await d.get();
-          if (!stillSeen(now && now.exists ? rec(now.data()) : null, seen)) return false;
-          await d.set(doc);
-          return true;
-        }
+        get: () => gated(() => d.get()),
+        setIf: (doc, seen) => gated(() => setIfOn(d, doc, seen))
       };
     }
   };
+}
+/** The account's rows with every request through the gate (gate.ts). */
+function rowsGated(R: CloudRows): CloudRows {
+  const G: CloudRows = {
+    push: (rows, top) => gated(() => R.push(rows, top)),
+    pull: (since, most) => gated(() => R.pull(since, most)),
+    digest: () => gated(() => R.digest()),
+    list: (since, most) => gated(() => R.list(since, most))
+  };
+  const g = R.guarded;
+  if (typeof g === 'function') G.guarded = () => gated(() => g.call(R));
+  return G;
+}
+/** A conditional write on a backend that has one, else read, compared and written (above). */
+async function setIfOn(d: ReturnType<CloudDbIn['doc']>, doc: CloudDoc, seen: CloudSeen): Promise<boolean> {
+  if (typeof d.setIf === 'function') return d.setIf(doc, seen);
+  if (typeof d.set !== 'function') throw new Error('The cloud store cannot write.');
+  const now = await d.get();
+  if (!stillSeen(now && now.exists ? rec(now.data()) : null, seen)) return false;
+  await d.set(doc);
+  return true;
 }
 /* Where the cloud copy lives. The standalone app's backend
    (scripts/cloud-supabase.js) plugs in by defining window.ironlogCloud as an
@@ -1991,10 +1993,8 @@ export const cloudFirstPull = (): boolean => cloud.on && firstPull;
      switch made. A browser without Web Locks (Safari before 15.4) runs it at
      once. */
 /** Runs fn in one tab of this app at a time (above); at once where the browser has no Web Locks. */
-async function oneTab<T>(fn: () => Promise<T>): Promise<T> {
-  const L = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (L && typeof L.request === 'function') return await L.request(KEY + '.account', () => fn());
-  return fn();
+async function oneTab<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  return accountWork(fn);
 }
 /** The notes as stored now, and the log with them when another tab moved them to another account: a tab acts on what is stored, not on what it read before (above). */
 function readStored(): void {
@@ -2644,7 +2644,8 @@ export function syncStart(): void {
     unsent: hasUnsent,
     pulledAt: () => readBegan,
     stop: rowsStop,
-    writers: () => writers
+    writers: () => writers,
+    step: fn => cq(fn)
   });
   rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), writeBack, crossBack });
   // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written, that log first taken as seen.

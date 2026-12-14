@@ -2487,7 +2487,12 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(st.inUse.join() === 's-b1' && st.saved.join() === 's-b1' && st.notes === 'acctB' && !st.on, 'the save of A\'s log refused: the log and its notes are put back as they were (B\'s, naming B), and the sync does not start', st);
       ok(st.aside.join() === 'acctA', 'A\'s log is still kept aside, and nothing of B\'s was kept aside in its place', st.aside);
       ok(!!(await P.shown(/could not save this account's log/)), 'and the phone says so', await P.toast());
-      await P.reopen(); await P.flush();
+      /* Reopened, the app asks again which log to use. Since 2.91 one copy's account work runs at a time, the question
+         holding it, so a sync asked for meanwhile waits for the answer; nothing is written to either account. */
+      await P.reopen();
+      const asking = await P.ev(() => !!window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm');
+      P.flush().catch(() => {}); await wait(1500);
+      ok(asking, 'reopened: the question which log to use is asked again', asking);
       ok(cloud.sessionsIn('acctA').map(s => s.id).join() === 's-a1' && cloud.sessionsIn('acctB').map(s => s.id).join() === 's-b1', 'reopened: account A still holds only s-a1 and account B only s-b1 (on the stack as reviewed, B\'s log synced into A as A\'s own and s-a1 was gone)', { a: cloud.sessionsIn('acctA').map(s => s.id), b: cloud.sessionsIn('acctB').map(s => s.id) });
     }
     // F1 with nothing kept aside: "Use this account's log" for a new account C, the save of the new log refused. The phone
@@ -2503,8 +2508,9 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       P.ev(() => window.__ironlog.cloudInit()).catch(() => {}); await wait(900);
       await refuseSave(P);
       await P.page.click('#modal [data-act="mAlt"]'); await wait(1500);
-      await P.reopen(); await P.flush();
-      await P.sync();
+      // Reopened, the question is asked again and a sync waits for its answer (2.91, as above): nothing is written meanwhile.
+      await P.reopen();
+      P.sync().catch(() => {}); await wait(1500);
       ok(!cloud.sessionsIn('acctC').length && (await P.ev(() => window.__ironlog.cloudState().acct)) === 'acctA', 'the same with nothing kept aside (account C): reopened, nothing of A\'s log is in C, and the notes still name A (on the stack as reviewed, A\'s log was merged into C)', { c: cloud.sessionsIn('acctC').map(s => s.id), acct: await P.ev(() => window.__ironlog.cloudState().acct) });
     }
 

@@ -18,11 +18,13 @@ const ok = (c, what, extra) => { if (!c) fails++; console.log((c ? 'ok   ' : 'FA
 const note = (...a) => console.log('note', ...a);
 const turn = () => new Promise(r => setImmediate(r));
 const turns = async n => { for (let k = 0; k < n; k++) await turn(); };
+const { untilOf } = require(path.join(STACK, 'tests', 'repro', 'rc55lib'));
 (async () => {
   const { rowsDb } = require(path.join(STACK, 'tests', 'rowsdb'));
   const R = await rowsDb();
   const C = accountOf({ rows: { R, name: 'rc54pull' + HOW } });
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
+  const until = untilOf(clock);
   const G = tabGroup();
   const A = await phoneOf(dir, { name: 'A', clock, seed: 311, group: G }).start(S => { S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s3', '2026-10-27'), mkSession('s4', '2026-10-28')); S.settings.onboarded = true; });
   clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); await A.settle();
@@ -52,7 +54,9 @@ const turns = async n => { for (let k = 0; k < n; k++) await turn(); };
   clock.t += 2000;
   A.E.act(() => { const S = A.state(); A.E.setState(A.E.normalize({ ...S, bodyweights: [...S.bodyweights, { id: 'w1', date: '2026-12-08', kg: 81, demo: false }] })); });
   await turns(10);
-  clock.t += 2000; await A.tick(); await A.sync(); await A.settle(); await turns(40);
+  // From 2.91 tab A's account work waits for tab B's under the one lock, for at most 10 s (gate.ts LOCK_MS): the clock runs
+  // on until tab A goes on, and the gate keeps tab B from taking in or writing what it read before.
+  clock.t += 2000; await until(A, A.tick()); await until(A, A.sync()); await A.settle(); await turns(40);
   note('tab A saved them to the account:', JSON.stringify(acct()));
   ok(acct().s3 === 'corrected in tab A' && acct().s4 === 'in Recently Deleted' && acct().w1, '(setup) the account holds what was done in tab A', acct());
   if (HOW === 'slow') ok(nt(B, 's3') === 'corrected in tab A' && place(B, 's4') === 'in Recently Deleted', '(setup) tab B has heard tab A\'s saves', [nt(B, 's3'), place(B, 's4')]);
