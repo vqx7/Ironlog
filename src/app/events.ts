@@ -8,13 +8,12 @@ import { LIMITS, within } from './records';
 import { BW_ACTS } from './bwnudge';
 import { isDate, today } from './util';
 import { bwShare } from './library';
-import { DIRTY_SAID } from './format';
 import { FORM_SHEETS } from './layout';
 import { ui } from './store';
 import type { ExEdit } from './modals';
 import { drawnBeforeToday, fieldOf, fitLines } from './view';
 import { closeModal, modalFocusables, pageBack, render, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say } from './toast';
 import { picsRefresh } from './pics';
 import { log } from './storage';
 import { tick, wakeOn } from './timer';
@@ -175,7 +174,7 @@ function onOutside(e: MouseEvent): void {
   if (e.target !== e.currentTarget) return;
   // A half-filled new exercise or note is not thrown away by a stray tap.
   if (ui.modal && ui.modal.dirty) {
-    toast(DIRTY_SAID);
+    say('saveOrCancel');
     return;
   }
   closeModal();
@@ -306,7 +305,7 @@ function onChange(e: Event): void {
   if (t.dataset.mbind) return;
   if (t.dataset.pbind === 'date' && m && m.kind === 'past') {
     if (isDate(t.value) && t.value <= today()) m.date = t.value;
-    else toast('Pick today or an earlier date');
+    else say('pickEarlierDate');
     renderModal();
     return;
   }
@@ -352,7 +351,7 @@ function onKey(e: KeyboardEvent): void {
   if (workoutKey(e)) return;
   // Escape closes a sheet as a tap outside it does: one with something typed in it stays.
   if (e.key === 'Escape' && ui.modal) {
-    if (ui.modal.dirty) toast(DIRTY_SAID);
+    if (ui.modal.dirty) say('saveOrCancel');
     else closeModal();
     return;
   }

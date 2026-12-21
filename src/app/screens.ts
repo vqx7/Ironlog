@@ -14,7 +14,7 @@ import { unpark } from './park';
 import { drawScreen, drawing, dragDrop, dragStart } from './view';
 import { applyTheme, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
 import type { Sheets } from './page';
-import { toast } from './toast';
+import { sayWith } from './toast';
 import { stopTimer, wakeOff } from './timer';
 import { killCharts, mountCharts } from './graphs';
 import { drawWeekBar } from './week';
@@ -227,7 +227,7 @@ function moveSecKey(g: Element, dir: number): void {
   const ng = n && n.querySelector('.sgrip');
   if (ng instanceof HTMLElement) ng.focus();
   if (n) n.scrollIntoView({ block: 'nearest' });
-  toast(`Moved ${dir < 0 ? 'up' : 'down'}`);
+  sayWith('movedWay', { up: dir < 0 });
 }
 
 /** Makes Plan's lists draggable: a day's exercises, the days of a numbered cycle, and the library to copy from. */

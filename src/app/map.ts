@@ -33,7 +33,7 @@ import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
 import { noLog, onTarget } from './display';
 import { section, tipButton } from './view';
-import { toast } from './toast';
+import { sayWith } from './toast';
 import { rerenderKeepScroll } from './page';
 
 /* ---------- the flat figures ---------- */
@@ -629,7 +629,10 @@ function map3dTap(cx: number, cy: number): void {
   // On an exercise's body a tap names the muscle; the week's numbers are on Today.
   const hb = b3Host();
   if (hb && hb.id === 'bm3dx' && B3.ex) {
-    toast(`${ML[m] || m}${m === B3.ex.main ? ': main' : B3.ex.help.includes(m) ? ': helper' : ''}`);
+    sayWith('muscleOf', {
+      muscle: ML[m] || m,
+      role: m === B3.ex.main ? 'main' : B3.ex.help.includes(m) ? 'helper' : null
+    });
     return;
   }
   ui.mapSel = ui.mapSel === m ? null : m;

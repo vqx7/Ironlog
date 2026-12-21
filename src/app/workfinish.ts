@@ -47,7 +47,7 @@ import type { Pr } from './model';
 import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
-import { toast, undoToastHide } from './toast';
+import { say, undoToastHide } from './toast';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
 
@@ -55,8 +55,6 @@ import { pageTo } from './frame';
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
 /** A session open longer than this many minutes was left open, so it is not timed. */
 const TIMED_MAX_MIN = 360;
-/** Said when a workout set aside for an edit or a past workout comes back. */
-export const BACK_SAID = ' Your workout in progress is back: Resume it on Today.';
 
 /* A lift back after a long break whose session beat every set since it came back, under its older best (V 2026-11-10: the lifter knows when they hit new numbers; an old best is never the goal). Said in the recap as
    Heaviest yet is, not counted as a PR: the heaviest set since if this session made it, else the set behind the best
@@ -382,10 +380,11 @@ export function finishNow(): void {
       ui.todayDay = null;
       pageTo(0);
       render();
-      toast(`Cardio saved. No lifting session was recorded.${back ? BACK_SAID : ''}`);
+      say('cardioOnlySaved');
+      if (back) say('workoutBack');
       return;
     }
-    toast('Mark at least one set done');
+    say('markOneSet');
     return;
   }
   const blanks: string[] = [];
@@ -671,10 +670,11 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   pageTo(0);
   render();
   if (editing) {
-    toast(`Session updated.${back ? BACK_SAID : ''}`);
+    say('sessionUpdated');
+    if (back) say('workoutBack');
     return;
   }
-  if (back) toast(BACK_SAID.trim());
+  if (back) say('workoutBack');
   const lines = [
     `${work} working set${work === 1 ? '' : 's'}, ${hard} ${rirHalfOn() ? 'counted toward the week' : 'counted as hard'}${miss ? `, and ${miss} missed` : ''}`
   ];

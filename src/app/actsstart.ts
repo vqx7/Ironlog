@@ -21,7 +21,7 @@ import { parkDraft } from './park';
 import { sessionsOn } from './display';
 import { calBounds } from './calendar';
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
-import { toast, toastQuiet } from './toast';
+import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
 import type { Tap } from './workstate';
@@ -119,7 +119,7 @@ function resumeOpen(): boolean {
   ui.tab = 'today';
   pageTo(0);
   render();
-  toast('Your workout is open. **Finish** or **Discard** it first.');
+  say('workoutOpenFirst');
   return true;
 }
 
@@ -232,7 +232,7 @@ function discardFor(go: () => void): void {
       { inProgress: true, undo: true }
     );
   go();
-  if (keep) toast('Workout discarded', true);
+  if (keep) say('workoutDiscarded');
 }
 
 function pastOpen(t: Tap | null | undefined): void {
@@ -382,7 +382,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    toast(`Trimmed to ${estMin(min5(pl.est))}`, true);
+    sayWith('trimmed', { est: estMin(min5(pl.est)) });
   },
   /* Log a workout now is a freestyle choice (the starter's 4 days a week
      would become the bar for someone training 3 times as they liked,
@@ -451,7 +451,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         true,
         cards
       );
-      toast(day ? `${day.name} started with the same exercises` : 'Started as a freestyle session');
+      if (day) sayWith('startedSame', { day: day.name });
+      else say('startedFreestyle');
     };
     // A start with a workout open opens it, as every start does, never offering to throw it away.
     if (resumeOpen()) return;
@@ -536,7 +537,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const eq = new Set(m.equip);
     const pl = eqPlan(day, eq).filter(x => x.to);
     if (!pl.length) {
-      toast('Nothing in this workout fits that equipment');
+      say('nothingFits');
       return;
     }
     ui.eqLast = m.equip.slice();

@@ -52,7 +52,7 @@ import { NO_ANSWER } from './report';
 import { act } from './act';
 import { isDayLabel, machineLabels, newItem } from './display';
 import { closeModal, confirmBox, openModal, render, renderModal } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { parkSettle } from './park';
 import { fitTargets } from './targets';
 import type { Tap } from './workstate';
@@ -74,8 +74,8 @@ const NAME_CHARS = 60;
 const ODD = { kg: 2.3, reps: 30 } as const;
 /** The seconds in a minute. */
 const MINUTE_S = 60;
-/** How long the import's toasts stay, in milliseconds: a routine made from the import, the routine picker opened after it, and a preview log that could not be found; and the days of a made routine its toast names. */
-const SAID = { made: 9000, pick: 8000, notFound: 6000, days: 4 } as const;
+/** The days of a routine made from an import that its message names. */
+const SAID_DAYS = 4;
 
 /* Equipment words a name may carry, and the equipment each means. */
 const EQW: Readonly<Record<string, string>> = {
@@ -890,7 +890,7 @@ export function importData(text: string, after?: () => void): void {
     obj = parseJson(text);
   } catch (e) {
     // Text that is not JSON: said, nothing changed.
-    toast('That is not valid backup text');
+    say('notBackupText');
     return;
   }
   const o = obj && typeof obj === 'object' ? obj : null;
@@ -903,7 +903,7 @@ export function importData(text: string, after?: () => void): void {
     !('routines' in s && Array.isArray(s.routines)) ||
     !sessions
   ) {
-    toast(`That file is not a backup from ${APP_NAME}`);
+    say('notOurBackup');
     return;
   }
   // Validate first and report honestly, rather than importing something that renders once and then throws.
@@ -912,12 +912,12 @@ export function importData(text: string, after?: () => void): void {
     clean = normalize(s);
   } catch (e) {
     // A backup normalize cannot read: said, nothing changed.
-    toast('That backup could not be read');
+    say('backupUnreadable');
     return;
   }
   const dropped = normalize.dropped;
   if (!clean.sessions.length && sessions.length) {
-    toast('No readable sessions in that backup');
+    say('backupEmpty');
     return;
   }
   const body =
@@ -939,7 +939,7 @@ export function importData(text: string, after?: () => void): void {
       closeModal();
       ui.tab = 'today';
       render();
-      toast('Backup imported', true);
+      say('backupImported');
       if (after) after();
     },
     true
@@ -979,7 +979,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!m || !m.tab) return;
     const mp = m.tab.map;
     if (mp['date'] == null || mp['ex'] == null || mp['r'] == null) {
-      toast('Choose the date, exercise, and reps columns');
+      say('chooseColumns');
       return;
     }
     // A column set back to None is no column: the reader reads a field without one as absent.
@@ -1051,14 +1051,14 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       ui.todayDay = null;
       pageTo(0);
       render();
-      toast(
-        `${msg}. Your routine: ${andList(
+      sayWith('importedRoutine', {
+        said: msg,
+        days: andList(
           R.days.filter(d => !d.rest).map(d => d.name),
-          SAID.days
-        )}, about ${inf.perWeek} day${inf.perWeek === 1 ? '' : 's'} a week. Change it in **Plan**.`,
-        true,
-        SAID.made
-      );
+          SAID_DAYS
+        ),
+        perWeek: inf.perWeek
+      });
       return;
     }
     closeModal();
@@ -1067,15 +1067,15 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     render();
     if (first && b.sessions.length) {
       openModal({ kind: 'templates', from: 'welcome', imported: true });
-      toast(`${msg}. Now pick the routine you follow, or the closest one.`, true, SAID.pick);
+      sayWith('importedPick', { said: msg });
       return;
     }
-    toast(msg, true);
+    sayWith('imported', { said: msg });
   },
   async previewCopy() {
     if (ENV !== 'preview') return;
     if (!parkSettle()) return;
-    toast(`Looking for your ${APP_NAME} log`);
+    say('lookingForLog');
     const { st, err } = await liveLogFetch();
     if (!st) {
       if (!acct.user && AUTH()) {
@@ -1087,13 +1087,11 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         return;
       }
-      toast(
-        err
-          ? `Could not read your ${APP_NAME} log: ${codeOf(err) === 'timeout' ? NO_ANSWER : err instanceof Error ? err.message : String(err)}`
-          : `No ${APP_NAME} log found for this account or on this phone.`,
-        null,
-        SAID.notFound
-      );
+      if (err)
+        sayWith('liveLogUnread', {
+          why: codeOf(err) === 'timeout' ? NO_ANSWER : err instanceof Error ? err.message : String(err)
+        });
+      else say('liveLogNone');
       return;
     }
     const n = realCount(st);
@@ -1109,7 +1107,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       ui.tab = 'today';
       render();
-      toast(`Copied ${n} session${n === 1 ? '' : 's'} from ${APP_NAME}. ${APP_NAME} is unchanged.`, true);
+      sayWith('liveLogCopied', { n });
     };
     if (realCount(state) || state.draft)
       confirmBox(
@@ -1164,7 +1162,7 @@ export function importChange(t: EventTarget | null): boolean {
   if (t instanceof HTMLInputElement && t.id === 'importFile' && t.files && t.files[0]) {
     const fr = new FileReader();
     fr.onload = () => importData(String(fr.result));
-    fr.onerror = () => toast('Could not read that file');
+    fr.onerror = () => say('fileUnreadable');
     fr.readAsText(t.files[0]);
     t.value = '';
     return true;

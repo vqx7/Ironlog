@@ -8,7 +8,7 @@ import type { SortableEnd } from './view';
 import { W } from './workstate';
 import { moveBlock } from './worksets';
 import { rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { sayWith } from './toast';
 import { bottomBarsTop } from './timer';
 import { pageBy, pageMost, pageTo, pageY } from './frame';
 
@@ -150,7 +150,7 @@ export function mountBlockDrag(): { destroy(): void } | null {
       }
       moveBlock(a, b);
       rerenderKeepScroll();
-      toast(`Moved to position ${b + 1}`);
+      sayWith('movedTo', { pos: b + 1 });
     }
   });
 }

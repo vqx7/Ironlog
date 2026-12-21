@@ -11,7 +11,7 @@ import { activeRoutine, cycleState, weekFrom, weekStart } from './live';
 import { state, ui } from './store';
 import { act } from './act';
 import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { sayWith } from './toast';
 import { prefSet, DELOAD_ASK_KEY } from './storage';
 import { dayWorkout } from './routines';
 import { fmtDate } from './format';
@@ -61,10 +61,6 @@ function startFor(k: BreakSheet['k'], from: string): string {
   const t = today();
   return k === 'rest' && from === t && state.sessions.some(x => x.date === t) ? addDays(t, 1) : from;
 }
-
-/** The toast after a span is set: its kind and days. */
-const setWords = (k: 'deload' | 'rest', from: string, to: string): string =>
-  `${k === 'rest' ? 'Rest' : 'Deload'} set: ${from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`}.`;
 
 /** Take a Break's taps, by data-act. */
 export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
@@ -165,7 +161,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         { core: true, undo: true }
       );
       render();
-      toast(`${injLabel(area)} flagged`, true);
+      sayWith('injuryFlagged', { area: injLabel(area) });
       return;
     }
     const k = m.k;
@@ -176,7 +172,10 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     render();
-    toast(setWords(k, m.from, m.to), true);
+    sayWith('breakSet', {
+      kind: k,
+      dates: m.from === m.to ? fmtDate(m.from) : `${fmtDate(m.from)} to ${fmtDate(m.to)}`
+    });
   },
   // The row's button says what the tap does, End or Remove, and withEnded does it on the break's own days.
   brkEnd(t) {
@@ -195,7 +194,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     if (sheet()) renderModal();
     rerenderKeepScroll();
-    toast(`${k === 'rest' ? 'Rest' : 'Deload'} ${how === 'end' ? 'ended' : 'removed'}`, true);
+    sayWith('breakEnded', { kind: k === 'rest' ? 'rest' : 'deload', how });
   },
   // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
   injClear(t) {
@@ -221,7 +220,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     render();
-    toast(`${injLabel(x.m)} cleared${ease ? ': easing back in' : ''}`, true);
+    sayWith('injuryCleared', { area: injLabel(x.m), ease });
   },
   /* Skip It (V, 2026-12-07: "easily optionality to carry over or skip"): the workout on the card is not owed. On a
      fixed-weekday routine its week asks one less and it is not missed; on a cycle the next one is ready now. */
@@ -245,8 +244,8 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.todayDay = null;
     ui.todayAt = null;
     render();
-    const next = R.schedule === 'weekly' ? '' : ` Next: ${(R.days[cycleState(R).next] || { name: '' }).name}.`;
-    toast(`${name}${ahead ? ` on ${fmtDate(ahead)}` : ''} skipped.${next}`, true);
+    const next = R.schedule === 'weekly' ? null : (R.days[cycleState(R).next] || { name: '' }).name;
+    sayWith('daySkipped', { name, on: ahead ? fmtDate(ahead) : null, next });
   },
   // The deload ask put off until the next break (deloadDueIn): one tap, no message.
   deloadAskNo() {

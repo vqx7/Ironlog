@@ -70,7 +70,7 @@ export function parkTidy(): void {
   const d = parkedDates();
   if (!d || today() <= d.until) return;
   prefDel(PARKED_KEY);
-  fx.toast(`The workout set aside was removed: it was kept until ${fmtDate(d.until)}.`);
+  fx.sayWith('parkedRemoved', { until: fmtDate(d.until) });
 }
 /** The id of a held record's workout, or null when it has none. */
 const heldId = (h: { draft: unknown } | null): string | null => {
@@ -171,7 +171,7 @@ export function unpark(): boolean {
 export function parkSettle(): boolean {
   if (!parkedHere()) return true;
   if (state.draft) {
-    fx.toast('Not done: save or discard this workout first. The one set aside then comes back.');
+    fx.say('parkedSaveFirst');
     return false;
   }
   return unpark();

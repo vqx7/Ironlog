@@ -31,6 +31,8 @@
 
 import { nameLastStep } from './act';
 import { markedNodes, unmarked } from './marks';
+import { MSG, wordsOf } from './messages';
+import type { FixedId, Msg, MsgVals, ValuedId } from './messages';
 
 /** How long a toast stays, in milliseconds: one that offers Undo, one that does not, and at the least for each word it
     says, so a long one is read to its end (a convention, docs/EVIDENCE.md). */
@@ -42,9 +44,10 @@ function stayMs(msg: string, ms: number): number {
 /** How long news about the log must have shown before a tap's message may cover it for good (milliseconds). */
 const NOTICE_READ_MS = 4000;
 
-/** The message showing: its parts, whether one offers Undo, whether one marks a record, is news or a note said once, when it showed, and how long it stays. */
+/** The message showing: its parts and their ids in the registry (messages.ts), whether one offers Undo, whether one marks a record, is news or a note said once, when it showed, and how long it stays. */
 interface Showing {
   parts: string[];
+  ids: string[];
   undo: boolean;
   pr: boolean;
   notice: boolean;
@@ -54,10 +57,11 @@ interface Showing {
 }
 /** How often a note said once looks again for a calm moment, in milliseconds. */
 const CALM_MS = 500;
-/** A message waiting its turn: news about the log, held while a tap's message, unread news or a sheet shows. */
+/** A message waiting its turn: news about the log, held while a tap's message, unread news or a sheet shows, and its id. */
 interface Waiting {
   msg: string;
   ms: number;
+  id: string;
 }
 
 let toastT: ReturnType<typeof setTimeout> | undefined;
@@ -120,7 +124,7 @@ function sheetMoved(): void {
 function backToWait(c: Showing): void {
   const left = joined(c.parts);
   if (!waiting.some(w => w.msg === left))
-    waiting.unshift({ msg: left, ms: Math.max(TOAST_MS.plain, c.ms - (now() - c.at)) });
+    waiting.unshift({ msg: left, ms: Math.max(TOAST_MS.plain, c.ms - (now() - c.at)), id: c.ids.join(' ') });
 }
 
 /* A part ends with a full stop when another follows it, so a message joined from two or more parts reads as
@@ -146,8 +150,10 @@ function draw(el: HTMLElement): void {
     parts.push(b);
   }
   el.replaceChildren(...parts);
-  // Whose message it is, read by the suites: the lifter's tap, news about the log, or a note the app says once.
+  // Whose message it is, read by the suites: the lifter's tap, news about the log, or a note the app says once; and
+  // which messages of the registry it says.
   el.dataset.by = c.notice ? 'news' : c.once ? 'note' : 'tap';
+  el.dataset.ids = c.ids.join(' ');
   el.hidden = false;
   clearTimeout(toastT);
   toastT = setTimeout(() => gone(el), Math.max(0, c.at + c.ms - now()));
@@ -165,13 +171,13 @@ function next(el: HTMLElement): void {
   if (sheetOpen()) return;
   const w = waiting.shift();
   if (!w) return;
-  cur = { parts: [w.msg], undo: false, pr: false, notice: true, once: false, at: now(), ms: w.ms };
+  cur = { parts: [w.msg], ids: [w.id], undo: false, pr: false, notice: true, once: false, at: now(), ms: w.ms };
   tapSince = false;
   draw(el);
 }
 
-/** Shows a toast: the message, whether it offers Undo, for how long (its default when not given), and its kind ('pr' marks a record, 'notice' is news about the log from storage or sync). */
-export function toast(msg: string, undo?: boolean | null, ms?: number | null, kind?: string): void {
+/** Shows a toast: the message, whether it offers Undo, for how long (its default when not given), its kind ('pr' marks a record, 'notice' is news about the log from storage or sync) and its id in the registry. Raised by say, sayWith and sayOnce below, and by the suites through the page's handle; nothing else in the app calls it (tests/hygiene.js). */
+export function toast(msg: string, undo?: boolean | null, ms?: number | null, kind?: string, id = ''): void {
   const el = box();
   if (!el) return;
   watchTaps();
@@ -183,7 +189,10 @@ export function toast(msg: string, undo?: boolean | null, ms?: number | null, ki
   const showing = !el.hidden && cur ? cur : null;
   // Part of the same tap: added to the message showing, which stays for the longer of the two.
   if (showing && !tapSince && sameTask) {
-    if (!showing.parts.includes(msg)) showing.parts.push(msg);
+    if (!showing.parts.includes(msg)) {
+      showing.parts.push(msg);
+      showing.ids.push(id);
+    }
     showing.undo = showing.undo || !!undo;
     showing.pr = showing.pr || kind === 'pr';
     showing.notice = showing.notice || notice;
@@ -197,12 +206,12 @@ export function toast(msg: string, undo?: boolean | null, ms?: number | null, ki
   if (notice && (sheetOpen() || (showing && (!showing.notice || t - showing.at < NOTICE_READ_MS)))) {
     // The same news showing or in line already is said once.
     if (!waiting.some(w => w.msg === msg) && !(showing && showing.notice && showing.parts.includes(msg)))
-      waiting.push({ msg, ms: len });
+      waiting.push({ msg, ms: len, id });
     return;
   }
   // A tap's message over news not yet read: the news comes back after it.
   if (!notice && showing && showing.notice && t - showing.at < NOTICE_READ_MS) backToWait(showing);
-  cur = { parts: [msg], undo: !!undo, pr: kind === 'pr', notice, once: kind === 'once', at: t, ms: len };
+  cur = { parts: [msg], ids: [id], undo: !!undo, pr: kind === 'pr', notice, once: kind === 'once', at: t, ms: len };
   tapSince = false;
   openTask();
   draw(el);
@@ -218,7 +227,8 @@ export function noteOnce(
   msg: string,
   ms: number,
   read: (seen: boolean) => void,
-  still: () => boolean = () => true
+  still: () => boolean = () => true,
+  id = ''
 ): void {
   const el = box();
   if (!el || onceLine.has(msg)) return;
@@ -236,7 +246,7 @@ export function noteOnce(
       setTimeout(look, CALM_MS);
       return;
     }
-    toast(msg, false, ms, 'once');
+    toast(msg, false, ms, 'once', id);
     setTimeout(() => done(!el.hidden && !!cur && cur.parts.includes(msg)), NOTICE_READ_MS);
   };
   look();
@@ -275,7 +285,9 @@ export function undoToastHide(): void {
 export function toastTakeBack(msg: string): void {
   const el = box();
   if (!el || el.hidden || !cur || !cur.parts.includes(msg)) return;
-  cur.parts = cur.parts.filter(p => p !== msg);
+  const at = cur.parts.indexOf(msg);
+  cur.parts.splice(at, 1);
+  cur.ids.splice(at, 1);
   if (!cur.parts.length) {
     clearTimeout(toastT);
     gone(el);
@@ -288,4 +300,24 @@ export function toastHide(): void {
   if (!el) return;
   clearTimeout(toastT);
   gone(el);
+}
+
+/** Shows a message of the registry (messages.ts) by its words, with what the registry says of it. */
+function shown<V>(m: Msg<V>, words: string, id: string): void {
+  toast(words, m.undo, m.ms, m.by === 'news' ? 'notice' : m.by === 'pr' ? 'pr' : undefined, id);
+}
+/** Says a message of fixed words from the registry, by its id. */
+export function say(id: FixedId): void {
+  const m: Msg<void> = MSG[id];
+  shown(m, m.words(), id);
+}
+/** Says a message from the registry whose words take values, by its id, with them. */
+export function sayWith<K extends ValuedId>(id: K, v: MsgVals[K]): void {
+  shown(MSG[id], wordsOf(id, v), id);
+}
+/** Says a note of the registry the app tells once (messages.ts, by 'note'), at a calm moment (noteOnce, above): `read`
+    hears whether it was read, `still` whether what it is about still holds. */
+export function sayOnce(id: FixedId, read: (seen: boolean) => void, still?: () => boolean): void {
+  const m: Msg<void> = MSG[id];
+  noteOnce(m.words(), m.ms ?? TOAST_MS.plain, read, still, id);
 }

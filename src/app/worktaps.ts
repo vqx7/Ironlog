@@ -88,12 +88,12 @@ import {
   stepTo,
   STEP_SECONDS
 } from './worksets';
-import { BACK_SAID, finish, finishNow } from './workfinish';
+import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
 
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
 
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { justScrolled, pageTo } from './frame';
@@ -175,7 +175,7 @@ function setRemove(t: Tap): void {
       const bb = dd && dd.id === did ? dd.ex[bi] : null;
       const xx = bb && bb.exId === exId ? bb.sets[at] : null;
       if (!bb || !xx || xx.done !== x.done || xx.r !== x.r || xx.w !== x.w) {
-        toast('That set changed. Nothing was removed.');
+        say('setChanged');
         rerenderKeepScroll();
         return;
       }
@@ -196,7 +196,7 @@ function setRemove(t: Tap): void {
         }
       );
       rerenderKeepScroll();
-      toast(xx.done ? 'Logged set removed' : 'Set removed', true);
+      say(xx.done ? 'loggedSetRemoved' : 'setRemoved');
     },
     true
   );
@@ -215,7 +215,7 @@ function blockRemove(t: Tap): void {
     const dd = state.draft;
     if (!dd || dd.id !== did || dd.ex[bi] !== blk) {
       if (ui.modal) closeModal();
-      toast('That exercise changed. Nothing was removed.');
+      say('exerciseChanged');
       rerenderKeepScroll();
       return;
     }
@@ -240,7 +240,7 @@ function blockRemove(t: Tap): void {
       }
     );
     rerenderKeepScroll();
-    toast('Exercise removed', true);
+    say('exerciseRemoved');
   };
   const logged = blk.sets.filter(x => x.done).length,
     typed = blk.sets.filter(x => !x.done && (+(x.r ?? 0) > 0 || x.rir != null)).length;
@@ -276,7 +276,7 @@ function cardioRemove(t: Tap): void {
         const l2 = dd && dd.id === did ? dd.cardio : null;
         const j = l2 ? l2.indexOf(c) : -1;
         if (!l2 || j < 0) {
-          toast('That entry changed. Nothing was removed.');
+          say('entryChanged');
           rerenderKeepScroll();
           return;
         }
@@ -296,7 +296,7 @@ function cardioRemove(t: Tap): void {
           }
         );
         rerenderKeepScroll();
-        toast(`${CARDIOL[c.kind || ''] || 'Entry'} removed`, true);
+        sayWith('cardioRemoved', { what: CARDIOL[c.kind || ''] || 'Entry' });
       },
       true
     );
@@ -348,7 +348,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const noReps = !s.done && !(+(s.r ?? 0) > 0) && !isMissed(s);
     const lr = noReps && b ? greyR(b, si) : null;
     if (noReps && (lr == null || !(lr > 0))) {
-      toast('Enter reps first');
+      say('enterRepsFirst');
       return;
     }
     const was = !!s.done;
@@ -401,7 +401,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       .map((s, i) => [s, lastRFor(b, i)] as const)
       .filter(([s, lr]) => !s.done && !s.warm && !s.drop && s.r == null && lr != null);
     if (!todo.length) {
-      toast('Nothing to fill');
+      say('nothingToFill');
       return;
     }
     act(
@@ -411,7 +411,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`${todo.length} set${todo.length === 1 ? '' : 's'} filled with last time's reps`, true);
+    sayWith('filledLastReps', { n: todo.length });
   },
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
@@ -542,7 +542,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true }
     );
     rerenderKeepScroll();
-    toast('Warm-up set added');
+    say('warmupAdded');
   },
   // The load the last working set was, or will be (a grey load counts); a missed set's is passed over.
   /* Done with an exercise that has sets left (V: "Ask:
@@ -602,7 +602,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         { inProgress: true, undo: true }
       );
       after();
-      toast(`${sets} skipped`, true);
+      sayWith('setsSkipped', { sets });
     };
     const log = (): void => {
       /* What each set shows is read before any is ticked: a tick can adjust the
@@ -631,7 +631,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         { inProgress: true, undo: true }
       );
       after();
-      toast(`${sets} logged${alike ? ` at ${alike}` : ''}`, true);
+      sayWith('setsLogged', { sets, at: alike || null });
       // Its PR said as a tick says it, joined to the message (prOfBatch).
       prOfBatch(
         bi,
@@ -689,7 +689,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true }
     );
     rerenderKeepScroll();
-    toast('Drop set added');
+    say('dropAdded');
   },
   // Keep: no adjustment for this exercise for the rest of the session.
   adjKeep(t) {
@@ -778,7 +778,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.away = state.draft ? state.draft.id : null;
     pageTo(0);
     render();
-    toast('Saved. **Resume** it from Today.');
+    say('savedForLater');
   },
   wkResume() {
     ui.away = null;
@@ -835,11 +835,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true }
     );
     rerenderKeepScroll();
-    toast(
-      on
-        ? `${exName(b0.exId)} starts over from this session. Its history stays.`
-        : `${exName(b0.exId)} reads its history again.`
-    );
+    sayWith(on ? 'startsOver' : 'readsHistory', { lift: exName(b0.exId) });
   },
   // A superset made here is this session's; Finish offers to keep it in the plan, so it is not gone next time without a word.
   bSs(t) {
@@ -858,8 +854,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     rerenderKeepScroll();
     const b = d.ex[bi];
-    if (b && b.plan.ss)
-      toast(d.dayId ? 'Superset. **Finish** offers to keep it in your plan.' : 'Superset for this session');
+    if (b && b.plan.ss) say(d.dayId ? 'supersetPlan' : 'supersetHere');
   },
   cDraftAdd(t) {
     const d = state.draft;
@@ -914,7 +909,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!d || d.light || d.deload) return;
     const todo = d.ex.filter(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(b, x)));
     if (!todo.length) {
-      toast('Every exercise is started, so nothing changed');
+      say('everyStarted');
       return;
     }
     act(
@@ -938,7 +933,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`Made ${todo.length} exercise${todo.length === 1 ? '' : 's'} lighter`, true);
+    sayWith('madeLighter', { n: todo.length });
   },
   calSnooze() {
     act(
@@ -948,7 +943,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(`The RIR check will come back in ${CAL_OFFER.weeks} weeks`);
+    sayWith('calBackIn', { weeks: CAL_OFFER.weeks });
   },
   bwAskNo() {
     prefSet(BWASK_KEY, '1');
@@ -979,18 +974,18 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       stopTimer();
       wakeOff();
       // A workout set aside for this one comes back, offered on Today.
-      if (unpark()) setTimeout(() => toast(BACK_SAID.trim()), 0);
+      if (unpark()) setTimeout(() => say('workoutBack'), 0);
       pageTo(0);
       render();
     };
     if (!d.editingId && !draftEntered(d)) {
       out();
-      toast('Session discarded');
+      say('sessionDiscarded');
       return;
     }
     if (d.editingId && editFp0.get(d.id) === editFp(d)) {
       out();
-      toast('No changes made');
+      say('noChanges');
       return;
     }
     confirmBox(
@@ -1003,7 +998,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         // A workout set aside comes back in its place and says so (out), which is then the one message.
         const parked = parkedHere();
         out(!parked && !d.editingId);
-        if (!parked) toast(d.editingId ? 'Edits discarded' : 'Session discarded', !d.editingId);
+        if (!parked) say(d.editingId ? 'editsDiscarded' : 'sessionDiscardedUndo');
       },
       true
     );

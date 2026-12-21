@@ -111,15 +111,6 @@ export const NIL = '–';
     History, the Last line and wherever a saved set is listed. */
 export const missedTag = (s: { r: number | string | null }): string => (isMissed(s) ? ' missed' : '');
 
-/** Said when a sheet with something typed in it is asked to close by a tap outside it or by Back, never closed unasked. */
-export const DIRTY_SAID = 'Save or cancel first. Your changes are still here.';
-
-/* What a missed set does, as the next target reads it (a set short of the range, and one of the session's
-   sets): it never earns a step up. A step earned by a full session before it still stands, so "keeps the load from
-   going up" would be false there. */
-/** Said once when a set is ticked as missed. */
-export const MISSED_SAID = 'Logged as missed.';
-
 /** A number to at most three decimals, without trailing zeros. */
 export const fmtG = (v: number): string => String(r3(v));
 

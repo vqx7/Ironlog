@@ -29,7 +29,7 @@ import { acct, cloud, state, ui } from './store';
 import type { PlanItem, Routine } from './types';
 import { act } from './act';
 import { confirmBox, render } from './page';
-import { toast } from './toast';
+import { say } from './toast';
 import { parkSettle } from './park';
 import { fitTargets } from './targets';
 import type { Tap } from './workstate';
@@ -338,9 +338,6 @@ export function makeDemo(): void {
   });
 }
 
-/** How long the demo's refusal stays, in milliseconds. */
-const DEMO_SAID = 6000;
-
 /** The demo's tap, by data-act. */
 export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   /* Signed in, the demo would sync into the account; signing out to load it would make the next sign-in a
@@ -348,7 +345,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      is not offered. */
   demoLoad() {
     if (acct.user) {
-      toast('Demo data stays off your account.', null, DEMO_SAID);
+      say('demoOffAccount');
       return;
     }
     if (!parkSettle()) return;
@@ -373,7 +370,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         ui.tab = 'dash';
         pageTo(0);
         render();
-        toast('Demo data loaded', true);
+        say('demoLoaded');
       }
     );
   }

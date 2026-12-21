@@ -196,7 +196,8 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       const src = fs.readdirSync(APP).filter(f => f.endsWith('.ts')).map(f => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
       const named = new Set([...src.matchAll(/\b(?:toast|noteOnce|syncAndSay)\(\s*([A-Z][A-Z0-9_]+)\b|setCloud\(\s*'[a-z]+',\s*([A-Z][A-Z0-9_]+)\b/g)].map(m => m[1] || m[2]));
       // The account script's sentences are the account's messages, shown as they come (Settings, the account sheets).
-      const says = e => /toast|noteOnce|syncAndSay|setCloud/.test(e.kind) || (e.kind === 'text' && named.has(e.in)) || (e.file === 'scripts/cloud-supabase.js' && /[.!?]$/.test(e.text.trim()));
+      // Since 2.94 every message's words are in the registry (src/app/messages.ts), listed as kind message.
+      const says = e => e.kind === 'message' || /toast|noteOnce|syncAndSay|setCloud/.test(e.kind) || (e.kind === 'text' && named.has(e.in)) || (e.file === 'scripts/cloud-supabase.js' && /[.!?]$/.test(e.text.trim()));
       const long = list.filter(e => says(e) && words(e.text).split(/\s+/).filter(w => /[A-Za-z]/.test(w)).length > WORDS.toast);
       ok(!long.length, `3. no message runs past ${WORDS.toast} words`, long.map(e => `${e.file}:${e.line}: ${e.text.slice(0, 140)}`));
     }
@@ -247,7 +248,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       // a tip or a help line (W-2). Read from the source; a name that opens its text is a label or a title, not a mention,
       // and so is a text of three words or fewer, or a short title ending in a question mark.
       const NAMES = ['Plan', 'Stats', 'History', 'Settings', 'Undo', 'Discard', 'Resume', 'Finish', 'Recently Deleted', 'Weekly Set Targets', 'Default Targets', 'Set a Target', 'Your Training', 'Save Now', 'Export Backup', 'Change Photo', 'Create Account', 'Save for Later', 'Short on Time', 'Make It Lighter', 'New from a Template', 'Your Data and Backups', 'Add to Home Screen', 'Guide', 'Muscle Map', 'More Options', 'Measurements', 'Apply', 'Copy Diagnostics', 'Report a Problem', 'Log a Past Workout', 'Type or Dictate Sets'];
-      const KINDS = /toast|confirmBox|\bask\b|tip|help|howText|noteOnce|syncAndSay|setCloud|text \((msg|why)\)/;
+      const KINDS = /^message$|toast|confirmBox|\bask\b|tip|help|howText|noteOnce|syncAndSay|setCloud|text \((msg|why)\)/;
       const bare = t => t.replace(/\*\*[^*]+\*\*/g, m => ' '.repeat(m.length)).replace(/<b>.*?<\/b>/g, m => ' '.repeat(m.length));
       const plain = [];
       for (const e of list) {

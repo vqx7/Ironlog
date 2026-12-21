@@ -9,7 +9,7 @@
 import { act } from './act';
 import { isCompound } from './library';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
-import { min5, rangeWords, MISSED_SAID } from './format';
+import { min5, rangeWords } from './format';
 import { e1, lighterSets, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
@@ -89,25 +89,24 @@ export const CAL_OFFER = { sessions: 3, weeks: 3 } as const;
 /** Reps past ODD_REPS, and more than ODD_REPS_TIMES the top of the range and anything logged on the lift, are asked about first: a slipped digit (a convention). */
 export const ODD_REPS = 30,
   ODD_REPS_TIMES = 2;
-/** A PR's toast stays this many milliseconds, and the phone buzzes this pattern where it can. */
-const PR_TOAST_MS = 4200,
-  PR_BUZZ = [30, 50, 30];
+/** The pattern the phone buzzes to a PR, where it can. */
+const PR_BUZZ = [30, 50, 30];
 /** The effort strip, or the set to do next, is scrolled into view when its bottom is within BAR_ROOM_PX.edge of the bars along the bottom, leaving BAR_ROOM_PX.gap. */
 const BAR_ROOM_PX = { edge: 8, gap: 16 } as const;
 /** A load under MIX_RANGE[0] or over MIX_RANGE[1] of last time's is asked about once: a per-dumbbell or per-side mix-up (a convention). */
 const MIX_RANGE = [0.6, 1.4] as const;
-/** The mix-up toast stays this many milliseconds: it has two sentences. */
-const MIX_TOAST_MS = 7000;
 /** A ticked exercise moves up this many milliseconds after the tick, and tries again after ORDER_MS.again while something is being typed or open. */
 const ORDER_MS = { soon: 900, again: 1500 } as const;
 import { LIMITS, sessCmp } from './records';
 import { readSets } from './importing';
 import type { TypedSet } from './importing';
-import { toast, toastTakeBack } from './toast';
+import { say, sayWith, toastTakeBack } from './toast';
 import { confirmBox, rerenderKeepScroll } from './page';
 import { bottomBarsTop, startTimer } from './timer';
 import { copyName, unname } from './machines';
 import { pageBy, pageEl, pageMost, pageTo, pageY } from './frame';
+import { wordsOf } from './messages';
+import type { MsgVals } from './messages';
 
 /* ---------- rows and blocks ---------- */
 
@@ -952,7 +951,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
   if (val && noLoadYet(b, si, d.date)) {
     W.needAt = { b: blkRef(bi), s: si };
     redraw();
-    toast('Add the weight first');
+    say('addWeightFirst');
     const f = document.querySelector<HTMLInputElement>(`.sg input[data-f="w"][data-b="${bi}"][data-s="${si}"]`);
     if (f) f.focus();
     return;
@@ -1013,7 +1012,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     },
     { inProgress: true }
   );
-  if (val && isMissed(s) && !s.warm && !s.drop) toast(MISSED_SAID);
+  if (val && isMissed(s) && !s.warm && !s.drop) say('loggedMissed');
   if (val && !d.editingId && blockDone(b) && !blkIsOpen(bi, b)) W.foldWait.add(b);
   onLiftDraw(bi, redraw);
   if (!wasPR) prMoment(bi, si);
@@ -1053,9 +1052,9 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
    vibration). Nothing when the set is no PR. */
 /** Says set si of lift bi's PR, if it is one (above). */
 function prMoment(bi: number, si: number): void {
-  const said = prSaid(bi, si);
+  const said = prValues(bi, si);
   if (!said) return;
-  toast(said, false, PR_TOAST_MS, 'pr');
+  sayWith('pr', said);
   const btn = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
   const row = btn && btn.closest('.sg');
   // The pulse is the page's effect, not the screen's: lit-html keeps the row between draws, so the mark goes when the pulse ends.
@@ -1127,6 +1126,11 @@ export function notePrAtFocus(bi: number, si: number): void {
 
 /** The PR message row si of lift bi of the workout open raises as it stands, or null when it is no PR. */
 export function prSaid(bi: number, si: number): string | null {
+  const v = prValues(bi, si);
+  return v ? wordsOf('pr', v) : null;
+}
+/** What the PR message of row si of block bi says, as the registry's values (messages.ts, pr), or null when the row is not a PR. */
+function prValues(bi: number, si: number): MsgVals['pr'] | null {
   const d = state.draft;
   const b = d && d.ex[bi];
   const s = b && b.sets[si];
@@ -1134,7 +1138,12 @@ export function prSaid(bi: number, si: number): string | null {
   const pr = rowPR(b, si, d);
   if (!pr) return null;
   const ex = EX(b.exId);
-  return `${pr === 'Best' ? (isCompound(ex) ? 'New best estimate' : 'PR') : pr}: ${exName(b.exId)}, ${setShort(ex, { w: +(s.w ?? 0) || 0, r: s.r, u: s.u })}${prBeat(b.exId, s, d, pr, earlierSets(b, si))}`;
+  return {
+    kind: pr === 'Best' ? (isCompound(ex) ? 'New best estimate' : 'PR') : pr,
+    lift: exName(b.exId),
+    set: setShort(ex, { w: +(s.w ?? 0) || 0, r: s.r, u: s.u }),
+    beat: prBeat(b.exId, s, d, pr, earlierSets(b, si))
+  };
 }
 
 /* A ticked set changed after its PR was said (its effort rated, its load or reps typed again) is told again as it now
@@ -1142,10 +1151,10 @@ export function prSaid(bi: number, si: number): string | null {
    any, said. */
 /** After a ticked set changes: takes back the PR message `said` before the change when it no longer holds, and says the one row si raises now. */
 export function prRetell(said: string | null, bi: number, si: number): void {
-  const now = prSaid(bi, si);
-  if (now === said) return;
+  const now = prValues(bi, si);
+  if ((now && wordsOf('pr', now)) === said) return;
   if (said) toastTakeBack(said);
-  if (now) toast(now, false, PR_TOAST_MS, 'pr');
+  if (now) sayWith('pr', now);
 }
 
 /* The lift the screen brings up after lift i: the next one below it not done, else the first not yet started (a lift
@@ -1353,11 +1362,12 @@ export function mixCheck(bi: number, si: number): void {
   const said = (w: number, u: Unit | null | undefined): string =>
     u && u !== liftU(ex) ? typedLabel(ex, w, u) : fmtWOf(ex, w);
   const lu = unitAt(lastX.pts, last);
-  toast(
-    `${s.u && s.u !== liftU(ex) ? said(+(s.w ?? 0), s.u) : `${fmtWOf(ex, +(s.w ?? 0))} ${liftU(ex)}`} is ${r > 1 ? 'well above' : 'well below'} last time's ${said(last, lu)}. This one is logged as ${loadWords(ex)}.`,
-    false,
-    MIX_TOAST_MS
-  );
+  sayWith('mixedLoad', {
+    load: s.u && s.u !== liftU(ex) ? said(+(s.w ?? 0), s.u) : `${fmtWOf(ex, +(s.w ?? 0))} ${liftU(ex)}`,
+    above: r > 1,
+    last: said(last, lu),
+    as: loadWords(ex)
+  });
 }
 
 /* Filled in, a row holds what it would show in grey: a load typed on a working set, changed or cleared, gives the rows

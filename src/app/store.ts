@@ -7,6 +7,7 @@
    live.ts's model instead of importing it, and cloud is typed field by
    field, written by sync.ts and a few account actions. */
 
+import type { FixedId, MsgVals, ValuedId } from './messages';
 import type { DbRack, EngineState, Measurement, Settings } from './types';
 import type { BlkRef, DraftLike } from './session';
 import type { Trashed } from './records';
@@ -399,8 +400,10 @@ interface Fx {
   ask(title: string, body: string, ok: string, alt: string): Promise<'ok' | 'alt' | 'cancel'>;
   /** Redraws the page keeping the scroll position. */
   rerenderKeepScroll(): void;
-  /** Shows a toast: the message, whether it offers Undo, for how long, and its kind. */
-  toast(msg: string, undo?: boolean | null, ms?: number | null, kind?: string): void;
+  /** Says a message of fixed words from the registry (messages.ts), by its id. */
+  say(id: FixedId): void;
+  /** Says a message from the registry whose words take values, by its id, with them. */
+  sayWith<K extends ValuedId>(id: K, v: MsgVals[K]): void;
   /** Hides the toast when it offers an Undo (a change made after the one it reports). */
   undoToastHide(): void;
   /** Draws the save state's button (the menu button's dot and words). */

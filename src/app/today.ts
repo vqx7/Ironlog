@@ -182,12 +182,10 @@ const HEIGHT_READ = { feet: 8, metres: 3 } as const;
 const CM_M = 100;
 /** The body card lists the newest BODY_SHOWN.weights weigh-ins and BODY_SHOWN.tape tape entries. */
 const BODY_SHOWN = { weights: 5, tape: 3 } as const;
-/** How long the build-your-own toast stays, in milliseconds: long enough for its two sentences. */
-const BUILD_TOAST_MS = 7000;
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RECENT_WEEKS, lighterSets } from './formulas';
 import { DEMO_WEEKS } from './importing';
 import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { updateShowing } from './update';
 import { pageTo } from './frame';
 
@@ -1250,7 +1248,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`Bodyweight in ${to}`, true);
+    sayWith('bodyweightIn', { unit: to });
   },
   /* A weigh-in for the date given (Today's Body), or for today (the weigh-in
      due card, data-in). A grey number in the field is what Save takes, as
@@ -1265,12 +1263,12 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const at = t && t.dataset && t.dataset['date'];
     const date = (at && isDate(at) && at <= today() ? at : null) || (de && de.value) || today();
     if (v == null || v <= 0) {
-      toast('Enter a bodyweight');
+      say('enterBodyweight');
       return;
     }
     const kg = bodyFieldKg((inp && inp.id) || '', text);
     if (kg == null || kg < BW_MIN_KG || kg > BW_MAX_KG) {
-      toast(`Bodyweight must be between ${fmtBody(BW_MIN_KG)} and ${fmtBody(BW_MAX_KG)} ${bodyU()}`);
+      sayWith('bodyweightRange', { least: fmtBody(BW_MIN_KG), most: `${fmtBody(BW_MAX_KG)} ${bodyU()}` });
       return;
     }
     ui.bwKept = undefined;
@@ -1284,7 +1282,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // Saved from the bodyweight sheet: the sheet has done its job.
     if (ui.modal && ui.modal.kind === 'bw') closeModal();
     rerenderKeepScroll();
-    toast('Bodyweight logged');
+    say('bodyweightLogged');
   },
   bwLater() {
     prefSet(BWSNOOZE_KEY, addDays(today(), 2));
@@ -1306,7 +1304,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { undo: true }
         );
         rerenderKeepScroll();
-        toast('Entry deleted', true);
+        say('entryDeleted');
       },
       true
     );
@@ -1322,7 +1320,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (v != null && v > 0) {
         const cm = lenFrom(v);
         if (!(cm <= MEAS_MAX_CM)) {
-          toast(`${lab} looks too large. Check the number.`);
+          sayWith('tooLarge', { what: lab });
           return;
         }
         m[k] = cm;
@@ -1330,7 +1328,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
     }
     if (!any) {
-      toast('Enter at least one measurement');
+      say('enterMeasurement');
       return;
     }
     const date = today();
@@ -1347,7 +1345,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (inp) inp.value = '';
     }
     rerenderKeepScroll();
-    toast('Measurements saved', true);
+    say('measurementsSaved');
   },
   delMeas(t) {
     const id = t.dataset['id'];
@@ -1365,7 +1363,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { undo: true }
         );
         rerenderKeepScroll();
-        toast('Entry deleted', true);
+        say('entryDeleted');
       },
       true
     );
@@ -1375,14 +1373,12 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   acctLater() {
     prefSet(ACCT_LATER, '1');
     rerenderKeepScroll();
-    toast('Hidden. **Sign In** and **Create Account** stay in the menu at the top right.');
+    say('accountLineHidden');
   },
   installLater() {
     prefSet(INSTALL_LATER, '1');
     rerenderKeepScroll();
-    toast(
-      `Hidden. **${/^ios/.test(installKind()) ? 'Add to Home Screen' : 'Install'}** stays in the menu, under **Your Data and Backups**.`
-    );
+    sayWith('installLineHidden', { ios: /^ios/.test(installKind()) });
   },
   iconLater() {
     prefSet(ICON_NOTE, '1');
@@ -1445,7 +1441,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.planView = 'routine';
     pageTo(0);
     render();
-    toast('Name your days, then add exercises.', false, BUILD_TOAST_MS);
+    say('nameYourDays');
   },
   // Clear demo and set up: the demo goes, and the settings it changed come back.
   demoStart() {
@@ -1477,7 +1473,7 @@ export const TODAY_BINDS: Readonly<Record<string, (t: Field) => void>> = {
     }
     const cm = parseHeight(v);
     if (cm == null) {
-      toast(appU() === 'lb' ? "Enter height like 5'10 or 70 (inches)" : 'Enter height in cm, like 178');
+      say(appU() === 'lb' ? 'heightLb' : 'heightCm');
       return;
     }
     act(
@@ -1487,7 +1483,7 @@ export const TODAY_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(`Height ${heightTxt(cm)}`);
+    sayWith('heightSet', { height: heightTxt(cm) });
   }
 };
 /** A field of Today changed (on change): the Set up page's bodyweight, today's weigh-in, replaced if typed again and removed if cleared; whether it was Today's. */
@@ -1497,7 +1493,7 @@ export function todayChange(t: Field): boolean {
   const kg = v == null ? null : fromDBody(v);
   const okKg = kg != null && kg >= BW_MIN_KG && kg <= BW_MAX_KG ? kg : null;
   if (kg != null && okKg == null) {
-    toast(`Bodyweight must be between ${fmtBody(BW_MIN_KG)} and ${fmtBody(BW_MAX_KG)} ${bodyU()}`);
+    sayWith('bodyweightRange', { least: fmtBody(BW_MIN_KG), most: `${fmtBody(BW_MAX_KG)} ${bodyU()}` });
     t.value = '';
   }
   const date = today();

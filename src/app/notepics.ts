@@ -15,7 +15,7 @@ import { state, ui } from './store';
 import { act } from './act';
 import { closeX } from './sheetsmisc';
 import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import { exName } from './live';
 
@@ -79,14 +79,14 @@ export function picChange(t: EventTarget | null): boolean {
   t.value = '';
   if (!f || !d0) return true;
   if (picsShown(idsAt(at)).length >= PIC_MAX) {
-    toast(`A note holds ${PIC_MAX} pictures`);
+    sayWith('notePicsFull', { most: PIC_MAX });
     return true;
   }
   const bid = at == null ? null : (d0.ex[at] && d0.ex[at].bid) || null;
   picAdd(f).then(
     r => {
       if ('why' in r) {
-        toast(r.why);
+        sayWith('notePicRefused', { why: r.why });
         return;
       }
       const d = state.draft;
@@ -96,7 +96,7 @@ export function picChange(t: EventTarget | null): boolean {
       if (at2 != null && at2 < 0) return;
       // Counted again now the pictures this phone holds are read afresh (picAdd): another tab may have filled the note.
       if (picsShown(idsAt(at2)).length >= PIC_MAX) {
-        toast(`A note holds ${PIC_MAX} pictures`);
+        sayWith('notePicsFull', { most: PIC_MAX });
         rerenderKeepScroll();
         return;
       }
@@ -115,7 +115,7 @@ export function picChange(t: EventTarget | null): boolean {
     },
     (e: unknown) => {
       log('pics-add', e);
-      toast('That photo could not be added');
+      say('notePicFailed');
     }
   );
   return true;
@@ -158,7 +158,7 @@ export const PIC_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         closeModal();
         rerenderKeepScroll();
-        toast('Picture removed', true);
+        say('pictureRemoved');
       },
       true
     );

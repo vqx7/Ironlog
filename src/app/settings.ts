@@ -103,15 +103,13 @@ const DB_EXAMPLE = {
 const RACK_LIST = { whole: 9, head: 5, tail: 2 } as const;
 /** The newest errors Settings lists. */
 const LOG_SHOWN = 5;
-/** How long the toast saying a focus kept a typed target stays, in milliseconds: long enough to read its two sentences. */
-const KEPT_TOAST_MS = 8000;
 import { HARD_RIR } from './formulas';
 import { PROFILE_PLAN } from './routines';
 import { CHANGE_PLATES, DEFAULT_STEP, PLATES_KG, PLATES_LB } from './units';
 import { DEMO_WEEKS } from './importing';
 import { adjOn, refreshEx, syncDraftPlan, unitWords } from './worksets';
 import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { undoLabel } from './display';
 import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 
@@ -1159,7 +1157,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast('Default layout on every tab', true);
+    say('layoutDefault');
   },
   layoutAll() {
     act(
@@ -1169,7 +1167,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast('Every section shown');
+    say('sectionsShown');
   },
   layoutReset() {
     act(
@@ -1179,7 +1177,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast('Section order reset on every tab', true);
+    say('orderReset');
   },
   gymUnit(t) {
     const v: 'lb' | 'kg' = t.dataset.v === 'kg' ? 'kg' : 'lb';
@@ -1205,7 +1203,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         `Switch to ${v}`,
         () => {
           go();
-          toast(`Your gym in ${v}`, true);
+          sayWith('gymIn', { unit: v });
         }
       );
     else go();
@@ -1219,7 +1217,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const had = Array.isArray(g.plates) ? g.plates.slice() : all.slice();
     const on = had.includes(v) ? had.filter(x => x !== v) : [...had, v];
     if (!on.length) {
-      toast('Keep at least one plate');
+      say('keepOnePlate');
       return;
     }
     if (on.length === all.length && all.every(x => on.includes(x))) delete g.plates;
@@ -1233,16 +1231,16 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const v = el instanceof HTMLInputElement ? numIn(el.value.trim()) : null;
     const g = gymNext();
     if (v == null || !plateOk(g.u, v)) {
-      toast(`Type the weight printed on the plate, up to ${fmtG(PLATE_MAX[g.u])} ${g.u}`);
+      sayWith('plateWeight', { most: `${fmtG(PLATE_MAX[g.u])} ${g.u}` });
       return;
     }
     const had = Array.isArray(g.plates) ? g.plates.slice() : usualPlates(g.u);
     if (had.some(x => Math.abs(x - v) < EPS_SAME)) {
-      toast('That plate is already on the list');
+      say('plateTwice');
       return;
     }
     if (had.length >= PLATES_MOST) {
-      toast(`${PLATES_MOST} plates at most. Tap one to take it off.`);
+      sayWith('platesMost', { most: PLATES_MOST });
       return;
     }
     g.plates = [...had, v].sort((a, b) => b - a);
@@ -1258,7 +1256,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`Your gym cleared: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg`, true);
+    sayWith('gymCleared', { lb: DEFAULT_STEP.lb, kg: DEFAULT_STEP.kg });
   },
   /* Your training: a tap on a choice sets it, a tap on the one set
      clears it. Focus moves only the app's own weekly targets, with Undo. */
@@ -1273,7 +1271,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (i >= 0) focus.splice(i, 1);
       else {
         if (focus.length >= FOCUS_MAX) {
-          toast(`${upFirst(numWord(FOCUS_MAX))} at most. Tap one to take it off.`);
+          sayWith('focusMost', { most: upFirst(numWord(FOCUS_MAX)) });
           return;
         }
         focus.push(raw);
@@ -1317,13 +1315,8 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // A focus whose own target was typed does nothing to it; say so rather than nothing.
     const fm = MK.find(m => m === raw);
     const kept = k === 'focus' && !!np && (np.focus || []).includes(raw) && !!fm && !moved[fm];
-    if (kept)
-      toast(
-        `Your own ${ML[raw]} target stays. **Default Targets** in **Weekly Set Targets** puts the app's back.`,
-        n > 0,
-        KEPT_TOAST_MS
-      );
-    else if (n) toast(`Weekly targets moved for ${n} muscle${n === 1 ? '' : 's'}. Typed ones stay.`, true);
+    if (kept) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[raw] });
+    else if (n) sayWith('targetsMoved', { n });
   },
   profApply() {
     const R = activeRoutine();
@@ -1349,7 +1342,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         if (!done) return;
         rerenderKeepScroll();
-        toast(`${now.name}: ${n} exercise${n === 1 ? '' : 's'} updated`, true);
+        sayWith('routineUpdated', { name: now.name, n });
       }
     );
   },
@@ -1392,7 +1385,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
     );
     rerenderKeepScroll();
-    toast('**Weekly Set Targets** back to the defaults', true);
+    say('targetsDefault');
   },
   // A muscle with no target given one: its numbers as they stand, now counted.
   tgtSet(t) {
@@ -1422,7 +1415,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`${ML[m]} is tracked only`, true);
+    sayWith('trackedOnly', { muscle: ML[m] });
   },
   unreadForget() {
     confirmBox(
@@ -1432,7 +1425,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         unreadableForget();
         rerenderKeepScroll();
-        toast('Forgotten');
+        say('forgotten');
       },
       true
     );
@@ -1440,14 +1433,14 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   diagClear() {
     logClear();
     rerenderKeepScroll();
-    toast('Log cleared');
+    say('logCleared');
   },
   syncNow() {
     if (!cloud.on) return;
     cloud.retry = 0;
     setCloud('connecting');
     void cq(cloudPull).then(() => {
-      if (cloud.status === 'synced') toast('Saved to your account');
+      if (cloud.status === 'synced') say('savedToAccount');
     });
   },
   demoClear() {
@@ -1459,7 +1452,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { undo: true }
     );
     render();
-    toast('Demo data cleared', true);
+    say('demoCleared');
   },
   resetAll() {
     if (!parkSettle()) return;
@@ -1488,7 +1481,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         setSaveState();
         ui.tab = 'today';
         render();
-        toast('Everything erased', true);
+        say('everythingErased');
       },
       true
     );
@@ -1545,13 +1538,7 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(
-      v === 'off'
-        ? 'RIR off: every working set counts as hard'
-        : v === 'cal'
-          ? 'RIR corrected by your calibration sets'
-          : 'RIR on, used as logged'
-    );
+    say(v === 'off' ? 'rirModeOff' : v === 'cal' ? 'rirModeCal' : 'rirModeOn');
   },
   rirScale(t) {
     const v = t.value;
@@ -1585,12 +1572,11 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(
-      on
-        ? `${halfLbl()} now counts as half a set`
-        : `Only ${effName()} ${effShow(HARD_RIR)} ${rirScale() === 'rpe' ? 'or more' : 'or less'} counts`,
-      true
-    );
+    if (on) sayWith('halfCounts', { label: halfLbl() });
+    else
+      sayWith('onlyHardCounts', {
+        effort: `${effName()} ${effShow(HARD_RIR)} ${rirScale() === 'rpe' ? 'or more' : 'or less'}`
+      });
   },
   timerMode(t) {
     const v = t.value === 'manual' || t.value === 'off' ? t.value : 'auto';

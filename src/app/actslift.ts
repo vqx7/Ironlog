@@ -36,7 +36,7 @@ import { state, ui } from './store';
 import { act } from './act';
 import { goalWords, machineName, machineSetup, newMachineKey, pendingMachine } from './display';
 import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
 import { appMade, blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
@@ -50,8 +50,6 @@ const MAX_LOAD = { lb: 4000, kg: 2000 } as const;
 const CAL_MOST = 100;
 /** The highest reps in reserve a calibration set's call opens on. */
 const CAL_PRED_MOST = 5;
-/** How long the calibration set's answer stays, in milliseconds. */
-const CAL_SAID = 7000;
 
 /** A field's value on the open sheet, by id, or '' when the sheet has none. */
 function fieldText(id: string): string {
@@ -113,15 +111,13 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
   );
   rerenderKeepScroll();
   const named = k === NEW_MACHINE ? name : machineName(e.id, k);
-  toast(
-    // The machine's label is one thing to read, so it is kept on one line (no-break spaces) when the message wraps.
-    named
-      ? `${e.name}: ${named.replace(/ /g, '\u00a0')}`
-      : was
-        ? `${e.name}: ${`${fmtDate(was.date)} · ${listLabel(e, was.w, was.u, true)} × ${was.r}`.replace(/ /g, '\u00a0')}`
-        : `${e.name}: new machine`,
-    true
-  );
+  if (named) sayWith('machinePicked', { lift: e.name, said: named.replace(/ /g, '\u00a0') });
+  else if (was)
+    sayWith('machinePicked', {
+      lift: e.name,
+      said: `${fmtDate(was.date)} · ${listLabel(e, was.w, was.u, true)} × ${was.r}`.replace(/ /g, '\u00a0')
+    });
+  else sayWith('machineNew', { lift: e.name });
 }
 
 /* A lift's machine named, inside a change: the name under the machine's key, in its place among the others (none
@@ -182,7 +178,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(fill ? 'Loads filled in' : 'Loads in grey');
+    say(fill ? 'loadsFilled' : 'loadsGray');
   },
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {
@@ -239,10 +235,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     openModal({ kind: 'machine', b });
     rerenderKeepScroll();
-    toast(
-      renamed ? (name ? `Named ${name}` : 'Machine name taken off') : setup ? 'Setup saved' : 'Setup taken off',
-      true
-    );
+    if (renamed && name) sayWith('machineNamed', { name });
+    else say(renamed ? 'machineNameOff' : setup ? 'setupSaved' : 'setupOff');
   },
   /* The unit beside a lift's loads, picked: the lift's equipment is marked in it and kept on the lift, so every screen
      and the next session read it; the lift's blocks in the workout read their targets again in it, and a load already
@@ -291,7 +285,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`${e.name} in ${to}`, true);
+    sayWith('liftUnit', { lift: e.name, unit: to });
   },
   /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
      it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -327,7 +321,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`${e.name} on ${to === 'plates' ? 'plates' : 'a stack'}`, true);
+    sayWith('liftLoading', { lift: e.name, plates: to === 'plates' });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);
@@ -399,13 +393,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    const left = tot - at,
-      diff = left - pred;
-    toast(
-      `${left} rep${left === 1 ? ' was' : 's were'} left where you called ${pred}. ${diff > 0 ? 'Your sets are easier than you log.' : diff < 0 ? 'You were closer to failure than you thought.' : 'Spot on.'}`,
-      false,
-      CAL_SAID
-    );
+    const left = tot - at;
+    sayWith('calibrated', { left, called: pred });
   },
   bMax(t) {
     const bi = Number(t.dataset.b);
@@ -430,7 +419,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     if (n != null && n < 0) {
-      toast('Enter a load of 0 or more, or leave it blank');
+      say('loadZeroOrBlank');
       return;
     }
     closeModal();
@@ -450,11 +439,9 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     refreshEx(e.id);
     rerenderKeepScroll();
     const now = EX(e.id);
-    toast(
-      now.maxLoad != null
-        ? `Heaviest available for ${now.name}: ${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}`
-        : `No limit for ${now.name}`
-    );
+    if (now.maxLoad != null)
+      sayWith('heaviestSet', { lift: now.name, load: `${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}` });
+    else sayWith('heaviestNone', { lift: now.name });
   },
   goalOpen(t) {
     openModal({ kind: 'goal', exId: t.dataset.ex || '' });
@@ -469,15 +456,15 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const w = numIn(fieldText('goalW')),
       r = Math.round(numIn(fieldText('goalR')) ?? NaN);
     if (!(r >= 1 && r <= LIMITS.goalReps)) {
-      toast(`Reps from 1 to ${LIMITS.goalReps}`);
+      sayWith('goalRepsRange', { most: LIMITS.goalReps });
       return;
     }
     if (w == null && !e.bw) {
-      toast('Enter a load');
+      say('enterLoad');
       return;
     }
     if (w != null && w < 0) {
-      toast('Enter a load of 0 or more');
+      say('loadZeroOrMore');
       return;
     }
     /* A load saved as it was shown is kept as set, with its unit: one set in the other unit is shown as its match on
@@ -498,7 +485,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    toast(`Goal set: ${goalWords(EX(e.id), goal)}`, true);
+    sayWith('goalSet', { goal: goalWords(EX(e.id), goal) });
   },
   goalClear() {
     const m = ui.modal;
@@ -516,7 +503,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    toast('Goal removed', true);
+    say('goalRemoved');
   },
   bInc(t) {
     const b = state.draft && state.draft.ex[Number(t.dataset.b)];
@@ -527,7 +514,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const m = ui.modal;
     const n = numIn(fieldText('incVal'));
     if (n == null || n < 0) {
-      toast('Enter a step, or 0 to keep the load');
+      say('enterStep');
       return;
     }
     const sheet = m && m.kind === 'inc' ? m : null;
@@ -559,7 +546,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     refreshEx(e.id);
     rerenderKeepScroll();
-    toast(`Load step for ${e.name}: ${fmtWOf(sh, inc)} ${liftU(sh)}`);
+    sayWith('loadStep', { lift: e.name, step: `${fmtWOf(sh, inc)} ${liftU(sh)}` });
   },
   cardioNew() {
     openModal({ kind: 'cardio' });
@@ -567,7 +554,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   cardioSave() {
     const min = numIn(fieldText('cMin'));
     if (min == null || min <= 0) {
-      toast('Enter the minutes');
+      say('enterMinutes');
       return;
     }
     const date = fieldText('cDate') || today();
@@ -586,7 +573,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       state.cardio.push(c);
     });
     rerenderKeepScroll();
-    toast('Cardio logged');
+    say('cardioLogged');
   },
   bMenu(t) {
     openModal({ kind: 'bmenu', b: Number(t.dataset.b) });
@@ -629,7 +616,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (!(now && now.kind === 'confirm')) {
         closeModal();
         rerenderKeepScroll();
-        toast(`${n} set${n === 1 ? '' : 's'} filled and marked done`, true);
+        sayWith('setsFilledDone', { n });
       }
       return;
     }
@@ -675,16 +662,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         rerenderKeepScroll();
         // Says what changed: the name, or else the setup alone.
-        toast(
-          renamed
-            ? named
-              ? `Machine: ${named}`
-              : 'Machine name taken off'
-            : setup
-              ? 'Setup saved'
-              : 'Setup taken off',
-          true
-        );
+        if (renamed && named) sayWith('machineMachineNamed', { name: named });
+        else say(renamed ? 'machineNameOff' : setup ? 'setupSaved' : 'setupOff');
         return;
       }
     }

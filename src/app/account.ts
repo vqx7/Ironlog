@@ -39,7 +39,7 @@ import { AUTH, codeOf, said } from './providers';
 import { isStandalone } from './env';
 import { act } from './act';
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { settingsSyncLine } from './settings';
 import { obOutClear } from './today';
 import { NO_ANSWER, fbCheckReader } from './report';
@@ -47,6 +47,7 @@ import { captchaTake, captchaWait } from './captcha';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
 import { errlogChecked } from './errlog';
+import type { FixedId } from './messages';
 
 /** The confirmation's wait, in milliseconds: how long it tries at most, when it slows, how often it tries before and after, the least gap between two tries, and how long a browser that opened the link reads the marker as this one's. */
 const WAIT_MS = {
@@ -121,10 +122,10 @@ const limited = <T>(pr: Promise<T>): Promise<T> => withTimeout(pr, NET_MS, 'auth
 /** What the sheet says of a failed request: no answer, or the service's own words. */
 const failed = (e: unknown, or: string): string => (codeOf(e) === 'timeout' ? NO_ANSWER : said(e, or));
 /** Starts the sync after a sign-in and says the words given once it has started, and only then (never "Signed in. Syncing your log." while nothing syncs). */
-async function syncAndSay(msg: string): Promise<void> {
+async function syncAndSay(id: FixedId): Promise<void> {
   const go = cloudInit();
   await cloudDecided();
-  if (cloud.on) toast(msg);
+  if (cloud.on) say(id);
   await go;
 }
 /** A sync waiting to try again goes now: back online, or the sign-in answered. A pull, so what another phone sent meanwhile comes in, not only this phone's sent. */
@@ -200,7 +201,7 @@ async function waitTry(manual: boolean): Promise<void> {
     obOutClear();
     prefDel(ACCT_LATER);
     if (waitSheet()) back();
-    await syncAndSay('Email confirmed. You are signed in.');
+    await syncAndSay('emailConfirmed');
     acctRerender();
   } catch (e) {
     // Not confirmed yet is what a try finds while the email waits, so only other errors are logged.
@@ -238,7 +239,7 @@ export async function acctInit(): Promise<void> {
       waitStop();
       if (waitSheet()) {
         back();
-        syncAndSay('Email confirmed. You are signed in.');
+        syncAndSay('emailConfirmed');
       }
     }
     /* The sign-in answered (signed in, its token refreshed, or the library's
@@ -403,7 +404,7 @@ async function acctCode(): Promise<void> {
     obOutClear();
     prefDel(ACCT_LATER);
     if (ui.modal === m) back();
-    syncAndSay('Email confirmed. You are signed in.');
+    syncAndSay('emailConfirmed');
     acctRerender();
   };
   try {
@@ -505,7 +506,7 @@ async function acctSubmit(): Promise<void> {
       obOutClear();
       prefDel(ACCT_LATER);
       done(null);
-      await syncAndSay('Signed in. Saving your log to your account.');
+      await syncAndSay('signedInSaving');
       acctRerender();
     } else if (m.mode === 'signup') {
       const r = await limited(A.signUp(email, pw, tk));
@@ -516,7 +517,7 @@ async function acctSubmit(): Promise<void> {
         acct.user = r.user;
         obOutClear();
         done(null);
-        await syncAndSay('Account created. Saving your log to it.');
+        await syncAndSay('accountCreated');
         acctRerender();
       }
     } else if (m.mode === 'forgot') {
@@ -544,7 +545,7 @@ async function acctSubmit(): Promise<void> {
         });
       } else {
         done(null);
-        toast('Password Changed');
+        say('passwordChanged');
       }
     }
   } catch (e) {
@@ -568,8 +569,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     await cloudInit();
     acctRerender();
     // A sign-in the server refused has signed the phone out and said so (sync.ts, cloudFail): nothing to add to that.
-    if (!cloud.on && acct.user)
-      toast('Still not saving to your account. Check your connection, or sign out and in again.');
+    if (!cloud.on && acct.user) say('stillNotSaving');
   },
   // From a problem report, signing in goes back to it, with what was typed in it.
   acctOpen(t) {
@@ -625,7 +625,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     try {
       await limited(resend(email, tk));
       m.code = '';
-      toast('A new email is on its way. Use its code.');
+      say('emailResent');
     } catch (e) {
       log('auth', e);
       m.err = failed(e, 'Something went wrong. Try again.');
@@ -645,7 +645,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (t.dataset.v === 'here') {
       if (typeof A.release === 'function') A.release();
       closeModal();
-      await syncAndSay('Signed in here. Saving your log to your account.');
+      await syncAndSay('signedInHere');
       acctRerender();
       return;
     }
@@ -678,12 +678,12 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'Your account and the copy of your log saved in it are deleted for good.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.',
       'Delete Account',
       async () => {
-        toast('Deleting your account');
+        say('accountDeleting');
         try {
           await del();
         } catch (e) {
           log('auth', e);
-          toast(failed(e, 'Could not delete the account. Try again.'));
+          sayWith('accountNotDeleted', { said: failed(e, '') || null });
           acctRerender();
           return;
         }
@@ -693,7 +693,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         photoForget();
         setSaveState();
         rerenderKeepScroll();
-        toast('Account deleted. Your log is still on this phone.');
+        say('accountDeleted');
       },
       true
     );
@@ -740,7 +740,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           await A.signOut();
         } catch (e) {
           log('auth', e);
-          toast(failed(e, 'Could not sign out'));
+          sayWith('notSignedOut', { said: failed(e, '') || null });
           return null;
         }
         acct.user = null;
@@ -781,13 +781,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         pageTo(0);
       }
       render();
-      toast(
-        late
-          ? 'Signed out. A change had not reached your account, so your log stays here.'
-          : remove
-            ? 'Signed out'
-            : 'Signed out. A copy stays on this phone.'
-      );
+      say(late ? 'signedOutLate' : remove ? 'signedOutRemoved' : 'signedOutKept');
     };
     // With changes not yet in the account, say so first rather than "saved in your account".
     if (navigator.onLine === false && hasUnsent()) {

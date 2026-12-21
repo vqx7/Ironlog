@@ -123,11 +123,9 @@ const SYNC_MS = {
 } as const;
 /** The waits between tries after a sync fails, in seconds, the last repeated. */
 const RETRY_S: readonly number[] = [5, 15, 60, 180];
-/** What a phone whose sign-in the server refuses says. */
-const SIGNIN_AGAIN = 'Sign-in expired. Sign in again to keep saving. Your log stays on this phone.';
 /** Says that the server refused this phone's sign-in: when a sync meets the refusal, and when the account library met it first and signed the phone out itself. */
 export function signInAgain(): void {
-  fx.toast(SIGNIN_AGAIN, null, SYNC_MS.errToast);
+  fx.say('signInAgain');
 }
 /** Whether the phone says it has no network: the sync then waits for it (the 'online' event, account.ts) rather than trying what cannot reach anything. */
 const offline = (): boolean => navigator.onLine === false;
@@ -442,7 +440,7 @@ function cloudFail(e: unknown): void {
         log('auth', x);
       });
     fx.render();
-    fx.toast(String(E && E.message), null, SYNC_MS.errToast);
+    fx.sayWith('accountGone', { said: String(E && E.message) });
     return;
   }
   if (c === 'quota_exceeded') {
@@ -1745,7 +1743,7 @@ async function pullAll(said: number): Promise<void> {
       invalidate();
       saveNow();
       fx.render();
-      fx.toast('Demo data cleared. It never goes into an account.');
+      fx.say('demoNeverSaved');
     }
     readBegan = began;
     await photoReconcile(photo);
@@ -1843,12 +1841,7 @@ async function pullAll(said: number): Promise<void> {
     }
     if (!ui.modal) fx.rerenderKeepScroll();
     else fx.render();
-    if (merged)
-      fx.toast(
-        keptDraft
-          ? "Your account now holds this phone's log too. Your other phone's workout is in **History**."
-          : "Your account now holds this phone's log too"
-      );
+    if (merged) fx.say(keptDraft ? 'logJoinedDraft' : 'logJoined');
     conflictNote(stat);
     if (draftIn) draftNote(dr0, kept);
     lostNote(lost);
@@ -2107,7 +2100,7 @@ async function takeAccount(id: string): Promise<boolean> {
   if (use && from) {
     const k = await keepHere(from);
     if (k !== 'kept') {
-      if (k === 'room') fx.toast('No room on this phone for the other log. Export a backup of it first.');
+      if (k === 'room') fx.say('noRoomOther');
       await undoSignIn();
       return false;
     }
@@ -2165,7 +2158,7 @@ async function takeAccount(id: string): Promise<boolean> {
     saveMeta();
     if (use && from) await dropAside(from);
     fx.render();
-    fx.toast("This phone could not save this account's log, so nothing was changed.");
+    fx.say('accountNotSaved');
     await undoSignIn();
     return false;
   }
@@ -2176,7 +2169,7 @@ async function takeAccount(id: string): Promise<boolean> {
   }
   // The log here taken into the account (added, or the account's first): a workout set aside for it goes too.
   if (!use) parkedRetag(from || '', id);
-  if (both) fx.toast("This phone's workout stays open. The account's is saved in **History**.");
+  if (both) fx.say('workoutStaysOpen');
   // The copy kept for this account is the log in use now, saved here with its notes.
   if (aside) await dropAside(id);
   return true;

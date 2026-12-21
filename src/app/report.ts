@@ -34,7 +34,7 @@ import { switchBack } from './rowsswitch';
 import { rowsNumbers } from './rowsync';
 import { isStandalone } from './env';
 import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { ML, EQL } from './library';
 import type { Tap } from './workstate';
 
@@ -408,11 +408,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const dev = t && t.dataset ? t.dataset.dev : undefined;
     if (!dev) return;
     void forgetDevice(dev).then(ok => {
-      toast(
-        ok
-          ? 'That device no longer counts until it is opened again.'
-          : 'Could not forget that device. Nothing was changed.'
-      );
+      say(ok ? 'deviceForgotten' : 'deviceNotForgotten');
       rerenderKeepScroll();
     });
   },
@@ -424,13 +420,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'Switch Back',
       () => {
         void switchBack().then(r => {
-          toast(
-            r === 'done'
-              ? 'Switched back. Open the app on your other devices.'
-              : r === 'unsent'
-                ? 'Not switched back: a change is still to be saved. Try again in a minute.'
-                : 'Could not switch back. Nothing was changed. Try again in a minute.'
-          );
+          say(r === 'done' ? 'switchedBack' : r === 'unsent' ? 'notSwitchedUnsent' : 'notSwitched');
           if (r === 'done') cq(cloudPull);
           rerenderKeepScroll();
         });
@@ -478,12 +468,12 @@ export function reportChange(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLInputElement) || t.id !== 'fbShot' || !t.files || !t.files[0] || !m) return false;
   const f0 = t.files[0];
   if (f0.size > FB_IMG_MB * MB) {
-    toast(`That image is over ${FB_IMG_MB} MB. Try a screenshot instead.`);
+    sayWith('imageTooBig', { mb: FB_IMG_MB });
     t.value = '';
     return true;
   }
   if (f0.type && !/^image\//.test(f0.type)) {
-    toast('Only an image can be attached.');
+    say('imageOnly');
     t.value = '';
     return true;
   }
@@ -491,7 +481,7 @@ export function reportChange(t: EventTarget | null): boolean {
     d => {
       if (ui.modal !== m) return;
       if (!d) {
-        toast('That picture is too large');
+        say('pictureTooLarge');
         return;
       }
       m.shot = d;
@@ -500,7 +490,7 @@ export function reportChange(t: EventTarget | null): boolean {
     },
     (e: unknown) => {
       log('feedback', e);
-      toast('Could not read that image. Try a screenshot (PNG or JPG).');
+      say('imageUnreadable');
     }
   );
   t.value = '';
