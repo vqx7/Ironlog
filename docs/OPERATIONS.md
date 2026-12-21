@@ -28,7 +28,7 @@ Last checked: 2026-12-21 (2.95)
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
 | Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
-| Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | No update bot configured | NEW-354 |
+| Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | 2.95.1 adds the update bot (`.github/dependabot.yml`, weekly); a fix for a known hole as its own pull request needs Dependabot security updates on (OWNER.md, D5) | NEW-354 |
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |
 | Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; no full note | NEW-346 |

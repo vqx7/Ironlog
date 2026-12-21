@@ -257,7 +257,7 @@ Account hygiene, each free and a few minutes (`OWNER.md` D5 has the exact steps)
 - [ ] Two-factor on GitHub (authenticator app or passkey; recovery codes in the password manager).
 - [ ] Two-factor on Supabase, Cloudflare, Resend and the domain registrar (Cloudflare is the registrar for
       ironapp.org); DNSSEC and the registrar lock on in Cloudflare.
-- [ ] GitHub, Ironlog repository: Dependabot alerts, secret scanning and push protection on.
+- [ ] GitHub, Ironlog repository: Dependabot alerts and security updates, secret scanning and push protection on.
 - [ ] Supabase: Confirm email on; minimum password length 8 (done 2026-10-02); leaked-password protection if the
       plan allows (Pro only); Security Advisor clean but that one.
 - [ ] The private `ironlog-feedback` repository: Settings > Actions > General > **Disable actions**; no GitHub App

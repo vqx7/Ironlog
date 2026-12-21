@@ -1,0 +1,29 @@
+# The update bot (2.95.1, PENDING.md NEW-354): once a week, one pull request for the npm packages and one for the
+# GitHub actions, each grouped so a week's updates arrive together. Its pull requests run every suite but publish no
+# preview (publish.yml), and are folded into the next release rather than merged on their own, so the stack stays one
+# line (CLAUDE.md, Releasing). A fix for a known hole comes sooner, as its own pull request, once Dependabot security
+# updates are on in the repository's settings (OWNER.md, D5).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 1
+    groups:
+      packages:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ['*']

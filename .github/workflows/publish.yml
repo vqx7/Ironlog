@@ -320,7 +320,7 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then echo "::notice::v$v is tagged already"; exit 0; fi
           git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
       - name: Publish the pull request to preview/
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         run: |
           node scripts/build.js --preview
           git config user.name "github-actions[bot]"
