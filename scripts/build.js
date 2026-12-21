@@ -312,10 +312,13 @@ fs.writeFileSync(path.join(DIST, 'sw.js'), sw);
     // listed so the file names every package whose code the page serves.
     ...(cloudCfg ? [['supabase-js', '@supabase/supabase-js/LICENSE'], ['@supabase/auth-js', '@supabase/auth-js/LICENSE'], ['@supabase/functions-js', '@supabase/functions-js/LICENSE'], ['@supabase/postgrest-js', '@supabase/postgrest-js/LICENSE'], ['@supabase/realtime-js', '@supabase/realtime-js/LICENSE'], ['@supabase/storage-js', '@supabase/storage-js/LICENSE'], ['@supabase/phoenix', '@supabase/phoenix/LICENSE.md'], ['iceberg-js', 'iceberg-js/LICENSE'], ['tslib', 'tslib/LICENSE.txt']] : []),
     ...FONTS.map(([family, dir]) => [`${family} (font)`, `@fontsource/${dir}/LICENSE`]),
+    // Six small icons drawn with Lucide's path data (2.92, item 116): its notice, kept in the repository since the app
+    // copies the drawings, not the package.
+    ['Lucide icons', 'repo:assets/licenses/lucide-icons.txt'],
   ];
   let txt = `${NAME} uses these open-source works, each under its own license, reproduced in full below.\n`;
   for (const [name, rel] of LIC) {
-    const f = path.join(NM, rel);
+    const f = rel.startsWith('repo:') ? path.join(ROOT, rel.slice(5)) : path.join(NM, rel);
     must(fs.existsSync(f), `license file missing: ${rel}`);
     txt += `\n\n==== ${name} ====\n\n${fs.readFileSync(f, 'utf8').trim()}\n`;
   }

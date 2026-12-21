@@ -57,6 +57,8 @@ const server = http.createServer((req, res) => {
     ok(named.every(n => lic.t.includes(`==== ${n}`)), 'LICENSES.txt carries the notice of every package bundled, the account connector and each package inside it', named.filter(n => !lic.t.includes(`==== ${n}`)));
   }
   ok(lic.label === 'Open-Source Licenses', 'the licenses link is named in title style (Open-Source Licenses)', lic.label);
+  // The icons drawn with another set's path data carry that set's notice (2.92, item 116: tests/../assets/licenses).
+  ok(/==== Lucide icons/.test(lic.t) && /Cole Bemis/.test(lic.t) && /ISC License/.test(lic.t), 'LICENSES.txt carries Lucide\'s notice, with Feather\'s, for the icons drawn with their path data');
   await page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   // Crawlers (r66, PENDING 378, V: "keep AI crawlers off the site"): the site's robots.txt turns every AI crawler away
   // by name, and the page asks not to be indexed, followed, archived or have its pictures indexed. The live

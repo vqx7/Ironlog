@@ -191,9 +191,10 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
   Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
 - `main` is protected (a pull request and the `test` check). Claude merges the stack in order through GitHub's API once
-  the stack's check-ins are done and every job on each head is green (V, 2026-12-13 and 2026-12-20); the publishes in
-  between are skipped, and the merge of the last head publishes the whole stack. Check GitHub before saying whether a
-  pull request is merged.
+  the stack's check-ins are done and every job on each head is green (V, 2026-12-13 and 2026-12-20), one at a time:
+  each merge's run on main finishes green before the next is merged (V, 2026-12-01: merged and checked one at a time),
+  until V decides NEW-271 (whether the publishes between the merges of a stack may be skipped). Check GitHub before
+  saying whether a pull request is merged.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
