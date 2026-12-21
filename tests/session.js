@@ -3862,7 +3862,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     let m = await P.modal();
     const typed = await P.ev(() => (document.getElementById('varName') || {}).value);
     const picked = await P.ev(() => [...document.querySelectorAll('#modal [data-act="varKind"]')].map(x => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
-    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts with Barbell Bench Press Same history, targets and PRs Separate Own history, targets and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
+    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Same history, targets and PRs Separate Own history, targets and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
     // The original's own name is not a variation.
     await P.tap('#modal [data-act="varMake"]', 250);
     ok62((await P.modal() || {}).kind === 'variation' && /^Give the variation a name of its own\.?$/.test(await P.toast()), 'its own name unchanged: "Give the variation a name of its own", nothing made', await P.toast());
@@ -3910,7 +3910,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // Edit Exercise on a counted variation: its name, and what it counts with.
     await P.ev(id => window.__ironlog.ACT.exEdit({ dataset: { ex: id } }), r.id); await wait(200);
     m = await P.modal();
-    ok62(m && m.kind === 'variation' && /^Edit Variation/.test(m.text) && /Counts with DB Lateral Raise/.test(m.text) && !/Load Step|Plate Helper/.test(m.text), 'Edit Exercise on it opens the variation: its name and what it counts with, none of the lift\'s settings', m && m.text);
+    ok62(m && m.kind === 'variation' && /^Edit Variation/.test(m.text) && /Counts With DB Lateral Raise/.test(m.text) && !/Load Step|Plate Helper/.test(m.text), 'Edit Exercise on it opens the variation: its name and what it counts with, none of the lift\'s settings', m && m.text);
     await P.page.fill('#varName', 'Side Raise Lean'); await P.tap('#modal [data-act="varMake"]', 300);
     ok62((await rec('Side Raise Lean') || {}).of === 'dbLateral', 'renamed there, it still counts with the lateral raise', await rec('Side Raise Lean'));
     // From Edit Exercise: Make Variation saves it, nothing swapped.

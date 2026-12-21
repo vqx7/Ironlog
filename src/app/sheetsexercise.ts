@@ -98,8 +98,8 @@ export function variationSheet(m: Extract<Modal, { kind: 'variation' }>): Templa
     <label class="field">Name<input type="text" id="varName" maxlength=${LIMITS.exName} autocomplete="off" .value=${m.name} enterkeyhint="done"></label>
     ${
       m.edit
-        ? html`<p class="small u-mt10"><b>Counts with ${o.name}</b><br><span class="muted">Same history, targets and PRs</span></p>`
-        : html`<div class="mclist u-mt10">${choice('with', `Counts with ${o.name}`, 'Same history, targets and PRs')}${choice('own', 'Separate', 'Own history, targets and PRs')}</div>`
+        ? html`<p class="small u-mt10"><b>Counts With ${o.name}</b><br><span class="muted">Same history, targets and PRs</span></p>`
+        : html`<div class="mclist u-mt10">${choice('with', `Counts With ${o.name}`, 'Same history, targets and PRs')}${choice('own', 'Separate', 'Own history, targets and PRs')}</div>`
     }
     <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="varBack">Cancel</button></div></div>`;
 }
