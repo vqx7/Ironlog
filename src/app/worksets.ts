@@ -880,6 +880,8 @@ export function assessSet(bi: number, si: number): void {
 export function oddReps(b: DraftBlock, s: DraftSet): boolean {
   const r = +(s.r ?? 0);
   if (!(r > ODD_REPS)) return false;
+  // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
+  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
   let best = 0;
   for (const x of IDX().byEx[b.exId] || []) for (const p of x.pts) best = Math.max(best, p.r);
   return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);

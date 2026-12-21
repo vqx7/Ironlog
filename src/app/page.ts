@@ -23,7 +23,9 @@ import { drawScreen, drawnBeforeToday, keepUnits, markup } from './view';
 import { stopTimer, wakeOff } from './timer';
 import { noteOnce, toast } from './toast';
 import { tipLabels } from './tips';
-import { pageTo, pageY, screenPlace } from './frame';
+import { pageTo, pageY, screenKey, screenPlace } from './frame';
+import { timed } from './timing';
+import type { TimedPart } from './timing';
 
 /* ---------- the tabs ---------- */
 
@@ -57,7 +59,14 @@ function renderCrash(e: unknown): void {
   );
 }
 
+/** The part of the app a draw of the screen on show times: Today, the workout or Stats, or none. */
+function drawPart(): TimedPart | null {
+  const k = screenKey();
+  return k === 'today' ? 'today' : k === 'today:workout' ? 'workout' : k === 'dash' ? 'stats' : null;
+}
+
 /** Draws the page: the current tab, and the open sheet over it. */
+
 export function render(): void {
   // No session, no rest timer or screen kept on: a session erased, restored over or finished on another phone must not leave both running.
   if (!state.draft) {
@@ -66,7 +75,11 @@ export function render(): void {
     wakeOff();
   }
   try {
+    // Today, the workout and Stats are timed as they are drawn (timing.ts).
+    const part = drawPart(),
+      t0 = performance.now();
     root();
+    if (part) timed(part, performance.now() - t0);
   } catch (e) {
     log('render', e);
     renderCrash(e);

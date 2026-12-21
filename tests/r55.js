@@ -206,7 +206,9 @@ const LB = 0.45359237;
   // ---- (c) Settings > More: one demo button, and the version alone until an error is logged.
   {
     await log([]);
-    const more = () => ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; const acts = [...g.querySelectorAll('[data-act]')].map(b => b.dataset.act); return { acts, text: g.querySelector('.sec-b').innerText, sub: (g.querySelector('.sec-s') || {}).textContent || '' }; });
+    // What More shows: since 2.93 the version alone, with the rest behind its Diagnostics fold, opened only where a
+    // check reads it (diag); a button inside the fold while it is closed is not on show.
+    const more = (diag = false) => ev(diag => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; const f = g.querySelector('#diag'); if (f) f.open = diag; const acts = [...g.querySelectorAll('[data-act]')].filter(b => !b.closest('details:not([open])')).map(b => b.dataset.act); return { acts, text: g.querySelector('.sec-b').innerText, sub: (g.querySelector('.sec-s') || {}).textContent || '' }; }, diag);
     const a = await more();
     ok(a.acts.includes('demoLoad') && !a.acts.includes('demoClear'), 'Settings > More with no demo data: Load Demo Data, and no Clear (r54 showed Clear, disabled)', a.acts);
     ok(/Version \d/.test(a.text) && !/logged error|cloud/.test(a.text) && !a.acts.includes('diagCopy') && !a.acts.includes('diagClear'), 'no error logged: the version alone, with no cloud or error count and no Copy Diagnostics or Clear Log (r54 showed them all)', a);
@@ -217,7 +219,7 @@ const LB = 0.45359237;
     const c = await more();
     ok(c.acts.includes('demoLoad') && !c.acts.includes('demoClear'), 'cleared, Load Demo Data is back', c.acts);
     await ev(() => { window.__ironlog.log('test', new Error('A planted error')); });
-    const d = await more();
+    const d = await more(true);
     ok(/1 logged error/.test(d.text) && /A planted error/.test(d.text) && d.acts.includes('diagCopy') && d.acts.includes('diagClear'), 'once an error is logged, Diagnostics shows the count, the error, Copy Diagnostics and Clear Log (a guard: r54 showed them)', d);
     await page.click('#view [data-act="diagClear"]'); await wait(150);
     const e = await more();

@@ -129,7 +129,15 @@ export function lightZeroIn(M: Model, b: DraftBlock, si: number, date: string): 
   b.sets.forEach((x, i) => {
     if (i !== si && x.done && !x.warm && !x.drop && isWork(x) && x.w != null) work = Math.max(work, bw + x.w);
   });
-  return work > 0 && bw + w >= 0 && bw + w < work * LIGHTER_LOAD - EPS;
+  const light = (at: number): boolean => work > 0 && bw + at >= 0 && bw + at < work * LIGHTER_LOAD - EPS;
+  if (!light(w)) return false;
+  // Asked once: another set of this exercise already logged as missed at a light weight in this workout, it is not
+  // asked again (V, 2026-12-20).
+  return !b.sets.some((x, i) => {
+    if (i === si || !x.done || x.warm || x.drop || !isMissed(x)) return false;
+    const at = effWIn(M, b, i, date);
+    return at != null && light(at);
+  });
 }
 
 /* A load under the bar (V, 2026-10-25: a set of barbell bench could be

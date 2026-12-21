@@ -1517,6 +1517,65 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await C.close();
   }
 
+  /* ---------- L-58: a workout's time runs from its first set to its last (2.93, items 12 and 14) ---------- */
+  // Finish tapped late, after the app was closed and opened again, adds nothing: the minutes end at the last set ticked.
+  if (run('L-58')) {
+    const at = (P, time) => P.ev(t => { window.__setClock(t); }, DAY + 'T' + time + ':00');
+    const P = await lifter({ settings: { autoDone: false }, movable: true });
+    await start(P);
+    await at(P, '10:31'); await P.tap(tick(0, 0));
+    await at(P, '10:50'); await P.tap(tick(0, 1));
+    await at(P, '11:16'); for (const [b, k] of [[0, 2], [1, 0], [1, 1]]) await P.tap(tick(b, k));
+    // Something else changed after the last set (a note), then the app closed and opened again at 11:41.
+    await at(P, '11:30'); await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.notes = 'felt good'; }, { inProgress: true }); });
+    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
+    await at(P, '11:41');
+    await P.tap('#view [data-act="finish"]', 400);
+    const fm = await P.modal(); if (fm && fm.kind === 'confirm') await mOk(P);
+    await wait(300);
+    const s = await P.ev(() => window.__ironlog.state.sessions.find(x => x.id !== 'last') || null);
+    ok(s && s.durMin === 45, 'L-58: saved with the minutes from its first set (10:31) to its last (11:16), 45; a note after it and Finish 25 minutes later add nothing (70 on 2.92)', s && s.durMin);
+    await P.close();
+  }
+
+  /* ---------- L-59: a value confirmed once on an exercise is not asked about again in that workout (2.93, item 28) ---------- */
+  if (run('L-59')) {
+    const P = await lifter({ settings: { autoDone: false } });
+    await start(P);
+    // Reps far past the range and anything logged: 45 asked about on the first set, confirmed, then not on the next.
+    await P.page.fill(field('r', 0, 0), '45'); await P.tap(tick(0, 0));
+    const q1 = await P.modal();
+    if (q1 && q1.kind === 'confirm') await mOk(P);
+    await P.page.fill(field('r', 0, 1), '45'); await P.tap(tick(0, 1));
+    const q2 = await P.modal();
+    const r2 = (await P.draft()).ex[0].sets.map(x => [x.r, !!x.done]);
+    ok(q1 && /45 reps is far past/.test(q1.text) && !q2 && r2[1][0] === 45 && r2[1][1], 'L-59: 45 reps asked about once and logged; 45 reps on the next set of the exercise is ticked with no question', { q1: q1 && q1.text, q2: q2 && q2.text, r2 });
+    if (q2) await P.tap('#modal [data-act="mClose"]', 200);
+    await P.close();
+    // 0 reps at a weight well under today's: logged as missed once, then not asked on the next such set.
+    const Q = await lifter({ settings: { autoDone: false } });
+    await start(Q);
+    await Q.tap(tick(0, 0));
+    await Q.page.fill(field('w', 0, 1), '95'); await Q.page.fill(field('r', 0, 1), '0'); await Q.tap(tick(0, 1));
+    const z1 = await Q.modal();
+    if (z1 && z1.kind === 'confirm') await mOk(Q);
+    await Q.page.fill(field('w', 0, 2), '95'); await Q.page.fill(field('r', 0, 2), '0'); await Q.tap(tick(0, 2));
+    const z2 = await Q.modal();
+    const zs = (await Q.draft()).ex[0].sets.map(x => [x.w != null ? Math.round(x.w / 0.45359237) : null, x.r, !!x.done]);
+    ok(z1 && /0 reps at a weight well under/.test(z1.text) && !z2 && zs[2][1] === 0 && zs[2][2], 'L-59: 0 reps at a light weight logged as missed once; the next such set of the exercise is ticked with no question', { z1: z1 && z1.text, z2: z2 && z2.text, zs });
+    await Q.close();
+    // A load far off: confirmed once, not asked on the next set at it (a guard: so since 2.36).
+    const R = await lifter({ settings: { autoDone: false } });
+    await start(R);
+    await R.page.fill(field('w', 0, 0), '400'); await R.tap(tick(0, 0));
+    const l1 = await R.modal();
+    if (l1 && l1.kind === 'confirm') await mOk(R);
+    await R.page.fill(field('w', 0, 1), '400'); await R.tap(tick(0, 1));
+    const l2 = await R.modal();
+    ok(l1 && l1.kind === 'confirm' && !l2 && (await R.draft()).ex[0].sets[1].done, 'L-59: a load far off asked about once; the next set at it is ticked with no question', { l1: l1 && l1.text, l2: l2 && l2.text });
+    await R.close();
+  }
+
   /* ---------- L-37: the live line against the target says a previous best only when it reads differently ---------- */
   if (run('L-37')) {
     /* A set heavier than the target beats it by its estimate (Brzycki to 10 reps to failure, Epley past it); the best

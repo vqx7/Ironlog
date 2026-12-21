@@ -232,7 +232,7 @@ function discardFor(go: () => void): void {
       { inProgress: true, undo: true }
     );
   go();
-  if (keep) toast('Session discarded', true);
+  if (keep) toast('Workout discarded', true);
 }
 
 function pastOpen(t: Tap | null | undefined): void {

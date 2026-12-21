@@ -135,7 +135,6 @@ import {
   prLoadIn,
   rirEffIn,
   rirEstIn,
-  rirUsualIn,
   tonnageIn
 } from './setread';
 import { allTimeBestsIn, prFrameIn, sinceBackIn, statsUpToIn } from './bests';
@@ -293,7 +292,6 @@ export const prFrame = live(prFrameIn);
 export const prLoad = live(prLoadIn);
 export const rirEff = live(rirEffIn);
 export const rirEst = live(rirEstIn);
-export const rirUsual = live(rirUsualIn);
 export const sessionWords = live(sessionWordsIn);
 export const stallWeeks = live(stallWeeksIn);
 export const stallWords = live(stallWordsIn);

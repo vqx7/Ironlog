@@ -28,6 +28,7 @@ import type { FeedbackModal, Modal } from './modals';
 import { FB, codeOf, said } from './providers';
 import type { Report } from './providers';
 import { rowsDiag } from './rows';
+import { timings } from './timing';
 import { forgetDevice } from './rowsgate';
 import { switchBack } from './rowsswitch';
 import { rowsNumbers } from './rowsync';
@@ -444,6 +445,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         cloud: { on: cloud.on, status: cloud.status, err: cloud.err, last: cloud.last },
         rows: rowsDiag(),
         rowsNumbers: rowsNumbers(),
+        timing: timings(),
         log: logBuf
       },
       null,
@@ -452,7 +454,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     openModal({
       kind: 'text',
       title: 'Diagnostics',
-      help: 'Copy this and paste it into a bug report. It holds errors and whether your log reached your account, not your workouts.',
+      help: 'Copy this and paste it into a bug report. It holds errors, how long the app took, and whether your log reached your account, not your workouts.',
       text: t,
       readonly: true
     });

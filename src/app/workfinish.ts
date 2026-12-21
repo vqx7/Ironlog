@@ -2,7 +2,7 @@
    (sets not done, ramp-up sets, reps with no checkmark, loads or help
    missing), the session saved as the log keeps it, and the recap. */
 
-import { act } from './act';
+import { act, liftedAt } from './act';
 import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
@@ -516,16 +516,18 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
    moment is its own gold block, each with what it beat. */
 function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioEntry[]): void {
   /* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
-     when it was opened, as that build times it; kept when it began on the day it is saved on (one set up the
+     when it was opened, as that build times it, to its last set ticked or entered; kept when it began on the day it is saved on (one set up the
      day before is moved to the day it begins, session.ts clockStart), so one that runs past
      midnight keeps its minutes, while a past workout logged later, or one moved to another date by hand, is not timed
      by it. A past workout and an edit from History take the minutes typed beside the date. */
   const began = d.begunAt || d.startedAt || 0;
+  // It ends at its last set ticked or entered on this phone (act.ts liftedAt), else now, as before that was kept.
+  const ended = liftedAt(d.id) ?? Date.now();
   const clockMin =
     d.editingId || d.past || !d.startedAt || !began || iso(new Date(began)) !== d.date
       ? null
       : ((): number | null => {
-          const m = Math.round((Date.now() - began) / (MINUTE_S * SECOND_MS));
+          const m = Math.round((ended - began) / (MINUTE_S * SECOND_MS));
           return m >= 1 && m <= TIMED_MAX_MIN ? m : null;
         })();
   const durMin = d.editingId || d.past ? typedMin(d) : clockMin;

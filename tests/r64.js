@@ -530,19 +530,20 @@ const run = n => !ONLY || ONLY.includes(n);
       const drop = read([mk('d1', '2026-10-01', [set(80, 8, 2), set(80, 8, 2)]), mk('d2', '2026-10-05', [set(90, 8, 2, true)])]);
       const board = () => { const e = (L.allTimeBests('bench') || {}).est; return e ? { v: Math.round(e.v * 10) / 10, date: e.date } : null; };
       const dropBoard = board();
-      // Rated sessions give bench a usual of 2 in reserve (100 x 8 at 2: 133.3); then 97.5 x 10 with the effort left blank,
-      // read at 2: 12 to failure, Epley 97.5 x 1.4 = 136.5, a best estimate past every earlier one, not a heavier load.
+      // Rated sessions give bench 100 x 8 at 2 in reserve (133.3); then 97.5 x 12 with the effort left blank, read as not
+      // rated (2.93, item 58; until then at the lift's usual 2, so 97.5 x 10 was used here): 12 to failure, Epley
+      // 97.5 x 1.4 = 136.5, a best estimate past every earlier one, not a heavier load.
       const base = [mk('b1', '2026-09-20', [set(100, 8, 2), set(100, 8, 2)]), mk('b2', '2026-09-27', [set(100, 8, 2), set(100, 8, 2)])];
-      const blank = read([...base, mk('b3', '2026-10-04', [set(97.5, 10, null)])]);
+      const blank = read([...base, mk('b3', '2026-10-04', [set(97.5, 12, null)])]);
       const blankBoard = board();
       s.sessions = base; L.state = L.normalize(s); L.invalidate();
-      const toast = L.livePR('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
-      const beat = L.prBeat('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04', toast || '');
-      return { drop, dropBoard, blank, blankBoard, toast, beat, usual: L.rirUsual('bench', L.today()) };
+      const toast = L.livePR('bench', { w: 97.5, r: 12, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
+      const beat = L.prBeat('bench', { w: 97.5, r: 12, rir: null, warm: false, drop: false, done: true }, '2026-10-04', toast || '');
+      return { drop, dropBoard, blank, blankBoard, toast, beat, usual: L.rirEst({ w: 97.5, r: 12, rir: null }, L.EX('bench'), L.today()) == null ? 'none' : 'read' };
     });
     ok(!c.drop.some(p => p.sid === 'd2') && c.dropBoard && c.dropBoard.date === '2026-10-01', '15. a block of drop sets alone makes no PR in the list and no record on the board, as no drop set feeds one (r63: a Weight PR)', c);
     const b3 = c.blank.find(p => p.sid === 'b3');
-    ok(c.usual === 2 && b3 && b3.type === 'e1RM' && Math.abs(b3.value - 136.5) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && c.beat.includes(b3.value.toFixed(1)), '15. 97.5 x 10 with its effort blank is read at the usual 2 in reserve alike by the board, the list and the toast, one number (136.5)', c);
+    ok(c.usual === 'none' && b3 && b3.type === 'e1RM' && Math.abs(b3.value - 136.5) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && c.beat.includes(b3.value.toFixed(1)), '15. 97.5 x 12 with its effort blank is read as not rated, reps alone, alike by the board, the list and the toast, one number (136.5)', c);
   }
 
   // ---- 16. NEW-5: bench at 185 x 8 x 3 before a break; the first set back 165 x 8, the next sets moved up to 175 and 185.

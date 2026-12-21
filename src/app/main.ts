@@ -208,7 +208,6 @@ import {
   rirEff,
   rirEst,
   rirHalfOn,
-  rirUsual,
   rolling7,
   routineUpdates,
   saidLoad,
@@ -368,6 +367,7 @@ import { fbContext, fbShrink } from './report';
 import { rowsBusy, rowsDiag } from './rows';
 import { LEVEL } from './rowsnotes';
 import { errlogStart } from './errlog';
+import { timed } from './timing';
 import { accountStart, acctInit, syncLine, waiting } from './account';
 import { impBuild, impMatch, importData, impStart, liveLogFetch, routineFromLog } from './importflow';
 import { makeDemo } from './demo';
@@ -739,7 +739,6 @@ function exposeForTests(): void {
     fmtW: fmtWApp,
     fmtWApp,
     fmtWOf,
-    rirUsual,
     rirEst,
     routineFromTemplate,
     plannedSets,
@@ -964,6 +963,8 @@ function exposeForTests(): void {
 /** The first draw, then what waits on the page being up: the screen kept on, the rest timer, the account, Undo's steps and the pictures. */
 function firstDraw(): void {
   render();
+  // The page's start, from the moment it began to load to its first draw (timing.ts).
+  timed('start', performance.now());
   wakeOn();
   timerResume();
   cloudInit();

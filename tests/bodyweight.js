@@ -22,6 +22,10 @@
 //  12  UAT-3: Log a workout now, a freestyler with no bodyweight lift: Today's card never asks, since no routine is
 //      followed (freestyle mode), the starter's pull-ups included; once he does a bodyweight lift it asks, as it does
 //      for anyone; a lifter on the starter's days is asked from the first day, as section 1.
+//  13  How a bodyweight lift is counted (2.93, items 39, 144, 157; V 2026-12-15): Stats says once, under All-Time
+//      Bests, that its totals count your bodyweight (all of it on pull-ups, chin-ups and dips, a share on push-ups and
+//      the rest), and nowhere else on Stats; the workout shows the sets as done, with no share of bodyweight; the Guide
+//      lists each share and where it comes from; pull-ups, chin-ups and dips count the whole body, as the note says.
 // BODYWEIGHT_ONLY=1,2 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -316,6 +320,31 @@ async function pickPullups(P, mode) {
     await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(150);
     ok(await card(Q), '12. (guard) a lifter following the starter routine, with its pull-ups, is asked from the first day', await card(Q));
     await Q.ctx.close(); await Q.browser.close();
+  }
+
+  if (run(13)) {
+    const P = await phone({ onboarded: true, bw: 180 });
+    await P.page.evaluate(() => { const L = window.__ironlog; const S = L.state;
+      const ses = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayName: 'A', routineId: '', notes: '', ex: [{ exId, rr: [6, 12], sets: sets.map(([w, r]) => ({ w, r, rir: null, warm: false, drop: false, done: true })) }] });
+      S.sessions = [ses('p1', '2026-11-03', 'pullup', [[0, 8], [0, 8], [0, 7]]), ses('p2', '2026-11-05', 'pushup', [[0, 20], [0, 18]]), ses('p3', '2026-11-07', 'bench', [[185, 8], [185, 8]])];
+      L.state = L.normalize(S); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    await wait(300);
+    const said = await P.page.evaluate(() => [...document.querySelectorAll('#view p, #view span, #view li')].filter(e => !e.children.length || e.tagName === 'P').map(e => e.textContent.trim()).filter(t => /counts? your bodyweight|share of (your )?bodyweight/i.test(t)));
+    ok(said.length === 1 && /all of it on pull-ups, chin-ups and dips/.test(said[0]) && /a share on push-ups and others/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
+    // The workout: pull-ups shown as done, with no share of bodyweight anywhere on the screen.
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await wait(150);
+    await P.page.evaluate(() => window.__ironlog.ACT.startFree()); await wait(200);
+    if (await P.page.evaluate(() => !!window.__ironlog.ui.modal)) await P.page.evaluate(() => window.__ironlog.ACT.mClose());
+    await pickPullups(P, 'addBlock');
+    const wk = await P.page.evaluate(() => document.getElementById('view').innerText);
+    ok(/pull-up/i.test(wk) && !/\d+\s?%\s*(of\s*)?(your\s*)?bodyweight|share of (your )?bodyweight/i.test(wk), 'the workout shows pull-ups with no share of bodyweight on the screen', wk.slice(0, 300));
+    // The Guide lists each share and its source.
+    const guide = await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'guide', open: 'stats' }); return new Promise(r => setTimeout(() => r(document.getElementById('modal') ? document.getElementById('modal').innerText : ''), 250)); });
+    ok(/Bodyweight Lifts in Totals/.test(guide) && /all of it on pull-ups, chin-ups and dips/.test(guide) && /64% on a push-up/.test(guide) && /70% with the feet raised/.test(guide) && /body-segment/.test(guide), 'the Guide lists how each bodyweight lift is counted and where it comes from', guide.slice(0, 200));
+    const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
+    ok(!errs.length, 'no page errors (13)', errs);
+    await P.browser.close();
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');

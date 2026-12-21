@@ -10,6 +10,11 @@
 // slower, and a CI runner is slower and noisier than either, so each ceiling
 // is about four times what was measured. This catches a change that makes
 // something several times worse, not ordinary variation.
+//
+// The timing line (2.93, items 4 and 398; V's ok of decision 9, 2026-12-20): Settings > More shows the version alone,
+// and a Diagnostics tap holds the rest: the account, the errors logged, the rows' check, and how long the app took on
+// this phone this visit (its start, Today, the workout, Stats and the last sync), which Copy Diagnostics carries for
+// a problem report, so a slow spot is measured on a lifter's own phone before anything is made faster.
 const { open, engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m, x !== undefined ? JSON.stringify(x) : ''); };
 
@@ -57,6 +62,37 @@ const CEIL = { tick: 90, stats: 300, today: 120, idx: 400 };   // milliseconds, 
   ok(r.stats <= CEIL.stats, `the Stats screen draws under ${CEIL.stats} ms`, r.stats);
   ok(r.idx <= CEIL.idx, `the analytics rebuild stays under ${CEIL.idx} ms`, r.idx);
   ok(!P.errors.length, 'no page errors', P.errors);
+
+  // The timing line behind Diagnostics, on this same three-year log: each screen drawn once more, then Settings > More.
+  const d = await P.page.evaluate(async () => {
+    const L = window.__ironlog; const w = ms => new Promise(r => setTimeout(r, ms));
+    L.log('test', new Error('A planted error'));
+    for (const t of ['today', 'dash', 'today']) { L.ui.tab = t; L.render(); await w(30); }
+    L.ui.tab = 'settings'; L.render(); await w(50);
+    const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; await w(30);
+    // On show: not inside a fold that is closed (a closed fold's content keeps its boxes in some engines).
+    const shown = el => !!el && !el.closest('details:not([open])');
+    const body = g.querySelector('.sec-b');
+    const version = [...body.querySelectorAll('p')].find(p => /^Version /.test(p.textContent.trim()));
+    const diag = body.querySelector('#diag');
+    const closed = { version: version ? version.textContent.trim() : null, diag: !!diag && diag.tagName === 'DETAILS' && !diag.open,
+      summary: diag ? diag.querySelector('summary').textContent.trim() : null,
+      seen: [...body.querySelectorAll('[data-act]')].filter(shown).map(b => b.dataset.act), text: body.innerText };
+    if (diag) diag.open = true; await w(30);
+    const line = document.getElementById('timingLine');
+    const open = { timing: line ? line.textContent.trim() : null, text: body.innerText, seen: [...body.querySelectorAll('[data-act]')].filter(shown).map(b => b.dataset.act) };
+    L.ACT.diagCopy(); const copied = JSON.parse((L.ui.modal || {}).text || '{}'); L.ui.modal = null; L.render();
+    return { closed, open, copied: copied.timing || null };
+  });
+  ok(d.closed.version && /^Version \d+\.\d+/.test(d.closed.version) && !/·|error|account|Rows/i.test(d.closed.version), 'Settings > More: the version line holds the version alone, even with an error logged', d.closed.version);
+  ok(d.closed.diag && d.closed.summary === 'Diagnostics' && !d.closed.seen.includes('diagCopy') && !d.closed.seen.includes('diagClear') && !/logged error|A planted error|Timing/.test(d.closed.text), 'the rest is behind a Diagnostics tap, closed: no error, count, timing or Copy Diagnostics on show', d.closed);
+  const ms = (k) => { const m = new RegExp(`${k} (\\d+) ms`).exec(d.open.timing || ''); return m ? +m[1] : null; };
+  ok(d.open.timing && /^Timing this visit:/.test(d.open.timing) && [ms('start'), ms('Today'), ms('Stats')].every(v => v != null && v >= 0), 'opened, Diagnostics shows how long the start, Today and Stats took this visit, in milliseconds', d.open.timing);
+  ok(/1 logged error/.test(d.open.text) && /A planted error/.test(d.open.text) && d.open.seen.includes('diagCopy') && d.open.seen.includes('diagClear'), 'and the error logged, its count, Copy Diagnostics and Clear Log', d.open);
+  ok(d.copied && typeof d.copied.start === 'number' && typeof d.copied.today === 'number' && typeof d.copied.stats === 'number', 'Copy Diagnostics carries the timing for a problem report', d.copied);
+  // The workout's own draw and a sync are timed when they happen: the workout open here, and no account in this run.
+  const wk = await P.page.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 30)); L.ACT.diagCopy(); const c = JSON.parse((L.ui.modal || {}).text || '{}'); L.ui.modal = null; L.render(); return c.timing || null; });
+  ok(wk && typeof wk.workout === 'number' && !('sync' in wk), 'with a workout open, its draw is timed; with no account, no sync is', wk);
   await P.ctx.close(); await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed:', e && e.stack || e); process.exit(1); });
