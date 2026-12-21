@@ -46,10 +46,10 @@
 //  11  The glossary's rules over every text the source holds (2.92, docs/GLOSSARY.md): bracketed asides, "as shown",
 //      British spellings and "session" where the glossary says "workout", each a count of the breaks of 2.92 that may
 //      only fall; and no em dash or exclamation mark at all.
+//      Since 2.93 also lb and kg only (no "lbs" or "kgs") and no word that reads as an AI's or an advert's.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
-//      Since 2.93 also lb and kg only (no "lbs" or "kgs") and no word that reads as an AI's or an advert's.
 // WORDING_ONLY=1,3 runs some sections; WORDING_LIST=1 prints every block measured.
 const { open } = require('./h');
 const fails = [];
