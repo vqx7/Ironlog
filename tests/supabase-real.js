@@ -8,6 +8,10 @@
 // With them missing it says it was skipped and passes. SUPA_TEST_FAKE=1 runs the same calls against the stand-in server
 // (tests/fake-supabase.js) instead, with no tables to set up: how this suite's own client side is tried without a project.
 //   node tests/supabase-real.js            node tests/supabase-real.js --broken over   (must fail: the workflow checks)
+//                                          node tests/supabase-real.js --broken rls    (must fail: one table's rule opened)
+// Since 2.92 (items 45 and 85) part 10 proves the row rule on every table the app has, all eight: the catalog says each
+// has it on, and a second account and a visitor signed out each try to read, add as, change and delete the first
+// account's rows in each, every try refused or reaching nothing, the first account's rows unchanged.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -157,8 +161,61 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   for (let i = 0; i < 52; i++) if ((await add(B, i)) !== 'taken') dropped++;
   ok(dropped === 0, '8. the 51st and 52nd of a day are dropped with no error', dropped);
 
+  /* ---------- 10. The row rule on every table (2.92, items 45 and 85) ---------- */
+  if (FAKE) console.log('note 10. the row rule on every table needs the test project; the stand-in server has no tables to read');
+  else {
+    // Part 4's tables, from SUPABASE.md's own text, with the first account as the one reader.
+    const part4 = blocks.find(b => /create table public\.feedback \(/.test(b));
+    psql(`drop table if exists public.feedback_readers, public.feedback cascade; drop function if exists public.feedback_limit() cascade;`);
+    psql(part4.replace(/'YOUR IRONLOG ACCOUNT EMAIL'/, "'ci-a@ironapp.org'"));
+    if (BROKEN === 'rls') psql(`drop policy "own rows only" on public.docs_preview; create policy "open" on public.docs_preview for all to authenticated using (true) with check (true);`);
+    psql(`notify pgrst, 'reload schema';`);
+    const TABLES = ['docs', 'docs_preview', 'records', 'records_preview', 'app_errors', 'app_errors_preview', 'feedback', 'feedback_readers'];
+    const cat = psql(`select tablename || ':' || rowsecurity from pg_tables where schemaname = 'public' order by 1;`).trim().split('\n').filter(Boolean);
+    const on = Object.fromEntries(cat.map(l => l.split(':')));
+    ok(TABLES.every(t => on[t] === 't') && cat.every(l => l.endsWith(':t')), '10. the catalog: every table in public has row level security on, the eight the app uses among them', cat);
+    const tA = tokenOf(A), tB = tokenOf(B);
+    const rest = (method, p, body, token, prefer) => fetch(URL + p, { method, headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: prefer || 'return=representation', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.text() }));
+    // The first account's rows in each table, made the way the app makes them (or, for the reader row, by SQL above).
+    for (let i = 0; i < 30; i++) { const r = await rest('GET', '/rest/v1/feedback?select=id&limit=1', undefined, tA); if (r.status === 200) break; await wait(1000); }
+    await rest('POST', '/rest/v1/docs_preview', { path: `data/users/${A.id}/ci-pv`, data: { v: 1 } }, tA);
+    await rest('POST', '/rest/v1/rpc/records_preview_push', { p: [row('pv1', 1)] }, tA);
+    await rest('POST', '/rest/v1/app_errors_preview', { version: cfg.DISPLAY_VERSION, build: cfg.APP_VERSION, screen: 'today', area: 'ci', message: 'preview row', stack: '', browser: 'node' }, tA, 'return=minimal');
+    const fb = await rest('POST', '/rest/v1/feedback', { category: 'bug', message: 'the real server check of the row rule', context: {} }, tA, 'return=minimal');
+    ok(fb.status < 300, '10. (the first account adds a report, as the app does)', fb);
+    const count = () => Object.fromEntries(TABLES.map(t => [t, Number(psql(`select count(*) from public.${t} where user_id = '${A.id}';`).trim())]));
+    const before = count();
+    ok(TABLES.every(t => before[t] > 0), '10. (the first account has a row in each of the eight)', before);
+    // Each try: a read of all, an add as the first account, a change and a delete of the first account's rows.
+    const patch = { docs: { data: { v: 9 } }, docs_preview: { data: { v: 9 } }, records: { body: 'x' }, records_preview: { body: 'x' }, app_errors: { message: 'x' }, app_errors_preview: { message: 'x' }, feedback: { message: 'changed by someone else' }, feedback_readers: { user_id: B.id } };
+    const add = { docs: { user_id: A.id, path: 'ci-add', data: {} }, docs_preview: { user_id: A.id, path: 'ci-add', data: {} }, records: { user_id: A.id, kind: 'session', id: 'ci-add', body: '{}' }, records_preview: { user_id: A.id, kind: 'session', id: 'ci-add', body: '{}' }, app_errors: { user_id: A.id, version: '1', build: 'b', screen: 's', area: 'a', message: 'm' }, app_errors_preview: { user_id: A.id, version: '1', build: 'b', screen: 's', area: 'a', message: 'm' }, feedback: { user_id: A.id, category: 'bug', message: 'written as someone else' }, feedback_readers: { user_id: A.id } };
+    const leaks = [];
+    for (const [who, token] of [['the second account', tB], ['signed out', null]]) {
+      for (const t of TABLES) {
+        const r = await rest('GET', `/rest/v1/${t}?select=*&limit=1000`, undefined, token);
+        let rows = [];
+        try { rows = r.status < 300 ? JSON.parse(r.body) : []; } catch (e) { rows = [r.body]; }
+        if (rows.some(x => x && x.user_id === A.id)) leaks.push(`${who} read ${t}`);
+        const a = await rest('POST', `/rest/v1/${t}`, add[t], token);
+        if (a.status < 300) leaks.push(`${who} added to ${t} as the first account (${a.status})`);
+        const u = await rest('PATCH', `/rest/v1/${t}?user_id=eq.${A.id}`, patch[t], token);
+        if (u.status < 300 && u.body.trim() !== '[]' && u.body.trim() !== '') leaks.push(`${who} changed ${t}: ${u.body.slice(0, 80)}`);
+        const d = await rest('DELETE', `/rest/v1/${t}?user_id=eq.${A.id}`, undefined, token);
+        if (d.status < 300 && d.body.trim() !== '[]' && d.body.trim() !== '') leaks.push(`${who} deleted from ${t}: ${d.body.slice(0, 80)}`);
+      }
+    }
+    // The reports' own rule: the reader reads every report; the second account reads none, not even its own, and cannot make itself a reader.
+    const bAdd = await rest('POST', '/rest/v1/feedback', { category: 'idea', message: 'a report from the second account', context: {} }, tB, 'return=minimal');
+    const aRead = await rest('GET', '/rest/v1/feedback?select=message', undefined, tA);
+    const bRead = await rest('GET', '/rest/v1/feedback?select=message', undefined, tB);
+    ok(bAdd.status < 300 && /second account/.test(aRead.body) && bRead.status < 300 && bRead.body.trim() === '[]', '10. reports: anyone signed in adds one, the reader reads them all, the second account none', { bAdd: bAdd.status, aRead: aRead.body.slice(0, 120), bRead: bRead.body.slice(0, 120) });
+    const after = count();
+    ok(!leaks.length, '10. in each of the eight tables, the second account and a visitor signed out read none of the first account\'s rows, add none as it, change none and delete none', leaks);
+    ok(TABLES.every(t => after[t] === before[t]) && psql(`select data::text from public.docs_preview where user_id = '${A.id}' and path = 'data/users/${A.id}/ci-pv';`).trim() === '{"v": 1}', '10. the first account\'s rows are as they were', { before, after });
+  }
+
   /* ---------- 9. Clears its tables; the two accounts stay ---------- */
-  if (!FAKE) psql(`delete from public.records; delete from public.docs; delete from public.app_errors;`);
+  if (!FAKE) psql(`delete from public.records; delete from public.docs; delete from public.app_errors; delete from public.records_preview; delete from public.docs_preview; delete from public.app_errors_preview; delete from public.feedback;`);
   if (fake) await fake.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL crash', (e && e.stack) || e); process.exit(1); });

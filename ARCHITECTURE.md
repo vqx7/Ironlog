@@ -10,40 +10,11 @@ Ironlog started as a Claude artifact, which has to be one HTML file. When the ar
 
 ## Where it ends
 
-```
-src/app/            TypeScript modules, the whole app when this is done
-  config.ts         names, versions, addresses: every value defined once (r49)
-  types.ts          record shapes: an exercise, a plan item, a set, a session's blocks (r50, r51)
-  util.ts           text, ids, dates, numbers, the sync hash, seeded randoms (r50)
-  units.ts          units and plates (r50)
-  library.ts        muscles, joints, equipment, the exercise library, search (r50)
-  routines.ts       the default plan, the ready-made routines, routine helpers (r50)
-  formulas.ts       the 1RM estimate, working load, set counting, time (r50)
-  store.ts          the shared state: state (replaced by setState), ui, cloud, acct (r51)
-  modals.ts         the open sheet: one type for every sheet, each kind with its fields (r63)
-  records.ts        the schema version, limits, id checks, record cleaners (r51)
-  chunks.ts         the sync documents; merge.ts, the three-way merge (r51)
-  session.ts        a session in progress: live targets, the Last column (r51); a row's grey load is oddloads.ts's (2.80), read with the far-off check
-  profile.ts        Your training; gym.ts, Your gym (r51)
-  loads.ts, prs.ts, trend.ts, volume.ts, goals.ts, charts.ts   words and windows the screens share (r51)
-  format.ts, layout.ts, icons.ts, feedback.ts, importing.ts    dates and durations, sections, icons, reports, import parsers (r51)
-  model.ts          the model the engine reads: the log, the date, the caches, and the accessors (r52)
-  analytics.ts      IDX and its steps, the RIR reading, hard sets, bodyweight, the index of dates (r52)
-  time.ts, weeks.ts, coach.ts   the time model and pace, the weekly averages, the coach and stalls (r52)
-  engine.ts         suggest and its cases, steps, racks and lighter loads (r52)
-  live.ts           the model the app runs on, and the adapters the screens call (r52)
-  normalize.ts      the log as every build reads it: every field checked, the fresh state, the starter routine (r56)
-  storage.ts        the keys, the save on this device, the error log, Undo's steps, the settings kept aside for the demo (r56), a log kept aside for another account (r56.1, in IndexedDB), pictures' bytes (r66, in IndexedDB)
-  pics.ts           pictures on notes (r66): drawn again as JPEGs on the phone, their ids in the log, kept until 45 days after their own log last named them
-  photo.ts          the profile photo in the menu button (2.33): the account's since 2.34, a document of its own beside the log's (sync.ts), through the same JPEG redraw as pics.ts, never in the log
-  park.ts           a workout in progress set aside while an earlier one is edited or logged (2.36, R81-2): this phone's own, with its account, never synced; it comes back when that one ends
-  sync.ts           saving (this device, then the account), the documents merged, the sync notes, another tab (r56)
-  act.ts            the one way to change the log: check, Undo step, change, caches, save, sync (r57)
-  view.ts           the host that draws every tab into #view with lit-html, and the parts moved screens share (r57)
-  history.ts, settings.ts   the first two screens moved, with display.ts and env.ts for what screens share (r57)
-  ...               one module per area, in the order of the phases below
-src/01-03, 99       the page's markup and styles
-```
+Every line of the app is in typed modules under `src/app/` since r63, with the page's markup and styles in `src/01-03`
+and `src/99`. Each module's layer, size and purpose is in **The module map** at the end of this file, written from the
+code by `scripts/inventory.js` and held to it by `tests/hygiene.js` (2.92): it replaced the hand-written map of r49,
+which named about 40 of the modules there are now.
+
 
 - **TypeScript**, strict, checked on every test run (`tests/hygiene.js`).
 - **esbuild** bundles it into the one inline script the page needs. Every suite opens the page as a file, where module scripts are refused, and the installed app's Content Security Policy fingerprints each inline script, so the output stays one inline script. A larger toolchain such as Vite (a dev server, with Rollup or Rolldown for production) would add nothing this app uses.
@@ -187,3 +158,141 @@ An independent review of these checks found holes in each, every one shown passi
 - Storage keys keep "ironlog" whatever the app is called: they are built from `STORAGE_ID`, an identifier that never changes, since renaming it would leave saved logs behind. `tests/r49.js` holds the keys to their exact values.
 - Moving code changes no behaviour: the suites and the coherence checks say so before a release is merged, every suite unedited (CL-1, 2.39); `tests/engine.js` runs the engine alone in Node against the page's answers, its lines run a ratchet above. The comparisons of whole builds that proved the moves of r36, r52 and r53 (`tests/r36.js`, `tests/r52.js`, `tests/r53w.js`) compared only old builds by then and were retired in 2.40 (CL-3, docs/ARCHIVE.md).
 - The engine and the analytics read the log, the date and their caches only through the model they are given, all the way down: no clock, randomness, store, live model, page global or changing module value but the listed date formatters (`tests/hygiene.js`, rule 6). The code is read as written: `Date` only as `new Date(a date)`, `Date.UTC` or `Date.parse`, `Math` never as a value or `random`, no global read by a computed name, a formatter's `format` only called with a date written in place and never taken as a value, no module value written by name or by Object's own writers (`assign`, `defineProperty`, `defineProperties`, `setPrototypeOf`), and none made at load by running a function, whose closure could keep state. A value undefined only when it runs, a write through a local alias and a read built by reflection are beyond a reading of the code: `tests/engine.js` runs the engine with every module table frozen and the log watched for any attempt to change it, and review reads the rest. A function whose first parameter is `M` is read as one taking the model, and held to this rule with all it reaches.
+
+## The module map
+
+Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a build where it differs.
+
+<!-- generated by scripts/inventory.js: do not edit by hand -->
+
+125 modules, 60,291 lines of TypeScript.
+
+| Layer | Module | Lines | Exports | What it is for (its opening comment) |
+|---|---|---|---|---|
+| 0 | `config.ts` | 170 | 34 | The values that name and identify the app, each defined once. |
+| 0 | `types.ts` | 583 | 37 | The shapes of the log's records that the modules read, as normalize() writes them. |
+| 1 | `breaks.ts` | 121 | 12 | Breaks (V, 2026-12-06 and 12-07: "one clear button that comprehensively takes care of the rest"). |
+| 1 | `formulas.ts` | 598 | 76 | The numbers the engine and the analytics share. |
+| 1 | `gym.ts` | 448 | 20 | Your gym. |
+| 1 | `layout.ts` | 209 | 24 | Which sections each tab has, in what order, and the choices that shape the screens. |
+| 1 | `library.ts` | 947 | 57 | The reference data about exercises and the body. |
+| 1 | `machines.ts` | 167 | 12 | A machine, cable or Smith lift's exercise in a session names the machine it was done on by a key (`mc`, read by machineKeys). |
+| 1 | `md5.ts` | 81 | 1 | MD5 of a text, as the account's rows keep one of each copy (SUPABASE.md, Part 8: the `sum` column, which the database works out itself). |
+| 1 | `model.ts` | 745 | 61 | The model the engine and the analytics read (ARCHITECTURE.md). |
+| 1 | `profile.ts` | 239 | 16 | Your training. |
+| 1 | `records.ts` | 324 | 28 | What a stored record may hold. |
+| 1 | `routines.ts` | 832 | 50 | Routines as data. |
+| 1 | `units.ts` | 209 | 33 | Units and the plates a gym has. |
+| 1 | `util.ts` | 254 | 41 | General helpers with no knowledge of training. |
+| 2 | `adjust.ts` | 199 | 2 | Adjusting the next sets in a session. |
+| 2 | `analytics.ts` | 1322 | 20 | The analytics index and what it reads. |
+| 2 | `bests.ts` | 183 | 5 | A lift's bests. |
+| 2 | `charts.ts` | 37 | 5 | Chart windows. |
+| 2 | `coach.ts` | 532 | 17 | What the analytics tell the lifter. |
+| 2 | `engine.ts` | 1434 | 10 | The load engine. |
+| 2 | `format.ts` | 217 | 27 | Words and numbers as the screens and the engine's sentences say them. |
+| 2 | `goals.ts` | 18 | 2 | Lift goals. |
+| 2 | `importing.ts` | 1358 | 21 | Importing workouts. |
+| 2 | `loads.ts` | 167 | 15 | What a load number means, in words. |
+| 2 | `loadsteps.ts` | 905 | 13 | The steps a load moves in. |
+| 2 | `oddloads.ts` | 239 | 10 | Loads far off. |
+| 2 | `pick.ts` | 949 | 15 | Pick for me, Limited equipment, Swap's closest matches and Short on time, as functions of the model. |
+| 2 | `plans.ts` | 182 | 3 | The plan a lift is done at, read with the analytics, and Finish's offer to change the routine (from routines.ts: under the analytics, it could read a lift's own sessions only from the records, by their labels, so a session the analytics read as done lighter, or short of its usual, set a lift's plan there). |
+| 2 | `prs.ts` | 371 | 10 | What a PR is called and the rep bands estimates are judged in, and the PR scorer. |
+| 2 | `session.ts` | 590 | 35 | A session in progress. |
+| 2 | `setread.ts` | 417 | 19 | Reading a set. |
+| 2 | `time.ts` | 116 | 4 | How long a session takes. |
+| 2 | `trend.ts` | 227 | 9 | The sessions a lift's trend reads, and its two ends, shared by the trend itself and by the screens that say its change, so the two cannot disagree. |
+| 2 | `usual.ts` | 234 | 5 | A lift's usual (V's one rule). |
+| 2 | `volume.ts` | 27 | 4 | Weekly sets against a muscle's target, judged one way everywhere a flag is decided. |
+| 2 | `weeks.ts` | 918 | 30 | The week as the screens count it. |
+| 3 | `act.ts` | 613 | 6 | The one way to change the log (ARCHITECTURE.md). |
+| 3 | `chunks.ts` | 184 | 16 | How the log splits into sync documents. |
+| 3 | `edits.ts` | 175 | 9 | What changed on this phone, and when. |
+| 3 | `errlog.ts` | 157 | 3 | The app's own error log in the account (SUPABASE.md Part 9). |
+| 3 | `firstjoin.ts` | 219 | 3 | The join of two logs a first sign-in makes, and of a log kept aside for an account with the log here. |
+| 3 | `gate.ts` | 145 | 8 | One copy of the app does account work at a time, through one gate. |
+| 3 | `live.ts` | 359 | 159 | The model the app runs on (ARCHITECTURE.md). |
+| 3 | `logstore.ts` | 1035 | 21 | The log kept on this phone. |
+| 3 | `merge.ts` | 649 | 16 | Record fingerprints and the three-way merge. |
+| 3 | `modals.ts` | 257 | 18 | The open sheet. |
+| 3 | `normalize.ts` | 1843 | 18 | The log as every build reads it. |
+| 3 | `park.ts` | 178 | 8 | A workout in progress set aside (V, 2026-11-08: "go back and retroactively fix a prior workout first"). |
+| 3 | `photo.ts` | 180 | 12 | The profile photo, the account's. |
+| 3 | `pics.ts` | 353 | 8 | Pictures on notes. |
+| 3 | `providers.ts` | 147 | 7 | The services the build's account script provides (scripts/cloud-supabase.js). |
+| 3 | `rows.ts` | 149 | 6 | One row per record of the log in the account (SUPABASE.md, Part 8), first phase. |
+| 3 | `rowsapply.ts` | 152 | 7 | Rows back into the log. |
+| 3 | `rowsgate.ts` | 160 | 4 | Whether an account may switch to letting its rows decide, read by a phone of the first phase once its daily check has run (V, 2026-11-25; the account switches by itself, 2026-11-27). |
+| 3 | `rowslog.ts` | 199 | 13 | The log as the account's rows hold it, record by record. |
+| 3 | `rowsmirror.ts` | 374 | 3 | The first phase of the account's rows. |
+| 3 | `rowsnotes.ts` | 847 | 54 | What this phone knows of the account's rows. |
+| 3 | `rowsrule.ts` | 100 | 5 | The one rule for which copy of a record stands, wherever two copies of it meet once the rows decide. |
+| 3 | `rowsswitch.ts` | 214 | 2 | The switch of an account from its documents to its rows. |
+| 3 | `rowsync.ts` | 2096 | 10 | The account's rows decide its log (the second phase). |
+| 3 | `save.ts` | 161 | 9 | The save of the log on this phone. |
+| 3 | `storage.ts` | 1270 | 63 | The save on this device. |
+| 3 | `store.ts` | 437 | 23 | The app's shared state, owned here. |
+| 3 | `sync.ts` | 2672 | 24 | Saving the log, and the account's copy of it. |
+| 3 | `syncnotes.ts` | 364 | 19 | The sync notes on this phone. |
+| 3 | `targets.ts` | 99 | 2 | The weekly set targets fitted to a routine on a first run (V: "targets that can actually be met"). |
+| 3 | `twoplaces.ts` | 218 | 6 | One workout in two places. |
+| 4 | `account.ts` | 805 | 8 | The account flow. |
+| 4 | `actsapp.ts` | 636 | 4 | The app's own taps. |
+| 4 | `actsbreak.ts` | 267 | 2 | Take a Break's taps. |
+| 4 | `actslift.ts` | 693 | 1 | A lift's sheets inside a session and the log's smaller entries. |
+| 4 | `actspick.ts` | 722 | 3 | The exercise picker's choice and the exercise editor. |
+| 4 | `actsroutine.ts` | 217 | 1 | Routines' taps. |
+| 4 | `actsstart.ts` | 685 | 1 | Starting a session, and the ways to one. |
+| 4 | `bwnudge.ts` | 109 | 7 | Bodyweight, asked for where it matters. |
+| 4 | `calendar.ts` | 138 | 6 | The month calendar. |
+| 4 | `captcha.ts` | 129 | 4 | The sign-up bot check (V: "stop bots signing up"). |
+| 4 | `demo.ts` | 376 | 2 | Demo data (V, of an earlier demo: it "feels shitty and demotivates users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?"). |
+| 4 | `display.ts` | 1059 | 68 | Words and numbers more than one screen shows, imported by every screen that shows them, so each is said one way. |
+| 4 | `effort.ts` | 52 | 6 | The effort scale the lifter enters and reads effort in, with the Guide that names its ranges. |
+| 4 | `env.ts` | 76 | 4 | Where this copy of the app runs. |
+| 4 | `events.ts` | 390 | 3 | The page's listeners and its actions by data-act. |
+| 4 | `feedback.ts` | 47 | 8 | Problem reports. |
+| 4 | `frame.ts` | 199 | 7 | The screen frame. |
+| 4 | `graphs.ts` | 1020 | 4 | Stats' charts. |
+| 4 | `guide.ts` | 260 | 1 | The Guide. |
+| 4 | `history.ts` | 429 | 3 | History. |
+| 4 | `icons.ts` | 73 | 19 | The logo and the small icons drawn in markup. |
+| 4 | `importflow.ts` | 1197 | 8 | Importing workouts (V's ask of 2026-09-28). |
+| 4 | `map.ts` | 934 | 12 | The muscle map. |
+| 4 | `marks.ts` | 44 | 3 | The names of buttons and screens inside the app's own words are bold, so "Tap **Finish**" reads as the button and not as a word (V, 2026-11-25: bold, over quotes). |
+| 4 | `notepics.ts` | 166 | 5 | Pictures on a workout's notes. |
+| 4 | `outside.ts` | 51 | 2 | A library loaded at run time from an address. |
+| 4 | `page.ts` | 520 | 15 | The page. |
+| 4 | `plan.ts` | 1101 | 14 | Plan. |
+| 4 | `report.ts` | 506 | 7 | Problem reports. |
+| 4 | `screens.ts` | 399 | 4 | The page's draw. |
+| 4 | `settings.ts` | 1752 | 12 | Settings. |
+| 4 | `sheets.ts` | 31 | 2 | The page's sheet layer. |
+| 4 | `sheetsaccount.ts` | 226 | 5 | The account's sheets. |
+| 4 | `sheetsapp.ts` | 158 | 4 | The app's own sheets. |
+| 4 | `sheetsbreak.ts` | 197 | 4 | Take a Break (V, 2026-12-06 and 12-07). |
+| 4 | `sheetsexercise.ts` | 214 | 4 | The sheets of an exercise in the library. |
+| 4 | `sheetsimport.ts` | 157 | 1 | The import sheet. |
+| 4 | `sheetslift.ts` | 271 | 11 | The sheets of one lift. |
+| 4 | `sheetsmisc.ts` | 54 | 5 | The sheets that ask one thing. |
+| 4 | `sheetspicker.ts` | 255 | 5 | The sheets that choose. |
+| 4 | `sheetsplan.ts` | 132 | 4 | The sheets of the plan. |
+| 4 | `stats.ts` | 1340 | 8 | Stats. |
+| 4 | `timer.ts` | 318 | 12 | The rest timer and the screen kept on. |
+| 4 | `tips.ts` | 219 | 2 | The tips. |
+| 4 | `toast.ts` | 291 | 7 | The toast. |
+| 4 | `today.ts` | 1509 | 12 | Today. |
+| 4 | `update.ts` | 74 | 3 | The update bar (standalone app only). |
+| 4 | `view.ts` | 480 | 30 | How the screens draw (ARCHITECTURE.md). |
+| 4 | `week.ts` | 633 | 6 | The week. |
+| 4 | `workdrag.ts` | 156 | 2 | An exercise of the session dragged by its handle (from workout.ts). |
+| 4 | `workfields.ts` | 548 | 4 | The session screen's fields. |
+| 4 | `workfinish.ts` | 688 | 3 | Finish and save (from workout.ts). |
+| 4 | `workout.ts` | 661 | 8 | The session screen (ARCHITECTURE.md). |
+| 4 | `worksets.ts` | 1712 | 60 | The session in progress, set by set (from workout.ts). |
+| 4 | `workstate.ts` | 255 | 26 | The session screen's state between draws (from workout.ts). |
+| 4 | `worktaps.ts` | 993 | 1 | The session screen's taps. |
+| 5 | `main.ts` | 1092 | 0 | The page's start. |
+
+<!-- end of the generated part -->

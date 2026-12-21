@@ -43,6 +43,9 @@
 //      line or help constant runs past WORDS.help words, read from the source as scripts/copy.js lists it, so a state no
 //      walk reaches is read too. The Guide is read on purpose, and the privacy notes and the safety text are terms a
 //      lifter agrees to, so they are left whole. A whole screen's text (copy.js's "screen") is section 1's.
+//  11  The glossary's rules over every text the source holds (2.92, docs/GLOSSARY.md): bracketed asides, "as shown",
+//      British spellings and "session" where the glossary says "workout", each a count of the breaks of 2.92 that may
+//      only fall; and no em dash or exclamation mark at all.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -528,6 +531,34 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       .map(e => ({ e, n: count(e.text) }))
       .filter(x => x.n > WORDS.help);
     ok(!long.length, `10. no help text outside the Guide and the terms runs past ${WORDS.help} words (${list.length} read)`, long.map(x => `${x.e.file}:${x.e.line}: ${x.n}: ${x.e.text.slice(0, 100)}`));
+  }
+  if (run(11)) {
+    // 11. The glossary's rules over every text a lifter reads (2.92; items 9, 96 and 110; docs/GLOSSARY.md), read from the
+    // source as scripts/copy.js lists it, the Guide included. Each is a count of the breaks there are today that may only
+    // fall: a release that rewrites text lowers its ceiling here (scripts/testtrust.js reads a lowered ceiling as a
+    // tightened check, needing no reason), and one that adds a break fails. A placeholder (${...}) is read as one word,
+    // never as text: what it stands for is the lifter's or a number.
+    const list = JSON.parse(require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, '..', 'scripts', 'copy.js')], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    const bare = t => t.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, 'x');
+    const hits = re => list.flatMap(e => (bare(e.text).match(re) || []).map(m => `${e.file}:${e.line}: ${m}`));
+    // No bracketed aside (V, 2026-12-19 and 2026-12-20): "(Optional)", "(5 to 10, in halves)", "(kept for next time)".
+    const asides = hits(/\([^()]*[A-Za-z]{2}[^()]*\)/g);
+    console.log(`note 11. bracketed asides ${asides.length}`);
+    ok(asides.length <= 258, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
+    // Never "as shown" or any shorthand for which numbers are recorded (V, 2026-12-14): say them.
+    const asShown = hits(/\bas shown\b/gi);
+    ok(asShown.length <= 6, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
+    // US spelling (V, 2026-12-20: "license").
+    const brit = hits(/\b(grey(?:s|ed|ing)?|colour(?:s|ed|ing|ful)?|favour\w*|behaviour\w*|organis(?:e|ed|es|ing|ation)|recognis(?:e|ed|es|ing)|realis(?:e|ed|es|ing)|centre\w*|metres?|litres?|programmes?|analys(?:e|ed|es|ing)|optimis(?:e|ed|es|ing|ation)|minimis\w*|maximis\w*|prioritis\w*|customis\w*|summaris\w*|labelled|labelling|cancelled|cancelling|travelled|modelled|honour\w*|neighbour\w*|licence|defence|practise[sd]?|catalogue|whilst|amongst)\b/gi);
+    console.log(`note 11. British spellings ${brit.length}`);
+    ok(brit.length <= 31, '11. British spellings in what a lifter reads: no more than in 2.92, and falling', [brit.length, ...brit]);
+    // One word for one thing: "workout" on screen, never "session" (docs/GLOSSARY.md).
+    const session = hits(/\bsessions?\b/gi);
+    console.log(`note 11. "session" ${session.length}`);
+    ok(session.length <= 243, '11. "session" where the glossary says "workout": no more than in 2.92, and falling', [session.length, ...session.slice(0, 20)]);
+    // No em dash and no exclamation mark anywhere a lifter reads (Copy, CLAUDE.md): none today, and none may come.
+    const loud = hits(/—|!(?=\s|$)/g);
+    ok(!loud.length, '11. no em dash and no exclamation mark in anything a lifter reads', loud);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);
