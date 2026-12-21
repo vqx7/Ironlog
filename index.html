@@ -37021,7 +37021,6 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
        exercise the tick moved up goes back if it has no set left ticked,
        within REORDER_BACK_MS. */
     sDone(t4) {
-      if (justScrolled()) return;
       const bi = Number(t4.dataset.b), si = Number(t4.dataset.s);
       const s3 = draftSet(t4);
       const d3 = state.draft;
@@ -37765,6 +37764,10 @@ Or skip the rest.${repeats}`,
     }
     const t4 = el.closest("[data-act]");
     if (!(t4 instanceof HTMLElement || t4 instanceof SVGElement)) return;
+    if (justScrolled() && t4.closest("#view")) {
+      e5.preventDefault();
+      return;
+    }
     const fn = ACT[t4.getAttribute("data-act") || ""];
     if (fn) {
       e5.preventDefault();

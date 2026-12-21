@@ -96,7 +96,7 @@ import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScr
 import { say, sayWith } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
-import { justScrolled, pageTo } from './frame';
+import { pageTo } from './frame';
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
@@ -328,8 +328,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      exercise the tick moved up goes back if it has no set left ticked,
      within REORDER_BACK_MS. */
   sDone(t) {
-    // A tap on a tick during or just after the lifter's own scroll is part of the scroll, not a set done (item 67).
-    if (justScrolled()) return;
     const bi = Number(t.dataset.b),
       si = Number(t.dataset.s);
     const s = draftSet(t);

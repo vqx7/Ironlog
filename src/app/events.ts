@@ -39,7 +39,7 @@ import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
 import { WORKOUT_ACTS } from './worktaps';
-import { pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
+import { justScrolled, pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
 
 /** How often a page on the screen checks whether the day has turned, in milliseconds. */
 const NEW_DAY_MS = 30000;
@@ -198,6 +198,14 @@ function onClick(e: MouseEvent): void {
   }
   const t = el.closest('[data-act]');
   if (!(t instanceof HTMLElement || t instanceof SVGElement)) return;
+  /* A tap on the screen during or just after the lifter's own scroll is part of the scroll, as on a phone's own
+     screens: it ticks, steps, removes or marks nothing (item 67). One rule for every control on the screen, not only the
+     tick (the set-type button turned a set into a warm-up after a scroll). The app's own scrolls, and a sheet's, never
+     count. */
+  if (justScrolled() && t.closest('#view')) {
+    e.preventDefault();
+    return;
+  }
   // getAttribute rather than dataset: the muscle map's targets are SVG groups.
   const fn = ACT[t.getAttribute('data-act') || ''];
   if (fn) {

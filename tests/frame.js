@@ -87,8 +87,11 @@ const at = P => P.page.evaluate(PAGE => {
         ok(after.tabsBottom === after.screen && after.tabsBottom === before.tabsBottom, `1. ${tab}, scrolled ${how}: the tab bar's bottom is the screen's bottom edge, as before the scroll`, { before, after });
       }
       // A session with the rest timer running: the timer sits on the tab bar, and stays there as the session scrolls.
+      // Started once the page is still: since 2.94 a tap while the lifter's scroll still moves the page is part of the
+      // scroll, as on a phone's own screens (section 8), and a touch scroll here glides on after the finger lifts.
       await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-      await wait(100);
+      for (let y = -1, n = 0; n < 40; n++) { const now = await P.page.evaluate(PAGE => eval(PAGE).scrollTop, PAGE); if (now === y) break; y = now; await wait(150); }
+      await wait(400);
       await P.page.click('.hero [data-act="startSession"]');
       await wait(300);
       // A set ticked starts the rest timer, as at the gym.
@@ -417,6 +420,23 @@ const at = P => P.page.evaluate(PAGE => {
     await P.page.click(sel, { delay: 0 });
     const inFling = await done(sel);
     await wait(900);
+    // The same for every control on the screen that changes the workout, not only the tick (2.94; found by the check of
+    // 2.93's message: the set-type button turned a working set into a warm-up after a scroll): the set-type button, a
+    // load step and − Set, each tapped at once after the lifter's own scroll, change nothing.
+    const drafted = () => P.page.evaluate(() => JSON.stringify(window.__ironlog.state.draft.ex[1].sets.map(x => [x.w, x.r, !!x.warm, !!x.done])));
+    const still = {};
+    for (const [name, tap] of [['the set-type button', '[data-act="sWarm"][data-b="1"][data-s="0"]'], ['a load step', '[data-act="sStep"][data-b="1"][data-s="0"][data-sf="w"][data-d="1"]'], ['− Set', '[data-act="sDel"][data-b="1"]']]) {
+      if (!(await P.page.$(tap))) { still[name] = 'not on screen'; continue; }
+      await P.page.evaluate(t => document.querySelector(t).scrollIntoView({ block: 'center' }), tap); await wait(400);
+      const before = await drafted();
+      await P.page.mouse.move(195, 420);
+      await P.page.mouse.wheel(0, 40);
+      await P.page.click(tap, { delay: 0 });
+      await wait(300);
+      still[name] = (await drafted()) === before;
+      await wait(500);
+    }
+    ok(Object.values(still).every(v => v === true), '8. the set-type button, a load step and − Set, tapped just after the lifter scrolls, change nothing', still);
     ok(inFling === false, '8. a tap on a tick while a fling still scrolls the page, a second after the finger lifted, ticks nothing', inFling);
     ok(afterAppScroll === true, '8. a tick right after a scroll the app made lands (the app\'s scroll is not the lifter\'s)', afterAppScroll);
     ok(duringScroll === false && once === true, '8. a tap on a tick just after the lifter scrolls ticks nothing; once the page is still, the tap ticks the set', { duringScroll, once });
