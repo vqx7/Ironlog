@@ -47,6 +47,7 @@
 //      British spellings and "session" where the glossary says "workout", each a count of the breaks of 2.92 that may
 //      only fall; and no em dash or exclamation mark at all.
 //      Since 2.93 also lb and kg only (no "lbs" or "kgs") and no word that reads as an AI's or an advert's.
+//  12  The effort scale's choices in Settings say the scale and its range in words, with no brackets (2.94, item 96).
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -568,6 +569,15 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     ok(!units.length, '11. lb and kg only: no "lbs" or "kgs" in anything a lifter reads', units);
     const slogan = hits(/\b(seamless(ly)?|leverag(e|es|ed|ing)|delv(e|es|ing)|robust|elevat(e|es|ed|ing)|empower\w*|game[- ]chang\w*|streamlin\w*|effortless\w*|cutting[- ]edge|tailored|supercharg\w*|level up|journey|holistic|synerg\w*|revolutioni[sz]\w*|transformative|unleash\w*|curated|dive into|deep dive|crush (it|your)|beast mode|you'?ve got this|whether you'?re)\b/gi);
     ok(!slogan.length, '11. none of the words that read as written by an AI or an advert (seamless, leverage, journey, unleash and the like)', slogan);
+  }
+  if (run(12)) {
+    // 12. The effort scale's choices in Settings name the scale and its range in words, no brackets (2.94, V's item 96:
+    // "RPE (5 to 10, in halves)" read as an aside).
+    const P = await phone(demo);
+    const opts = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      return [...document.querySelectorAll('#view select[data-bind="rirScale"] option')].map(o => o.textContent.trim()); });
+    ok(opts.join(' | ') === 'RIR: whole reps, 0 to 5 | RIR: half reps, 0 to 5 | RPE: 5 to 10 in halves' && !opts.some(o => /[()]/.test(o)), '12. the effort scale\'s choices say the scale and its range, with no brackets', opts);
+    await P.browser.close();
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);
