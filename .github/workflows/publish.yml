@@ -57,6 +57,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
       - id: t
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -217,6 +219,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
       - name: Back up, encrypt, restore and compare on Postgres 16
         run: node tests/backup.js
   # The app's own account code against a real Supabase project (2.79, tests/supabase-real.js): the data API, its

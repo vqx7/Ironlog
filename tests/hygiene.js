@@ -1384,4 +1384,46 @@ const MSGS = (() => {
   ok(!odd.length && [...MEANT.keys()].every(k => found.has(k)), `no class modifies another while laying a box out on its own, but the ${MEANT.size} that extend the layout they name on purpose`, { odd, listedButGone: [...MEANT.keys()].filter(k => !found.has(k)) });
 }
 
+// 14. A GitHub job installs the packages before it runs a script that needs one (2.95.1): the backup job's first run
+// stopped on "Cannot find module 'esbuild'", which scripts/config.js loads, because it ran tests/backup.js with nothing
+// installed. Each `node scripts/x.js` or `node tests/x.js` a workflow runs is followed through its own requires; one
+// that reaches a package (not Node's own, not a file of this repository) needs `npm install` or `npm ci` earlier in
+// the same job.
+{
+  const { builtinModules } = require('module');
+  const own = new Set([...builtinModules, ...builtinModules.map(m => 'node:' + m)]);
+  const needs = new Map();
+  /** Whether a file of this repository, or anything it requires, requires a package. */
+  const needsPkg = (file, seen = new Set()) => {
+    if (needs.has(file)) return needs.get(file);
+    if (seen.has(file) || !fs.existsSync(file)) return false;
+    seen.add(file);
+    const text = fs.readFileSync(file, 'utf8');
+    let r = false;
+    for (const m of text.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      const id = m[1];
+      if (id.startsWith('.')) { const p = require.resolve(path.resolve(path.dirname(file), id)); if (needsPkg(p, seen)) r = true; }
+      else if (!own.has(id)) r = true;
+    }
+    needs.set(file, r);
+    return r;
+  };
+  const bad = [];
+  const dir = path.join(ROOT, '.github', 'workflows');
+  for (const f of fs.readdirSync(dir).filter(x => /\.ya?ml$/.test(x))) {
+    let inJobs = false, job = null, installed = false;
+    for (const l of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+      if (/^jobs:\s*$/.test(l)) { inJobs = true; continue; }
+      if (!inJobs) continue;
+      if (/^\S/.test(l)) { inJobs = false; continue; }
+      const j = l.match(/^  ([\w-]+):\s*$/);
+      if (j) { job = j[1]; installed = false; continue; }
+      if (/^\s*#/.test(l)) continue;
+      if (/\bnpm (install|ci)\b/.test(l)) installed = true;
+      for (const m of l.matchAll(/\bnode ((?:scripts|tests)\/[\w.-]+\.js)/g)) if (!installed && needsPkg(path.join(ROOT, m[1]))) bad.push(`${f} ${job}: ${m[1]}`);
+    }
+  }
+  ok(!bad.length, 'every GitHub job installs the packages before it runs a script that needs one', bad);
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

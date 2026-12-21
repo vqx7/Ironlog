@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
       - name: The day's checks and the week's scorecard
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

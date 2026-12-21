@@ -50,6 +50,9 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -q postgresql-client-17 >/dev/null
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Install
+        if: steps.ready.outputs.go == 'yes'
+        run: npm install --no-audit --no-fund
       - name: Back up, encrypt, restore and compare
         if: steps.ready.outputs.go == 'yes'
         run: node scripts/backup.js
