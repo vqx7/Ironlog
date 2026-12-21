@@ -297,8 +297,11 @@ const stored = H => H.ev(async secret => {
     ok(!!(await H.page.$('#view [data-act="bDoneAll"][data-b="0"]')), '2. Done shows once a set is done and sets are left');
     await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
     let q = await H.modal();
-    ok(q && q.kind === 'confirm' && /2 sets left/.test(q.title) && /Log Them as Shown/.test(q.text) && /Skip Them/.test(q.text), '2. one question: log the 2 left as shown, or skip them', q);
-    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    // Since 2.94 (item 5): Skip the Rest leads, and the other answer names what it logs, never "as shown".
+    const btns = await H.ev(() => [...document.querySelectorAll('#modal .sheet button')].map(b => b.innerText.trim()).filter(t => t && t !== '✕'));
+    ok(q && q.kind === 'confirm' && /2 sets left/.test(q.title) && btns[0] === 'Skip the Rest' && btns[1] === 'Log 2 at 225×8' && !/as shown/i.test(q.text), '2. one question: Skip the Rest first, or Log 2 at 225×8, naming what it logs', { q, btns });
+    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    ok(/2 sets logged at 225×8/.test(await H.ev(() => (document.getElementById('toast') || {}).textContent || '')), '2. Log says what it logged: "2 sets logged at 225×8"');
     let d = await H.draft();
     const b0 = d.ex[0];
     ok(b0.sets.length === 3 && b0.sets.every(x => x.done) && b0.sets.slice(1).every(x => Math.round(x.w / LB) === 225 && x.r === 8), '2. Log: both left ticked at their grey 225 x 8', b0.sets.map(x => [x.done, Math.round(x.w / LB), x.r]));
@@ -310,7 +313,7 @@ const stored = H => H.ev(async secret => {
     await H.ev(() => { const L = window.__ironlog; const s = L.state.draft.ex[0].sets; s[1].w = 225 * 0.45359237; s[1].r = 12; s[1].rir = 5; L.render(); });
     const shown3 = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="0"][data-s="2"]'), r = document.querySelector('[data-f="r"][data-b="0"][data-s="2"]'); return [w.value || w.placeholder, r.value || r.placeholder]; });
     await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
-    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
     d = await H.draft();
     const got3 = [String(Math.round(d.ex[0].sets[2].w / LB)), String(d.ex[0].sets[2].r)];
     ok(JSON.stringify(got3) === JSON.stringify(shown3) && shown3[0] === '225', '2. Log ticks each set at what it showed when Done was tapped, not what a tick before it changed it to', { shown3, got3 });
@@ -322,7 +325,7 @@ const stored = H => H.ev(async secret => {
     await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
     q = await H.modal();
     ok(q && /1 set left/.test(q.title), '2. the press asks about its 1 set left', q);
-    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
     d = await H.draft();
     ok(d.ex[1].sets.length === 1 && d.ex[1].sets[0].done, '2. Skip: the set left is taken off, the done one kept', d.ex[1].sets);
     // A set left typed far off (a slipped digit, 3000) is not logged blind: it is ticked on its own, where it is asked about; only Skip is offered.
@@ -333,7 +336,7 @@ const stored = H => H.ev(async secret => {
     ok(q && /looks far off/.test(q.text) && /Set 2/.test(q.text) && !(await H.page.$('#modal [data-act="mAlt"]')), '2. a set left typed far off: it names it, says to tick it on its own, and offers only Skip', q);
     await H.ev(() => window.__ironlog.ACT.mClose());
     // Finish with the bench in full and the press skipped: the next week the press repeats its target.
-    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150); await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150); await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
     await H.ev(() => { const L = window.__ironlog; L.state.draft.ex.pop(); L.render(); });
     await H.page.click('#view [data-act="finish"]');
     for (let j = 0; j < 5; j++) { await wait(150); const m = await H.modal(); if (!m || m.kind !== 'confirm') break; await H.page.click('#modal [data-act="mAlt"]'); }
@@ -357,7 +360,7 @@ const stored = H => H.ev(async secret => {
     await H.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     await H.page.fill('[data-f="r"][data-b="0"][data-s="1"]', '0'); await H.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
     await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
-    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
     let d = await H.draft();
     const got = d.ex[0].sets.map(x => [x.done, Math.round(x.w / LB), x.r]);
     ok(JSON.stringify(got) === JSON.stringify([[true, 225, 8], [true, 225, 0], [true, 225, 8]]), '2. a 0 typed in a set left is logged as a missed set (225 x 0), the others as shown', got);
@@ -369,8 +372,8 @@ const stored = H => H.ev(async secret => {
     const wShown = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="1"][data-s="0"]'), r = document.querySelector('[data-f="r"][data-b="1"][data-s="0"]'); return [Number(w.value || w.placeholder), Number(r.value || r.placeholder)]; });
     await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
     const q = await H.modal();
-    ok(q && /1 set left/.test(q.title) && !/target repeats/.test(q.text) && /Log Them as Shown/.test(q.text), '2. a warm-up alone left: one question, nothing said of the target', q);
-    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    ok(q && /1 set left/.test(q.title) && !/target repeats/.test(q.text) && /Log 1 at /.test(q.text) && !/as shown/i.test(q.text), '2. a warm-up alone left: one question, nothing said of the target, its Log naming what it logs', q);
+    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
     d = await H.draft();
     const wu = d.ex[1].sets[0];
     ok(d.ex[1].sets.length === 3 && wu.warm && wu.done && Math.round(wu.w / LB) === wShown[0] && wu.r === wShown[1] && wShown[0] > 0, '2. ... Log keeps it, ticked as a warm-up at what it showed', { shown: wShown, sets: d.ex[1].sets.map(x => [x.warm, x.done, Math.round(x.w / LB), x.r]) });

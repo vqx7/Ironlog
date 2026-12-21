@@ -578,6 +578,16 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         (s.w != null && !s.warm && !s.drop && oddLoad(b, si, d.date)) ||
         oddReps(b, s)
     );
+    // What each set left shows, as the question names it: one load and reps for all of them, or each in turn.
+    const said = left.map(({ s, si }) =>
+      setShort(ex, {
+        w: s.w ?? greyW(b, si, d.date) ?? 0,
+        r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0),
+        u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date)
+      })
+    );
+    const alike = said.every(x => x === said[0]) ? said[0] : null;
+    const listed = said.join(', ');
     const ref = blkRef(bi);
     const after = (): void => {
       rerenderKeepScroll();
@@ -621,28 +631,30 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         { inProgress: true, undo: true }
       );
       after();
-      toast(`${sets} logged as shown`, true);
+      toast(`${sets} logged${alike ? ` at ${alike}` : ''}`, true);
       // Its PR said as a tick says it, joined to the message (prOfBatch).
       prOfBatch(
         bi,
         shown.map(x => x.s)
       );
     };
+    /* Skip the Rest leads; the other answer names what it logs (V, 2026-12-14: never "as shown"): "Log 2 at 185×8"
+       when the sets left show one load and reps, else "Log These 2", each named in the question. */
     if (blocked)
       confirmBox(
         `${exName(b.exId)}: ${sets} left`,
-        `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the sets left.${repeats}`,
-        'Skip Them',
+        `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
+        'Skip the Rest',
         skip
       );
     else
       confirmBox(
         `${exName(b.exId)}: ${sets} left`,
-        `Log them as shown, or skip them.${repeats}`,
-        'Log Them as Shown',
-        log,
+        `${alike ? `Skip them, or log ${n === 1 ? 'it' : 'them'} at ${alike}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
+        'Skip the Rest',
+        skip,
         false,
-        { label: 'Skip Them', fn: skip }
+        { label: alike ? `Log ${n} at ${alike}` : `Log These ${n}`, fn: log }
       );
   },
   dropAdd(t) {

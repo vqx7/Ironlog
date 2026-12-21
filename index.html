@@ -30144,7 +30144,7 @@ ${onList()}</div>`;
       b2.sets,
       (x2) => x2.rid,
       (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB)
-    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Log the sets left as shown, or skip them">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
+    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
   var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
   var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
@@ -36183,6 +36183,15 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const blocked2 = left.find(
         ({ s: s3, si }) => !ex.bw && !ex.timed && s3.w == null && greyW(b2, si, d3.date) == null || !(+(s3.r ?? 0) > 0) && !isMissed(s3) && !((greyR(b2, si) ?? 0) > 0) || isMissed(s3) && !s3.warm && !s3.drop && lightZero(b2, si, d3.date) || s3.w != null && !s3.warm && !s3.drop && oddLoad(b2, si, d3.date) || oddReps(b2, s3)
       );
+      const said4 = left.map(
+        ({ s: s3, si }) => setShort(ex, {
+          w: s3.w ?? greyW(b2, si, d3.date) ?? 0,
+          r: isMissed(s3) || +(s3.r ?? 0) > 0 ? s3.r : Math.round(greyR(b2, si) ?? 0),
+          u: s3.w != null ? s3.u ?? null : greyU(b2, si, d3.date)
+        })
+      );
+      const alike = said4.every((x2) => x2 === said4[0]) ? said4[0] : null;
+      const listed = said4.join(", ");
       const ref2 = blkRef(bi);
       const after3 = () => {
         rerenderKeepScroll();
@@ -36221,7 +36230,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           { inProgress: true, undo: true }
         );
         after3();
-        toast(`${sets} logged as shown`, true);
+        toast(`${sets} logged${alike ? ` at ${alike}` : ""}`, true);
         prOfBatch(
           bi,
           shown2.map((x2) => x2.s)
@@ -36232,18 +36241,18 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           `${exName(b2.exId)}: ${sets} left`,
           `Set ${blocked2.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.
 
-Or skip the sets left.${repeats}`,
-          "Skip Them",
+Or skip the rest.${repeats}`,
+          "Skip the Rest",
           skip
         );
       else
         confirmBox(
           `${exName(b2.exId)}: ${sets} left`,
-          `Log them as shown, or skip them.${repeats}`,
-          "Log Them as Shown",
-          log2,
+          `${alike ? `Skip them, or log ${n3 === 1 ? "it" : "them"} at ${alike}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
+          "Skip the Rest",
+          skip,
           false,
-          { label: "Skip Them", fn: skip }
+          { label: alike ? `Log ${n3} at ${alike}` : `Log These ${n3}`, fn: log2 }
         );
     },
     dropAdd(t4) {
@@ -37097,7 +37106,7 @@ Or skip the sets left.${repeats}`,
       [
         "log",
         "Logging a Session",
-        `<p><b>Grey numbers are suggestions.</b> Tick a set to log it as shown, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
+        `<p><b>Grey numbers are suggestions.</b> Tick a set to log the numbers it shows, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
    <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. On a new weight, last time's reps were at the old one, so it shows the set above's reps or the bottom of the range. Lighter day or deload: the bottom of the range.</p>
    <p><b>Grey Loads</b> are the set above, or today's suggested load. To have loads typed in for you: <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
@@ -37154,7 +37163,7 @@ Or skip the sets left.${repeats}`,
         "stats",
         "Volume and Stats",
         `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off2 ? " (with RIR off, every working set)" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With Settings, Count ${halfLbl()} as half a set on, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
-   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or name it a focus (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, to one decimal as shown, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum.</p>
+   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or name it a focus (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, read to one decimal, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum.</p>
    <p><b>Your Target and the Usual Range</b>: picking a ready-made routine sets your minimums to what it plans, so Stats measures you against your plan. <b>Plan</b>, <b>Weekly Volume</b> names the muscles that plan puts under the usual range.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: one early study saw no extra growth past that (rule of thumb).</p>

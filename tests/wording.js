@@ -548,7 +548,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     ok(asides.length <= 258, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
     // Never "as shown" or any shorthand for which numbers are recorded (V, 2026-12-14): say them.
     const asShown = hits(/\bas shown\b/gi);
-    ok(asShown.length <= 6, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
+    ok(asShown.length <= 0, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
     // US spelling (V, 2026-12-20: "license").
     const brit = hits(/\b(grey(?:s|ed|ing)?|colour(?:s|ed|ing|ful)?|favour\w*|behaviour\w*|organis(?:e|ed|es|ing|ation)|recognis(?:e|ed|es|ing)|realis(?:e|ed|es|ing)|centre\w*|metres?|litres?|programmes?|analys(?:e|ed|es|ing)|optimis(?:e|ed|es|ing|ation)|minimis\w*|maximis\w*|prioritis\w*|customis\w*|summaris\w*|labelled|labelling|cancelled|cancelling|travelled|modelled|honour\w*|neighbour\w*|licence|defence|practise[sd]?|catalogue|whilst|amongst)\b/gi);
     console.log(`note 11. British spellings ${brit.length}`);
