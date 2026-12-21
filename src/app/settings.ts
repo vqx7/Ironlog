@@ -497,9 +497,9 @@ function rirSettings(): TemplateResult {
           'Enter Effort As',
           'How you enter and read effort. Stored as RIR either way (RPE 8 is RIR 2, RPE 8.5 is RIR 1.5), so switching changes nothing logged.'
         )}<select data-bind="rirScale" aria-labelledby="lt-rirScale">
-<option value="whole" .selected=${live(sc === 'whole')}>RIR, whole reps (0 to 5)</option>
-<option value="half" .selected=${live(sc === 'half')}>RIR, half reps (0, 0.5, 1 … 5)</option>
-<option value="rpe" .selected=${live(sc === 'rpe')}>RPE (5 to 10, in halves)</option>
+<option value="whole" .selected=${live(sc === 'whole')}>RIR: whole reps, 0 to 5</option>
+<option value="half" .selected=${live(sc === 'half')}>RIR: half reps, 0 to 5</option>
+<option value="rpe" .selected=${live(sc === 'rpe')}>RPE: 5 to 10 in halves</option>
 </select></label>
 `
   }${

@@ -545,7 +545,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // No bracketed aside (V, 2026-12-19 and 2026-12-20): "(Optional)", "(5 to 10, in halves)", "(kept for next time)".
     const asides = hits(/\([^()]*[A-Za-z]{2}[^()]*\)/g);
     console.log(`note 11. bracketed asides ${asides.length}`);
-    ok(asides.length <= 258, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
+    ok(asides.length <= 256, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
     // Never "as shown" or any shorthand for which numbers are recorded (V, 2026-12-14): say them.
     const asShown = hits(/\bas shown\b/gi);
     ok(asShown.length <= 0, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);

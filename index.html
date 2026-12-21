@@ -24871,9 +24871,9 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
       "Enter Effort As",
       "How you enter and read effort. Stored as RIR either way (RPE 8 is RIR 2, RPE 8.5 is RIR 1.5), so switching changes nothing logged."
     )}<select data-bind="rirScale" aria-labelledby="lt-rirScale">
-<option value="whole" .selected=${l3(sc === "whole")}>RIR, whole reps (0 to 5)</option>
-<option value="half" .selected=${l3(sc === "half")}>RIR, half reps (0, 0.5, 1 … 5)</option>
-<option value="rpe" .selected=${l3(sc === "rpe")}>RPE (5 to 10, in halves)</option>
+<option value="whole" .selected=${l3(sc === "whole")}>RIR: whole reps, 0 to 5</option>
+<option value="half" .selected=${l3(sc === "half")}>RIR: half reps, 0 to 5</option>
+<option value="rpe" .selected=${l3(sc === "rpe")}>RPE: 5 to 10 in halves</option>
 </select></label>
 `}${s3.rirMode === "off" ? A : b`<label class="check-inline"><input type="checkbox" data-bind="rirAsk" aria-labelledby="lt-rirAsk" .checked=${l3(s3.rirAsk === true)}/>${labelTip(
       "lt-rirAsk",
