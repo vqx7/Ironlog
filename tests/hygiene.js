@@ -1360,7 +1360,7 @@ const MSGS = (() => {
   // tags when it publishes it.
   const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   const ver = (fs.readFileSync(path.join(ROOT, 'src', 'app', 'config.ts'), 'utf8').match(/DISPLAY_VERSION = '([^']+)'/) || [])[1];
-  ok(ver && new RegExp(`^## ${ver.replace(/\./g, '\\.')}$`, 'm').test(log), `CHANGELOG.md says what ${ver} changed`);
+  ok(!!ver && log.split('\n').includes(`## ${ver}`), `CHANGELOG.md says what ${ver} changed`);
 }
 
 // 13. A modifier is never a layout class by accident (2.95.1, NEW-357): the menu button's mark for a photo was "ph",

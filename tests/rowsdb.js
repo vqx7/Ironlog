@@ -26,7 +26,7 @@ function rowsSql() {
   };
 }
 /** A test's account name as the uuid the database knows it by (a uuid is kept as it is). */
-const uuidOf = name => (/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(name) ? name : (h => `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`)(crypto.createHash('md5').update('ironlog-test-account ' + name).digest('hex')));
+const uuidOf = name => (/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(name) ? name : (h => `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`)(crypto.createHash('sha256').update('ironlog-test-account ' + name).digest('hex')));
 const COLS = 'kind, id, body, sum, t, dev, a, gone_saw, gone_saw_dev, gone_good, gone_t, gone_dev, gone_day, gone_clash, seq';
 // What a phone reads of each row when it reads the list: everything but the copy (scripts/cloud-supabase.js asks for the same; tests/rows.js checks that it does).
 const LIST = 'kind,id,sum,t,dev,a,gone_saw,gone_saw_dev,gone_good,gone_day,gone_clash,seq';
