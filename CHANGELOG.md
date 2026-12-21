@@ -1,7 +1,8 @@
 # What changed
 
-Each release published live, newest first, in plain words. Each is tagged in git with its version (`v2.95.1`) when it
-goes live. Earlier releases are described in `docs/ARCHIVE.md` and the tracker's history.
+Each release published live, newest first, in plain words. From 2.95.1 each is tagged in git with its version
+(`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
+described in `docs/ARCHIVE.md` and the tracker's history.
 
 ## 2.95.1
 
