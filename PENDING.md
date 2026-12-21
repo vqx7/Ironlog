@@ -11,7 +11,7 @@ at 2.91, word for word, which moves to docs/ARCHIVE.md once V has seen what is c
 Statuses as CLAUDE.md rule 10 defines them. A release named "2.92" is this release; "the launch gate" is the list of
 what must be in place before any public launch.
 
-## Open (250 rows)
+## Open (251 rows)
 
 | ID | What | Status | Release | Owner | Evidence |
 |---|---|---|---|---|---|
@@ -265,6 +265,7 @@ what must be in place before any public launch.
 | NEW-340 | tests/r29.js failed once under heavy local load ("with the rest timer showing, a finger just above it scrolls the page down", the rest timer not shown) while three other suites ran beside it | NOT REPRODUCED | 2.93 | Claude | Rerun 8 times, 6 of them with two other suites running beside it, on the build with the tick guard and on a copy that reports any tick held back: every run ALL PASS. Kept so a repeat on GitHub is read against it |
 | NEW-341 | 2.93's workout time, first set to last (items 12 and 14): a workout typed in after the gym, every set within a minute, came to 0 minutes, so it was saved untimed without the recap's Not timed note that says how to add its minutes | FIXED | 2.93 | Claude | Found by GitHub's run on b4209fb: tests/personas.js section 14, "six sets typed in 3 minutes are saved untimed, and the recap says so", failed in Chromium and WebKit. Fixed in a54cbc7 (the pace check reads the clock's minutes from 0); section 14 passes. The same section now moves the clock before the last set, not before Finish, as a lifter's clock moves |
 | NEW-342 | The set-type button, a load step and − Set, tapped just after the lifter's own scroll, acted: a working set turned into a warm-up, a load moved, a set went. The same class as item 67, which 2.93 fixed for the tick alone; the live app does the same | FIXED | 2.94 | Claude | Found 2026-12-21 by the claims check of 2.93's message (in Chromium on 2.93, a 40 px wheel scroll then a tap on the set-type button made the set a warm-up; the probe /tmp/probe/typeprobe.js). Fixed in 03a0464: one guard where every tap passes (events.ts onClick), for every control on the screen; tests/frame.js section 8's new check fails on 2.93's checkout for all three and passes. Not tried on an iPhone: OWNER.md's 2.93 phone check covers scrolling and ticking |
+| NEW-343 | A local full run of 2.94 (two suites at a time, the machine short of memory, the kernel killing processes) failed tests/room.js ("localStorage holds the log in use and the notes, not the copy kept aside too": 81% of the room, 75% asked), tests/r66b.js section 12 (three pictures of four on a note), tests/breaks.js, and tests/rows.js at the run's 15-minute limit | NOT REPRODUCED | 2.94 | Claude | Each rerun alone on the same build (16123f7 plus the guard and harness fixes): room, r66b and breaks ALL PASS; rows ALL PASS in 13 minutes. The run's own output (/tmp/fullrun.out) shows the kernel's kills. GitHub's run, one suite at a time per shard, is the gate |
 
 ## Decisions waiting on V
 
@@ -349,6 +350,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/personas.js | 14. Finish times the blank session by the clock: 50 minutes | 2.93 (items 12, 14): a workout's time runs from its first set to its last, so the case moves its clock before the last set, as a lifter's clock moves, instead of before Finish; the check is unchanged. Named here on 2026-12-21, found missing by the check of 2.93's message | NEW-341 |
 | tests/repro/away_undo.js | Undo still offers taking back the delete of m1, made before that visit | The message rewrite (2.94): the delete's Undo step is named "Workout deleted"; the same assertion with the new words | 2.94 messages |
 | tests/storage-sync.js | and the phone says so | The message rewrite (2.94): "Could not save this account's log here. Nothing changed."; the same assertion with the new words | 2.94 messages |
+| tests/engine.js | no module of the engine runs fewer lines than ARCHITECTURE.md records (the ratchet only rises) | format.ts's recorded share moves from 80.4% to 80%: the message registry (2.94) took two constants out of format.ts that the engine's run read (DIRTY_SAID, MISSED_SAID, now in messages.ts). The same 76 lines run as before; only the module shrank (95 lines, from 97). No logic lost its coverage; the check itself is unchanged | 2.94 messages |
 
 ## Closed in 2.92 or before, for V to see
 

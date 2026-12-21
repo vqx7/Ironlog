@@ -829,6 +829,7 @@ function exposeForTests(): void {
     joinExercises,
     toastPending,
     noteOnce,
+    timed,
     SAFETY_TXT,
     libFiltered,
     nameMatch,

@@ -966,7 +966,7 @@ const TIMED_SAID: readonly (readonly [TimedPart, string])[] = [
   ['today', 'Today'],
   ['workout', 'workout'],
   ['stats', 'Stats'],
-  ['sync', 'last account save']
+  ['sync', 'last account step']
 ];
 
 /** Diagnostics, behind a tap under the version (V: the version alone on show): what a problem report needs. */

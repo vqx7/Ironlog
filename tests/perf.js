@@ -93,6 +93,12 @@ const CEIL = { tick: 90, stats: 300, today: 120, idx: 400 };   // milliseconds, 
   // The workout's own draw and a sync are timed when they happen: the workout open here, and no account in this run.
   const wk = await P.page.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 30)); L.ACT.diagCopy(); const c = JSON.parse((L.ui.modal || {}).text || '{}'); L.ui.modal = null; L.render(); return c.timing || null; });
   ok(wk && typeof wk.workout === 'number' && !('sync' in wk), 'with a workout open, its draw is timed; with no account, no sync is', wk);
+  // A step of account work, timed as the gate times each (a pull, a send, the photo, the rows, a sign-out): the line
+  // names it the last account step, not a save, since it times any of them (2.94; found by the check of 2.93's message).
+  const step = await P.page.evaluate(async () => { const L = window.__ironlog; if (!L.timed) return null; L.timed('sync', 12); L.ui.tab = 'settings'; L.render(); await new Promise(r => setTimeout(r, 30));
+    const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; const f = g.querySelector('#diag'); if (f) f.open = true; await new Promise(r => setTimeout(r, 30));
+    const l = document.getElementById('timingLine'); return l ? l.textContent.trim() : null; });
+  ok(step && /last account step 12 ms/.test(step) && !/save/.test(step), 'the timing line names the last step of account work as such', step);
   await P.ctx.close(); await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed:', e && e.stack || e); process.exit(1); });
