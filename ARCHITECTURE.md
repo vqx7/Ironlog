@@ -179,7 +179,7 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 1 | `library.ts` | 955 | 58 | The reference data about exercises and the body. |
 | 1 | `machines.ts` | 168 | 12 | A machine, cable or Smith lift's exercise in a session names the machine it was done on by a key (`mc`, read by machineKeys). |
 | 1 | `md5.ts` | 81 | 1 | MD5 of a text, as the account's rows keep one of each copy (SUPABASE.md, Part 8: the `sum` column, which the database works out itself). |
-| 1 | `messages.ts` | 1116 | 6 | Every message the app raises at the foot of the page, declared once (master plan, Change 7; V's items 2, 9, 22, 77). |
+| 1 | `messages.ts` | 1116 | 6 | Every message the app raises under the top bar, declared once (master plan, Change 7; V's items 2, 9, 22, 77). |
 | 1 | `model.ts` | 766 | 64 | The model the engine and the analytics read (ARCHITECTURE.md). |
 | 1 | `profile.ts` | 239 | 16 | Your training. |
 | 1 | `records.ts` | 324 | 28 | What a stored record may hold. |

@@ -36,7 +36,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 
 ## 2.94
 
-- One message system: every message at the foot of the screen declared once, in the glossary's words, never repeated on
+- One message system: every message, shown under the top bar, declared once, in the glossary's words, never repeated on
   a refresh, a reopen or a sign-in. "Workout discarded" is one message.
 - "Skip the Rest" first when sets are left; the other answer says what it logs.
 - An average says its number and how many weeks it covers.

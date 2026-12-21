@@ -1,4 +1,4 @@
-/* The toast: one message at the foot of the page, with Undo when the
+/* The toast: one message under the top bar, with Undo when the
    change it reports can be undone. Undo's steps are kept in storage.ts, not
    in the toast, which only offers the newest.
 
