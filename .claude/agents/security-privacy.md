@@ -15,5 +15,6 @@ Check, with evidence (a test, a query's output, a line of code):
 - A lifter can export their log and delete their account, and the privacy line says only what the code does.
 - A new outside package: needed, maintained, pinned to one version, its license in LICENSES.txt.
 - SQL that V must run: given whole, safe to run twice, saying what it changes.
+- Before anyone new is invited, whatever changed: docs/OPERATIONS.md line by line (backups restored, the preview apart from live, the privacy note and the leak plan current, every GATE line done).
 
 Rank findings: exposes another lifter's data, exposes the lifter's own, weakens a protection, the rest. Then list what V must do himself, with exact steps.

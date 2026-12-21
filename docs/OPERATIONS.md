@@ -1,0 +1,54 @@
+# Running Ironlog: the whole-project check
+
+What a production app holding people's training and health data needs, checked as a whole, not release by release
+(V, 2026-12-21: release reviews only read the changed code against written rules, so something missing that no change
+touches, like server backups, was never seen). Built from outside practice: the OWASP mobile list, Google's
+production-readiness reviews and ordinary SaaS operations, cut to what an app of this size needs.
+
+**When:** the chat running Ironlog reads this before any task, every session, and raises a gap that day. The
+housekeeper rechecks every line at every release, and the security check before anyone new is invited, whatever
+changed. A gap gets a row in PENDING.md with a release, like any finding. `tests/hygiene.js` fails the build when the
+date below is more than 14 days old, or when a line that is not OK names no row in PENDING.md.
+
+Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
+with a recommendation), **GATE** (placed before anyone new is invited).
+
+Last checked: 2026-12-21 (2.95)
+
+| Area | What | Status | Evidence | Row |
+|---|---|---|---|---|
+| Data | Each phone keeps its own log, written ahead to a second copy before the database | OK | `logstore.ts`; `tests/storage-sync.js` | |
+| Data | The account's database backed up every night, encrypted (the repository is public), and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups | NEW-345 |
+| Data | The database never pauses for lack of use | OK | `.github/workflows/keepalive.yml` pings both projects daily; GitHub stops scheduled jobs after 60 days with no commits, so this check looks at its last run | |
+| Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
+| Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
+| Data | A lifter can export a backup, and is nudged to | GAP | Export Backup exists in Settings; the nudge for a lifter with no account is placed | item 154 |
+| Environments | The preview has its own address, phone storage and accounts, and never touches the real log | GAP | Today it shares the live site's storage and account project | item 23 |
+| Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1) | |
+| Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
+| Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
+| Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
+| Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | No update bot configured | NEW-354 |
+| Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
+| Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |
+| Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; no full note | NEW-346 |
+| Legal and privacy | A written plan for a leak: who is told, what is done, how fast | GAP | None | NEW-347 |
+| Legal and privacy | An account can be deleted with its data | OK | `supabase/functions/delete-account`; Settings | |
+| Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
+| Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
+| Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
+| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Nothing watches it between releases | NEW-348 |
+| Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
+| Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
+| Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
+| Handover | Each release tagged in git, with a changelog | GAP | Neither | NEW-349 |
+| Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; `main` protected | |
+| Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
+| Process | A GitHub run takes about 30 minutes, not an hour | GAP | Four shards a run today, about an hour | NEW-350 |
+| Process | A release goes live within days of its run turning green | DECISION | Releases wait for their stack's end | NEW-355 |
+| Process | One handoff document for the project, replaced in place each release | GAP | A new one each release today | NEW-351 |
+| Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
+| Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Stack 2 removes half of today's sync | NEW-356 |
+| Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
+| Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
+| Standing rules | V's standing rules read before work: CLAUDE.md, this project's preferences in memory, `docs/VISION.md` | OK | CLAUDE.md loads every session | |
