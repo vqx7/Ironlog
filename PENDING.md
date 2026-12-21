@@ -395,6 +395,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/r69.js | 11. its i: every word the note said, then the explanation | Unchanged name; the built app's signed-out note now says the account's encrypted backups are kept for 30 days at most (2.95.1, the nightly backup), so the words it compares gained that clause | NEW-346 |
 | tests/run.js | WEBKIT_SKIP: backup | New in 2.95.1 and not a browser suite: it drives pg_dump, gpg and Postgres, so a WebKit run would repeat it unchanged; it runs in its own job against Postgres on every pull request (publish.yml, backup) | NEW-345 |
 | tests/run.js | WEBKIT_SKIP: operations | New in 2.95.1 and not a browser suite: it reads a stand-in GitHub in Node alone, so a WebKit run would repeat it unchanged | NEW-348 |
+| tests/r79.js | 1. the photo shows in the menu button, drawn again as a square JPEG of its middle, at its own 600 px (kept up to 1024 px since 2.70, NEW-169; 512 before and 256 until 2.60, NEW-141; tests/photo.js) | Unchanged assertion; the button's mark for a photo is read as withph, its name since 2.95.1 (it was ph, the page headings' class, which moved the button: NEW-357) | NEW-357 |
 
 ## Closed in 2.92 or before, for V to see
 

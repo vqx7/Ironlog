@@ -51,7 +51,7 @@ const photoIn = page => page.waitForFunction(() => !!document.querySelector('#sa
 const button = page => page.evaluate(() => new Promise(res => {
   const b = document.getElementById('saveState'), im = b && b.querySelector('img.ssb-ph');
   if (!im) return res({ photo: false, label: b && b.getAttribute('aria-label') });
-  const done = () => res({ photo: true, src: im.getAttribute('src').slice(0, 23), w: im.naturalWidth, h: im.naturalHeight, ph: b.classList.contains('ph'), label: b.getAttribute('aria-label') });
+  const done = () => res({ photo: true, src: im.getAttribute('src').slice(0, 23), w: im.naturalWidth, h: im.naturalHeight, ph: b.classList.contains('withph'), label: b.getAttribute('aria-label') });
   im.complete ? done() : im.addEventListener('load', done);
 }));
 
