@@ -1832,6 +1832,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   ];
   var EQL = Object.fromEntries(EQUIP);
   var onMachines = (ex) => ex.equip === "machine" || ex.equip === "cable" || ex.equip === "smith";
+  var gearWord = (e5) => onMachines(e5) ? "Machine" : "Equipment";
   var PLATE_SIDE_IDS = [
     "hackSquat",
     "pendulum",
@@ -2949,6 +2950,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function newKeyIn(M3) {
     const d3 = M3.s.draft;
     return d3 ? d3.editingId || d3.id || null : null;
+  }
+  function newMachineNameIn(M3, exId) {
+    const k2 = newKeyIn(M3);
+    const names = exStoredIn(M3, exId).machines;
+    return k2 && names && names[k2] || null;
   }
   function machineUnitIn(M3, exId, key) {
     const e5 = exStoredIn(M3, exId);
@@ -7961,7 +7967,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return M3.s.draft ? machineInUseIn(M3, exId) : null;
   }
   function machineToSaveIn(M3, exId) {
-    if (!onMachines(EXIn(M3, exId)) && !M3.s.sessions.some((s3) => s3.ex.some((b2) => b2.exId === exId && !!b2.mc))) return null;
+    const d3 = M3.s.draft;
+    if (!onMachines(EXIn(M3, exId)) && !M3.s.sessions.some((s3) => s3.ex.some((b2) => b2.exId === exId && !!b2.mc)) && !(d3 && d3.ex.some((b2) => b2.exId === exId && (!!b2.mc || !!b2.nw))))
+      return null;
     return M3.s.draft ? machineKeyIn(M3, exId) : null;
   }
   var loadKey = (w2) => Math.round(w2 * MILLIONTHS);
@@ -9823,7 +9831,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const kin = !ex.bw ? kinStartIn(M3, ex, plan, T2) : null;
     const d3 = M3.s.draft;
     const newMachine = !away && !!d3 && d3.ex.some((b2) => b2.exId === ex.id && b2.nw) && (IDXIn(M3).byEx[ex.id] || []).some((x2) => x2.date <= T2);
-    const lead = away ? `Back after ${awayWords(away)}` : newMachine ? onMachines(ex) ? "New Machine" : "New Machine or Gym" : "First time";
+    const newName = newMachine ? newMachineNameIn(M3, ex.id) : null;
+    const lead = away ? `Back after ${awayWords(away)}` : newMachine ? `First time on ${newName || (onMachines(ex) ? "a new machine" : "new equipment")}` : "First time";
     const was = away ? { away } : {};
     if (kin)
       return {
@@ -20394,9 +20403,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     machineNew: valued(
       "tap",
-      (v3) => `${v3.lift}: new machine`,
-      { lift: "Leg Press" },
-      "New Machine or Gym on a lift",
+      (v3) => `${v3.lift}: new ${v3.gear}`,
+      { lift: "Leg Press", gear: "machine" },
+      "Add a Machine or Add Equipment, left unnamed",
       { undo: true }
     ),
     loadsFilled: fixed("tap", "Loads filled in", "Fill In Suggested Loads turned on"),
@@ -21185,18 +21194,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     dropAdded: fixed("tap", "Drop set added", "Add Drop Set"),
     savedForLater: fixed("tap", "Saved. **Resume** it from Today.", "Save for Later"),
-    startsOver: valued(
-      "tap",
-      (v3) => `${v3.lift} starts fresh from this workout. Its history stays.`,
-      { lift: "Leg Press" },
-      "New Machine or Gym from the workout"
-    ),
-    readsHistory: valued(
-      "tap",
-      (v3) => `${v3.lift} reads its history again.`,
-      { lift: "Leg Press" },
-      "New Machine or Gym taken back"
-    ),
     supersetPlan: fixed(
       "tap",
       "Superset. **Finish** offers to keep it in your plan.",
@@ -30982,20 +30979,16 @@ ${onList()}</div>`;
   };
 
   // src/app/workout.ts
-  var NEW_TIP = "A new machine or gym: its targets, trend, stalls, PRs and bests start over from this session. Earlier sessions stay in History. Use it only when the loads there don't compare; take it off in the ⋯ menu.";
-  function machineTag(d3, exId) {
-    if (onMachines(EX(exId))) return "";
-    return markedNew(d3, exId) ? b` <span class="tag" data-tip=${NEW_TIP}>New Machine</span>` : "";
-  }
   function machineLine(exId, bi) {
-    if (!onMachines(EX(exId))) return "";
+    const ex = EX(exId);
+    const word2 = gearWord(ex);
     const k2 = draftMachine(exId);
-    const name = k2 ? machineName(exId, k2) || (k2 === NEW_MACHINE ? "New Machine" : null) : null;
+    const name = k2 ? machineName(exId, k2) || (k2 === NEW_MACHINE ? `New ${word2}` : null) : null;
     const setup = k2 ? machineSetup(exId, k2) : null;
     if (!k2 || !name && !setup) return "";
     if (!name)
-      return b`<p class="small mcline">Setup: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`Machine setup: ${setup}. Change`}>${setup}</button></p>`;
-    return b`<p class="small mcline">Machine: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`Machine: ${name}. Change`}>${name}</button>${setup ? b` · ${setup}` : A}</p>`;
+      return b`<p class="small mcline">Setup: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word2} setup: ${setup}. Change`}>${setup}</button></p>`;
+    return b`<p class="small mcline">${word2}: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word2}: ${name}. Change`}>${name}</button>${setup ? b` · ${setup}` : A}</p>`;
   }
   var CARDIO_ADD_GAP_PX = 10;
   var visitKeys = /* @__PURE__ */ new WeakMap();
@@ -31195,7 +31188,7 @@ ${onList()}</div>`;
     const canFill = !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && !s3.warm && !s3.drop && s3.r == null && lastRFor(b2, i5) != null);
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}${machineTag(d3, b2.exId)}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${factsLine("tp muted", [lastHead(b2, dupB), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
@@ -35842,7 +35835,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         lift: e5.name,
         said: `${fmtDate(was.date)} · ${listLabel(e5, was.w, was.u, true)} × ${was.r}`.replace(/ /g, " ")
       });
-    else sayWith("machineNew", { lift: e5.name });
+    else sayWith("machineNew", { lift: e5.name, gear: onMachines(e5) ? "machine" : "equipment" });
   }
   function nameMachine(e5, key, name) {
     const next2 = { ...e5.machines || {} };
@@ -37455,33 +37448,6 @@ Or skip the rest.${repeats}`,
       if (moveBlock(Number(t4.dataset.b), Number(t4.dataset.b) + 1)) rerenderKeepScroll();
     },
     bDel: blockRemove,
-    /* New machine or gym (V's decision of 2026-10-24): the
-       lift starts over from this session, every block of it marked and its
-       suggestion read again as a first session's; tapped again, it reads its
-       history again. Rows typed are kept; rows still on the suggestion take
-       the new one (refreshBlock). In an edit from History it marks the saved
-       session, or takes the mark off, when the edit is saved. */
-    bNew(t4) {
-      const d3 = state.draft;
-      const b0 = d3 && d3.ex[Number(t4.dataset.b)];
-      if (!d3 || !b0) return;
-      const on = !markedNew(d3, b0.exId);
-      act(
-        () => {
-          for (const b2 of d3.ex)
-            if (b2.exId === b0.exId) {
-              if (on) b2.nw = true;
-              else delete b2.nw;
-            }
-          if (!d3.editingId) {
-            for (const b2 of d3.ex) if (b2.exId === b0.exId) refreshBlock(b2);
-          }
-        },
-        { inProgress: true }
-      );
-      rerenderKeepScroll();
-      sayWith(on ? "startsOver" : "readsHistory", { lift: exName(b0.exId) });
-    },
     // A superset made here is this session's; Finish offers to keep it in the plan, so it is not gone next time without a word.
     bSs(t4) {
       const d3 = state.draft;
@@ -38196,7 +38162,7 @@ Or skip the rest.${repeats}`,
    <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, as after moving the range down): the load your estimated 1RM gives for the middle of the range, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), in whole steps.</p>
    <p><b>Below the Range</b>: down, in whole steps, to what your estimate says fits the range. That is when every set is ${CLEARLY_OFF}+ reps short, you are short two sessions running at the same weight (or ${numWord(SHORT_RUN)} running, even with reps creeping up), or it is your first time in a range, as after an import. Not just after one step up while you are ${JUST_UP.short} or fewer reps short, and not while your reps at that load are rising. The rep target counts as many sets as the plan has. A single session clearly below your usual is not read this way: it repeats the last target, and a second in a row becomes your usual.</p>
    <p><b>Too Easy</b> (every top set logged ${CLEARLY_OFF} or more RIR above the target): the same estimate sets a heavier load, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), and at least one step when every set was rated ${RIR_CALL_TOP} or more in reserve, where the estimate is only a floor.</p>
-   <p><b>The First ${EARLY_SESSIONS} Sessions</b> of a lift, counted again after a break or a <b>New Machine or Gym</b>, find its load: there the most these two can add is ${CAP_EARLY}%, so a first guess well under what you can do moves up by what your reps and reps in reserve allow, not a step at a time. A set rated ${RIR_CALL_TOP} or more in reserve is read as ${E1_MAX_RIR}, so from such sets the load moves about a step a session: rate the reps left as closely as you can. For picking a load only, sets past ${E1_MAX_REPS} reps to failure are read with Epley up to ${FIT_MAX_RTF}, so a set of 25 still moves the load the right amount (never shown as a 1RM). A rule of thumb.</p>
+   <p><b>The First ${EARLY_SESSIONS} Sessions</b> of a lift, counted again after a break or on a machine or equipment you add, find its load: there the most these two can add is ${CAP_EARLY}%, so a first guess well under what you can do moves up by what your reps and reps in reserve allow, not a step at a time. A set rated ${RIR_CALL_TOP} or more in reserve is read as ${E1_MAX_RIR}, so from such sets the load moves about a step a session: rate the reps left as closely as you can. For picking a load only, sets past ${E1_MAX_REPS} reps to failure are read with Epley up to ${FIT_MAX_RTF}, so a set of 25 still moves the load the right amount (never shown as a 1RM). A rule of thumb.</p>
    <p><b>The First Session of a Close Variation</b> (a hammer curl after DB curls, a front squat after back squats) starts from the related lift's last full session in the last ${KIN.days} days, when both use the same equipment, load, main muscle, and movement, with both arms or both legs at once. About ${pctOf(KIN.isolation)}% of its estimate (${pctOf(KIN.compound)}% on a compound lift), for the middle of the range with ${numWord(FATIGUE_RIR)} more rep in reserve, rounded down. Machines and cables start fresh, since two machines' numbers do not compare.</p>
    <p><b>Load Due</b> (on Today and <b>Stats</b>): your last ${numWord(DRIFT_N)} sessions of a lift in its range at the same load and at least the same reps, with the reps in reserve on its top set rising by 1 or more, so the load is getting easier (a rule of thumb). Not on a lift on a break today: the way back sets the load.</p>
    <p><b>At the Heaviest Load Available</b> (set on the exercise), or with a load step of 0: more reps, then harder reps.</p>
@@ -38204,8 +38170,7 @@ Or skip the rest.${repeats}`,
    <p><b>Back After More than ${BACK_DAYS / WEEK_DAYS} Weeks off a Lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve (rule of thumb). The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first session back is the lift's new start: its trend and stall test start again from it, never drawn across the break. Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load (rule of thumb). Back at it in fewer than your planned sets, the next session asks every set at it, for the fewest reps you did there. Then the usual rules. A Lighter day or a deload as the first session back sets no target, so the session after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back After More than ${awayWords(LONG_BREAK_DAYS)} off a Lift</b>, it starts fresh, as a lift never done: pick a load for your first session back and the next is worked out from it, so nothing from before the break is asked of you (rule of thumb: after that long, the strength left varies too much to guess). Your records stay. All-time bests keeps the best you ever did and, beside it, your best since you came back; a set is a PR only when it beats every set you ever did, and the recap says when you beat your best since you came back.</p>
    <p><b>Your Gym</b> (Settings): the dumbbells, kettlebells, plates, and stack steps you have. Suggestions stay on them, and a weight you type for a dumbbell counts as the nearest one.</p>
-   <p><b>Machine</b> (in a machine, cable or Smith machine lift's ⋯ menu during a session, or tap the machine's name on the card): the machines the lift was done on, by the names you give them, and <b>Add a Machine</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. The lift's note sheet asks for the same two above the day's note, and the card then says them under the lift ("Machine: Hammer Strength · Seat 4"). A machine with no name shows the weight last done on it. Each machine keeps its own targets, PRs, bests, trend, and kg or lb, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. On a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates; each machine keeps its own, and you type the total on it either way. A lift stays on the machine it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
-   <p><b>New Machine or Gym</b> (in a free weight's ⋯ menu): the lift starts over from that session, as from a first one, so its loads there give no target, PR, or best. Earlier sessions stay in <b>History</b> and its chart. Tap it again before Finish to take it off. Use it only when the loads there don't compare: plates and dumbbells weigh the same at every gym.</p>
+   <p><b>Machine</b> or <b>Equipment</b> (in an exercise's ⋯ menu during a session, or tap its name on the card; Machine on a machine, cable or Smith machine lift, Equipment on any other): what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. A machine lift's note sheet asks for the same two above the day's note. The card says them under the lift ("Machine: Hammer Strength · Seat 4"). One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. One added starts as a first time on it: add one only when the loads there don't compare (plates and dumbbells weigh the same at every gym). Each machine also keeps its own kg or lb; on a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
    <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), in whole steps down (never under the empty bar on a full-bar lift), the bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
@@ -38395,7 +38360,7 @@ Or skip the rest.${repeats}`,
     const e5 = EX(b2.exId);
     const op = (o3, l4, dis, cls) => b`<button class=${"btn fullw u-mt6 " + (cls || "")} data-act="bMenuDo" data-op=${o3} data-b=${String(m3.b)} ?disabled=${!!dis}>${l4}</button>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b2.exId)}</h3>${closeX()}</div>
-    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${onMachines(e5) ? op("machineOpen", "Machine") : op("bNew", markedNew(d3, b2.exId) ? "Same Machine as Before" : "New Machine or Gym")}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${exName(nx.exId)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
+    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${op("machineOpen", gearWord(e5))}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${exName(nx.exId)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
   }
   function goalSheet(m3) {
     const e5 = EX(m3.exId);
@@ -38449,23 +38414,27 @@ Or skip the rest.${repeats}`,
     if (m3.naming != null) return machineNameSheet(m3.b, b2.exId, m3.naming);
     const k02 = draftMachine(b2.exId);
     const now3 = pendingMachine(b2.exId) ? NEW_MACHINE : k02;
+    const word2 = gearWord(ex);
+    const unnamed = onMachines(ex) ? "New Machine" : "New Equipment";
     const row = (k2, name, last) => {
       const setup = machineSetup(b2.exId, k2);
       const sub = [setup, last].filter(Boolean).join(" · ");
-      return b`<div class="mcitem"><button class=${"mcrow" + (k2 === now3 ? " on" : "")} data-act="machinePick" data-b=${m3.b} data-k=${k2} aria-pressed=${String(k2 === now3)}><span class="mcdot"></span><span class="mcl">${name ? b`<b>${name}</b>${sub ? b`<span class="mcsub">${sub}</span>` : A}` : b`${last ?? "New Machine"}${setup ? b`<span class="mcsub">${setup}</span>` : A}`}</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m3.b} data-k=${k2} aria-label=${`Name ${name || last || "the new machine"}`}>✎</button></div>`;
+      return b`<div class="mcitem"><button class=${"mcrow" + (k2 === now3 ? " on" : "")} data-act="machinePick" data-b=${m3.b} data-k=${k2} aria-pressed=${String(k2 === now3)}><span class="mcdot"></span><span class="mcl">${name ? b`<b>${name}</b>${sub ? b`<span class="mcsub">${sub}</span>` : A}` : b`${last ?? unnamed}${setup ? b`<span class="mcsub">${setup}</span>` : A}`}</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m3.b} data-k=${k2} aria-label=${`Name ${name || last || unnamed}`}>✎</button></div>`;
     };
     const lastOf2 = (x2) => `${fmtDate(x2.date)} · ${listLabel(ex, x2.w, x2.u, true)} × ${x2.r}`;
     const unlisted = now3 && !ms.some((x2) => x2.key === now3) ? row(now3, machineName(b2.exId, now3), null) : A;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
-    <p class="mc-h">Machine</p><div class="mclist">${ms.map((x2) => row(x2.key, machineName(b2.exId, x2.key), lastOf2(x2)))}${unlisted}${canAddMachine(b2.exId) ? b`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m3.b} data-k=${NEW_MACHINE}>Add a Machine</button>` : A}</div></div>`;
+    <p class="mc-h">${word2}</p><div class="mclist">${ms.map((x2) => row(x2.key, machineName(b2.exId, x2.key), lastOf2(x2)))}${unlisted}${canAddMachine(b2.exId) ? b`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m3.b} data-k=${NEW_MACHINE}>${addWord(ex)}</button>` : A}</div></div>`;
   }
+  var addWord = (e5) => onMachines(e5) ? "Add a Machine" : "Add Equipment";
   function machineNameSheet(b2, exId, key) {
     const adding = key === NEW_MACHINE && !pendingMachine(exId);
     const picks = machineNameChoices(exId);
-    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? "Add a Machine" : "This Machine"}</h3>${closeX()}</div>
-    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(exId, key) || ""} enterkeyhint="next"></label>
+    const ex = EX(exId);
+    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? addWord(ex) : `This ${gearWord(ex)}`}</h3>${closeX()}</div>
+    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? "Hammer Strength" : "Home Gym"} .value=${machineName(exId, key) || ""} enterkeyhint="next"></label>
     ${picks.length ? b`<div class="chips u-mt8">${picks.map((n3) => b`<button type="button" class="chip" data-act="machineChip" data-v=${n3}>${n3}</button>`)}</div>` : A}
-    <label class="field u-mt10">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ""} enterkeyhint="done"></label>
+    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ""} enterkeyhint="done"></label>
     <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b2} data-k=${key}>${adding ? "Add" : "Save"}</button><button class="btn" data-act="machineOpen" data-b=${b2}>Back</button></div></div>`;
   }
   function noteSheet(m3) {
@@ -38473,7 +38442,7 @@ Or skip the rest.${repeats}`,
     const k2 = b2 && onMachines(EX(b2.exId)) ? draftMachine(b2.exId) : null;
     const mc = b2 && k2 ? b`<p class="mc-h">Machine <span class="muted">(kept for next time)</span></p>
     <label class="field">Name<input type="text" id="mcName" aria-label="Machine name" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(b2.exId, k2) || ""} enterkeyhint="next"></label>
-    <label class="field u-mt8">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b2.exId, k2) || ""} enterkeyhint="next"></label>
+    <label class="field u-mt8">How You Set It<input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b2.exId, k2) || ""} enterkeyhint="next"></label>
     <p class="mc-h u-mt10">Today's note</p>` : A;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3>${closeX()}</div>${mc}
     <p class="small muted">Shown next time. Pictures stay on this phone.</p>

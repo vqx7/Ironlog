@@ -117,7 +117,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
       lift: e.name,
       said: `${fmtDate(was.date)} · ${listLabel(e, was.w, was.u, true)} × ${was.r}`.replace(/ /g, '\u00a0')
     });
-  else sayWith('machineNew', { lift: e.name });
+  else sayWith('machineNew', { lift: e.name, gear: onMachines(e) ? 'machine' : 'equipment' });
 }
 
 /* A lift's machine named, inside a change: the name under the machine's key, in its place among the others (none

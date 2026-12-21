@@ -210,8 +210,14 @@ six months off, a lift starts fresh: nothing from before the break is asked of i
 every session and All-time bests shows the best since you came back beside an older best ever (V, 2026-11-10,
 NEW-110, `sinceLongBreak`). Stalled, rising and a muscle's trend read only a lift being trained now, which one
 taken out of the routine is not, outside Freestyle (V, 2026-11-15, NEW-166, `ExStat.current`). A session
-marked New machine or gym restarts them too, its PRs, bests and dumbbell steps with them, and keeps every session
-shown (`liftReadIn`, r61). A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
+on a machine or equipment added in it (marked `nw`; New machine or gym before 2.95) restarts them too, its PRs, bests
+and dumbbell steps with them, and keeps every session shown (`liftReadIn`, r61). Every other lift is read per
+Equipment the same way, by the word lifters use (2.95, item 171; V 2026-12-21): its ⋯ menu says Equipment where a
+machine lift's says Machine, one sheet and one behavior; the pencil names the one in use and keeps its numbers, and
+only Add Equipment or Add a Machine starts one new, said "First time on [name]" (or on new equipment, a new machine,
+unnamed). Its sessions name their equipment from the workout that first picks or adds one (`machineToSaveIn`), and
+before that read by their marks as before; its kg or lb and how it is loaded stay the lift's own, and only a machine
+lift's note sheet asks its name. A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
 sheet lists the machines it was done on, by the names the lifter gives them (one with none by its last session's
 date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
 it is on, the one last done on unless another is picked; its sets and volume count as one exercise. Its kg or lb

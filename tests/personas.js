@@ -692,7 +692,7 @@ async function finish() {
     const b1 = await H.draft();
     const lpRow = await H.row(lp, 0);
     const lpTag = () => H.ev(lp => { const t = document.querySelector(`#blk-${lp} .mctag`); return t ? t.textContent.trim() : null; }, lp);
-    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /New Machine: pick a load/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
+    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /First time on Newtech: pick a load/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
       '9. Newtech added: the leg press has no grey load and reads as a first session there, its card naming Newtech; the squat is as it was', { lpRow, nw: b1.ex[lp].nw, tag: await lpTag() });
     // The new gym's leg press reads heavier: 500 x 10 at 2 in reserve. The squat at its grey load, 6 reps at 2 in reserve.
     for (const s of [0, 1, 2]) { await H.type('w', lp, s, 500); await H.type('r', lp, s, 10); await H.effort(lp, s, 2); await H.quiet(); await H.tick(lp, s); }

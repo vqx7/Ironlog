@@ -359,16 +359,17 @@ export function joinAdjacent<X extends Joinable>(ex: readonly X[]): X[] {
   return out;
 }
 
-/* ---------- a new machine or gym ---------- */
+/* ---------- a new machine or equipment ---------- */
 
-/* "New Machine or Gym" in an exercise's menu marks the lift in the session
+/* A machine or equipment added in a workout (the sheet's Add a Machine or
+   Add Equipment, actslift.ts pickMachine) marks the lift in the session
    in progress: every block of it then carries nw, and the rules read the
    lift as starting over from this session (liftReadIn), so a block of it
    added after the mark reads so too. Finish saves the mark on each of the
    lift's exercises, last, after the sets its plan gave it (withPlanSets),
    where normalize writes it. */
-/** Whether the session in progress marks a lift as done at a new machine or gym. */
-export function markedNew(d: { ex: readonly { exId: string; nw?: true | undefined }[] }, exId: string): boolean {
+/** Whether the session in progress marks a lift as done on a machine or equipment added in it. */
+function markedNew(d: { ex: readonly { exId: string; nw?: true | undefined }[] }, exId: string): boolean {
   return d.ex.some(b => b.exId === exId && !!b.nw);
 }
 

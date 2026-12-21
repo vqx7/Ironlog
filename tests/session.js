@@ -1916,13 +1916,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
     await start(P);
     const menus = [await menu(0), await menu(1)];
-    ok(menus[0].includes('Machine') && !/New Machine or Gym/i.test(menus[0]) && menus[1].includes('New Machine or Gym') && !menus[1].includes('Machine'), 'L-41: the chest press\'s ⋯ menu has Machine; the bench\'s keeps New Machine or Gym', menus);
+    ok(menus[0].includes('Machine') && !menus[0].includes('Equipment') && menus[1].includes('Equipment') && !menus[1].includes('Machine'), 'L-41: the chest press\'s ⋯ menu has Machine; the bench\'s has Equipment (2.95, item 171)', menus);
     let m = await sheet();
     ok(m && m.kind === 'machine' && /Machine Nov 7 · 200\slb × 11\s*✎\s*Add a Machine/.test(m.text), 'L-41: the sheet lists the one machine by its last session, "Nov 7 · 200 lb × 11", and Add a Machine', m);
     const before = await block();
     await addMachine(P);
     let b = await block();
-    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && /^New Machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(b.hint) && b.grey.every(x => x === ''), 'L-41: New machine says "Machine Chest Press: new machine" and starts the lift as a first session there, no load asked', { t: await P.toast(), b });
+    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && /^First time on a new machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(b.hint) && b.grey.every(x => x === ''), 'L-41: a machine added says "Machine Chest Press: new machine" and starts the lift as a first time on a new machine, no load asked', { t: await P.toast(), b });
     await P.tap('#toast [data-act="undo"]', 250);
     ok(JSON.stringify(await block()) === JSON.stringify(before), 'L-41: Undo puts the lift back on its machine, its target as it was', { before, after: await block() });
     m = await sheet(); await addMachine(P);
@@ -2084,7 +2084,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     n = await naming('new');
     ok(n.title === 'Add a Machine' && n.field === '' && JSON.stringify(n.chips) === '["Life Fitness"]' && n.save === 'Add', 'L-41: Add a Machine asks its name, offering the names this lift does not have yet', n);
     await P.page.fill('#mcName', 'Newtech'); await save();
-    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && /^New Machine: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(await hint()) && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first session, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
+    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && /^First time on Newtech: pick a load for 8 to 12 reps, about 2 to spare\.$/.test(await hint()) && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first time on Newtech, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
     m = await sheet();
     ok(/Machine Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Newtech\s*✎$/.test(m.text) && JSON.stringify(m.on) === '["new"]', 'L-41: the sheet lists both by name (the name typed with its spaces tidied), Newtech marked, and offers no other to add while it is new', m);
     await undo();
@@ -3756,6 +3756,73 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const qAgain = await recapOf(Q);
     ok53(qAgain.kind === 'recap' && qAgain.tip === null && qAgain.mode === 'on', 'its next recap says nothing of it: once on this phone', qAgain);
     await Q.close();
+  }
+
+  /* ---------- L-61: one equipment idea for every lift whose equipment can differ (2.95, item 171; V 2026-12-21: the
+     word by what lifters say). A bench or station lift, here 45° Hyperextension, has "Equipment" in its ⋯ menu where a
+     machine lift has "Machine": the same sheet, the equipment it was done on listed by its last workout, its pencil to
+     name it and say how it is set, and "Add Equipment". Naming the one in use keeps its numbers; adding one starts the
+     lift there ("First time on Home Gym: ..."), with Undo; saved, the lift is on it next time, read from it alone; the
+     first one picked again reads its own history. "New Machine or Gym" goes (a user on 45° Hyperextension could not put
+     the machine in) ---------- */
+  if (run('L-61')) {
+    const ok61 = okAs('L-61');
+    const seed = `(S, L) => { const mk = (id, date, rs) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'hyperext', rr: [10, 15], ps: 3, sets: rs.map(r => ({ w: 0, r, rir: 2, done: true })) }] });
+      S.sessions = [mk('h1', '2026-10-31', [14, 13, 12]), mk('h2', '2026-11-07', [15, 14, 13])]; }`;
+    const P = await lifter({ items: [['hyperext', 3, 10, 15, 90], ['machPress', 3, 8, 12, 120]], fresh: true, seed, movable: true, settings: { autoDone: false } });
+    const menu = async b => { await P.tap(`#view [data-act="bMenu"][data-b="${b}"]`, 200); const t = (await P.modal()).buttons; await P.ev(() => window.__ironlog.ACT.mClose()); await wait(120); return t; };
+    const sheet = async () => { await P.tap('#view [data-act="bMenu"][data-b="0"]', 200); await P.tap('#modal [data-act="bMenuDo"][data-op="machineOpen"]', 250); return P.modal(); };
+    const block = () => P.ev(() => { const e = document.getElementById('blk-0'); return { hint: ((e.querySelector('.hint') || {}).innerText || '').replace(/\s+/g, ' '), line: ((e.querySelector('.mcline') || {}).innerText || '').replace(/\s+/g, ' ').trim() }; });
+    const saved = date => P.ev(date => { const s = window.__ironlog.state.sessions.find(x => x.date === date); const b = s && s.ex.find(x => x.exId === 'hyperext'); return b ? { nw: b.nw || null, mc: b.mc || null, sid: s.id } : null; }, date);
+    const doSets = async rs => { for (let i = 0; i < rs.length; i++) { await P.page.fill(field('r', 0, i), String(rs[i])); await P.ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await P.tap(tick(0, i), 150); } };
+    const finish = async () => { await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; }); await P.tap('#view [data-act="finish"]', 300); for (let k = 0; k < 6; k++) { const m = await P.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(P); else await P.ev(() => window.__ironlog.ACT.mClose()); await wait(200); } };
+    const nextWeek = async t => { await P.ev(t => window.__setClock(t), t); await P.ev(() => { const L = window.__ironlog; L.invalidate(); L.ui.tab = 'today'; L.render(); }); await wait(150); await start(P); };
+
+    await start(P);
+    const menus = [await menu(0), await menu(1)];
+    ok61(menus[0].includes('Equipment') && !menus[0].some(t => /New Machine|Same Machine/.test(t)) && menus[1].includes('Machine') && !menus[1].includes('Equipment'), 'the hyperextension\'s ⋯ menu has Equipment, no New Machine or Gym; the chest press\'s keeps Machine', menus);
+    let m = await sheet();
+    ok61(m && m.kind === 'machine' && /Equipment Nov 7 · BW × 15\s*✎\s*Add Equipment/.test(m.text) && !/Machine/.test(m.text), 'its sheet lists the equipment by its last workout, "Nov 7 · BW × 15", and Add Equipment', m && m.text);
+    const before = (await block()).hint;
+    // The pencil names the one in use and says how it is set: its numbers carry on.
+    await P.tap('#modal [data-act="machineNaming"][data-k="0"]', 250);
+    m = await P.modal();
+    const ph = await P.ev(() => (document.getElementById('mcName') || {}).placeholder || null);
+    ok61(m && /^This Equipment/.test(m.text) && /How You Set It/.test(m.text) && !/\(Optional\)/.test(m.text) && ph === 'Home Gym', 'its pencil opens This Equipment: a name, Home Gym as the example, and How You Set It', { text: m && m.text, ph });
+    await P.page.fill('#mcName', '45° Bench'); await P.page.fill('#mcSet', 'Pad at hip');
+    await P.tap('#modal [data-act="machineNameSave"]', 300);
+    await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
+    let b = await block();
+    ok61(b.line === 'Equipment: 45° Bench · Pad at hip' && b.hint === before && /^Today:/.test(b.hint), 'named, the card says "Equipment: 45° Bench · Pad at hip" and its target is the one it had', { b, before });
+    // Add Equipment: a new one, named, starts the lift there, with Undo.
+    m = await sheet();
+    await addMachine(P, 'Home Gym');
+    b = await block();
+    ok61(/^45° Hyperextension: Home Gym$/.test(await P.toast()) && b.hint === 'First time on Home Gym: bodyweight only, 10 to 15 reps, about 2 to spare.' && b.line === 'Equipment: Home Gym', 'Add Equipment, named Home Gym: "First time on Home Gym: bodyweight only, 10 to 15 reps, about 2 to spare."', { t: await P.toast(), b });
+    await P.tap('#toast [data-act="undo"]', 250);
+    b = await block();
+    ok61(b.hint === before && b.line === 'Equipment: 45° Bench · Pad at hip', 'Undo puts it back on the 45° bench, its target as it was', b);
+    m = await sheet(); await addMachine(P, 'Home Gym');
+    await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
+    await doSets([12, 12, 11]);
+    await finish();
+    const day1 = await saved('2026-11-11');
+    ok61(day1 && day1.nw === true && day1.mc === day1.sid, 'saved, the workout marks the lift on new equipment, named by its own id as every machine\'s is', day1);
+    // A week later: on Home Gym, read from it alone; the 45° bench picked again reads its own history.
+    await nextWeek('2026-11-18T10:00:00');
+    b = await block();
+    m = await sheet();
+    ok61(b.line === 'Equipment: Home Gym' && /Today: 3\d\+ reps over 3 sets at BW/.test(b.hint) && /Home Gym\s*Nov 11 · BW × 12\s*✎\s*45° Bench\s*Pad at hip · Nov 7 · BW × 15\s*✎\s*Add Equipment/.test(m.text), 'a week later the lift is on Home Gym, read from it alone; the sheet lists it first, then the 45° bench', { b, m: m && m.text });
+    await P.tap('#modal [data-act="machinePick"][data-k="0"]', 300);
+    await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
+    b = await block();
+    ok61(b.line === 'Equipment: 45° Bench · Pad at hip' && /Today: 4\d\+ reps over 3 sets at BW/.test(b.hint) && /BW×15/.test(b.hint), 'the 45° bench picked again reads its own history (its best BW × 15)', b);
+    await doSets([15, 15, 14]);
+    await finish();
+    const day2 = await saved('2026-11-18');
+    ok61(day2 && day2.mc === '0' && !day2.nw, 'saved on the 45° bench by its key', day2);
+    ok61(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

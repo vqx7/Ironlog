@@ -675,13 +675,16 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const pr = await P.page.evaluate(() => { const p = window.__ironlog.IDX().prs; return { marked: p.filter(x => x.sid === 's3').length, next: p.filter(x => x.sid === 's4' && x.big).length }; });
     ok(pr.marked === 0 && pr.next > 0, 'P-29 after 200 x 8 x 3, 150 x 8 x 3 marked New Machine or Gym is no PR, and 160 x 8 x 3 the week after is one', pr);
     const g = await P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); return (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); });
-    ok(/New Machine or Gym/.test(g) && /only when the loads there don.t compare/i.test(g) && /plates and dumbbells weigh the same/i.test(g), 'P-29 the Guide says when to mark New Machine or Gym: only when loads don\'t compare, as plates and dumbbells weigh the same anywhere', g.slice(g.indexOf('New Machine or Gym'), g.indexOf('New Machine or Gym') + 400));
+    ok(/Add Equipment/.test(g) && /only when the loads there don.t compare/i.test(g) && /plates and dumbbells weigh the same/i.test(g), 'P-29 the Guide says when to add equipment: only when loads don\'t compare, as plates and dumbbells weigh the same anywhere', g.slice(g.indexOf('Machine or Equipment'), g.indexOf('Machine or Equipment') + 1400));
     await P.page.evaluate(() => window.__ironlog.ACT.mClose());
     await startOn(P, 0);
+    // Since 2.95 (item 171) a free weight's other gym is Equipment, added from its sheet: the lift starts there as a first time.
     await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
-    await P.page.click('#modal [data-act="bMenuDo"][data-op="bNew"]'); await wait(200);
-    const tip = await P.page.evaluate(() => { const t = document.querySelector('#blk-0 .tag[data-tip]'); return t ? t.getAttribute('data-tip') : ''; });
-    ok(/only when the loads there don.t compare/i.test(tip), 'P-29 marked from the exercise\'s menu, its New machine tag says the same in its tip', tip);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="machineOpen"]'); await wait(200);
+    await P.page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
+    await P.page.click('#modal [data-act="machineNameSave"]'); await wait(200);
+    const hint = await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); return L.state.draft.ex[0].hint || ''; });
+    ok(/^First time on new equipment: pick a load/.test(hint), 'P-29 equipment added from the exercise\'s menu starts the lift there as a first time', hint);
     await P.ctx.close(); await P.browser.close();
   }
 

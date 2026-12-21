@@ -369,7 +369,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const marked = await block();
     const label1 = await menu(false);
     ok(label0.label === 'Machine' && label0.on === '0' && label1.label === 'Machine' && label1.on === 'new', '5. the leg press\'s menu offers Machine, its sheet on the first machine, and once New machine is picked, on the new one', [label0, label1]);
-    ok(before.target && /225/.test(before.target) && marked.nw && marked.target === '' && /^New Machine/.test(marked.hint) && marked.sw == null && marked.w.every(w => w == null) && marked.tag,
+    ok(before.target && /225/.test(before.target) && marked.nw && marked.target === '' && /^First time on a new machine/.test(marked.hint) && marked.sw == null && marked.w.every(w => w == null) && marked.tag,
       '5. on a new machine, leg press reads as a first session there: no target from 225 kg, no grey load, the new machine\'s first-session hint, and a New machine tag on the exercise', { before, marked });
     await menu(true);
     const unmarked = await block();

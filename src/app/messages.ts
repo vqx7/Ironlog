@@ -246,9 +246,9 @@ const TABLE = {
   ),
   machineNew: valued(
     'tap',
-    (v: { lift: string }) => `${v.lift}: new machine`,
-    { lift: 'Leg Press' },
-    'New Machine or Gym on a lift',
+    (v: { lift: string; gear: 'machine' | 'equipment' }) => `${v.lift}: new ${v.gear}`,
+    { lift: 'Leg Press', gear: 'machine' },
+    'Add a Machine or Add Equipment, left unnamed',
     { undo: true }
   ),
   loadsFilled: fixed('tap', 'Loads filled in', 'Fill In Suggested Loads turned on'),
@@ -1061,18 +1061,7 @@ const TABLE = {
   ),
   dropAdded: fixed('tap', 'Drop set added', 'Add Drop Set'),
   savedForLater: fixed('tap', 'Saved. **Resume** it from Today.', 'Save for Later'),
-  startsOver: valued(
-    'tap',
-    (v: { lift: string }) => `${v.lift} starts fresh from this workout. Its history stays.`,
-    { lift: 'Leg Press' },
-    'New Machine or Gym from the workout'
-  ),
-  readsHistory: valued(
-    'tap',
-    (v: { lift: string }) => `${v.lift} reads its history again.`,
-    { lift: 'Leg Press' },
-    'New Machine or Gym taken back'
-  ),
+
   supersetPlan: fixed(
     'tap',
     'Superset. **Finish** offers to keep it in your plan.',

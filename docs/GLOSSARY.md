@@ -36,6 +36,7 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | load step | increment | How far a lift's load moves at a time | `tapStepIn` |
 | Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
 | machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |
+| equipment | | What a lift that is not a machine lift is done on (a bench, a station, a set of dumbbells, a gym), by the name the lifter gives it | `gearWord`, `machineInUseIn` |
 | effort | intensity, RPE (with RIR off) | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
 | Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
 | stalled | stuck, plateaued | A lift being trained whose reading has not moved for weeks | `stalledIdsIn`, `stallLeftOut` |
