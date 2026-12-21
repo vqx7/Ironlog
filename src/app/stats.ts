@@ -36,7 +36,19 @@ import { whyTarget } from './session';
 import { ENV, REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
-import { addDays, andList, daysBetween, r1, today, WEEK_DAYS, SUNDAY, PERCENT, HUNDREDTHS, pctOf } from './util';
+import {
+  addDays,
+  andList,
+  daysBetween,
+  r1,
+  today,
+  upFirst,
+  WEEK_DAYS,
+  SUNDAY,
+  PERCENT,
+  HUNDREDTHS,
+  pctOf
+} from './util';
 import {
   activeRoutine,
   allTimeBests,
@@ -957,16 +969,16 @@ function musclesSec(I: Idx): TemplateResult {
     : undefined;
   const onT = avg ? onTarget(avg) : null;
   const w = avgWait();
+  /* An average says its number and how many weeks it is of; which weeks, and any left out, are a tap away (V, 2026-12-19,
+     item 170 b: "the 2 weeks you trained of the last 4" said nothing a lifter acts on). */
   const bars = avg
-    ? html`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(
-        avg,
-        rirOff() ? null : avg._conf,
-        false,
-        {
-          all: !!(ui.dashMore && ui.dashMore['tracked']),
-          more: k => moreButton('tracked', `Show ${k} More`)
-        }
-      )}`
+    ? html`<p class="small muted u-m0-0-6" id="avgLine">Hard sets a week, ${avg._weeks}-week average ${tipButton(
+        `${upFirst(avgWeeksTxt(avg))}.`,
+        'The weeks averaged'
+      )}</p>${volumeRows(avg, rirOff() ? null : avg._conf, false, {
+        all: !!(ui.dashMore && ui.dashMore['tracked']),
+        more: k => moreButton('tracked', `Show ${k} More`)
+      })}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
   const action = short
     ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? '' : 's'} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>`

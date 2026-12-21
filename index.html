@@ -28313,15 +28313,13 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const short = st ? ms.filter((m3) => !inj.has(m3) && st[m3] && st[m3].st === "under").map((m3) => ({ m: m3, gap: bandOf(m3)[0] - (avg ? avg[m3] || 0 : 0) })).sort((a2, b2) => b2.gap - a2.gap)[0] : void 0;
     const onT = avg ? onTarget(avg) : null;
     const w2 = avgWait();
-    const bars = avg ? b`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(
-      avg,
-      rirOff() ? null : avg._conf,
-      false,
-      {
-        all: !!(ui.dashMore && ui.dashMore["tracked"]),
-        more: (k2) => moreButton("tracked", `Show ${k2} More`)
-      }
-    )}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
+    const bars = avg ? b`<p class="small muted u-m0-0-6" id="avgLine">Hard sets a week, ${avg._weeks}-week average ${tipButton(
+      `${upFirst(avgWeeksTxt(avg))}.`,
+      "The weeks averaged"
+    )}</p>${volumeRows(avg, rirOff() ? null : avg._conf, false, {
+      all: !!(ui.dashMore && ui.dashMore["tracked"]),
+      more: (k2) => moreButton("tracked", `Show ${k2} More`)
+    })}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
     const action = short ? b`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? "" : "s"} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>` : A;
     const hurt = [...inj].map(injLabel);
     const paused = hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A;
@@ -29577,7 +29575,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
       const where = x2.st === "none" ? src === "week" ? "Not yet this week" : "Not trained" : x2.st === "track" ? "Tracked only" : x2.st === "under" ? `${r1(x2.lo - x2.v)} below target` : x2.st === "part" ? `${r1(x2.lo - x2.v)} to go` : x2.st === "plan" ? "On plan" : x2.st === "over" ? `${r1(x2.v - x2.hi)} above target` : "On target";
       const tr = sc ? `${musTrend(sc)}${sc.indirect ? ", read from exercises that train it indirectly" : ""}.` : "Not enough sessions yet for a strength trend.";
       const tagCls = x2.st === "in" ? "green" : x2.st === "under" ? "yellow" : x2.st === "over" ? "blue" : x2.st === "plan" ? "hastip" : "";
-      detail = b`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x2.st === "plan" ? ON_PLAN_TIP : A}>${where}</span></div><p class="small u-m4-0-6">${src === "avg" && avg ? `${hsw(x2.v)} on average over ${avgWeeksTxt(avg)}` : `${r1(x2.v)} hard set${r1(x2.v) === 1 ? "" : "s"} so far this week`}${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+      detail = b`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x2.st === "plan" ? ON_PLAN_TIP : A}>${where}</span></div><p class="small u-m4-0-6">${src === "avg" && avg ? `${hsw(x2.v)}, ${avg._weeks}-week average` : `${r1(x2.v)} hard set${r1(x2.v) === 1 ? "" : "s"} so far this week`}${tgt(sel)}. ${tr}${src === "avg" && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, "The weeks averaged") : A}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
     } else {
       const low = MK.filter((m3) => hasTarget(m3) && lowSt(S4(m3)));
       detail = b`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(

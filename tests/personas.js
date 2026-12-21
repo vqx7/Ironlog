@@ -1103,8 +1103,9 @@ async function finish() {
     for (const k of ['consistency', 'volume']) { await page.click(`#view > [data-mkey="${k}"] > summary`); await wait(150); }
     const adh = await ev(() => { const p = document.getElementById('adhLine'); if (!p) return ''; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return q.textContent.replace(/\s+/g, ' ').trim(); });
     ok(adh === `Adherence, 4 weeks: ${want.done} of ${want.need}`, '15. adherence as workouts: 11 of the 12 planned in the 4 full weeks before', adh);
-    const reg = await ev(() => { const p = [...document.querySelectorAll('#sec-volume p')].find(x => /^Hard sets a week over /.test(x.textContent)); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
-    ok(reg === 'Hard sets a week over your last 4 full weeks.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
+    // Since 2.94 the line names the average, the weeks it covers in its i (item 170 b).
+    const reg = await ev(() => { const p = document.getElementById('avgLine'); const i = p && p.querySelector('.tipi'); return p ? `${p.textContent.replace(/\s+/g, ' ').trim().replace(/\s*i$/, '')}. ${i ? i.dataset.tip : ''}` : null; });
+    ok(reg === 'Hard sets a week, 4-week average. Your last 4 full weeks.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
     /* Read on down Stats (NEW-138; V, 2026-11-12: the top bar is not to scroll with you and be a blocker): the top bar
        has gone up with the page and takes none of the screen. */
     await page.mouse.move(195, 500); await page.mouse.wheel(0, 900); await wait(800);

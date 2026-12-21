@@ -231,18 +231,25 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     await D.ctx.close();
   });
 
-  // ---- 7 and 10. Stats, Muscles' radar. Since 2.90 the weeks are the chip pressed, said in full on the bars' line under
-  // the radar, which reads the same weeks; the radar's legend names the ring.
+  // ---- 7 and 10. Stats, Muscles' radar. Since 2.90 the weeks are the chip pressed; the bars' line under the radar,
+  // which reads the same weeks, names the average and, since 2.94, says the weeks in full in its i; the radar's legend
+  // names the ring.
   if (run(7) || run(10)) await guard(async () => {
     const D = await demo('dash');
     await openAll(D.page);
-    const card = await D.page.evaluate(() => { const sec = document.getElementById('sec-volume'); const on = sec.querySelector('[data-act="regionWk"].on'); const line = [...sec.querySelectorAll('p')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).find(t => /^Hard sets a week over/.test(t));
+    const card = await D.page.evaluate(() => { const sec = document.getElementById('sec-volume'); const on = sec.querySelector('[data-act="regionWk"].on'); const lp = sec.querySelector('#avgLine') || [...sec.querySelectorAll('p')].find(p => /^Hard sets a week over/.test(p.textContent.trim())); const lc = lp && lp.cloneNode(true); if (lc) lc.querySelectorAll('.tipi').forEach(b => b.remove()); const line = lc ? lc.textContent.replace(/\s+/g, ' ').trim() : null; const tip = lp && lp.querySelector('.tipi') ? lp.querySelector('.tipi').dataset.tip : null;
       const c = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
-      return { on: on ? on.textContent : null, line, ring: c ? c.data.datasets.map(d => d.label) : null, label: window.__ironlog.regionSrc().label, sub: sec.querySelector('summary .sec-s').textContent, short: !!sec.querySelector('.sactp') }; });
+      return { on: on ? on.textContent : null, line, tip, ring: c ? c.data.datasets.map(d => d.label) : null, label: window.__ironlog.regionSrc().label, sub: sec.querySelector('summary .sec-s').textContent, short: !!sec.querySelector('.sactp') }; });
     if (run(7)) {
       ok(card.on === '4 wk', '7. the weeks read are named short, on the chip pressed: "4 wk"', card.on);
-      ok(card.line === 'Hard sets a week over the 4 weeks you trained of the last 5, a lighter week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum (100%)'), '7. the line under the radar says the weeks in full, and its legend how to read the ring', card);
+      // 2.94 (V's item 170 b): an average shows its number and how many weeks it is of; the weeks in full are a tap away.
+      ok(card.line === 'Hard sets a week, 4-week average' && card.tip === 'The 4 weeks you trained of the last 5, a lighter week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum (100%)'), '7. the line under the radar names the average, the weeks in full in its i, and its legend how to read the ring', card);
       ok(card.label === 'your average over the 4 weeks you trained of the last 5, a lighter week left out', '7. (a guard) the weeks read are the same', card.label);
+      // Today's map, its average picked, a muscle tapped: the same, its number and how many weeks, the weeks in its i.
+      const mp = await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.ui.mapSel = 'chest'; L.ui.folds['today:map'] = true; L.render();
+        const p = document.querySelector('.bm-detail p'); if (!p) return null; const c = p.cloneNode(true); c.querySelectorAll('.tipi').forEach(b => b.remove()); const b = p.querySelector('.tipi');
+        return { text: c.textContent.replace(/\s+/g, ' ').trim(), tip: b ? b.dataset.tip : null }; });
+      ok(mp && /^[\d.]+ hard sets? a week, 4-week average, /.test(mp.text) && !/you trained|last 5/.test(mp.text) && mp.tip === card.tip, '7. the map\'s muscle names its average the same way, the weeks in its i', mp);
     }
     if (run(10)) {
       ok(/^(\d+) of \1 on target$/.test(card.sub) && !card.short, '10. every muscle inside its target: "N of N on target" beside the title, and no muscle named short', card);

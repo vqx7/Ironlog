@@ -216,8 +216,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const lwk = L.lastLighterWeek();
       const big = L.fatigueStalls(L.stalledIds()).length;
       const change = (document.getElementById('dashSummary') || {}).textContent || '';
-      // The weeks the muscles' averages read, as the line over their bars says them.
-      const radar = ([...document.querySelectorAll('#sec-volume p')].map(e => e.textContent).find(t => /^Hard sets a week over /.test(t)) || '').replace(/\s+/g, ' ');
+      // The weeks the muscles' averages read, as the line over their bars says them (since 2.94 in its i, item 170 b).
+      const ap = document.getElementById('avgLine'), ai = ap && ap.querySelector('.tipi');
+      const radar = ap ? `${ap.textContent} ${ai ? ai.dataset.tip : ''}`.replace(/\s+/g, ' ') : '';
       return { lw: lwk && lwk.weeks != null ? { weeks: lwk.weeks, kind: lwk.kind === 'rest' || lwk.kind === 'off' ? lwk.kind : '' } : null, big, change, radar, none: !!lwk && lwk.weeks == null };
     };
     const logs = {
