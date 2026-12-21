@@ -102,7 +102,7 @@ Status: to do. On 2026-12-20 GitHub holds 111 branches besides main and gh-pages
 ## Checks on your phone
 
 No browser here has an iPhone's keyboard, pickers, notifications or share sheet. Each is a short check on the preview, before its release merges:
-- 2.93: the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place.
+- 2.93: the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
 - 2.95: the preview at its new address, installed and signed in with a test account.
 - 2.96: a day of normal use, then Settings, **More**, **Diagnostics**, **Copy Diagnostics**, pasted back.
 - Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on your friend's iPhone.
