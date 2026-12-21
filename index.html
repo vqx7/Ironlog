@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-S8FAbJynVyMJIEwZhds89JF25agb/leVUlpcisPzucM=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-AJjvgKDDrkCSK4NOww1iJ2YSJmgjULF3dft+rWywYzQ=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-S8FAbJynVyMJIEwZhds89JF25agb/leVUlpcisPzucM=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-RKGnuJtwkYQYMYTpFoazPh6qDrk59cNedNeiV+Nx6KE=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.21-r144">
+<meta name="app-build" content="2026.12.21-r145">
 <title>Ironlog</title>
 <script>window.IRONLOG_APP=true;window.__installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installEvt=e;if(window.ironlogInstallReady)window.ironlogInstallReady();});
@@ -467,8 +467,9 @@ span.wkday{cursor:default}
 .ssb.warn .sd{display:block;background:var(--yellow)}
 .ssb.bad .sd{display:block;background:var(--red)}
 .ssb .sst{display:none;font:600 12.5px var(--font)}
-/* The profile photo (2.33): it fills the button inside a thin ring of the progress gradient, the dot kept on top. */
-.ssb.ph{background:transparent;box-shadow:none}
+/* The profile photo (2.33): it fills the button inside a thin ring of the progress gradient, the dot kept on top. Its
+   mark is withph: as "ph", the page headings' class, it took their margins and bottom alignment (2.95.1). */
+.ssb.withph{background:transparent;box-shadow:none}
 .ssb-ph{width:100%;height:100%;flex:none;box-sizing:border-box;padding:2px;border-radius:50%;background:var(--holo);object-fit:cover;display:block}
 @media (min-width:620px){
   :root{--head-h:62px}
@@ -477,7 +478,7 @@ span.wkday{cursor:default}
   .ssb{width:auto;border-radius:999px;padding:0 10px}
   .ssb .sst{display:inline}
   .ssb .sd{position:static;border:0;width:8px;height:8px}
-  .ssb.ph{background:var(--volt-soft);box-shadow:inset 0 0 0 1.5px var(--volt-line);padding:0 10px 0 3px}
+  .ssb.withph{background:var(--volt-soft);box-shadow:inset 0 0 0 1.5px var(--volt-line);padding:0 10px 0 3px}
   .ssb-ph{width:28px;height:28px}
 }
 .sync-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -2526,8 +2527,9 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95";
-  var APP_VERSION = "2026.12.21-r144";
+  var DISPLAY_VERSION = "2.95.1";
+  var APP_VERSION = "2026.12.21-r145";
+  var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
   var SITE_DIR_FALLBACK = "/Ironlog";
@@ -22401,7 +22403,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     if (notSaving && !notSavingSaid) sayWith("notSaving", { said: txt });
     notSavingSaid = notSaving;
     const ph = photoUrl();
-    el.className = "ssb" + (ph ? " ph" : "") + (cls ? " " + cls : "");
+    el.className = "ssb" + (ph ? " withph" : "") + (cls ? " " + cls : "");
     D(
       b`${ph ? b`\x3cimg class="ssb-ph" src=${ph} alt="">` : markup(MENU_ICON)}<span class="sd" aria-hidden="true"></span><span class="sst">${txt}</span>`,
       el
@@ -26112,7 +26114,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
         "Privacy",
         `your log is saved to your ${APP_NAME} account.`,
         `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-        "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Your email is used only to sign in and reset your password, and nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days.",
+        "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email is used only to sign in and reset your password, and nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days.",
         "About privacy"
       );
     if (!claude && AUTH())
@@ -26121,7 +26123,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
         "Privacy",
         "nothing sent without an account.",
         "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.",
-        "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.",
+        "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.",
         "About privacy"
       );
     return claude ? noteLine(
@@ -26328,6 +26330,7 @@ ${MUSCLES.map(
 </div>
 <div>
 <p class="small u-m0-0-6"><b>Version</b> ${DISPLAY_VERSION}</p>
+<p class="small muted u-m0-0-6">${COPYRIGHT}</p>
 ${diagBody()}${window.IRONLOG_APP ? b`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-Source Licenses</a></p>
 ` : A}</div>
 <div><button class="btn danger" data-act="resetAll">Erase Everything</button></div>
@@ -32676,7 +32679,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const del = A2.deleteAccount;
       confirmBox(
         "Delete your account?",
-        "Your account and the copy of your log saved in it are deleted for good.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.",
+        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.",
         "Delete Account",
         async () => {
           say("accountDeleting");
