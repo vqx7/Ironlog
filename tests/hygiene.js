@@ -1363,4 +1363,25 @@ const MSGS = (() => {
   ok(ver && new RegExp(`^## ${ver.replace(/\./g, '\\.')}$`, 'm').test(log), `CHANGELOG.md says what ${ver} changed`);
 }
 
+// 13. A modifier is never a layout class by accident (2.95.1, NEW-357): the menu button's mark for a photo was "ph",
+// also the page headings' class, so the button took their margins and bottom alignment and sat out of line on every
+// wide screen. A class that modifies another (".ssb.ph") and is also a rule of its own that lays a box out (".ph", with
+// display, margin, padding, position, alignment, flex, size, grid or gap) brings that layout with it. The two that do
+// it on purpose, each extending the layout it names, are listed with why; any other fails.
+{
+  const css = require('../scripts/join').fill(fs.readFileSync(path.join(ROOT, 'src/02-style.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const LAYOUT = /\b(display|margin|padding|position|align|justify|flex|width|height|float|grid|gap|top|left|right|bottom)\b/;
+  const own = new Set();
+  for (const [, sel, body] of rules) for (const one of sel.split(',')) if (/^\s*\.[\w-]+\s*$/.test(one) && LAYOUT.test(body)) own.add(one.trim().slice(1));
+  const MEANT = new Map([
+    ['dmeta.row', 'a day card\'s meta line is laid out as a row, and its rule only keeps it on one line'],
+    ['btn.dd', 'the "Change" button on Today is a dropdown button, and .dd is that component\'s own class']
+  ]);
+  const found = new Set();
+  for (const [, sel] of rules) for (const m of sel.matchAll(/\.([\w-]+)((?:\.[\w-]+)+)/g)) for (const mod of m[2].split('.').filter(Boolean)) if (own.has(mod)) found.add(`${m[1]}.${mod}`);
+  const odd = [...found].filter(k => !MEANT.has(k));
+  ok(!odd.length && [...MEANT.keys()].every(k => found.has(k)), `no class modifies another while laying a box out on its own, but the ${MEANT.size} that extend the layout they name on purpose`, { odd, listedButGone: [...MEANT.keys()].filter(k => !found.has(k)) });
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
