@@ -448,7 +448,7 @@ ${acctStep && !acct.user ? html`<button class="linkbtn ob-back" data-act="obAcct
 <button class="ob-opt primary" data-act="obSample"><b>Pick a Ready-Made Routine</b><span>${tplCountLine()}</span></button>
 <button class="ob-opt" data-act="obFree"><b>Log a Workout Now</b></button>
 <button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
-<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${
+<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>From Notes, a spreadsheet, another app, or a backup</span></button>${
     ENV === 'preview'
       ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>`
       : nothing
