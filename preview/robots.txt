@@ -1,4 +1,4 @@
-# Ironlog: one lifter's log, nothing to index. Every crawler, and every AI crawler by name, stays off.
+# Ironlog: nothing here to index. Every AI crawler stays off; search engines may read the pages, which ask not to be indexed.
 User-agent: GPTBot
 Disallow: /
 
@@ -78,4 +78,4 @@ User-agent: MistralAI-User
 Disallow: /
 
 User-agent: *
-Disallow: /
+Disallow:
