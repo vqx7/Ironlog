@@ -17,7 +17,8 @@ updates:
     groups:
       packages:
         update-types: [minor, patch]
-        exclude-patterns: [playwright, chart.js, three, sortablejs]
+        # A 0.x package's minor step can break as a major does (PGlite 0.5 to 0.6), so it comes alone too.
+        exclude-patterns: [playwright, chart.js, three, sortablejs, '@electric-sql/pglite']
   - package-ecosystem: github-actions
     directory: /
     schedule:
