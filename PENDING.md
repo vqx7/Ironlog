@@ -309,6 +309,8 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/pwa.js | the preview build carries the same robots.txt | It compared the preview's file with the old every-crawler rule; it now compares it byte for byte with the live build's file, which asserts more | item 6 |
 | tests/security.js | the text shows as typed, as text | The run now opens a machine sheet before this check, so Today shows the routine's day name, not the lifter's name; the check reads the page's text for any of the typed payloads instead of one, before the page's capitals | item 106 |
 | tests/r49.js | Diagnostics in Settings says Version ${cfg.VERSION_LINE}, so a report can be matched to the code | V's ruling (walkthrough item 4): Settings > More shows the version alone and the build moves into the Diagnostics fold; the check now asserts both, so a report can still be matched to the code | item 4 |
+| tests/r57.js | 2. cardioDel: changes the log, saves it, drops the caches, notes the edit for the sync, keeping no Undo step as before | V's ruling (walkthrough item 132): a cardio entry deleted now keeps an Undo step, as a session deleted does; the case's expected Undo moved from none to one (a table value, not the check's words, so the trust check does not see it) | item 132 |
+| tests/r67.js | 1. and 6., the workouts' minutes | Since 2.93 a workout's time runs from its first set to its last (items 12, 14): the cases now tick their sets across the minutes, as lifted, instead of all at the start before a late Finish; the checks are unchanged | items 12, 14 |
 
 ## Closed in 2.92 or before, for V to see
 
