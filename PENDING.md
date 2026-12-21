@@ -393,6 +393,8 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/r81b.js | 4. bench swapped in from incline bench at the bar (kg) starts at the bar or above, never under it | Unchanged assertion; the load is read from the line's "about 20 kg", lower case since 2.95's "A guess from [lift]: about ...", where it read "About 20" (the same for lb) | P-13 |
 | tests/r66b.js | 5. all ${n} full-width buttons, light and dark, look exactly as on r65.2 | Buttons were paired by position, so a button added (Make a Variation, 2.95) shifted every one after it. Now paired by what each does (its action and its menu option): every button shown looks as r65.2's of its kind, a new kind as the button before it; the count of buttons is no longer compared, because a kind taken out (New Machine or Gym, 2.95) has no look to hold. Two broken copies checked: a new button's padding changed, and an old one's, each fails | item 147 |
 | tests/r69.js | 11. its i: every word the note said, then the explanation | Unchanged name; the built app's signed-out note now says the account's encrypted backups are kept for 30 days at most (2.95.1, the nightly backup), so the words it compares gained that clause | NEW-346 |
+| tests/run.js | WEBKIT_SKIP: backup | New in 2.95.1 and not a browser suite: it drives pg_dump, gpg and Postgres, so a WebKit run would repeat it unchanged; it runs in its own job against Postgres on every pull request (publish.yml, backup) | NEW-345 |
+| tests/run.js | WEBKIT_SKIP: operations | New in 2.95.1 and not a browser suite: it reads a stand-in GitHub in Node alone, so a WebKit run would repeat it unchanged | NEW-348 |
 
 ## Closed in 2.92 or before, for V to see
 
