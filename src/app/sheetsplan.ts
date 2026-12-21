@@ -58,6 +58,8 @@ export function routineNewSheet(): TemplateResult {
 /** The recap's line that reps in reserve can be switched, or nothing. */
 function recapRir(m: RecapSheet): TemplateResult | string {
   if (!m.rirTip || (m.rirTip === 'off') !== rirOff()) return '';
+  if (m.rirTip === 'blank')
+    return html`<div class="hint" id="rirTip">You leave <b>Reps in Reserve</b> blank on nearly every set. Turn it off if you'd rather not rate them.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn Off</button>`;
   return m.rirTip === 'off'
     ? html`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in Reserve</b>.</div><button class="btn fullw" data-act="rirSwitch" data-v="on">Turn On</button>`
     : html`<div class="hint" id="rirTip">Logging how many reps you had left in each set is optional. Turn off <b>Reps in Reserve</b> if you'd rather not.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn Off</button>`;

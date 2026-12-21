@@ -5922,6 +5922,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var BWSNOOZE_KEY = KEY + ".bwSnooze", BWASK_KEY = KEY + ".bwAsk";
   var DELOAD_ASK_KEY = KEY + ".deloadAsk";
   var RIRTIP_KEY = KEY + ".rirTip";
+  var RIRBLANK_KEY = KEY + ".rirBlank";
   var PARKED_KEY = KEY + ".parked";
   var CLOSED_KEY = KEY + ".closed";
   var LIFTED_KEY = KEY + ".lifted";
@@ -35331,6 +35332,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     return out;
   }
   var HEAVIEST_SHOWN = 4;
+  var RIR_BLANK = { workouts: 3, share: 0.9 };
   var typedNotDone = (s3) => !s3.done && (+(s3.r ?? 0) > 0 || isMissed(s3));
   function uncheckedIn(d3) {
     const out = [];
@@ -35643,6 +35645,19 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       was: pr.prevR ? `was ${pr.prevR} ${e5.timed ? "s" : "reps"} at this load or heavier` : "heaviest yet"
     };
   }
+  function mostlyBlank() {
+    const last = [...state.sessions].filter((x2) => !x2.demo).sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : 0).slice(0, RIR_BLANK.workouts);
+    if (last.length < RIR_BLANK.workouts) return false;
+    let all = 0, blank = 0;
+    for (const x2 of last)
+      for (const b2 of x2.ex)
+        for (const st of b2.sets)
+          if (isWork(st)) {
+            all++;
+            if (st.rir == null) blank++;
+          }
+    return all > 0 && blank >= all * RIR_BLANK.share;
+  }
   function saveSession(d3, ex, cardio) {
     const began = d3.begunAt || d3.startedAt || 0;
     const ended2 = liftedAt(d3.id) ?? Date.now();
@@ -35761,8 +35776,11 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a2, c4) => a2 + c4.min, 0)} min`);
     if (demoGone) lines.push("Demo data removed, so your stats show only your own sessions");
     if (!device.ok) lines.unshift("Export a backup from the menu.");
-    const rirTip = prefGet(RIRTIP_KEY) ? void 0 : state.settings.rirMode === "off" ? "off" : "on";
-    if (rirTip) prefSet(RIRTIP_KEY, "1");
+    const first = prefGet(RIRTIP_KEY) ? void 0 : state.settings.rirMode === "off" ? "off" : "on";
+    if (first) prefSet(RIRTIP_KEY, "1");
+    const blankTip = !first && state.settings.rirMode !== "off" && !prefGet(RIRBLANK_KEY) && mostlyBlank();
+    if (blankTip) prefSet(RIRBLANK_KEY, "1");
+    const rirTip = first ?? (blankTip ? "blank" : void 0);
     openModal({
       kind: "recap",
       title: device.ok ? "Session Saved" : "Not Saved on This Phone",
@@ -37850,6 +37868,8 @@ Or skip the rest.${repeats}`,
   }
   function recapRir(m3) {
     if (!m3.rirTip || m3.rirTip === "off" !== rirOff()) return "";
+    if (m3.rirTip === "blank")
+      return b`<div class="hint" id="rirTip">You leave <b>Reps in Reserve</b> blank on nearly every set. Turn it off if you'd rather not rate them.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn Off</button>`;
     return m3.rirTip === "off" ? b`<div class="hint" id="rirTip">Want to log how many reps you had left in each set? Turn on <b>Reps in Reserve</b>.</div><button class="btn fullw" data-act="rirSwitch" data-v="on">Turn On</button>` : b`<div class="hint" id="rirTip">Logging how many reps you had left in each set is optional. Turn off <b>Reps in Reserve</b> if you'd rather not.</div><button class="btn fullw" data-act="rirSwitch" data-v="off">Turn Off</button>`;
   }
   function recapSheet(m3) {

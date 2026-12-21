@@ -350,6 +350,10 @@ never show over one, and a one-time note goes through `noteOnce`, never its own 
 carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
 (`tests/hygiene.js`).
 
+With reps in reserve on and left blank on nearly every set of the last three workouts, the recap says once that it
+can be turned off (2.94, `tests/session.js` L-60); a new install, where it starts off, is told once on its first recap
+that it can be turned on.
+
 **Sources:** V's rulings of 2026-11-10, 2026-11-25; releases 2.48, 2.78.1.
 
 **Tests:** `tests/messages.js`, `tests/hygiene.js`.

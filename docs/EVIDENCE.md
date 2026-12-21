@@ -179,6 +179,8 @@ Since r61 every number a rule uses is a named constant in `src/app/`, declared o
   tap to tell it from a double tap; 250 ms is many frames for a scroll to begin; a gap of 100 ms is six frames with no
   scroll at 60 frames a second.
 
+- `RIR_BLANK` workouts: 3, share: 0.9 (workfinish): with reps in reserve on, the recap says once that it can be turned off when at least 90% of the working sets of the last 3 workouts, the one finished included, were left unrated. Conventions (2.94; V, walkthrough items 2 and 58: the one-time note for existing users).
+
 ### PRs
 
 - `PR_BANDS` 1 to 5, 6 to 10, and 11 to `E1_MAX_REPS` reps to failure (formulas): a best for its reps is judged within its band. A convention (r56.2; Numbers with no study behind them, above).

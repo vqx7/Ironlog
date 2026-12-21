@@ -1576,6 +1576,32 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await R.close();
   }
 
+  /* ---------- L-60: RIR on and left blank on nearly every set: told once it can be turned off (2.94, items 2 and 58) ---------- */
+  if (run('L-60')) {
+    // A lifter past the first recap's line, with RIR on, whose two earlier workouts and this one left it blank.
+    const blank = `S => { for (const d of ['2026-11-08', '2026-11-09']) S.sessions.push({ id: 'b' + d, date: d, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: [8, 8, 7].map(r => ({ w: 185 * 0.45359237, r, rir: null, done: true })) }] }); }`;
+    const P = await lifter({ settings: { autoDone: false }, seed: blank });
+    await P.ev(() => localStorage.setItem(window.__ironlog.KEY + '.rirTip', '1'));
+    const fin = async X => { await start(X); for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) await X.tap(tick(b, k), 150); await X.tap('#view [data-act="finish"]', 400); };
+    const tipOf = X => X.ev(() => { const t = document.getElementById('rirTip'), b = document.querySelector('#modal [data-act="rirSwitch"]'); return { tip: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, btn: b ? b.textContent.trim() : null, v: b ? b.dataset.v : null }; });
+    await fin(P);
+    const t1 = await tipOf(P);
+    ok(t1.tip === 'You leave Reps in Reserve blank on nearly every set. Turn it off if you\'d rather not rate them.' && t1.btn === 'Turn Off' && t1.v === 'off', 'L-60: RIR on and blank on nearly every set of the last 3 workouts: the recap says so once, with Turn Off', t1);
+    await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await fin(P);
+    const t2 = await tipOf(P);
+    ok(t2.tip === null, 'L-60: said once: the next recap says nothing of it', t2);
+    await P.close();
+    // A guard: a lifter who rates his sets is not told.
+    const Q = await lifter({ settings: { autoDone: false } });
+    await Q.ev(() => localStorage.setItem(window.__ironlog.KEY + '.rirTip', '1'));
+    await start(Q);
+    for (const [b, n] of [[0, 3], [1, 2]]) for (let k = 0; k < n; k++) { await Q.ev(([b, k]) => { const L = window.__ironlog; L.act(() => { L.state.draft.ex[b].sets[k].rir = 2; }, { inProgress: true }); L.render(); }, [b, k]); await Q.tap(tick(b, k), 150); }
+    await Q.tap('#view [data-act="finish"]', 400);
+    ok((await tipOf(Q)).tip === null, 'L-60: a lifter who rates his sets is not told (a guard)', await tipOf(Q));
+    await Q.close();
+  }
+
   /* ---------- L-37: the live line against the target says a previous best only when it reads differently ---------- */
   if (run('L-37')) {
     /* A set heavier than the target beats it by its estimate (Brzycki to 10 reps to failure, Epley past it); the best
