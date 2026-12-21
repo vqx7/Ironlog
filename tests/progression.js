@@ -6,6 +6,7 @@
 // Each rule's parts each have a check, with the number the rule gives rather than a range (V 2026-11-10, from the audit
 // of 2.47's chat: the 10% cap was not pinned, P-27 never changed units, P-26 could not fail on its button), and the
 // suite was run on builds with one rule's number changed to show each check fails there (PENDING, REV11-3).
+// P-46 (2.95, items 129 and 156): one lift planned, added and swapped in reads its history alike.
 // PROGRESSION_ONLY=P-5,P-8 runs some rules.
 const { open, asDrawn } = require('./h');
 const fails = [];
@@ -1264,6 +1265,51 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w === 165), 'P-45 a guard: 185 lb in lb, a Lighter Day of 165 lb, whole steps as before', s.rows);
     await P.ctx.close(); await P.browser.close();
+  }
+
+  // ---- P-46. One lift, three ways into a workout (V's items 129 and 156, 2.95): planned on its day, added with + Add
+  // Exercise on another day, and swapped in for that day's lift. Each reads the lift's own history and the plan it is done
+  // at alike: the same grey loads and reps, the same target, and the same set the same PR.
+  if (run('P-46')) {
+    const DAYS = [{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2]] }, { id: 'B', name: 'Pull', items: [['bbRow', 3, 6, 10, 2]] }];
+    const LOG = weeks('A', [[200, 8, 2], [200, 8, 2], [200, 7, 2]]);
+    // The bench's rows and target as the screen shows them, then a set of 210 x 8 ticked on its first row: its PR.
+    const read = async P => {
+      const at = await shows(P, 'bench');
+      const b = await P.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(x => x.exId === 'bench'));
+      await tick(P, b, 0, 210, 8);
+      const pr = await P.page.evaluate(b => { const L = window.__ironlog; const row = document.querySelector(`#view [data-act="sDone"][data-b="${b}"][data-s="0"]`); const sg = row && row.closest('.sg');
+        const t = document.getElementById('toast'); return { mark: !!(sg && sg.classList.contains('pr')), said: t && !t.hidden && t.dataset.ids === 'pr' ? t.textContent.trim() : null }; }, b);
+      return { rows: at.rows, tgt: at.tgt, hint: at.hint, pr };
+    };
+    const ways = {};
+    let P = await lifter(DAYS, LOG);
+    await startOn(P, 0);
+    ways.planned = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await startOn(P, 1);
+    await P.page.click('#view [data-act="pickSession"]'); await wait(200);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    ways.added = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await startOn(P, 1);
+    await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="bSwap"]'); await wait(250);
+    await P.page.selectOption('#modal select[data-mbind="m"]', '').catch(() => {}); await wait(150);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#pickList .pick[data-ex="bench"]'); await wait(350);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    ways.swapped = await read(P);
+    await P.browser.close();
+    const same = k => JSON.stringify(ways.added[k]) === JSON.stringify(ways.planned[k]) && JSON.stringify(ways.swapped[k]) === JSON.stringify(ways.planned[k]);
+    ok(ways.planned.rows.length === 3 && ways.planned.rows.every(x => x.w > 0), 'P-46: (setup) planned, the bench shows its three rows with loads', ways.planned);
+    ok(same('rows'), 'P-46: planned, added and swapped in, the bench shows the same grey loads and reps', ways);
+    ok(same('tgt') && same('hint'), 'P-46: and the same target', { planned: [ways.planned.tgt, ways.planned.hint], added: [ways.added.tgt, ways.added.hint], swapped: [ways.swapped.tgt, ways.swapped.hint] });
+    ok(ways.planned.pr.mark && /^Weight PR: Barbell Bench Press/.test(ways.planned.pr.said || '') && same('pr'), 'P-46: and 210 x 8, past every set before, is the same PR all three ways', { planned: ways.planned.pr, added: ways.added.pr, swapped: ways.swapped.pr });
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
