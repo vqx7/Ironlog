@@ -1313,6 +1313,26 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     ok(same('rows'), 'P-46: planned, added and swapped in, the bench shows the same grey loads and reps', ways);
     ok(same('tgt') && same('hint'), 'P-46: and the same target', { planned: [ways.planned.tgt, ways.planned.hint], added: [ways.added.tgt, ways.added.hint], swapped: [ways.swapped.tgt, ways.swapped.hint] });
     ok(ways.planned.pr.mark && /^Weight PR: Barbell Bench Press/.test(ways.planned.pr.said || '') && same('pr'), 'P-46: and 210 x 8, past every set before, is the same PR all three ways', { planned: ways.planned.pr, added: ways.added.pr, swapped: ways.swapped.pr });
+    /* On a one-day deload (item 156): planned on its day, or added to another, the bench is the same half of its sets at
+       the same lighter loads, and 210 x 8 is the same PR. */
+    const light = {};
+    P = await lifter(DAYS, LOG);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.todayDay = 0; L.render(); });
+    await startLighter(P);
+    light.planned = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.todayDay = 1; L.render(); });
+    await startLighter(P);
+    await P.page.click('#view [data-act="pickSession"]'); await wait(200);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    light.added = await read(P);
+    await P.browser.close();
+    ok(light.planned.rows.length === 2 && light.planned.rows.every(x => x.w > 0 && x.w < 200), 'P-46: (setup) on a one-day deload, the planned bench shows two of its three sets, lighter', light.planned);
+    ok(JSON.stringify(light.added.rows) === JSON.stringify(light.planned.rows) && light.added.hint === light.planned.hint, 'P-46: on a one-day deload, added to another day, the bench shows the same lighter sets and words as planned', light);
+    ok(light.planned.pr.mark && JSON.stringify(light.added.pr) === JSON.stringify(light.planned.pr), 'P-46: and 210 x 8 on the deload is the same PR either way', { planned: light.planned.pr, added: light.added.pr });
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
