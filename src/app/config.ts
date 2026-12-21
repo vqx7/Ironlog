@@ -133,6 +133,11 @@ const THREE_CDN = [
 export const THREE_URLS: readonly string[] =
   typeof window !== 'undefined' && window.IRONLOG_APP ? ['./vendor/three.module.min.js'] : THREE_CDN;
 
+/** How long a sign-in code, a confirmation link and a reset link from the account last, in minutes: Supabase's Email OTP
+    Expiration, 3600 seconds unless changed (Authentication > Sign In / Providers > Email; OWNER.md E3 has V confirm
+    it). The screens that send one say it (V, walkthrough item 90). */
+export const EMAIL_LINK_MIN = 60;
+
 /** How long a request to the account server may go without an answer
     before it is given up, in milliseconds. One limit for every such request:
     the sync's, the sign-in's and a problem report's, and every request the

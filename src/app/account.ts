@@ -12,7 +12,8 @@
    a check of the wait or the code, in place of the email, password, busy,
    coding and timer kept side by side, which could say two things at once. */
 
-import { APP_NAME, NET_MS } from './config';
+import { APP_NAME, EMAIL_LINK_MIN, NET_MS } from './config';
+import { minutesSaid } from './util';
 import { ACCT_LATER, OB_ACCT, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
 import { parseJson, rec } from './records';
 import {
@@ -523,7 +524,7 @@ async function acctSubmit(): Promise<void> {
       done({
         mode: 'sent',
         title: 'Check Your Email',
-        msg: `If there is an account for ${email}, a reset link is on its way. It opens in your browser: set the new password there, then sign in here.`
+        msg: `If there is an account for ${email}, a reset link is on its way. It lasts ${minutesSaid(EMAIL_LINK_MIN)} and opens in your browser: set the new password there, then sign in here.`
       });
     } else if (m.mode === 'newpw') {
       await limited(A.updatePassword(pw));

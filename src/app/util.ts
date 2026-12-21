@@ -33,6 +33,15 @@ const ID_RADIX = 36;
 
 /* ---------- text ---------- */
 
+/** A span of minutes as said on screen: whole hours as hours ("1 hour", "2 hours"), anything else in minutes. */
+export function minutesSaid(m: number): string {
+  if (m >= HOUR_MIN && m % HOUR_MIN === 0) {
+    const h = m / HOUR_MIN;
+    return `${h} hour${h === 1 ? '' : 's'}`;
+  }
+  return `${m} minute${m === 1 ? '' : 's'}`;
+}
+
 /** A list in a sentence (V): "a and b", "a, b, and c", with the
     serial comma; max shows that many and then "and N more". */
 export function andList(a?: readonly (string | number | null | undefined)[] | null, max?: number): string {

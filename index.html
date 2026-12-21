@@ -1595,6 +1595,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var SUNDAY = WEEK_DAYS - 1;
   var LETTERS = 26;
   var ID_RADIX = 36;
+  function minutesSaid(m3) {
+    if (m3 >= HOUR_MIN && m3 % HOUR_MIN === 0) {
+      const h3 = m3 / HOUR_MIN;
+      return `${h3} hour${h3 === 1 ? "" : "s"}`;
+    }
+    return `${m3} minute${m3 === 1 ? "" : "s"}`;
+  }
   function andList(a2, max) {
     a2 = (a2 || []).filter((x2) => x2 != null && x2 !== "");
     if (max && a2.length > max) {
@@ -2517,6 +2524,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     `${UNPKG}/three@${THREE_VERSION}/build/three.module.min.js`
   ];
   var THREE_URLS = typeof window !== "undefined" && window.IRONLOG_APP ? ["./vendor/three.module.min.js"] : THREE_CDN;
+  var EMAIL_LINK_MIN = 60;
   var NET_MS = 2e4;
   var CLEAN_DAYS = { live: 3, preview: 0 };
   var INSTALLED_MODES = "standalone minimal-ui window-controls-overlay";
@@ -31408,7 +31416,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         done({
           mode: "sent",
           title: "Check Your Email",
-          msg: `If there is an account for ${email}, a reset link is on its way. It opens in your browser: set the new password there, then sign in here.`
+          msg: `If there is an account for ${email}, a reset link is on its way. It lasts ${minutesSaid(EMAIL_LINK_MIN)} and opens in your browser: set the new password there, then sign in here.`
         });
       } else if (m3.mode === "newpw") {
         await limited(A2.updatePassword(pw));
@@ -37066,7 +37074,7 @@ Or skip the rest.${repeats}`,
       wait: "Check Your Email",
       where: m3.title || "Email Confirmed"
     };
-    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check2}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password (8 or more characters)", "new-password", true)}${err}${check2}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check2}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password (8 or more characters)", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check2}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
+    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check2}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password (8 or more characters)", "new-password", true)}${err}${check2}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check2}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password (8 or more characters)", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check2}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
     const title = T2[m3.mode] || "Account";
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div><form class="stack" id="acctForm" novalidate>${b2}</form></div>`;
   }
