@@ -116,7 +116,8 @@ const ROOM_GAP_PX = 6;
 /** Sets, or with no message showing clears, the page's room for the message. */
 function room(el: HTMLElement): void {
   const root = document.documentElement;
-  if (el.hidden) {
+  // Only its Undo takes taps: a message without one lets them through, so what comes up keeps its place under it.
+  if (el.hidden || !el.querySelector('button')) {
     root.style.removeProperty('--toast-room');
     return;
   }

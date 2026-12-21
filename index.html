@@ -21495,7 +21495,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var ROOM_GAP_PX = 6;
   function room(el) {
     const root2 = document.documentElement;
-    if (el.hidden) {
+    if (el.hidden || !el.querySelector("button")) {
       root2.style.removeProperty("--toast-room");
       return;
     }
