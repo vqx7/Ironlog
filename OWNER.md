@@ -2,7 +2,7 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-20. Live: version 2.91 (pull request #139, merged 2026-12-13 at 19:11 PT, published at 20:20 PT). Next: 2.92 to 2.95, one stack, on the preview as each is ready; Claude merges them in order once the stack's check-ins are done and every job is green.
+Last updated: 2026-12-21. Live: version 2.95 (pull request #143, merged 12:29 PT, published 13:39 PT; 2.92 and 2.93 went live before it, 2.94 inside it). Next: 2.95.1 (pull request #144); Claude merges each release once its own run is green.
 
 ## Now
 
@@ -28,7 +28,7 @@ Claude can't read this setting, so it is checked by you once. The `test` check w
 3. Turn on **Do not allow bypassing the above settings**, so nobody, Claude included, can merge past a red run.
 4. Screenshot the page for Claude.
 
-## When 2.95 is on the preview (Claude gives the exact text then)
+## The preview's own address (for 2.95.2; Claude gives the exact text when you're ready)
 
 The preview moves to its own address and its own accounts, so it never touches your real log:
 1. Cloudflare (where ironapp.org is registered, by C2's steps; tell Claude if it is elsewhere) > ironapp.org > **DNS** > **Records** > **Add record**: Type `CNAME`, Name `preview`, Target `vqx7.github.io`, Proxy status **DNS only** (grey cloud).
@@ -121,9 +121,9 @@ Status: to do. On 2026-12-20 GitHub holds 111 branches besides main and gh-pages
 
 ## Checks on your phone
 
-No browser here has an iPhone's keyboard, pickers, notifications or share sheet. Each is a short check on the preview, before its release merges:
-- 2.93: the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
-- 2.95: the preview at its new address, installed and signed in with a test account.
+No browser here has an iPhone's keyboard, pickers, notifications or share sheet. Each is a short check on your phone; since releases now merge when their own run is green (2026-12-21), they are done on the live app after the merge:
+- 2.93 (live since 2026-12-21; not asked for before it merged): the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
+- 2.95.2: the preview at its new address, installed and signed in with a test account.
 - 2.96: a day of normal use, then Settings, **More**, **Diagnostics**, **Copy Diagnostics**, pasted back.
 - Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on your friend's iPhone.
 

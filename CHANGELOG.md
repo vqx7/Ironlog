@@ -11,7 +11,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - A daily operations check emails V when something is wrong: the live site not on the published build, no backup in two
   days, the database ping not run, the whole-project check overdue, or a release pull request left waiting; each run's
   page carries the week's scorecard (`scripts/operations.js`).
-- GitHub's test runs in eight parts at once instead of four, about half the wait.
+- GitHub's test runs in eight parts at once instead of four (its first full run took 56 minutes, against 70 to 77).
 - A merge into main that holds exactly the files its pull request passed every test with is published without
   running every test a second time; anything else runs them all.
 - Each release is tagged in git when it goes live, and listed here.
