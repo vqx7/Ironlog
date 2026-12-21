@@ -352,6 +352,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/storage-sync.js | and the phone says so | The message rewrite (2.94): "Could not save this account's log here. Nothing changed."; the same assertion with the new words | 2.94 messages |
 | tests/engine.js | no module of the engine runs fewer lines than ARCHITECTURE.md records (the ratchet only rises) | format.ts's recorded share moves from 80.4% to 80%: the message registry (2.94) took two constants out of format.ts that the engine's run read (DIRTY_SAID, MISSED_SAID, now in messages.ts). The same 76 lines run as before; only the module shrank (95 lines, from 97). No logic lost its coverage; the check itself is unchanged | 2.94 messages |
 | tests/session.js | L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to finish or discard it first and keeps the step | The message rewrite (2.94): "Finish or Discard the open workout, then Undo." (was "... first, then Undo brings this one back."); the check reads the new words whole and asserts the same | 2.94 messages |
+| tests/run.js | (every suite's limit of 15 minutes) | engine alone gets 20: it runs every adapter on 1,000 histories twice in Node (3.5 million calls) and took 663 s on GitHub's run of 7a63397 and past 900 s on 002f073, the same code; nothing it checks changes, and 20 minutes still stops a hang | 2.94 |
 
 ## Closed in 2.92 or before, for V to see
 

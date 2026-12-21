@@ -196,7 +196,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   until V decides NEW-271 (whether the publishes between the merges of a stack may be skipped). Check GitHub before
   saying whether a pull request is merged.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
-  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit says so, with the
+  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
 - By hand, if the workflow cannot run: `npm test`, then `git worktree add ../pages gh-pages`, copy dist/* in,
   commit, push.

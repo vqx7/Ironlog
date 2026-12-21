@@ -80,16 +80,19 @@ const timesLog=l=>{if(!process.env.GITHUB_ACTIONS)return;try{fs.mkdirSync('scree
 function runOne(x){
   timesLog(`start ${x.s}${x.tag}`);
   return new Promise(done=>{const t=Date.now();
-    // 15 minutes a suite, and a suite stopped for time or by a signal says so.
+    /* 15 minutes a suite (20 for engine), and a suite stopped for time or by a signal says so. engine runs every adapter
+       on 1,000 histories twice in Node, 3.5 million calls: 663 s on GitHub's run of 2.94 (7a63397) and past 900 s on
+       the next run of the same code (002f073), so 15 minutes left it to the runner's speed; 20 still stops a hang. */
     // Since r43 a stopped suite also names the last check it passed: r33
     // stopped on GitHub twice and nowhere else, and the annotation, the only
     // part of the log readable without a sign-in, could not say where.
-    execFile('node',[`tests/${x.s}.js`],{encoding:'utf8',timeout:900000,maxBuffer:64<<20,env:{...process.env,...x.env,IRONLOG_BUILT:'1'}},(e,stdout,stderr)=>{
+    const limit=x.s==='engine'?1200000:900000;
+    execFile('node',[`tests/${x.s}.js`],{encoding:'utf8',timeout:limit,maxBuffer:64<<20,env:{...process.env,...x.env,IRONLOG_BUILT:'1'}},(e,stdout,stderr)=>{
       let out=(stdout||'')+(stderr||'');
       /* Playwright catches SIGTERM and exits with a code of its own, so a
          suite stopped for time has killed set and no signal (r33 on
          2026-10-14: stopped at 15 minutes and said nothing). */
-      if(e&&e.killed&&Date.now()-t>=899000){const last=out.trim().split('\n').filter(l=>/^ok /.test(l)).slice(-1)[0]||'(no check passed)';out+=`\nFAIL stopped after 15 minutes; the last check that passed: ${last.replace(/^ok +/,'').slice(0,200)}`;}
+      if(e&&e.killed&&Date.now()-t>=limit-1000){const last=out.trim().split('\n').filter(l=>/^ok /.test(l)).slice(-1)[0]||'(no check passed)';out+=`\nFAIL stopped after ${limit/60000} minutes; the last check that passed: ${last.replace(/^ok +/,'').slice(0,200)}`;}
       else if(e&&(e.signal||e.killed))out+=`\nFAIL stopped by ${e.signal||'the runner'}`;
       timesLog(`end ${x.s}${x.tag} ${Math.round((Date.now()-t)/1000)} s`);
       done({...x,out,sec:Math.round((Date.now()-t)/1000)});});});
