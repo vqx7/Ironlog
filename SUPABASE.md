@@ -378,7 +378,7 @@ The sign-up bot check: Supabase Auth checks a Cloudflare Turnstile token on sign
 
 ## Part 8: one row per record (added in 2.78, about 3 minutes)
 
-Until 2.78 the account held the log as documents: one per half-month of sessions, one per year of weigh-ins, one for the rest. Every sync bug of 2.72 to 2.77 that lost or doubled a record came from a record changing documents, or from a delete being read from a record's absence. From 2.78 the account also holds one row per record. In 2.78 the documents still decide what the log is: the app writes the rows beside them and checks that both say the same (Settings > "More" shows a line that starts "Rows check", under "Version"). A later release switches each account to the rows, only once its checks are clean.
+Until 2.78 the account held the log as documents: one per half-month of sessions, one per year of weigh-ins, one for the rest. Every sync bug of 2.72 to 2.77 that lost or doubled a record came from a record changing documents, or from a delete being read from a record's absence. From 2.78 the account also holds one row per record. In 2.78 the documents still decide what the log is: the app writes the rows beside them and checks that both say the same (Settings > "More" shows a line that starts "Rows check", under "Version"; since 2.93 inside "Diagnostics" there). A later release switches each account to the rows, only once its checks are clean.
 
 Nothing here changes `docs` or `docs_preview`, and the app does nothing with the new tables until they exist.
 
