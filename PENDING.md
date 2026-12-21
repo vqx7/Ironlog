@@ -308,6 +308,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/pwa.js | robots.txt is served as text and turns every crawler away (User-agent: * with Disallow: /) | V's ruling of 2026-12-13 (item 6): search engines may read the pages so they obey the noindex tag; the check now asserts that, beside the unchanged one that every AI crawler is turned away by name | item 6 |
 | tests/pwa.js | the preview build carries the same robots.txt | It compared the preview's file with the old every-crawler rule; it now compares it byte for byte with the live build's file, which asserts more | item 6 |
 | tests/security.js | the text shows as typed, as text | The run now opens a machine sheet before this check, so Today shows the routine's day name, not the lifter's name; the check reads the page's text for any of the typed payloads instead of one, before the page's capitals | item 106 |
+| tests/r49.js | Diagnostics in Settings says Version ${cfg.VERSION_LINE}, so a report can be matched to the code | V's ruling (walkthrough item 4): Settings > More shows the version alone and the build moves into the Diagnostics fold; the check now asserts both, so a report can still be matched to the code | item 4 |
 
 ## Closed in 2.92 or before, for V to see
 

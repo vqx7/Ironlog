@@ -63,7 +63,8 @@ const ROOT = path.join(__dirname, '..');
     });
     ok(r.menu.includes(`Version ${cfg.DISPLAY_VERSION}`), `the menu says Version ${cfg.DISPLAY_VERSION}`, r.menu.slice(-200));
     ok(!r.menu.includes(cfg.APP_VERSION) && !/\br\d{2}\b/.test(r.menu), 'and not the build id or a release number', r.menu.slice(-200));
-    ok(r.settings.includes(`Version ${cfg.VERSION_LINE}`), `Diagnostics in Settings says Version ${cfg.VERSION_LINE}, so a report can be matched to the code`, (r.settings.match(/Version [^·]+/) || [])[0]);
+    // Since 2.93 (V, walkthrough item 4) Settings > More shows the version alone, and the build sits in its Diagnostics fold.
+    ok(r.settings.includes(`Version ${cfg.DISPLAY_VERSION}`) && r.settings.includes(`Build ${cfg.APP_VERSION}`), `Settings says Version ${cfg.DISPLAY_VERSION}, and its Diagnostics Build ${cfg.APP_VERSION}, so a report can be matched to the code`, (r.settings.match(/Version [^·]+/) || [])[0]);
     ok(/Something broke/.test(r.crash) && r.crash.includes(`version ${cfg.VERSION_LINE}`), 'the recovery screen says the version and the build', r.crash.slice(-160));
     ok(r.diag.build === cfg.APP_VERSION && r.diag.version === cfg.DISPLAY_VERSION, 'Copy Diagnostics carries the build and the version people see, under the same keys as a problem report', r.diag);
     ok(r.ctx.build === cfg.APP_VERSION && r.ctx.version === cfg.DISPLAY_VERSION, 'a problem report carries both the build and the version people see', r.ctx);
