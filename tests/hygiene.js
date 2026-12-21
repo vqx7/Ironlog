@@ -30,6 +30,10 @@
 //    tests/r36.js in 2.40, CL-3, when that comparison of old builds retired):
 //    every suite reads index.html, so one edited by hand, or src/ edited
 //    without npm run join, would be tested in place of the source.
+// 9. The records read from the code (2.92): the inventory, the module map, the rules register, the glossary, the
+//    check-in briefs and CLAUDE.md.
+// 10. One Undo rule (2.93): every message that says something was removed, deleted, discarded, cleared or filled
+//    offers Undo, but the exceptions the rules register lists.
 const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..');
 // Every script file under src/: the typed modules in src/app/ (and any script beside the page parts, which section 5 refuses).
@@ -1251,6 +1255,62 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(!badBrief.length, 'the five check-in briefs are in .claude/agents/, each named and described', badBrief);
   const cm9 = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
   ok(cm9.includes('`docs/RULES.md`') && cm9.includes('## Check-ins') && cm9.includes('`docs/VISION.md`') && !/a tracker for one lifter|a handful of users/i.test(cm9), 'CLAUDE.md opens on the vision, names the rules register and the check-ins, and no longer says one lifter or a handful of users');
+}
+
+// 10. One Undo rule (2.93, item 132; docs/RULES.md U): every message that says something was removed, deleted,
+// discarded, cleared, erased, filled, loaded, skipped, trimmed or forgotten offers Undo, read from the syntax tree of
+// every toast call in src/app/: its second argument is not absent, false or null. The exceptions are the ones the
+// register lists, each by its module and its words; one that offers Undo now, or is gone, fails too, so the list stays
+// true. A change that deletes and says nothing is outside what this reads (the register says how those were audited).
+{
+  const ts = require('typescript');
+  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
+  // Not an action: the change was not made.
+  const NONE = /\bNothing (was|to)\b/;
+  const EXCEPT = [
+    ['actsapp.ts', 'Photo removed'],
+    ['settings.ts', 'Forgotten'],
+    ['settings.ts', 'Log cleared'],
+    ['account.ts', 'Account deleted'],
+    ['sync.ts', 'Demo data cleared. It never goes into an account.'],
+    ['park.ts', 'The workout set aside was removed'],
+    ['worktaps.ts', 'Session discarded'],
+    ['actslift.ts', 'Loads filled in']
+  ];
+  const textOf = n => {
+    if (!n) return null;
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return [n.text];
+    if (ts.isTemplateExpression(n)) return [n.head.text + n.templateSpans.map(sp => '…' + sp.literal.text).join('')];
+    if (ts.isConditionalExpression(n)) return [...(textOf(n.whenTrue) || []), ...(textOf(n.whenFalse) || [])];
+    if (ts.isParenthesizedExpression(n)) return textOf(n.expression);
+    return null;
+  };
+  const noUndo = (args) => args.length < 2 || args[1].kind === ts.SyntaxKind.FalseKeyword || args[1].kind === ts.SyntaxKind.NullKeyword;
+  const missing = [], used = new Set();
+  let read = 0;
+  for (const f of fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(x => x.endsWith('.ts') && x !== 'toast.ts')) {
+    const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'), ts.ScriptTarget.Latest, true);
+    (function walk(n) {
+      if (ts.isCallExpression(n) && ((ts.isIdentifier(n.expression) && n.expression.text === 'toast') || (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'toast'))) {
+        for (const t of textOf(n.arguments[0]) || []) {
+          if (!DONE.test(t) || NONE.test(t)) continue;
+          read++;
+          if (!noUndo(n.arguments)) continue;
+          const ex = EXCEPT.find(([m, w]) => m === f && t.startsWith(w));
+          if (ex) used.add(ex.join(': '));
+          else missing.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} "${t}"`);
+        }
+      }
+      ts.forEachChild(n, walk);
+    })(sf);
+  }
+  const stale = EXCEPT.map(e => e.join(': ')).filter(e => !used.has(e));
+  ok(read > 20 && !missing.length, `every message that says something was removed, deleted, discarded, cleared or filled offers Undo, or is an exception the rules register lists (${read} read)`, missing);
+  ok(!stale.length, 'every exception to the Undo rule is still a message without Undo (none offers it now, none is gone)', stale);
+  const reg = fs.readFileSync(path.join(ROOT, 'docs', 'RULES.md'), 'utf8');
+  const u = (reg.split(/\n(?=## [A-Z]\. )/).find(e => e.startsWith('## U. ')) || '');
+  const unlisted = EXCEPT.filter(([, w]) => !u.includes(`"${w}`)).map(e => e.join(': '));
+  ok(u && !unlisted.length, 'the rules register lists each exception to the Undo rule by its words (docs/RULES.md U)', unlisted);
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

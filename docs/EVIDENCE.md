@@ -172,6 +172,13 @@ Since r61 every number a rule uses is a named constant in `src/app/`, declared o
 - `TIMED_MAX_MIN` 360 (workfinish): a session open longer than 6 hours was left open, so it is not timed. A bound (listed since r72, the 387 audit's 387-D).
 - `READINESS_MIN` 6 (coach): Readiness and performance shows once 6 sessions have check-in answers. A convention, in every build kept since r11 (the release that set it is not recorded).
 
+- `TICK_SCROLL_MS` 300, `INPUT_SCROLL_MS` 250 and `SCROLL_GAP_MS` 100 (frame): a tap on a set's tick within 300 ms
+  of the lifter's own scroll ticks nothing. A scroll is the lifter's when it starts within 250 ms of a finger moving or
+  a wheel turning, and stays the lifter's while the page keeps scrolling with no gap of 100 ms, as a fling does, a
+  scroll every frame, after the finger lifts. Conventions (2.93, item 67): 300 ms is the wait browsers long kept after a
+  tap to tell it from a double tap; 250 ms is many frames for a scroll to begin; a gap of 100 ms is six frames with no
+  scroll at 60 frames a second.
+
 ### PRs
 
 - `PR_BANDS` 1 to 5, 6 to 10, and 11 to `E1_MAX_REPS` reps to failure (formulas): a best for its reps is judged within its band. A convention (r56.2; Numbers with no study behind them, above).

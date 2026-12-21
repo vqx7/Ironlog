@@ -361,15 +361,19 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         demoKeep();
         // On a first run the targets fit the routine, as picking it would;
         // demoRestore puts the settings back when the demo is cleared.
-        act(() => {
-          if (first) fitTargets(activeRoutine());
-          if (!cloud.on) cloudStop(true);
-          makeDemo();
-        });
+        // Eight weeks of sessions added at once: Undo takes them all away (docs/RULES.md U).
+        act(
+          () => {
+            if (first) fitTargets(activeRoutine());
+            if (!cloud.on) cloudStop(true);
+            makeDemo();
+          },
+          { undo: true }
+        );
         ui.tab = 'dash';
         pageTo(0);
         render();
-        toast('Demo data loaded');
+        toast('Demo data loaded', true);
       }
     );
   }

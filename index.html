@@ -20733,6 +20733,24 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var KEYS_GAP = 16;
   var KEYS_WAIT_MS = 900;
   var keysKey = (num3, side) => `${KEY}.keysH${num3 ? "Num" : ""}${side ? "Side" : ""}`;
+  var TICK_SCROLL_MS = 300;
+  var INPUT_SCROLL_MS = 250;
+  var SCROLL_GAP_MS = 100;
+  var places = /* @__PURE__ */ new Map();
+  var inputAt = -Infinity, scrolledAt = -Infinity;
+  function screenKey() {
+    return ui.tab === "today" ? sessionShown() ? "today:workout" : "today" : ui.tab === "program" ? `program:${ui.planView || "routine"}` : ui.tab;
+  }
+  var screenPlace = () => places.get(screenKey()) ?? 0;
+  var screenPlaceDrop = () => {
+    places.delete(screenKey());
+  };
+  var justScrolled = () => performance.now() - scrolledAt < TICK_SCROLL_MS;
+  function onPageScroll() {
+    const now3 = performance.now();
+    places.set(screenKey(), pageEl().scrollTop);
+    if (now3 - inputAt < INPUT_SCROLL_MS || now3 - scrolledAt < SCROLL_GAP_MS) scrolledAt = now3;
+  }
   function pageEl() {
     const el = document.getElementById("page");
     if (el) return el;
@@ -20848,6 +20866,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       setTimeout(frameFit, SETTLE_MS);
     });
     window.addEventListener("scroll", frameFit, { passive: true });
+    const pg = pageEl();
+    pg.addEventListener("scroll", onPageScroll, { passive: true });
+    const moved = () => {
+      inputAt = performance.now();
+    };
+    for (const ev of ["touchmove", "wheel"]) pg.addEventListener(ev, moved, { passive: true });
     const vv = window.visualViewport;
     if (vv) {
       vv.addEventListener("resize", frameFit);
@@ -20986,8 +21010,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       ui.tab = t4;
       ui.away = null;
       if (t4 === "program") ui.planView = "routine";
-      pageTo(0);
       render();
+      pageTo(screenPlace());
     }
   }
   var sheets = null;
@@ -22321,11 +22345,11 @@ ${more}`;
               if (c22) toTrash("cardio", c22);
               state.cardio = state.cardio.filter((x2) => x2.id !== id);
             },
-            { check: () => state.cardio.some((x2) => x2.id === id) }
+            { check: () => state.cardio.some((x2) => x2.id === id), undo: true }
           );
           if (!done) return;
           rerenderKeepScroll();
-          toast("Cardio entry moved to **Recently Deleted**");
+          toast("Cardio entry moved to **Recently Deleted**", true);
         },
         true
       );
@@ -24484,7 +24508,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
           si++;
         }
       },
-      { inProgress: true }
+      // Many rows filled and ticked at once: Undo takes them all back (docs/RULES.md U).
+      { inProgress: true, undo: true }
     );
     prOfBatch(bi, ticked);
     if (far >= 0) {
@@ -32780,15 +32805,18 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         () => {
           const first = demoFirstRun();
           demoKeep();
-          act(() => {
-            if (first) fitTargets(activeRoutine());
-            if (!cloud.on) cloudStop(true);
-            makeDemo();
-          });
+          act(
+            () => {
+              if (first) fitTargets(activeRoutine());
+              if (!cloud.on) cloudStop(true);
+              makeDemo();
+            },
+            { undo: true }
+          );
           ui.tab = "dash";
           pageTo(0);
           render();
-          toast("Demo data loaded");
+          toast("Demo data loaded", true);
         }
       );
     }
@@ -34195,6 +34223,19 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   function oldBestOpen() {
     openModal({ kind: "past", date: today(), old: true });
   }
+  function discardFor(go) {
+    const d3 = state.draft;
+    const keep = !!d3 && !d3.editingId;
+    if (keep)
+      act(
+        () => {
+          state.draft = null;
+        },
+        { inProgress: true, undo: true }
+      );
+    go();
+    if (keep) toast("Session discarded", true);
+  }
   function pastOpen(t4) {
     const v3 = t4 && t4.dataset.date;
     const d3 = v3 && isDate(v3) && v3 <= today() ? v3 : addDays(today(), -1);
@@ -34551,7 +34592,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           "Replace the session in progress?",
           d3.editingId ? "Editing a saved session. The edits will be lost." : "An unsaved session is open. Starting this one discards it.",
           "Discard and Start",
-          go,
+          () => discardFor(go),
           true
         );
       else go();
@@ -34627,7 +34668,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           "Replace the session in progress?",
           state.draft.editingId ? "Editing a saved session. The edits will be lost." : "An unsaved session is open. Editing this one discards it.",
           "Discard and Edit",
-          go,
+          () => discardFor(go),
           true
         );
       else go();
@@ -35143,7 +35184,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         if (!(now3 && now3.kind === "confirm")) {
           closeModal();
           rerenderKeepScroll();
-          toast(`${n3} set${n3 === 1 ? "" : "s"} filled and marked done`);
+          toast(`${n3} set${n3 === 1 ? "" : "s"} filled and marked done`, true);
         }
         return;
       }
@@ -35663,6 +35704,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const bi = Number(t4.dataset.b);
     const b2 = d3 && d3.ex[bi];
     if (!d3 || !b2 || !b2.sets.length) return;
+    if (b2.sets.length === 1) {
+      blockRemove(t4);
+      return;
+    }
     let i5 = -1;
     for (let k2 = b2.sets.length - 1; k2 >= 0; k2--)
       if (rowBlank(b2, b2.sets[k2])) {
@@ -35772,7 +35817,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       if (ui.modal) closeModal();
       confirmBox(
         `Remove ${EX(blk.exId).name}?`,
-        `${logged2 ? `${logged2} logged set${logged2 === 1 ? "" : "s"}` : ""}${logged2 && typed ? " and " : ""}${typed ? `${typed} typed set${typed === 1 ? "" : "s"}` : ""} go with it. **Undo** is offered right after.`,
+        `${logged2 ? `${logged2} logged set${logged2 === 1 ? "" : "s"}` : ""}${logged2 && typed ? " and " : ""}${typed ? `${typed} typed set${typed === 1 ? "" : "s"}` : ""} ${logged2 + typed === 1 ? "goes" : "go"} with it. **Undo** is offered right after.`,
         "Remove Exercise",
         go,
         true
@@ -35848,6 +35893,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
        exercise the tick moved up goes back if it has no set left ticked,
        within REORDER_BACK_MS. */
     sDone(t4) {
+      if (justScrolled()) return;
       const bi = Number(t4.dataset.b), si = Number(t4.dataset.s);
       const s3 = draftSet(t4);
       const d3 = state.draft;
@@ -35916,10 +35962,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         () => {
           for (const [s3, lr] of todo) s3.r = lr;
         },
-        { inProgress: true }
+        { inProgress: true, undo: true }
       );
       rerenderKeepScroll();
-      toast(`${todo.length} set${todo.length === 1 ? "" : "s"} filled with last time's reps`);
+      toast(`${todo.length} set${todo.length === 1 ? "" : "s"} filled with last time's reps`, true);
     },
     /* The new working set copies the last working set's load, not a drop set's
        (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
@@ -36574,11 +36620,13 @@ Or skip the sets left.${repeats}`,
     if (!(el instanceof Element)) return;
     const tab = el.closest("#tabs button");
     if (tab instanceof HTMLElement) {
+      const was = screenKey();
       ui.tab = tab.dataset.tab || "";
       ui.away = null;
       if (ui.tab === "program") ui.planView = "routine";
-      pageTo(0);
+      if (screenKey() === was) screenPlaceDrop();
       render();
+      pageTo(screenPlace());
       return;
     }
     const t4 = el.closest("[data-act]");

@@ -11,6 +11,7 @@
    takes focus, before the keyboard comes. */
 
 import { KEY, prefGet, prefSet } from './storage';
+import { sessionShown, ui } from './store';
 
 /** How long after a field loses focus the document is looked at: iOS moves it back itself as the keyboard goes, and
     the look comes after, so it corrects only what iOS left (milliseconds). */
@@ -29,6 +30,52 @@ const KEYS_WAIT_MS = 900;
 /** Where the keyboard's height is kept on this phone, for a number field or another, held upright or on its side:
     the number pad is shorter than the letters, and each is taller upright. */
 const keysKey = (num: boolean, side: boolean): string => `${KEY}.keysH${num ? 'Num' : ''}${side ? 'Side' : ''}`;
+
+/** How long after the lifter's own scroll a tap on a set's tick is taken as part of the scroll and ignored: a finger
+    that lands on a tick to stop a fling, or a tap a moment after letting go, is not a set done (item 67; a convention,
+    docs/EVIDENCE.md: browsers waited 300 ms after a tap to tell a tap from a double tap). Milliseconds. */
+const TICK_SCROLL_MS = 300;
+/** How soon after a finger moves or a wheel turns the page's first scroll counts as the lifter's: a scroll the app
+    makes (a section brought into view) has no input before it. A convention (docs/EVIDENCE.md). Milliseconds. */
+const INPUT_SCROLL_MS = 250;
+/** A scroll this soon after one of the lifter's is the same scroll: a fling goes on after the finger lifts, firing a
+    scroll every frame, for as long as it lasts. A convention (docs/EVIDENCE.md). Milliseconds. */
+const SCROLL_GAP_MS = 100;
+
+/* Where each screen was left (item 53, V 2026-12-16: "the app must behave like a professional, user-friendly app"):
+   every scroll of the page notes its place under the screen on show, so the tab bar and Back show a screen where it
+   was left, as a phone app does. For this visit only: an app opened afresh starts each screen at its top. */
+const places = new Map<string, number>();
+let inputAt = -Infinity,
+  scrolledAt = -Infinity;
+
+/** The screen on show, as its place is kept: the tab, and on Today the workout or not, on Plan its view. */
+export function screenKey(): string {
+  return ui.tab === 'today'
+    ? sessionShown()
+      ? 'today:workout'
+      : 'today'
+    : ui.tab === 'program'
+      ? `program:${ui.planView || 'routine'}`
+      : ui.tab;
+}
+
+/** Where the screen on show was left this visit (0, its top, the first time). */
+export const screenPlace = (): number => places.get(screenKey()) ?? 0;
+
+/** Forgets where the screen on show was left, so it next opens at its top (a tap on the tab already open). */
+export const screenPlaceDrop = (): void => {
+  places.delete(screenKey());
+};
+
+/** Whether the lifter scrolled the page a moment ago, so a tap now is part of the scroll (item 67). */
+export const justScrolled = (): boolean => performance.now() - scrolledAt < TICK_SCROLL_MS;
+
+function onPageScroll(): void {
+  const now = performance.now();
+  places.set(screenKey(), pageEl().scrollTop);
+  if (now - inputAt < INPUT_SCROLL_MS || now - scrolledAt < SCROLL_GAP_MS) scrolledAt = now;
+}
 
 /** The element the page scrolls in: #page, or the document's own where a page has no frame. */
 export function pageEl(): HTMLElement {
@@ -191,6 +238,16 @@ export function frameStart(): void {
     setTimeout(frameFit, SETTLE_MS);
   });
   window.addEventListener('scroll', frameFit, { passive: true });
+  // The page's own scroll: each screen's place, and the lifter's scrolling told from the app's (a finger or a wheel
+  // moved first).
+  const pg = pageEl();
+  pg.addEventListener('scroll', onPageScroll, { passive: true });
+  const moved = (): void => {
+    inputAt = performance.now();
+  };
+  // A finger that moves, or a wheel: a tap moves no finger, so the scroll the app makes after one (an exercise opened
+  // and brought into view) is still the app's.
+  for (const ev of ['touchmove', 'wheel'] as const) pg.addEventListener(ev, moved, { passive: true });
   const vv = window.visualViewport;
   if (vv) {
     vv.addEventListener('resize', frameFit);

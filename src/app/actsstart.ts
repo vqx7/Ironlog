@@ -217,6 +217,24 @@ function wkOpen(t: Tap): void {
 function oldBestOpen(): void {
   openModal({ kind: 'past', date: today(), old: true });
 }
+/* A workout open discarded for another started in its place (Discard and Start, Discard and Edit): a new workout goes
+   with an Undo step, as Discard keeps one, said once the other is open; with that one open, Undo asks for it to be
+   finished or discarded first and keeps the step. An edit's changes go with none: its saved session stays as
+   it was (docs/RULES.md U). */
+function discardFor(go: () => void): void {
+  const d = state.draft;
+  const keep = !!d && !d.editingId;
+  if (keep)
+    act(
+      () => {
+        state.draft = null;
+      },
+      { inProgress: true, undo: true }
+    );
+  go();
+  if (keep) toast('Session discarded', true);
+}
+
 function pastOpen(t: Tap | null | undefined): void {
   const v = t && t.dataset.date;
   const d = v && isDate(v) && v <= today() ? v : addDays(today(), -1);
@@ -598,7 +616,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           ? 'Editing a saved session. The edits will be lost.'
           : 'An unsaved session is open. Starting this one discards it.',
         'Discard and Start',
-        go,
+        () => discardFor(go),
         true
       );
     else go();
@@ -677,7 +695,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           ? 'Editing a saved session. The edits will be lost.'
           : 'An unsaved session is open. Editing this one discards it.',
         'Discard and Edit',
-        go,
+        () => discardFor(go),
         true
       );
     else go();

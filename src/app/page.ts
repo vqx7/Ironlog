@@ -23,7 +23,7 @@ import { drawScreen, drawnBeforeToday, keepUnits, markup } from './view';
 import { stopTimer, wakeOff } from './timer';
 import { noteOnce, toast } from './toast';
 import { tipLabels } from './tips';
-import { pageTo, pageY } from './frame';
+import { pageTo, pageY, screenPlace } from './frame';
 
 /* ---------- the tabs ---------- */
 
@@ -203,8 +203,9 @@ export function pageBack(): void {
     ui.tab = t;
     ui.away = null;
     if (t === 'program') ui.planView = 'routine';
-    pageTo(0);
+    // Back shows the screen where it was left (item 53).
     render();
+    pageTo(screenPlace());
   }
 }
 

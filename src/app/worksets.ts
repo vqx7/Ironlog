@@ -1700,7 +1700,8 @@ export function fillSets(bi: number, list: TypedSet[]): number {
         si++;
       }
     },
-    { inProgress: true }
+    // Many rows filled and ticked at once: Undo takes them all back (docs/RULES.md U).
+    { inProgress: true, undo: true }
   );
   // Its PR said as a tick says it (prOfBatch).
   prOfBatch(bi, ticked);
