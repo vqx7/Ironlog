@@ -171,9 +171,10 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
     if (BROKEN === 'rls') psql(`drop policy "own rows only" on public.docs_preview; create policy "open" on public.docs_preview for all to authenticated using (true) with check (true);`);
     psql(`notify pgrst, 'reload schema';`);
     const TABLES = ['docs', 'docs_preview', 'records', 'records_preview', 'app_errors', 'app_errors_preview', 'feedback', 'feedback_readers'];
-    const cat = psql(`select tablename || ':' || rowsecurity from pg_tables where schemaname = 'public' order by 1;`).trim().split('\n').filter(Boolean);
+    // Postgres writes a true joined to text as the word true: each table is named with on or off instead.
+    const cat = psql(`select tablename || ':' || case when rowsecurity then 'on' else 'off' end from pg_tables where schemaname = 'public' order by 1;`).trim().split('\n').filter(Boolean);
     const on = Object.fromEntries(cat.map(l => l.split(':')));
-    ok(TABLES.every(t => on[t] === 't') && cat.every(l => l.endsWith(':t')), '10. the catalog: every table in public has row level security on, the eight the app uses among them', cat);
+    ok(TABLES.every(t => on[t] === 'on') && cat.every(l => l.endsWith(':on')), '10. the catalog: every table in public has row level security on, the eight the app uses among them', cat);
     const tA = tokenOf(A), tB = tokenOf(B);
     const rest = (method, p, body, token, prefer) => fetch(URL + p, { method, headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: prefer || 'return=representation', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.text() }));
     // The first account's rows in each table, made the way the app makes them (or, for the reader row, by SQL above).
