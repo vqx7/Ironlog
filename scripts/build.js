@@ -308,7 +308,9 @@ fs.writeFileSync(path.join(DIST, 'sw.js'), sw);
     [`three.js ${cfg.THREE_VERSION}`, 'three/LICENSE'],
     // Bundled into the page itself (r57), so its notice travels with the page too.
     [`lit-html ${require('../package.json').devDependencies['lit-html']}`, 'lit-html/LICENSE'],
-    ...(cloudCfg ? [['supabase-js', '@supabase/supabase-js/LICENSE'], ['@supabase/auth-js', '@supabase/auth-js/LICENSE'], ['@supabase/functions-js', '@supabase/functions-js/LICENSE'], ['@supabase/postgrest-js', '@supabase/postgrest-js/LICENSE'], ['@supabase/realtime-js', '@supabase/realtime-js/LICENSE'], ['@supabase/storage-js', '@supabase/storage-js/LICENSE'], ['@supabase/phoenix', '@supabase/phoenix/LICENSE.md'], ['iceberg-js', 'iceberg-js/LICENSE']] : []),
+    // tslib's helpers are compiled into each of the connector's packages. Its license (0BSD) asks for no notice; it is
+    // listed so the file names every package whose code the page serves.
+    ...(cloudCfg ? [['supabase-js', '@supabase/supabase-js/LICENSE'], ['@supabase/auth-js', '@supabase/auth-js/LICENSE'], ['@supabase/functions-js', '@supabase/functions-js/LICENSE'], ['@supabase/postgrest-js', '@supabase/postgrest-js/LICENSE'], ['@supabase/realtime-js', '@supabase/realtime-js/LICENSE'], ['@supabase/storage-js', '@supabase/storage-js/LICENSE'], ['@supabase/phoenix', '@supabase/phoenix/LICENSE.md'], ['iceberg-js', 'iceberg-js/LICENSE'], ['tslib', 'tslib/LICENSE.txt']] : []),
     ...FONTS.map(([family, dir]) => [`${family} (font)`, `@fontsource/${dir}/LICENSE`]),
   ];
   let txt = `${NAME} uses these open-source works, each under its own license, reproduced in full below.\n`;
@@ -320,17 +322,17 @@ fs.writeFileSync(path.join(DIST, 'sw.js'), sw);
   fs.writeFileSync(path.join(DIST, 'LICENSES.txt'), txt);
 }
 fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
-/* Crawlers (r66, PENDING 378, V: "keep AI crawlers off the site"): the app is one person's log, with nothing to
-   find by search, so every crawler is asked to stay off the whole site, and the known AI crawlers are named as well,
-   since some read only a group that names them. The page's own robots tag (src/01-head.html) asks the same of any
-   that reads the page anyway. robots.txt is a request a well-behaved crawler honours, not a lock: what protects a
+/* Crawlers (r66, PENDING 378, V: "keep AI crawlers off the site"; item 6, V 2026-12-13): every known AI crawler is
+   asked by name to stay off the whole site, since some read only a group that names them. Search engines may read the
+   pages, because a crawler turned away never sees the page's own robots tag (src/01-head.html, noindex), and a search
+   engine that cannot read it can still list the bare address. robots.txt is a request a well-behaved crawler honors, not a lock: what protects a
    log is that it is never on the site at all (it lives on the phone and, signed in, in the account behind its
    sign-in). The live build's file is the site's, at its root; the preview's, under preview/, changes nothing but
    is kept the same so the two builds match. Not precached: the app never reads it. */
 {
   const AI_CRAWLERS = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai', 'Google-Extended', 'CCBot', 'PerplexityBot', 'Perplexity-User', 'Bytespider', 'Applebot-Extended', 'meta-externalagent', 'meta-externalfetcher', 'FacebookBot', 'Amazonbot', 'cohere-ai', 'Diffbot', 'ImagesiftBot', 'omgili', 'Timpibot', 'YouBot', 'DuckAssistBot', 'MistralAI-User'];
-  const robots = `# ${cfg.APP_NAME}: one lifter's log, nothing to index. Every crawler, and every AI crawler by name, stays off.\n` +
-    AI_CRAWLERS.map(a => `User-agent: ${a}\nDisallow: /\n`).join('\n') + '\nUser-agent: *\nDisallow: /\n';
+  const robots = `# ${cfg.APP_NAME}: nothing here to index. Every AI crawler stays off; search engines may read the pages, which ask not to be indexed.\n` +
+    AI_CRAWLERS.map(a => `User-agent: ${a}\nDisallow: /\n`).join('\n') + '\nUser-agent: *\nDisallow:\n';
   fs.writeFileSync(path.join(DIST, 'robots.txt'), robots);
 }
 fs.writeFileSync(path.join(DIST, '404.html'), `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><title>${NAME}</title>`);
