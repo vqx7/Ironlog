@@ -443,8 +443,9 @@ span.wkday{cursor:default}
 .ssb.warn .sd{display:block;background:var(--yellow)}
 .ssb.bad .sd{display:block;background:var(--red)}
 .ssb .sst{display:none;font:600 12.5px var(--font)}
-/* The profile photo (2.33): it fills the button inside a thin ring of the progress gradient, the dot kept on top. */
-.ssb.ph{background:transparent;box-shadow:none}
+/* The profile photo (2.33): it fills the button inside a thin ring of the progress gradient, the dot kept on top. Its
+   mark is withph: as "ph", the page headings' class, it took their margins and bottom alignment (2.95.1). */
+.ssb.withph{background:transparent;box-shadow:none}
 .ssb-ph{width:100%;height:100%;flex:none;box-sizing:border-box;padding:2px;border-radius:50%;background:var(--holo);object-fit:cover;display:block}
 @media (min-width:620px){
   :root{--head-h:62px}
@@ -453,7 +454,7 @@ span.wkday{cursor:default}
   .ssb{width:auto;border-radius:999px;padding:0 10px}
   .ssb .sst{display:inline}
   .ssb .sd{position:static;border:0;width:8px;height:8px}
-  .ssb.ph{background:var(--volt-soft);box-shadow:inset 0 0 0 1.5px var(--volt-line);padding:0 10px 0 3px}
+  .ssb.withph{background:var(--volt-soft);box-shadow:inset 0 0 0 1.5px var(--volt-line);padding:0 10px 0 3px}
   .ssb-ph{width:28px;height:28px}
 }
 .sync-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

@@ -514,7 +514,7 @@ export function setSaveState(): void {
   notSavingSaid = notSaving;
   // The profile photo, where this phone keeps one, takes the menu icon's place; the save state's dot stays on it.
   const ph = photoUrl();
-  el.className = 'ssb' + (ph ? ' ph' : '') + (cls ? ' ' + cls : '');
+  el.className = 'ssb' + (ph ? ' withph' : '') + (cls ? ' ' + cls : '');
   draw(
     html`${ph ? html`\x3cimg class="ssb-ph" src=${ph} alt="">` : markup(MENU_ICON)}<span class="sd" aria-hidden="true"></span><span class="sst">${txt}</span>`,
     el
