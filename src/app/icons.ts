@@ -45,6 +45,8 @@ export const SWAP_ICON =
 /** Take a Break: pause. */
 export const PAUSE_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+/* The feather, the moon, the tick, the cross and the two chevrons below are drawn with Lucide's path data (ISC, with
+   Feather's MIT for those Lucide took from it); its notice ships in LICENSES.txt (assets/licenses/lucide-icons.txt). */
 /** A deload: a feather, lighter. */
 export const DELOAD_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22M17.5 15H9"/></svg>';

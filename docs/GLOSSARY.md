@@ -1,0 +1,48 @@
+# Glossary: one word for one thing
+
+The words Ironlog uses on screen, each for one thing, with the words it never uses for it (2.92; master plan, Change 7;
+items 9, 96, 110 and 117). Every line the app shows is written in these words: the one-author rewrite of each screen
+(Stack 5) and the message registry (2.94) follow this list, and `tests/wording.js` section 11 counts every break still in
+the app as a number that may only fall. A term's **Code** names where the app works it out, so the word and the number
+behind it stay one thing; `tests/hygiene.js` checks that each name there is still in `src/app/`.
+
+How the app writes: US spelling ("gray", "color", "license"); names in Apple's title style ("Reps in Reserve", "Save for
+Later"); no brackets around an aside, no explanatory tail after a label ("New Machine", never "New Machine, starting
+fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are recorded: say them; "lb" and "kg", never
+"lbs" or "kgs"; numbers with their unit on one line.
+
+| Say | Never say | What it is | Code |
+|---|---|---|---|
+| workout | session (on screen) | One visit's lifting, planned or not, from its first set to **Finish** | `startSession`, `finishNow` |
+| set | | One go at an exercise: a load and the reps done | `prOfSet` |
+| working set | hard set (on screen) | A set that counts toward the numbers: not a warm-up, drop or missed set | `isHardIn` |
+| warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere | `isHardIn` |
+| drop set | | A set at about 75% straight after one, half a weekly set; never a PR or target | `isHardIn` |
+| missed set | failed set, 0-rep set | A set ticked at 0 reps: kept and shown, counts toward no volume, PR or target | `setsHeldTo` |
+| usual | normal, typical | The load and reps a lift is held to: its plan's, else what it usually does | `atUsualLoad`, `atUsualWork` |
+| target | goal (for one workout) | What a lift's next workout asks: a load and the reps over its sets | `setsHeldTo` |
+| suggested load | recommended load, prefill | The app's load for a row, shown in gray until typed or ticked | `greyWIn` |
+| goal | | A lift's longer aim the lifter sets (Work Toward) | `withinReachIn` |
+| PR | record (alone), personal best | A set stronger than every earlier one; its kind is said: **Weight PR**, **Rep PR**, **Best Estimate** | `prOfSet` |
+| All-Time Bests | | The board of each lift's best set ever, and the best since a long break beside it | `allTimeBestsIn`, `sinceLongBreak` |
+| weekly sets | volume (on screen), hard sets | Working sets a muscle gets in a week, against its weekly target | `hasTargetIn`, `onTarget` |
+| weight lifted | tonnage, volume load | Load times reps, week by week; a bodyweight lift counts its share of the weigh-in of its day | `tonnageIn`, `bwAtIn` |
+| streak | | Weeks in a row that met the plan's week | `weekStreakIn`, `weekNeedIn` |
+| week | | Seven days from the day the lifter's week starts | `weekStartIn` |
+| deload | | A planned lighter week; Lighter Day is its one-day form | `DELOAD_ASK_WEEKS` |
+| break | time off | Days set with **Take a Break**: a deload, rest or an injury | `cleanBreaks` |
+| routine | program, plan (for the routine itself) | The plan of workouts a lifter follows; Plan is its tab | `activeRoutineIn` |
+| Freestyle | blank session | A workout not tied to a day of the routine | `liftReadIn` |
+| load step | increment | How far a lift's load moves at a time | `tapStepIn` |
+| Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
+| machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |
+| effort | intensity, RPE (with RIR off) | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
+| Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
+| stalled | stuck, plateaued | A lift being trained whose reading has not moved for weeks | `stalledIdsIn`, `stallLeftOut` |
+| your account | cloud, sync | Where a signed-in lifter's log is saved beside the phone | `acct`, `acctSheet` |
+| Recently Deleted | trash, bin | Deletions kept 30 days to restore | `TRASH_DAYS` |
+| ~N min | about N minutes | A workout's time estimate | `estMin` |
+
+What 2.92 found in the app's words, as counts the wording test holds and that may only fall: 243 "session" where this
+list says "workout", 258 bracketed asides (115 of them in the Guide), 31 British spellings and 6 "as shown". The
+message registry (2.94) and each screen's rewrite (Stack 5) bring them down.

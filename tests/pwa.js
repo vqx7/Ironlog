@@ -44,11 +44,24 @@ const server = http.createServer((req, res) => {
   const lightTheme = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.theme = 'light'; L.render(); const v = document.querySelector('meta[name=theme-color]').content; L.state.settings.theme = 'dark'; L.render(); return v; });
   ok(/^rgb\(242, 243, 245\)$/.test(lightTheme), 'the status bar colour follows the light theme (' + lightTheme + ')');
   // The libraries' and fonts' licenses travel with the copies this build serves (r34).
-  const lic = await page.evaluate(async () => { const r = await fetch('LICENSES.txt'); const t = r.ok ? await r.text() : ''; const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const a = [...document.querySelectorAll('#view a')].find(x => /Open-source licenses/.test(x.textContent)); const link = a ? a.getAttribute('href') : null; L.state.settings.onboarded = ob; return { ok: r.ok, t, link }; });
+  const lic = await page.evaluate(async () => { const r = await fetch('LICENSES.txt'); const t = r.ok ? await r.text() : ''; const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const a = [...document.querySelectorAll('#view a')].find(x => /licenses/i.test(x.textContent)); const link = a ? a.getAttribute('href') : null; const label = a ? a.textContent.trim() : null; L.state.settings.onboarded = ob; return { ok: r.ok, t, link, label }; });
   ok(lic.ok && ['Chart.js', 'SortableJS', 'three.js', cfg.FONT_DISPLAY, cfg.FONT_BODY, 'Permission is hereby granted', 'SIL Open Font License'].every(k => lic.t.includes(k)) && lic.link === 'LICENSES.txt', 'LICENSES.txt is served with the MIT and OFL texts, linked from Settings > Diagnostics', { ok: lic.ok, n: lic.t.length, link: lic.link });
+  // Every package whose code the build serves or bundles has its notice in LICENSES.txt: the page's own lit-html, the
+  // account connector and each package bundled inside it (read from its package.json, so a new one cannot be missed).
+  {
+    const NMD = path.join(__dirname, '..', 'node_modules');
+    const inside = new Set(['@supabase/supabase-js']);
+    for (const name of [...inside]) for (const d of Object.keys(require(path.join(NMD, name, 'package.json')).dependencies || {})) inside.add(d);
+    for (const name of [...inside]) for (const d of Object.keys(require(path.join(NMD, name, 'package.json')).dependencies || {})) inside.add(d);
+    const named = ['lit-html', ...inside].map(n => n.replace('@supabase/supabase-js', 'supabase-js'));
+    ok(named.every(n => lic.t.includes(`==== ${n}`)), 'LICENSES.txt carries the notice of every package bundled, the account connector and each package inside it', named.filter(n => !lic.t.includes(`==== ${n}`)));
+  }
+  ok(lic.label === 'Open-Source Licenses', 'the licenses link is named in title style (Open-Source Licenses)', lic.label);
+  // The icons drawn with another set's path data carry that set's notice (2.92, item 116: tests/../assets/licenses).
+  ok(/==== Lucide icons/.test(lic.t) && /Cole Bemis/.test(lic.t) && /ISC License/.test(lic.t), 'LICENSES.txt carries Lucide\'s notice, with Feather\'s, for the icons drawn with their path data');
   await page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-  // Crawlers (r66, PENDING 378, V: "keep AI crawlers off the site"): the site's robots.txt turns every crawler away,
-  // naming the AI ones, and the page asks not to be indexed, followed, archived or have its pictures indexed. The live
+  // Crawlers (r66, PENDING 378, V: "keep AI crawlers off the site"): the site's robots.txt turns every AI crawler away
+  // by name, and the page asks not to be indexed, followed, archived or have its pictures indexed. The live
   // build's robots.txt is the site's (ironapp.org/robots.txt); the preview, under /preview/, is covered by it and
   // carries the page's own tag too.
   {
@@ -59,7 +72,10 @@ const server = http.createServer((req, res) => {
     const shut = (gs, agent) => gs.some(g => g.agents.some(a => a.toLowerCase() === agent.toLowerCase()) && g.rules.some(([k, v]) => k === 'disallow' && v === '/') && !g.rules.some(([k]) => k === 'allow'));
     const rob = await page.evaluate(async () => { const r = await fetch(new URL('robots.txt', location.href)); return { ok: r.ok, type: r.headers.get('content-type'), t: r.ok ? await r.text() : '' }; });
     const gs = groups(rob.t);
-    ok(rob.ok && /text\/plain/.test(rob.type || '') && shut(gs, '*'), 'robots.txt is served as text and turns every crawler away (User-agent: * with Disallow: /)', rob);
+    // Item 6 (V, 2026-12-13): a search engine turned away by robots.txt never reads the page's noindex tag and can still
+    // list the bare address, so every crawler but the AI ones may read the pages, and the tag keeps them out of results.
+    const all = gs.find(g => g.agents.includes('*'));
+    ok(rob.ok && /text\/plain/.test(rob.type || '') && all && !all.rules.some(([k, v]) => k === 'disallow' && v !== ''), 'robots.txt is served as text and lets search engines read the pages, so they obey the noindex tag (User-agent: * with nothing disallowed)', rob);
     ok(AI.every(a => shut(gs, a)), 'robots.txt names each known AI crawler and turns it away', AI.filter(a => !shut(gs, a)));
     const meta = await page.evaluate(() => [...document.querySelectorAll('meta[name="robots"]')].map(m => m.getAttribute('content')));
     ok(meta.length === 1 && meta[0] === ROBOTS, `the live page asks not to be indexed (${ROBOTS})`, meta);
@@ -67,7 +83,7 @@ const server = http.createServer((req, res) => {
     require('./h').build(true);
     const pvHtml = fs.readFileSync(path.join(pv, 'index.html'), 'utf8');
     ok((pvHtml.match(/<meta name="robots" content="([^"]*)">/g) || []).length === 1 && pvHtml.includes(`<meta name="robots" content="${ROBOTS}">`), 'the preview page asks the same', (pvHtml.match(/<meta name="robots"[^>]*>/g) || []));
-    ok(fs.existsSync(path.join(pv, 'robots.txt')) && AI.concat('*').every(a => shut(groups(fs.readFileSync(path.join(pv, 'robots.txt'), 'utf8')), a)), 'the preview build carries the same robots.txt');
+    ok(fs.existsSync(path.join(pv, 'robots.txt')) && fs.readFileSync(path.join(pv, 'robots.txt'), 'utf8') === rob.t, 'the preview build carries the same robots.txt');
     const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     ok(src.includes(`<meta name="robots" content="${ROBOTS}">`), 'and so does the page built from src/ (index.html)');
   }

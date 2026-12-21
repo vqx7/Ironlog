@@ -6,7 +6,10 @@
 // of it runs, becomes an element, adds an event attribute, or turns into a
 // link anywhere but https, mailto or the app itself. It runs on the source
 // file and on the standalone build (whose Content Security Policy is a second
-// wall; this proves the first one).
+// wall; this proves the first one). Since 2.92 a machine's name and setup and
+// the toasts that say a lift's name are scanned too, and every picture the app
+// keeps (a note's and the profile photo) is shown to hold none of what its file
+// hid: a location, a comment, or bytes after the picture's end.
 const { open } = require('./h'); const { engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } else console.log('ok  ', m); };
 const CLOCK = '2026-10-13T10:00:00';
@@ -121,6 +124,28 @@ const ALL = P.join(' ');
     // The recap after Finish, with the session's notes and names in it.
     await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.ex.forEach(b => b.sets.forEach(s => { s.r = 8; s.done = true; })); L.saveNow(); L.ACT.finishNow(); }); await wait(150);
     if (await ev(() => document.getElementById('modal').hidden)) notOpen.push('recap'); bad.push(...await scan('recap')); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
+    // A machine named and set up with a payload (2.92, item 106): the Machine sheet, the name sheet with the names given
+    // on other lifts offered as chips, the toast that says the name, and the session card that shows the machine in use.
+    await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const day = R.days.find(d => !d.rest);
+      L.state.draft = { id: 'dm', date: L.today(), dayIdx: R.days.indexOf(day), dayId: day.id, dayName: day.name, routineId: R.id, notes: '', startedAt: Date.now(), ex: [L.newBlock('machPress', { exId: 'machPress', sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.26796185 }, {})], cardio: [] };
+      L.saveNow(); L.ui.tab = 'today'; L.render(); L.ACT.machineOpen({ dataset: { b: '0' } }); });
+    await wait(80);
+    if (await B.page.$('#modal [data-act="machineNaming"]')) {
+      await B.page.click('#modal [data-act="machineNaming"]:last-of-type'); await wait(80);
+      if (await B.page.$('#mcName')) {
+        await B.page.fill('#mcName', P[0]); await B.page.fill('#mcSet', P[2].slice(0, 40)); await B.page.click('#modal [data-act="machineNameSave"]'); await wait(150);
+        bad.push(...await scan('machine sheet, named'));
+        if (!(await ev(() => /pwn1/.test(document.getElementById('modal').innerText)))) notOpen.push('machine sheet with its typed name');
+        await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); }); await wait(60);
+        await ev(() => { const L = window.__ironlog; L.state.draft.ex.push(L.newBlock('xsx', { exId: 'xsx', sets: 2, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.26796185 }, {})); L.saveNow(); L.render(); });
+        await openAll(); await wait(60); bad.push(...await scan('session with a named machine'));
+        // The toast that says a lift's name as its unit is switched: the lifter's own custom exercise, its name a payload.
+        await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex.findIndex(x => x.exId === 'xsx'); const u = L.state.exercises.find(x => x.id === 'xsx').unit === 'kg' ? 'lb' : 'kg'; L.ACT.liftUnit({ dataset: { b: String(b), v: u } }); });
+        await wait(80); bad.push(...await scan('a toast naming the lift'));
+        if (!(await ev(() => /pwnb/.test(document.getElementById('toast').innerText)))) notOpen.push('toast with the typed lift name');
+      } else notOpen.push('machine name sheet');
+    } else notOpen.push('machine sheet');
+    await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
     // An import of pasted notes whose exercise names are payloads: the preview lists names it does not know.
     await ev(p => window.__ironlog.impStart({ text: `2026-10-01\n${p[0]} 3x10 @ 60\n${p[1]}\n${p[2]} 5x5 100` }), P); await wait(200);
     if (await ev(() => !/pwn/.test(document.getElementById('modal').innerText))) notOpen.push('import preview');
@@ -128,13 +153,80 @@ const ALL = P.join(' ');
     ok(!notOpen.length, 'every sheet listed opened and was scanned, the import preview with the typed names in it', notOpen); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     await wait(300);
     ok(!bad.length, `${process.env.IRONLOG_FILE ? 'standalone build' : 'source file'}: on every tab, sheet, the session and an import, typed text never runs, never becomes an element or an event attribute, and no link leads off https`, bad.slice(0, 12));
-    const shown = await ev(() => document.getElementById('view').innerText.includes('<img src=x id=pwn1'));
-    ok(shown, 'the text shows as typed, as text');
+    // Read as text (textContent, before the page's capitals), any of the typed payloads where it shows.
+    const shown = await ev(p => { const t = document.getElementById('view').textContent; return p.some(x => t.includes(x)) || t.slice(0, 300); }, P);
+    ok(shown === true, 'the text shows as typed, as text', shown);
     // The planted attribute is onpwn, an event no browser fires, so the plant itself never runs into the build's policy.
     // A policy error is printed without the policy's long list of hashes, so the annotation shows where it came from.
     const errs = B.errors.filter(e => !/net::|Failed to load/.test(e)).map(e => e.replace(/'script-src[^"]*?'(?= |\.|$)/, "'script-src ...'").slice(0, 300));
     ok(!errs.length, 'no page errors', errs);
     await B.ctx.close();
+  }
+  // Pictures carry nothing hidden (2.92, items 106 and 158): a photo whose file holds a camera's location (Exif), a
+  // comment and bytes after the picture's end (a file that is a picture and something else at once) is kept, as a note's
+  // picture and as the profile photo, as a new JPEG holding none of them and ending where the picture ends.
+  {
+    const SECRET = 'HIDDEN-37.7749N-122.4194W';
+    const SIGNED_IN = "window.ironlogAuth={onChange(){},user(){return Promise.resolve({id:'usec',email:'v@example.com'});},signOut(){return Promise.resolve();}};";
+    const H = await open('index.html', { browser, clock: CLOCK, setup: ctx => ctx.addInitScript(SIGNED_IN) });
+    const ev = (f, a) => H.page.evaluate(f, a);
+    await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); L.makeDemo(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
+    await H.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
+    const bytes = await ev(async secret => {
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 900;
+      const x = c.getContext('2d'); x.fillStyle = '#36c'; x.fillRect(0, 0, 1200, 900); x.fillStyle = '#fc3'; x.fillRect(100, 100, 400, 300);
+      const u = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer());
+      const enc = new TextEncoder();
+      const seg = (marker, payload) => { const len = payload.length + 2; return [0xff, marker, len >> 8, len & 255, ...payload]; };
+      const exif = seg(0xe1, [...enc.encode('Exif\0\0'), ...enc.encode(secret)]), com = seg(0xfe, [...enc.encode(secret)]);
+      const tail = [...enc.encode('PK\x03\x04<script>' + secret + '</script>')];
+      return [...u.slice(0, 2), ...exif, ...com, ...u.slice(2), ...tail];
+    }, SECRET);
+    ok(Buffer.from(bytes).includes(Buffer.from(SECRET)) && Buffer.from(bytes).lastIndexOf(Buffer.from([0xff, 0xd9])) < bytes.length - 2, 'pictures: (the test photo carries the marker in its Exif, a comment, and after its end)');
+    // What a kept JPEG holds: the marker anywhere, an Exif or comment segment, and anything after its end.
+    const audit = b => { const u = Buffer.from(b); let i = 2, app1 = false, com = false; while (i < u.length - 1 && u[i] === 0xff) { const m = u[i + 1]; if (m === 0xda) break; const len = (u[i + 2] << 8) | u[i + 3]; if (m === 0xe1) app1 = true; if (m === 0xfe) com = true; i += 2 + len; } return { secret: u.includes(Buffer.from(SECRET)), app1, com, soi: u[0] === 0xff && u[1] === 0xd8, endsAtEoi: u[u.length - 2] === 0xff && u[u.length - 1] === 0xd9 }; };
+    const clean = a => a && !a.secret && !a.app1 && !a.com && a.soi && a.endsAtEoi;
+    // A note's picture.
+    await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])').catch(() => {});
+    await H.page.waitForFunction(() => !!window.__ironlog.state.draft, null, { timeout: 5000 }).catch(() => {});
+    await ev(() => window.__ironlog.ACT.bNote({ dataset: { b: '0' } })); await wait(100);
+    const sel = '#modal input[type="file"][data-pic="0"]';
+    let kept = null;
+    if (await H.page.$(sel)) {
+      await H.page.setInputFiles(sel, { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+      await H.page.waitForFunction(() => ((window.__ironlog.state.draft.ex[0] || {}).pics || []).length > 0, null, { timeout: 8000 }).catch(() => {});
+      kept = await ev(async () => {
+        const name = (await indexedDB.databases()).map(d => d.name).find(n => /-pics$/.test(n || ''));
+        if (!name) return null;
+        const db = await new Promise((res, rej) => { const r = indexedDB.open(name); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        const rows = await new Promise(res => { const q = db.transaction('pics').objectStore('pics').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
+        db.close();
+        return Promise.all(rows.map(async r => [...new Uint8Array(r.blob ? await r.blob.arrayBuffer() : r.bytes)]));
+      });
+    }
+    const notes = (kept || []).map(audit);
+    ok(notes.length === 1 && clean(notes[0]), 'pictures: a note\'s picture is kept as a new JPEG with no location, no comment and nothing after its end', notes);
+    await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
+    // The profile photo, picked in the menu. The menu offers it only signed in: the source build has the stand-in
+    // account (tests/h.js), the standalone build (IRONLOG_FILE, tests/run.js) none, so there it is said and left to the
+    // source build's run, where it must be found.
+    await H.page.click('#saveState'); await wait(200);
+    const psel = '#modal #menuPhoto input[data-photo]';
+    const offered = !!(await H.page.$(psel));
+    if (!offered && process.env.IRONLOG_FILE) console.log('note pictures: the profile photo needs an account, which this build has none of; it runs on the source build');
+    else {
+      let photo = null;
+      if (offered) {
+        await H.page.setInputFiles(psel, { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+        await H.page.waitForFunction(() => !!localStorage.getItem(window.__ironlog.KEY + '.photo'), null, { timeout: 8000 }).catch(() => {});
+        const url = await ev(() => localStorage.getItem(window.__ironlog.KEY + '.photo') || '');
+        const m = /^data:image\/jpeg;base64,(.+)$/.exec(url);
+        photo = m ? audit([...Buffer.from(m[1], 'base64')]) : { url: url.slice(0, 40) };
+      }
+      ok(clean(photo), 'pictures: the profile photo is kept as a new JPEG with no location, no comment and nothing after its end', photo);
+    }
+    ok(!H.errors.length, 'pictures: no page errors', H.errors);
+    await H.ctx.close();
   }
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

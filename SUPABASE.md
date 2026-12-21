@@ -365,11 +365,13 @@ order by t.schemaname, t.tablename, p.policyname;
 ```
 
 What the right answer looks like for this project:
-- Every row in `public` reads `rls_on` **true**: `docs`, `docs_preview`, `feedback` and `feedback_readers`. A public table with `rls_on` false is readable by anyone with the app's public key: tell Claude at once.
-- `docs` and `docs_preview`: one policy each, `own rows only`, cmd `ALL`, roles `{authenticated}`, both rules `(( SELECT auth.uid() AS uid) = user_id)`. Each account reads and writes only its own rows.
+- Every row in `public` reads `rls_on` **true**, all eight tables: `docs`, `docs_preview`, `records`, `records_preview`, `app_errors`, `app_errors_preview`, `feedback` and `feedback_readers` (four until 2.78 added the rows and 2.79 the error logs; this list said four until 2.92). A public table with `rls_on` false is readable by anyone with the app's public key: tell Claude at once.
+- `docs`, `docs_preview`, `records` and `records_preview`: one policy each, `own rows only`, cmd `ALL`, roles `{authenticated}`, both rules `(( SELECT auth.uid() AS uid) = user_id)`. Each account reads and writes only its own rows.
+- `app_errors` and `app_errors_preview`: one policy each, `add own`, cmd `INSERT`, roles `{authenticated}`, with_check `(( SELECT auth.uid() AS uid) = user_id)`. No SELECT, UPDATE or DELETE policy: an account adds its own faults and nobody reads them through the app; you read them in the SQL Editor (Part 9's saved query "App errors").
 - `feedback`: two policies. `signed-in people can add`, cmd `INSERT`, roles `{authenticated}`, with_check `(user_id = ( SELECT auth.uid() AS uid))`: a person adds reports only as themselves. `readers read feedback`, cmd `SELECT`, roles `{authenticated}`, using a rule that the reader is in `feedback_readers`: only you read reports. No UPDATE or DELETE policy: nobody changes or removes a report through the app.
 - `feedback_readers`: one policy, `see own reader row`, cmd `SELECT`, roles `{authenticated}`, using `(user_id = ( SELECT auth.uid() AS uid))`. Nobody can add themselves: there is no INSERT policy.
-- No other table in `public`. One you do not recognise: tell Claude before changing anything.
+- No other table in `public`. One you do not recognize: tell Claude before changing anything.
+- What proves it beside this query: `tests/supabase-real.js` part 10 (2.92) makes all eight tables on the test project from this file's text and has a second account and a signed-out visitor try to read, add as, change and delete the first account's rows in each; every try must reach nothing, and a copy with one table's rule opened must fail. Last run on the live project by Claude in your Chrome, read-only, on 2026-12-20: all eight on, with the rules above.
 - `storage`: Supabase's own tables. `objects` and `buckets` should read `rls_on` true with no policy: that is right today, since no bucket is used, and with row level security on and no policy nothing in storage can be read or written with the app's key. Supabase's other storage tables are its own bookkeeping; the app's key cannot reach them, because the storage schema is not served by the Data API. If `objects` or `buckets` reads false, tell Claude. Pictures in the account (PENDING 373 b) will add policies here, and this check is run again then.
 
 The sign-up bot check: Supabase Auth checks a Cloudflare Turnstile token on sign-up, password sign-in, a reset link and a new confirmation code once **Attack Protection > Enable CAPTCHA protection** is on with Turnstile's secret key. The app sends one only when `TURNSTILE_SITE_KEY` in `src/app/config.ts` is set (`src/app/captcha.ts`), so the app gets its key first and Supabase is switched on second (OWNER.md, E1).
@@ -897,6 +899,18 @@ group by version, area, message order by times desc, last desc;
 select u.email, r.body::jsonb ->> 'decides' as decides, r.body::jsonb ->> 'level' as level, r.body::jsonb ->> 'hold' as held_back
 from public.records r join auth.users u on u.id = r.user_id
 where r.kind = 'meta' and r.id = 'layout' order by decides desc, u.email;
+```
+
+5. Which accounts are still on the documents alone (2.92; read it before the old saving method is taken out, Stack 2): New query, paste this, Run, then **Save** it as "Accounts on documents". It only reads. Every account it lists keeps its documents, read once and moved to rows the first time it opens the app again.
+
+```sql
+select u.email, count(*) as documents, max(d.updated_at) as last_write
+from public.docs d join auth.users u on u.id = d.user_id
+where not exists (
+  select 1 from public.records r
+  where r.user_id = d.user_id and r.kind = 'meta' and r.id = 'layout'
+    and r.body::jsonb ->> 'decides' = 'rows')
+group by u.email order by last_write desc;
 ```
 
 What each part does:

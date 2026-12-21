@@ -989,7 +989,7 @@ ${
       : nothing
   }${
     window.IRONLOG_APP
-      ? html`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-source licenses</a></p>
+      ? html`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-Source Licenses</a></p>
 `
       : nothing
   }</div>

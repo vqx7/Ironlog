@@ -3,7 +3,7 @@
 What could go wrong for Ironlog, what protects each case now, what r66 added, and what is tracked for later. Written
 for V (2026-11-01, PENDING 378: "ensure no one can send me or users viruses or hack mine or their info or the app or
 its code or files"). Each "now" names the file that does it and the suite that proves it. Kept true by the release
-that changes any of it.
+that changes any of it; brought current in 2.92 (2026-12-20), whose additions are marked "2.92".
 
 ## Where the data lives
 
@@ -58,6 +58,10 @@ Since r66 (NEW-35) a CSV cell that starts with `=`, `+`, `-` or `@` (or a tab or
 `'` in front, which a spreadsheet shows as plain text, so a note `=HYPERLINK(...)` is never read as a formula; a
 number, a negative load among them, is left as it is, and importing Ironlog's own export takes the `'` off again
 (`csvGuard` and `csvUnguard`, `src/app/importing.ts`).
+
+2.92 (items 106 and 158): `tests/security.js` scans a machine's name and setup and the toasts that say a lift's name too,
+and proves every picture the app keeps, a note's and the profile photo, holds none of what its file hid: no location
+(Exif), no comment, and nothing after the picture's end (a file that is a picture and something else at once).
 
 ### 2. AI agents acting on a report
 
@@ -115,6 +119,15 @@ r66 adds: one read-only query V runs in the SQL editor that lists every table wi
 every policy, with the right answer written beside it (`OWNER.md` E2, `SUPABASE.md` Part 7). `tests/sql.js` runs the
 same query on `SUPABASE.md`'s tables and checks the written answer is what Postgres prints.
 
+2.92: the rule proven on all eight tables of the real service, not only in a stand-in database: `tests/supabase-real.js`
+part 10 makes every table on the test project from `SUPABASE.md`'s own text (`docs`, `docs_preview`, `records`,
+`records_preview`, `app_errors`, `app_errors_preview`, `feedback` and `feedback_readers`) and has a second account and a
+signed-out visitor try to read, add as, change and delete the first account's rows in each, through the same data API
+the app uses; every try reaches nothing and the first account's rows are as they were. The catalog is read too: every
+table in `public` has the rule on. A copy with one table's rule opened must fail (the workflow checks it). Part 7's
+written answer lists all eight (it said four until 2.92), and the live project was read against it on 2026-12-20 by
+Claude in V's Chrome, read-only: all eight on, with the expected rules.
+
 Tracked for later:
 - **15**: optional encryption of the account's log, so not even V can read it (a forgotten passphrase loses that
   cloud copy). Decision pending, before friends sign up. Until then V can read every log, and the app says so.
@@ -122,7 +135,8 @@ Tracked for later:
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
 - **339 m**: the preview lives under the live site's address, so the two share the phone's storage room (each with
-  its own keys). Its own address would separate them fully. Decision pending.
+  its own keys). Decided 2026-12-20 (decision 3): the preview moves to its own address, `preview.ironapp.org`, with its
+  own database schema and accounts in the test project, in 2.95.
 
 ### 5. Someone changes the code or the site
 
@@ -133,7 +147,19 @@ Now:
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
 - The libraries are pinned to exact versions, served from the site itself (no CDN in the installed app), and their
-  license texts ship with them. `npm audit`: 0 known vulnerabilities (2026-11-01).
+  license texts ship with them. `npm audit`: 0 known vulnerabilities (2026-11-01; again on 2026-12-20, every package).
+- 2.92, the outside libraries the page serves, audited on 2026-12-20: Chart.js 4.4.1, SortableJS 1.15.2, three.js
+  0.159.0 (loaded only when the 3D body opens), lit-html 3.3.3 (bundled into the page) and the account connector
+  supabase-js 2.117.2 with the packages bundled inside it (auth-js, functions-js, postgrest-js, realtime-js,
+  storage-js, phoenix 0.4.5, iceberg-js 0.8.1, and tslib 2.8.1's helpers). Each is pinned to one version in
+  package-lock.json, has 0 known advisories, and has its license in LICENSES.txt (`tests/pwa.js` reads every bundled
+  package's notice there). Newer versions exist of Chart.js (4.6.3), SortableJS (1.15.7), three.js (0.187.0) and
+  supabase-js (2.120.1); none fixes a known problem in the versions here, so none is moved without a reason a lifter
+  would notice (V, 2026-11-06: change only for a measured need).
+- 2.92, tests that can be trusted: the workflow's `trust` job fails a pull request that deletes a suite or a check,
+  changes what a check asserts, or takes a suite out of the run, unless PENDING.md names the reason
+  (`scripts/testtrust.js`); weekly mutation testing breaks the core's math on purpose and reports which breaks no suite
+  noticed (`scripts/mutate.js`, `.github/workflows/mutation.yml`).
 - The preview publishes only from pull requests made in this repository, never from a fork.
 
 r66 adds:
@@ -146,25 +172,45 @@ Since r66 (NEW-36) every action is pinned to the commit its v4 tag named on 2026
 `setup-node` 49933ea, `upload-artifact` ea165f8), so a tag moved by anyone cannot change what runs. Updating one is a
 deliberate change in review: the new commit's hash, with its version in the comment beside it.
 
-Tracked for later: **129**, making the repository private (it hides the source, not the app: a website's code is
-always downloaded to the phone that opens it). Decision pending.
+Decided 2026-12-20 (decision 6): the repository stays public until a public launch; at launch the source goes private
+and the built app is published from a separate public repository (row 129, at the launch gate).
 
 ### 6. Crawlers and AI scrapers
 
-r66 adds: the site's `robots.txt` (`scripts/build.js`) turns every crawler away and names the known AI crawlers
-(GPTBot, ClaudeBot, Google-Extended, CCBot, PerplexityBot, Bytespider and others); and the page asks not to be
-indexed, followed, archived or have its images indexed (`src/01-head.html`). `tests/pwa.js` checks both, live and
-preview. These are requests that honest crawlers obey, not locks: what keeps a log private is that it is never on the
-site at all.
+r66 adds: the site's `robots.txt` (`scripts/build.js`) names the known AI crawlers (GPTBot, ClaudeBot,
+Google-Extended, CCBot, PerplexityBot, Bytespider and others) and turns each away; and the page asks not to be indexed,
+followed, archived or have its images indexed (`src/01-head.html`). `tests/pwa.js` checks both, live and preview. These
+are requests that honest crawlers obey, not locks: what keeps a log private is that it is never on the site at all.
+
+2.92 (item 6, V 2026-12-13): search engines may now read the pages. While `robots.txt` turned every crawler away, a
+search engine never read the page's noindex tag, and Google listed the bare preview address anyway. The AI crawlers stay
+turned away by name; a search engine reads the tag and keeps the pages out of its results. Removing what Google listed
+before is V's step (Search Console, `OWNER.md`).
 
 ### 7. Bots
 
 Now: reports need an account and are capped at 5 a day an account; each account is capped at 2,000 documents and
 25 MB (`SUPABASE.md`, `tests/sql.js`); Supabase rate limits emails and sign-ins.
 
-r66 adds: the sign-up bot check, off until V turns it on (threat 3, `OWNER.md` E1).
+r66 adds: the sign-up bot check, off until V turns it on (threat 3, `OWNER.md` E1). Still off on 2026-12-20:
+`TURNSTILE_SITE_KEY` is empty, so nothing checks a bot at sign-up until V does E1.
 
 ### 8. Legal and policy
+
+2.92, an audit for anything copied (item 116, 2026-12-20). What it read and found:
+- **Icons.** Every path the app draws (40) compared with four open icon sets (Lucide, Feather, Tabler and Heroicons,
+  41,687 paths): six small icons are drawn with Lucide's path data (the feather, the moon, the tick, the cross and the two
+  chevrons, `src/app/icons.ts`). Lucide is ISC and Feather MIT, both asking for their notice in every copy; it now ships in
+  LICENSES.txt (`assets/licenses/lucide-icons.txt`, held by `tests/pwa.js`). The logo and the app icons are the app's own
+  drawing (`scripts/icons.py`).
+- **Fonts.** Big Shoulders Display and Hanken Grotesk, SIL Open Font License, served with their license.
+- **The 3D body** is built from three.js's own shapes (capsules, lathes, spheres) in `src/app/map.ts`; no model file.
+- **Exercise notes.** All 74 of the library's notes read: each a short cue in the app's own words ("Low incline (about
+  30°) keeps the chest as the prime mover."); no copied passage found. Not searched on the web one by one.
+- **The Stitch drafts** (`docs/design/stitch`): pictures V made with Google Stitch, kept for reference; nothing from them
+  is in the app's code. Whether they stay in a public repository goes with the brand and legal check at the launch gate.
+- **Theme names.** "Sunset Coast" and "Main Event" are ordinary phrases; no game's or show's name, logo, font, character
+  or slogan is on screen (V, 2026-11-21; held in CLAUDE.md's rules). The brand-name check before a launch is V's.
 
 Tracked for later: **192**, a short privacy policy page, and **189**, a lawyer's review of the notice and terms;
 both before the app goes beyond friends. Decisions pending.

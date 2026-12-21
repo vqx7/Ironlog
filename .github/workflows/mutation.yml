@@ -1,0 +1,82 @@
+# Mutation testing of the core math (2.92, item 172; scripts/mutate.js): every week a sample of breaks in the core's
+# modules, each made in a copy of the repository and run against the suites that hold that module's rules; the share
+# noticed is the score. The sample is drawn afresh each week (the week's number is the seed), so the weeks between them
+# cover the core, and a run started by hand can take every break (sample 0). Each shard's results are kept for 30 days;
+# the score and every survivor are published in the run's summary and in the report it keeps. Nothing here gates a pull
+# request: the score is read at each stack's end and its survivors closed through Stack 3 (master plan, Change 2).
+name: Mutation score
+on:
+  schedule:
+    # Sundays at 09:17 UTC (01:17 in Los Angeles), when no release is usually running.
+    - cron: '17 9 * * 0'
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: Breaks to sample across the core (0 for every one)
+        default: '600'
+permissions:
+  contents: read
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+        with:
+          node-version: 22
+      - name: Install
+        timeout-minutes: 30
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install chromium
+      - name: Breaks in shard ${{ matrix.shard }} of 10
+        env:
+          SAMPLE: ${{ github.event.inputs.sample || '600' }}
+        run: |
+          seed=$(date -u +%G%V)
+          if [ "$SAMPLE" = "0" ]; then node scripts/mutate.js --run --shard ${{ matrix.shard }}/10 --out mutation-${{ matrix.shard }}.json
+          else node scripts/mutate.js --run --shard ${{ matrix.shard }}/10 --sample "$SAMPLE" --seed "$seed" --out mutation-${{ matrix.shard }}.json; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned to its commit (NEW-36)
+        if: always()
+        with:
+          name: mutation-${{ matrix.shard }}
+          path: mutation-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 30
+  report:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0, pinned to its commit
+        with:
+          pattern: mutation-*
+          merge-multiple: true
+      - name: The score and the survivors
+        run: |
+          ls mutation-*.json
+          node scripts/mutate.js --report mutation-*.json > mutation-report.md
+          cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned to its commit (NEW-36)
+        with:
+          name: mutation-report
+          path: mutation-report.md
+          retention-days: 90

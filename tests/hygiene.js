@@ -1218,4 +1218,39 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(joined === html, 'index.html is what src/ builds to, byte for byte (edit src/, then npm run join)', joined.length + ' vs ' + html.length);
 }
 
+// 9. The records read from the code (2.92, master plan Change 1): the inventory and the module map match the code; every
+// suite the rules register names exists, and every check it quotes is in that suite; every name the glossary gives as
+// the code behind a word is still in src/app/; the check-in briefs are in the repository; CLAUDE.md names the register.
+{
+  const { spawnSync } = require('child_process');
+  const inv = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'inventory.js'), '--check'], { encoding: 'utf8' });
+  ok(inv.status === 0, 'the inventory and the module map match the code, every feature rated (node scripts/inventory.js --check)', (inv.stdout || '').trim().split('\n').slice(0, 6));
+  const rules = fs.readFileSync(path.join(ROOT, 'docs', 'RULES.md'), 'utf8');
+  const entries = rules.split(/\n(?=## [A-Z]\. )/).slice(1);
+  const noTests = entries.filter(e => !/\n\*\*Tests:\*\* /.test(e) || !/\n\*\*Sources:\*\* /.test(e)).map(e => e.split('\n')[0]);
+  ok(entries.length >= 18 && !noTests.length, `every entry of the rules register has its sources and its tests (${entries.length})`, noTests);
+  const named = [], quoted = [];
+  for (const line of rules.match(/^\*\*Tests:\*\* .*$/gm) || []) {
+    for (const m of line.matchAll(/`(tests\/[A-Za-z0-9_.\-\/]+\.js)`(?: "([^"]+)")?/g)) {
+      if (!fs.existsSync(path.join(ROOT, m[1]))) named.push(m[1]);
+      else if (m[2] && !fs.readFileSync(path.join(ROOT, m[1]), 'utf8').includes(m[2])) quoted.push(`${m[1]}: "${m[2]}"`);
+    }
+  }
+  ok(!named.length && !quoted.length, 'every suite the rules register names exists, and each check it quotes is in that suite', [...named, ...quoted]);
+  const gloss = fs.readFileSync(path.join(ROOT, 'docs', 'GLOSSARY.md'), 'utf8');
+  const appText = fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(f => f.endsWith('.ts')).map(f => fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8')).join('\n');
+  const codeNames = [];
+  for (const row of gloss.match(/^\| .* \|$/gm) || []) {
+    const cells = row.split(' | ');
+    for (const m of (cells[cells.length - 1] || '').matchAll(/`([A-Za-z_][A-Za-z0-9_]*)`/g)) codeNames.push(m[1]);
+  }
+  const gone = codeNames.filter(n => !new RegExp(`\\b${n}\\b`).test(appText));
+  ok(codeNames.length >= 25 && !gone.length, `every name the glossary gives as the code behind a word is in src/app/ (${codeNames.length})`, gone);
+  const briefs = ['claims-check', 'design-lead', 'lifter-test', 'security-privacy', 'housekeeper'];
+  const badBrief = briefs.filter(b => { const f = path.join(ROOT, '.claude', 'agents', b + '.md'); return !fs.existsSync(f) || !new RegExp(`^---\\nname: ${b}\\ndescription: .+\\n---\\n`).test(fs.readFileSync(f, 'utf8')); });
+  ok(!badBrief.length, 'the five check-in briefs are in .claude/agents/, each named and described', badBrief);
+  const cm9 = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
+  ok(cm9.includes('`docs/RULES.md`') && cm9.includes('## Check-ins') && cm9.includes('`docs/VISION.md`') && !/a tracker for one lifter|a handful of users/i.test(cm9), 'CLAUDE.md opens on the vision, names the rules register and the check-ins, and no longer says one lifter or a handful of users');
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
