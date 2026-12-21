@@ -133,10 +133,20 @@ function day(o = {}) {
     'a live site that does not answer fails the day',
     r.fails
   );
+  // Before V has added the two secrets, every nightly run passes and keeps nothing: the day says it waits on them,
+  // and does not fail, or GitHub would email V about it every morning (2.95.2).
   r = await day({ noArtifacts: true });
   ok(
-    r.fails.some(f => /no backup has been kept/.test(f)),
-    'runs that kept no backup (the secrets not set) fail the day',
+    !r.fails.some(f => /backup/.test(f)) &&
+      r.waiting.some(w => /waiting on the two secrets/.test(w)) &&
+      /Waiting on you/.test(r.card),
+    'runs that kept no backup yet (the secrets not set): the day waits on the secrets, and does not fail',
+    r
+  );
+  r = await day({ backups: [] });
+  ok(
+    r.fails.some(f => /the nightly backup has not run successfully/.test(f)),
+    'no nightly run that passed at all fails the day',
     r.fails
   );
   r = await day({ backups: [{ id: 1, updated_at: at(60) }] });
