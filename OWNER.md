@@ -11,6 +11,15 @@ Last updated: 2026-12-20. Live: version 2.91 (pull request #139, merged 2026-12-
 3. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
 4. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
 
+## Backups (2.95.1, about 10 minutes, any time)
+
+The database is copied every night, encrypted with a passphrase only you hold, and restored into a throwaway database to prove it. GitHub keeps each encrypted copy 30 days. It starts once these two secrets are set. They can be added before 2.95.1 is live; nothing reads them until then.
+1. Supabase > your **ironlog** project > **Project Settings** > **Database** > **Reset database password** > **Generate**, then copy it into your password manager. The app never uses this password, so nothing breaks.
+2. At the top of the project, **Connect** > **Session pooler**: copy the URI and put the password in place of `[YOUR-PASSWORD]`.
+3. GitHub > **vqx7/Ironlog** > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**: name `SUPA_DB_URL`, the URI as its value, **Add secret**.
+4. In your password manager, generate a passphrase of 32 or more characters and save it as "Ironlog backup passphrase". Add it as a second secret named `BACKUP_PASSPHRASE`.
+5. Tell Claude. Claude starts the backup by hand once (Actions > **Nightly backup** > **Run workflow**) and sends you the link to its green run.
+
 ## When 2.95 is on the preview (Claude gives the exact text then)
 
 The preview moves to its own address and its own accounts, so it never touches your real log:
