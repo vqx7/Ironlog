@@ -401,8 +401,13 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await fill(K, 'signin', 'leaver@example.com', 'bye bye 123');
   ok(await synced(K) && sessIn(rowsOf('leaver@example.com')).join() === 'sK1', 'a third account is set up and synced');
   await openData(K);
+  // The nightly backup (2.95.1) keeps the account's data, encrypted, for up to 30 days: the privacy note says so, and
+  // so does Delete, whose "deleted for good" would otherwise leave it out.
+  const privacy = await K.ev(() => { const e = document.querySelector('#privacy .tipi'); return e ? e.getAttribute('data-tip') : null; });
+  ok(!!privacy && /Backups of the database are encrypted and kept for 30 days at most\./.test(privacy), 'signed in, the privacy note says the database\'s backups are encrypted and kept for 30 days at most', privacy);
   await K.page.click('#acctPanel [data-act="acctDelete"]'); await wait(100);
   ok(/deleted for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
+  ok(/Its encrypted backups are deleted within 30 days\./.test(await text(K, '#modal')), 'and that the account\'s encrypted backups are deleted within 30 days', await text(K, '#modal'));
   await K.page.click('#modal [data-act="mOk"]'); await wait(1200);
   ok(/Deleting an account is not available yet/.test(await K.ev(() => document.getElementById('toast').innerText)) && !/SUPABASE/.test(await K.ev(() => document.getElementById('toast').innerText)) && fake.users.has('leaver@example.com'), 'before the function is deployed: a clear message, nothing deleted');
   fake.deployDelete(true);

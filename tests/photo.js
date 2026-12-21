@@ -17,6 +17,10 @@
 //      shows, the app says once to pick it again, with the button to use; not again on that phone, and not for a photo
 //      kept at 1024 or one picked smaller than 1024 (picked again, it stays the same). Fails on 2.71
 //      (`node tests/photo.js baselines/r117.html`): nothing is said.
+//   4  With a photo, the menu button sits where it sits without one, and its photo, dot and words are centred in it,
+//      on a phone and on wide screens. The button's mark for a photo was the class the page headings use, so it took
+//      their margins and bottom alignment: on a desktop browser the photo sat at the top, the words at the bottom
+//      (V's screenshot, 2026-12-21, PENDING.md NEW-357). Fails on 2.95 (`node tests/photo.js baselines/r144.html`).
 // PHOTO_ONLY=1,2 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -172,6 +176,26 @@ const imgOf = (page, sel) => page.evaluate(sel => new Promise(res => {
       const shown = await photoIn(D.page);
       const heard = await said(D.page, 3500);
       ok(shown && !heard.includes(TIP), `3. a photo kept at ${edge} px${edge < 1024 ? ' (picked smaller than 1024)' : ''}: nothing is said`, { shown, said: heard });
+      await D.browser.close();
+    }
+  }
+
+  if (run(4)) {
+    for (const w of [390, 900, 2330]) {
+      const D = await app(w);
+      /** The button and each of its parts, as boxes: where it is, and each part's centre against the button's. */
+      const look = () => D.page.evaluate(() => {
+        const el = document.getElementById('saveState'), b = el.getBoundingClientRect();
+        const parts = [...el.querySelectorAll('.ssb-ph, .mi, .sst')].filter(e => e.getBoundingClientRect().height > 0);
+        return { top: Math.round(b.top), height: Math.round(b.height), off: parts.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2 - (b.top + b.height / 2)); }), photo: !!el.querySelector('img.ssb-ph') };
+      });
+      const without = await look();
+      await D.page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#4a6'; x.fillRect(0, 0, 64, 64); localStorage.setItem(window.__ironlog.KEY + '.photo', c.toDataURL('image/jpeg', 0.85)); });
+      await D.page.reload(); await D.page.waitForFunction(() => window.__ironlog && window.__ironlog.acctUser(), null, { timeout: 8000 }).catch(() => {});
+      await D.page.evaluate(() => window.__ironlog.render()); await photoIn(D.page);
+      const withPh = await look();
+      ok(withPh.photo && withPh.top === without.top && withPh.height === without.height && withPh.off.every(o => Math.abs(o) <= 1), `4. at ${w} px, with a photo the menu button sits where it sits without one, its photo${w >= 620 ? ' and words' : ''} centred in it`, { without, withPh });
+      ok(!D.errors.length, `4. no page errors at ${w} px`, D.errors);
       await D.browser.close();
     }
   }

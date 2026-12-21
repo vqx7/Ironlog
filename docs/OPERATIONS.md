@@ -28,7 +28,7 @@ Last checked: 2026-12-21 (2.95)
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
 | Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
-| Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | No update bot configured | NEW-354 |
+| Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | 2.95.1 adds the update bot (`.github/dependabot.yml`, weekly); a fix for a known hole as its own pull request needs Dependabot security updates on (OWNER.md, D5) | NEW-354 |
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |
 | Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; no full note | NEW-346 |
@@ -37,12 +37,13 @@ Last checked: 2026-12-21 (2.95)
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
-| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Nothing watches it between releases | NEW-348 |
+| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Built in 2.95.1 (`scripts/operations.js`, daily); OK once its first run on main is green | NEW-348 |
+| Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run, the backup and the ping are scheduled | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | GAP | Neither | NEW-349 |
-| Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; `main` protected | |
+| Process | Nothing merges unless every job is green on the exact head commit | GAP | CLAUDE.md rule 1; `main` protected with the `test` check, which waits on every job (B6, 2026-10-15). Whether anyone can bypass it is not confirmed: Claude can't read the setting (GitHub answers 403); OWNER.md, Main's protection | NEW-360 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Four shards a run today, about an hour | NEW-350 |
 | Process | A release goes live within days of its run turning green | DECISION | Releases wait for their stack's end | NEW-355 |

@@ -224,6 +224,31 @@ both before the app goes beyond friends. Decisions pending.
 - End to end: not built. The log in the account is readable by V as the project owner (PENDING 15); reports are
   readable by V (PENDING 365).
 
+## If data leaks (2.95.1)
+
+The plan for the day something private gets out: an account's log, a report, an email address, a secret. Written
+before it is needed (docs/OPERATIONS.md, Legal and privacy). Claude is not a lawyer: what the law requires is checked
+by one before anyone new is invited (item 123); until then the steps below err toward telling people early.
+
+1. **Stop it, within the hour.** Close the hole first: a secret that leaked is replaced (Supabase: the secret key on the project's API keys
+   settings, and **Reset database password** in its database settings; GitHub: the repository's secrets), a
+   bad build is taken off by reverting it on `main` (its run publishes the last good one), and sign-ups are turned off
+   in the project's sign-in settings if accounts are being made to abuse it. V does the Supabase and GitHub
+   steps; Claude gives the exact taps and does the revert.
+2. **Find out what, the same day.** Which tables, which accounts, from when, and how: Supabase's logs (**Logs**), the
+   repository's Actions runs and audit log, the problem reports. Written down as it is learned, in PENDING.md, with
+   the reproduction.
+3. **Tell the lifters it touched, within three days of knowing.** By email, in plain words: what got out, when, what
+   was done, and what they should do (change a reused password, watch for phishing). Earlier if they can act on it.
+   Whether a regulator must be told too (in the United States, possibly the FTC's health breach rule) is the lawyer's
+   question at the gate; until then V decides, with Claude's summary of the facts.
+4. **Fix it at its cause,** with a test that fails without the fix, as every fault is (CLAUDE.md rules 2 and 6), and
+   say it in CHANGELOG.md.
+5. **Keep the record:** the date, what got out, who was told and when, kept in docs/ARCHIVE.md.
+
+The nightly backup (`scripts/backup.js`) is what a restore starts from if data is lost rather than leaked: encrypted
+with V's passphrase, kept 30 days, restored and counted every night.
+
 ## What only V can do
 
 Account hygiene, each free and a few minutes (`OWNER.md` D5 has the exact steps):
@@ -232,7 +257,7 @@ Account hygiene, each free and a few minutes (`OWNER.md` D5 has the exact steps)
 - [ ] Two-factor on GitHub (authenticator app or passkey; recovery codes in the password manager).
 - [ ] Two-factor on Supabase, Cloudflare, Resend and the domain registrar (Cloudflare is the registrar for
       ironapp.org); DNSSEC and the registrar lock on in Cloudflare.
-- [ ] GitHub, Ironlog repository: Dependabot alerts, secret scanning and push protection on.
+- [ ] GitHub, Ironlog repository: Dependabot alerts and security updates, secret scanning and push protection on.
 - [ ] Supabase: Confirm email on; minimum password length 8 (done 2026-10-02); leaked-password protection if the
       plan allows (Pro only); Security Advisor clean but that one.
 - [ ] The private `ironlog-feedback` repository: Settings > Actions > General > **Disable actions**; no GitHub App

@@ -11,6 +11,23 @@ Last updated: 2026-12-20. Live: version 2.91 (pull request #139, merged 2026-12-
 3. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
 4. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
 
+## Backups (2.95.1, about 10 minutes, any time)
+
+The database is copied every night, encrypted with a passphrase only you hold, and restored into a throwaway database to prove it. GitHub keeps each encrypted copy 30 days. It starts once these two secrets are set. They can be added before 2.95.1 is live; nothing reads them until then.
+1. Supabase > your **ironlog** project > **Project Settings** > **Database** > **Reset database password** > **Generate**, then copy it into your password manager. The app never uses this password, so nothing breaks.
+2. At the top of the project, **Connect** > **Session pooler**: copy the URI and put the password in place of `[YOUR-PASSWORD]`.
+3. GitHub > **vqx7/Ironlog** > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**: name `SUPA_DB_URL`, the URI as its value, **Add secret**.
+4. In your password manager, generate a passphrase of 32 or more characters and save it as "Ironlog backup passphrase". Add it as a second secret named `BACKUP_PASSPHRASE`.
+5. Tell Claude. Claude starts the backup by hand once (Actions > **Nightly backup** > **Run workflow**) and sends you the link to its green run.
+
+## Main's protection (2.95.1, about 2 minutes, any time)
+
+Claude can't read this setting, so it is checked by you once. The `test` check waits on every other job, so requiring it requires all of them; if any job fails or is skipped, `test` fails.
+1. GitHub > **vqx7/Ironlog** > **Settings** > **Branches** (or **Rules** > **Rulesets**) > the rule for `main`.
+2. It should have **Require a pull request before merging** and **Require status checks to pass**, with `test` in the list. Add `test` if it is missing. Leave **Require branches to be up to date** off: the stacked pull requests are merged one after another, and each would otherwise wait for another full run.
+3. Turn on **Do not allow bypassing the above settings**, so nobody, Claude included, can merge past a red run.
+4. Screenshot the page for Claude.
+
 ## When 2.95 is on the preview (Claude gives the exact text then)
 
 The preview moves to its own address and its own accounts, so it never touches your real log:
@@ -72,7 +89,7 @@ Status: to do. The app says "1 hour" on the screens that send them (2.94); this 
 Status: to do; tell Claude where each step stands. Step 3's Dependabot alerts are on (checked by Claude on 2026-12-20, no open alerts). Each step is free, and none of them stops Claude from building and publishing.
 1. **Your email** (the one every reset link goes to): turn on two-step verification with an authenticator app or a passkey. Everything else can be reset from this inbox, so it comes first.
 2. **GitHub:** your photo > Settings > Password and authentication > enable two-factor authentication (authenticator app or passkey). Save the recovery codes in your password manager.
-3. **GitHub, the Ironlog repository:** Settings > Advanced Security (or Code security) > turn on **Dependabot alerts**, **Secret Protection** and **Push protection**. They warn you if a key is ever committed by mistake. The repository stays public for now: free GitHub Pages needs that, and nothing secret is in it (the Supabase keys in it are the public ones; row level security protects the data). It stays public until a public launch (your decision 6, 2026-12-20).
+3. **GitHub, the Ironlog repository:** Settings > Advanced Security (or Code security) > turn on **Dependabot alerts**, **Dependabot security updates**, **Secret Protection** and **Push protection**. They warn you if a key is ever committed by mistake. The repository stays public for now: free GitHub Pages needs that, and nothing secret is in it (the Supabase keys in it are the public ones; row level security protects the data). It stays public until a public launch (your decision 6, 2026-12-20).
 4. **GitHub:** main is protected: done 2026-10-15 (a pull request and the `test` check, no deletion or force push).
 5. **GitHub, what Claude can reach:** your photo > Settings > Applications > Installed GitHub Apps > the Claude app > Configure > Repository access: **Only select repositories**, with `Ironlog` only (checked 2026-10-27: it reaches Ironlog and not `ironlog-feedback`). Nothing automated reads a ticket. You can revoke it here at any time.
 6. **Supabase:** your account (top right) > Account preferences > Security > enable multi-factor authentication. Then Authentication > Sign In / Providers > Email: keep **Confirm email** on. Then Advisors > Security Advisor > Refresh: only the Leaked Password Protection warning should remain (Pro plan; the app checks passwords itself).

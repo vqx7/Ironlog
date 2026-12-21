@@ -57,6 +57,13 @@ const server = http.createServer((req, res) => {
     ok(named.every(n => lic.t.includes(`==== ${n}`)), 'LICENSES.txt carries the notice of every package bundled, the account connector and each package inside it', named.filter(n => !lic.t.includes(`==== ${n}`)));
   }
   ok(lic.label === 'Open-Source Licenses', 'the licenses link is named in title style (Open-Source Licenses)', lic.label);
+  // The copyright line (2.95.1, item 94; V 2026-12-21: "VS" until he gives his full legal name), one value in config.ts:
+  // in Settings under the version, and in the repository's README and CHANGELOG's home, README.md.
+  {
+    const shown = await page.evaluate(() => { const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const v = [...document.querySelectorAll('#view p')].find(p => /^Version /.test(p.textContent.trim())); const next = v && v.parentElement ? [...v.parentElement.querySelectorAll('p')].map(p => p.textContent.trim()) : []; L.state.settings.onboarded = ob; L.ui.tab = 'today'; L.render(); return next; });
+    const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+    ok(cfg.COPYRIGHT === '© 2026 VS' && shown.includes(cfg.COPYRIGHT) && readme.includes(`${cfg.COPYRIGHT}. All rights reserved.`), `the copyright line, "${cfg.COPYRIGHT}", is in Settings beside the version and in the README`, { cr: cfg.COPYRIGHT, shown });
+  }
   // The icons drawn with another set's path data carry that set's notice (2.92, item 116: tests/../assets/licenses).
   ok(/==== Lucide icons/.test(lic.t) && /Cole Bemis/.test(lic.t) && /ISC License/.test(lic.t), 'LICENSES.txt carries Lucide\'s notice, with Feather\'s, for the icons drawn with their path data');
   await page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });

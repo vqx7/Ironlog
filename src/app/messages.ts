@@ -1,4 +1,4 @@
-/* Every message the app raises at the foot of the page, declared once (master plan, Change 7; V's items 2, 9, 22,
+/* Every message the app raises under the top bar, declared once (master plan, Change 7; V's items 2, 9, 22,
    77): its words, whose it is, when it is raised, whether it offers Undo and how long it stays. A message is raised
    only through this table: the screens by toast.ts's say, sayWith and sayOnce, storage and sync by fx's, and
    tests/hygiene.js refuses a toast raised any other way. Whose it is sets when it shows (toast.ts): an answer to the

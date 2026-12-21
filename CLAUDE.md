@@ -13,7 +13,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r144, version 2.95, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r145, version 2.95.1, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -22,6 +22,7 @@ stand-in cloud.
 ## Where to look
 
 - `docs/VISION.md`: what Ironlog is for, V's words. Read it first.
+- `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
   process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
@@ -55,10 +56,12 @@ stand-in cloud.
    removes a suite or a check, changes what a check asserts, or takes a suite out of the run, unless PENDING.md's table
    "Checks changed or removed" names it with the reason (`scripts/testtrust.js`; a ceiling lowered or a floor raised
    needs none). Mutation testing (`scripts/mutate.js`, weekly) shows which rules of the core no check holds.
-5. Releases are stacked (each pull request on the one before), so the preview carries the whole stack. Each release is
-   right the first time; the check-ins below replace a review a stack (V, 2026-12-20, replacing the rule of
-   2026-12-13). Claude merges the stack in order once its check-ins are done and every job on each head is green (V,
-   2026-12-13: "Just do it correctly for me").
+5. A release may stack on the one before (its pull request on the other's branch). Each release is right the first
+   time, and Claude merges it as soon as its own run is green on its head and its preview looks right, in order, not
+   held for the stack's end (V, 2026-12-21, replacing the rule of 2026-11-07 that nothing merges until a release
+   carries something new); the stack's walkthrough still runs at its end. At most two release pull requests are open,
+   and none stays green for more than three days without being merged or closed (`scripts/operations.js` fails the
+   day's check otherwise). Main tags each release it publishes (`v2.95.1`) and `CHANGELOG.md` says what it changed.
 6. Storage and sync keep the highest bar, because a lost log cannot be rebuilt. Ironlog is built for many lifters, each
    with one account across their devices: a fault a lifter can reach by ordinary use of the app, on one phone or on
    their own phones and tabs, is fixed at its cause in the release that finds it. A case no lifter reaches that way
@@ -95,6 +98,7 @@ Evidence-based, scoped to what changed, never a hunt for problems.
 | Every release | Every test, the wording and cross-screen checks, and a claims check on the message to V | Machines, claims check |
 | A release on the preview | One short message: what changed, pictures, a five-minute optional try for V | Housekeeper |
 | End of each stack | A lifter walkthrough of only the journeys that stack changed, on the preview at phone size | Lifter test, design lead |
+| Every day, on main | The live site, the last backup, the database ping, `docs/OPERATIONS.md`'s date, the pull request rules; the week's scorecard (`scripts/operations.js`; a failure emails V) | Machines |
 | Twice: after Stack 3, and after Stack 5 | A whole-app walkthrough of every core journey (first run, a full workout, a past workout, an edit, Stats, a break) | Lifter test |
 | The saving stack | Rule 11's one recheck by someone who didn't write it | A separate agent |
 
@@ -162,8 +166,10 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
 - `scripts/cloud-supabase.js` and `supabase.config.json`: accounts and sync for the installed app (the publishable
   key is public; row level security protects the data). The secret key never goes in this repo.
 - `supabase/functions/delete-account/index.ts` and `supabase/functions/feedback-to-issue/index.ts`: the server
-  functions for Delete my account and problem reports. `.github/workflows/publish.yml` tests and publishes;
-  `.github/workflows/keepalive.yml` pings the free project daily.
+  functions for Delete my account and problem reports. `.github/workflows/publish.yml` tests, publishes and tags;
+  `.github/workflows/keepalive.yml` pings the free project daily; `backup.yml` backs it up every night
+  (`scripts/backup.js`); `operations.yml` runs the daily operations check and scorecard (`scripts/operations.js`).
+  `CHANGELOG.md` says what each release changed.
 - `baselines/`: every published build since r11, with `baselines/SHA256SUMS`. `tests/migration.js` saves data with
   each and loads it into the current build. Never delete them. After publishing, copy the build it replaced here
   and add it to `tests/migration.js`.
@@ -193,11 +199,16 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   WebKit and, if they pass, publishes the preview to `gh-pages` under `preview/` (one slot: the latest pull request
   wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
   Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
-- `main` is protected (a pull request and the `test` check). Claude merges the stack in order through GitHub's API once
-  the stack's check-ins are done and every job on each head is green (V, 2026-12-13 and 2026-12-20), one at a time:
-  each merge's run on main finishes green before the next is merged (V, 2026-12-01: merged and checked one at a time),
-  until V decides NEW-271 (whether the publishes between the merges of a stack may be skipped). Check GitHub before
-  saying whether a pull request is merged.
+- `main` is protected (a pull request and the `test` check, which waits on every other job). Claude merges each
+  release through GitHub's API as soon as its own run is green (rule 5), in order. On main, a merge whose files are
+  byte for byte its pull request head's, whose run passed every job, is built and published without running the
+  suites again; anything else runs every job (`scripts/tested.js`; V, 2026-12-21, NEW-271). When the next release's
+  run is green before main has published the one before, Claude merges it and stops main's older run, so main tests
+  and publishes the newer one, whose own run held everything the older one did; nothing is published that its own
+  files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
+  pull request is pointed at `main`.
+- The update bot's weekly pull requests (`.github/dependabot.yml`) run every suite and publish no preview. Their
+  change is made again on the next release's branch, which then carries it, and the bot's pull request is closed.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
