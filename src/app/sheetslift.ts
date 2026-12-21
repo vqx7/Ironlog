@@ -22,7 +22,9 @@ import {
   liftMax,
   liftU,
   listLabel,
-  loadReadOf
+  loadReadOf,
+  itemName,
+  shownEx
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -72,8 +74,8 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const e = EX(b.exId);
   const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b.exId)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b)}</h3>${closeX()}</div>
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -146,7 +148,7 @@ export function unitSheet(m: { b: number }): TemplateResult | null {
 export function machineSheet(m: { b: number; naming?: string | undefined }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   const ms = liftMachines(b.exId);
   if (m.naming != null) return machineNameSheet(m.b, b.exId, m.naming);
   // The machine in use: one added and not saved is listed as New machine (by its name once given) until it is saved.
@@ -262,7 +264,7 @@ export function calibrationSheet(m: {
 }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
     <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>

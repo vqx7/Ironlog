@@ -179,6 +179,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           const it = day.items.find(i => i.exId === x.from && mine(i));
           if (it) {
             it.exId = x.to;
+            if (x.vr) it.vr = x.vr;
+            else delete it.vr;
             if (x.plan) {
               Object.assign(it, x.plan);
               if (x.plan.jump == null) delete it.jump;
@@ -194,7 +196,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               uid: uid(),
               exId: x.exId,
               ss: null,
-              ...(pm ? { pm: true as const } : {})
+              ...(pm ? { pm: true as const } : {}),
+              ...(x.vr ? { vr: x.vr } : {})
             });
         // Each superset kept: its exercises side by side, in the order done, under one link.
         for (const ids of u.ss || []) {

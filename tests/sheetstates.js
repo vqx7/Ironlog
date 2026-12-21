@@ -36,6 +36,7 @@ const SHEETS = [
   ['an exercise\'s history', DEMO, OPEN({ kind: 'exhist', exId: 'bench' }), /Bench/],
   ['the exercise menu in a session', DEMO + START, TAP('bMenu', { b: '0' }), /Equipment/],
   ['the Equipment sheet in a session', DEMO + START, TAP('bMenuDo', { op: 'machineOpen', b: '0' }), /Add Equipment/],
+  ['Make a Variation in a session', DEMO + START, TAP('bMenuDo', { op: 'varOpen', b: '0' }), /Make and Swap In/],
   ['Take a Break, an injury', DEMO, TAP('brkOpen', { k: 'injury' }), /Flag/],
   ['an injury cleared', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'',date:L.today()}];L.saveNow();", TAP('injClear', { id: 'i1' }), /Chest cleared\./],
   ['the recap after Finish', DEMO + START + "{const b=L.state.draft.ex[0];b.sets.forEach(x=>{x.r=8;x.done=true;if(x.w==null)x.w=b.sw||40;});L.state.draft._rampAsked=true;L.state.draft._leftAsked=true;}", 'L.ACT.finishNow();await new Promise(r=>setTimeout(r,300));', /working sets/],

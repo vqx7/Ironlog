@@ -571,7 +571,8 @@ export function rankExercisesIn(
   const need = (m: string): number => (!hasTargetIn(M, m) ? 0 : Math.max(0, bandOfIn(M, m)[0] - (r7[m] || 0)));
   for (const e of M.s.exercises) {
     // A Limited equipment session offers only what the gym has.
-    if (e.archived || inS.has(e.id) || exInjuryIn(M, e) || (d.equip && !d.equip.includes(e.equip))) continue;
+    // A variation that counts with another lift is that lift under another name (liftOfIn): the lift is offered, not it.
+    if (e.archived || e.of || inS.has(e.id) || exInjuryIn(M, e) || (d.equip && !d.equip.includes(e.equip))) continue;
     const m = e.primary;
     const hi = bandOfIn(M, m)[1];
     const r7m = r7[m] || 0;
@@ -736,6 +737,7 @@ export function swapCandsIn(
     .filter(
       e =>
         !e.archived &&
+        !e.of &&
         e.id !== origId &&
         e.primary === o.primary &&
         !!e.timed === !!o.timed &&

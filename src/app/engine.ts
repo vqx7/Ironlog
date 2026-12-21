@@ -12,7 +12,7 @@ import { EXIn, UIn, exInjuryIn, liftModelIn, liftUIn, newMachineNameIn } from '.
 import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, sinceLongBreakOnIn } from './analytics';
 import { atCapOfIn, capOfIn, gymRackIn, loadFloorIn } from './gym';
 import { DEFAULT_STEP, fromDIn, loadReadIn, toDIn, otherUnitIn } from './units';
-import { fmtWIn, listLabelIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
+import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
 import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS, pctOf } from './util';
 import {
   BACK_DAYS,
@@ -37,7 +37,7 @@ import {
   FATIGUE_RIR
 } from './formulas';
 import { KIN_UNI, injLabel, isCompound, loadMode, noE1, onMachines, patternOf, rackKind } from './library';
-import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
+import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, rangeWords, repSpan } from './format';
 import { overSets } from './session';
 import {
   BIG_STEP_REPS,
@@ -237,7 +237,7 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       ...base,
       w: lw,
       lastR: Array<number>(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-      text: `${base.away ? `Back after ${awayWords(base.away)}` : 'First time'}, ${lightWord(opts)}. About ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, from your ${EXIn(M, base.kin).name}. Half the usual sets, nothing to beat.`
+      text: `${base.away ? `Back after ${awayWords(base.away)}. ` : ''}A guess from ${EXIn(M, base.kin).name}, ${lightWord(opts)}: about ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`
     };
   }
   if (!base.last || base.w == null) return base;
@@ -718,7 +718,6 @@ function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: stri
      this one, by up to 25% in the first sessions (jumpCap), so a load picked light is fine. */
   const rr = +plan.rir || 0;
   const reps = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? '' : 's'}`;
-  const stop = rr >= 1 ? `stopping with about ${rr} still in you` : 'to the last rep you can do well';
   const spare = rr >= 1 ? `about ${rr} to spare` : 'to the last good rep';
   const kin = !ex.bw ? kinStartIn(M, ex, plan, T) : null;
   /* Back after a long break, it is said as the time away, not as new; on a machine or equipment new to a lift done
@@ -739,7 +738,7 @@ function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: stri
     return {
       ...was,
       w: kin.w,
-      text: `${lead}. About ${loadLabelIn(M, ex, kin.w)} ${UIn(M)}${loadNote(ex)} for ${reps}, from your ${kin.ex.name} (${kin.set}, ${fmtDateFrom(kin.date, M.today())}), ${stop}. If the first set is off, change the load.`,
+      text: `${lead === 'First time' ? '' : `${lead}. `}A guess from ${kin.ex.name}: about ${loadLabelIn(M, ex, kin.w)} ${UIn(M)}${loadNote(ex)} for ${reps}, ${spare}.`,
       lastR: [],
       last: '',
       target: '',
@@ -1194,11 +1193,30 @@ function kinOfIn(M: Model, ex: ExerciseLike | null | undefined, T: string): { ex
     !['barbell', 'dumbbell', 'kettlebell', 'landmine', 'other'].includes(ex.equip)
   )
     return null;
+  const I = IDXIn(M);
+  const from = addDays(T, -KIN.days);
+  /* A variation made from a lift (Make a Variation, Separate) starts from that lift, the lifter's own word for what it is
+     like, when its loads read the same way (equipment, how the load is entered, one side or both); the app never decides
+     two lifts are alike on its own there. */
+  const own = ex.from ? EXIn(M, ex.from) : null;
+  if (
+    own &&
+    own.id === ex.from &&
+    !own.bw &&
+    !own.assist &&
+    !own.timed &&
+    !noE1(own) &&
+    own.equip === ex.equip &&
+    loadMode(own) === loadMode(ex) &&
+    !!own.perSide === !!ex.perSide
+  ) {
+    const xs = (I.byEx[own.id] || []).filter(x => x.date <= T && !offTarget(x));
+    const x = xs[xs.length - 1];
+    if (x && x.date >= from) return { ex: own, x };
+  }
   const pat = patternOf(ex);
   if (!pat) return null;
-  const I = IDXIn(M);
   let best: { ex: ExerciseLike; x: Exposure } | null = null;
-  const from = addDays(T, -KIN.days);
   for (const id of Object.keys(I.byEx)) {
     if (id === ex.id) continue;
     const e = EXIn(M, id);
@@ -1226,15 +1244,9 @@ function kinOfIn(M: Model, ex: ExerciseLike | null | undefined, T: string): { ex
 }
 
 /* The start a close variation gives a lift with no history (above): the
-   related lift, the session it came from, the load, and the set it was read
-   from. The best set is kept with the estimate, as the ! after set says;
-   toD and fromD of a number are numbers, as the other ! say. */
-function kinStartIn(
-  M: Model,
-  ex: ExerciseLike,
-  plan: Plan,
-  T: string
-): { ex: ExerciseLike; date: string; w: number; set: string } | null {
+   related lift and the load, said as a guess from that lift. toD and fromD
+   of a number are numbers, as the ! say. */
+function kinStartIn(M: Model, ex: ExerciseLike, plan: Plan, T: string): { ex: ExerciseLike; w: number } | null {
   const k = kinOfIn(M, ex, T);
   if (!k) return null;
   const x = k.x;
@@ -1242,7 +1254,7 @@ function kinStartIn(
   const at = atLoad(x.pts, wl);
   const best = bestFit(at, p => p.rq);
   if (best == null) return null;
-  const { est, set } = best;
+  const { est } = best;
   const mid = Math.round((+plan.repMin + +plan.repMax) / 2);
   const q = Math.min((+plan.rir || 0) + FATIGUE_RIR, E1_MAX_RIR);
   const want = e1inv(est * (isCompound(ex) ? KIN.compound : KIN.isolation), mid + q);
@@ -1264,8 +1276,7 @@ function kinStartIn(
   const floor = loadFloorIn(M, ex);
   if (floor > 0 && w < floor - EPS) w = floor;
   if (!(w > 0)) return null;
-  const s0 = set!;
-  return { ex: k.ex, date: x.date, w, set: `${listLabelIn(M, k.ex, s0.w, s0.u)}×${s0.r}` };
+  return { ex: k.ex, w };
 }
 
 /* Timed holds: double progression on seconds. Beat the total time at the same

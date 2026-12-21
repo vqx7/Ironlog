@@ -17,7 +17,6 @@ import {
   effU,
   effW,
   EX,
-  exName,
   fmtWOf,
   fromDOf,
   greyU,
@@ -28,7 +27,8 @@ import {
   liftU,
   listLabel,
   loadReadOf,
-  typedBoundOf
+  typedBoundOf,
+  itemName
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -627,7 +627,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const bi = Number(t.dataset.b);
     const b = state.draft && state.draft.ex[bi];
     if (!b) return;
-    openModal({ kind: 'note', bi, title: `Note: ${exName(b.exId)}`, text: b.note || '' });
+    openModal({ kind: 'note', bi, title: `Note: ${itemName(b)}`, text: b.note || '' });
   },
   noteSave() {
     const m = ui.modal;

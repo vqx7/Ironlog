@@ -19,7 +19,6 @@ import {
   effU,
   effW,
   EX,
-  exName,
   fromDOf,
   greyU,
   greyW,
@@ -29,7 +28,8 @@ import {
   lightZero,
   oddLoad,
   saidLoad,
-  toDOf
+  toDOf,
+  itemName
 } from './live';
 import { state, ui } from './store';
 import { blockDone, newRow, editFp, madeLoad, setLoad } from './session';
@@ -640,14 +640,14 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
        when the sets left show one load and reps, else "Log These 2", each named in the question. */
     if (blocked)
       confirmBox(
-        `${exName(b.exId)}: ${sets} left`,
+        `${itemName(b)}: ${sets} left`,
         `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
         'Skip the Rest',
         skip
       );
     else
       confirmBox(
-        `${exName(b.exId)}: ${sets} left`,
+        `${itemName(b)}: ${sets} left`,
         `${alike ? `Skip them, or log ${n === 1 ? 'it' : 'them'} at ${alike}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
         'Skip the Rest',
         skip,

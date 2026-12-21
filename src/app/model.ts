@@ -691,6 +691,20 @@ export function exStoredIn(M: Model, id: string): ExerciseLike {
 /** An exercise's name by id. */
 export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name;
 
+/* A variation that counts with another lift (Make a Variation) is that lift under another name: a workout or plan holds
+   it as the lift (exId) named by the variation (vr), so every reading of the lift reads it and none needs to know. A
+   variation whose lift the log no longer holds is a lift of its own. */
+/** The lift a pick of exercise `id` is held as, and the variation it is done as when it counts with another (above). */
+export function liftOfIn(M: Model, id: string): { exId: string; vr?: string } {
+  const of = exStoredIn(M, id).of;
+  return of && of !== id && M.s.exercises.some(x => x.id === of) ? { exId: of, vr: id } : { exId: id };
+}
+/** The name a workout's or a plan's exercise is shown by: the variation it is done as, else its lift's. */
+export function itemNameIn(M: Model, x: { exId: string; vr?: string | undefined }): string {
+  const v = x.vr ? exStoredIn(M, x.vr) : null;
+  return v && v.of === x.exId ? v.name : exNameIn(M, x.exId);
+}
+
 /** The routine in use: the one chosen, else the first. */
 export function activeRoutineIn(M: Model): Routine {
   return activeOf(M.s.routines, M.s.activeRoutineId);

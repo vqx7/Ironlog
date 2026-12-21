@@ -19,6 +19,8 @@ import {
   fmtWOf,
   fromDOf,
   liftMax,
+  itemName,
+  liftOf,
   liftU,
   planFor,
   stepReadOf,
@@ -118,9 +120,12 @@ function pickAddDay(m: PickerModal, id: string): void {
     rerenderKeepScroll();
     return;
   }
+  // A variation that counts with another lift is planned as that lift, named by it (liftOf).
+  const L = liftOf(id);
+  const it = { ...newItem(L.exId), ...(L.vr ? { vr: L.vr } : {}) };
   act(
     () => {
-      d.items.push(m.pm && R.schedule === 'weekly' ? { ...newItem(id), pm: true } : newItem(id));
+      d.items.push(m.pm && R.schedule === 'weekly' ? { ...it, pm: true } : it);
       Object.assign(d, trainOn(d));
     },
     { core: true }
@@ -136,13 +141,17 @@ function pickSwapItem(m: PickerModal, id: string): void {
   const f = findItem(m.uid);
   if (f) {
     const day = f.r.days[f.di];
-    const q = swapPlan(f.it, f.it.exId, id, f.r, day ? day.id : undefined);
+    // A variation that counts with another lift is planned as that lift, named by it (liftOf).
+    const L = liftOf(id);
+    const q = swapPlan(f.it, f.it.exId, L.exId, f.r, day ? day.id : undefined);
     act(
       () => {
         Object.assign(f.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
         if (q.jump != null) f.it.jump = q.jump;
         else delete f.it.jump;
-        f.it.exId = id;
+        f.it.exId = L.exId;
+        if (L.vr) f.it.vr = L.vr;
+        else delete f.it.vr;
       },
       { core: true }
     );
@@ -160,7 +169,8 @@ function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
     ss: p.ss ?? null,
     ...(d.deload || d.light ? { sets: Math.max(1, Math.ceil(p.sets / 2)) } : {})
   });
-  const p0 = planFor(id, null, d.dayId, false, d.date, partOf(d));
+  // A variation that counts with another lift is planned as that lift (liftOf); the block is named by it (newBlock).
+  const p0 = planFor(liftOf(id).exId, null, d.dayId, false, d.date, partOf(d));
   const nb = newBlock(id, half(p0), { deload: !!d.deload, light: !!d.light, before: d.date });
   if (d.deload || d.light) nb.full = +p0.sets;
   // An old best is one set: the row left to type its load and reps, nothing more to skip at Finish.
@@ -331,8 +341,37 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
     rerenderKeepScroll();
     return;
   }
-  const orig: DraftBlock = structuredClone(b);
   const did = d.id;
+  /* A variation that counts with this lift, or the lift itself on a card done as one, only names the card: the same lift,
+     its sets, target and loads as they are (liftOf). */
+  const L = liftOf(id);
+  if (L.exId === b.exId) {
+    const was = b.vr;
+    if ((L.vr || '') === (was || '')) {
+      rerenderKeepScroll();
+      return;
+    }
+    act(
+      () => {
+        if (L.vr) b.vr = L.vr;
+        else delete b.vr;
+      },
+      {
+        inProgress: true,
+        undo: () => {
+          const dd = state.draft;
+          if (!dd || dd.id !== did || !dd.ex.includes(b)) return false;
+          if (was) b.vr = was;
+          else delete b.vr;
+          return true;
+        }
+      }
+    );
+    rerenderKeepScroll();
+    sayWith('swapped', { lift: EX(id).name });
+    return;
+  }
+  const orig: DraftBlock = structuredClone(b);
   // Sets ticked or typed stay with the exercise they were done on, typed and not ticked too.
   const done = b.sets.filter(x => !rowBlank(b, x));
   const left = b.sets.filter(x => !x.warm && !x.drop && rowBlank(b, x)).length;
@@ -341,7 +380,7 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   if (done.length && !left && !m.all) {
     const nn = EX(id).name;
     confirmBox(
-      `Every set of ${EX(b.exId).name} is logged.`,
+      `Every set of ${itemName(b)} is logged.`,
       `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
       'Move the Sets',
       () => applyPick({ ...m, all: 'move' }, id),
@@ -353,7 +392,7 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   const nb = newBlock(
     id,
     {
-      ...swapPlan(b.plan, b.exId, id, null, d.dayId),
+      ...swapPlan(b.plan, b.exId, L.exId, null, d.dayId),
       sets: done.length && left ? left : Math.max(1, rows || +b.plan.sets || 1)
     },
     { deload: !!d.deload, light: !!d.light, before: d.date }
@@ -364,7 +403,7 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
     return;
   }
   nb.swappedFrom = b.swappedFrom || b.exId;
-  if (nb.swappedFrom === id) nb.swappedFrom = null;
+  if (nb.swappedFrom === nb.exId) nb.swappedFrom = null;
   /* Swapped to the exercise just after it (or just before it, when nothing
      stays behind): the sets go to that one, so the lift is one exercise. */
   const ni = done.length
@@ -435,6 +474,42 @@ const newEx = (name: string, primary: string): ExEdit => ({
   archived: false,
   perSide: false
 });
+/* A variation is the lift's record under its own id and name, as the lifter's own exercise, with its muscles, equipment,
+   loads and cues; its goal and the machines or equipment the lift was done on are the lift's own. It names the lift it
+   counts with (of) or the one it was made from (from). */
+/** A variation of lift `o` named `name` (above). */
+function variationOf(o: Exercise, name: string, counts: boolean): Exercise {
+  const {
+    goal: _g,
+    goalU: _gu,
+    machines: _m,
+    machineU: _mu,
+    machineSet: _ms,
+    machineKind: _mk,
+    equipOwn: _eo,
+    of: _of,
+    from: _fr,
+    ...rest
+  } = structuredClone(o);
+  return {
+    ...rest,
+    id: 'c_' + uid(),
+    name,
+    custom: true,
+    archived: false,
+    ...(counts ? { of: o.id } : { from: o.id })
+  };
+}
+/** The variation sheet open, or null. */
+const variationOpen = (): Extract<Modal, { kind: 'variation' }> | null => {
+  const m = ui.modal;
+  return m && m.kind === 'variation' ? m : null;
+};
+/** The name typed in the variation sheet. */
+const typedName = (): string => {
+  const el = document.getElementById('varName');
+  return el instanceof HTMLInputElement ? el.value : '';
+};
 /** The editor sheet open, or null. */
 const editorOpen = (): (ExEditSheet & { kind: 'exEdit' }) | null => {
   const m = ui.modal;
@@ -528,6 +603,12 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // The log's own exercise: a deleted one has nothing to edit.
     const src = state.exercises.find(x => x.id === t.dataset.ex);
     if (!src) return;
+    // A variation that counts with a lift has that lift's settings: it opens as itself, to be renamed (variationSheet).
+    const L = liftOf(src.id);
+    if (L.vr) {
+      openModal({ kind: 'variation', exId: L.exId, edit: src.id, name: src.name, with: true });
+      return;
+    }
     /* The lift as on the machine it is on (model.ts EXIn), as every screen shows it: its numbers in the unit that
        machine's weights are in, and how it is loaded as that machine is. What is saved is the lift's own (exSave). */
     const on = EX(src.id);
@@ -538,6 +619,85 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     e.maxRaw = sh.max;
     e.barRaw = sh.bar;
     openModal({ kind: 'exEdit', isNew: false, e });
+  },
+  /* Make a Variation: from a workout's ⋯ menu, of the card's lift, named as the card is; from Edit Exercise, of the lift
+     as saved, returning there on Cancel. Separate is picked when it opens (V, 2026-12-21). */
+  varOpen(t) {
+    const bi = t.dataset.b;
+    const d = state.draft;
+    const b = bi != null && d ? d.ex[Number(bi)] : undefined;
+    if (b) {
+      openModal({ kind: 'variation', exId: b.exId, name: itemName(b), with: false, b: Number(bi) });
+      return;
+    }
+    const m = editorOpen();
+    const e = m && state.exercises.find(x => x.id === m.e.id);
+    if (!m || !e) return;
+    openModal({ kind: 'variation', exId: e.id, name: e.name, with: false, back: m });
+  },
+  varKind(t) {
+    const m = variationOpen();
+    if (!m) return;
+    m.name = typedName();
+    m.with = t.dataset.v === 'with';
+    renderModal();
+  },
+  varBack() {
+    const m = variationOpen();
+    if (m && m.back) openModal(m.back);
+    else closeModal();
+  },
+  varMake() {
+    const m = variationOpen();
+    if (!m) return;
+    const name = typedName().trim();
+    if (!name) {
+      say('nameTheExercise');
+      return;
+    }
+    const taken = (id?: string): boolean =>
+      state.exercises.some(x => x.id !== id && x.name.trim().toLowerCase() === name.toLowerCase());
+    // Renaming a variation that counts with a lift: its name, nothing else.
+    if (m.edit) {
+      const v = state.exercises.find(x => x.id === m.edit);
+      if (!v) return closeModal();
+      if (taken(v.id)) {
+        say('variationOwnName');
+        return;
+      }
+      act(
+        () => {
+          v.name = name;
+        },
+        { core: true }
+      );
+      closeModal();
+      rerenderKeepScroll();
+      say('exerciseSaved');
+      return;
+    }
+    const o = state.exercises.find(x => x.id === m.exId);
+    if (!o) return closeModal();
+    if (taken()) {
+      say('variationOwnName');
+      return;
+    }
+    const v = variationOf(o, name, m.with);
+    act(
+      () => {
+        state.exercises.push(v);
+      },
+      { core: true }
+    );
+    // In a workout it takes the card's place as a swap does (pickSwapBlock): a variation that counts names the card only.
+    const d = state.draft;
+    if (m.b != null && d && d.ex[m.b]) {
+      applyPick({ kind: 'picker', mode: 'swapBlock', b: m.b, title: 'Swap Exercise', q: '', m: '' }, v.id);
+      return;
+    }
+    closeModal();
+    rerenderKeepScroll();
+    sayWith('variationMade', { lift: name });
   },
   secToggle(t) {
     const m = editorOpen();

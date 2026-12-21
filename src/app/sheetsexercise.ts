@@ -25,7 +25,7 @@ import { state, ui } from './store';
 import { holoLine, labelTip, tipButton } from './view';
 import { closeX } from './sheetsmisc';
 import { howToLink } from './sheetslift';
-import type { ExEditSheet } from './modals';
+import type { ExEditSheet, Modal } from './modals';
 import { rirOff } from './effort';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
@@ -79,7 +79,29 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for This Lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
     <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest Available (${liftU(e)}${e.bw ? ', Added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>
-    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m.back ? 'exBack' : 'mClose'}>${m.back ? 'Back' : 'Cancel'}</button></div>${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
+    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m.back ? 'exBack' : 'mClose'}>${m.back ? 'Back' : 'Cancel'}</button></div>${m.isNew ? '' : html`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
+}
+
+/* Make a Variation (item 147; V 2026-12-21: "Separate" picked when it opens, no overexplaining): a name, starting from
+   the lift's, and how it counts, each choice in one short line. In a workout it is made and swapped in; from Edit
+   Exercise it is made and saved. A variation that counts with a lift opens here to be renamed: what it counts with is
+   said, not changed, since its workouts are that lift's. */
+/** The Make a Variation sheet, or a counted variation's own (above). */
+export function variationSheet(m: Extract<Modal, { kind: 'variation' }>): TemplateResult {
+  const o = EX(m.exId);
+  const choice = (v: 'with' | 'own', head: string, sub: string): TemplateResult => {
+    const on = v === 'with' ? m.with : !m.with;
+    return html`<button type="button" class=${'mcrow' + (on ? ' on' : '')} data-act="varKind" data-v=${v} aria-pressed=${String(on)}><span class="mcdot"></span><span class="mcl"><b>${head}</b><span class="mcsub">${sub}</span></span></button>`;
+  };
+  const main = m.edit ? 'Save' : m.b != null ? 'Make and Swap In' : 'Make Variation';
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.edit ? 'Edit Variation' : 'Make a Variation'}</h3>${closeX()}</div>
+    <label class="field">Name<input type="text" id="varName" maxlength=${LIMITS.exName} autocomplete="off" .value=${m.name} enterkeyhint="done"></label>
+    ${
+      m.edit
+        ? html`<p class="small u-mt10"><b>Counts with ${o.name}</b><br><span class="muted">Same history, targets and PRs</span></p>`
+        : html`<div class="mclist u-mt10">${choice('with', `Counts with ${o.name}`, 'Same history, targets and PRs')}${choice('own', 'Separate', 'Own history, targets and PRs')}</div>`
+    }
+    <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="varBack">Cancel</button></div></div>`;
 }
 
 /* The 3D body is mounted by the sheet host once the sheet is drawn (its

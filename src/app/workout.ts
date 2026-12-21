@@ -25,7 +25,7 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, effW, EX, exName, fmtWOf, greyW, liftU, saidLoad, tapStep } from './live';
+import { bodyU, draftMachine, effW, EX, fmtWOf, greyW, liftU, saidLoad, tapStep, itemName, shownEx } from './live';
 import { sessionShown, state } from './store';
 import {
   RIR_OPTS,
@@ -459,7 +459,7 @@ function blockPart(
   calIdx: number,
   bwAt: number
 ): TemplateResult {
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   const p = b.plan;
   const ss = p.ss ? letters[p.ss] : null;
   const nr = !rirShow(ex);
@@ -486,7 +486,7 @@ function blockPart(
   const partner = ss
     ? d.ex
         .filter(x => x !== b && x.plan.ss === p.ss)
-        .map(x => exName(x.exId))
+        .map(x => itemName(x))
         .join(' + ')
     : '';
   const why = whyTarget(b);

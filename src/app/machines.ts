@@ -130,6 +130,7 @@ export function keptOnSession(p: Session, q: Session): Session {
 /** A block of a saved or running session, as the joins read it. */
 export type Joinable = {
   exId: string;
+  vr?: string | undefined;
   light?: boolean | undefined;
   nw?: true | undefined;
   mc?: string | undefined;

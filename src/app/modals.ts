@@ -227,6 +227,18 @@ export type Modal =
   | (SheetBase & { kind: 'unit'; b: number })
   // The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
   | (SheetBase & { kind: 'machine'; b: number; naming?: string | undefined })
+  /* Make a Variation of lift `exId`: from a workout's card `b` (made and swapped in) or from Edit Exercise (`back`, made
+     and saved); `edit` the id of a variation that counts with it, opened to rename. The name as typed and whether it
+     counts with the lift are kept while the sheet is open. */
+  | (SheetBase & {
+      kind: 'variation';
+      exId: string;
+      name: string;
+      with: boolean;
+      b?: number | undefined;
+      edit?: string | undefined;
+      back?: Modal | undefined;
+    })
   | (SheetBase & {
       kind: 'cal';
       b: number;

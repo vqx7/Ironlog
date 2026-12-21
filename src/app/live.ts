@@ -8,7 +8,7 @@
    adapter has the one form below: a function of the model,
    given LIVE. */
 
-import type { Model } from './model';
+import type { ExerciseLike, Model } from './model';
 import { freshCaches } from './model';
 import { state } from './store';
 import { today } from './util';
@@ -21,6 +21,8 @@ import {
   bandOfIn,
   exInjuryIn,
   exNameIn,
+  itemNameIn,
+  liftOfIn,
   freeModeIn,
   gymOfIn,
   injuredSetIn,
@@ -192,6 +194,13 @@ export const activeRoutine = live(activeRoutineIn);
 export const bandOf = live(bandOfIn);
 export const exInjury = live(exInjuryIn);
 export const exName = live(exNameIn);
+export const liftOf = live(liftOfIn);
+export const itemName = live(itemNameIn);
+/** A workout's or a plan's exercise as the screens show it: its lift, by the name of the variation it is done as, if any. */
+export function shownEx(x: { exId: string; vr?: string | undefined }): ExerciseLike {
+  const e = EX(x.exId);
+  return x.vr ? { ...e, name: itemName(x) } : e;
+}
 export const freeMode = live(freeModeIn);
 export const gymOf = live(gymOfIn);
 export const injuredSet = live(injuredSetIn);

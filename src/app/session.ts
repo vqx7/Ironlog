@@ -149,9 +149,11 @@ export function lastHead(b: DraftBlock, dup?: boolean): string {
    side are joined into one (live when a swap or an add lands next to the
    same exercise, and at Finish); apart (2nd and 4th), they stay where they
    were done, and the numbers read them together (sameExOnce in IDX). A
-   lighter block and a normal one are different work and never join. */
+   lighter block and a normal one are different work and never join, and
+   neither do a lift and a variation that counts with it (vr): each keeps
+   its own name, and the numbers read them together. */
 export function joinable(a: Joinable | null | undefined, b: Joinable | null | undefined): boolean {
-  return !!a && !!b && a.exId === b.exId && !a.light === !b.light;
+  return !!a && !!b && a.exId === b.exId && (a.vr || '') === (b.vr || '') && !a.light === !b.light;
 }
 
 /* Rows of a block made for the same exercise, appended to the one already
@@ -197,18 +199,20 @@ export function savedEx(b: DraftBlock): SessionEx {
         // The unit its load was entered in, last, as normalize writes it.
         ...(s.u && s.w ? { u: s.u } : {})
       })),
-    // The note's pictures; put last by picsLast once the plan's sets and a new-machine mark are on.
-    ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {})
+    // The note's pictures and the variation it was done as; put last by lastFields once the plan's sets and a new-machine mark are on.
+    ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
+    ...(b.vr ? { vr: b.vr } : {})
   };
 }
 
-/* A saved exercise's pictures go last, where normalize writes them, so a
-   session saved by Finish is the same text a reload reads. */
-/** The saved exercises with each one's pictures moved to the end of its fields. */
-export function picsLast(ex: readonly SessionEx[]): SessionEx[] {
+/* A saved exercise's pictures go last, then the variation it was done as,
+   where normalize writes them, so a session saved by Finish is the same text
+   a reload reads. */
+/** The saved exercises with each one's pictures, then its variation, moved to the end of its fields. */
+export function lastFields(ex: readonly SessionEx[]): SessionEx[] {
   return ex.map(b => {
-    const { pics, ...rest } = b;
-    return pics ? { ...rest, pics } : b;
+    const { pics, vr, ...rest } = b;
+    return pics || vr ? { ...rest, ...(pics ? { pics } : {}), ...(vr ? { vr } : {}) } : b;
   });
 }
 
@@ -303,7 +307,7 @@ export function draftSession(d: DraftLike, empty?: boolean): Session | null {
   if (d.editingId) return null;
   // The machine picked for a lift goes with it; one it was on by default is named when the workout is saved here (machineToSaveIn).
   const picked = (exId: string): string | null => d.ex.find(b => b.exId === exId && b.mc)?.mc ?? null;
-  const ex = picsLast(withNew(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, picked));
+  const ex = lastFields(withNew(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, picked));
   // A copy with nothing ticked is no session, unless asked for as the agreed copy of a join (keepLost), where it is the base with no sets.
   if (!ex.length && !empty) return null;
   const chk = cleanChk(d.chk);
@@ -346,7 +350,7 @@ export function joinAdjacent<X extends Joinable>(ex: readonly X[]): X[] {
   const out: X[] = [];
   for (const b of ex) {
     const a = out[out.length - 1];
-    if (a && a.exId === b.exId && !a.light === !b.light) {
+    if (a && joinable(a, b)) {
       a.sets = [...a.sets, ...b.sets];
       if (b.note && b.note.trim()) a.note = [a.note, b.note].filter(x => x && x.trim()).join(' ');
       // Both notes' pictures stay with the joined exercise, the first block's first, up to the note's limit.
@@ -499,11 +503,13 @@ export function editFp(d: {
     ex: d.ex.map(b => [
       b.exId,
       (b.note || '').trim(),
-      // A new machine or gym marked or taken off is an edit too, and so is another machine picked.
+      // A new machine or equipment added or taken off is an edit too, and so is another machine picked.
       !!b.nw,
       b.mc || '',
       // So is a picture added or taken off.
       (b.pics || []).join(),
+      // And the variation it was done as, named or taken off.
+      b.vr || '',
       b.sets.map(x => [
         x.w == null ? null : +x.w,
         x.r == null || x.r === '' ? null : +x.r,

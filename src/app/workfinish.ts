@@ -35,10 +35,12 @@ import {
   routineUpdates,
   sessModelMin,
   sinceBack,
-  listLabel
+  listLabel,
+  itemName,
+  shownEx
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, picsLast, setLoad, typedMin } from './session';
+import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, prSet, wasE } from './display';
 import { W, blkOpen, blkRef, own, redraw } from './workstate';
@@ -90,7 +92,7 @@ function uncheckedIn(d: Draft): { n: number; name: string }[] {
   const out: { n: number; name: string }[] = [];
   for (const b of d.ex) {
     const n = b.sets.filter(typedNotDone).length;
-    if (n) out.push({ n, name: EX(b.exId).name });
+    if (n) out.push({ n, name: itemName(b) });
   }
   return out;
 }
@@ -200,7 +202,7 @@ function askSetsLeft(d: Draft): boolean {
 function askRamps(d: Draft): boolean {
   const ramps: { bi: number; si: number; name: string; txt: string }[] = [];
   for (const b of d.ex) {
-    const e = EX(b.exId);
+    const e = shownEx(b);
     const wk = b.sets.filter(x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0);
     if (wk.length < 2) continue;
     const L = (x: DraftSet): number => bwLoad(e, d.date) + (+(x.w ?? 0) || 0);
@@ -357,7 +359,7 @@ export function finish(): void {
 export function finishNow(): void {
   const d = state.draft;
   if (!d) return;
-  const ex = picsLast(
+  const ex = lastFields(
     withNew(
       withPlanSets(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, state.routines, {
         routineId: activeRoutine().id,
@@ -389,14 +391,14 @@ export function finishNow(): void {
   }
   const blanks: string[] = [];
   for (const b of ex) {
-    const e = EX(b.exId);
+    const e = shownEx(b);
     if (e.bw) continue;
     const n = b.sets.filter(s => !(+s.w > 0) && isWork(s)).length;
     if (n) blanks.push(`${e.name} (${n} set${n > 1 ? 's' : ''})`);
   }
   const help: string[] = [];
   for (const b of d.ex) {
-    const e = EX(b.exId);
+    const e = shownEx(b);
     if (!e.assist) continue;
     const n = b.sets.filter(s => s.done && !s.warm && s.w == null).length;
     if (n) help.push(`${e.name} (${n} set${n > 1 ? 's' : ''})`);
@@ -642,7 +644,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
         const pr = blockProgress(b);
         return pr && pr.beat;
       })
-      .map(b => EX(b.exId).name);
+      .map(b => itemName(b));
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });

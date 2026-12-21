@@ -17,7 +17,7 @@ import { fmtDate, fmtDateRow, sessTm } from './format';
 import { TRASH_DAYS, TRASH_MAX, sessCmp, isWork } from './records';
 import { CHK_Q, chkWord } from './coach';
 import { addDays, today, WEEK_DAYS } from './util';
-import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart } from './live';
+import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart, shownEx } from './live';
 import { loadNote } from './loads';
 import { normalize } from './normalize';
 import { HIST_PAGE, setState, state, ui } from './store';
@@ -281,7 +281,7 @@ function sessionPanel(
 `
       : nothing
   }${s.ex.map(b => {
-    const ex = EX(b.exId);
+    const ex = shownEx(b);
     const pr = prs.some(p => p.exId === b.exId);
     return html`<p class=${pr ? 'small u-m0-0-6 hpr' : 'small u-m0-0-6'}><b>${ex.name}</b>${pr ? html` <span class="tag gold">PR</span>` : nothing}${wTag(s, b.exId)}: ${b.sets.map(x => setStr(ex, x)).join(', ')}${histUnits(ex)}${askedLine(ex, b.sets)}${
       b.note ? html`<br /><span class="muted">${b.note}</span>` : nothing

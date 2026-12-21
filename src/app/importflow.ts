@@ -298,7 +298,7 @@ interface BuiltSession {
   dayName: string;
   routineId: string;
   free: true;
-  ex: { exId: string; note: string; rr: null; sets: BuiltSet[]; mc?: string }[];
+  ex: { exId: string; note: string; rr: null; sets: BuiltSet[]; mc?: string; vr?: string }[];
   notes: string;
   durMin: number | null;
   deload: boolean;
@@ -474,11 +474,13 @@ export function impBuild(m: ImpPreviewModal): ImpBuilt {
             odd.push(`${exo.name} ${saidLoad(exo, q.w, q.u)} x ${q.r}${x.date ? `, ${fmtDate(x.date)}` : ''}`);
             break;
           }
-      // A lift's sets across rows of the same exercise stay together.
-      const prev = ex.find(b => b.exId === exo.id);
+      /* A variation that counts with a lift the log holds is read as that lift named by it, as a workout saves it
+         (model.ts liftOfIn). A lift's sets across rows of the same exercise stay together. */
+      const of = exo.of && state.exercises.some(e => e.id === exo.of) ? exo.of : null;
+      const prev = ex.find(b => b.exId === (of || exo.id) && (b.vr || null) === (of ? exo.id : null));
       if (prev) prev.sets.push(...sets);
       else {
-        const b = { exId: exo.id, note: it.note || '', rr: null, sets };
+        const b = { exId: of || exo.id, note: it.note || '', rr: null, sets, ...(of ? { vr: exo.id } : {}) };
         ex.push(b);
         // The machine the app's own file names, put on each session below (fileMachines), for a lift saved as a machine lift.
         if (it.machine && onMachines({ equip: equipAsSaved(exo) })) labelled.set(b, it.machine);

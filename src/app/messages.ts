@@ -432,6 +432,17 @@ const TABLE = {
     'Your Own Exercise made in a swap'
   ),
   exerciseCreated: fixed('tap', 'Exercise created', 'Your Own Exercise made from Settings'),
+  variationOwnName: fixed(
+    'tap',
+    'Give the variation a name of its own',
+    'Make a Variation with the name of an exercise there is already'
+  ),
+  variationMade: valued(
+    'tap',
+    (v: { lift: string }) => `${v.lift} made`,
+    { lift: 'Paused Bench Press' },
+    'Make Variation from Edit Exercise'
+  ),
   exerciseSaved: fixed('tap', 'Exercise saved', 'Your Own Exercise changed'),
 
   // ---- Routines.

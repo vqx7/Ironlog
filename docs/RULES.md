@@ -217,7 +217,12 @@ machine lift's says Machine, one sheet and one behavior; the pencil names the on
 only Add Equipment or Add a Machine starts one new, said "First time on [name]" (or on new equipment, a new machine,
 unnamed). Its sessions name their equipment from the workout that first picks or adds one (`machineToSaveIn`), and
 before that read by their marks as before; its kg or lb and how it is loaded stay the lift's own, and only a machine
-lift's note sheet asks its name. A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
+lift's note sheet asks its name. A variation (item 147; V 2026-12-21) is made from a lift by the lifter, never
+by the app's reading of names: Separate is a lift of its own (`from`), its first load a guess from the lift it was
+made from on the same equipment, loaded the same way, in the last 120 days ("A guess from Barbell Bench Press: ...",
+the words every related lift's start now uses); Counts with (`of`) is that lift under another name, held in a workout,
+a plan and a file as the lift (`exId`) named by the variation (`vr`, `liftOfIn`, `itemNameIn`), so every reading of the
+lift reads it and none needs to know, and a card of it never joins the lift's own. A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
 sheet lists the machines it was done on, by the names the lifter gives them (one with none by its last session's
 date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
 it is on, the one last done on unless another is picked; its sets and volume count as one exercise. Its kg or lb

@@ -3825,6 +3825,93 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.close();
   }
 
+  /* ---------- L-62: Make a Variation (2.95, item 147; V 2026-12-21: "Make and Swap In" in a workout, "Make Variation"
+     from Edit Exercise, "Separate" picked when the sheet opens, no overexplaining). In the ⋯ menu after Swap Exercise, and
+     under Edit Exercise's Save: a name (the original's to start from) and how it counts. Separate is a lift of its own,
+     its first load a guess from the original ("A guess from Barbell Bench Press: about ..."). Counts with is the
+     original under another name: its workouts are the original's history, targets and PRs, shown by the variation's
+     name. The app never decides on its own that two lifts are alike ---------- */
+  if (run('L-62')) {
+    const ok62 = okAs('L-62');
+    const P = await lifter({ movable: true, settings: { autoDone: false } });
+    const title = b => P.ev(b => { const e = document.querySelector(`#blk-${b} .bh h3`); if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('button').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); }, b);
+    const blk = b => P.ev(b => { const L = window.__ironlog; const x = L.state.draft.ex[b]; const el = document.getElementById('blk-' + b); return { exId: x.exId, vr: x.vr || null, hint: x.hint, sw: x.sw, grey: [...el.querySelectorAll('input[data-f="w"]')].map(i => i.value || i.placeholder) }; }, b);
+    const rec = name => P.ev(name => { const e = window.__ironlog.state.exercises.find(x => x.name === name); return e ? { id: e.id, of: e.of || null, from: e.from || null, custom: e.custom, primary: e.primary, equip: e.equip } : null; }, name);
+    const menuOp = async (b, op) => { await P.tap(`#view [data-act="bMenu"][data-b="${b}"]`, 200); await P.tap(`#modal [data-act="bMenuDo"][data-op="${op}"]`, 250); };
+    const finish = async () => { await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; }); await P.tap('#view [data-act="finish"]', 300); for (let k = 0; k < 6; k++) { const m = await P.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(P); else await P.ev(() => window.__ironlog.ACT.mClose()); await wait(200); } };
+
+    await start(P);
+    await P.tap('#view [data-act="bMenu"][data-b="0"]', 200);
+    const menu = (await P.modal()).buttons;
+    const at = menu.indexOf('Swap Exercise');
+    ok62(at > 0 && menu[at + 1] === 'Make a Variation' && menu[at + 2] === 'Equipment', 'the ⋯ menu has Make a Variation after Swap Exercise, then Equipment', menu);
+    await P.tap('#modal [data-act="bMenuDo"][data-op="varOpen"]', 250);
+    let m = await P.modal();
+    const typed = await P.ev(() => (document.getElementById('varName') || {}).value);
+    const picked = await P.ev(() => [...document.querySelectorAll('#modal [data-act="varKind"]')].map(x => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
+    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts with Barbell Bench Press Same history, targets and PRs Separate Own history, targets and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
+    // The original's own name is not a variation.
+    await P.tap('#modal [data-act="varMake"]', 250);
+    ok62((await P.modal() || {}).kind === 'variation' && /^Give the variation a name of its own\.?$/.test(await P.toast()), 'its own name unchanged: "Give the variation a name of its own", nothing made', await P.toast());
+    // Separate: a lift of its own, swapped in, its first load a guess from the bench.
+    await P.page.fill('#varName', 'Pin Press');
+    await P.tap('#modal [data-act="varMake"]', 400);
+    let r = await rec('Pin Press');
+    let b0 = await blk(0);
+    const w0 = (b0.hint.match(/about (\d+)\slb/) || [])[1];
+    ok62(r && r.custom && r.from === 'bench' && !r.of && r.primary === 'chest' && r.equip === 'barbell', 'Separate makes a lift of its own, from the bench: its muscles and equipment', r);
+    ok62(r && b0.exId === r.id && !b0.vr && /^A guess from Barbell Bench Press: about \d+\slb for 6 to 10 reps, about 2 to spare\.$/.test(b0.hint) && w0 && b0.grey.every(g => g === w0) && /^Swapped to Pin Press/.test(await P.toast()) && (await title(0)) === 'Pin Press', 'swapped in, its first load "A guess from Barbell Bench Press: about ... lb", every set at it', { b0, t: await P.toast(), title: await title(0) });
+    // Counts with, on the lateral raise: the same lift under another name, its target as it was.
+    const lat0 = await blk(1);
+    await menuOp(1, 'varOpen');
+    await P.tap('#modal [data-act="varKind"][data-v="with"]', 150);
+    await P.page.fill('#varName', 'Lean Lateral Raise');
+    await P.tap('#modal [data-act="varMake"]', 400);
+    r = await rec('Lean Lateral Raise');
+    let b1 = await blk(1);
+    ok62(r && r.of === 'dbLateral' && !r.from && b1.exId === 'dbLateral' && b1.vr === r.id && b1.hint === lat0.hint && JSON.stringify(b1.grey) === JSON.stringify(lat0.grey) && /^Swapped to Lean Lateral Raise/.test(await P.toast()) && (await title(1)) === 'Lean Lateral Raise', 'Counts with: the lateral raise under its new name, its target and loads as they were', { r, b1, lat0, title: await title(1) });
+    await P.tap('#toast [data-act="undo"]', 250);
+    b1 = await blk(1);
+    ok62(!b1.vr && (await title(1)) === 'DB Lateral Raise', 'Undo puts the lateral raise back under its own name', b1);
+    await P.tap('#view [data-act="bMenu"][data-b="1"]', 200); await P.tap('#modal [data-act="bMenuDo"][data-op="bSwap"]', 300);
+    await P.page.fill('#pickQ', 'Lean');
+    await wait(250);
+    await P.tap('#modal [data-act="pickDo"][data-ex="' + r.id + '"]', 400);
+    b1 = await blk(1);
+    ok62(b1.exId === 'dbLateral' && b1.vr === r.id && b1.hint === lat0.hint && (await title(1)) === 'Lean Lateral Raise', 'picked in Swap Exercise, it is the lateral raise again under the variation\'s name', b1);
+    // Logged and saved: the lateral raise's history, shown by the variation's name.
+    for (let i = 0; i < 2; i++) { await P.page.fill(field('w', 1, i), '20'); await P.page.fill(field('r', 1, i), '15'); await P.ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await P.tap(tick(1, i), 150); }
+    await finish();
+    const sv = await P.ev(() => { const s = window.__ironlog.state.sessions.find(x => x.date === '2026-11-11'); return s ? s.ex.map(b => ({ exId: b.exId, vr: b.vr || null })) : null; });
+    ok62(sv && sv.some(b => b.exId === 'dbLateral' && b.vr === r.id), 'saved as the lateral raise, named Lean', sv);
+    await P.tap('#tabs [data-tab="history"]', 300);
+    const sid = await P.ev(() => window.__ironlog.state.sessions.find(x => x.date === '2026-11-11').id);
+    await P.tap(`#view [data-act="histToggle"][data-id="${sid}"]`, 250);
+    const hist = await P.ev(() => document.getElementById('view').textContent);
+    ok62(/Lean Lateral Raise/.test(hist), 'History shows the workout by the variation\'s name', hist.slice(0, 600));
+    await P.ev(() => window.__setClock('2026-11-18T10:00:00'));
+    await P.ev(() => { const L = window.__ironlog; L.invalidate(); L.ui.tab = 'today'; L.render(); }); await wait(150);
+    await start(P);
+    const nx = await P.ev(() => { const L = window.__ironlog; const I = L.IDX().byEx.dbLateral || []; const b = L.state.draft.ex.find(x => x.exId === 'dbLateral'); return { last: I.length ? I[I.length - 1].date : null, sw: b && b.sw, hint: b && b.hint }; });
+    ok62(nx.last === '2026-11-11' && /^Last \(Nov 11\): 20×15, 20×15\./.test(nx.hint || ''), 'next week the lateral raise reads the Lean workout as its own: "Last (Nov 11): 20×15, 20×15"', nx);
+    // Edit Exercise on a counted variation: its name, and what it counts with.
+    await P.ev(id => window.__ironlog.ACT.exEdit({ dataset: { ex: id } }), r.id); await wait(200);
+    m = await P.modal();
+    ok62(m && m.kind === 'variation' && /^Edit Variation/.test(m.text) && /Counts with DB Lateral Raise/.test(m.text) && !/Load Step|Plate Helper/.test(m.text), 'Edit Exercise on it opens the variation: its name and what it counts with, none of the lift\'s settings', m && m.text);
+    await P.page.fill('#varName', 'Side Raise Lean'); await P.tap('#modal [data-act="varMake"]', 300);
+    ok62((await rec('Side Raise Lean') || {}).of === 'dbLateral', 'renamed there, it still counts with the lateral raise', await rec('Side Raise Lean'));
+    // From Edit Exercise: Make Variation saves it, nothing swapped.
+    await P.ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(200);
+    await P.tap('#modal [data-act="varOpen"]', 250);
+    m = await P.modal();
+    ok62(m && m.kind === 'variation' && m.buttons.includes('Make Variation') && !m.buttons.includes('Make and Swap In'), 'from Edit Exercise the sheet says Make Variation', m && m.buttons);
+    await P.page.fill('#varName', 'Spoto Press'); await P.tap('#modal [data-act="varMake"]', 300);
+    r = await rec('Spoto Press');
+    ok62(r && r.from === 'bench' && !(await P.modal()) && /^Spoto Press made$/.test(await P.toast()) && !(await P.draft()).ex.some(b => b.exId === r.id), 'made from Edit Exercise: "Spoto Press made", in the library, nothing swapped', { r, t: await P.toast() });
+    ok62(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
+  }
+
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL the suite stopped:', (e && e.stack) || e); process.exit(1); });
