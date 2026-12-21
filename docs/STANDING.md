@@ -32,8 +32,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 ## Releases
 
 - Each release is merged as soon as its own GitHub run is green and its preview looks right; the stack's walkthrough
-  still runs at its end (2026-12-21). Claude merges, in order, one at a time (2026-12-13, "Just do it correctly for
-  me").
+  still runs at its end (2026-12-21). Claude merges, in order (2026-12-13, "Just do it correctly for me").
+- Fast, never at quality's cost (2026-12-21): main doesn't run the suites again on files a pull request already passed
+  every job with, and nothing is published that its own files' run did not pass.
 - V doesn't need to try every preview. He wants releases finished, checked and merged in order.
 - Before Stack 2 writes more saving or sync code, V gets a one-page comparison with an off-the-shelf sync tool
   (2026-12-21; docs/SYNC-CHOICE.md).

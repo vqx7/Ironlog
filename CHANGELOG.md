@@ -12,6 +12,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   days, the database ping not run, the whole-project check overdue, or a release pull request left waiting; each run's
   page carries the week's scorecard (`scripts/operations.js`).
 - GitHub's test runs in eight parts at once instead of four, about half the wait.
+- A merge into main that holds exactly the files its pull request passed every test with is published without
+  running every test a second time; anything else runs them all.
 - Each release is tagged in git when it goes live, and listed here.
 - The copyright line in Settings and in the repository.
 - With a profile photo, the menu button's photo, dot and words sit in line on every screen; on a wide screen the photo

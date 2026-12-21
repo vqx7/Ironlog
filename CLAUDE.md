@@ -200,10 +200,13 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
   Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
 - `main` is protected (a pull request and the `test` check, which waits on every other job). Claude merges each
-  release through GitHub's API as soon as its own run is green (rule 5), in order, one at a time: each merge's run on
-  main finishes green before the next is merged (V, 2026-12-01: merged and checked one at a time), until V decides
-  NEW-271 (whether the publishes between merges may be skipped). Check GitHub before saying whether a pull request is
-  merged. After a merge, the next stacked pull request is pointed at `main`.
+  release through GitHub's API as soon as its own run is green (rule 5), in order. On main, a merge whose files are
+  byte for byte its pull request head's, whose run passed every job, is built and published without running the
+  suites again; anything else runs every job (`scripts/tested.js`; V, 2026-12-21, NEW-271). When the next release's
+  run is green before main has published the one before, Claude merges it and stops main's older run, so main tests
+  and publishes the newer one, whose own run held everything the older one did; nothing is published that its own
+  files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
+  pull request is pointed at `main`.
 - The update bot's weekly pull requests (`.github/dependabot.yml`) run every suite and publish no preview. Their
   change is made again on the next release's branch, which then carries it, and the bot's pull request is closed.
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:

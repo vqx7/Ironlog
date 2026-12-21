@@ -38,7 +38,32 @@ jobs:
   # nothing when the image's browser is the one the lock wants and fetches
   # only the browser when it is not. The install and the suites keep their
   # own limits, and the install says how long each part took.
+  # 2.95.1 (V, 2026-12-21, NEW-271): on main, a merge whose files are byte for byte its pull request head's, whose run
+  # passed every job, is built and published without running the suites a second time (scripts/tested.js,
+  # tests/tested.js). Anything else runs every job. A pull request always runs every job.
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tested: ${{ steps.t.outputs.tested }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+        with:
+          node-version: 22
+      - id: t
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/tested.js
   suites:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -80,6 +105,8 @@ jobs:
   # included, and V uses an iPhone, so a change that breaks only there is
   # caught here before it reaches the phone.
   webkit:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -118,6 +145,8 @@ jobs:
   # versions a Supabase project can be on. The suite is then run on a copy of the SQL with the account's lock taken
   # out, where it must fail: a check that passes on that copy proves nothing.
   sqltwo:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -160,6 +189,8 @@ jobs:
   # copied, encrypted, restored and counted, and a restore that lost rows must fail (tests/backup.js). Postgres 16, the
   # version of the runner's own pg_dump; the nightly run installs 17's tools for the live project.
   backup:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -196,6 +227,8 @@ jobs:
   # which is then started again. The suite is run a second time on the SQL with the workout's "over the copy read"
   # rule taken out, and a third with one table's row rule opened to every account (2.92), where each must fail.
   supabase:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: supabase-test
@@ -226,6 +259,8 @@ jobs:
   # and removal, where it must find each: a check that passes there proves nothing. A pull request is compared with
   # its base; a push to main (a merge) with the main before it.
   trust:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -253,7 +288,7 @@ jobs:
   # skipped job would count as passing a required check. So nothing is published, live or preview, that WebKit
   # failed.
   test:
-    needs: [suites, webkit, sqltwo, backup, supabase, trust]
+    needs: [tested, suites, webkit, sqltwo, backup, supabase, trust]
     if: always()
     # The only job that writes: it pushes the build to gh-pages.
     permissions:
@@ -263,6 +298,7 @@ jobs:
     steps:
       - name: Every shard and job passed
         run: |
+          if [ "${{ needs.tested.outputs.tested }}" = "true" ]; then echo "::notice title=tested::The same files as the pull request head, whose run passed every job: not run again"; exit 0; fi
           if [ "${{ needs.suites.result }}" != "success" ]; then echo "Chromium shards: ${{ needs.suites.result }}"; exit 1; fi
           if [ "${{ needs.webkit.result }}" != "success" ]; then echo "WebKit shards: ${{ needs.webkit.result }}"; exit 1; fi
           if [ "${{ needs.sqltwo.result }}" != "success" ]; then echo "The account's SQL on a Postgres server: ${{ needs.sqltwo.result }}"; exit 1; fi
