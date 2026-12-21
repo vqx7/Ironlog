@@ -184,7 +184,7 @@ function wordRows(el: HTMLElement): { tops: number[]; bottom: number } {
   }
   return { tops, bottom };
 }
-/** Whether a control beside an element's words (a note's i) wrapped to a row of its own under them (NEW-344: 45°
+/** Whether a control beside an element's words (a note's i) wrapped to a row of its own under them (45°
     Hyperextension's i alone under its name at 390 px). */
 function iAlone(el: HTMLElement): boolean {
   const { tops, bottom } = wordRows(el);
