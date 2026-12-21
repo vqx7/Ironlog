@@ -207,18 +207,24 @@ const ALL = P.join(' ');
     const notes = (kept || []).map(audit);
     ok(notes.length === 1 && clean(notes[0]), 'pictures: a note\'s picture is kept as a new JPEG with no location, no comment and nothing after its end', notes);
     await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
-    // The profile photo, picked in the menu.
+    // The profile photo, picked in the menu. The menu offers it only signed in: the source build has the stand-in
+    // account (tests/h.js), the standalone build (IRONLOG_FILE, tests/run.js) none, so there it is said and left to the
+    // source build's run, where it must be found.
     await H.page.click('#saveState'); await wait(200);
     const psel = '#modal #menuPhoto input[data-photo]';
-    let photo = null;
-    if (await H.page.$(psel)) {
-      await H.page.setInputFiles(psel, { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
-      await H.page.waitForFunction(() => !!localStorage.getItem(window.__ironlog.KEY + '.photo'), null, { timeout: 8000 }).catch(() => {});
-      const url = await ev(() => localStorage.getItem(window.__ironlog.KEY + '.photo') || '');
-      const m = /^data:image\/jpeg;base64,(.+)$/.exec(url);
-      photo = m ? audit([...Buffer.from(m[1], 'base64')]) : { url: url.slice(0, 40) };
+    const offered = !!(await H.page.$(psel));
+    if (!offered && process.env.IRONLOG_FILE) console.log('note pictures: the profile photo needs an account, which this build has none of; it runs on the source build');
+    else {
+      let photo = null;
+      if (offered) {
+        await H.page.setInputFiles(psel, { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+        await H.page.waitForFunction(() => !!localStorage.getItem(window.__ironlog.KEY + '.photo'), null, { timeout: 8000 }).catch(() => {});
+        const url = await ev(() => localStorage.getItem(window.__ironlog.KEY + '.photo') || '');
+        const m = /^data:image\/jpeg;base64,(.+)$/.exec(url);
+        photo = m ? audit([...Buffer.from(m[1], 'base64')]) : { url: url.slice(0, 40) };
+      }
+      ok(clean(photo), 'pictures: the profile photo is kept as a new JPEG with no location, no comment and nothing after its end', photo);
     }
-    ok(clean(photo), 'pictures: the profile photo is kept as a new JPEG with no location, no comment and nothing after its end', photo);
     ok(!H.errors.length, 'pictures: no page errors', H.errors);
     await H.ctx.close();
   }

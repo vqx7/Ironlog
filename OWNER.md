@@ -58,6 +58,13 @@ where t.schemaname in ('public', 'storage')
 order by t.schemaname, t.tablename, p.policyname;
 ```
 
+What the right answer looks like, in short (the whole of it is `SUPABASE.md` Part 7):
+- Every row in `public` reads `rls_on` **true**, all eight tables: `docs`, `docs_preview`, `records`, `records_preview`, `app_errors`, `app_errors_preview`, `feedback` and `feedback_readers`. One reading false: tell Claude at once.
+- `docs`, `docs_preview`, `records` and `records_preview`: one policy each, `own rows only`, cmd `ALL`, both rules `(( SELECT auth.uid() AS uid) = user_id)`.
+- `app_errors` and `app_errors_preview`: one policy each, `add own`, cmd `INSERT`, with_check `(( SELECT auth.uid() AS uid) = user_id)`.
+- `feedback`: `signed-in people can add`, cmd `INSERT`, with_check `(user_id = ( SELECT auth.uid() AS uid))`, and `readers read feedback`, cmd `SELECT`. `feedback_readers`: `see own reader row`, cmd `SELECT`, using `(user_id = ( SELECT auth.uid() AS uid))`.
+- No other table in `public`; `storage`'s `objects` and `buckets` on, with no policy.
+
 ### D5. Lock down every account (about 30 minutes, once)
 Status: to do; tell Claude where each step stands. Step 3's Dependabot alerts are on (checked by Claude on 2026-12-20, no open alerts). Each step is free, and none of them stops Claude from building and publishing.
 1. **Your email** (the one every reset link goes to): turn on two-step verification with an authenticator app or a passkey. Everything else can be reset from this inbox, so it comes first.
