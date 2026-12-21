@@ -26099,7 +26099,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
         "Privacy",
         `your log is saved to your ${APP_NAME} account.`,
         `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-        "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Your email is used only to sign in and reset your password, and nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days.",
+        "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email is used only to sign in and reset your password, and nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days.",
         "About privacy"
       );
     if (!claude && AUTH())
@@ -26108,7 +26108,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
         "Privacy",
         "nothing sent without an account.",
         "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.",
-        "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.",
+        "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.",
         "About privacy"
       );
     return claude ? noteLine(
@@ -32664,7 +32664,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const del = A2.deleteAccount;
       confirmBox(
         "Delete your account?",
-        "Your account and the copy of your log saved in it are deleted for good.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.",
+        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.",
         "Delete Account",
         async () => {
           say("accountDeleting");

@@ -22,6 +22,7 @@ stand-in cloud.
 ## Where to look
 
 - `docs/VISION.md`: what Ironlog is for, V's words. Read it first.
+- `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
   process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
