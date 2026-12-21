@@ -40,6 +40,8 @@ function bundleOf(dir) {
           "export { canon } from './merge';",
           "export { draftSession } from './session';",
           "export { DISPLAY_VERSION } from './config';",
+          // A build with the message registry (2.94): what storage and sync say is a message's id, its words read here.
+          has('messages') ? "export { wordsOf } from './messages';" : '',
           has('rows') ? "export { rowsBusy, rowsDiag, ROWS_UPDATE } from './rows';" : '',
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
@@ -182,7 +184,7 @@ function phoneOf(dir, o = {}) {
      makes it at a moment of its own makes it so too, on a build with the one lock (2.91, gate.ts). */
   const E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
   // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
-  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
+  E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, say: id => { P.toasts.push(E.wordsOf(id)); }, sayWith: (id, v) => { P.toasts.push(E.wordsOf(id, v)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
   P.window = window; P.localStorage = localStorage; P.document = document;
   /* The network of this phone. Off: every request fails before it reaches the account. `P.drop` = { kind, when, n }:
      the next `n` requests of that kind ('set', 'rows-push', ... or '*') get no answer, before the account applies

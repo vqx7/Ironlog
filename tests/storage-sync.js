@@ -2486,7 +2486,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const st = await P.ev(() => { const K = window.__ironlog.KEY; const n = JSON.parse(localStorage.getItem(K + '.notes') ?? localStorage.getItem(K + '.sync')); return { inUse: window.__ironlog.state.sessions.map(x => x.id), saved: JSON.parse(__stored()).sessions.map(x => x.id), notes: n.acct, on: window.__ironlog.cloudState().on, aside: window.__ironlog.asideList().map(a => a.acct) }; });
       ok(st.inUse.join() === 's-b1' && st.saved.join() === 's-b1' && st.notes === 'acctB' && !st.on, 'the save of A\'s log refused: the log and its notes are put back as they were (B\'s, naming B), and the sync does not start', st);
       ok(st.aside.join() === 'acctA', 'A\'s log is still kept aside, and nothing of B\'s was kept aside in its place', st.aside);
-      ok(!!(await P.shown(/could not save this account's log/)), 'and the phone says so', await P.toast());
+      ok(!!(await P.shown(/Could not save this account's log here/)), 'and the phone says so', await P.toast());
       /* Reopened, the app asks again which log to use. Since 2.91 one copy's account work runs at a time, the question
          holding it, so a sync asked for meanwhile waits for the answer; nothing is written to either account. */
       await P.reopen();
