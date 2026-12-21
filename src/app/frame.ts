@@ -78,7 +78,7 @@ function onPageScroll(): void {
 }
 
 /** The element the page scrolls in: #page, or the document's own where a page has no frame. */
-export function pageEl(): HTMLElement {
+function pageEl(): HTMLElement {
   const el = document.getElementById('page');
   if (el) return el;
   const se = document.scrollingElement;
@@ -94,6 +94,14 @@ export function pageY(): number {
 export function pageMost(): number {
   const el = pageEl();
   return Math.max(0, el.scrollHeight - el.clientHeight);
+}
+
+/** Where the page's own top is on the screen: the frame's top (under the top bar) and its scroll padding, in pixels.
+    An element scrolled to the top lands its scroll margin below this. */
+export function frameTop(): number {
+  const pe = pageEl();
+  const ft = pe.id === 'page' ? pe.getBoundingClientRect().top : 0;
+  return ft + (parseFloat(getComputedStyle(pe).scrollPaddingTop) || 0);
 }
 
 /** Scrolls the page to `y`, smoothly when asked. */

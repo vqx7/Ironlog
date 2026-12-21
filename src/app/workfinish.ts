@@ -63,15 +63,27 @@ const TIMED_MAX_MIN = 360;
    estimate since. The first session back has nothing since to beat; a lift with a PR or Heaviest yet this session
    is named there already. Read by the session, not its date, so a second session the same day never claims the
    first's set. */
+/* The recap is the session's own: each of its lines names a lift as the session did it, a counted variation by its
+   own name ("Lean Lateral Raise: Rep PR" beside "Target beaten: Lean Lateral Raise"). Records across
+   time, in Stats, keep the lift's name, since the lift holds them. */
+/** The name the session `ex` did lift `id` as: its first item's (itemName), else the lift's. */
+function doneName(ex: readonly { exId: string; vr?: string | undefined }[], id: string): string {
+  const b = ex.find(x => x.exId === id);
+  return b ? itemName(b) : EX(id).name;
+}
 /** The recap's Best since you came back: each lift of the session that beat its sets since it came back, as "Bench 255×3". */
-function backBests(ex: readonly { exId: string }[], prAll: readonly Pr[], sid: string): string[] {
+function backBests(
+  ex: readonly { exId: string; vr?: string | undefined }[],
+  prAll: readonly Pr[],
+  sid: string
+): string[] {
   const out: string[] = [];
   for (const id of new Set(ex.map(b => b.exId))) {
     if (prAll.some(p => p.exId === id && (p.big || p.type === 'Weight PR'))) continue;
     const r = sinceBack(id);
     if (!r || r.first) continue;
     const set = r.heavy && r.heavy.sid === sid ? r.heavy.p : r.est && r.est.sid === sid ? r.est.p : null;
-    if (set) out.push(`${EX(id).name} ${setShort(EX(id), set)}`);
+    if (set) out.push(`${doneName(ex, id)} ${setShort(EX(id), set)}`);
   }
   return out;
 }
@@ -458,8 +470,8 @@ function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: numb
   return { work, miss, hard };
 }
 
-/** A PR as the recap says it: the lift, what was done, and what it beat. */
-function recapPr(pr: Pr): { name: string; what: string; was: string } {
+/** A PR as the recap says it: the lift by `name`, the name the session did it as, what was done, and what it beat. */
+function recapPr(pr: Pr, name: string): { name: string; what: string; was: string } {
   const e = EX(pr.exId);
   if (pr.type === 'Weight PR') {
     /* The weight PR set's own estimate is said only when it is the session's best for the lift: after 155 x 7, 145 x 10
@@ -467,7 +479,7 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
     const top = prSet(pr.exId, pr.sid);
     const own = pr.value != null && isCompound(e) && !(top && top.v > pr.value + EPS_SAME);
     return {
-      name: e.name,
+      name,
       what: `Weight PR, ${setShort(e, pr)}${own && pr.value != null ? `, best estimate ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}` : ''}`,
       was: e.assist
         ? 'less help than ever'
@@ -477,10 +489,10 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
     };
   }
   const ps = pr.type === 'e1RM' && !isCompound(e) ? prSet(pr.exId, pr.sid) : null;
-  if (ps) return { name: e.name, what: `PR, ${setShort(e, ps)}`, was: 'your best for that number of reps' };
+  if (ps) return { name, what: `PR, ${setShort(e, ps)}`, was: 'your best for that number of reps' };
   return pr.type === 'e1RM'
     ? {
-        name: e.name,
+        name,
         what: `${prName(pr)} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}`,
         was: prOverall(pr)
           ? wasE(e, pr.value, pr.prevAll)
@@ -491,7 +503,7 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
             : ''
       }
     : {
-        name: e.name,
+        name,
         what: `${e.timed ? 'Time' : 'Rep'} PR, ${setShort(e, pr)}`,
         was: pr.prevR ? `was ${pr.prevR} ${e.timed ? 's' : 'reps'} at this load or heavier` : 'heaviest yet'
       };
@@ -663,7 +675,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     const set = p.big ? p.heavy : p.type === 'Weight PR' ? p : null;
     if (!set) return [];
     const e = EX(p.exId);
-    return [`${e.name} ${setShort(e, set)}`];
+    return [`${doneName(ex, p.exId)} ${setShort(e, set)}`];
   });
   const backBest = backBests(ex, prAll, sess.id);
   // Read with the session saved, as of its day, as the week counts it.
@@ -688,7 +700,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
   if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
   if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-  const prList = prs.map(recapPr);
+  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId)));
   if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a, c) => a + c.min, 0)} min`);
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.

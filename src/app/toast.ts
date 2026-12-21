@@ -30,6 +30,7 @@
        on a later visit too. */
 
 import { nameLastStep } from './act';
+import { frameTop } from './frame';
 import { markedNodes, unmarked } from './marks';
 import { MSG, wordsOf } from './messages';
 import type { FixedId, Msg, MsgVals, ValuedId } from './messages';
@@ -102,6 +103,25 @@ function watchTaps(): void {
   // A sheet opening sends news showing back to wait; one closing lets the news waiting show.
   const m = document.getElementById('modal');
   if (m) new MutationObserver(sheetMoved).observe(m, { attributes: true, attributeFilter: ['hidden'] });
+  // However the message goes (its time, a sheet, Undo, a later change), the room kept for it goes with it.
+  const t = box();
+  if (t) new MutationObserver(() => room(t)).observe(t, { attributes: true, attributeFilter: ['hidden'] });
+}
+
+/* The room a message showing takes under the top bar: what the app scrolls to the top of the page
+   (the next lift after Done, a section, a button) lands below it, by every scroll target's margin in the style sheet
+   (--toast-room), so a thumb meant for what came up never lands on its Undo. A message gone gives the room back. */
+/** The gap kept between a message and what lands under it, in pixels. */
+const ROOM_GAP_PX = 6;
+/** Sets, or with no message showing clears, the page's room for the message. */
+function room(el: HTMLElement): void {
+  const root = document.documentElement;
+  if (el.hidden) {
+    root.style.removeProperty('--toast-room');
+    return;
+  }
+  const r = el.getBoundingClientRect();
+  root.style.setProperty('--toast-room', `${Math.max(0, Math.ceil(r.bottom + ROOM_GAP_PX - frameTop()))}px`);
 }
 
 /* News showing when a sheet opens goes, and comes back after it unless it was read; when the sheet closes, the news
@@ -155,6 +175,7 @@ function draw(el: HTMLElement): void {
   el.dataset.by = c.notice ? 'news' : c.once ? 'note' : 'tap';
   el.dataset.ids = c.ids.join(' ');
   el.hidden = false;
+  room(el);
   clearTimeout(toastT);
   toastT = setTimeout(() => gone(el), Math.max(0, c.at + c.ms - now()));
 }

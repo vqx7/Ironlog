@@ -1003,7 +1003,7 @@ table.t td.r,table.t th.r{text-align:right}
 table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
-.sec[id^="sec-"]{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
+.sec[id^="sec-"]{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 .bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
 .bw-entry .btn{min-height:44px}
 /* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
@@ -1331,7 +1331,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"+ ";}
 details.more[open]>summary::before{content:"− ";}
 details.more>summary .small{display:block;font-weight:400}
-.block,.day,:where(.btn).fullw{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
+.block,.day,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 @keyframes flashIn{0%{box-shadow:0 0 0 3px var(--volt-line)}100%{box-shadow:0 0 0 0 transparent}}
 .block.flash{animation:flashIn 1.4s ease-out}
 .sheet h3{font:700 22px/1.15 var(--font);letter-spacing:-.015em}

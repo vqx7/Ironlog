@@ -3587,16 +3587,32 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const t = await read();
       const over = t.filter(x => x.lines > 2), small = t.filter(x => x.size < base);
       if (w !== 320) ok54(t.length === total && !over.length, `at ${w} px every library lift's name takes at most two lines (${small.length} drawn smaller)`, over.slice(0, 6));
-      // A name's note i sits on the last line of its words, never on a line of its own (NEW-344: 45° Hyperextension at 390 px).
+      /* A name's note i sits on the last line of its words (NEW-344: 45° Hyperextension at 390 px), for at most one size
+         below what the name's lines need: past that the i takes a line of its own, as on the drawings V saw, rather than
+         the name dropping to the smallest size (the design check-in's F1, NEW-370: 15 px at 375 px beside 24 px titles). */
       if (w !== 320) {
-        const alone = await P.ev(() => [...document.querySelectorAll('#view .bh h3')].filter(h => {
-          const b = h.querySelector('button'); if (!b) return false;
-          const nm = h.querySelector('span[id^="bhn-"]') || h, rows = [];
-          for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) rows.push(x); }
-          const r = b.getBoundingClientRect(), mid = r.top + r.height / 2;
-          return rows.length && rows.every(x => mid > x.bottom);
-        }).map(h => h.textContent.trim()));
-        ok54(!alone.length, `at ${w} px no name's i sits on a line of its own`, alone.slice(0, 6));
+        const fit = await P.ev(() => {
+          const STEPS = ['fit1', 'fit2', 'fit3'];
+          const rowsOf = h => { const nm = h.querySelector('span[id^="bhn-"]') || h, rows = []; for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) rows.push(x); } return rows; };
+          const linesOf = h => { const tops = []; for (const x of rowsOf(h)) if (!tops.some(t => Math.abs(t - x.top) < 6)) tops.push(x.top); return tops.length; };
+          const alone = h => { const b = h.querySelector('button'); if (!b) return false; const r = b.getBoundingClientRect(), mid = r.top + r.height / 2, rows = rowsOf(h); return rows.length > 0 && rows.every(x => mid > x.bottom); };
+          const level = h => STEPS.findIndex(c => h.classList.contains(c)) + 1;
+          const set = (h, n) => { h.classList.remove(...STEPS); if (n) h.classList.add(STEPS[n - 1]); };
+          const out = { tooSmall: [], aloneButFits: [] };
+          for (const h of document.querySelectorAll('#view .bh h3')) {
+            if (!h.querySelector('button')) continue;
+            const drawn = level(h), wasAlone = alone(h);
+            let need = 0; set(h, 0); while (need < 3 && linesOf(h) > 2) set(h, ++need);
+            const nextAlone = need < 3 ? (set(h, need + 1), alone(h)) : true;
+            set(h, drawn);
+            const name = h.textContent.trim();
+            if (drawn > need + 1) out.tooSmall.push({ name, drawn, need });
+            if (wasAlone && !nextAlone && drawn === need) out.aloneButFits.push(name);
+          }
+          return out;
+        });
+        ok54(!fit.tooSmall.length, `at ${w} px no name is drawn more than one size below what its lines need to keep its i beside it`, fit.tooSmall.slice(0, 6));
+        ok54(!fit.aloneButFits.length, `at ${w} px a name's i is on a line of its own only where one size smaller would not bring it beside the name`, fit.aloneButFits.slice(0, 6));
       }
       // At 320 px the buttons take half the row: the longest names keep three lines at the smallest size, never more
       // (on 2.81, 91 took three to five at the title's size).
@@ -3865,7 +3881,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Same history, targets and PRs Separate Own history, targets and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
     // The original's own name is not a variation.
     await P.tap('#modal [data-act="varMake"]', 250);
-    ok62((await P.modal() || {}).kind === 'variation' && /^Give the variation a name of its own\.?$/.test(await P.toast()), 'its own name unchanged: "Give the variation a name of its own", nothing made', await P.toast());
+    ok62((await P.modal() || {}).kind === 'variation' && /^An exercise already has that name\. Pick another\.$/.test(await P.toast()), 'its own name unchanged: "An exercise already has that name. Pick another.", nothing made', await P.toast());
+    // A library lift's name is taken too, and the message says so (the design check-in's F3, NEW-372: "Give the variation a
+    // name of its own" did not say why "Paused Bench Press" was refused).
+    await P.page.fill('#varName', 'Paused Bench Press');
+    await P.tap('#modal [data-act="varMake"]', 250);
+    ok62((await P.modal() || {}).kind === 'variation' && /^An exercise already has that name\. Pick another\.$/.test(await P.toast()) && (await P.ev(() => window.__ironlog.state.exercises.filter(e => e.name === 'Paused Bench Press').length)) === 1, 'a library lift\'s name ("Paused Bench Press"): "An exercise already has that name. Pick another.", nothing made', await P.toast());
     // Separate: a lift of its own, swapped in, its first load a guess from the bench.
     await P.page.fill('#varName', 'Pin Press');
     await P.tap('#modal [data-act="varMake"]', 400);
@@ -3894,7 +3915,14 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok62(b1.exId === 'dbLateral' && b1.vr === r.id && b1.hint === lat0.hint && (await title(1)) === 'Lean Lateral Raise', 'picked in Swap Exercise, it is the lateral raise again under the variation\'s name', b1);
     // Logged and saved: the lateral raise's history, shown by the variation's name.
     for (let i = 0; i < 2; i++) { await P.page.fill(field('w', 1, i), '20'); await P.page.fill(field('r', 1, i), '15'); await P.ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await P.tap(tick(1, i), 150); }
-    await finish();
+    /* The recap names the lift as it was done, the variation, in every line: its records too (the lifter walkthrough's
+       F2, NEW-365: "Seated Cable Row: Weight PR" in the same sheet as "Target beaten: Wide-Grip Cable Row"). Records
+       across time, in Stats, keep the lift's own name, since the lift holds them. */
+    let recap = '';
+    await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
+    await P.tap('#view [data-act="finish"]', 300);
+    for (let k = 0; k < 6; k++) { const mm = await P.modal(); if (!mm) break; if (mm.kind === 'confirm') { await mOk(P); continue; } recap += ' ' + mm.text; await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); }
+    ok62(/Lean Lateral Raise: Rep PR, 20×15/.test(recap) && /Target beaten: Lean Lateral Raise/.test(recap) && !/DB Lateral Raise/.test(recap), 'the recap names the lift as done in every line: "Lean Lateral Raise: Rep PR, 20×15" beside "Target beaten: Lean Lateral Raise"', recap);
     const sv = await P.ev(() => { const s = window.__ironlog.state.sessions.find(x => x.date === '2026-11-11'); return s ? s.ex.map(b => ({ exId: b.exId, vr: b.vr || null })) : null; });
     ok62(sv && sv.some(b => b.exId === 'dbLateral' && b.vr === r.id), 'saved as the lateral raise, named Lean', sv);
     await P.tap('#tabs [data-tab="history"]', 300);
@@ -3930,6 +3958,34 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok62(it.exId === 'dbLateral' && it.vr === lean.id && /Side Raise Lean/.test(it.text), 'added to the plan, it is the lateral raise named Side Raise Lean, and Plan says so', { exId: it.exId, vr: it.vr });
     ok62(!P.errors.length, 'no page errors', P.errors);
     await P.close();
+  }
+
+  /* ---------- L-63: a message never covers the next lift the app brings up (2.95.2, NEW-364; the Stack 1 lifter
+     walkthrough's F1). After "Done" with sets left, either answer: the message shows under the top bar, the done lift
+     folds and the next one glides up to the top of the screen. Its head (▴, the note, ⋯) landed under the message, and a
+     thumb on ▴ hit Undo and took back the sets just logged. Once the next lift is in place, no button of its head is
+     under the message. ---------- */
+  if (run('L-63')) {
+    const ok63 = okAs('L-63');
+    for (const answer of ['Skip', 'Log']) {
+      const P = await lifter({ settings: { autoDone: false } });
+      await start(P);
+      await P.tap('#view [data-act="sDone"][data-b="0"][data-s="0"]', 400);
+      await P.tap('#view [data-act="bDoneAll"][data-b="0"]', 300);
+      const act = await P.ev(a => { const b = [...document.querySelectorAll('#modal button')].find(x => x.innerText.trim().startsWith(a)); return b ? b.dataset.act : null; }, answer);
+      await P.tap(`#modal [data-act="${act}"]`, 2600);
+      const r = await P.ev(() => {
+        const t = document.getElementById('toast'), box = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; };
+        const shown = !!t && !t.hidden && getComputedStyle(t).visibility !== 'hidden' && t.getBoundingClientRect().height > 0;
+        const tb = shown ? box(t) : null;
+        const head = [...document.querySelectorAll('#blk-1 .bh button')].filter(b => b.getBoundingClientRect().height > 0).map(b => ({ act: b.dataset.act, r: box(b) }));
+        const under = tb ? head.filter(h => h.r[0] < tb[2] && h.r[2] > tb[0] && h.r[1] < tb[3] && h.r[3] > tb[1]).map(h => h.act) : [];
+        return { said: t ? t.innerText.replace(/\s+/g, ' ').trim() : '', toast: tb, head, under };
+      });
+      ok63(!!r.toast && r.head.length > 0 && !r.under.length, `after Done, "${answer}...": the message (${r.said}) covers no button of the next lift's head`, r);
+      ok63(!P.errors.length, `no page errors (${answer})`, P.errors);
+      await P.close();
+    }
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

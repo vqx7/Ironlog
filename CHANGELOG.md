@@ -4,6 +4,15 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.2
+
+- A message never covers what the app brings up: after "Done", the next exercise comes up below the message, so a thumb
+  on its buttons can't hit Undo by mistake.
+- The workout recap names each exercise as it was done: a "Counts With" variation's record and target under the same
+  name.
+- A long exercise name steps down one text size at most to keep its i beside it; past that the i sits on its own line.
+- "Make a Variation" says why a name is refused: "An exercise already has that name. Pick another."
+
 ## 2.95.1
 
 - The account's database is backed up every night, encrypted, and restored into a throwaway database to prove the copy

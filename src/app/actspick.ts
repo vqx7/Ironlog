@@ -662,7 +662,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const v = state.exercises.find(x => x.id === m.edit);
       if (!v) return closeModal();
       if (taken(v.id)) {
-        say('variationOwnName');
+        say('exerciseNameTaken');
         return;
       }
       act(
@@ -679,7 +679,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const o = state.exercises.find(x => x.id === m.exId);
     if (!o) return closeModal();
     if (taken()) {
-      say('variationOwnName');
+      say('exerciseNameTaken');
       return;
     }
     const v = variationOf(o, name, m.with);
