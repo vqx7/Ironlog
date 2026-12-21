@@ -3921,6 +3921,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.page.fill('#varName', 'Spoto Press'); await P.tap('#modal [data-act="varMake"]', 300);
     r = await rec('Spoto Press');
     ok62(r && r.from === 'bench' && !(await P.modal()) && /^Spoto Press made$/.test(await P.toast()) && !(await P.draft()).ex.some(b => b.exId === r.id), 'made from Edit Exercise: "Spoto Press made", in the library, nothing swapped', { r, t: await P.toast() });
+    // Planned: added to the day from Plan's picker, it is the lateral raise on the plan, named by the variation.
+    const lean = await rec('Side Raise Lean');
+    await P.ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); L.openModal({ kind: 'picker', mode: 'addDay', day: 0, title: 'Add to Day 1', q: '', m: '' }); }); await wait(250);
+    await P.page.fill('#pickQ', 'Side Raise'); await wait(250);
+    await P.tap(`#modal [data-act="pickDo"][data-ex="${lean.id}"]`, 400);
+    const it = await P.ev(() => { const L = window.__ironlog; const d = L.state.routines[0].days[0]; const x = d.items[d.items.length - 1]; return { exId: x.exId, vr: x.vr || null, text: document.getElementById('view').textContent }; });
+    ok62(it.exId === 'dbLateral' && it.vr === lean.id && /Side Raise Lean/.test(it.text), 'added to the plan, it is the lateral raise named Side Raise Lean, and Plan says so', { exId: it.exId, vr: it.vr });
     ok62(!P.errors.length, 'no page errors', P.errors);
     await P.close();
   }
