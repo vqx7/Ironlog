@@ -12,6 +12,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   name.
 - A long exercise name steps down one text size at most to keep its i beside it; past that the i sits on its own line.
 - "Make a Variation" says why a name is refused: "An exercise already has that name. Pick another."
+- For the project: the daily check waits on the backup's secrets instead of failing each morning; the tool that guards
+  the tests reads about 210 checks it could not see; the update bot sends each major update alone.
 
 ## 2.95.1
 
