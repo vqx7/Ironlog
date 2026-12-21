@@ -20,6 +20,14 @@ The database is copied every night, encrypted with a passphrase only you hold, a
 4. In your password manager, generate a passphrase of 32 or more characters and save it as "Ironlog backup passphrase". Add it as a second secret named `BACKUP_PASSPHRASE`.
 5. Tell Claude. Claude starts the backup by hand once (Actions > **Nightly backup** > **Run workflow**) and sends you the link to its green run.
 
+## Main's protection (2.95.1, about 2 minutes, any time)
+
+Claude can't read this setting, so it is checked by you once. The `test` check waits on every other job, so requiring it requires all of them; if any job fails or is skipped, `test` fails.
+1. GitHub > **vqx7/Ironlog** > **Settings** > **Branches** (or **Rules** > **Rulesets**) > the rule for `main`.
+2. It should have **Require a pull request before merging** and **Require status checks to pass**, with `test` in the list. Add `test` if it is missing. Leave **Require branches to be up to date** off: the stacked pull requests are merged one after another, and each would otherwise wait for another full run.
+3. Turn on **Do not allow bypassing the above settings**, so nobody, Claude included, can merge past a red run.
+4. Screenshot the page for Claude.
+
 ## When 2.95 is on the preview (Claude gives the exact text then)
 
 The preview moves to its own address and its own accounts, so it never touches your real log:

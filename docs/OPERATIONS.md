@@ -43,7 +43,7 @@ Last checked: 2026-12-21 (2.95)
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | GAP | Neither | NEW-349 |
-| Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; `main` protected | |
+| Process | Nothing merges unless every job is green on the exact head commit | GAP | CLAUDE.md rule 1; `main` protected with the `test` check, which waits on every job (B6, 2026-10-15). Whether anyone can bypass it is not confirmed: Claude can't read the setting (GitHub answers 403); OWNER.md, Main's protection | NEW-360 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Four shards a run today, about an hour | NEW-350 |
 | Process | A release goes live within days of its run turning green | DECISION | Releases wait for their stack's end | NEW-355 |
