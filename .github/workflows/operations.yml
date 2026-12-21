@@ -1,0 +1,28 @@
+# The daily operations check and the weekly scorecard (2.95.1; docs/OPERATIONS.md), from GitHub's own records:
+# scripts/operations.js fails the run when the live site is not the build main publishes, no backup was kept in two
+# days, the database ping has not run in two days, docs/OPERATIONS.md is overdue, or the release pull requests break
+# CLAUDE.md's rule (at most two open, none green for more than three days). GitHub emails V about a failed scheduled run.
+# The scorecard of the last seven days is on each run's summary page.
+name: Operations
+on:
+  schedule:
+    - cron: '7 15 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+        with:
+          node-version: 22
+      - name: The day's checks and the week's scorecard
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/operations.js
