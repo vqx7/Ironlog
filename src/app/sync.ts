@@ -440,7 +440,7 @@ function cloudFail(e: unknown): void {
         log('auth', x);
       });
     fx.render();
-    fx.sayWith('accountGone', { said: String(E && E.message) });
+    fx.say('accountGone');
     return;
   }
   if (c === 'quota_exceeded') {

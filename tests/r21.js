@@ -111,7 +111,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => (document.getElementById('page')||document.documentElement).scrollTo(0, (document.getElementById('page')||document.documentElement).scrollHeight));
   await page.click('.fin-row [data-act="discard"]'); await page.waitForTimeout(100);
   ok(await ev(() => window.__ironlog.state.draft === null && !window.__ironlog.ui.modal), 'a blank session is discarded without asking');
-  ok(/Session discarded/.test(await ev(() => document.getElementById('toast').innerText)), 'and says so');
+  ok(/Workout discarded/.test(await ev(() => document.getElementById('toast').innerText)), 'and says so');
 
   // A one-day deload (Lighter Day until 2.83; with the note the app wrote) is still blank; cardio minutes are not.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });

@@ -1003,7 +1003,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       !!AR &&
       starterSigs().includes(routineSig(AR)) &&
       !state.sessions.some(q => q.routineId === AR.id);
-    const msg = `Imported ${b.sessions.length} session${b.sessions.length === 1 ? '' : 's'}${b.cardio.length ? `, ${b.cardio.length} cardio entr${b.cardio.length === 1 ? 'y' : 'ies'}` : ''}${b.newEx.length ? `, ${b.newEx.length} new exercise${b.newEx.length === 1 ? '' : 's'}` : ''}`;
+    const msg = `Imported ${b.sessions.length} workout${b.sessions.length === 1 ? '' : 's'}${b.cardio.length ? `, ${b.cardio.length} cardio entr${b.cardio.length === 1 ? 'y' : 'ies'}` : ''}${b.newEx.length ? `, ${b.newEx.length} new exercise${b.newEx.length === 1 ? '' : 's'}` : ''}`;
     const made: { v: ReturnType<typeof routineFromLog> } = { v: null };
     act(
       () => {

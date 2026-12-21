@@ -546,18 +546,18 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // No bracketed aside (V, 2026-12-19 and 2026-12-20): "(Optional)", "(5 to 10, in halves)", "(kept for next time)".
     const asides = hits(/\([^()]*[A-Za-z]{2}[^()]*\)/g);
     console.log(`note 11. bracketed asides ${asides.length}`);
-    ok(asides.length <= 256, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
+    ok(asides.length <= 254, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
     // Never "as shown" or any shorthand for which numbers are recorded (V, 2026-12-14): say them.
     const asShown = hits(/\bas shown\b/gi);
     ok(asShown.length <= 0, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
     // US spelling (V, 2026-12-20: "license").
     const brit = hits(/\b(grey(?:s|ed|ing)?|colour(?:s|ed|ing|ful)?|favour\w*|behaviour\w*|organis(?:e|ed|es|ing|ation)|recognis(?:e|ed|es|ing)|realis(?:e|ed|es|ing)|centre\w*|metres?|litres?|programmes?|analys(?:e|ed|es|ing)|optimis(?:e|ed|es|ing|ation)|minimis\w*|maximis\w*|prioritis\w*|customis\w*|summaris\w*|labelled|labelling|cancelled|cancelling|travelled|modelled|honour\w*|neighbour\w*|licence|defence|practise[sd]?|catalogue|whilst|amongst)\b/gi);
     console.log(`note 11. British spellings ${brit.length}`);
-    ok(brit.length <= 31, '11. British spellings in what a lifter reads: no more than in 2.92, and falling', [brit.length, ...brit]);
+    ok(brit.length <= 29, '11. British spellings in what a lifter reads: no more than in 2.92, and falling', [brit.length, ...brit]);
     // One word for one thing: "workout" on screen, never "session" (docs/GLOSSARY.md).
     const session = hits(/\bsessions?\b/gi);
     console.log(`note 11. "session" ${session.length}`);
-    ok(session.length <= 243, '11. "session" where the glossary says "workout": no more than in 2.92, and falling', [session.length, ...session.slice(0, 20)]);
+    ok(session.length <= 227, '11. "session" where the glossary says "workout": no more than in 2.92, and falling', [session.length, ...session.slice(0, 20)]);
     // No em dash and no exclamation mark anywhere a lifter reads (Copy, CLAUDE.md): none today, and none may come.
     const loud = hits(/—|!(?=\s|$)/g);
     ok(!loud.length, '11. no em dash and no exclamation mark in anything a lifter reads', loud);

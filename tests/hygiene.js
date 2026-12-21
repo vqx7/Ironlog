@@ -1284,7 +1284,7 @@ const MSGS = (() => {
     ['accountDeleted', 'Account deleted'],
     ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
     ['parkedRemoved', 'The workout set aside was removed'],
-    ['sessionDiscarded', 'Session discarded'],
+    ['discardedEmpty', 'Workout discarded'],
     ['loadsFilled', 'Loads filled in'],
     ['editsDiscarded', 'Edits discarded']
   ];

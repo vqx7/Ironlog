@@ -376,7 +376,7 @@ The exceptions, each with its reason:
   this phone.
 - "Demo data cleared. It never goes into an account.": the app's own step at a sign-in.
 - "The workout set aside was removed": the app's own step once the day it was kept until has passed, said as it goes.
-- "Session discarded" with nothing entered: nothing is lost.
+- "Workout discarded" with nothing entered: nothing is lost.
 - "Loads filled in": **Fill In Suggested Loads**, a switch the same tap reverses (to be removed in 3.1, item 87).
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.

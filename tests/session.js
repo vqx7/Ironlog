@@ -558,7 +558,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const P = await lifter({ settings: { autoDone: false } });
     await start(P);
     await P.tap('#view [data-act="discard"]', 250);
-    ok(!(await P.draft()) && (await P.toasts()).includes('Session discarded'), 'L-17: a workout with nothing entered is discarded at once: "Session discarded"', await P.toasts());
+    ok(!(await P.draft()) && (await P.toasts()).includes('Workout discarded'), 'L-17: a workout with nothing entered is discarded at once: "Workout discarded"', await P.toasts());
     await start(P); await P.tap(tick(0, 0));
     await P.tap('#view [data-act="discard"]', 250);
     const m = await P.modal();
@@ -570,7 +570,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     /* UAT-2 (V, 2026-11-14 23:56: "undo after discard makes sense"): a confirmed Discard says so with Undo, which brings
        the workout back as it was, its set ticked, and saves it. */
     const said = await P.ev(() => { const t = document.getElementById('toast'); return t && !t.hidden ? { text: t.innerText.replace(/\s+/g, ' ').trim(), undo: !!t.querySelector('[data-act="undo"]') } : null; });
-    ok(said && /^Session discarded/.test(said.text) && said.undo, 'L-17: a confirmed Discard says "Session discarded" with Undo', said);
+    ok(said && /^Workout discarded/.test(said.text) && said.undo, 'L-17: a confirmed Discard says "Workout discarded" with Undo', said);
     if (said && said.undo) await P.tap('#toast [data-act="undo"]', 300);
     const back = await P.draft(), kept = await P.stored();
     ok(back && back.ex[0].sets.filter(x => x.done).length === 1 && kept.draft && kept.draft.id === back.id && kept.draft.ex[0].sets.filter(x => x.done).length === 1, 'L-17: Undo brings the workout back with its ticked set, saved on the phone', back && back.ex[0].sets.map(x => x.done));
@@ -617,7 +617,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await F.ev(() => window.__ironlog.ACT.undo()); await wait(200);
     const said3 = await F.ev(() => { const el = document.getElementById('toast'); return el && !el.hidden ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
     const open3 = await F.draft(), kept3 = await F.ev(() => (window.__ironlog.undoNext ? window.__ironlog.undoNext() : null));
-    ok(open3 && open3.id === second && open3.ex[0].sets.filter(x => x.done).length === 1 && !/^Undone/.test(said3) && /open/i.test(said3) && kept3 === 'Session discarded', 'L-17: with another workout open, Undo of a discarded one says it cannot come back yet, the open one untouched, the step kept (REV20-3)', { said3, open: open3 && open3.id === second, kept3 });
+    ok(open3 && open3.id === second && open3.ex[0].sets.filter(x => x.done).length === 1 && !/^Undone/.test(said3) && /open/i.test(said3) && kept3 === 'Workout discarded', 'L-17: with another workout open, Undo of a discarded one says it cannot come back yet, the open one untouched, the step kept (REV20-3)', { said3, open: open3 && open3.id === second, kept3 });
     await F.tap('#view [data-act="finish"]', 300); for (let k = 0; k < 4; k++) { const m = await F.modal(); if (!m) break; if (m.kind === 'confirm') await mOk(F); else await F.ev(() => window.__ironlog.ACT.mClose()); }
     await F.ev(() => window.__ironlog.ACT.undo()); await wait(200);
     const back3 = await F.draft();
@@ -673,7 +673,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     while (await P.modal()) { const mm = await P.modal(); if (mm.kind === 'confirm') await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } }
     const last = await P.ev(() => window.__ironlog.state.sessions.find(x => x.id === 'last'));
     ok(last && last.ex[0].sets[2].r === 8 && last.date === '2026-11-07', 'L-19: Finish saves the edit into that session, on its own date', last && last.ex[0].sets.map(x => x.r));
-    ok((await P.toasts()).some(x => x === 'Session updated. Your workout in progress is back: Resume it on Today.'), 'L-19: "Session updated." and the workout set aside is back', await P.toasts());
+    ok((await P.toasts()).some(x => x === 'Workout updated. Your workout in progress is back: Resume it on Today.'), 'L-19: "Workout updated." and the workout set aside is back', await P.toasts());
     const back = await P.draft();
     ok(back && !back.editingId && back.ex[0].sets[0].done, 'L-19: the workout in progress is back as it was', back && back.ex[0].sets.map(x => x.done));
     await P.close();
@@ -875,7 +875,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(d.ex.map(b => b.exId).join() === 'bench,dbBench,dbLateral', 'L-24: the new lift goes right after the one swapped', d.ex.map(b => b.exId));
     ok(d.ex[0].sets.length === 1 && d.ex[0].sets[0].done && Math.round(d.ex[0].sets[0].w / LB) === 185, 'L-24: the set ticked stays with the bench, as it was done', d.ex[0].sets);
     ok(d.ex[1].sets.length === 2 && d.ex[1].sets.every(x => !x.done), 'L-24: the dumbbell bench takes the two sets left', d.ex[1].sets.length);
-    ok((await P.toasts()).includes('DB Bench Press added for the sets left. Your sets so far stay with Barbell Bench Press.'), 'L-24: it says "DB Bench Press added for the sets left. Your sets so far stay with Barbell Bench Press."', await P.toasts());
+    ok((await P.toasts()).includes('DB Bench Press added for the sets left. Sets done stay on Barbell Bench Press.'), 'L-24: it says "DB Bench Press added for the sets left. Sets done stay on Barbell Bench Press."', await P.toasts());
     await undoToast(P);
     d = await P.draft();
     ok(d.ex.map(b => b.exId).join() === 'bench,dbLateral' && d.ex[0].sets.length === 3 && d.ex[0].sets[0].done, 'L-24: Undo puts the bench back with its three rows and the set ticked', d.ex.map(b => [b.exId, b.sets.length]));
@@ -932,7 +932,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await swapTo(P, 0, 'dbLateral', 'Lateral Raise', true);
     d = await P.draft();
     ok(JSON.stringify(d.ex.map(b => [b.exId, b.sets.length])) === '[["bench",1],["dbLateral",4]]' && d.ex[0].sets[0].done, 'L-26: with a set ticked, it stays with the bench and the two left join the raises below', d.ex.map(b => [b.exId, b.sets.length]));
-    ok((await P.toasts()).includes('DB Lateral Raise: the sets left join the ones below. Your sets so far stay with Barbell Bench Press.'), 'L-26: it says "DB Lateral Raise: the sets left join the ones below. Your sets so far stay with Barbell Bench Press."', await P.toasts());
+    ok((await P.toasts()).includes('The sets left move to DB Lateral Raise. Sets done stay on Barbell Bench Press.'), 'L-26: it says "The sets left move to DB Lateral Raise. Sets done stay on Barbell Bench Press."', await P.toasts());
     await P.close();
   }
 
@@ -982,7 +982,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(tick(1, 0));
     ok(await P.ev(() => { const b = document.querySelector('#toast [data-act="undo"]'); return !b || b.hidden || b.offsetParent === null || document.getElementById('toast').hidden; }), 'L-28: a set ticked after the swap takes the swap\'s Undo off the message');
     const label = await settingsUndo(P);
-    ok(label === 'Undo: DB Bench Press added for the sets left. Your sets so far stay with Barbell Bench Press.', 'L-28: "Undo" in Settings names the swap', label);
+    ok(label === 'Undo: DB Bench Press added for the sets left. Sets done stay on Barbell Bench Press.', 'L-28: "Undo" in Settings names the swap', label);
     const d = await P.draft();
     const bench = d.ex.find(b => b.exId === 'bench'), db = d.ex.find(b => b.exId === 'dbBench');
     ok(bench && bench.sets.length === 3 && bench.sets[0].done, 'L-28: it puts the bench back with its rows and the set ticked', bench && bench.sets.map(x => x.done));
@@ -3144,7 +3144,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P); const w2 = await X.look(); await X.discard();
       const label = await X.undo(); await X.resume(); const back = await X.look();
       const done = await P.ev(() => window.__ironlog.state.draft ? window.__ironlog.state.draft.ex[0].sets.filter(x => x.done).length : null);
-      ok48(w2.head === 'TOTAL' && /Session discarded/.test(label) && back.machine === 'c1' && done === 1 && back.head === 'STACK',
+      ok48(w2.head === 'TOTAL' && /Workout discarded/.test(label) && back.machine === 'c1' && done === 1 && back.head === 'STACK',
         'a workout on Hammer discarded, another begun on Cybex (plates) and discarded, the first brought back by Settings\' Undo: on Hammer, a stack', { w2, label, back, done });
       await P.close();
     }

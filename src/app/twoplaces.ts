@@ -35,7 +35,7 @@ export function draftNote(prev: unknown, kept?: Kept, where = 'on another device
     if (!d) fx.say('editClosedElsewhere');
     else if (d.editingId) {
       const s = state.sessions.find(x => x.id === d.editingId);
-      if (s) fx.sayWith('editingElsewhere', { day: s.dayName || 'a session', date: fmtDate(s.date) });
+      if (s) fx.sayWith('editingElsewhere', { day: s.dayName || 'a workout', date: fmtDate(s.date) });
       else fx.say('editingOtherElsewhere');
     } else fx.say('editReplacedElsewhere');
     return;

@@ -14707,7 +14707,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!d3) fx.say("editClosedElsewhere");
       else if (d3.editingId) {
         const s3 = state.sessions.find((x2) => x2.id === d3.editingId);
-        if (s3) fx.sayWith("editingElsewhere", { day: s3.dayName || "a session", date: fmtDate(s3.date) });
+        if (s3) fx.sayWith("editingElsewhere", { day: s3.dayName || "a workout", date: fmtDate(s3.date) });
         else fx.say("editingOtherElsewhere");
       } else fx.say("editReplacedElsewhere");
       return;
@@ -17247,7 +17247,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           log("auth", x2);
         });
       fx.render();
-      fx.sayWith("accountGone", { said: String(E2 && E2.message) });
+      fx.say("accountGone");
       return;
     }
     if (c4 === "quota_exceeded") {
@@ -20218,10 +20218,10 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Signed in here. Saving your log to your account.",
       "a sign-in with a code from the email"
     ),
-    passwordChanged: fixed("tap", "Password Changed", "a new password saved"),
+    passwordChanged: fixed("tap", "Password changed", "a new password saved"),
     stillNotSaving: fixed(
       "tap",
-      "Still not saving to your account. Check your connection, or sign out and in again.",
+      "Still not saving. Check your connection or sign in again.",
       "Try Again while the account cannot be reached"
     ),
     emailResent: fixed("tap", "A new email is on its way. Use its code.", "Send Again on Check Your Email"),
@@ -20232,7 +20232,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { said: null },
       "Delete My Account refused; the account service words its reason"
     ),
-    accountDeleted: fixed("tap", "Account deleted. Your log is still on this phone.", "Delete My Account done"),
+    accountDeleted: fixed("tap", "Account deleted. Your log stays on this phone.", "Delete My Account done"),
     notSignedOut: valued(
       "tap",
       (v3) => v3.said || "Could not sign out",
@@ -20252,12 +20252,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "the account refuses this phone's sign-in",
       { ms: STAY_MS.eight }
     ),
-    accountGone: valued(
+    accountGone: fixed(
       "news",
-      (v3) => v3.said,
-      { said: "This account no longer exists. Your log stays on this phone." },
-      "the account was deleted on another device; the account service words it",
-      { ms: STAY_MS.eight }
+      "This account no longer exists. Your log stays on this phone.",
+      "the account was deleted on another device",
+      {
+        ms: STAY_MS.eight
+      }
     ),
     demoNeverSaved: fixed(
       "news",
@@ -20276,12 +20277,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     noRoomOther: fixed(
       "news",
-      "No room on this phone for the other log. Export a backup of it first.",
+      "No room on this phone for the other log. Export a backup first.",
       "switching accounts with no room to keep the other log"
     ),
     accountNotSaved: fixed(
       "news",
-      "This phone could not save this account's log, so nothing was changed.",
+      "Could not save this account's log here. Nothing changed.",
       "switching accounts when this phone cannot save"
     ),
     workoutStaysOpen: fixed(
@@ -20300,7 +20301,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     csvSaved: fixed("tap", "CSV saved", "Export a Spreadsheet, the file saved"),
     saveCancelled: fixed("tap", "Save cancelled", "the save sheet closed without saving"),
     backupRecorded: fixed("tap", "Backup recorded", "a backup shared to another app"),
-    noSessionsToExport: fixed("tap", "No sessions to export", "Export a Spreadsheet with nothing logged"),
+    noSessionsToExport: fixed("tap", "No workouts to export", "Export a Spreadsheet with nothing logged"),
     photoRefused: valued(
       "tap",
       (v3) => v3.why,
@@ -20333,13 +20334,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     nothingToUndo: fixed("tap", "Nothing left to undo", "Undo with no step left"),
     undoAfterWorkout: fixed(
       "tap",
-      "**Finish** or **Discard** the open workout first, then **Undo** brings this one back.",
+      "**Finish** or **Discard** the open workout, then **Undo**.",
       "Undo of a step that needs the open workout closed first"
     ),
     undoFailed: fixed("tap", "Could not undo that", "Undo that could not be done"),
     undoStale: fixed(
       "tap",
-      "Nothing to undo: that change was already reversed or edited since.",
+      "Nothing to undo: that change was undone or edited since.",
       "Undo of a change already reversed or edited"
     ),
     undone: fixed("tap", "Undone", "Undo done"),
@@ -20399,7 +20400,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { undo: true }
     ),
     loadsFilled: fixed("tap", "Loads filled in", "Fill In Suggested Loads turned on"),
-    loadsGray: fixed("tap", "Loads in grey", "Fill In Suggested Loads turned off"),
+    loadsGray: fixed("tap", "Loads in gray", "Fill In Suggested Loads turned off"),
     machineNamed: valued(
       "tap",
       (v3) => `Named ${v3.name}`,
@@ -20492,7 +20493,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     moreSets: valued(
       "tap",
-      (v3) => `${v3.lift}: ${v3.n} more set${v3.n === 1 ? "" : "s"}, with the ones above`,
+      (v3) => `${count2(v3.n, "more set", "more sets")} of ${v3.lift}`,
       { lift: "Bench Press", n: 2 },
       "an exercise added that the workout already holds",
       { undo: true }
@@ -20506,7 +20507,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     swapJoined: valued(
       "tap",
-      (v3) => `${v3.lift}: the sets left join the ones below. Your sets so far stay with ${v3.was}.`,
+      (v3) => `The sets left move to ${v3.lift}. Sets done stay on ${v3.was}.`,
       { lift: "Incline Press", was: "Bench Press" },
       "a swap to an exercise below, with sets done",
       { undo: true }
@@ -20520,7 +20521,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     swapAddedLeft: valued(
       "tap",
-      (v3) => `${v3.lift} added for the sets left. Your sets so far stay with ${v3.was}.`,
+      (v3) => `${v3.lift} added for the sets left. Sets done stay on ${v3.was}.`,
       { lift: "Incline Press", was: "Bench Press" },
       "a swap with sets done and sets left",
       { undo: true }
@@ -20549,7 +20550,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     pickMainMuscle: fixed("tap", "Pick the main muscle it trains", "Your Own Exercise saved with no main muscle"),
     staysAssisted: fixed(
       "tap",
-      "This exercise has sets logged with machine help, so it stays assisted.",
+      "Sets were logged with machine help, so it stays assisted.",
       "an assisted exercise's help taken off with sets logged"
     ),
     staysWeighted: fixed(
@@ -20587,7 +20588,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     routineSame: fixed(
       "tap",
-      "You already have this routine unchanged. Opened it instead.",
+      "You already have this routine. Opened it.",
       "a ready-made routine picked that the lifter already has"
     ),
     routineAdded: valued(
@@ -20612,7 +20613,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Your workout is open. **Finish** or **Discard** it first.",
       "Start with a workout already open"
     ),
-    workoutDiscarded: fixed("tap", "Workout discarded", "Discard and Start", { undo: true }),
+    workoutDiscarded: fixed("tap", "Workout discarded", "Discard on a workout, or Discard and Start", { undo: true }),
     trimmed: valued("tap", (v3) => `Trimmed to ${v3.est}`, { est: "~45 min" }, "Short on Time", {
       undo: true
     }),
@@ -20622,7 +20623,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { day: "Push" },
       "Do Again on a past workout of a plan day"
     ),
-    startedFreestyle: fixed("tap", "Started as a freestyle session", "Do Again on a past freestyle workout"),
+    startedFreestyle: fixed("tap", "Started as a Freestyle workout", "Do Again on a past freestyle workout"),
     nothingFits: fixed("tap", "Nothing in this workout fits that equipment", "Limited Equipment with nothing left"),
     // ---- Demo data.
     demoOffAccount: fixed("tap", "Demo data stays off your account.", "demo data loaded while signed in", {
@@ -20635,7 +20636,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Save or cancel first. Your changes are still here.",
       "leaving a sheet with changes not saved"
     ),
-    pickEarlierDate: fixed("tap", "Pick today or an earlier date", "a date ahead of today"),
+    pickEarlierDate: fixed("tap", "Pick today or an earlier date", "a date ahead of today, in a sheet or a past workout"),
     movedTo: valued(
       "tap",
       (v3) => `Moved to position ${v3.pos}`,
@@ -20654,17 +20655,17 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     deletedCleared: fixed("tap", "**Recently Deleted** cleared", "Delete All for Good", { undo: true }),
     restored: valued(
       "tap",
-      (v3) => `${v3.kind === "session" ? "Session" : v3.kind === "cardio" ? "Cardio entry" : "Routine"} restored`,
+      (v3) => `${v3.kind === "session" ? "Workout" : v3.kind === "cardio" ? "Cardio entry" : "Routine"} restored`,
       { kind: "session" },
       "Restore in Recently Deleted",
       { undo: true }
     ),
-    sessionDeleted: fixed("tap", "Session deleted", "a past workout deleted", { undo: true }),
+    sessionDeleted: fixed("tap", "Workout deleted", "a past workout deleted", { undo: true }),
     // ---- Import.
     notBackupText: fixed("tap", "That is not valid backup text", "Restore from text that is not a backup"),
     notOurBackup: fixed("tap", `That file is not a backup from ${APP_NAME}`, "Restore from a file of another app"),
     backupUnreadable: fixed("tap", "That backup could not be read", "Restore from a damaged backup"),
-    backupEmpty: fixed("tap", "No readable sessions in that backup", "Restore from a backup with no workouts"),
+    backupEmpty: fixed("tap", "No workouts found in that backup", "Restore from a backup with no workouts"),
     backupImported: fixed("tap", "Backup imported", "Restore done", { undo: true }),
     chooseColumns: fixed("tap", "Choose the date, exercise, and reps columns", "an import with its columns not chosen"),
     imported: valued(
@@ -20704,7 +20705,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     liveLogCopied: valued(
       "tap",
-      (v3) => `Copied ${count2(v3.n, "session")} from ${APP_NAME}. ${APP_NAME} is unchanged.`,
+      (v3) => `Copied ${count2(v3.n, "workout")} from ${APP_NAME}. ${APP_NAME} is unchanged.`,
       { n: 12 },
       "Copy My Log from the App done",
       { undo: true }
@@ -20734,7 +20735,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     // ---- Notes the app says once.
     photoSoft: fixed(
       "note",
-      "Your profile photo looks soft. Tap it in the menu and choose **Change Photo**.",
+      "Your photo looks soft. Pick it again with **Change Photo**.",
       "the menu shows a photo an older build kept small",
       { ms: STAY_MS.seven }
     ),
@@ -20848,7 +20849,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     switchedBack: fixed("tap", "Switched back. Open the app on your other devices.", "Switch Back done"),
     notSwitchedUnsent: fixed(
       "tap",
-      "Not switched back: a change is still to be saved. Try again in a minute.",
+      "Not switched back: a change is still saving. Try again soon.",
       "Switch Back with a change not yet saved"
     ),
     notSwitched: fixed(
@@ -20866,7 +20867,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     pictureTooLarge: fixed("tap", "That picture is too large", "a report's picture too large once redrawn"),
     imageUnreadable: fixed(
       "tap",
-      "Could not read that image. Try a screenshot (PNG or JPG).",
+      "Could not read that image. Try a PNG or JPG screenshot.",
       "a report's image that cannot be read"
     ),
     workoutOpenElsewhere: fixed(
@@ -20910,14 +20911,14 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     ownTargetKept: valued(
       "tap",
-      (v3) => `Your own ${v3.muscle} target stays. **Default Targets** in **Weekly Set Targets** puts the app's back.`,
+      (v3) => `Your own ${v3.muscle} target stays. **Default Targets** puts the app's back.`,
       { muscle: "Chest" },
       "a focus muscle chosen whose target was typed, nothing else moved",
       { ms: STAY_MS.eight }
     ),
     ownTargetKeptUndo: valued(
       "tap",
-      (v3) => `Your own ${v3.muscle} target stays. **Default Targets** in **Weekly Set Targets** puts the app's back.`,
+      (v3) => `Your own ${v3.muscle} target stays. **Default Targets** puts the app's back.`,
       { muscle: "Chest" },
       "a focus muscle chosen whose target was typed, others moved",
       { undo: true, ms: STAY_MS.eight }
@@ -21004,7 +21005,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Today's install line hidden"
     ),
     nameYourDays: fixed("tap", "Name your days, then add exercises.", "Build My Own Routine", { ms: STAY_MS.seven }),
-    heightLb: fixed("tap", "Enter height like 5'10 or 70 (inches)", "a height that cannot be read, in lb"),
+    heightLb: fixed("tap", "Enter height like 5'10, or 70 inches", "a height that cannot be read, in lb"),
     heightCm: fixed("tap", "Enter height in cm, like 178", "a height that cannot be read, in kg"),
     heightSet: valued("tap", (v3) => `Height ${v3.height}`, { height: "5'10" }, "a height saved"),
     // ---- One workout open in two places.
@@ -21021,7 +21022,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     editingOtherElsewhere: fixed(
       "news",
-      "A different saved session was opened for editing on another device.",
+      "Another device opened a different workout to edit.",
       "a workout not on this phone opened for editing on another device"
     ),
     editReplacedElsewhere: fixed(
@@ -21078,7 +21079,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     setsAddedHere: fixed(
       "news",
-      "Sets ticked on another device were added to the session saved here.",
+      "Sets ticked on another device were added to the workout saved here.",
       "sets from another device joined to a workout saved here"
     ),
     cardioSavedHistory: fixed(
@@ -21088,12 +21089,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     cardioAddedHere: fixed(
       "news",
-      "Cardio logged on another device was added to the session saved here.",
+      "Cardio logged on another device was added to the workout saved here.",
       "cardio from another device joined to a workout saved here"
     ),
     changesAddedHere: fixed(
       "news",
-      "Changes made on another device were added to the session saved here.",
+      "Changes made on another device were added to the workout saved here.",
       "changes from another device joined to a workout saved here"
     ),
     changedInTabs: valued(
@@ -21115,10 +21116,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { most: 360 },
       "a past workout's minutes out of range"
     ),
-    noFutureDate: fixed("tap", "A session cannot be dated in the future", "a past workout dated ahead"),
-    cardioOnlySaved: fixed("tap", "Cardio saved. No lifting session was recorded.", "Finish with cardio and no set done"),
+    cardioOnlySaved: fixed("tap", "Cardio saved. No lifting was logged.", "Finish with cardio and no set done"),
     markOneSet: fixed("tap", "Mark at least one set done", "Finish with nothing done"),
-    sessionUpdated: fixed("tap", "Session updated.", "an edited workout saved"),
+    sessionUpdated: fixed("tap", "Workout updated.", "an edited workout saved"),
     workoutBack: fixed(
       "tap",
       "Your workout in progress is back: **Resume** it on Today.",
@@ -21187,7 +21187,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     savedForLater: fixed("tap", "Saved. **Resume** it from Today.", "Save for Later"),
     startsOver: valued(
       "tap",
-      (v3) => `${v3.lift} starts over from this session. Its history stays.`,
+      (v3) => `${v3.lift} starts fresh from this workout. Its history stays.`,
       { lift: "Leg Press" },
       "New Machine or Gym from the workout"
     ),
@@ -21202,7 +21202,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Superset. **Finish** offers to keep it in your plan.",
       "two exercises joined in a planned workout"
     ),
-    supersetHere: fixed("tap", "Superset for this session", "two exercises joined in a freestyle workout"),
+    supersetHere: fixed("tap", "Superset for this workout", "two exercises joined in a freestyle workout"),
     everyStarted: fixed(
       "tap",
       "Every exercise is started, so nothing changed",
@@ -21217,8 +21217,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { weeks: 4 },
       "Not Now on the RIR check"
     ),
-    sessionDiscarded: fixed("tap", "Session discarded", "Discard on a workout"),
-    sessionDiscardedUndo: fixed("tap", "Session discarded", "Discard confirmed on a workout", { undo: true }),
+    discardedEmpty: fixed("tap", "Workout discarded", "Discard on a workout with nothing entered"),
     noChanges: fixed("tap", "No changes made", "Discard on an edit with nothing changed"),
     editsDiscarded: fixed("tap", "Edits discarded", "Discard confirmed on an edit")
   };
@@ -29899,7 +29898,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
 <button class="ob-opt primary" data-act="obSample"><b>Pick a Ready-Made Routine</b><span>${tplCountLine()}</span></button>
 <button class="ob-opt" data-act="obFree"><b>Log a Workout Now</b></button>
 <button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
-<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>From Notes, a spreadsheet, another app, or a backup</span></button>${ENV === "preview" ? b`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>` : A}</div>
+<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, spreadsheets, other apps, or backups</span></button>${ENV === "preview" ? b`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>` : A}</div>
 <button class="linkbtn ob-skip" data-act="demoLoad">Look Around with Sample Data First</button>${undo}
 <p class="small muted u-m10-0-0_tacenter" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p>
 <button class="linkbtn ob-skip" data-act="menuOpen">Help</button></div>`;
@@ -31459,7 +31458,7 @@ ${onList()}</div>`;
         if (moved && !d3.editingId) rerenderKeepScroll();
       } else {
         t4.value = d3.date;
-        say("noFutureDate");
+        say("pickEarlierDate");
       }
       return true;
     }
@@ -33451,7 +33450,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (!b2.sessions.length && !b2.cardio.length) return;
       const AR = activeRoutine();
       const first = !realCount(state) && !!AR && starterSigs().includes(routineSig(AR)) && !state.sessions.some((q) => q.routineId === AR.id);
-      const msg = `Imported ${b2.sessions.length} session${b2.sessions.length === 1 ? "" : "s"}${b2.cardio.length ? `, ${b2.cardio.length} cardio entr${b2.cardio.length === 1 ? "y" : "ies"}` : ""}${b2.newEx.length ? `, ${b2.newEx.length} new exercise${b2.newEx.length === 1 ? "" : "s"}` : ""}`;
+      const msg = `Imported ${b2.sessions.length} workout${b2.sessions.length === 1 ? "" : "s"}${b2.cardio.length ? `, ${b2.cardio.length} cardio entr${b2.cardio.length === 1 ? "y" : "ies"}` : ""}${b2.newEx.length ? `, ${b2.newEx.length} new exercise${b2.newEx.length === 1 ? "" : "s"}` : ""}`;
       const made = { v: null };
       act(
         () => {
@@ -37619,7 +37618,7 @@ Or skip the rest.${repeats}`,
       };
       if (!d3.editingId && !draftEntered(d3)) {
         out();
-        say("sessionDiscarded");
+        say("discardedEmpty");
         return;
       }
       if (d3.editingId && editFp0.get(d3.id) === editFp(d3)) {
@@ -37634,7 +37633,7 @@ Or skip the rest.${repeats}`,
         () => {
           const parked = parkedHere();
           out(!parked && !d3.editingId);
-          if (!parked) say(d3.editingId ? "editsDiscarded" : "sessionDiscardedUndo");
+          if (!parked) say(d3.editingId ? "editsDiscarded" : "workoutDiscarded");
         },
         true
       );

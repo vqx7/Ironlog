@@ -1996,7 +1996,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await A.flush(); await wait(1600); await A.flush();
       const ys = (await A.sessions()).find(s => s.id === yid);
       ok(!(await A.draft()) && ys && ys.sets.length === 3 && ys.sets.some(([w, r]) => w === 90 && r === 9), 'finished on A while B had ticked a set A had not pulled: B\'s set joins the session saved on A', { draft: await A.draft(), session: ys });
-      ok(!!(await A.shown(/Sets ticked on another device were added to the session saved here/)), 'A is told so', await A.toast());
+      ok(!!(await A.shown(/Sets ticked on another device were added to the workout saved here/)), 'A is told so', await A.toast());
       await B.sync();
       const yb = (await B.sessions()).find(s => s.id === yid);
       ok(!(await B.draft()) && yb && yb.sets.length === 3 && !!(await B.shown(/saved on another device/)), 'B then holds the saved session with all three sets and is told the workout was saved on another device', { draft: await B.draft(), session: yb, toast: await B.toast() });
@@ -2419,7 +2419,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await B.flush();
       await A.ev(() => { window.__offline = false; window.__toasts = []; }); await A.flush(); await wait(1600); await A.flush(); await B.sync();
       const t = (await A.toasts()).join(' / ');
-      ok((await A.cardio()).log === 'bike 12' && /Cardio logged on another device was added to the session saved here/.test(t) && !/Sets ticked/.test(t), 'cardio alone, logged on the other phone, joined to the session saved here: kept, and said as cardio (d04ec3b: "Sets ticked on another device were added")', { cardio: await A.cardio(), t });
+      ok((await A.cardio()).log === 'bike 12' && /Cardio logged on another device was added to the workout saved here/.test(t) && !/Sets ticked/.test(t), 'cardio alone, logged on the other phone, joined to the session saved here: kept, and said as cardio (d04ec3b: "Sets ticked on another device were added")', { cardio: await A.cardio(), t });
     }
 
     // ---- G9: a set two past the top of the range moves the next sets up (Next sets: 230.5 lb); then a warm-up added on the other
@@ -2829,17 +2829,17 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // News raised while a tap's message shows waits for it.
     await delTap('n1');
     const t0 = await P.ev(() => Date.now());
-    ok(/^Session deleted/.test(await P.toast()), 'S-15: (setup) the tap\'s message shows', await P.toast());
+    ok(/^Workout deleted/.test(await P.toast()), 'S-15: (setup) the tap\'s message shows', await P.toast());
     C.fail('gone', /./, true);
     await P.flush(); await wait(300);
-    ok(/^Session deleted/.test(await P.toast()), 'S-15: news from the sync raised meanwhile waits: the tap\'s message stays', await P.toast());
+    ok(/^Workout deleted/.test(await P.toast()), 'S-15: news from the sync raised meanwhile waits: the tap\'s message stays', await P.toast());
     await P.page.waitForFunction(g => { const el = document.getElementById('toast'); return el && !el.hidden && el.innerText.includes(g); }, GONE, { timeout: 12000 }).catch(() => {});
     const t1 = await P.ev(() => Date.now());
     ok((await P.toast()) === GONE, 'S-15: and shows once the tap\'s message has gone', { toast: await P.toast(), after: t1 - t0 });
     C.clear();
     // News covered by a tap's message within 4 seconds comes back once that message has gone.
     await wait(500); await delTap('n2');
-    ok(/^Session deleted/.test(await P.toast()), 'S-15: a tap\'s message is never held back: it covers the news', await P.toast());
+    ok(/^Workout deleted/.test(await P.toast()), 'S-15: a tap\'s message is never held back: it covers the news', await P.toast());
     const back = await P.page.waitForFunction(g => { const el = document.getElementById('toast'); return el && !el.hidden && el.innerText.includes(g); }, GONE, { timeout: 12000 }).then(() => true, () => false);
     ok(back, `S-15: news shown less than ${NOTICE_READ_MS / 1000} s before a tap covered it comes back after`, await P.toasts());
     await P.close();

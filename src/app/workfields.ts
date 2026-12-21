@@ -313,7 +313,7 @@ export function workoutChange(t: Field): boolean {
       if (moved && !d.editingId) rerenderKeepScroll();
     } else {
       t.value = d.date;
-      say('noFutureDate');
+      say('pickEarlierDate');
     }
     return true;
   }

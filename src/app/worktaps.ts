@@ -980,7 +980,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     };
     if (!d.editingId && !draftEntered(d)) {
       out();
-      say('sessionDiscarded');
+      say('discardedEmpty');
       return;
     }
     if (d.editingId && editFp0.get(d.id) === editFp(d)) {
@@ -998,7 +998,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         // A workout set aside comes back in its place and says so (out), which is then the one message.
         const parked = parkedHere();
         out(!parked && !d.editingId);
-        if (!parked) say(d.editingId ? 'editsDiscarded' : 'sessionDiscardedUndo');
+        if (!parked) say(d.editingId ? 'editsDiscarded' : 'workoutDiscarded');
       },
       true
     );
