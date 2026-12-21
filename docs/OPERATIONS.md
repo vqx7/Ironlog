@@ -37,7 +37,8 @@ Last checked: 2026-12-21 (2.95)
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
-| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Nothing watches it between releases | NEW-348 |
+| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Built in 2.95.1 (`scripts/operations.js`, daily); OK once its first run on main is green | NEW-348 |
+| Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run, the backup and the ping are scheduled | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |

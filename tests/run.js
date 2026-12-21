@@ -3,12 +3,12 @@
 // a full run took about 25 minutes one after another.
 //   node tests/run.js                every suite, on this machine's cores (at most 4)
 //   node tests/run.js --jobs 1       one at a time, as before r44
-//   node tests/run.js --shard 2/4    the second quarter only (the GitHub workflow runs four at once)
+//   node tests/run.js --shard 2/8    the second eighth only (the GitHub workflow runs eight at once)
 //   IRONLOG_JOBS=2 npm test          the same as --jobs 2
 //   node tests/run.js --browser webkit   the same suites in WebKit, the engine of every iPhone browser
 const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');
 fs.mkdirSync('screenshots',{recursive:true});
-const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','sql-two','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks'];
+const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','sql-two','backup','operations','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks'];
 // The standalone build (dist/) runs the user-facing suites again.
 // map3d is not among them: a file:// page cannot import a module, and pwa checks the 3D body in dist/ over http.
 // r39 is not either, for the same reason: most of it is the 3D body in a sheet.
@@ -34,6 +34,8 @@ const WEBKIT_SKIP={
   sql:'runs the SQL in PGlite, no browser',
   'sql-rows':'runs the rows\' SQL in PGlite, no browser',
   'sql-two':'runs the rows\' SQL on a Postgres server, no browser',
+  backup:'runs the nightly backup on a Postgres server, no browser',
+  operations:'runs the operations check on GitHub answers made by hand, no browser',
   'sql-docs':'runs the documents guard\'s SQL in PGlite, no browser',
   'sql-errors':'runs the error log\'s SQL in PGlite, no browser',
   'supabase-real':'runs the account code in Node against the test project, in its own job; no browser',
@@ -59,7 +61,7 @@ const all=wk
    balanced runs after every other (LAST), so each run before it keeps its shard: put before the standalone
    build's reruns, three new suites would move every rerun to another shard, and the longest shard is within
    minutes of its limit (.github/workflows/publish.yml). */
-const LAST=new Set(['sql-rows','sql-two','rows','frame','wording','sql-docs','sql-errors','errlog','supabase-real','breaks']);
+const LAST=new Set(['sql-rows','sql-two','backup','operations','rows','frame','wording','sql-docs','sql-errors','errlog','supabase-real','breaks']);
 const ordered=[...all.filter(x=>!LAST.has(x.s)),...all.filter(x=>LAST.has(x.s))];
 const mine=ordered.filter((_,i)=>i%shard[1]===shard[0]-1);
 

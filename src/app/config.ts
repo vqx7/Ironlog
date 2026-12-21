@@ -47,7 +47,7 @@ export const DARK_BG = '#08090b';
 /** The version people see (V, 2026-10-16): 2.0 from build r49, the minor
     number up by one for each release merged, the major number for a large change,
     and a third number for a small release put in before the next minor one. */
-export const DISPLAY_VERSION = '2.95';
+export const DISPLAY_VERSION = '2.95.1';
 
 /** The build: shown beside the version in Diagnostics, problem reports and
     backups, so a report is matched to the exact code; also names the service
@@ -55,7 +55,11 @@ export const DISPLAY_VERSION = '2.95';
     Problem reports and Copy diagnostics carry it as `build` and the version
     people see as `version`; a backup keeps it under `version`, as every
     build before r49 wrote backups, so old and new backups read the same. */
-export const APP_VERSION = '2026.12.21-r144';
+export const APP_VERSION = '2026.12.21-r145';
+
+/** The copyright line, in Settings beside the version and in the README (item 94; V, 2026-12-21: "VS" until he gives
+    his full legal name). */
+export const COPYRIGHT = '© 2026 VS';
 
 /** Version and build together, for Diagnostics and the recovery screen. */
 export const VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
@@ -160,6 +164,10 @@ export const INSTALLED_MODES = 'standalone minimal-ui window-controls-overlay';
     only when the address starts here (a report's fields are written by
     whoever sent it, so any other address is not linked; FEEDBACK.md). */
 export const TICKETS_AT = 'https://github.com/';
+
+/** GitHub's API, read by the daily operations check (scripts/operations.js) for the runs, backups and pull requests;
+    never by the app. */
+export const GITHUB_API = 'https://api.github.com/';
 
 /** The sign-up bot check: the public site key of a Cloudflare Turnstile widget made for the
     site, which Supabase Auth checks once its CAPTCHA protection is on (OWNER.md, E1). It is public by design, like

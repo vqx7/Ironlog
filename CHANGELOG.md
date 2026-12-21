@@ -1,0 +1,48 @@
+# What changed
+
+Each release published live, newest first, in plain words. Each is tagged in git with its version (`v2.95.1`) when it
+goes live. Earlier releases are described in `docs/ARCHIVE.md` and the tracker's history.
+
+## 2.95.1
+
+- The account's database is backed up every night, encrypted, and restored into a throwaway database to prove the copy
+  works (`scripts/backup.js`, `.github/workflows/backup.yml`; it starts once V adds its two secrets, OWNER.md).
+- A daily operations check emails V when something is wrong: the live site not on the published build, no backup in two
+  days, the database ping not run, the whole-project check overdue, or a release pull request left waiting; each run's
+  page carries the week's scorecard (`scripts/operations.js`).
+- GitHub's test runs in eight parts at once instead of four, about half the wait.
+- Each release is tagged in git when it goes live, and listed here.
+- The copyright line in Settings and in the repository.
+
+## 2.95
+
+- One idea for what every lift is done on: a machine lift's ⋯ menu says "Machine", every other lift's says
+  "Equipment", with the same sheet. Its pencil names the one in use and keeps its numbers; "Add Equipment" or "Add a
+  Machine" starts a new one, said "First time on [name]". "New Machine or Gym" is gone.
+- "Make a Variation": a copy of a lift under a new name, either "Separate" (its own history, targets and PRs, its first
+  load a guess from the lift it came from) or "Counts With" the lift (the same history, targets and PRs under the new
+  name). In a workout, "Make and Swap In".
+- A related lift's first load reads "A guess from [lift]: about ...".
+- A lift's name keeps its i beside its last word.
+
+## 2.94
+
+- One message system: every message at the foot of the screen declared once, in the glossary's words, never repeated on
+  a refresh, a reopen or a sign-in. "Workout discarded" is one message.
+- "Skip the Rest" first when sets are left; the other answer says what it logs.
+- An average says its number and how many weeks it covers.
+- A tap during or just after a scroll changes nothing.
+
+## 2.93
+
+- Each screen keeps its place; tapping the open tab goes to the top.
+- A tick during or just after a scroll is ignored.
+- "− Set" on an exercise's last set removes the exercise, with Undo; one Undo rule for every change.
+- A workout's time runs from its first set to its last.
+- Settings > More shows the version alone; the details are under Diagnostics.
+
+## 2.92
+
+- One tracker of what is open, every rule written down with the tests that hold it, and a check that fails a pull
+  request removing or loosening a test without a written reason.
+- Search engines read the site's noindex tag; AI crawlers are turned away.

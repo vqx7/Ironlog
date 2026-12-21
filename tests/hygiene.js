@@ -36,11 +36,15 @@
 //    offers Undo, but the exceptions the rules register lists; read from the message registry since 2.94.
 // 11. One message system (2.94): every message is declared in the registry (src/app/messages.ts) and raised only
 //    through it; every message in it is raised somewhere.
-const fs = require('fs'); const path = require('path');
+const fs = require('fs');
+const path = require('path');
 const ROOT = path.join(__dirname, '..');
 // Every script file under src/: the typed modules in src/app/ (and any script beside the page parts, which section 5 refuses).
 // src/app/ is read at any depth.
-const appFiles = d => fs.readdirSync(path.join(ROOT, 'src', d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? appFiles(d + '/' + e.name) : /\.ts$/.test(e.name) ? [d + '/' + e.name] : []);
+const appFiles = d =>
+  fs
+    .readdirSync(path.join(ROOT, 'src', d), { withFileTypes: true })
+    .flatMap(e => (e.isDirectory() ? appFiles(d + '/' + e.name) : /\.ts$/.test(e.name) ? [d + '/' + e.name] : []));
 const SRC_CODE = [...fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.js')), ...appFiles('app')];
 const cfg = require('../scripts/config');
 // The top-level declarations of the legacy script in a published build: the
@@ -49,125 +53,357 @@ const cfg = require('../scripts/config');
 function legacyNames(file) {
   const acorn = require('acorn');
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const app = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).reduce((a, b) => (b.length > a.length ? b : a), '');
-  const top = acorn.parse(app, { ecmaVersion: 'latest' }).body.filter(st => !(st.type === 'ExpressionStatement' && st.directive));
-  const call = st => st && st.type === 'ExpressionStatement' && st.expression.type === 'CallExpression' ? st.expression.callee : null;
+  const app = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(m => m[1])
+    .reduce((a, b) => (b.length > a.length ? b : a), '');
+  const top = acorn
+    .parse(app, { ecmaVersion: 'latest' })
+    .body.filter(st => !(st.type === 'ExpressionStatement' && st.directive));
+  const call = st =>
+    st && st.type === 'ExpressionStatement' && st.expression.type === 'CallExpression' ? st.expression.callee : null;
   const outer = top.length === 1 && call(top[0]);
   const inner = outer && outer.body && outer.body.body;
   const legacy = inner && call(inner[inner.length - 1]);
   const out = new Set();
   for (const st of (legacy && legacy.body && legacy.body.body) || []) {
     if (st.type === 'FunctionDeclaration') out.add(st.id.name);
-    else if (st.type === 'VariableDeclaration') for (const d of st.declarations) if (d.id.type === 'Identifier') out.add(d.id.name);
+    else if (st.type === 'VariableDeclaration')
+      for (const d of st.declarations) if (d.id.type === 'Identifier') out.add(d.id.name);
   }
   return out;
 }
-const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x)); } else console.log('ok  ', m); };
+const fails = [];
+const ok = (c, m, x) => {
+  if (!c) {
+    fails.push(m);
+    console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x));
+  } else console.log('ok  ', m);
+};
 
 // 1. Orphaned test files.
 {
   const run = fs.readFileSync(path.join(__dirname, 'run.js'), 'utf8');
-  const listed = new Set(); for (const m of run.matchAll(/const (?:suites|distSuites)=\[([^\]]*)\]/g)) for (const n of m[1].matchAll(/'([^']+)'/g)) listed.add(n[1]);
-  const files = fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
+  const listed = new Set();
+  for (const m of run.matchAll(/const (?:suites|distSuites)=\[([^\]]*)\]/g))
+    for (const n of m[1].matchAll(/'([^']+)'/g)) listed.add(n[1]);
+  const files = fs
+    .readdirSync(__dirname)
+    .filter(f => f.endsWith('.js'))
+    .map(f => f.slice(0, -3));
   const required = new Set(['run']);
-  for (const f of files) { const src = fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'); for (const m of src.matchAll(/require\('\.\/([^'.]+)(?:\.js)?'\)/g)) required.add(m[1]); }
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8');
+    for (const m of src.matchAll(/require\('\.\/([^'.]+)(?:\.js)?'\)/g)) required.add(m[1]);
+  }
   const orphans = files.filter(f => !listed.has(f) && !required.has(f));
   ok(orphans.length === 0, 'every file in tests/ is a suite run.js runs or a helper a suite requires', orphans);
   /* A new check goes in the suite of the feature it checks, never in a suite named for a release (V, 2026-11-10, CA-1 in
      PENDING.md): the suites named for a release as of 2.45 are listed here, to move into feature suites over time, and the
      list only shrinks. */
-  const RELEASE_NAMED = new Set(['r21', 'r22', 'r23', 'r25', 'r27', 'r28', 'r29', 'r29b', 'r29c', 'r30', 'r31', 'r32', 'r33', 'r34', 'r34b', 'r35', 'r38', 'r39', 'r40', 'r41', 'r42', 'r43', 'r44', 'r45', 'r46', 'r47', 'r49', 'r53', 'r54', 'r54b', 'r55-1', 'r55', 'r56-2', 'r56', 'r57', 'r58', 'r59', 'r60', 'r61', 'r62', 'r63', 'r64', 'r64a', 'r64b', 'r65-2', 'r65', 'r66b', 'r66s', 'r67', 'r68', 'r68b', 'r69', 'r70', 'r71', 'r72', 'r73', 'r74', 'r76', 'r77', 'r78', 'r79', 'r80', 'r81', 'r81b', 'r82', 'r83', 'r84', 'r87', 'r88', 'r89']);
+  const RELEASE_NAMED = new Set([
+    'r21',
+    'r22',
+    'r23',
+    'r25',
+    'r27',
+    'r28',
+    'r29',
+    'r29b',
+    'r29c',
+    'r30',
+    'r31',
+    'r32',
+    'r33',
+    'r34',
+    'r34b',
+    'r35',
+    'r38',
+    'r39',
+    'r40',
+    'r41',
+    'r42',
+    'r43',
+    'r44',
+    'r45',
+    'r46',
+    'r47',
+    'r49',
+    'r53',
+    'r54',
+    'r54b',
+    'r55-1',
+    'r55',
+    'r56-2',
+    'r56',
+    'r57',
+    'r58',
+    'r59',
+    'r60',
+    'r61',
+    'r62',
+    'r63',
+    'r64',
+    'r64a',
+    'r64b',
+    'r65-2',
+    'r65',
+    'r66b',
+    'r66s',
+    'r67',
+    'r68',
+    'r68b',
+    'r69',
+    'r70',
+    'r71',
+    'r72',
+    'r73',
+    'r74',
+    'r76',
+    'r77',
+    'r78',
+    'r79',
+    'r80',
+    'r81',
+    'r81b',
+    'r82',
+    'r83',
+    'r84',
+    'r87',
+    'r88',
+    'r89'
+  ]);
   const newRelease = files.filter(f => /^r\d/.test(f) && !RELEASE_NAMED.has(f));
-  ok(newRelease.length === 0, 'no new suite is named for a release: a new check goes in the suite of the feature it checks', newRelease);
-  ok([...RELEASE_NAMED].every(f => files.includes(f)), 'when a release-named suite moves into feature suites, its name leaves that list, so the list only shrinks', [...RELEASE_NAMED].filter(f => !files.includes(f)));
+  ok(
+    newRelease.length === 0,
+    'no new suite is named for a release: a new check goes in the suite of the feature it checks',
+    newRelease
+  );
+  ok(
+    [...RELEASE_NAMED].every(f => files.includes(f)),
+    'when a release-named suite moves into feature suites, its name leaves that list, so the list only shrinks',
+    [...RELEASE_NAMED].filter(f => !files.includes(f))
+  );
   const missing = [...listed].filter(n => !files.includes(n));
   ok(missing.length === 0, 'every suite run.js names exists', missing);
   // r44: the suite table moved to tests/SUITES.md; it keeps a row for every suite.
-  const md = fs.readFileSync(path.join(__dirname, 'SUITES.md'), 'utf8'); const rows = new Set([...md.matchAll(/^\| ([\w-]+) \|/gm)].map(m => m[1]));
+  const md = fs.readFileSync(path.join(__dirname, 'SUITES.md'), 'utf8');
+  const rows = new Set([...md.matchAll(/^\| ([\w-]+) \|/gm)].map(m => m[1]));
   const noRow = [...listed].filter(n => !rows.has(n));
   ok(noRow.length === 0, 'every suite has a row in tests/SUITES.md', noRow);
   // r44: suites run side by side, so none runs scripts/build.js into dist/ itself (it deletes dist/ first); h.js build() does, only when a suite runs alone. Since r51 a suite may run it with --out into a directory of its own.
-  const direct = files.filter(f => f !== 'h' && f !== 'run' && /scripts', 'build\.js'|build\.js'\]/.test(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8')) && !fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8').includes("'--out'"));
-  ok(direct.length === 0, 'no suite runs the build into dist/ itself; they call build() from tests/h.js, or build with --out into their own directory', direct);
+  const direct = files.filter(
+    f =>
+      f !== 'h' &&
+      f !== 'run' &&
+      /scripts', 'build\.js'|build\.js'\]/.test(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8')) &&
+      !fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8').includes("'--out'")
+  );
+  ok(
+    direct.length === 0,
+    'no suite runs the build into dist/ itself; they call build() from tests/h.js, or build with --out into their own directory',
+    direct
+  );
   /* The page keeps a number and its unit on one line with a no-break space (keepUnits, view.ts). A plain space between them
      in a suite's pattern never matches a screen, and a pattern that must not match holds nothing: so a suite writes \s,
      which matches either. Patterns are read from the source's regular expressions, skipping comments and strings. */
   const UNIT_GAP = /(?:^\/|[^A-Za-z\s\\]) (?:\((?:\?:)?)?(?:min|kg|lb|sec|km|mi|cm)(?![A-Za-z])/;
   const patterns = src => {
-    const out = []; let i = 0;
-    const regexStart = j => { let k = j - 1; while (k >= 0 && (src[k] === ' ' || src[k] === '\t')) k--; return k < 0 || '(,=!&|?:[{;}\n+>'.includes(src[k]) || /(return|typeof)$/.test(src.slice(Math.max(0, k - 6), k + 1)); };
+    const out = [];
+    let i = 0;
+    const regexStart = j => {
+      let k = j - 1;
+      while (k >= 0 && (src[k] === ' ' || src[k] === '\t')) k--;
+      return (
+        k < 0 || '(,=!&|?:[{;}\n+>'.includes(src[k]) || /(return|typeof)$/.test(src.slice(Math.max(0, k - 6), k + 1))
+      );
+    };
     while (i < src.length) {
       const c = src[i];
-      if (c === '/' && src[i + 1] === '/') { const e = src.indexOf('\n', i); i = e < 0 ? src.length : e; continue; }
-      if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 2; continue; }
-      if (c === "'" || c === '"' || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c) { if (src[j] === '\\') j++; j++; } i = j + 1; continue; }
+      if (c === '/' && src[i + 1] === '/') {
+        const e = src.indexOf('\n', i);
+        i = e < 0 ? src.length : e;
+        continue;
+      }
+      if (c === '/' && src[i + 1] === '*') {
+        i = src.indexOf('*/', i + 2) + 2;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        let j = i + 1;
+        while (j < src.length && src[j] !== c) {
+          if (src[j] === '\\') j++;
+          j++;
+        }
+        i = j + 1;
+        continue;
+      }
       if (c === '/' && regexStart(i)) {
-        let j = i + 1, cls = false;
-        while (j < src.length && src[j] !== '\n') { if (src[j] === '\\') { j += 2; continue; } if (src[j] === '[') cls = true; else if (src[j] === ']') cls = false; else if (src[j] === '/' && !cls) break; j++; }
-        if (src[j] === '/') { out.push(src.slice(i, j + 1)); i = j + 1; continue; }
+        let j = i + 1,
+          cls = false;
+        while (j < src.length && src[j] !== '\n') {
+          if (src[j] === '\\') {
+            j += 2;
+            continue;
+          }
+          if (src[j] === '[') cls = true;
+          else if (src[j] === ']') cls = false;
+          else if (src[j] === '/' && !cls) break;
+          j++;
+        }
+        if (src[j] === '/') {
+          out.push(src.slice(i, j + 1));
+          i = j + 1;
+          continue;
+        }
       }
       i++;
     }
     return out;
   };
   // A pattern built from text (new RegExp('...')) is read the same way, its words up to the call's close on that line.
-  const argOf = (src, i) => { let d = 1, k = i; while (k < src.length && d && src[k] !== '\n') { if (src[k] === '(') d++; else if (src[k] === ')') d--; k++; } return src.slice(i, k); };
-  const built = src => [...src.matchAll(/new RegExp\(/g)].map(m => argOf(src, m.index + m[0].length)).filter(x => /(\}|\d|\)|\+|\])\x20(?:min|kg|lb|sec|km|mi|cm)(?![A-Za-z])/.test(x));
-  const gaps = files.flatMap(f => { const t = fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'); return [...patterns(t).filter(r => UNIT_GAP.test(r)), ...built(t)].map(r => f + ': ' + r.slice(0, 80)); });
-  ok(gaps.length === 0, 'no suite looks for a plain space between a number and its unit, which the page never draws (\\s matches its no-break space)', gaps);
+  const argOf = (src, i) => {
+    let d = 1,
+      k = i;
+    while (k < src.length && d && src[k] !== '\n') {
+      if (src[k] === '(') d++;
+      else if (src[k] === ')') d--;
+      k++;
+    }
+    return src.slice(i, k);
+  };
+  const built = src =>
+    [...src.matchAll(/new RegExp\(/g)]
+      .map(m => argOf(src, m.index + m[0].length))
+      .filter(x => /(\}|\d|\)|\+|\])\x20(?:min|kg|lb|sec|km|mi|cm)(?![A-Za-z])/.test(x));
+  const gaps = files.flatMap(f => {
+    const t = fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8');
+    return [...patterns(t).filter(r => UNIT_GAP.test(r)), ...built(t)].map(r => f + ': ' + r.slice(0, 80));
+  });
+  ok(
+    gaps.length === 0,
+    'no suite looks for a plain space between a number and its unit, which the page never draws (\\s matches its no-break space)',
+    gaps
+  );
 }
 
 // 2. Duplicated selectors, per block.
 {
   // As the page holds it: its {{NAME}} placeholders filled (r51, the font names).
-  const css = require('../scripts/join').fill(fs.readFileSync(path.join(ROOT, 'src/02-style.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
-  const stack = [{ name: 'top', sels: new Map() }]; let buf = ''; const dups = [];
+  const css = require('../scripts/join')
+    .fill(fs.readFileSync(path.join(ROOT, 'src/02-style.css'), 'utf8'))
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const stack = [{ name: 'top', sels: new Map() }];
+  let buf = '';
+  const dups = [];
   for (const ch of css) {
     if (ch === '{') {
-      const head = buf.trim().replace(/\s+/g, ' '); buf = '';
-      if (head.startsWith('@')) { stack.push({ name: head, sels: new Map(), at: true }); continue; }
+      const head = buf.trim().replace(/\s+/g, ' ');
+      buf = '';
+      if (head.startsWith('@')) {
+        stack.push({ name: head, sels: new Map(), at: true });
+        continue;
+      }
       const blk = stack[stack.length - 1];
-      if (blk.sels.has(head)) dups.push(`${blk.name} > ${head}`); else blk.sels.set(head, 1);
+      if (blk.sels.has(head)) dups.push(`${blk.name} > ${head}`);
+      else blk.sels.set(head, 1);
       stack.push({ name: head, rule: true });
-    } else if (ch === '}') { buf = ''; stack.pop(); }
-    else if (ch === ';' && !stack[stack.length - 1].rule) buf = '';
+    } else if (ch === '}') {
+      buf = '';
+      stack.pop();
+    } else if (ch === ';' && !stack[stack.length - 1].rule) buf = '';
     else buf += ch;
   }
-  ok(stack.length === 1, 'the stylesheet\'s braces balance');
+  ok(stack.length === 1, "the stylesheet's braces balance");
   ok(dups.length === 0, 'no selector is defined twice in the same block of the stylesheet', dups);
   // Style lives in the stylesheet (r65, the r63 audit's A-9): a style attribute in the screens' markup carries only a
   // value worked out as the page is drawn (a bar's width, a colour); one with fixed text is a class in the stylesheet.
   const fixed = [];
-  for (const f of SRC_CODE) fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').split('\n').forEach((line, i) => { for (const m of line.matchAll(/\bstyle="([^"]*)"/g)) if (!m[1].includes('${')) fixed.push(`${f}:${i + 1} style="${m[1]}"`); });
+  for (const f of SRC_CODE)
+    fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        for (const m of line.matchAll(/\bstyle="([^"]*)"/g))
+          if (!m[1].includes('${')) fixed.push(`${f}:${i + 1} style="${m[1]}"`);
+      });
   ok(fixed.length === 0, 'no style attribute with fixed text in src/: each is a class in the stylesheet', fixed);
   // Each of those classes (u-...) is used, and each used is defined, so none is left behind or missing.
   const defined = new Set([...css.matchAll(/\.(u-[\w-]+)\{/g)].map(m => m[1]));
-  const used = new Set(SRC_CODE.flatMap(f => [...fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').matchAll(/(?<![\w-])(u-[a-z0-9][\w-]*)/g)].map(m => m[1])));
-  ok(defined.size > 0 && [...defined].every(c => used.has(c)) && [...used].every(c => defined.has(c)), `every one-off class in the stylesheet is used in src/, and every one used is defined (${defined.size})`, { unused: [...defined].filter(c => !used.has(c)), undefined: [...used].filter(c => !defined.has(c)) });
+  const used = new Set(
+    SRC_CODE.flatMap(f =>
+      [...fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').matchAll(/(?<![\w-])(u-[a-z0-9][\w-]*)/g)].map(m => m[1])
+    )
+  );
+  ok(
+    defined.size > 0 && [...defined].every(c => used.has(c)) && [...used].every(c => defined.has(c)),
+    `every one-off class in the stylesheet is used in src/, and every one used is defined (${defined.size})`,
+    { unused: [...defined].filter(c => !used.has(c)), undefined: [...used].filter(c => !defined.has(c)) }
+  );
   /* The dark theme is two blocks the browser needs, one for a phone set to dark (the media query) and one for Settings'
      Dark, and so is each accent's dark pair: one set of values in two places, so a change to one that misses the other
      is refused here (the full review's P-3 a). Each accent's colour itself is written once (--acc-*), read by the
      accent in every theme and by its swatch (P-3 b). */
-  const decls = body => body.split(';').map(x => x.trim()).filter(Boolean).sort().join(';');
-  const blockOf = re => { const m = re.exec(css); return m ? decls(m[1]) : null; };
+  const decls = body =>
+    body
+      .split(';')
+      .map(x => x.trim())
+      .filter(Boolean)
+      .sort()
+      .join(';');
+  const blockOf = re => {
+    const m = re.exec(css);
+    return m ? decls(m[1]) : null;
+  };
   const darkMedia = blockOf(/@media \(prefers-color-scheme:dark\)\{\s*:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/);
   const darkSet = blockOf(/\n:root\[data-theme="dark"\]\{([^}]*)\}/);
-  const pairs = ['blue', 'ember', 'pink', 'violet', 'cyan', 'red'].map(a => [a, blockOf(new RegExp(`:root\\[data-accent="${a}"\\]:not\\(\\[data-theme="light"\\]\\)\\{([^}]*)\\}`)), blockOf(new RegExp(`:root\\[data-accent="${a}"\\]\\[data-theme="dark"\\]\\{([^}]*)\\}`))]);
-  ok(darkMedia && darkMedia === darkSet, 'the dark theme for a phone set to dark and for Settings\' Dark is one set of values', { darkMedia: (darkMedia || '').slice(0, 120), darkSet: (darkSet || '').slice(0, 120) });
-  ok(pairs.every(([, a, b]) => a && a === b), 'each accent\'s dark values are one set, for a phone set to dark and for Settings\' Dark', pairs.filter(([, a, b]) => !a || a !== b).map(([n]) => n));
+  const pairs = ['blue', 'ember', 'pink', 'violet', 'cyan', 'red'].map(a => [
+    a,
+    blockOf(new RegExp(`:root\\[data-accent="${a}"\\]:not\\(\\[data-theme="light"\\]\\)\\{([^}]*)\\}`)),
+    blockOf(new RegExp(`:root\\[data-accent="${a}"\\]\\[data-theme="dark"\\]\\{([^}]*)\\}`))
+  ]);
+  ok(
+    darkMedia && darkMedia === darkSet,
+    "the dark theme for a phone set to dark and for Settings' Dark is one set of values",
+    { darkMedia: (darkMedia || '').slice(0, 120), darkSet: (darkSet || '').slice(0, 120) }
+  );
+  ok(
+    pairs.every(([, a, b]) => a && a === b),
+    "each accent's dark values are one set, for a phone set to dark and for Settings' Dark",
+    pairs.filter(([, a, b]) => !a || a !== b).map(([n]) => n)
+  );
   /* Sunset Coast (2.77.1) is the same: its night palette one set in two places. Its day palette is the rule the night
      one overrides on a dark phone, so both name the same tokens, or a token only the day sets would show at night. */
   const sunDay = blockOf(/\n:root\[data-style="sunset"\]\{([^}]*)\}/);
   const sunMedia = blockOf(/:root\[data-style="sunset"\]:not\(\[data-theme="light"\]\)\{([^}]*)\}/);
   const sunSet = blockOf(/\n:root\[data-style="sunset"\]\[data-theme="dark"\]\{([^}]*)\}/);
-  const names = b => (b || '').split(';').map(d => d.split(':')[0]).filter(n => n.startsWith('--')).sort().join();
-  ok(sunMedia && sunMedia === sunSet, 'Sunset Coast\'s night palette is one set of values, for a phone set to dark and for Settings\' Dark', { sunMedia: (sunMedia || '').slice(0, 120), sunSet: (sunSet || '').slice(0, 120) });
-  ok(sunDay && names(sunDay) === names(sunMedia), 'Sunset Coast\'s day and night palettes set the same tokens', { day: names(sunDay), night: names(sunMedia) });
+  const names = b =>
+    (b || '')
+      .split(';')
+      .map(d => d.split(':')[0])
+      .filter(n => n.startsWith('--'))
+      .sort()
+      .join();
+  ok(
+    sunMedia && sunMedia === sunSet,
+    "Sunset Coast's night palette is one set of values, for a phone set to dark and for Settings' Dark",
+    { sunMedia: (sunMedia || '').slice(0, 120), sunSet: (sunSet || '').slice(0, 120) }
+  );
+  ok(sunDay && names(sunDay) === names(sunMedia), "Sunset Coast's day and night palettes set the same tokens", {
+    day: names(sunDay),
+    night: names(sunMedia)
+  });
   const swatchLiteral = [...css.matchAll(/\.sw-[\w-]+\{background:(#[0-9a-f]{3,8})/gi)].map(m => m[0]);
-  ok(swatchLiteral.length === 0 && /--acc-volt:/.test(css), 'each accent\'s colour is written once (--acc-*), its Settings swatch reading it', swatchLiteral);
+  ok(
+    swatchLiteral.length === 0 && /--acc-volt:/.test(css),
+    "each accent's colour is written once (--acc-*), its Settings swatch reading it",
+    swatchLiteral
+  );
   // Every custom property the code sets on an element is read by a rule the page can show (the full review's P-4: the
   // rest timer wrote one for a bar every mode hid).
-  const setProps = new Set(SRC_CODE.filter(f => f.endsWith('.ts')).flatMap(f => [...fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').matchAll(/setProperty\(\s*'(--[\w-]+)'/g)].map(m => m[1])));
+  const setProps = new Set(
+    SRC_CODE.filter(f => f.endsWith('.ts')).flatMap(f =>
+      [...fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').matchAll(/setProperty\(\s*'(--[\w-]+)'/g)].map(m => m[1])
+    )
+  );
   const unread = [...setProps].filter(v => !new RegExp(`var\\(${v}[,)]`).test(css));
   ok(unread.length === 0, `every custom property the code sets is read by the stylesheet (${setProps.size})`, unread);
 }
@@ -176,13 +412,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 {
   const hits = [];
   for (const f of SRC_CODE) {
-    fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').split('\n').forEach((line, i) => {
-      // The definition itself (r51: in src/app/format.ts, laid out with spaces).
-      if (/const estMin\s*=/.test(line)) return;
-      // "about" before a number that ends the text or is followed by min or minutes;
-      // "about ${load} for", "about ${n} reps" and the like are not minutes.
-      if (/~\$\{/.test(line) || /[Aa]bout \$\{[^}]*\}\)?(\s*min\b|\s*minutes\b|`)/.test(line)) hits.push(`${f}:${i + 1}`);
-    });
+    fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        // The definition itself (r51: in src/app/format.ts, laid out with spaces).
+        if (/const estMin\s*=/.test(line)) return;
+        // "about" before a number that ends the text or is followed by min or minutes;
+        // "about ${load} for", "about ${n} reps" and the like are not minutes.
+        if (/~\$\{/.test(line) || /[Aa]bout \$\{[^}]*\}\)?(\s*min\b|\s*minutes\b|`)/.test(line))
+          hits.push(`${f}:${i + 1}`);
+      });
   }
   ok(hits.length === 0, 'estimated minutes are worded only by estMin ("~N min"), nowhere by hand', hits);
   const defs = SRC_CODE.filter(f => /const estMin\s*=/.test(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')));
@@ -198,7 +437,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const banned = [
     ['the app name', new RegExp(esc(cfg.APP_NAME))],
     ['the site address', new RegExp(esc(cfg.SITE_HOST))],
-    ['a build id', /\b\d{4}\.\d{1,2}\.\d{1,2}-r\d+(?:\.\d+)?\b/],
+    ['a build id', /\b\d{4}\.\d{1,2}\.\d{1,2}-r\d+(?:\.\d+)?\b/]
   ];
   // The storage id is also the start of identifiers (window.ironlogAuth,
   // IRONLOG_ENV), so it is looked for inside string, template and pattern
@@ -210,41 +449,99 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const read = (txt, ts) => {
     if (ts) txt = require('esbuild').transformSync(txt, { loader: 'ts' }).code;
     const comments = [];
-    const ast = acorn.parse(txt, { ecmaVersion: 'latest', sourceType: 'module', allowReturnOutsideFunction: true, allowImportExportEverywhere: true, onComment: (b, t, a, z) => comments.push([a, z]) });
-    const keep = []; let last = 0; for (const [a, z] of comments) { keep.push(txt.slice(last, a)); last = z; } keep.push(txt.slice(last));
-    const lits = []; for (const t of acorn.tokenizer(txt, { ecmaVersion: 'latest', sourceType: 'module', allowReturnOutsideFunction: true, allowImportExportEverywhere: true })) if (t.type === acorn.tokTypes.string || t.type === acorn.tokTypes.template || t.type === acorn.tokTypes.regexp) lits.push(txt.slice(t.start, t.end));
+    const ast = acorn.parse(txt, {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      allowReturnOutsideFunction: true,
+      allowImportExportEverywhere: true,
+      onComment: (b, t, a, z) => comments.push([a, z])
+    });
+    const keep = [];
+    let last = 0;
+    for (const [a, z] of comments) {
+      keep.push(txt.slice(last, a));
+      last = z;
+    }
+    keep.push(txt.slice(last));
+    const lits = [];
+    for (const t of acorn.tokenizer(txt, {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      allowReturnOutsideFunction: true,
+      allowImportExportEverywhere: true
+    }))
+      if (t.type === acorn.tokTypes.string || t.type === acorn.tokTypes.template || t.type === acorn.tokTypes.regexp)
+        lits.push(txt.slice(t.start, t.end));
     return { code: keep.join(' '), lits, ast };
   };
   const files = [
     ...SRC_CODE.filter(f => f !== CONFIG).map(f => ['src/' + f, f.endsWith('.ts') ? 'ts' : 'js']),
-    ...fs.readdirSync(path.join(ROOT, 'src')).filter(f => /\.(html|css)$/.test(f)).map(f => ['src/' + f, 'page']),
+    ...fs
+      .readdirSync(path.join(ROOT, 'src'))
+      .filter(f => /\.(html|css)$/.test(f))
+      .map(f => ['src/' + f, 'page']),
     // Every script, not a list of them (the r51 review added one the list never read).
-    ...fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => f.endsWith('.js')).map(f => ['scripts/' + f, 'js']),
+    ...fs
+      .readdirSync(path.join(ROOT, 'scripts'))
+      .filter(f => f.endsWith('.js'))
+      .map(f => ['scripts/' + f, 'js'])
   ];
   const texts = [];
   for (const [f, k] of files) {
     const raw = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (k === 'page') { const t = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, ''); texts.push([f, { code: t, lits: [t] }]); }
-    else texts.push([f, read(raw, k === 'ts')]);
+    if (k === 'page') {
+      const t = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      texts.push([f, { code: t, lits: [t] }]);
+    } else texts.push([f, read(raw, k === 'ts')]);
   }
-  const near = (t, re) => (t.match(new RegExp('.{0,30}' + re.source + '.{0,30}', re.flags.replace('g', ''))) || [''])[0].trim();
+  const near = (t, re) =>
+    (t.match(new RegExp('.{0,30}' + re.source + '.{0,30}', re.flags.replace('g', ''))) || [''])[0].trim();
   for (const [what, re] of banned) {
     const hits = texts.filter(([, t]) => re.test(t.code)).map(([f, t]) => `${f}: ${near(t.code, re)}`);
     ok(hits.length === 0, `${what} is typed only in src/app/config.ts, nowhere else in code or markup`, hits);
   }
-  const idHits = []; for (const [f, t] of texts) for (const l of t.lits) if (idInStrings.test(l)) idHits.push(`${f}: ${near(l, idInStrings)}`);
-  ok(idHits.length === 0, 'the storage id ("ironlog" in keys, caches, backup marks and file names) is typed only in src/app/config.ts', idHits);
+  const idHits = [];
+  for (const [f, t] of texts)
+    for (const l of t.lits) if (idInStrings.test(l)) idHits.push(`${f}: ${near(l, idInStrings)}`);
+  ok(
+    idHits.length === 0,
+    'the storage id ("ironlog" in keys, caches, backup marks and file names) is typed only in src/app/config.ts',
+    idHits
+  );
   // Nothing config.ts exports is bound again anywhere: declarations, parameters, destructuring, catch, functions, classes.
-  const names = new Set(Object.keys(cfg)); const rebound = [];
-  const bind = (p, f) => { if (!p) return; if (p.type === 'Identifier') { if (names.has(p.name)) rebound.push(`${f}: ${p.name}`); } else if (p.type === 'ObjectPattern') p.properties.forEach(q => bind(q.type === 'RestElement' ? q.argument : q.value, f)); else if (p.type === 'ArrayPattern') p.elements.forEach(q => bind(q, f)); else if (p.type === 'RestElement') bind(p.argument, f); else if (p.type === 'AssignmentPattern') bind(p.left, f); };
-  const walk = (n, f) => { if (!n || typeof n.type !== 'string') return;
+  const names = new Set(Object.keys(cfg));
+  const rebound = [];
+  const bind = (p, f) => {
+    if (!p) return;
+    if (p.type === 'Identifier') {
+      if (names.has(p.name)) rebound.push(`${f}: ${p.name}`);
+    } else if (p.type === 'ObjectPattern')
+      p.properties.forEach(q => bind(q.type === 'RestElement' ? q.argument : q.value, f));
+    else if (p.type === 'ArrayPattern') p.elements.forEach(q => bind(q, f));
+    else if (p.type === 'RestElement') bind(p.argument, f);
+    else if (p.type === 'AssignmentPattern') bind(p.left, f);
+  };
+  const walk = (n, f) => {
+    if (!n || typeof n.type !== 'string') return;
     if (n.type === 'VariableDeclarator') bind(n.id, f);
-    if (/Function/.test(n.type)) { if (n.id) bind(n.id, f); n.params.forEach(q => bind(q, f)); }
+    if (/Function/.test(n.type)) {
+      if (n.id) bind(n.id, f);
+      n.params.forEach(q => bind(q, f));
+    }
     if (n.type === 'ClassDeclaration' && n.id) bind(n.id, f);
     if (n.type === 'CatchClause') bind(n.param, f);
-    for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(x => walk(x, f)); else if (v && typeof v.type === 'string' && k !== 'type') walk(v, f); } };
+    for (const k in n) {
+      const v = n[k];
+      if (Array.isArray(v)) v.forEach(x => walk(x, f));
+      else if (v && typeof v.type === 'string' && k !== 'type') walk(v, f);
+    }
+  };
   for (const [f, t] of texts) if (t.ast) walk(t.ast, f);
-  ok(rebound.length === 0, 'nothing config.ts defines is declared or bound a second time (a local of the same name would hide it)', rebound);
+  ok(
+    rebound.length === 0,
+    'nothing config.ts defines is declared or bound a second time (a local of the same name would hide it)',
+    rebound
+  );
   // Outside addresses, library versions and the font faces (r51, the outside
   // review V brought; ARCHITECTURE.md): config.ts defines each once, and the
   // markup, the style sheet, the build, the account script and the test
@@ -257,24 +554,66 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const pkg = require('../package.json').devDependencies;
     const pins = { CHART_VERSION: 'chart.js', SORTABLE_VERSION: 'sortablejs', THREE_VERSION: 'three' };
-    const off = Object.entries(pins).filter(([k, p]) => typeof cfg[k] !== 'string' || cfg[k] !== pkg[p]).map(([k, p]) => `${k} ${cfg[k]}, package.json ${p} ${pkg[p]}`);
+    const off = Object.entries(pins)
+      .filter(([k, p]) => typeof cfg[k] !== 'string' || cfg[k] !== pkg[p])
+      .map(([k, p]) => `${k} ${cfg[k]}, package.json ${p} ${pkg[p]}`);
     ok(off.length === 0, 'each library version in config.ts is the exact one package.json pins', off);
     const HOST = /(?:(?:https?|wss?):)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?![a-z0-9-])/gi;
-    const strs = Object.values(cfg).flatMap(v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter(x => typeof x === 'string') : []));
+    const strs = Object.values(cfg).flatMap(v =>
+      typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter(x => typeof x === 'string') : []
+    );
     const owned = new Set(strs.flatMap(s => [...s.matchAll(HOST)].map(m => m[1].toLowerCase())));
-    ok(['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'api.pwnedpasswords.com'].every(h => owned.has(h)), 'config.ts defines the CDNs, the fonts\' two origins and the password check\'s origin', [...owned]);
+    ok(
+      [
+        'cdnjs.cloudflare.com',
+        'cdn.jsdelivr.net',
+        'unpkg.com',
+        'fonts.googleapis.com',
+        'fonts.gstatic.com',
+        'api.pwnedpasswords.com'
+      ].every(h => owned.has(h)),
+      "config.ts defines the CDNs, the fonts' two origins and the password check's origin",
+      [...owned]
+    );
     const arch = fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8');
     const line = (arch.match(/^Addresses waiting for their phase: (.+)$/m) || [])[1];
-    ok(line === 'none', 'ARCHITECTURE.md lists no outside address waiting for its phase (they waited in the legacy script, gone since r63)', line);
+    ok(
+      line === 'none',
+      'ARCHITECTURE.md lists no outside address waiting for its phase (they waited in the legacy script, gone since r63)',
+      line
+    );
     // The values config owns that are not addresses: the versions, the faces and their weights, the style sheet's address whole, and a library's name with the first two parts of its version ("three.js 0.159").
     const short = v => v.split('.').slice(0, 2).join('\\.');
-    const named = [['chart\\.js', cfg.CHART_VERSION], ['sortable(?:js)?', cfg.SORTABLE_VERSION], ['three(?:\\.js)?', cfg.THREE_VERSION]].map(([n, v]) => new RegExp(`${n}[\\s@/v-]*${short(v)}(?![\\d])`, 'i'));
-    const values = [cfg.CHART_VERSION, cfg.SORTABLE_VERSION, cfg.THREE_VERSION, cfg.FONT_DISPLAY, cfg.FONT_BODY, cfg.FONTS_CSS].map(v => v.toLowerCase());
+    const named = [
+      ['chart\\.js', cfg.CHART_VERSION],
+      ['sortable(?:js)?', cfg.SORTABLE_VERSION],
+      ['three(?:\\.js)?', cfg.THREE_VERSION]
+    ].map(([n, v]) => new RegExp(`${n}[\\s@/v-]*${short(v)}(?![\\d])`, 'i'));
+    const values = [
+      cfg.CHART_VERSION,
+      cfg.SORTABLE_VERSION,
+      cfg.THREE_VERSION,
+      cfg.FONT_DISPLAY,
+      cfg.FONT_BODY,
+      cfg.FONTS_CSS
+    ].map(v => v.toLowerCase());
     // The weights in any spelling of the list: "600;700;800", [600, 700, 800].
-    const weights = [cfg.FONT_DISPLAY_WEIGHTS, cfg.FONT_BODY_WEIGHTS].map(w => new RegExp(`(?<![\\d])${w.split(';').join('[\\s\'"]*[,;][\\s\'"]*')}(?![\\d])`));
+    const weights = [cfg.FONT_DISPLAY_WEIGHTS, cfg.FONT_BODY_WEIGHTS].map(
+      w => new RegExp(`(?<![\\d])${w.split(';').join('[\\s\'"]*[,;][\\s\'"]*')}(?![\\d])`)
+    );
     // Read as written and with a pattern's escapes undone ("https:\/\/api\.pwned..." is the address), in any case.
-    const owns = s0 => { const s = s0.replace(/\\([./])/g, '$1'), low = s.toLowerCase(); return [...[...owned].filter(h => low.includes(h)), ...values.filter(v => low.includes(v)), ...named.filter(re => re.test(s)).map(re => re.source), ...weights.filter(re => re.test(s)).map(re => re.source)]; };
-    const hosts = [], copies = [];
+    const owns = s0 => {
+      const s = s0.replace(/\\([./])/g, '$1'),
+        low = s.toLowerCase();
+      return [
+        ...[...owned].filter(h => low.includes(h)),
+        ...values.filter(v => low.includes(v)),
+        ...named.filter(re => re.test(s)).map(re => re.source),
+        ...weights.filter(re => re.test(s)).map(re => re.source)
+      ];
+    };
+    const hosts = [],
+      copies = [];
     for (const [f, t] of texts) {
       for (const m of t.code.replace(/\\([./])/g, '$1').matchAll(HOST)) {
         const h = m[1].toLowerCase();
@@ -287,18 +626,39 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       const r = read(fs.readFileSync(path.join(__dirname, f), 'utf8'), false);
       for (const l of [r.code, ...r.lits]) for (const v of owns(l)) copies.push(`tests/${f}: ${v}`);
     }
-    ok(copies.length === 0, 'the outside addresses, library versions, font faces and weights config.ts defines are typed nowhere else in src/, scripts/ or tests/', [...new Set(copies)]);
+    ok(
+      copies.length === 0,
+      'the outside addresses, library versions, font faces and weights config.ts defines are typed nowhere else in src/, scripts/ or tests/',
+      [...new Set(copies)]
+    );
     ok(hosts.length === 0, 'every outside address in src/ or scripts/ is one config.ts defines', hosts);
     // Whether this copy runs as the installed app is one rule (the full review's P-2): the display modes are config.ts's
     // INSTALLED_MODES, read by the app (env.ts) and by the account script through the build; neither names a mode itself.
-    const modes = String(cfg.INSTALLED_MODES || '').split(' ').filter(Boolean);
+    const modes = String(cfg.INSTALLED_MODES || '')
+      .split(' ')
+      .filter(Boolean);
     const typedModes = [];
     // The code only: the style sheet's display-mode rules lay out the page (a home-screen copy's height), not this reading.
-    for (const [f, t] of texts) if (/\.(ts|js)$/.test(f)) for (const l of t.lits) for (const m of modes) if (new RegExp(`display-mode:\\s*${m}`).test(l)) typedModes.push(`${f}: ${m}`);
-    ok(modes.length === 3 && typedModes.length === 0, 'the installed app\'s display modes are config.ts\'s alone (INSTALLED_MODES): the app and the account script name none themselves', typedModes);
+    for (const [f, t] of texts)
+      if (/\.(ts|js)$/.test(f))
+        for (const l of t.lits)
+          for (const m of modes) if (new RegExp(`display-mode:\\s*${m}`).test(l)) typedModes.push(`${f}: ${m}`);
+    ok(
+      modes.length === 3 && typedModes.length === 0,
+      "the installed app's display modes are config.ts's alone (INSTALLED_MODES): the app and the account script name none themselves",
+      typedModes
+    );
   }
-  ok((cfg.WORDMARK.mark + cfg.WORDMARK.strong + cfg.WORDMARK.light).toLowerCase() === cfg.APP_NAME.toLowerCase(), 'the logo\'s wordmark spells the app name (a new name needs a new wordmark)', cfg.WORDMARK);
-  ok(/^\d+\.\d+(\.\d+)?$/.test(cfg.DISPLAY_VERSION), 'the version people see is major.minor, or major.minor.patch for a small release before the next minor one', cfg.DISPLAY_VERSION);
+  ok(
+    (cfg.WORDMARK.mark + cfg.WORDMARK.strong + cfg.WORDMARK.light).toLowerCase() === cfg.APP_NAME.toLowerCase(),
+    "the logo's wordmark spells the app name (a new name needs a new wordmark)",
+    cfg.WORDMARK
+  );
+  ok(
+    /^\d+\.\d+(\.\d+)?$/.test(cfg.DISPLAY_VERSION),
+    'the version people see is major.minor, or major.minor.patch for a small release before the next minor one',
+    cfg.DISPLAY_VERSION
+  );
 }
 
 // 5. The module boundary, the ratchet and the type checker (r49).
@@ -316,9 +676,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const LIT = /^lit-html(\/(directive|directive-helpers|directives\/[a-z-]+)\.js)?$/;
   {
     const pin = require('../package.json').devDependencies['lit-html'];
-    ok(typeof pin === 'string' && /^\d+\.\d+\.\d+$/.test(pin), 'lit-html is pinned to one exact version in package.json', pin);
+    ok(
+      typeof pin === 'string' && /^\d+\.\d+\.\d+$/.test(pin),
+      'lit-html is pinned to one exact version in package.json',
+      pin
+    );
     const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok(!/<script[^>]+src=[^>]*lit/i.test(page) && !/['"`]https?:\/\/[^'"`]*lit-html/.test(page), 'lit-html is bundled into the page, never loaded from an address');
+    ok(
+      !/<script[^>]+src=[^>]*lit/i.test(page) && !/['"`]https?:\/\/[^'"`]*lit-html/.test(page),
+      'lit-html is bundled into the page, never loaded from an address'
+    );
   }
   // Every place a module names another file, read from the syntax tree, so a
   // comment that mentions an import is not one (the r51 mutation test found
@@ -331,15 +698,28 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const out = [];
     const spec = n => (ts.isStringLiteral(n) ? n.text : '(computed)');
     (function walk(n) {
-      if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) out.push({ spec: spec(n.moduleSpecifier), typeOnly: !!(n.importClause && n.importClause.isTypeOnly) || !!n.isTypeOnly });
-      else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) out.push({ spec: spec(n.moduleReference.expression), typeOnly: false });
-      else if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(n.expression) && /^(require|__require)$/.test(n.expression.text))) && n.arguments.length) out.push({ spec: spec(n.arguments[0]), typeOnly: false });
+      if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier)
+        out.push({
+          spec: spec(n.moduleSpecifier),
+          typeOnly: !!(n.importClause && n.importClause.isTypeOnly) || !!n.isTypeOnly
+        });
+      else if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference))
+        out.push({ spec: spec(n.moduleReference.expression), typeOnly: false });
+      else if (
+        ts.isCallExpression(n) &&
+        (n.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(n.expression) && /^(require|__require)$/.test(n.expression.text))) &&
+        n.arguments.length
+      )
+        out.push({ spec: spec(n.arguments[0]), typeOnly: false });
       ts.forEachChild(n, walk);
     })(sf);
     return out.map(e => {
       // lit-html (r57, ARCHITECTURE.md Phase 5 design): the one package a module may import, bundled into the page by scripts/join.js.
       if (LIT.test(e.spec)) return { ...e, to: null, inside: true, pkg: true };
-      const abs = path.resolve(path.dirname(path.join(APP, id + '.ts')), e.spec); const rel = path.relative(APP, abs).split(path.sep).join('/'); return { ...e, to: rel, inside: e.spec.startsWith('.') && !rel.startsWith('..') && fs.existsSync(abs + '.ts') };
+      const abs = path.resolve(path.dirname(path.join(APP, id + '.ts')), e.spec);
+      const rel = path.relative(APP, abs).split(path.sep).join('/');
+      return { ...e, to: rel, inside: e.spec.startsWith('.') && !rel.startsWith('..') && fs.existsSync(abs + '.ts') };
     });
   };
   const EDGES = new Map(MODS.map(id => [id, edgesOf(id)]));
@@ -347,10 +727,22 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // The one exception (r59, ARCHITECTURE.md): outside.ts loads a library at run time by the addresses config.ts lists (three.js, for the 3D body), with import() of a computed address, and nothing else.
   const runtime = (id, e) => id === 'outside' && e.spec === '(computed)';
   for (const [id, es] of EDGES) for (const e of es) if (!e.inside && !runtime(id, e)) out.push(`${id}: ${e.spec}`);
-  ok(out.length === 0, 'the modules in src/app/ import only each other and lit-html, never the legacy parts or anything else outside (outside.ts alone loads a library by address at run time)', out);
+  ok(
+    out.length === 0,
+    'the modules in src/app/ import only each other and lit-html, never the legacy parts or anything else outside (outside.ts alone loads a library by address at run time)',
+    out
+  );
   // Since the r59 review it also imports storage.ts, for the error log each failed address is written to (log), and nothing else.
-  { const E = EDGES.get('outside') || []; const R = E.filter(e => runtime('outside', e)), I = E.filter(e => !runtime('outside', e));
-    ok(R.length === 1 && I.length === 1 && I[0].to === 'storage' && !I[0].typeOnly, 'outside.ts loads by address in one place and imports only storage.ts (its error log)', E); }
+  {
+    const E = EDGES.get('outside') || [];
+    const R = E.filter(e => runtime('outside', e)),
+      I = E.filter(e => !runtime('outside', e));
+    ok(
+      R.length === 1 && I.length === 1 && I[0].to === 'storage' && !I[0].typeOnly,
+      'outside.ts loads by address in one place and imports only storage.ts (its error log)',
+      E
+    );
+  }
   // The legacy script is gone (r63): the page's script is the bundle of src/app/main.ts (scripts/join.js), and a
   // script part put back beside the page parts would be code no check here reads.
   const stray = fs.readdirSync(path.join(ROOT, 'src')).filter(f => /\.(js|ts|mjs|cjs)$/.test(f));
@@ -359,13 +751,29 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // draw each wait for main.ts to start them, in the page's order (a module that ran something on import would run
   // it wherever the bundle placed the module, before or after what it needs).
   {
-    const ts = require('typescript'); const runs = [];
+    const ts = require('typescript');
+    const runs = [];
     for (const f of SRC_CODE.filter(f => f.startsWith('app/') && f !== 'app/main.ts')) {
-      const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ts.ScriptTarget.Latest, true);
+      const sf = ts.createSourceFile(
+        f,
+        fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true
+      );
       // A value set on one of the module's own functions (normalize's count of what it dropped) runs nothing.
       const own = new Set(sf.statements.flatMap(st => (ts.isFunctionDeclaration(st) && st.name ? [st.name.text] : [])));
-      const setsOwn = st => ts.isBinaryExpression(st.expression) && st.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(st.expression.left) && ts.isIdentifier(st.expression.left.expression) && own.has(st.expression.left.expression.text) && (ts.isLiteralExpression(st.expression.right) || st.expression.right.kind === ts.SyntaxKind.NullKeyword);
-      for (const st of sf.statements) if (ts.isExpressionStatement(st) && !setsOwn(st)) runs.push(`${f}:${sf.getLineAndCharacterOfPosition(st.getStart(sf)).line + 1}: ${st.getText(sf).slice(0, 80)}`);
+      const setsOwn = st =>
+        ts.isBinaryExpression(st.expression) &&
+        st.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isPropertyAccessExpression(st.expression.left) &&
+        ts.isIdentifier(st.expression.left.expression) &&
+        own.has(st.expression.left.expression.text) &&
+        (ts.isLiteralExpression(st.expression.right) || st.expression.right.kind === ts.SyntaxKind.NullKeyword);
+      for (const st of sf.statements)
+        if (ts.isExpressionStatement(st) && !setsOwn(st))
+          runs.push(
+            `${f}:${sf.getLineAndCharacterOfPosition(st.getStart(sf)).line + 1}: ${st.getText(sf).slice(0, 80)}`
+          );
     }
     ok(runs.length === 0, 'no module but main.ts runs a statement as it is imported', runs);
   }
@@ -381,26 +789,74 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
        read off the page's hook or a bundle (L.esc, E.esc, window.__ironlog.esc), destructured from one, or named as a
        string, as tests/engine.js's lists name the functions it calls. */
     const printer = ts.createPrinter({ removeComments: true });
-    const T = ['tests', 'scripts'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => printer.printFile(ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, d, f), 'utf8'), ts.ScriptTarget.Latest, true)))).join('\n');
-    const named = n => { const x = n.replace(/\$/g, '\\$'); return new RegExp('\\.' + x + '\\b|[\'"`]' + x + '[\'"`]|\\{[^}]*\\b' + x + '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b').test(T); };
-    const table = e0 => { let e = e0; while (e && (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e))) e = e.expression; return !!e && (ts.isObjectLiteralExpression(e) || ts.isArrayLiteralExpression(e) || ts.isNewExpression(e)); };
-    const imported = new Set(), stmts = [];
+    const T = ['tests', 'scripts']
+      .flatMap(d =>
+        fs
+          .readdirSync(path.join(ROOT, d))
+          .filter(f => f.endsWith('.js'))
+          .map(f =>
+            printer.printFile(
+              ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, d, f), 'utf8'), ts.ScriptTarget.Latest, true)
+            )
+          )
+      )
+      .join('\n');
+    const named = n => {
+      const x = n.replace(/\$/g, '\\$');
+      return new RegExp(
+        '\\.' +
+          x +
+          '\\b|[\'"`]' +
+          x +
+          '[\'"`]|\\{[^}]*\\b' +
+          x +
+          '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b'
+      ).test(T);
+    };
+    const table = e0 => {
+      let e = e0;
+      while (e && (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e)))
+        e = e.expression;
+      return !!e && (ts.isObjectLiteralExpression(e) || ts.isArrayLiteralExpression(e) || ts.isNewExpression(e));
+    };
+    const imported = new Set(),
+      stmts = [];
     for (const f of SRC_CODE.filter(f => f.startsWith('app/'))) {
       const id = path.basename(f, '.ts');
-      const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ts.ScriptTarget.Latest, true);
+      const sf = ts.createSourceFile(
+        f,
+        fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true
+      );
       for (const st of sf.statements) {
         if (ts.isImportDeclaration(st)) {
-          const from = st.moduleSpecifier.text, b = st.importClause && st.importClause.namedBindings;
-          if (from.startsWith('./') && b && ts.isNamedImports(b)) for (const e of b.elements) imported.add(from.slice(2) + ':' + (e.propertyName || e.name).text);
+          const from = st.moduleSpecifier.text,
+            b = st.importClause && st.importClause.namedBindings;
+          if (from.startsWith('./') && b && ts.isNamedImports(b))
+            for (const e of b.elements) imported.add(from.slice(2) + ':' + (e.propertyName || e.name).text);
           continue;
         }
-        if (id === 'config' || !(ts.canHaveModifiers(st) && (ts.getModifiers(st) || []).some(m => m.kind === ts.SyntaxKind.ExportKeyword))) continue;
-        if (ts.isVariableStatement(st)) { const ds = st.declarationList.declarations; if (!(ds.length === 1 && table(ds[0].initializer))) stmts.push({ id, names: ds.map(d => d.name.getText(sf)) }); }
-        else if (st.name) stmts.push({ id, names: [st.name.text] });
+        if (
+          id === 'config' ||
+          !(ts.canHaveModifiers(st) && (ts.getModifiers(st) || []).some(m => m.kind === ts.SyntaxKind.ExportKeyword))
+        )
+          continue;
+        if (ts.isVariableStatement(st)) {
+          const ds = st.declarationList.declarations;
+          if (!(ds.length === 1 && table(ds[0].initializer)))
+            stmts.push({ id, names: ds.map(d => d.name.getText(sf)) });
+        } else if (st.name) stmts.push({ id, names: [st.name.text] });
       }
     }
-    const unread = stmts.filter(x => !x.names.some(n => imported.has(x.id + ':' + n) || named(n))).map(x => `${x.id}: ${x.names.join(', ')}`);
-    ok(stmts.length > 300 && unread.length === 0, `every export in src/app/ is read by another module, a suite or a script (${stmts.length} exports, tables and config.ts aside)`, unread);
+    const unread = stmts
+      .filter(x => !x.names.some(n => imported.has(x.id + ':' + n) || named(n)))
+      .map(x => `${x.id}: ${x.names.join(', ')}`);
+    ok(
+      stmts.length > 300 && unread.length === 0,
+      `every export in src/app/ is read by another module, a suite or a script (${stmts.length} exports, tables and config.ts aside)`,
+      unread
+    );
   }
   // One-way dependencies (ARCHITECTURE.md): config and the record types at
   // the bottom, then data, then the engine and analytics, then storage and
@@ -413,26 +869,52 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // code and do not count. The layers are written once, in ARCHITECTURE.md
   // ("Layer N, what: module, module"), and read from there.
   {
-    const LAYER = {}, twice = [];
-    for (const m of fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8').matchAll(/^Layer (\d+), [^:]+: (.+)$/gm)) for (const name of m[2].split(',').map(x => x.trim())) { if (name in LAYER) twice.push(name); LAYER[name] = +m[1]; }
+    const LAYER = {},
+      twice = [];
+    for (const m of fs
+      .readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8')
+      .matchAll(/^Layer (\d+), [^:]+: (.+)$/gm))
+      for (const name of m[2].split(',').map(x => x.trim())) {
+        if (name in LAYER) twice.push(name);
+        LAYER[name] = +m[1];
+      }
     ok(twice.length === 0, 'ARCHITECTURE.md gives each module one layer', twice);
     const mods = MODS;
-    ok(Object.keys(LAYER).length > 20 && mods.every(m => m in LAYER), 'every module in src/app/ has its layer in ARCHITECTURE.md', mods.filter(m => !(m in LAYER)));
-    ok(Object.keys(LAYER).every(m => mods.includes(m)), 'every module ARCHITECTURE.md gives a layer exists', Object.keys(LAYER).filter(m => !mods.includes(m)));
+    ok(
+      Object.keys(LAYER).length > 20 && mods.every(m => m in LAYER),
+      'every module in src/app/ has its layer in ARCHITECTURE.md',
+      mods.filter(m => !(m in LAYER))
+    );
+    ok(
+      Object.keys(LAYER).every(m => mods.includes(m)),
+      'every module ARCHITECTURE.md gives a layer exists',
+      Object.keys(LAYER).filter(m => !mods.includes(m))
+    );
     // Every import at any depth and in any form counts (edgesOf), the ones
     // that leave no code too, since a layer is about what a module may know.
-    const deps = new Map(), up = [];
+    const deps = new Map(),
+      up = [];
     for (const m of mods) {
       // outside.ts's address is no module of the app (above): no layer to be under.
-      const to = EDGES.get(m).filter(e => !e.pkg && !runtime(m, e)).map(e => e.to);
+      const to = EDGES.get(m)
+        .filter(e => !e.pkg && !runtime(m, e))
+        .map(e => e.to);
       deps.set(m, to);
-      for (const t of to) if (!(LAYER[t] <= LAYER[m])) up.push(`${m} (layer ${LAYER[m]}) imports ${t} (layer ${LAYER[t]})`);
+      for (const t of to)
+        if (!(LAYER[t] <= LAYER[m])) up.push(`${m} (layer ${LAYER[m]}) imports ${t} (layer ${LAYER[t]})`);
     }
     ok(up.length === 0, 'each module imports only from its own layer or below', up);
-    const cycles = [], state = new Map();
+    const cycles = [],
+      state = new Map();
     const visit = (m, trail) => {
-      if (state.get(m) === 2) return; if (state.get(m) === 1) { cycles.push([...trail.slice(trail.indexOf(m)), m].join(' > ')); return; }
-      state.set(m, 1); for (const t of deps.get(m) || []) visit(t, [...trail, m]); state.set(m, 2);
+      if (state.get(m) === 2) return;
+      if (state.get(m) === 1) {
+        cycles.push([...trail.slice(trail.indexOf(m)), m].join(' > '));
+        return;
+      }
+      state.set(m, 1);
+      for (const t of deps.get(m) || []) visit(t, [...trail, m]);
+      state.set(m, 2);
     };
     for (const m of mods) visit(m, []);
     ok(cycles.length === 0, 'no import in src/app/ goes round in a circle', cycles);
@@ -447,7 +929,11 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     {
       const MOVED = ['history', 'settings', 'plan', 'stats'];
       const screens = mods.filter(m => LAYER[m] === 4 && (MOVED.includes(m) || EDGES.get(m).some(e => e.to === 'act')));
-      ok(MOVED.every(m => screens.includes(m)), 'History and Settings (r57), Plan and Stats (r58) are screen modules in src/app/', screens);
+      ok(
+        MOVED.every(m => screens.includes(m)),
+        'History and Settings (r57), Plan and Stats (r58) are screen modules in src/app/',
+        screens
+      );
       /* The page's start too (r65, the r63 audit's A-5: it wrote two settings and saved them by hand), but for the
          suites' hook (window.__ironlog), which hands the suites the log and the functions that save it: main.ts may
          import them for the hook, and calls none of them itself. */
@@ -455,11 +941,38 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       const MUT = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin']);
       const NO = new Set(['saveNow', 'saveSoon', 'commit', 'snapshot', 'capturePost']);
       const bad = [];
-      const rootOf = n => { while (n && (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n) || ts.isNonNullExpression(n) || ts.isParenthesizedExpression(n))) n = n.expression; return n && ts.isIdentifier(n) ? n.text : null; };
+      const rootOf = n => {
+        while (
+          n &&
+          (ts.isPropertyAccessExpression(n) ||
+            ts.isElementAccessExpression(n) ||
+            ts.isNonNullExpression(n) ||
+            ts.isParenthesizedExpression(n))
+        )
+          n = n.expression;
+        return n && ts.isIdentifier(n) ? n.text : null;
+      };
       const inAct = n => {
         for (let p = n.parent, c = n; p; c = p, p = p.parent) {
-          if ((ts.isArrowFunction(c) || ts.isFunctionExpression(c)) && ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'act' && p.arguments.includes(c)) return true;
-          if ((ts.isArrowFunction(c) || ts.isFunctionExpression(c)) && ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'undo' && ts.isObjectLiteralExpression(p.parent) && ts.isCallExpression(p.parent.parent) && ts.isIdentifier(p.parent.parent.expression) && p.parent.parent.expression.text === 'act') return true;
+          if (
+            (ts.isArrowFunction(c) || ts.isFunctionExpression(c)) &&
+            ts.isCallExpression(p) &&
+            ts.isIdentifier(p.expression) &&
+            p.expression.text === 'act' &&
+            p.arguments.includes(c)
+          )
+            return true;
+          if (
+            (ts.isArrowFunction(c) || ts.isFunctionExpression(c)) &&
+            ts.isPropertyAssignment(p) &&
+            ts.isIdentifier(p.name) &&
+            p.name.text === 'undo' &&
+            ts.isObjectLiteralExpression(p.parent) &&
+            ts.isCallExpression(p.parent.parent) &&
+            ts.isIdentifier(p.parent.parent.expression) &&
+            p.parent.parent.expression.text === 'act'
+          )
+            return true;
         }
         return false;
       };
@@ -468,22 +981,58 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
         const sf = ts.createSourceFile(m, txt, ts.ScriptTarget.Latest, true);
         const at = n => `${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
         (function walk(n) {
-          const hook = m === 'main' && ts.isBinaryExpression(n) && ts.isPropertyAccessExpression(n.left) && n.left.name.text === '__ironlog';
+          const hook =
+            m === 'main' &&
+            ts.isBinaryExpression(n) &&
+            ts.isPropertyAccessExpression(n.left) &&
+            n.left.name.text === '__ironlog';
           if (hook) return;
-          if (m !== 'main' && ts.isImportDeclaration(n) && n.importClause && n.importClause.namedBindings && ts.isNamedImports(n.importClause.namedBindings))
-            for (const el of n.importClause.namedBindings.elements) if (NO.has((el.propertyName || el.name).text)) bad.push(`${at(n)} imports ${(el.propertyName || el.name).text}`);
-          if (m === 'main' && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && NO.has(n.expression.text)) bad.push(`${at(n)} calls ${n.expression.text}`);
+          if (
+            m !== 'main' &&
+            ts.isImportDeclaration(n) &&
+            n.importClause &&
+            n.importClause.namedBindings &&
+            ts.isNamedImports(n.importClause.namedBindings)
+          )
+            for (const el of n.importClause.namedBindings.elements)
+              if (NO.has((el.propertyName || el.name).text))
+                bad.push(`${at(n)} imports ${(el.propertyName || el.name).text}`);
+          if (m === 'main' && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && NO.has(n.expression.text))
+            bad.push(`${at(n)} calls ${n.expression.text}`);
           let w = null;
-          if (ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment && rootOf(n.left) === 'state' && n.left !== null && !ts.isIdentifier(n.left)) w = n;
+          if (
+            ts.isBinaryExpression(n) &&
+            n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+            n.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+            rootOf(n.left) === 'state' &&
+            n.left !== null &&
+            !ts.isIdentifier(n.left)
+          )
+            w = n;
           else if (ts.isDeleteExpression(n) && rootOf(n.expression) === 'state') w = n;
-          else if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken) && rootOf(n.operand) === 'state') w = n;
-          else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && MUT.has(n.expression.name.text) && rootOf(n.expression.expression) === 'state') w = n;
+          else if (
+            (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+            (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken) &&
+            rootOf(n.operand) === 'state'
+          )
+            w = n;
+          else if (
+            ts.isCallExpression(n) &&
+            ts.isPropertyAccessExpression(n.expression) &&
+            MUT.has(n.expression.name.text) &&
+            rootOf(n.expression.expression) === 'state'
+          )
+            w = n;
           else if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'setState') w = n;
           if (w && !inAct(w)) bad.push(`${at(w)} ${w.getText(sf).slice(0, 60)}`);
           ts.forEachChild(n, walk);
         })(sf);
       }
-      ok(bad.length === 0, 'a moved screen, and the page\'s start, changes the log only inside act, and never saves or keeps an Undo step by itself', bad);
+      ok(
+        bad.length === 0,
+        "a moved screen, and the page's start, changes the log only inside act, and never saves or keeps an Undo step by itself",
+        bad
+      );
     }
     /* A machine's name (mc) and the mark of one the app kept (kp) are made, changed and taken off only in machines.ts,
        so a name the app kept is never written as the lifter's, never taken for an edit, and never lost (V, 2026-11-16).
@@ -491,7 +1040,12 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
        giving one, anywhere else in src/app/. */
     {
       const NAMES = new Set(['mc', 'kp']);
-      const prop = n => (ts.isPropertyAccessExpression(n) ? n.name.text : ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) ? n.argumentExpression.text : null);
+      const prop = n =>
+        ts.isPropertyAccessExpression(n)
+          ? n.name.text
+          : ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)
+            ? n.argumentExpression.text
+            : null;
       const bad = [];
       for (const m of mods.filter(x => x !== 'machines')) {
         const txt = fs.readFileSync(path.join(APP, m + '.ts'), 'utf8');
@@ -499,14 +1053,30 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
         const at = n => `${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
         (function walk(n) {
           let w = null;
-          if (ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment && NAMES.has(prop(n.left))) w = n;
+          if (
+            ts.isBinaryExpression(n) &&
+            n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+            n.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+            NAMES.has(prop(n.left))
+          )
+            w = n;
           else if (ts.isDeleteExpression(n) && NAMES.has(prop(n.expression))) w = n;
-          else if ((ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) && ts.isObjectLiteralExpression(n.parent) && n.name && NAMES.has(n.name.text)) w = n;
+          else if (
+            (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) &&
+            ts.isObjectLiteralExpression(n.parent) &&
+            n.name &&
+            NAMES.has(n.name.text)
+          )
+            w = n;
           if (w) bad.push(`${at(w)} ${w.getText(sf).slice(0, 60)}`);
           ts.forEachChild(n, walk);
         })(sf);
       }
-      ok(mods.includes('machines') && bad.length === 0, 'a machine\'s name and the mark of one the app kept are written only in machines.ts', bad);
+      ok(
+        mods.includes('machines') && bad.length === 0,
+        "a machine's name and the mark of one the app kept are written only in machines.ts",
+        bad
+      );
     }
     /* Which copy of a record stands, wherever two copies meet once the rows decide, is decided only by rowsrule.ts:
        no other module makes a verdict (an object giving `v` as same, take, keep or join), so no path keeps a copy of
@@ -518,12 +1088,25 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
         const txt = fs.readFileSync(path.join(APP, m + '.ts'), 'utf8');
         const sf = ts.createSourceFile(m, txt, ts.ScriptTarget.Latest, true);
         (function walk(n) {
-          if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.parent) && n.name && n.name.getText(sf) === 'v' && ts.isStringLiteralLike(n.initializer) && VERDICTS.has(n.initializer.text))
-            bad.push(`${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.parent.getText(sf).slice(0, 60)}`);
+          if (
+            ts.isPropertyAssignment(n) &&
+            ts.isObjectLiteralExpression(n.parent) &&
+            n.name &&
+            n.name.getText(sf) === 'v' &&
+            ts.isStringLiteralLike(n.initializer) &&
+            VERDICTS.has(n.initializer.text)
+          )
+            bad.push(
+              `${m}.ts:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.parent.getText(sf).slice(0, 60)}`
+            );
           ts.forEachChild(n, walk);
         })(sf);
       }
-      ok(mods.includes('rowsrule') && bad.length === 0, 'which copy of a record stands is decided only in rowsrule.ts', bad);
+      ok(
+        mods.includes('rowsrule') && bad.length === 0,
+        'which copy of a record stands is decided only in rowsrule.ts',
+        bad
+      );
     }
   }
   // The checker is never switched off: no @ts-nocheck or @ts-ignore, and an
@@ -535,12 +1118,17 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const bad = [];
     // A directive is a comment that opens with it (`// @ts-ignore`); prose that mentions one is not (the r51 mutation test).
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       if (/(\/\/|\/\*)\s*@ts-(nocheck|ignore)\b/.test(txt)) bad.push(`${f}: @ts-nocheck or @ts-ignore`);
       const n = (txt.match(/(\/\/|\/\*)\s*@ts-expect-error\b/g) || []).length;
       if (n !== (EXPECT[f] || 0)) bad.push(`${f}: ${n} @ts-expect-error, ${EXPECT[f] || 0} listed`);
     }
-    ok(bad.length === 0, 'the type checker is switched off nowhere in src/app/: no @ts-nocheck, @ts-ignore or @ts-expect-error', bad);
+    ok(
+      bad.length === 0,
+      'the type checker is switched off nowhere in src/app/: no @ts-nocheck, @ts-ignore or @ts-expect-error',
+      bad
+    );
   }
   // Every name a module exports says what it is for, in a comment of its own
   // directly above it, or shares the comment of the group it sits in (related
@@ -550,15 +1138,26 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const bare = [];
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
       let prevEnd = -1;
       for (const st of sf.statements) {
-        const exported = (ts.canHaveModifiers(st) && ts.getModifiers(st) || []).some(m => m.kind === ts.SyntaxKind.ExportKeyword);
-        if (!exported) { prevEnd = -1; continue; }
-        const said = (ts.getLeadingCommentRanges(txt, st.pos) || []).some(c => !/^\/\*\s*-{3,}[\s\S]*-{3,}\s*\*\/$/.test(txt.slice(c.pos, c.end)));
+        const exported = ((ts.canHaveModifiers(st) && ts.getModifiers(st)) || []).some(
+          m => m.kind === ts.SyntaxKind.ExportKeyword
+        );
+        if (!exported) {
+          prevEnd = -1;
+          continue;
+        }
+        const said = (ts.getLeadingCommentRanges(txt, st.pos) || []).some(
+          c => !/^\/\*\s*-{3,}[\s\S]*-{3,}\s*\*\/$/.test(txt.slice(c.pos, c.end))
+        );
         const grouped = prevEnd >= 0 && !/\n[ \t]*\n/.test(txt.slice(prevEnd, st.getStart(sf)));
-        if (!said && !grouped) bare.push(`${f}: ${st.name ? st.name.text : st.declarationList ? st.declarationList.declarations.map(d => d.name.getText(sf)).join(', ') : '?'}`);
+        if (!said && !grouped)
+          bare.push(
+            `${f}: ${st.name ? st.name.text : st.declarationList ? st.declarationList.declarations.map(d => d.name.getText(sf)).join(', ') : '?'}`
+          );
         prevEnd = st.end;
       }
     }
@@ -595,48 +1194,124 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const vars = [];
     for (const f of SRC_CODE.filter(f => f.startsWith('app/') && f.endsWith('.ts'))) {
-      const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ts.ScriptTarget.Latest, true);
-      const walk = n => { if (ts.isVariableDeclarationList(n) && !(n.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))) vars.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`); ts.forEachChild(n, walk); };
+      const sf = ts.createSourceFile(
+        f,
+        fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true
+      );
+      const walk = n => {
+        if (ts.isVariableDeclarationList(n) && !(n.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)))
+          vars.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`);
+        ts.forEachChild(n, walk);
+      };
       walk(sf);
     }
-    ok(vars.length === 0, 'no var in src/app/: every variable is const or let, so a name means what its block says', vars);
+    ok(
+      vars.length === 0,
+      'no var in src/app/: every variable is const or let, so a name means what its block says',
+      vars
+    );
   }
   {
-    const CAST = /\bcasts?\b/i, BANG = /(^|[\s(`])!([\s`),.;:]|$)/;
-    const conf = ts.parseJsonConfigFileContent(ts.readConfigFile(path.join(ROOT, 'tsconfig.json'), ts.sys.readFile).config, ts.sys, ROOT);
-    const prog = ts.createProgram(conf.fileNames, conf.options), ch = prog.getTypeChecker();
-    const anys = [], unexplained = [], generic = []; let casts = 0, bangs = 0, open = 0;
+    const CAST = /\bcasts?\b/i,
+      BANG = /(^|[\s(`])!([\s`),.;:]|$)/;
+    const conf = ts.parseJsonConfigFileContent(
+      ts.readConfigFile(path.join(ROOT, 'tsconfig.json'), ts.sys.readFile).config,
+      ts.sys,
+      ROOT
+    );
+    const prog = ts.createProgram(conf.fileNames, conf.options),
+      ch = prog.getTypeChecker();
+    const anys = [],
+      unexplained = [],
+      generic = [];
+    let casts = 0,
+      bangs = 0,
+      open = 0;
     // A type that is any, or holds any as a union member or a type argument (any[] from Array.isArray, Map<any, any> from new Map()).
-    const holdsAny = (ty, d = 0) => !!ty && d < 6 && (!!(ty.flags & ts.TypeFlags.Any) || (ty.types || []).some(x => holdsAny(x, d + 1)) || (ty.objectFlags & ts.ObjectFlags.Reference ? ch.getTypeArguments(ty) : []).some(x => holdsAny(x, d + 1)));
-    const isAny = n => { try { return holdsAny(ch.getTypeAtLocation(n)); } catch (e) { return false; } };
+    const holdsAny = (ty, d = 0) =>
+      !!ty &&
+      d < 6 &&
+      (!!(ty.flags & ts.TypeFlags.Any) ||
+        (ty.types || []).some(x => holdsAny(x, d + 1)) ||
+        (ty.objectFlags & ts.ObjectFlags.Reference ? ch.getTypeArguments(ty) : []).some(x => holdsAny(x, d + 1)));
+    const isAny = n => {
+      try {
+        return holdsAny(ch.getTypeAtLocation(n));
+      } catch (e) {
+        return false;
+      }
+    };
     // A written type that names a type parameter of a declaration around the cast, anywhere in it: in an
     // object, a function, keyof, a conditional or a type argument, and through any alias, interface or
     // typeof it names (an alias's own parameters, such as Record's, are not the cast's).
-    const aroundCast = (s, cast) => (s.declarations || []).some(d => d.getSourceFile() === cast.getSourceFile() && d.parent.pos <= cast.pos && cast.end <= d.parent.end);
-    const typeParamIn = (ty, cast, d = 0) => !!ty && d < 6 && ((!!(ty.flags & ts.TypeFlags.TypeParameter) && !!ty.symbol && aroundCast(ty.symbol, cast)) || (ty.types || []).some(x => typeParamIn(x, cast, d + 1)) || (ty.objectFlags & ts.ObjectFlags.Reference ? ch.getTypeArguments(ty) : []).some(x => typeParamIn(x, cast, d + 1)));
+    const aroundCast = (s, cast) =>
+      (s.declarations || []).some(
+        d => d.getSourceFile() === cast.getSourceFile() && d.parent.pos <= cast.pos && cast.end <= d.parent.end
+      );
+    const typeParamIn = (ty, cast, d = 0) =>
+      !!ty &&
+      d < 6 &&
+      ((!!(ty.flags & ts.TypeFlags.TypeParameter) && !!ty.symbol && aroundCast(ty.symbol, cast)) ||
+        (ty.types || []).some(x => typeParamIn(x, cast, d + 1)) ||
+        (ty.objectFlags & ts.ObjectFlags.Reference ? ch.getTypeArguments(ty) : []).some(x =>
+          typeParamIn(x, cast, d + 1)
+        ));
     const holdsParam = (node, cast, seen = new Set()) => {
       if (!node) return false;
       if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node)) {
         const s = ch.getSymbolAtLocation(ts.isTypeReferenceNode(node) ? node.typeName : node.expression);
         if (s && s.flags & ts.SymbolFlags.TypeParameter && aroundCast(s, cast)) return true;
-        if (s && s.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface) && !seen.has(s)) { seen.add(s); for (const dcl of s.declarations || []) if ((ts.isTypeAliasDeclaration(dcl) && holdsParam(dcl.type, cast, seen)) || (ts.isInterfaceDeclaration(dcl) && dcl.getSourceFile() === cast.getSourceFile() && [...(dcl.heritageClauses || []), ...dcl.members].some(m => holdsParam(m, cast, seen)))) return true; }
+        if (s && s.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface) && !seen.has(s)) {
+          seen.add(s);
+          for (const dcl of s.declarations || [])
+            if (
+              (ts.isTypeAliasDeclaration(dcl) && holdsParam(dcl.type, cast, seen)) ||
+              (ts.isInterfaceDeclaration(dcl) &&
+                dcl.getSourceFile() === cast.getSourceFile() &&
+                [...(dcl.heritageClauses || []), ...dcl.members].some(m => holdsParam(m, cast, seen)))
+            )
+              return true;
+        }
       }
       // typeof x, where x's type is or holds a type parameter around the cast.
-      if (ts.isTypeQueryNode(node)) { try { if (typeParamIn(ch.getTypeAtLocation(node.exprName), cast)) return true; } catch (e) { /* a name the checker cannot type is no type parameter */ } }
+      if (ts.isTypeQueryNode(node)) {
+        try {
+          if (typeParamIn(ch.getTypeAtLocation(node.exprName), cast)) return true;
+        } catch (e) {
+          /* a name the checker cannot type is no type parameter */
+        }
+      }
       return !!ts.forEachChild(node, k => holdsParam(k, cast, seen) || undefined);
     };
     // A parameter written with a type where the function's contextual type gives it any: an annotation nothing checks.
     const unchecked = p => {
       const fn = p.parent;
       // Typing a parameter unknown where it would be any hides nothing, so it is not counted.
-      if (!p.type || p.type.kind === ts.SyntaxKind.UnknownKeyword || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return false;
-      const ct = ch.getContextualType(fn), sig = ct && ch.getSignaturesOfType(ct, ts.SignatureKind.Call)[0];
+      if (
+        !p.type ||
+        p.type.kind === ts.SyntaxKind.UnknownKeyword ||
+        !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))
+      )
+        return false;
+      const ct = ch.getContextualType(fn),
+        sig = ct && ch.getSignaturesOfType(ct, ts.SignatureKind.Call)[0];
       if (!sig) return false;
-      const i = fn.parameters.indexOf(p), ps = sig.parameters, last = ps[ps.length - 1];
-      const rest = !!(last && last.valueDeclaration && ts.isParameter(last.valueDeclaration) && last.valueDeclaration.dotDotDotToken);
+      const i = fn.parameters.indexOf(p),
+        ps = sig.parameters,
+        last = ps[ps.length - 1];
+      const rest = !!(
+        last &&
+        last.valueDeclaration &&
+        ts.isParameter(last.valueDeclaration) &&
+        last.valueDeclaration.dotDotDotToken
+      );
       let ty;
-      if (rest && i >= ps.length - 1) { const r = ch.getTypeOfSymbolAtLocation(last, fn); ty = ch.getIndexTypeOfType(r, ts.IndexKind.Number) || r; }
-      else if (i < ps.length) ty = ch.getTypeOfSymbolAtLocation(ps[i], fn);
+      if (rest && i >= ps.length - 1) {
+        const r = ch.getTypeOfSymbolAtLocation(last, fn);
+        ty = ch.getIndexTypeOfType(r, ts.IndexKind.Number) || r;
+      } else if (i < ps.length) ty = ch.getTypeOfSymbolAtLocation(ps[i], fn);
       return !!(ty && ty.flags & ts.TypeFlags.Any);
     };
     const overloads = [];
@@ -653,34 +1328,91 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     // read from that build itself, so a mark in new or changed code can never
     // ride on a move (until r54 tests/moved.js held what a move could change,
     // and fixed each adapter's TypeScript text, so no mark could sit in one).
-    const MOVE_MARKS = [...fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8').matchAll(/^Marks in (r\d+)'s moved code \(from (baselines\/[\w.-]+\.html)\): (\d+) casts, (\d+) non-null assertions$/gm)].map(m => ({ release: m[1], baseline: m[2], casts: +m[3], bangs: +m[4], legacy: legacyNames(m[2]), nowCasts: 0, nowBangs: 0 }));
+    const MOVE_MARKS = [
+      ...fs
+        .readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8')
+        .matchAll(
+          /^Marks in (r\d+)'s moved code \(from (baselines\/[\w.-]+\.html)\): (\d+) casts, (\d+) non-null assertions$/gm
+        )
+    ].map(m => ({
+      release: m[1],
+      baseline: m[2],
+      casts: +m[3],
+      bangs: +m[4],
+      legacy: legacyNames(m[2]),
+      nowCasts: 0,
+      nowBangs: 0
+    }));
     const markMove = (sf, n) => {
       const st = sf.statements.find(x => x.pos <= n.pos && n.end <= x.end);
       if (!st) return null;
       // The declarator holding the mark, never a neighbour in its statement (the second r52 review).
-      const fns = ts.isFunctionDeclaration(st) && st.name ? [[st.name.text, st]] : ts.isVariableStatement(st) ? st.declarationList.declarations.filter(d => ts.isIdentifier(d.name) && d.pos <= n.pos && n.end <= d.end).map(d => [d.name.text, d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)) ? d.initializer : null]) : [];
-      const names = fns.map(([name, f]) => (f && f.parameters.length && ts.isIdentifier(f.parameters[0].name) && f.parameters[0].name.text === 'M' && name.endsWith('In') ? name.slice(0, -2) : name));
+      const fns =
+        ts.isFunctionDeclaration(st) && st.name
+          ? [[st.name.text, st]]
+          : ts.isVariableStatement(st)
+            ? st.declarationList.declarations
+                .filter(d => ts.isIdentifier(d.name) && d.pos <= n.pos && n.end <= d.end)
+                .map(d => [
+                  d.name.text,
+                  d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))
+                    ? d.initializer
+                    : null
+                ])
+            : [];
+      const names = fns.map(([name, f]) =>
+        f &&
+        f.parameters.length &&
+        ts.isIdentifier(f.parameters[0].name) &&
+        f.parameters[0].name.text === 'M' &&
+        name.endsWith('In')
+          ? name.slice(0, -2)
+          : name
+      );
       for (const mv of [...MOVE_MARKS].reverse()) if (names.some(x => mv.legacy.has(x))) return mv;
       return null;
     };
     for (const id of MODS) {
-      const f = id + '.ts', sf = prog.getSourceFile(path.join(APP, f)), txt = sf.text;
+      const f = id + '.ts',
+        sf = prog.getSourceFile(path.join(APP, f)),
+        txt = sf.text;
       const at = n => `${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
       const lead = n => (ts.getLeadingCommentRanges(txt, n.pos) || []).map(c => txt.slice(c.pos, c.end)).join('\n');
       // Which lines hold a comment and which hold code, from the tokens and
       // the comments around them, so a // inside a string or a regular
       // expression is never taken for one.
-      const commentLines = new Set(), codeLines = new Set(), ranges = new Map();
-      const mark = (set, a, z) => { for (let l = sf.getLineAndCharacterOfPosition(a).line, e = sf.getLineAndCharacterOfPosition(z).line; l <= e; l++) set.add(l); };
+      const commentLines = new Set(),
+        codeLines = new Set(),
+        ranges = new Map();
+      const mark = (set, a, z) => {
+        for (
+          let l = sf.getLineAndCharacterOfPosition(a).line, e = sf.getLineAndCharacterOfPosition(z).line;
+          l <= e;
+          l++
+        )
+          set.add(l);
+      };
       const tokens = n => {
-        for (const c of [...(ts.getLeadingCommentRanges(txt, n.pos) || []), ...(ts.getTrailingCommentRanges(txt, n.end) || [])]) { mark(commentLines, c.pos, c.end); ranges.set(c.pos, [c.pos, c.end]); }
+        for (const c of [
+          ...(ts.getLeadingCommentRanges(txt, n.pos) || []),
+          ...(ts.getTrailingCommentRanges(txt, n.end) || [])
+        ]) {
+          mark(commentLines, c.pos, c.end);
+          ranges.set(c.pos, [c.pos, c.end]);
+        }
         const kids = n.getChildren(sf);
         if (!kids.length && n.kind !== ts.SyntaxKind.EndOfFileToken) mark(codeLines, n.getStart(sf), n.end);
         kids.forEach(tokens);
       };
       tokens(sf);
       appComments.set(id, [...ranges.values()]);
-      const lineComments = l => [...ranges.values()].filter(([a, z]) => sf.getLineAndCharacterOfPosition(a).line <= l && sf.getLineAndCharacterOfPosition(z).line >= l).map(([a, z]) => txt.slice(a, z)).join('\n');
+      const lineComments = l =>
+        [...ranges.values()]
+          .filter(
+            ([a, z]) => sf.getLineAndCharacterOfPosition(a).line <= l && sf.getLineAndCharacterOfPosition(z).line >= l
+          )
+          .map(([a, z]) => txt.slice(a, z))
+          .join('\n');
       const named = (n, re, held) => {
         const l = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
         const above = l > 0 && commentLines.has(l - 1) && !codeLines.has(l - 1) ? lineComments(l - 1) : '';
@@ -688,48 +1420,122 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       };
       const visit = (n, held) => {
         if (n.kind === ts.SyntaxKind.AnyKeyword) anys.push(`${at(n)} the word any`);
-        const reads = ts.isIdentifier(n) || ts.isCallExpression(n) || ts.isAwaitExpression(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n);
-        const inType = x => { if (x.parent && ts.isModuleDeclaration(x.parent) && x.parent.name === x) return true; for (let u = x.parent; u; u = u.parent) { if (ts.isTypeNode(u)) return true; if (ts.isStatement(u) || ts.isExpression(u)) return false; } return false; };
+        const reads =
+          ts.isIdentifier(n) ||
+          ts.isCallExpression(n) ||
+          ts.isAwaitExpression(n) ||
+          ts.isPropertyAccessExpression(n) ||
+          ts.isElementAccessExpression(n);
+        const inType = x => {
+          if (x.parent && ts.isModuleDeclaration(x.parent) && x.parent.name === x) return true;
+          for (let u = x.parent; u; u = u.parent) {
+            if (ts.isTypeNode(u)) return true;
+            if (ts.isStatement(u) || ts.isExpression(u)) return false;
+          }
+          return false;
+        };
         // The property a destructuring takes (`uid` in `const { uid: _u } = it`)
         // names a property, not a value: the checker gives such a name any, and
         // the binding beside it (`_u`) is the value, read here like any other
         // (found in r52, on planFor's `{ uid: _u, ss: _s, ...p }`).
         const propName = x => !!x.parent && ts.isBindingElement(x.parent) && x.parent.propertyName === x;
-        const wrapped = x => { let u = x.parent; while (u && (ts.isParenthesizedExpression(u) || (ts.isPropertyAccessExpression(u) && u.name === x))) { x = u; u = u.parent; } return !!u && (ts.isAsExpression(u) || ts.isTypeAssertionExpression(u)); };
-        if (reads && !inType(n) && !propName(n) && !wrapped(n) && isAny(n)) anys.push(`${at(n)} ${n.getText(sf).slice(0, 50).replace(/\s+/g, ' ')}`);
-        if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n)) && !n.body) overloads.push(at(n));
+        const wrapped = x => {
+          let u = x.parent;
+          while (u && (ts.isParenthesizedExpression(u) || (ts.isPropertyAccessExpression(u) && u.name === x))) {
+            x = u;
+            u = u.parent;
+          }
+          return !!u && (ts.isAsExpression(u) || ts.isTypeAssertionExpression(u));
+        };
+        if (reads && !inType(n) && !propName(n) && !wrapped(n) && isAny(n))
+          anys.push(`${at(n)} ${n.getText(sf).slice(0, 50).replace(/\s+/g, ' ')}`);
+        if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n)) && !n.body)
+          overloads.push(at(n));
         if (ts.isIndexSignatureDeclaration(n) && loose(n.type)) open++;
-        if (ts.isTypeReferenceNode(n) && n.typeName.getText(sf) === 'Record' && n.typeArguments && n.typeArguments.length === 2 && n.typeArguments[0].kind === ts.SyntaxKind.StringKeyword && loose(n.typeArguments[1])) open++;
-        const isCast = ((ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) && n.type.getText(sf) !== 'const') || ts.isTypePredicateNode(n) || (ts.isParameter(n) && unchecked(n));
-        const isBang = ts.isNonNullExpression(n) || ((ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) && !!n.exclamationToken);
+        if (
+          ts.isTypeReferenceNode(n) &&
+          n.typeName.getText(sf) === 'Record' &&
+          n.typeArguments &&
+          n.typeArguments.length === 2 &&
+          n.typeArguments[0].kind === ts.SyntaxKind.StringKeyword &&
+          loose(n.typeArguments[1])
+        )
+          open++;
+        const isCast =
+          ((ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) && n.type.getText(sf) !== 'const') ||
+          ts.isTypePredicateNode(n) ||
+          (ts.isParameter(n) && unchecked(n));
+        const isBang =
+          ts.isNonNullExpression(n) ||
+          ((ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) && !!n.exclamationToken);
         const mv = isCast || isBang ? markMove(sf, n) : null;
         if (isCast) {
-          if (mv) mv.nowCasts++; else casts++;
+          if (mv) mv.nowCasts++;
+          else casts++;
           if (!named(n, CAST, held)) unexplained.push(`${at(n)} ${n.getText(sf).slice(0, 50).replace(/\s+/g, ' ')}`);
           if (n.type && holdsParam(n.type, n)) generic.push(`${at(n)} ${n.getText(sf).slice(0, 50)}`);
         }
         if (isBang) {
-          if (mv) mv.nowBangs++; else bangs++;
+          if (mv) mv.nowBangs++;
+          else bangs++;
           if (!named(n, BANG, held)) unexplained.push(`${at(n)} ${n.getText(sf).slice(0, 50).replace(/\s+/g, ' ')}`);
         }
-        const own = ts.isStatement(n) || ts.isVariableDeclaration(n) || ts.isPropertyAssignment(n) || ts.isClassElement(n) ? [...held, lead(n)] : held;
+        const own =
+          ts.isStatement(n) || ts.isVariableDeclaration(n) || ts.isPropertyAssignment(n) || ts.isClassElement(n)
+            ? [...held, lead(n)]
+            : held;
         ts.forEachChild(n, k => visit(k, own));
       };
       visit(sf, []);
     }
-    ok(anys.length === 0, 'no value in src/app/ has the type any, found by the type checker (an expression wrapped in a cast excepted, as the cast makes it explicit)', anys);
-    ok(unexplained.length === 0, `every cast and every ! in src/app/ has a comment naming it (${casts} casts, ${bangs} !)`, unexplained);
-    ok(generic.length === 0, 'no cast in src/app/ is to a type that is or holds a type parameter (a generic helper would hide casts from the count)', generic);
-    ok(overloads.length === 0, 'no function, method or constructor in src/app/ is declared without a body: no overloads (their signatures are not checked against the implementation) and no `declare function`', overloads);
+    ok(
+      anys.length === 0,
+      'no value in src/app/ has the type any, found by the type checker (an expression wrapped in a cast excepted, as the cast makes it explicit)',
+      anys
+    );
+    ok(
+      unexplained.length === 0,
+      `every cast and every ! in src/app/ has a comment naming it (${casts} casts, ${bangs} !)`,
+      unexplained
+    );
+    ok(
+      generic.length === 0,
+      'no cast in src/app/ is to a type that is or holds a type parameter (a generic helper would hide casts from the count)',
+      generic
+    );
+    ok(
+      overloads.length === 0,
+      'no function, method or constructor in src/app/ is declared without a body: no overloads (their signatures are not checked against the implementation) and no `declare function`',
+      overloads
+    );
     const arch = fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8');
-    const cap = re => +((arch.match(re) || [])[1]);
-    const cc = cap(/^Casts: (\d+)$/m), cb = cap(/^Non-null assertions: (\d+)$/m), co = cap(/^Open types: (\d+)$/m);
-    ok(cc >= 0 && cb >= 0 && co >= 0 && casts <= cc && bangs <= cb && open <= co, `src/app/ has no more casts, ! or open types than ARCHITECTURE.md records (${casts} of ${cc}, ${bangs} of ${cb}, ${open} of ${co})`);
-    ok(casts >= cc && bangs >= cb && open >= co, 'when a cast, a ! or an open type goes, the number in ARCHITECTURE.md is lowered to match, so it stays gone', { casts, cc, bangs, cb, open, co });
+    const cap = re => +(arch.match(re) || [])[1];
+    const cc = cap(/^Casts: (\d+)$/m),
+      cb = cap(/^Non-null assertions: (\d+)$/m),
+      co = cap(/^Open types: (\d+)$/m);
+    ok(
+      cc >= 0 && cb >= 0 && co >= 0 && casts <= cc && bangs <= cb && open <= co,
+      `src/app/ has no more casts, ! or open types than ARCHITECTURE.md records (${casts} of ${cc}, ${bangs} of ${cb}, ${open} of ${co})`
+    );
+    ok(
+      casts >= cc && bangs >= cb && open >= co,
+      'when a cast, a ! or an open type goes, the number in ARCHITECTURE.md is lowered to match, so it stays gone',
+      { casts, cc, bangs, cb, open, co }
+    );
     for (const mv of MOVE_MARKS) {
-      ok(mv.legacy.size > 300, `${mv.release}'s marks are told apart by the legacy declarations of ${mv.baseline} (${mv.legacy.size})`);
-      ok(mv.nowCasts <= mv.casts && mv.nowBangs <= mv.bangs, `the code ${mv.release} moved has no more casts or ! than ARCHITECTURE.md records for it (${mv.nowCasts} of ${mv.casts}, ${mv.nowBangs} of ${mv.bangs})`);
-      ok(mv.nowCasts >= mv.casts && mv.nowBangs >= mv.bangs, `when a cast or a ! in the code ${mv.release} moved goes, its number in ARCHITECTURE.md is lowered to match`, { casts: mv.nowCasts, recorded: mv.casts, bangs: mv.nowBangs, recordedBangs: mv.bangs });
+      ok(
+        mv.legacy.size > 300,
+        `${mv.release}'s marks are told apart by the legacy declarations of ${mv.baseline} (${mv.legacy.size})`
+      );
+      ok(
+        mv.nowCasts <= mv.casts && mv.nowBangs <= mv.bangs,
+        `the code ${mv.release} moved has no more casts or ! than ARCHITECTURE.md records for it (${mv.nowCasts} of ${mv.casts}, ${mv.nowBangs} of ${mv.bangs})`
+      );
+      ok(
+        mv.nowCasts >= mv.casts && mv.nowBangs >= mv.bangs,
+        `when a cast or a ! in the code ${mv.release} moved goes, its number in ARCHITECTURE.md is lowered to match`,
+        { casts: mv.nowCasts, recorded: mv.casts, bangs: mv.nowBangs, recordedBangs: mv.bangs }
+      );
     }
   }
   // An error handled in a module carries a comment (r51, the outside review):
@@ -744,30 +1550,61 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const silent = [];
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
       const comments = appComments.get(id) || [];
       const where = n => `${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
       // A comment in the block itself, not in a function nested inside it.
-      const nested = []; const fns = x => { if (x !== undefined && ts.isFunctionLike(x)) nested.push([x.getStart(sf), x.end]); ts.forEachChild(x, fns); };
+      const nested = [];
+      const fns = x => {
+        if (x !== undefined && ts.isFunctionLike(x)) nested.push([x.getStart(sf), x.end]);
+        ts.forEachChild(x, fns);
+      };
       fns(sf);
-      const hasComment = b => comments.some(([a, z]) => a >= b.getStart(sf) && z <= b.end && !nested.some(([p, q]) => p > b.getStart(sf) && a >= p && z <= q));
+      const hasComment = b =>
+        comments.some(
+          ([a, z]) =>
+            a >= b.getStart(sf) && z <= b.end && !nested.some(([p, q]) => p > b.getStart(sf) && a >= p && z <= q)
+        );
       // Ends in a throw: the block's own last statement, so a throw that only sometimes runs, or one in a nested function, does not count.
-      const endsInThrow = b => ts.isBlock(b) && b.statements.length > 0 && ts.isThrowStatement(b.statements[b.statements.length - 1]);
+      const endsInThrow = b =>
+        ts.isBlock(b) && b.statements.length > 0 && ts.isThrowStatement(b.statements[b.statements.length - 1]);
       // Logs it: a statement of the block's own that is a call to `log` (r56), so a log in a nested function, or one that only sometimes runs, does not count.
-      const logsIt = b => ts.isBlock(b) && b.statements.some(st => ts.isExpressionStatement(st) && ts.isCallExpression(st.expression) && ts.isIdentifier(st.expression.expression) && st.expression.expression.text === 'log');
+      const logsIt = b =>
+        ts.isBlock(b) &&
+        b.statements.some(
+          st =>
+            ts.isExpressionStatement(st) &&
+            ts.isCallExpression(st.expression) &&
+            ts.isIdentifier(st.expression.expression) &&
+            st.expression.expression.text === 'log'
+        );
       const handler = (fn, at) => {
-        if (!fn || !ts.isFunctionLike(fn) || !fn.body) { silent.push(`${where(at)} (a handler not written in place)`); return; }
+        if (!fn || !ts.isFunctionLike(fn) || !fn.body) {
+          silent.push(`${where(at)} (a handler not written in place)`);
+          return;
+        }
         if (!hasComment(fn.body) && !endsInThrow(fn.body) && !logsIt(fn.body)) silent.push(where(at));
       };
       // A return, break or continue in a finally ends it early and drops an error in flight.
-      const returnsIn = x => ts.isReturnStatement(x) || ts.isBreakStatement(x) || ts.isContinueStatement(x) || (!ts.isFunctionLike(x) && !!ts.forEachChild(x, c => returnsIn(c) || undefined));
+      const returnsIn = x =>
+        ts.isReturnStatement(x) ||
+        ts.isBreakStatement(x) ||
+        ts.isContinueStatement(x) ||
+        (!ts.isFunctionLike(x) && !!ts.forEachChild(x, c => returnsIn(c) || undefined));
       const visit = n => {
-        if (ts.isCatchClause(n) && !hasComment(n.block) && !endsInThrow(n.block) && !logsIt(n.block)) silent.push(where(n));
-        if (ts.isTryStatement(n) && n.finallyBlock && returnsIn(n.finallyBlock)) silent.push(`${where(n.finallyBlock)} (a return, break or continue in finally)`);
+        if (ts.isCatchClause(n) && !hasComment(n.block) && !endsInThrow(n.block) && !logsIt(n.block))
+          silent.push(where(n));
+        if (ts.isTryStatement(n) && n.finallyBlock && returnsIn(n.finallyBlock))
+          silent.push(`${where(n.finallyBlock)} (a return, break or continue in finally)`);
         if (ts.isCallExpression(n)) {
           const e = n.expression;
-          const name = ts.isPropertyAccessExpression(e) ? e.name.text : ts.isElementAccessExpression(e) && ts.isStringLiteralLike(e.argumentExpression) ? e.argumentExpression.text : '';
+          const name = ts.isPropertyAccessExpression(e)
+            ? e.name.text
+            : ts.isElementAccessExpression(e) && ts.isStringLiteralLike(e.argumentExpression)
+              ? e.argumentExpression.text
+              : '';
           if (name === 'catch') handler(n.arguments[0], n);
           if (name === 'then' && n.arguments.length > 1) handler(n.arguments[1], n);
         }
@@ -775,7 +1612,11 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
       };
       visit(sf);
     }
-    ok(silent.length === 0, 'every catch and promise handler in src/app/ ends in a throw, logs the error or carries a comment saying why the error is expected, and no finally returns, breaks or continues', silent);
+    ok(
+      silent.length === 0,
+      'every catch and promise handler in src/app/ ends in a throw, logs the error or carries a comment saying why the error is expected, and no finally returns, breaks or continues',
+      silent
+    );
   }
   // The history of the code is docs/ARCHIVE.md's, not the comments' (CA-4, from V's audit of 2026-11-10): a comment
   // says the rule and its reason, which stand on their own, so it names no tracker row in any form the tracker's IDs
@@ -784,9 +1625,11 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // does. Those build names are counted against ARCHITECTURE.md's number, which only falls, as the casts' does. A
   // suite's file name (tests/r36.js) is a path to it, not history, and is not counted.
   {
-    const TRACKER = /\b(?:NEW-\d+|UAT-\d+|REV\d+(?:-\w+)?|R\d{2}-\d+|R-S?\d+|PENDING \d+|CA-\d+|CL-\d+|ST-\d+|RC-\d+|P-S\d-\d+|P-r\d+b?|U-\d+|W-\d+|A-S?\d+|N-\d+|F\d+|AUD-\d+|HK-r\d+|\d{3}-[A-Z]\d*|\d\.\d{2}-[A-Z]\d+)\b/g;
+    const TRACKER =
+      /\b(?:NEW-\d+|UAT-\d+|REV\d+(?:-\w+)?|R\d{2}-\d+|R-S?\d+|PENDING \d+|CA-\d+|CL-\d+|ST-\d+|RC-\d+|P-S\d-\d+|P-r\d+b?|U-\d+|W-\d+|A-S?\d+|N-\d+|F\d+|AUD-\d+|HK-r\d+|\d{3}-[A-Z]\d*|\d\.\d{2}-[A-Z]\d+)\b/g;
     const BUILD = /\b(?:r\d{2,3}(?:\.\d)?|2\.\d{2})\b/g;
-    const rows = []; let builds = 0;
+    const rows = [];
+    let builds = 0;
     for (const id of MODS) {
       const txt = fs.readFileSync(path.join(APP, id + '.ts'), 'utf8');
       for (const [a, z] of appComments.get(id) || []) {
@@ -795,10 +1638,22 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
         builds += (c.match(BUILD) || []).length;
       }
     }
-    ok(rows.length === 0, 'no comment in src/app/ names a tracker row: the reason it gives stands on its own, and the history is docs/ARCHIVE.md\'s', rows);
-    const cb = +((fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8').match(/^Builds named in comments: (\d+)$/m) || [])[1]);
-    ok(cb >= 0 && builds <= cb, `src/app/'s comments name no more builds than ARCHITECTURE.md records (${builds} of ${cb}): a build is named only where the code reads what it saved or does`);
-    ok(builds >= cb, 'when a comment stops naming a build, the number in ARCHITECTURE.md is lowered to match', { builds, cb });
+    ok(
+      rows.length === 0,
+      "no comment in src/app/ names a tracker row: the reason it gives stands on its own, and the history is docs/ARCHIVE.md's",
+      rows
+    );
+    const cb = +(fs
+      .readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8')
+      .match(/^Builds named in comments: (\d+)$/m) || [])[1];
+    ok(
+      cb >= 0 && builds <= cb,
+      `src/app/'s comments name no more builds than ARCHITECTURE.md records (${builds} of ${cb}): a build is named only where the code reads what it saved or does`
+    );
+    ok(builds >= cb, 'when a comment stops naming a build, the number in ARCHITECTURE.md is lowered to match', {
+      builds,
+      cb
+    });
   }
   // Every stored value is read in one place (r56.1, PENDING 305): localStorage
   // and IndexedDB are named only in storage.ts, logstore.ts (where the log is kept, 2.85) and the sync's own modules (sync.ts and the save and notes
@@ -809,18 +1664,40 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // mention in a comment is not one.
   {
     const hits = [];
-    const ALLOWED = { localStorage: ['storage', 'logstore', 'sync', 'save', 'syncnotes'], indexedDB: ['storage', 'logstore'], sessionStorage: [] };
+    const ALLOWED = {
+      localStorage: ['storage', 'logstore', 'sync', 'save', 'syncnotes'],
+      indexedDB: ['storage', 'logstore'],
+      sessionStorage: []
+    };
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
       const walk = n => {
-        if (ts.isIdentifier(n) && Object.prototype.hasOwnProperty.call(ALLOWED, n.text) && !ALLOWED[n.text].includes(id) && !(n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.text}`);
-        if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'JSON' && n.name.text === 'parse' && id !== 'records') hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} JSON.parse`);
+        if (
+          ts.isIdentifier(n) &&
+          Object.prototype.hasOwnProperty.call(ALLOWED, n.text) &&
+          !ALLOWED[n.text].includes(id) &&
+          !(n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
+        )
+          hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.text}`);
+        if (
+          ts.isPropertyAccessExpression(n) &&
+          ts.isIdentifier(n.expression) &&
+          n.expression.text === 'JSON' &&
+          n.name.text === 'parse' &&
+          id !== 'records'
+        )
+          hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} JSON.parse`);
         ts.forEachChild(n, walk);
       };
       walk(sf);
     }
-    ok(hits.length === 0, 'localStorage and IndexedDB are named only in storage.ts, logstore.ts and the sync\'s own modules (sync.ts, save.ts, syncnotes.ts), and JSON is parsed only by records.ts (every stored value comes through one reader)', hits);
+    ok(
+      hits.length === 0,
+      "localStorage and IndexedDB are named only in storage.ts, logstore.ts and the sync's own modules (sync.ts, save.ts, syncnotes.ts), and JSON is parsed only by records.ts (every stored value comes through one reader)",
+      hits
+    );
   }
   // The screen frame (2.78.1, NEW-218): the page scrolls inside #page and the document never does, so nothing outside
   // frame.ts scrolls or reads the document's scroll, by any of its names (the page itself is scrolled by frame.ts, or
@@ -829,30 +1706,69 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // mention in a comment is not one.
   {
     const hits = [];
-    const SCROLL = new Set(['scroll', 'scrollTo', 'scrollBy', 'scrollY', 'scrollX', 'pageYOffset', 'pageXOffset', 'scrollingElement']);
+    const SCROLL = new Set([
+      'scroll',
+      'scrollTo',
+      'scrollBy',
+      'scrollY',
+      'scrollX',
+      'pageYOffset',
+      'pageXOffset',
+      'scrollingElement'
+    ]);
     // The document's own scroll by its elements: document.documentElement.scrollTop, document.body.scrollLeft.
     const DOC_EL = new Set(['document.documentElement', 'document.body', 'document.scrollingElement']);
     const TOAST_ID = new Set(["'toast'", '"toast"', "'#toast'", '"#toast"']);
     for (const id of MODS) {
       if (id === 'frame') continue;
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
       const at = n => `${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
       const walk = n => {
         // window.scrollTo and the like, or document.scrollingElement.
-        if (ts.isPropertyAccessExpression(n) && SCROLL.has(n.name.text) && ts.isIdentifier(n.expression) && ['window', 'document', 'self', 'globalThis'].includes(n.expression.text)) hits.push(at(n) + ' ' + n.getText());
-        if (ts.isPropertyAccessExpression(n) && ['scrollTop', 'scrollLeft'].includes(n.name.text) && DOC_EL.has(n.expression.getText().replace(/\s+/g, ''))) hits.push(at(n) + ' ' + n.getText());
+        if (
+          ts.isPropertyAccessExpression(n) &&
+          SCROLL.has(n.name.text) &&
+          ts.isIdentifier(n.expression) &&
+          ['window', 'document', 'self', 'globalThis'].includes(n.expression.text)
+        )
+          hits.push(at(n) + ' ' + n.getText());
+        if (
+          ts.isPropertyAccessExpression(n) &&
+          ['scrollTop', 'scrollLeft'].includes(n.name.text) &&
+          DOC_EL.has(n.expression.getText().replace(/\s+/g, ''))
+        )
+          hits.push(at(n) + ' ' + n.getText());
         // A bare scrollY read off the global, or a bare scrollTo() or scrollBy() called on it.
         const bare = n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name === n;
-        if (ts.isIdentifier(n) && ['scrollY', 'pageYOffset', 'scrollX', 'pageXOffset'].includes(n.text) && !bare) hits.push(at(n) + ' ' + n.text);
-        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['scroll', 'scrollTo', 'scrollBy'].includes(n.expression.text)) hits.push(at(n) + ' ' + n.expression.text + '()');
+        if (ts.isIdentifier(n) && ['scrollY', 'pageYOffset', 'scrollX', 'pageXOffset'].includes(n.text) && !bare)
+          hits.push(at(n) + ' ' + n.text);
+        if (
+          ts.isCallExpression(n) &&
+          ts.isIdentifier(n.expression) &&
+          ['scroll', 'scrollTo', 'scrollBy'].includes(n.expression.text)
+        )
+          hits.push(at(n) + ' ' + n.expression.text + '()');
         // The toast found by its id or selector, however it is written.
-        if (id !== 'toast' && ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ['getElementById', 'querySelector', 'querySelectorAll'].includes(n.expression.name.text) && n.arguments.length && TOAST_ID.has(n.arguments[0].getText())) hits.push(at(n) + ' ' + n.getText());
+        if (
+          id !== 'toast' &&
+          ts.isCallExpression(n) &&
+          ts.isPropertyAccessExpression(n.expression) &&
+          ['getElementById', 'querySelector', 'querySelectorAll'].includes(n.expression.name.text) &&
+          n.arguments.length &&
+          TOAST_ID.has(n.arguments[0].getText())
+        )
+          hits.push(at(n) + ' ' + n.getText());
         ts.forEachChild(n, walk);
       };
       walk(sf);
     }
-    ok(hits.length === 0, 'the page is scrolled only through frame.ts, and only toast.ts looks at the toast (one frame, one set of message rules)', hits);
+    ok(
+      hits.length === 0,
+      'the page is scrolled only through frame.ts, and only toast.ts looks at the toast (one frame, one set of message rules)',
+      hits
+    );
   }
   // The unit a load was entered in is stored with it (2.73, the full review's L01-1): no module reads it back from
   // the number. A load's unit is read from its number (`unitOnGrid`) only where that is the rule: a load the app made
@@ -863,18 +1779,35 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // syntax tree's identifiers, so a mention in a comment is not one.
   {
     const hits = [];
-    const GRID = ['units', 'session', 'oddloads', 'worktaps', 'worksets', 'loadsteps', 'history', 'normalize', 'merge', 'main'];
+    const GRID = [
+      'units',
+      'session',
+      'oddloads',
+      'worktaps',
+      'worksets',
+      'loadsteps',
+      'history',
+      'normalize',
+      'merge',
+      'main'
+    ];
     const GONE = new Set(['typedUnit', 'typedOtherIn', 'typedOther', 'typedIn']);
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
       const walk = n => {
-        if (ts.isIdentifier(n) && ((n.text === 'unitOnGrid' && !GRID.includes(id)) || GONE.has(n.text))) hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.text}`);
+        if (ts.isIdentifier(n) && ((n.text === 'unitOnGrid' && !GRID.includes(id)) || GONE.has(n.text)))
+          hits.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.text}`);
         ts.forEachChild(n, walk);
       };
       walk(sf);
     }
-    ok(hits.length === 0, 'no module reads the unit a load was entered in back from its number: unitOnGrid is named only where a load the app made, a plan step or a save from before units were stored is read, and typedUnit is gone', hits);
+    ok(
+      hits.length === 0,
+      'no module reads the unit a load was entered in back from its number: unitOnGrid is named only where a load the app made, a plan step or a save from before units were stored is read, and typedUnit is gone',
+      hits
+    );
   }
   // Every module is laid out by Prettier from the committed .prettierrc.json,
   // so layout is never a matter of taste or of hand (layout never changes
@@ -886,22 +1819,54 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const files = MODS.map(id => path.join(APP, id + '.ts'));
     const { spawnSync } = require('child_process');
-    const pr = spawnSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--check', ...files], { encoding: 'utf8', cwd: ROOT });
-    ok(files.length > 20 && pr.status === 0, `every module in src/app/ is formatted by Prettier (${files.length} files)`, (pr.stdout + pr.stderr).trim().split('\n').filter(l => /\[warn\]|error/i.test(l)).slice(0, 10));
-    const bad = [], tables = [];
+    const pr = spawnSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--check', ...files], {
+      encoding: 'utf8',
+      cwd: ROOT
+    });
+    ok(
+      files.length > 20 && pr.status === 0,
+      `every module in src/app/ is formatted by Prettier (${files.length} files)`,
+      (pr.stdout + pr.stderr)
+        .trim()
+        .split('\n')
+        .filter(l => /\[warn\]|error/i.test(l))
+        .slice(0, 10)
+    );
+    const bad = [],
+      tables = [];
     for (const id of MODS) {
-      const f = id + '.ts', txt = fs.readFileSync(path.join(APP, f), 'utf8');
+      const f = id + '.ts',
+        txt = fs.readFileSync(path.join(APP, f), 'utf8');
       const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
-      const topRanges = sf.statements.flatMap(st => (ts.getLeadingCommentRanges(txt, st.pos) || []).map(c => ({ ...c, st })));
+      const topRanges = sf.statements.flatMap(st =>
+        (ts.getLeadingCommentRanges(txt, st.pos) || []).map(c => ({ ...c, st }))
+      );
       for (const m of txt.matchAll(/prettier-ignore/g)) {
         const at = topRanges.find(c => c.pos <= m.index && m.index < c.end);
-        if (!at) { bad.push(`${f}: a prettier-ignore inside a declaration, or not a comment of its own`); continue; }
+        if (!at) {
+          bad.push(`${f}: a prettier-ignore inside a declaration, or not a comment of its own`);
+          continue;
+        }
         const before = topRanges.filter(c => c.st === at.st && c.end <= at.pos);
-        if (!before.length) { bad.push(`${f}: the prettier-ignore on ${at.st.name ? at.st.name.text : 'a declaration'} has no comment above it saying why`); continue; }
-        tables.push(`${f}: ${txt.slice(before[before.length - 1].pos, before[before.length - 1].end).replace(/^\/[/*]\s*|\s*\*\/$/g, '').slice(0, 90)}`);
+        if (!before.length) {
+          bad.push(
+            `${f}: the prettier-ignore on ${at.st.name ? at.st.name.text : 'a declaration'} has no comment above it saying why`
+          );
+          continue;
+        }
+        tables.push(
+          `${f}: ${txt
+            .slice(before[before.length - 1].pos, before[before.length - 1].end)
+            .replace(/^\/[/*]\s*|\s*\*\/$/g, '')
+            .slice(0, 90)}`
+        );
       }
     }
-    ok(bad.length === 0, `a prettier-ignore sits only on a top-level declaration, under a comment saying why (${tables.length}: ${tables.join('; ')})`, bad);
+    ok(
+      bad.length === 0,
+      `a prettier-ignore sits only on a top-level declaration, under a comment saying why (${tables.length}: ${tables.join('; ')})`,
+      bad
+    );
   }
   // The checker's settings are the ones ARCHITECTURE.md relies on, and it
   // reads every module: a tsconfig that covered one file passed everything
@@ -910,14 +1875,39 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const read = ts.readConfigFile(path.join(ROOT, 'tsconfig.json'), ts.sys.readFile);
     const conf = read.error ? null : ts.parseJsonConfigFileContent(read.config, ts.sys, ROOT);
     const o = conf ? conf.options : {};
-    const need = { strict: true, noUnusedLocals: true, noUnusedParameters: true, noImplicitReturns: true, noFallthroughCasesInSwitch: true, exactOptionalPropertyTypes: true, isolatedModules: true, noEmit: true };
-    const off = Object.entries(need).filter(([k, v]) => o[k] !== v).map(([k]) => k);
-    const unread = conf ? MODS.filter(id => !conf.fileNames.map(f => path.resolve(f)).includes(path.join(APP, id + '.ts'))) : MODS;
-    ok(conf && off.length === 0 && unread.length === 0, 'tsconfig.json keeps the strict settings on and reads every module', { off, unread: unread.slice(0, 5), error: read.error && read.error.messageText });
+    const need = {
+      strict: true,
+      noUnusedLocals: true,
+      noUnusedParameters: true,
+      noImplicitReturns: true,
+      noFallthroughCasesInSwitch: true,
+      exactOptionalPropertyTypes: true,
+      isolatedModules: true,
+      noEmit: true
+    };
+    const off = Object.entries(need)
+      .filter(([k, v]) => o[k] !== v)
+      .map(([k]) => k);
+    const unread = conf
+      ? MODS.filter(id => !conf.fileNames.map(f => path.resolve(f)).includes(path.join(APP, id + '.ts')))
+      : MODS;
+    ok(
+      conf && off.length === 0 && unread.length === 0,
+      'tsconfig.json keeps the strict settings on and reads every module',
+      { off, unread: unread.slice(0, 5), error: read.error && read.error.messageText }
+    );
   }
   const { spawnSync } = require('child_process');
-  const tsc = spawnSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '-p', path.join(ROOT, 'tsconfig.json')], { encoding: 'utf8' });
-  ok(tsc.status === 0, 'the typed modules pass the TypeScript checker (strict)', (tsc.stdout + tsc.stderr).trim().split('\n').slice(0, 10));
+  const tsc = spawnSync(
+    process.execPath,
+    [require.resolve('typescript/bin/tsc'), '--noEmit', '-p', path.join(ROOT, 'tsconfig.json')],
+    { encoding: 'utf8' }
+  );
+  ok(
+    tsc.status === 0,
+    'the typed modules pass the TypeScript checker (strict)',
+    (tsc.stdout + tsc.stderr).trim().split('\n').slice(0, 10)
+  );
   // The bundler resolves a module by its path and nothing else: a `browser`
   // or `exports` map in package.json would hand it another file in place of
   // a module (the r51 mutation test), and scripts/join.js pins the
@@ -926,19 +1916,39 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const maps = ['browser', 'exports', 'imports', 'module', 'main'].filter(k => k in pkg);
     ok(maps.length === 0, 'package.json has no field that maps a module to another file', maps);
-    ok(/resolveExtensions:\s*\['\.ts',\s*'\.js'\]/.test(fs.readFileSync(path.join(ROOT, 'scripts', 'join.js'), 'utf8')), 'scripts/join.js resolves imports to .ts and .js files only');
+    ok(
+      /resolveExtensions:\s*\['\.ts',\s*'\.js'\]/.test(fs.readFileSync(path.join(ROOT, 'scripts', 'join.js'), 'utf8')),
+      'scripts/join.js resolves imports to .ts and .js files only'
+    );
   }
   // scripts/config.js, which the build and the tests read, gives exactly the
   // values src/app/config.ts defines: a loader that changed one passed, with
   // the page saying one build and its meta tag another (the r51 mutation test).
   {
     const esbuild = require('esbuild');
-    const out = esbuild.buildSync({ entryPoints: [path.join(APP, 'config.ts')], bundle: true, format: 'cjs', platform: 'neutral', write: false, logLevel: 'silent' }).outputFiles[0].text;
-    const file = path.join(require('os').tmpdir(), `ironlog-config-${process.pid}.cjs`); fs.writeFileSync(file, out);
-    let direct; try { direct = require(file); } finally { fs.unlinkSync(file); }
+    const out = esbuild.buildSync({
+      entryPoints: [path.join(APP, 'config.ts')],
+      bundle: true,
+      format: 'cjs',
+      platform: 'neutral',
+      write: false,
+      logLevel: 'silent'
+    }).outputFiles[0].text;
+    const file = path.join(require('os').tmpdir(), `ironlog-config-${process.pid}.cjs`);
+    fs.writeFileSync(file, out);
+    let direct;
+    try {
+      direct = require(file);
+    } finally {
+      fs.unlinkSync(file);
+    }
     const keys = [...new Set([...Object.keys(direct), ...Object.keys(cfg)])];
     const differ = keys.filter(k => JSON.stringify(direct[k]) !== JSON.stringify(cfg[k]));
-    ok(keys.length > 10 && differ.length === 0, 'scripts/config.js gives the values src/app/config.ts defines, no more and no less', differ);
+    ok(
+      keys.length > 10 && differ.length === 0,
+      'scripts/config.js gives the values src/app/config.ts defines, no more and no less',
+      differ
+    );
   }
   // The shipped build (dist/, and the preview) is index.html with what
   // scripts/build.js adds: the head script, the account settings, the
@@ -950,27 +1960,52 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // purpose and in review (the r51 review: a timer that wiped the log,
   // put in the boot script, reached dist/ with every check green).
   {
-    const crypto = require('crypto'), { spawnSync } = require('child_process');
+    const crypto = require('crypto'),
+      { spawnSync } = require('child_process');
     const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
     const scripts = h => [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-    const pageApp = scripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).sort((a, b) => b.length - a.length)[0];
+    const pageApp = scripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).sort(
+      (a, b) => b.length - a.length
+    )[0];
     const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'dist-page.json'), 'utf8'));
     const cloud = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase.config.json'), 'utf8'));
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-dist-'));
-    for (const [kind, args] of [['live', []], ['preview', ['--preview']]]) {
+    for (const [kind, args] of [
+      ['live', []],
+      ['preview', ['--preview']]
+    ]) {
       const dir = path.join(tmp, kind);
-      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], { encoding: 'utf8', cwd: ROOT });
-      if (b.status !== 0) { ok(false, `scripts/build.js builds the ${kind} app`, (b.stdout + b.stderr).trim().split('\n').slice(-3)); continue; }
+      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], {
+        encoding: 'utf8',
+        cwd: ROOT
+      });
+      if (b.status !== 0) {
+        ok(false, `scripts/build.js builds the ${kind} app`, (b.stdout + b.stderr).trim().split('\n').slice(-3));
+        continue;
+      }
       const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-      const all = scripts(html), app = [...all].sort((a, b) => b.length - a.length)[0];
+      const all = scripts(html),
+        app = [...all].sort((a, b) => b.length - a.length)[0];
       ok(app === pageApp, `the ${kind} build's app script is index.html's, byte for byte`);
       const acct = `window.IRONLOG_SUPABASE=${JSON.stringify({ url: cloud.url, key: cloud.key })};`;
       ok(all.includes(acct), `the ${kind} build's account settings are supabase.config.json's`);
       const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
       const want = all.map(t => `'sha256-${crypto.createHash('sha256').update(t, 'utf8').digest('base64')}'`);
-      ok(want.every(h => csp.includes(h)) && (csp.match(/'sha256-/g) || []).length === want.length, `the ${kind} build's Content Security Policy allows exactly its ${all.length} inline scripts`);
-      const rest = html.replace(app, '{{APP}}').replace(acct, '{{ACCT}}').replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*/, '$1{{CSP}}').split(cfg.APP_VERSION).join('{{APP_VERSION}}');
-      ok(sha(rest) === pinned[kind], `everything else in the ${kind} build's page is what tests/dist-page.json pins (change it on purpose when scripts/build.js changes)`, { now: sha(rest), pinned: pinned[kind] });
+      ok(
+        want.every(h => csp.includes(h)) && (csp.match(/'sha256-/g) || []).length === want.length,
+        `the ${kind} build's Content Security Policy allows exactly its ${all.length} inline scripts`
+      );
+      const rest = html
+        .replace(app, '{{APP}}')
+        .replace(acct, '{{ACCT}}')
+        .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*/, '$1{{CSP}}')
+        .split(cfg.APP_VERSION)
+        .join('{{APP_VERSION}}');
+      ok(
+        sha(rest) === pinned[kind],
+        `everything else in the ${kind} build's page is what tests/dist-page.json pins (change it on purpose when scripts/build.js changes)`,
+        { now: sha(rest), pinned: pinned[kind] }
+      );
     }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -996,27 +2031,83 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 // table and watches the log for writes while the engine runs, and review
 // reads the rest.
 {
-  const acorn = require('acorn'), esbuild = require('esbuild');
+  const acorn = require('acorn'),
+    esbuild = require('esbuild');
   const { freeNames, scanWrites } = require('../scripts/scope');
   const APP = path.join(ROOT, 'src', 'app');
   const ids = SRC_CODE.filter(f => f.startsWith('app/')).map(f => f.slice(4, -3));
   // JavaScript's own names that read nothing outside the code: no clock, no randomness, no page.
-  const PURE_GLOBALS = new Set(['Array', 'Boolean', 'Date', 'Error', 'Infinity', 'Intl', 'JSON', 'Map', 'Math', 'NaN', 'Number', 'Object', 'RangeError', 'RegExp', 'Set', 'String', 'Symbol', 'TypeError', 'WeakMap', 'WeakSet', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'undefined']);
+  const PURE_GLOBALS = new Set([
+    'Array',
+    'Boolean',
+    'Date',
+    'Error',
+    'Infinity',
+    'Intl',
+    'JSON',
+    'Map',
+    'Math',
+    'NaN',
+    'Number',
+    'Object',
+    'RangeError',
+    'RegExp',
+    'Set',
+    'String',
+    'Symbol',
+    'TypeError',
+    'WeakMap',
+    'WeakSet',
+    'isFinite',
+    'isNaN',
+    'parseFloat',
+    'parseInt',
+    'undefined'
+  ]);
   // Module values that change after load, allowed where reading them changes no result (each with its reason).
-  const STATE_OK = { 'format.DTF': 'a store of date formatters, one per format, made once: the same words with or without it (r46)' };
+  const STATE_OK = {
+    'format.DTF': 'a store of date formatters, one per format, made once: the same words with or without it (r46)'
+  };
   // Declarations that read the clock or randomness, by module and name.
-  const BANNED = { 'util.today': 'the clock', 'util.uid': 'randomness', 'store.*': 'the store', 'live.*': 'the live model' };
+  const BANNED = {
+    'util.today': 'the clock',
+    'util.uid': 'randomness',
+    'store.*': 'the store',
+    'live.*': 'the live model'
+  };
   const mods = new Map();
   for (const id of ids) {
-    const js = esbuild.transformSync(fs.readFileSync(path.join(APP, id + '.ts'), 'utf8'), { loader: 'ts', format: 'esm' }).code;
+    const js = esbuild.transformSync(fs.readFileSync(path.join(APP, id + '.ts'), 'utf8'), {
+      loader: 'ts',
+      format: 'esm'
+    }).code;
     const ast = acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'module' });
-    const decl = new Map(), kind = new Map(), imp = new Map();
+    const decl = new Map(),
+      kind = new Map(),
+      imp = new Map();
     for (const st of ast.body) {
       const s2 = st.type === 'ExportNamedDeclaration' ? st.declaration : st;
-      if (st.type === 'ImportDeclaration') { for (const sp of st.specifiers) imp.set(sp.local.name, { from: path.relative(APP, path.resolve(path.dirname(path.join(APP, id)), st.source.value)).split(path.sep).join('/'), name: sp.imported ? sp.imported.name : '*' }); continue; }
+      if (st.type === 'ImportDeclaration') {
+        for (const sp of st.specifiers)
+          imp.set(sp.local.name, {
+            from: path
+              .relative(APP, path.resolve(path.dirname(path.join(APP, id)), st.source.value))
+              .split(path.sep)
+              .join('/'),
+            name: sp.imported ? sp.imported.name : '*'
+          });
+        continue;
+      }
       if (!s2) continue;
-      if (s2.type === 'FunctionDeclaration') { decl.set(s2.id.name, s2); kind.set(s2.id.name, 'function'); }
-      else if (s2.type === 'VariableDeclaration') for (const d of s2.declarations) if (d.id.type === 'Identifier') { decl.set(d.id.name, d); kind.set(d.id.name, s2.kind); }
+      if (s2.type === 'FunctionDeclaration') {
+        decl.set(s2.id.name, s2);
+        kind.set(s2.id.name, 'function');
+      } else if (s2.type === 'VariableDeclaration')
+        for (const d of s2.declarations)
+          if (d.id.type === 'Identifier') {
+            decl.set(d.id.name, d);
+            kind.set(d.id.name, s2.kind);
+          }
     }
     mods.set(id, { js, ast, decl, kind, imp });
   }
@@ -1024,24 +2115,53 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const written = new Set();
   for (const [id, m] of mods) {
     for (const [n, k] of m.kind) if (k !== 'const' && k !== 'function') written.add(`${id}.${n}`);
-    for (const [, d] of m.decl) for (const w of scanWrites(d)) { const i = m.imp.get(w); written.add(i ? `${i.from}.${i.name}` : `${id}.${w}`); }
+    for (const [, d] of m.decl)
+      for (const w of scanWrites(d)) {
+        const i = m.imp.get(w);
+        written.add(i ? `${i.from}.${i.name}` : `${id}.${w}`);
+      }
     // And what Object's own writers change: Object.assign, defineProperty,
     // defineProperties and setPrototypeOf on a module's value (the second
     // r52 review wrote one with Object.assign). A write through a local
     // alias is beyond a reading of the code; tests/engine.js freezes every
     // module value, so such a write throws there.
-    for (const [, d] of m.decl) (function walk(n) {
-      if (!n || typeof n.type !== 'string') return;
-      if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.object.type === 'Identifier' && n.callee.object.name === 'Object' && ['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(n.callee.property.name) && n.arguments[0]) {
-        let t = n.arguments[0]; while (t.type === 'MemberExpression') t = t.object;
-        if (t.type === 'Identifier') { const i = m.imp.get(t.name); if (i) written.add(`${i.from}.${i.name}`); else if (m.decl.has(t.name)) written.add(`${id}.${t.name}`); }
-      }
-      for (const k in n) { if (k === 'type') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); }
-    })(d);
+    for (const [, d] of m.decl)
+      (function walk(n) {
+        if (!n || typeof n.type !== 'string') return;
+        if (
+          n.type === 'CallExpression' &&
+          n.callee.type === 'MemberExpression' &&
+          !n.callee.computed &&
+          n.callee.object.type === 'Identifier' &&
+          n.callee.object.name === 'Object' &&
+          ['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(n.callee.property.name) &&
+          n.arguments[0]
+        ) {
+          let t = n.arguments[0];
+          while (t.type === 'MemberExpression') t = t.object;
+          if (t.type === 'Identifier') {
+            const i = m.imp.get(t.name);
+            if (i) written.add(`${i.from}.${i.name}`);
+            else if (m.decl.has(t.name)) written.add(`${id}.${t.name}`);
+          }
+        }
+        for (const k in n) {
+          if (k === 'type') continue;
+          const v = n[k];
+          if (Array.isArray(v)) v.forEach(walk);
+          else if (v && typeof v.type === 'string') walk(v);
+        }
+      })(d);
   }
   const starts = [];
-  for (const [id, m] of mods) for (const [n, d] of m.decl) { const f = d.type === 'FunctionDeclaration' ? d : d.init && /Function/.test(d.init.type) ? d.init : null; if (f && f.params.length && f.params[0].type === 'Identifier' && f.params[0].name === 'M') starts.push(`${id}.${n}`); }
-  const problems = [], seen = new Set();
+  for (const [id, m] of mods)
+    for (const [n, d] of m.decl) {
+      const f = d.type === 'FunctionDeclaration' ? d : d.init && /Function/.test(d.init.type) ? d.init : null;
+      if (f && f.params.length && f.params[0].type === 'Identifier' && f.params[0].name === 'M')
+        starts.push(`${id}.${n}`);
+    }
+  const problems = [],
+    seen = new Set();
   // Within one declaration, the clock and randomness in any form the code can
   // be read to name them (the r52 review planted Math['random'](), Date(),
   // new Date(...[]) and a date formatter given no date, and the first rule
@@ -1053,18 +2173,40 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // beyond a reading of the code and is review's to catch.
   const inCode = (id, d) => {
     // A global is a name the declaration leaves free that its module neither imports nor declares.
-    const out = [], m = mods.get(id), free = new Set([...freeNames(d)].filter(x => !m.imp.has(x) && !m.decl.has(x)));
+    const out = [],
+      m = mods.get(id),
+      free = new Set([...freeNames(d)].filter(x => !m.imp.has(x) && !m.decl.has(x)));
     (function walk(n, up) {
       if (!n || typeof n.type !== 'string') return;
       const p = up[up.length - 1];
-      if (n.type === 'Identifier' && free.has(n.name) && !(p && p.type === 'MemberExpression' && p.property === n && !p.computed) && !(p && p.type === 'Property' && p.key === n && !p.computed && !p.shorthand)) {
+      if (
+        n.type === 'Identifier' &&
+        free.has(n.name) &&
+        !(p && p.type === 'MemberExpression' && p.property === n && !p.computed) &&
+        !(p && p.type === 'Property' && p.key === n && !p.computed && !p.shorthand)
+      ) {
         if (n.name === 'Date') {
-          const asNew = p && p.type === 'NewExpression' && p.callee === n && p.arguments.length > 0 && p.arguments.every(a => a.type !== 'SpreadElement');
-          const asPure = p && p.type === 'MemberExpression' && p.object === n && !p.computed && ['UTC', 'parse'].includes(p.property.name);
+          const asNew =
+            p &&
+            p.type === 'NewExpression' &&
+            p.callee === n &&
+            p.arguments.length > 0 &&
+            p.arguments.every(a => a.type !== 'SpreadElement');
+          const asPure =
+            p &&
+            p.type === 'MemberExpression' &&
+            p.object === n &&
+            !p.computed &&
+            ['UTC', 'parse'].includes(p.property.name);
           if (!asNew && !asPure) out.push('Date other than new Date(a date) (the clock)');
         }
-        if (n.name === 'Math' && !(p && p.type === 'MemberExpression' && p.object === n && !p.computed && p.property.name !== 'random')) out.push('Math.random or Math as a value');
-        if (p && p.type === 'MemberExpression' && p.object === n && p.computed) out.push(`a computed read of the global ${n.name}`);
+        if (
+          n.name === 'Math' &&
+          !(p && p.type === 'MemberExpression' && p.object === n && !p.computed && p.property.name !== 'random')
+        )
+          out.push('Math.random or Math as a value');
+        if (p && p.type === 'MemberExpression' && p.object === n && p.computed)
+          out.push(`a computed read of the global ${n.name}`);
       }
       // A formatter's format reads now when given no date: refused with no
       // argument or with undefined, null or void written in its place, and
@@ -1075,33 +2217,66 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
         const call = p && p.type === 'CallExpression' && p.callee === n ? p : null;
         const a = call && call.arguments[0];
         if (!call) out.push(`${n.property.name} taken as a value (it reads now when called with no date)`);
-        else if (!a || (a.type === 'Identifier' && a.name === 'undefined') || (a.type === 'Literal' && a.value === null) || (a.type === 'UnaryExpression' && a.operator === 'void') || a.type === 'SpreadElement') out.push(`${n.property.name}() with no date (the clock)`);
+        else if (
+          !a ||
+          (a.type === 'Identifier' && a.name === 'undefined') ||
+          (a.type === 'Literal' && a.value === null) ||
+          (a.type === 'UnaryExpression' && a.operator === 'void') ||
+          a.type === 'SpreadElement'
+        )
+          out.push(`${n.property.name}() with no date (the clock)`);
       }
       const next = [...up, n];
-      for (const k in n) { if (k === 'type') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(x => walk(x, next)); else if (v && typeof v.type === 'string') walk(v, next); }
+      for (const k in n) {
+        if (k === 'type') continue;
+        const v = n[k];
+        if (Array.isArray(v)) v.forEach(x => walk(x, next));
+        else if (v && typeof v.type === 'string') walk(v, next);
+      }
     })(d, []);
     return out;
   };
   const visit = (key, trail) => {
-    if (seen.has(key)) return; seen.add(key);
+    if (seen.has(key)) return;
+    seen.add(key);
     const [id, n] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
     const ban = BANNED[key] || BANNED[`${id}.*`];
-    if (ban) { problems.push(`${trail.join(' > ')} reads ${ban} (${key})`); return; }
-    const m = mods.get(id), d = m && m.decl.get(n);
-    if (!d) { problems.push(`${trail.join(' > ')}: ${key} is not a declaration of src/app/`); return; }
-    if (written.has(key) && !STATE_OK[key]) problems.push(`${trail.join(' > ')} reads ${key}, a value kept and changed at a module's top level`);
+    if (ban) {
+      problems.push(`${trail.join(' > ')} reads ${ban} (${key})`);
+      return;
+    }
+    const m = mods.get(id),
+      d = m && m.decl.get(n);
+    if (!d) {
+      problems.push(`${trail.join(' > ')}: ${key} is not a declaration of src/app/`);
+      return;
+    }
+    if (written.has(key) && !STATE_OK[key])
+      problems.push(`${trail.join(' > ')} reads ${key}, a value kept and changed at a module's top level`);
     // A value made at load by running a function written in src/app/ (an
     // immediately called function, or one of the modules' own): its closure
     // can keep state no write above shows (the second r52 review kept a
     // counter so).
-    if (d.type === 'VariableDeclarator' && d.init && !STATE_OK[key]) (function walk(x) {
-      if (!x || typeof x.type !== 'string' || /Function/.test(x.type)) return;
-      if (x.type === 'CallExpression' || x.type === 'NewExpression') {
-        const c = x.callee;
-        if (/Function/.test(c.type) || (c.type === 'Identifier' && (m.decl.has(c.name) || (m.imp.has(c.name) && m.imp.get(c.name).from)))) problems.push(`${[...trail, key].join(' > ')} is made at load by running ${c.type === 'Identifier' ? c.name : 'a function written in place'}, whose closure can keep state`);
-      }
-      for (const k in x) { if (k === 'type') continue; const v = x[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); }
-    })(d.init);
+    if (d.type === 'VariableDeclarator' && d.init && !STATE_OK[key])
+      (function walk(x) {
+        if (!x || typeof x.type !== 'string' || /Function/.test(x.type)) return;
+        if (x.type === 'CallExpression' || x.type === 'NewExpression') {
+          const c = x.callee;
+          if (
+            /Function/.test(c.type) ||
+            (c.type === 'Identifier' && (m.decl.has(c.name) || (m.imp.has(c.name) && m.imp.get(c.name).from)))
+          )
+            problems.push(
+              `${[...trail, key].join(' > ')} is made at load by running ${c.type === 'Identifier' ? c.name : 'a function written in place'}, whose closure can keep state`
+            );
+        }
+        for (const k in x) {
+          if (k === 'type') continue;
+          const v = x[k];
+          if (Array.isArray(v)) v.forEach(walk);
+          else if (v && typeof v.type === 'string') walk(v);
+        }
+      })(d.init);
     for (const x of inCode(id, d)) problems.push(`${[...trail, key].join(' > ')} uses ${x}`);
     for (const u of freeNames(d)) {
       if (u === n) continue;
@@ -1112,7 +2287,11 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     }
   };
   for (const s0 of starts) visit(s0, []);
-  ok(problems.length === 0 && starts.length >= 97 && seen.size > starts.length, `every function taking the model (${starts.length}) and all it reaches (${seen.size - starts.length} more declarations) read the log, the date and the caches only through the model: no clock, randomness, store, live model, page or module state but the listed`, problems.slice(0, 8));
+  ok(
+    problems.length === 0 && starts.length >= 97 && seen.size > starts.length,
+    `every function taking the model (${starts.length}) and all it reaches (${seen.size - starts.length} more declarations) read the log, the date and the caches only through the model: no clock, randomness, store, live model, page or module state but the listed`,
+    problems.slice(0, 8)
+  );
 }
 
 // 7. One name for every number (r61, PENDING 350; V, 2026-10-25: "why do we
@@ -1130,12 +2309,31 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const APP = path.join(ROOT, 'src', 'app');
   const SMALL = new Set(['0', '1', '2']);
   const NAMED = /^[A-Z][A-Z0-9_]*$/;
-  const topNamed = d => ts.isVariableDeclaration(d) && ts.isIdentifier(d.name) && NAMED.test(d.name.text) && ts.isVariableDeclarationList(d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0 && ts.isVariableStatement(d.parent.parent) && ts.isSourceFile(d.parent.parent.parent);
+  const topNamed = d =>
+    ts.isVariableDeclaration(d) &&
+    ts.isIdentifier(d.name) &&
+    NAMED.test(d.name.text) &&
+    ts.isVariableDeclarationList(d.parent) &&
+    (d.parent.flags & ts.NodeFlags.Const) !== 0 &&
+    ts.isVariableStatement(d.parent.parent) &&
+    ts.isSourceFile(d.parent.parent.parent);
   // A function run where it is written: the callee of a call, through parentheses (an IIFE).
-  const called = fn => { let c = fn; while (ts.isParenthesizedExpression(c.parent)) c = c.parent; return ts.isCallExpression(c.parent) && c.parent.expression === c; };
-  const inNamed = n => { for (let p = n.parent; p; p = p.parent) { if (topNamed(p)) return true; if ((ts.isFunctionLike(p) && !called(p)) || ts.isSourceFile(p)) return false; } return false; };
-  const typePos = n => ts.isLiteralTypeNode(n.parent) || (ts.isPrefixUnaryExpression(n.parent) && ts.isLiteralTypeNode(n.parent.parent));
-  const bare = []; let named = 0;
+  const called = fn => {
+    let c = fn;
+    while (ts.isParenthesizedExpression(c.parent)) c = c.parent;
+    return ts.isCallExpression(c.parent) && c.parent.expression === c;
+  };
+  const inNamed = n => {
+    for (let p = n.parent; p; p = p.parent) {
+      if (topNamed(p)) return true;
+      if ((ts.isFunctionLike(p) && !called(p)) || ts.isSourceFile(p)) return false;
+    }
+    return false;
+  };
+  const typePos = n =>
+    ts.isLiteralTypeNode(n.parent) || (ts.isPrefixUnaryExpression(n.parent) && ts.isLiteralTypeNode(n.parent.parent));
+  const bare = [];
+  let named = 0;
   for (const f of SRC_CODE.filter(f => f.startsWith('app/'))) {
     const txt = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
     const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, true);
@@ -1148,7 +2346,11 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     };
     walk(sf);
   }
-  ok(bare.length === 0 && named > 500, `every number in src/app/ past 0, 1 and 2 is part of a named constant (${named} of them)`, bare.slice(0, 12));
+  ok(
+    bare.length === 0 && named > 500,
+    `every number in src/app/ past 0, 1 and 2 is part of a named constant (${named} of them)`,
+    bare.slice(0, 12)
+  );
 }
 
 // The build this one replaces is kept as a baseline and read by the
@@ -1157,8 +2359,17 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const ver = (cfg.APP_VERSION.match(/-r(\d+)(?:\.(\d+))?$/) || []).slice(1).map(Number);
   const base = fs.readdirSync(path.join(ROOT, 'baselines')).filter(f => /^r\d+(-\d+)?\.html$/.test(f));
   const num = f => f.replace('.html', '').slice(1).split('-').map(Number);
-  const older = base.filter(f => { const [a, b] = num(f); return a < ver[0] || (a === ver[0] && (b || 0) < (ver[1] || 0)); });
-  const newest = older.sort((a, b) => { const x = num(a), y = num(b); return x[0] - y[0] || (x[1] || 0) - (y[1] || 0); }).pop();
+  const older = base.filter(f => {
+    const [a, b] = num(f);
+    return a < ver[0] || (a === ver[0] && (b || 0) < (ver[1] || 0));
+  });
+  const newest = older
+    .sort((a, b) => {
+      const x = num(a),
+        y = num(b);
+      return x[0] - y[0] || (x[1] || 0) - (y[1] || 0);
+    })
+    .pop();
   ok(ver.length && newest && num(newest)[0] >= ver[0] - 1, `the build before r${ver[0]} is in baselines/ (${newest})`);
   const mig = fs.readFileSync(path.join(__dirname, 'migration.js'), 'utf8');
   const unread = base.filter(f => !mig.includes(`'baselines/${f}'`));
@@ -1170,10 +2381,32 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // added to the list with `sha256sum baselines/<file> >> baselines/SHA256SUMS`.
   {
     const crypto = require('crypto');
-    const sums = Object.fromEntries(fs.readFileSync(path.join(ROOT, 'baselines', 'SHA256SUMS'), 'utf8').trim().split('\n').map(l => { const [h, f] = l.trim().split(/\s+\*?/); return [path.basename(f), h]; }));
-    const bad = base.filter(f => sums[f] !== crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'baselines', f))).digest('hex')).map(f => `${f}: ${sums[f] ? 'changed' : 'not listed'}`);
+    const sums = Object.fromEntries(
+      fs
+        .readFileSync(path.join(ROOT, 'baselines', 'SHA256SUMS'), 'utf8')
+        .trim()
+        .split('\n')
+        .map(l => {
+          const [h, f] = l.trim().split(/\s+\*?/);
+          return [path.basename(f), h];
+        })
+    );
+    const bad = base
+      .filter(
+        f =>
+          sums[f] !==
+          crypto
+            .createHash('sha256')
+            .update(fs.readFileSync(path.join(ROOT, 'baselines', f)))
+            .digest('hex')
+      )
+      .map(f => `${f}: ${sums[f] ? 'changed' : 'not listed'}`);
     const gone = Object.keys(sums).filter(f => !base.includes(f));
-    ok(base.length > 30 && bad.length === 0 && gone.length === 0, 'every baseline is the published build its hash in baselines/SHA256SUMS says', [...bad, ...gone.map(f => `${f}: listed, missing`)]);
+    ok(
+      base.length > 30 && bad.length === 0 && gone.length === 0,
+      'every baseline is the published build its hash in baselines/SHA256SUMS says',
+      [...bad, ...gone.map(f => `${f}: listed, missing`)]
+    );
   }
 }
 
@@ -1182,7 +2415,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 // and 147 lines of its code stayed in src/ because of it. Prose cannot be
 // checked by a machine, but the things prose names can be.
 {
-  const docs = ['CLAUDE.md', 'tests/SUITES.md', 'OWNER.md', 'FEEDBACK.md', 'SUPABASE.md'].filter(f => fs.existsSync(path.join(ROOT, f)));
+  const docs = ['CLAUDE.md', 'tests/SUITES.md', 'OWNER.md', 'FEEDBACK.md', 'SUPABASE.md'].filter(f =>
+    fs.existsSync(path.join(ROOT, f))
+  );
   const pathish = /`([A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-\/]+\.[a-z]{2,4})`/g;
   const missing = [];
   for (const d of docs) {
@@ -1200,28 +2435,62 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const wf = path.join(ROOT, '.github', 'workflows');
   const runs = [];
   for (const f of fs.readdirSync(wf).filter(f => /\.ya?ml$/.test(f)))
-    for (const m of fs.readFileSync(path.join(wf, f), 'utf8').matchAll(/\bnode\s+((?:tests|scripts)\/[A-Za-z0-9_.\-\/]+\.js)\b/g)) runs.push([f, m[1]]);
+    for (const m of fs
+      .readFileSync(path.join(wf, f), 'utf8')
+      .matchAll(/\bnode\s+((?:tests|scripts)\/[A-Za-z0-9_.\-\/]+\.js)\b/g))
+      runs.push([f, m[1]]);
   const gone = runs.filter(([, rel]) => !fs.existsSync(path.join(ROOT, rel))).map(([f, rel]) => `${f}: ${rel}`);
   ok(runs.length >= 3 && gone.length === 0, 'every script a GitHub workflow runs exists (' + runs.length + ')', gone);
 
   // The source parts, not index.html: since r49 the page's script is bundled
   // and its comments are gone, and the /*ai{ markers were comments.
-  const src = fs.readdirSync(path.join(ROOT, 'src')).filter(f => /\.(js|html|css)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + SRC_CODE.filter(f => f.startsWith('app/')).map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
-  const back = ['/*ai{', '/*}ai', 'debriefPrompt', 'aiDigest', 'AI_STYLE', 'exProjection', 'loadAskCard', 'SIMPLE_HIDE'].filter(w => src.includes(w));
+  const src =
+    fs
+      .readdirSync(path.join(ROOT, 'src'))
+      .filter(f => /\.(js|html|css)$/.test(f))
+      .map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))
+      .join('\n') +
+    SRC_CODE.filter(f => f.startsWith('app/'))
+      .map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))
+      .join('\n');
+  const back = [
+    '/*ai{',
+    '/*}ai',
+    'debriefPrompt',
+    'aiDigest',
+    'AI_STYLE',
+    'exProjection',
+    'loadAskCard',
+    'SIMPLE_HIDE'
+  ].filter(w => src.includes(w));
   ok(back.length === 0, 'nothing the documents record as removed is back in the source', back);
 
   const cm = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
-  ok(!/ships two ways|as a Claude artifact \(a hosted/.test(cm), 'CLAUDE.md does not call the retired artifact a shipping channel');
+  ok(
+    !/ships two ways|as a Claude artifact \(a hosted/.test(cm),
+    'CLAUDE.md does not call the retired artifact a shipping channel'
+  );
   const ver = (cfg.APP_VERSION.match(/-r([0-9.]+)$/) || [])[1];
-  ok(ver && cm.includes(`Build r${ver},`), `CLAUDE.md says the build it is (r${ver})`, (cm.match(/Build r[0-9.]+/) || [])[0]);
+  ok(
+    ver && cm.includes(`Build r${ver},`),
+    `CLAUDE.md says the build it is (r${ver})`,
+    (cm.match(/Build r[0-9.]+/) || [])[0]
+  );
 }
 
 // 8. index.html is what src/ builds to (CL-3, from tests/r36.js).
 {
   const { execFileSync } = require('child_process');
-  const joined = execFileSync('node', [path.join(ROOT, 'scripts', 'join.js'), '--stdout'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const joined = execFileSync('node', [path.join(ROOT, 'scripts', 'join.js'), '--stdout'], {
+    encoding: 'utf8',
+    maxBuffer: 64 << 20
+  });
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  ok(joined === html, 'index.html is what src/ builds to, byte for byte (edit src/, then npm run join)', joined.length + ' vs ' + html.length);
+  ok(
+    joined === html,
+    'index.html is what src/ builds to, byte for byte (edit src/, then npm run join)',
+    joined.length + ' vs ' + html.length
+  );
 }
 
 // 9. The records read from the code (2.92, master plan Change 1): the inventory and the module map match the code; every
@@ -1229,40 +2498,83 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 // the code behind a word is still in src/app/; the check-in briefs are in the repository; CLAUDE.md names the register.
 {
   const { spawnSync } = require('child_process');
-  const inv = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'inventory.js'), '--check'], { encoding: 'utf8' });
-  ok(inv.status === 0, 'the inventory and the module map match the code, every feature rated (node scripts/inventory.js --check)', (inv.stdout || '').trim().split('\n').slice(0, 6));
+  const inv = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'inventory.js'), '--check'], {
+    encoding: 'utf8'
+  });
+  ok(
+    inv.status === 0,
+    'the inventory and the module map match the code, every feature rated (node scripts/inventory.js --check)',
+    (inv.stdout || '').trim().split('\n').slice(0, 6)
+  );
   const rules = fs.readFileSync(path.join(ROOT, 'docs', 'RULES.md'), 'utf8');
   const entries = rules.split(/\n(?=## [A-Z]\. )/).slice(1);
-  const noTests = entries.filter(e => !/\n\*\*Tests:\*\* /.test(e) || !/\n\*\*Sources:\*\* /.test(e)).map(e => e.split('\n')[0]);
-  ok(entries.length >= 18 && !noTests.length, `every entry of the rules register has its sources and its tests (${entries.length})`, noTests);
-  const named = [], quoted = [];
+  const noTests = entries
+    .filter(e => !/\n\*\*Tests:\*\* /.test(e) || !/\n\*\*Sources:\*\* /.test(e))
+    .map(e => e.split('\n')[0]);
+  ok(
+    entries.length >= 18 && !noTests.length,
+    `every entry of the rules register has its sources and its tests (${entries.length})`,
+    noTests
+  );
+  const named = [],
+    quoted = [];
   for (const line of rules.match(/^\*\*Tests:\*\* .*$/gm) || []) {
     for (const m of line.matchAll(/`(tests\/[A-Za-z0-9_.\-\/]+\.js)`(?: "([^"]+)")?/g)) {
       if (!fs.existsSync(path.join(ROOT, m[1]))) named.push(m[1]);
-      else if (m[2] && !fs.readFileSync(path.join(ROOT, m[1]), 'utf8').includes(m[2])) quoted.push(`${m[1]}: "${m[2]}"`);
+      else if (m[2] && !fs.readFileSync(path.join(ROOT, m[1]), 'utf8').includes(m[2]))
+        quoted.push(`${m[1]}: "${m[2]}"`);
     }
   }
-  ok(!named.length && !quoted.length, 'every suite the rules register names exists, and each check it quotes is in that suite', [...named, ...quoted]);
+  ok(
+    !named.length && !quoted.length,
+    'every suite the rules register names exists, and each check it quotes is in that suite',
+    [...named, ...quoted]
+  );
   const gloss = fs.readFileSync(path.join(ROOT, 'docs', 'GLOSSARY.md'), 'utf8');
-  const appText = fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(f => f.endsWith('.ts')).map(f => fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8')).join('\n');
+  const appText = fs
+    .readdirSync(path.join(ROOT, 'src', 'app'))
+    .filter(f => f.endsWith('.ts'))
+    .map(f => fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'))
+    .join('\n');
   const codeNames = [];
   for (const row of gloss.match(/^\| .* \|$/gm) || []) {
     const cells = row.split(' | ');
     for (const m of (cells[cells.length - 1] || '').matchAll(/`([A-Za-z_][A-Za-z0-9_]*)`/g)) codeNames.push(m[1]);
   }
   const gone = codeNames.filter(n => !new RegExp(`\\b${n}\\b`).test(appText));
-  ok(codeNames.length >= 25 && !gone.length, `every name the glossary gives as the code behind a word is in src/app/ (${codeNames.length})`, gone);
+  ok(
+    codeNames.length >= 25 && !gone.length,
+    `every name the glossary gives as the code behind a word is in src/app/ (${codeNames.length})`,
+    gone
+  );
   const briefs = ['claims-check', 'design-lead', 'lifter-test', 'security-privacy', 'housekeeper'];
-  const badBrief = briefs.filter(b => { const f = path.join(ROOT, '.claude', 'agents', b + '.md'); return !fs.existsSync(f) || !new RegExp(`^---\\nname: ${b}\\ndescription: .+\\n---\\n`).test(fs.readFileSync(f, 'utf8')); });
+  const badBrief = briefs.filter(b => {
+    const f = path.join(ROOT, '.claude', 'agents', b + '.md');
+    return (
+      !fs.existsSync(f) || !new RegExp(`^---\\nname: ${b}\\ndescription: .+\\n---\\n`).test(fs.readFileSync(f, 'utf8'))
+    );
+  });
   ok(!badBrief.length, 'the five check-in briefs are in .claude/agents/, each named and described', badBrief);
   const cm9 = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
-  ok(cm9.includes('`docs/RULES.md`') && cm9.includes('## Check-ins') && cm9.includes('`docs/VISION.md`') && !/a tracker for one lifter|a handful of users/i.test(cm9), 'CLAUDE.md opens on the vision, names the rules register and the check-ins, and no longer says one lifter or a handful of users');
+  ok(
+    cm9.includes('`docs/RULES.md`') &&
+      cm9.includes('## Check-ins') &&
+      cm9.includes('`docs/VISION.md`') &&
+      !/a tracker for one lifter|a handful of users/i.test(cm9),
+    'CLAUDE.md opens on the vision, names the rules register and the check-ins, and no longer says one lifter or a handful of users'
+  );
 }
 
 // The message registry (src/app/messages.ts, 2.94), read as the page reads it: built on its own and run, each message's
 // words drawn from its example values, so the checks below read what a lifter is shown.
 const MSGS = (() => {
-  const out = require('esbuild').buildSync({ entryPoints: [path.join(ROOT, 'src', 'app', 'messages.ts')], bundle: true, format: 'cjs', platform: 'node', write: false });
+  const out = require('esbuild').buildSync({
+    entryPoints: [path.join(ROOT, 'src', 'app', 'messages.ts')],
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    write: false
+  });
   const mod = { exports: {} };
   new Function('module', 'exports', 'require', out.outputFiles[0].text)(mod, mod.exports, require);
   return Object.entries(mod.exports.MSG).map(([id, m]) => ({ id, by: m.by, undo: !!m.undo, words: m.words(m.eg) }));
@@ -1274,7 +2586,8 @@ const MSGS = (() => {
 // and its words; one that offers Undo now, or is gone, fails too, so the list stays true. A change that deletes and says
 // nothing is outside what this reads (the register says how those were audited).
 {
-  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
+  const DONE =
+    /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
   // Not an action: the change was not made.
   const NONE = /\bNothing (was|to)\b/;
   const EXCEPT = [
@@ -1288,7 +2601,8 @@ const MSGS = (() => {
     ['loadsFilled', 'Loads filled in'],
     ['editsDiscarded', 'Edits discarded']
   ];
-  const missing = [], used = new Set();
+  const missing = [],
+    used = new Set();
   let read = 0;
   for (const m of MSGS) {
     if (!DONE.test(m.words) || NONE.test(m.words)) continue;
@@ -1299,12 +2613,24 @@ const MSGS = (() => {
     else missing.push(`${m.id}: "${m.words}"`);
   }
   const stale = EXCEPT.map(e => e.join(': ')).filter(e => !used.has(e));
-  ok(read > 20 && !missing.length, `every message that says something was removed, deleted, discarded, cleared or filled offers Undo, or is an exception the rules register lists (${read} read)`, missing);
-  ok(!stale.length, 'every exception to the Undo rule is still a message without Undo (none offers it now, none is gone)', stale);
+  ok(
+    read > 20 && !missing.length,
+    `every message that says something was removed, deleted, discarded, cleared or filled offers Undo, or is an exception the rules register lists (${read} read)`,
+    missing
+  );
+  ok(
+    !stale.length,
+    'every exception to the Undo rule is still a message without Undo (none offers it now, none is gone)',
+    stale
+  );
   const reg = fs.readFileSync(path.join(ROOT, 'docs', 'RULES.md'), 'utf8');
-  const u = (reg.split(/\n(?=## [A-Z]\. )/).find(e => e.startsWith('## U. ')) || '');
+  const u = reg.split(/\n(?=## [A-Z]\. )/).find(e => e.startsWith('## U. ')) || '';
   const unlisted = EXCEPT.filter(([, w]) => !u.includes(`"${w}`)).map(e => e.join(': '));
-  ok(u && !unlisted.length, 'the rules register lists each exception to the Undo rule by its words (docs/RULES.md U)', unlisted);
+  ok(
+    u && !unlisted.length,
+    'the rules register lists each exception to the Undo rule by its words (docs/RULES.md U)',
+    unlisted
+  );
 }
 
 // 11. One message system (2.94; master plan, Change 7; V's items 2, 9, 22, 77): every message the app raises is
@@ -1314,22 +2640,38 @@ const MSGS = (() => {
 // somewhere, so none is left behind when its use goes; and each is of a known kind, with words.
 {
   const ts = require('typescript');
-  const outside = [], ids = new Set();
+  const outside = [],
+    ids = new Set();
   for (const f of fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(x => x.endsWith('.ts'))) {
-    const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'), ts.ScriptTarget.Latest, true);
+    const sf = ts.createSourceFile(
+      f,
+      fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'),
+      ts.ScriptTarget.Latest,
+      true
+    );
     (function walk(n) {
       if (ts.isCallExpression(n)) {
         const e = n.expression;
         const name = ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : '';
-        if (f !== 'toast.ts' && ['toast', 'noteOnce'].includes(name)) outside.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${e.getText(sf)}(…)`);
-        if (['say', 'sayWith', 'sayOnce'].includes(name)) for (const a of n.arguments.slice(0, 1)) (function lit(x) { if (ts.isStringLiteral(x)) ids.add(x.text); else ts.forEachChild(x, lit); })(a);
+        if (f !== 'toast.ts' && ['toast', 'noteOnce'].includes(name))
+          outside.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${e.getText(sf)}(…)`);
+        if (['say', 'sayWith', 'sayOnce'].includes(name))
+          for (const a of n.arguments.slice(0, 1))
+            (function lit(x) {
+              if (ts.isStringLiteral(x)) ids.add(x.text);
+              else ts.forEachChild(x, lit);
+            })(a);
         // An id handed on to a helper that says it (syncAndSay, exportFile): a string argument naming a message.
         for (const a of n.arguments) if (ts.isStringLiteral(a) && MSGS.some(m => m.id === a.text)) ids.add(a.text);
       }
       ts.forEachChild(n, walk);
     })(sf);
   }
-  ok(MSGS.length > 150 && !outside.length, `every message is raised through the registry: no toast or noteOnce called outside toast.ts (${MSGS.length} messages)`, outside);
+  ok(
+    MSGS.length > 150 && !outside.length,
+    `every message is raised through the registry: no toast or noteOnce called outside toast.ts (${MSGS.length} messages)`,
+    outside
+  );
   const unsaid = MSGS.filter(m => !ids.has(m.id)).map(m => m.id);
   ok(!unsaid.length, 'every message in the registry is raised somewhere', unsaid);
   const odd = MSGS.filter(m => !['tap', 'news', 'note', 'pr'].includes(m.by) || !m.words.trim()).map(m => m.id);
@@ -1344,18 +2686,43 @@ const MSGS = (() => {
   const pend = fs.readFileSync(path.join(ROOT, 'PENDING.md'), 'utf8');
   const when = (ops.match(/^Last checked: (\d{4}-\d{2}-\d{2})/m) || [])[1];
   const age = when ? Math.floor((Date.now() - Date.parse(when + 'T00:00:00Z')) / 864e5) : null;
-  ok(when && age >= -1 && age <= 14, `docs/OPERATIONS.md was rechecked in the last 14 days (${when || 'no date'}${age != null ? `, ${age} days ago` : ''})`);
-  const rows = ops.split('\n').filter(l => /^\| [A-Z][\w ]+ \| /.test(l) && !/^\| Area \|/.test(l)).map(l => l.split(' | ').map(c => c.replace(/^\| |\s*\|$/g, '').trim()));
-  const bad = [], placed = [];
+  ok(
+    when && age >= -1 && age <= 14,
+    `docs/OPERATIONS.md was rechecked in the last 14 days (${when || 'no date'}${age != null ? `, ${age} days ago` : ''})`
+  );
+  const rows = ops
+    .split('\n')
+    .filter(l => /^\| [A-Z][\w ]+ \| /.test(l) && !/^\| Area \|/.test(l))
+    .map(l => l.split(' | ').map(c => c.replace(/^\| |\s*\|$/g, '').trim()));
+  const bad = [],
+    placed = [];
   for (const [area, what, status, , row] of rows) {
-    if (!['OK', 'GAP', 'DECISION', 'GATE'].includes(status)) { bad.push(`${area}: ${what.slice(0, 50)}: status "${status}"`); continue; }
+    if (!['OK', 'GAP', 'DECISION', 'GATE'].includes(status)) {
+      bad.push(`${area}: ${what.slice(0, 50)}: status "${status}"`);
+      continue;
+    }
     if (status === 'OK') continue;
     const line = pend.split('\n').find(l => row && l.startsWith(`| ${row} |`));
     const cells = line ? line.split(' | ') : [];
-    if (!line || !(cells[3] || '').trim()) bad.push(`${area}: ${what.slice(0, 50)}: ${row || 'no row'}${line ? ' has no release' : ' is not in PENDING.md'}`);
+    if (!line || !(cells[3] || '').trim())
+      bad.push(
+        `${area}: ${what.slice(0, 50)}: ${row || 'no row'}${line ? ' has no release' : ' is not in PENDING.md'}`
+      );
     else placed.push(row);
   }
-  ok(rows.length >= 30 && !bad.length, `every line of docs/OPERATIONS.md has a status, and each that is not OK names a PENDING.md row with a release (${rows.length} lines, ${placed.length} placed)`, bad);
+  ok(
+    rows.length >= 30 && !bad.length,
+    `every line of docs/OPERATIONS.md has a status, and each that is not OK names a PENDING.md row with a release (${rows.length} lines, ${placed.length} placed)`,
+    bad
+  );
+  // Each release says what it changed (2.95.1): CHANGELOG.md has an entry for the version config.ts carries, which main
+  // tags when it publishes it.
+  const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+  const ver = (fs
+    .readFileSync(path.join(ROOT, 'src', 'app', 'config.ts'), 'utf8')
+    .match(/DISPLAY_VERSION = '([^']+)'/) || [])[1];
+  ok(ver && new RegExp(`^## ${ver.replace(/\./g, '\\.')}$`, 'm').test(log), `CHANGELOG.md says what ${ver} changed`);
 }
 
-console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
+console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
+process.exit(fails.length ? 1 : 0);

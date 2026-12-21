@@ -15,7 +15,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { APP_NAME, APP_VERSION, DISPLAY_VERSION, PREVIEW_NAME, VERSION_LINE } from './config';
+import { APP_NAME, APP_VERSION, COPYRIGHT, DISPLAY_VERSION, PREVIEW_NAME, VERSION_LINE } from './config';
 import { parkSettle } from './park';
 import { act } from './act';
 import { MK, ML, MUSCLES, TARGETED, TRACK_ONLY } from './library';
@@ -949,6 +949,7 @@ function moreBody(hasDemo: boolean): TemplateResult {
 </div>
 <div>
 <p class="small u-m0-0-6"><b>Version</b> ${DISPLAY_VERSION}</p>
+<p class="small muted u-m0-0-6">${COPYRIGHT}</p>
 ${diagBody()}${
     window.IRONLOG_APP
       ? html`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-Source Licenses</a></p>
