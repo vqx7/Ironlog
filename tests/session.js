@@ -3587,17 +3587,30 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const t = await read();
       const over = t.filter(x => x.lines > 2), small = t.filter(x => x.size < base);
       if (w !== 320) ok54(t.length === total && !over.length, `at ${w} px every library lift's name takes at most two lines (${small.length} drawn smaller)`, over.slice(0, 6));
+      // A name's note i sits on the last line of its words, never on a line of its own (NEW-344: 45° Hyperextension at 390 px).
+      if (w !== 320) {
+        const alone = await P.ev(() => [...document.querySelectorAll('#view .bh h3')].filter(h => {
+          const b = h.querySelector('button'); if (!b) return false;
+          const nm = h.querySelector('span[id^="bhn-"]') || h, rows = [];
+          for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) rows.push(x); }
+          const r = b.getBoundingClientRect(), mid = r.top + r.height / 2;
+          return rows.length && rows.every(x => mid > x.bottom);
+        }).map(h => h.textContent.trim()));
+        ok54(!alone.length, `at ${w} px no name's i sits on a line of its own`, alone.slice(0, 6));
+      }
       // At 320 px the buttons take half the row: the longest names keep three lines at the smallest size, never more
       // (on 2.81, 91 took three to five at the title's size).
       else ok54(t.length === total && over.every(x => x.lines <= 3 && x.size < base), `at 320 px a name past two lines is drawn smallest and takes three lines at most (${over.length})`, over.filter(x => x.lines > 3 || x.size === base).slice(0, 12));
-      // A name is drawn smaller only where it would run past two lines at the title's size.
+      // A name is drawn smaller only where it, or its i on a line of its own, would run past two lines at the title's size.
       const needless = await P.ev(() => [...document.querySelectorAll('#view .bh h3.fit1, #view .bh h3.fit2, #view .bh h3.fit3')].filter(h => {
         const was = h.className; h.classList.remove('fit1', 'fit2', 'fit3');
-        const nm = h.querySelector('span[id^="bhn-"]') || h, tops = [];
-        for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1 && !tops.some(q => Math.abs(q - x.top) < 6)) tops.push(x.top); }
-        h.className = was; return tops.length <= 2;
+        const nm = h.querySelector('span[id^="bhn-"]') || h, tops = [], rows = [];
+        for (const n of nm.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) { rows.push(x); if (!tops.some(q => Math.abs(q - x.top) < 6)) tops.push(x.top); } }
+        const b = h.querySelector('button'), br = b && b.getBoundingClientRect();
+        const iAlone = !!br && rows.length > 0 && rows.every(x => br.top + br.height / 2 > x.bottom);
+        h.className = was; return tops.length <= 2 && !iAlone;
       }).map(h => h.textContent.trim()));
-      ok54(!needless.length && t.some(x => x.size === base), `at ${w} px a name is drawn smaller only where it would take three lines at the title's size (${base} px)`, needless.slice(0, 6));
+      ok54(!needless.length && t.some(x => x.size === base), `at ${w} px a name is drawn smaller only where it would take three lines, or leave its i on a line of its own, at the title's size (${base} px)`, needless.slice(0, 6));
     }
     await P.close();
   }

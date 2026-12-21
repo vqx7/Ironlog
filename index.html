@@ -20053,23 +20053,37 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const most = Number(el.dataset.fit) || 2;
       el.classList.remove(...FIT_STEPS);
       for (const c4 of FIT_STEPS) {
-        if (linesOf(el) <= most) break;
+        if (linesOf(el) <= most && !iAlone(el)) break;
         el.classList.remove(...FIT_STEPS);
         el.classList.add(c4);
       }
     }
   }
   function linesOf(el) {
+    return wordRows(el).tops.length;
+  }
+  function wordRows(el) {
     const tops = [];
+    let bottom = -Infinity;
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n3 = walk.nextNode(); n3; n3 = walk.nextNode()) {
       if (!(n3.textContent || "").trim() || n3.parentElement && n3.parentElement.closest("button")) continue;
       const r4 = document.createRange();
       r4.selectNodeContents(n3);
       for (const x2 of Array.from(r4.getClientRects()))
-        if (x2.width > 1 && !tops.some((t4) => Math.abs(t4 - x2.top) < LINE_SLOP_PX)) tops.push(x2.top);
+        if (x2.width > 1) {
+          bottom = Math.max(bottom, x2.bottom);
+          if (!tops.some((t4) => Math.abs(t4 - x2.top) < LINE_SLOP_PX)) tops.push(x2.top);
+        }
     }
-    return tops.length;
+    return { tops, bottom };
+  }
+  function iAlone(el) {
+    const { tops, bottom } = wordRows(el);
+    return tops.length > 0 && Array.from(el.querySelectorAll("button")).some((b2) => {
+      const r4 = b2.getBoundingClientRect();
+      return r4.width > 1 && r4.top + r4.height / 2 > bottom;
+    });
   }
   function markupOf(part) {
     const box3 = document.createElement("div");
