@@ -1,0 +1,38 @@
+# Code scanning (2.93; V, 2026-12-20, from a review's list: free on a public repository): GitHub's CodeQL reads the
+# TypeScript of src/app/, the scripts, the tests and the server functions for the kinds of fault it knows (a value from
+# outside reaching the page as markup, a weak check, a secret in code) on every pull request, on main, and weekly.
+# Its findings show under the repository's Security tab and on the pull request. Actions pinned to their commits
+# (NEW-36).
+name: Code scanning
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 10 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7, pinned to its commit
+        with:
+          languages: javascript-typescript
+          # The built page (index.html, dist/) and the kept builds (baselines/) are outputs of src/: read at their source.
+          config: |
+            paths-ignore:
+              - index.html
+              - baselines
+              - dist
+              - dist-preview
+              - node_modules
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7, pinned to its commit
+        with:
+          category: '/language:javascript-typescript'

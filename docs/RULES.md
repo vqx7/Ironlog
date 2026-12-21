@@ -414,6 +414,9 @@ sentence style and ends with its stop (tests/wording.js 7, which reads the names
 source, confirm sheets included). A library lift renamed keeps its old name in `LIB_NAMES_BEFORE`; one renamed to the
 title style is saved by its old name (`LIB_NAMES_SAVED`, merge.ts `savedAs`), so no log is rewritten.
 
+lb and kg only, never "lbs" or "kgs", and none of the words that make text read as written by an AI or an advert
+(seamless, leverage, journey, unleash and the like), each held by `tests/wording.js` section 11 (2.93).
+
 **Sources:** V's rulings of 2026-11-25, 2026-12-03, 2026-12-08; releases 2.78.2, 2.88; tracker rows NEW-279.
 
 **Tests:** `tests/wording.js`.
