@@ -4022,6 +4022,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(250);
     const m2 = await P.modal();
     ok64(m2 && m2.kind === 'confirm' && /\d\slb, not ticked/.test(m2.text) && !/typed/.test(m2.text), 'after a reload it asks, without saying the load was typed', m2 && m2.text);
+    if (m2) await P.ev(() => window.__ironlog.ACT.mClose());
+    // A drop set added and never done is a set left as Finish counts them; it leaves no lift short of its usual sets, so nothing is said of the next target.
+    await P.ev(() => { const L = window.__ironlog, d = L.state.draft; d.ex.splice(1); d.ex[0].sets = d.ex[0].sets.filter(x => !x.drop); L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(300);
+    await P.ev(() => window.__ironlog.ACT.finish()); await wait(300);
+    const m3 = await P.modal();
+    ok64(m3 && m3.title === '1 of 4 sets not done' && /Finish now and it is left out\./.test(m3.text) && !/target/.test(m3.text), 'Finish with only that drop set left: "1 of 4 sets not done", with nothing said of the next target', m3 && { title: m3.title, text: m3.text });
     ok64(!P.errors.length, 'no page errors', P.errors);
     await P.close();
   }

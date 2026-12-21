@@ -36666,11 +36666,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     saveAfterRamps();
   }
   function askSetsLeft(d3) {
-    let n3 = 0, left = 0, typedWork = 0, any = false;
+    let n3 = 0, left = 0, typedWork = 0, any = false, short = false;
     for (const b2 of d3.ex)
       for (const x2 of b2.sets) {
         if (x2.warm) continue;
         n3++;
+        if (!x2.done && !x2.drop) short = true;
         if (x2.done) any = true;
         else if (rowBlank(b2, x2)) left++;
         else if (typedNotDone(x2)) typedWork++;
@@ -36680,13 +36681,13 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const dd = state.draft;
       if (dd) dd._leftAsked = true;
     };
-    const fewer = "An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.";
+    const fewer = short ? " An exercise with fewer sets than usual does not set your next target, and still counts toward its trend." : "";
     const typed = uncheckedIn(d3);
     if (typed.length) {
       const total = typed.reduce((a2, u4) => a2 + u4.n, 0);
       confirmBox(
         `${left + typedWork} of ${n3} sets not done`,
-        `${andList(typed.map((u4) => `${u4.name} (${u4.n} set${u4.n > 1 ? "s" : ""})`))} ${typed.length > 1 ? "have" : "has"} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : "The other set is empty and left out."} ${fewer}`,
+        `${andList(typed.map((u4) => `${u4.name} (${u4.n} set${u4.n > 1 ? "s" : ""})`))} ${typed.length > 1 ? "have" : "has"} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : "The other set is empty and left out."}${fewer}`,
         `Mark ${total > 1 ? "Them" : "It"} Done and Save`,
         () => {
           asked2();
@@ -36705,7 +36706,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     }
     confirmBox(
       `${left} of ${n3} sets not done`,
-      `Finish now and they are left out. ${fewer}`,
+      `Finish now and ${left === 1 ? "it is" : "they are"} left out.${fewer}`,
       "Finish Now",
       () => {
         asked2();

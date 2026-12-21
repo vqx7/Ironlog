@@ -7,7 +7,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 ## 2.95.3
 
 - "− Set" takes back a drop set or warm-up the app just added on one tap. It asks only when the set holds something you
-  entered, and says "typed" only when you typed it.
+  entered, and says "typed" only when you typed it. Finish asks about a drop set you added and never did, and mentions
+  your next target only when a working set is left.
 - A superset left with one exercise is no longer labelled a superset, whichever way the other left. Undo gives the pair
   back; after "Short on Time" it did not.
 - The rest timer says what is next as the workout stands now, when an exercise is removed, moved or swapped while it

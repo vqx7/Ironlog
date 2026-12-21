@@ -158,11 +158,13 @@ function askSetsLeft(d: Draft): boolean {
   let n = 0,
     left = 0,
     typedWork = 0,
-    any = false;
+    any = false,
+    short = false;
   for (const b of d.ex)
     for (const x of b.sets) {
       if (x.warm) continue;
       n++;
+      if (!x.done && !x.drop) short = true;
       if (x.done) any = true;
       else if (rowBlank(b, x)) left++;
       else if (typedNotDone(x)) typedWork++;
@@ -172,14 +174,16 @@ function askSetsLeft(d: Draft): boolean {
     const dd = state.draft;
     if (dd) dd._leftAsked = true;
   };
-  const fewer =
-    'An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.';
+  // Only a working set left out leaves a lift short of its usual sets; a drop set is not one.
+  const fewer = short
+    ? ' An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.'
+    : '';
   const typed = uncheckedIn(d);
   if (typed.length) {
     const total = typed.reduce((a, u) => a + u.n, 0);
     confirmBox(
       `${left + typedWork} of ${n} sets not done`,
-      `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'} ${fewer}`,
+      `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'}${fewer}`,
       `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
       () => {
         asked();
@@ -198,7 +202,7 @@ function askSetsLeft(d: Draft): boolean {
   }
   confirmBox(
     `${left} of ${n} sets not done`,
-    `Finish now and they are left out. ${fewer}`,
+    `Finish now and ${left === 1 ? 'it is' : 'they are'} left out.${fewer}`,
     'Finish Now',
     () => {
       asked();
