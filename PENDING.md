@@ -11,7 +11,7 @@ at 2.91, word for word, which moves to docs/ARCHIVE.md once V has seen what is c
 Statuses as CLAUDE.md rule 10 defines them. A release named "2.92" is this release; "the launch gate" is the list of
 what must be in place before any public launch.
 
-## Open (248 rows)
+## Open (249 rows)
 
 | ID | What | Status | Release | Owner | Evidence |
 |---|---|---|---|---|---|
@@ -260,9 +260,10 @@ what must be in place before any public launch.
 | 287 | Built in r45, tests/r45.js: (its whole text is kept below, in the records as they stood at 2.91) | OPEN | 4.5 | Claude | An older numbered item, below the old tracker |
 | 302 | V's call (from the r48 check): (its whole text is kept below, in the records as they stood at 2.91) | OPEN | 3.0 | Claude | An older numbered item, below the old tracker |
 | 366 | Two-a-days, the rules (V, 2026-10-30: (its whole text is kept below, in the records as they stood at 2.91) | OPEN | 3.0 | Claude | An older numbered item, below the old tracker |
-| NEW-304 | rirEst and rirEff now read alike (a blank is not rated, 2.93): two names for one reading, kept so the engine's callers are untouched in a quick-fix release | NOT A PROBLEM | 2.97 | Claude | The change that made the two alike (item 58) was withdrawn before merge; they read differently again, as in 2.92 |
-| NEW-305 | Discard's messages: Discard and Start says "Workout discarded" (2.93, the glossary's word), the Discard button still "Session discarded" | OPEN | 2.94 | Claude | Found while building 2.93: tests/wording.js holds "session" at 243 and falling, so the new message took "workout"; 2.94's message pass words both alike |
-| NEW-306 | tests/r29.js failed once under heavy local load ("with the rest timer showing, a finger just above it scrolls the page down", the rest timer not shown) while three other suites ran beside it | NOT REPRODUCED | 2.93 | Claude | Rerun 8 times, 6 of them with two other suites running beside it, on the build with the tick guard and on a copy that reports any tick held back: every run ALL PASS. Kept so a repeat on GitHub is read against it |
+| NEW-338 | rirEst and rirEff now read alike (a blank is not rated, 2.93): two names for one reading, kept so the engine's callers are untouched in a quick-fix release | NOT A PROBLEM | 2.97 | Claude | The change that made the two alike (item 58) was withdrawn before merge; they read differently again, as in 2.92 |
+| NEW-339 | Discard's messages: Discard and Start says "Workout discarded" (2.93, the glossary's word), the Discard button still "Session discarded" | OPEN | 2.94 | Claude | Found while building 2.93: tests/wording.js holds "session" at 243 and falling, so the new message took "workout"; 2.94's message pass words both alike |
+| NEW-340 | tests/r29.js failed once under heavy local load ("with the rest timer showing, a finger just above it scrolls the page down", the rest timer not shown) while three other suites ran beside it | NOT REPRODUCED | 2.93 | Claude | Rerun 8 times, 6 of them with two other suites running beside it, on the build with the tick guard and on a copy that reports any tick held back: every run ALL PASS. Kept so a repeat on GitHub is read against it |
+| NEW-341 | 2.93's workout time, first set to last (items 12 and 14): a workout typed in after the gym, every set within a minute, came to 0 minutes, so it was saved untimed without the recap's Not timed note that says how to add its minutes | FIXED | 2.93 | Claude | Found by GitHub's run on b4209fb: tests/personas.js section 14, "six sets typed in 3 minutes are saved untimed, and the recap says so", failed in Chromium and WebKit. Fixed in a54cbc7 (the pace check reads the clock's minutes from 0); section 14 passes. The same section now moves the clock before the last set, not before Finish, as a lifter's clock moves |
 
 ## Decisions waiting on V
 
