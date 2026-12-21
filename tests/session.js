@@ -1484,7 +1484,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const f3 = await undoShown(P);
     if (f3) await undo(P);
     const t3 = await P.toasts();
-    ok(parked && q && q.title === 'Replace the session in progress?' && f3 && t3.some(t => /Finish.*Discard.*the open workout first/.test(t)), 'L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to finish or discard it first and keeps the step', { parked, q: q && q.title, undo: f3, t: t3.slice(-3) });
+    ok(parked && q && q.title === 'Replace the session in progress?' && f3 && t3.some(t => /^Finish or Discard the open workout, then Undo\.$/.test(t)), 'L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to finish or discard it first and keeps the step', { parked, q: q && q.title, undo: f3, t: t3.slice(-3) });
     // The new workout discarded, the one set aside comes back in its place, so the one discarded waits its turn; once
     // that one is discarded too, Undo brings back the workout discarded by Discard and Start, its set ticked.
     await P.ev(() => window.__ironlog.ACT.discard());
