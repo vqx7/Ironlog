@@ -13,7 +13,7 @@ date below is more than 14 days old, or when a line that is not OK names no row 
 Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
 with a recommendation), **GATE** (placed before anyone new is invited).
 
-Last checked: 2026-12-21 (2.95)
+Last checked: 2026-12-21 (2.95.2)
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ Last checked: 2026-12-21 (2.95)
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |
 | Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; no full note | NEW-346 |
-| Legal and privacy | A written plan for a leak: who is told, what is done, how fast | GAP | None | NEW-347 |
+| Legal and privacy | A written plan for a leak: who is told, what is done, how fast | GAP | Written in 2.95.1 (docs/SECURITY.md, "If data leaks"); OK once V has read it | NEW-347 |
 | Legal and privacy | An account can be deleted with its data | OK | `supabase/functions/delete-account`; Settings | |
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
@@ -42,14 +42,14 @@ Last checked: 2026-12-21 (2.95)
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
-| Handover | Each release tagged in git, with a changelog | GAP | Neither | NEW-349 |
+| Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
 | Process | Nothing merges unless every job is green on the exact head commit | GAP | CLAUDE.md rule 1; `main` protected with the `test` check, which waits on every job (B6, 2026-10-15). Whether anyone can bypass it is not confirmed: Claude can't read the setting (GitHub answers 403); OWNER.md, Main's protection | NEW-360 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
-| Process | A GitHub run takes about 30 minutes, not an hour | GAP | Four shards a run today, about an hour | NEW-350 |
-| Process | A release goes live within days of its run turning green | DECISION | Releases wait for their stack's end | NEW-355 |
+| Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
+| Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
 | Process | One handoff document for the project, replaced in place each release | GAP | A new one each release today | NEW-351 |
 | Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
-| Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Stack 2 removes half of today's sync | NEW-356 |
+| Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Compared: docs/SYNC-CHOICE.md recommends keeping ours; V decides before 2.96 | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
 | Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
 | Standing rules | V's standing rules read before work: CLAUDE.md, this project's preferences in memory, `docs/VISION.md` | OK | CLAUDE.md loads every session | |
