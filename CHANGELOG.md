@@ -4,6 +4,16 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.3
+
+- "− Set" takes back a drop set or warm-up the app just added on one tap. It asks only when the set holds something you
+  entered, and says "typed" only when you typed it.
+- A superset left with one exercise is no longer labelled a superset, whichever way the other left. Undo gives the pair
+  back; after "Short on Time" it did not.
+- The rest timer says what is next as the workout stands now, when an exercise is removed, moved or swapped while it
+  runs.
+- For the project: GitHub's four actions and four outside packages updated to their current releases.
+
 ## 2.95.2
 
 - A message never covers what the app brings up: after "Done", the next exercise comes up below the message, so a thumb

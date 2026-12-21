@@ -104,7 +104,7 @@ import { readSets } from './importing';
 import type { TypedSet } from './importing';
 import { say, sayWith, toastTakeBack } from './toast';
 import { confirmBox, rerenderKeepScroll } from './page';
-import { bottomBarsTop, startTimer } from './timer';
+import { bottomBarsTop, restSays, startTimer, timer } from './timer';
 import { copyName, unname } from './machines';
 import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
@@ -1034,7 +1034,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
   // A drop set waiting under this set is done straight after it, with no rest between.
   const nx = b.sets[si + 1];
   if (autoRest && !s.drop && nx && nx.drop && !nx.done) autoRest = false;
-  if (autoRest) startTimer(+b.plan.rest, restNext(bi));
+  if (autoRest) startTimer(+b.plan.rest, restNext(bi), b.bid);
   if (W.foldT) clearTimeout(W.foldT);
   W.foldT = null;
   const askRir =
@@ -1254,6 +1254,17 @@ export function restNext(bi: number): string {
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
   return nx >= 0 && nx !== i ? `next: ${exName(d.ex[nx].exId)}` : '';
+}
+/* The rest under way follows the workout: a lift removed, swapped or moved, a set added, taken off or unticked while it
+   runs changes what comes next, and the card says it as it is now. With its own lift gone, that is the first one not
+   done. Called at each draw of the session. */
+/** Has the rest timer name what comes next as the session stands now. */
+export function restFollow(): void {
+  const d = state.draft;
+  if (!d || !timer.of) return;
+  const i = d.ex.findIndex(b => b.bid === timer.of);
+  const j = i >= 0 ? -1 : nextLift(d, -1);
+  restSays(i >= 0 ? restNext(i) : j >= 0 ? `next: ${exName(d.ex[j].exId)}` : '');
 }
 
 /* A superset's next set: after a set of one exercise in
@@ -1510,6 +1521,15 @@ function foldGlide(a1: HTMLElement, top0: number): void {
     off();
   };
   frame(t0);
+}
+
+/** Repairs the supersets of a session whose lifts changed (one left with no partner is a lift on its own), and gives what Undo calls to put them back as they were. */
+export function repairSupersets(d: Draft): () => void {
+  const was = d.ex.map(b => ({ b, ss: b.plan.ss }));
+  fixSupersets(d.ex.map(b => b.plan));
+  return () => {
+    for (const { b, ss } of was) b.plan.ss = ss;
+  };
 }
 
 /* One way to move an exercise in a session: the drag, the arrow keys on its

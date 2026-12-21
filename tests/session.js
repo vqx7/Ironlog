@@ -3988,6 +3988,92 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }
   }
 
+  /* ---------- L-64: − Set takes back quietly a row the app made and the lifter never touched (NEW-367): a drop set or a
+     warm-up added holds only the app's load, so nothing of the lifter's is asked about; one whose load the lifter typed
+     is asked about, as any typed set is ---------- */
+  if (run('L-64')) {
+    const ok64 = okAs('L-64');
+    const P = await lifter({ settings: { autoDone: false } });
+    await start(P);
+    const sets = () => P.ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => (x.warm ? 'w' : x.drop ? 'd' : 's') + (x.done ? '+' : '')).join(' '));
+    for (const s of [0, 1, 2]) await P.tap(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`, 300);
+    if (await P.page.$('#view [data-act="bOpen"][data-b="0"]')) await P.tap('#view [data-act="bOpen"][data-b="0"]', 300);
+    await P.tap('#view [data-act="dropAdd"][data-b="0"]', 300);
+    const added = await sets();
+    await P.tap('#view [data-act="sDel"][data-b="0"]', 300);
+    ok64(added === 's+ s+ s+ d' && (await sets()) === 's+ s+ s+' && !(await P.modal()), 'a drop set just added goes on one tap, nothing asked', { added, now: await sets(), modal: await P.modal() });
+    if (await P.modal()) await P.ev(() => window.__ironlog.ACT.mClose());
+    await P.ev(() => window.__ironlog.ACT.wAdd({ dataset: { b: '0' } })); await wait(250);
+    const warm = await sets();
+    await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(300);
+    ok64(/^w s\+ s\+ s\+$/.test(warm) && (await sets()) === 's+ s+ s+' && !(await P.modal()), 'a warm-up just added goes the same way', { warm, now: await sets(), modal: await P.modal() });
+    if (await P.modal()) await P.ev(() => window.__ironlog.ACT.mClose());
+    await P.ev(() => window.__ironlog.ACT.dropAdd({ dataset: { b: '0' } })); await wait(250);
+    if (await P.page.$('#view [data-act="bOpen"][data-b="0"]')) await P.tap('#view [data-act="bOpen"][data-b="0"]', 300);
+    const at = (await sets()).split(' ').indexOf('d');
+    await P.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${at}"]`, '10'); await P.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
+    await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(300);
+    const m = await P.modal();
+    ok64(m && m.kind === 'confirm' && /10\slb, typed, not ticked/.test(m.text), 'a drop set whose load the lifter typed is asked about', m && m.text);
+    if (m) await P.ev(() => window.__ironlog.ACT.mClose());
+    // After a reload the app no longer knows whose load it is, so it asks, and does not call typed what it only read back.
+    await P.ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; b.sets = b.sets.filter(x => !x.drop); L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(700);
+    await P.page.reload(); await wait(900);
+    await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(250);
+    const m2 = await P.modal();
+    ok64(m2 && m2.kind === 'confirm' && /\d\slb, not ticked/.test(m2.text) && !/typed/.test(m2.text), 'after a reload it asks, without saying the load was typed', m2 && m2.text);
+    ok64(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
+  }
+
+  /* ---------- L-65: a superset is two lifts or more (NEW-368): with one of a pair removed, the one left is no longer
+     labelled or rested as a superset, and Undo gives both back as the pair they were ---------- */
+  if (run('L-65')) {
+    const ok65 = okAs('L-65');
+    const P = await lifter({ settings: { autoDone: false }, seed: S => { for (const it of S.routines[0].days[0].items) it.ss = 'A'; } });
+    await start(P);
+    const look = () => P.ev(() => ({ ss: window.__ironlog.state.draft.ex.map(b => b.plan.ss), said: (document.getElementById('view').innerText.match(/Superset|\bA1\b|\bA2\b/gi) || []).length }));
+    const was = await look();
+    await P.ev(() => window.__ironlog.ACT.bDel({ dataset: { b: '1' } })); await wait(300);
+    const one = await look();
+    await P.tap('#toast [data-act="undo"]', 300);
+    const back = await look();
+    ok65(was.ss.join() === 'A,A' && was.said > 0, 'the pair opens as a superset', was);
+    ok65(one.ss.length === 1 && !one.ss[0] && one.said === 0, 'one of the pair removed, the other is a lift on its own: no Superset, no A1', one);
+    ok65(back.ss.length === 2 && back.ss[0] && back.ss[0] === back.ss[1] && back.said === was.said, 'Undo gives both back, a superset again', back);
+    // Short on time and a swap onto the partner take a lift of the pair away too, and their Undo gives the pair back.
+    await P.ev(() => window.__ironlog.ACT.shortOpen()); await wait(150);
+    await P.ev(() => { const L = window.__ironlog; L.ui.modal.mins = 5; L.ACT.shortApply(); }); await wait(300);
+    const short = await look();
+    await P.tap('#toast [data-act="undo"]', 300);
+    const back2 = await look();
+    ok65(short.ss.length === 1 && !short.ss[0] && short.said === 0, 'Short on time leaves one of the pair: a lift on its own', short);
+    ok65(back2.ss.length === 2 && back2.ss[0] && back2.ss[0] === back2.ss[1], 'its Undo gives the pair back', back2);
+    ok65(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
+  }
+
+  /* ---------- L-66: the rest timer names what is next as the workout stands (NEW-373): after a set, "next set 2"; with
+     that lift removed while the rest runs, the lift that is next now; with Undo, the set again ---------- */
+  if (run('L-66')) {
+    const ok66 = okAs('L-66');
+    const P = await lifter({ settings: { autoDone: false } });
+    await start(P);
+    const line = () => P.ev(() => { const e = document.querySelector('[data-t="l"]'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+    await P.tap('#view [data-act="sDone"][data-b="0"][data-s="0"]', 500);
+    const a = await line();
+    await P.ev(() => window.__ironlog.ACT.bDel({ dataset: { b: '0' } })); await wait(200);
+    if ((await P.modal() || {}).kind === 'confirm') await P.tap('#modal [data-act="mOk"]', 400);
+    const b = await line();
+    await P.tap('#toast [data-act="undo"]', 400);
+    const c = await line();
+    ok66(a === 'Rest · next set 2', 'after the first set: "Rest · next set 2"', a);
+    ok66(b === 'Rest · next: DB Lateral Raise', 'the bench removed while the rest runs: "Rest · next: DB Lateral Raise"', b);
+    ok66(c === 'Rest · next set 2', 'Undo: "Rest · next set 2" again', c);
+    ok66(!P.errors.length, 'no page errors', P.errors);
+    await P.close();
+  }
+
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL the suite stopped:', (e && e.stack) || e); process.exit(1); });

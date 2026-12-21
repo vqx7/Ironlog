@@ -7,7 +7,7 @@
 
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
-import { dayWorkout, fixSupersets, sessDayIdx } from './routines';
+import { dayWorkout, sessDayIdx } from './routines';
 import { lighterSets } from './formulas';
 import { sessCmp, isWork } from './records';
 import type { DraftBlock, Plan } from './types';
@@ -25,7 +25,15 @@ import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
 import type { Tap } from './workstate';
-import { draftEntered, keepLiftMachine, newBlock, rowBlank, shortPlan, takeBackMachine } from './worksets';
+import {
+  draftEntered,
+  keepLiftMachine,
+  newBlock,
+  repairSupersets,
+  rowBlank,
+  shortPlan,
+  takeBackMachine
+} from './worksets';
 import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
@@ -332,6 +340,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       order = d.ex.slice(),
       did = d.id;
     let handed: DraftBlock[] = [];
+    let paired = (): void => undefined;
     act(
       () => {
         for (const x of pl.bl) {
@@ -359,7 +368,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           d.ex.filter((_b, bi) => drop.has(bi))
         );
         d.ex = d.ex.filter((_b, bi) => !drop.has(bi));
-        fixSupersets(d.ex.map(b => b.plan));
+        paired = repairSupersets(d);
       },
       {
         inProgress: true,
@@ -375,7 +384,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             if (drop.has(i) && !dd.ex.includes(b)) dd.ex.splice(Math.min(i, dd.ex.length), 0, b);
           });
           takeBackMachine(dd, handed);
-          fixSupersets(dd.ex.map(b => b.plan));
+          paired();
           return true;
         }
       }

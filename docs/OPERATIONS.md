@@ -13,7 +13,7 @@ date below is more than 14 days old, or when a line that is not OK names no row 
 Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
 with a recommendation), **GATE** (placed before anyone new is invited).
 
-Last checked: 2026-12-21 (2.95.2)
+Last checked: 2026-12-21 (2.95.3)
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|

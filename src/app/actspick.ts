@@ -34,7 +34,7 @@ import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } fr
 import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
-import { keepLiftMachine, newBlock, refreshEx, rowBlank, takeBackMachine } from './worksets';
+import { keepLiftMachine, newBlock, refreshEx, repairSupersets, rowBlank, takeBackMachine } from './worksets';
 
 /** The most sets an exercise added by Pick for me may take. */
 const MAX_SETS = 30;
@@ -255,6 +255,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
   const plan = { ...y.plan };
   let added: ReturnType<typeof joinRows> = [];
   let handed: DraftBlock[] = [];
+  let paired = (): void => undefined;
   act(
     () => {
       added = joinRows(y, nb);
@@ -265,7 +266,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
         handed = keepLiftMachine(d, [b]);
         keepOpen(() => d.ex.splice(bi, 1));
       }
-      fixSupersets(d.ex.map(x => x.plan));
+      paired = repairSupersets(d);
     },
     {
       inProgress: true,
@@ -281,6 +282,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
           if (i < 0) return false;
           dd.ex[i] = orig;
         } else dd.ex.splice(dd.ex.indexOf(yy) + (ni < bi ? 1 : 0), 0, orig);
+        paired();
         takeBackMachine(dd, handed);
         return true;
       }

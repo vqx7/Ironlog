@@ -28,7 +28,7 @@ Claude can't read this setting, so it is checked by you once. The `test` check w
 3. Turn on **Do not allow bypassing the above settings**, so nobody, Claude included, can merge past a red run.
 4. Screenshot the page for Claude.
 
-## The preview's own address (for 2.95.2; Claude gives the exact text when you're ready)
+## The preview's own address (for the release after your steps; Claude gives the exact text when you're ready)
 
 The preview moves to its own address and its own accounts, so it never touches your real log:
 1. Cloudflare (where ironapp.org is registered, by C2's steps; tell Claude if it is elsewhere) > ironapp.org > **DNS** > **Records** > **Add record**: Type `CNAME`, Name `preview`, Target `vqx7.github.io`, Proxy status **DNS only** (grey cloud).
@@ -123,7 +123,7 @@ Status: to do. On 2026-12-20 GitHub holds 111 branches besides main and gh-pages
 
 No browser here has an iPhone's keyboard, pickers, notifications or share sheet. Each is a short check on your phone; since releases now merge when their own run is green (2026-12-21), they are done on the live app after the merge:
 - 2.93 (live since 2026-12-21; not asked for before it merged): the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
-- 2.95.2: the preview at its new address, installed and signed in with a test account.
+- The release after your steps: the preview at its new address, installed and signed in with a test account.
 - 2.96: a day of normal use, then Settings, **More**, **Diagnostics**, **Copy Diagnostics**, pasted back.
 - Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on your friend's iPhone.
 

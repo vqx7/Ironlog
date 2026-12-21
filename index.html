@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.21-r146">
+<meta name="app-build" content="2026.12.21-r147">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2512,8 +2512,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.2";
-  var APP_VERSION = "2026.12.21-r146";
+  var DISPLAY_VERSION = "2.95.3";
+  var APP_VERSION = "2026.12.21-r147";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -21734,19 +21734,21 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   function timerSave() {
     const el = bar();
     if (timer.end && el && !el.hidden) {
-      if (!prefSet(TIMER_KEY, String(timer.end)) || !prefSet(TIMER_KEY + "Len", String(timer.total || 0)) || !prefSet(TIMER_KEY + "Next", timer.next || ""))
+      if (!prefSet(TIMER_KEY, String(timer.end)) || !prefSet(TIMER_KEY + "Len", String(timer.total || 0)) || !prefSet(TIMER_KEY + "Next", timer.next || "") || !prefSet(TIMER_KEY + "Of", timer.of || ""))
         log("timer", new Error("Storage refused the rest timer"));
     } else {
       prefDel(TIMER_KEY);
       prefDel(TIMER_KEY + "Len");
       prefDel(TIMER_KEY + "Next");
+      prefDel(TIMER_KEY + "Of");
     }
   }
-  function startTimer(sec, next2) {
+  function startTimer(sec, next2, of) {
     wakeTip();
     timer.end = Date.now() + sec * TIMER_MS.second;
     timer.total = sec;
     timer.next = next2 || "";
+    timer.of = of || "";
     timer.fired = false;
     primeAudio();
     const el = bar();
@@ -21754,6 +21756,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     timerBuild();
     timerSave();
     if (!timer.iv) timer.iv = setInterval(tick, TIMER_MS.tick);
+    tick();
+  }
+  function restSays(next2) {
+    if (!resting() || timer.next === next2) return;
+    timer.next = next2;
+    timerSave();
     tick();
   }
   function timerResume() {
@@ -21766,6 +21774,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     timer.end = end;
     timer.total = len > 0 ? len : Math.round((end - Date.now()) / TIMER_MS.second);
     timer.next = prefGet(TIMER_KEY + "Next") || "";
+    timer.of = prefGet(TIMER_KEY + "Of") || "";
     timer.fired = false;
     const el = bar();
     if (el) el.hidden = false;
@@ -25254,7 +25263,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     }
     const nx = b2.sets[si + 1];
     if (autoRest && !s3.drop && nx && nx.drop && !nx.done) autoRest = false;
-    if (autoRest) startTimer(+b2.plan.rest, restNext(bi));
+    if (autoRest) startTimer(+b2.plan.rest, restNext(bi), b2.bid);
     if (W.foldT) clearTimeout(W.foldT);
     W.foldT = null;
     const askRir = val && state.settings.rirAsk === true && !s3.warm && s3.rir == null && rirShow(EX(b2.exId)) && !!document.querySelector(`.rirb[data-b="${bi}"][data-s="${si}"]`);
@@ -25398,6 +25407,13 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const i5 = d3.ex.indexOf(to);
     const nx = nextLift(d3, i5);
     return nx >= 0 && nx !== i5 ? `next: ${exName(d3.ex[nx].exId)}` : "";
+  }
+  function restFollow() {
+    const d3 = state.draft;
+    if (!d3 || !timer.of) return;
+    const i5 = d3.ex.findIndex((b2) => b2.bid === timer.of);
+    const j3 = i5 >= 0 ? -1 : nextLift(d3, -1);
+    restSays(i5 >= 0 ? restNext(i5) : j3 >= 0 ? `next: ${exName(d3.ex[j3].exId)}` : "");
   }
   function ssNext(b2) {
     const d3 = state.draft;
@@ -25584,6 +25600,13 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       off2();
     };
     frame2(t0);
+  }
+  function repairSupersets(d3) {
+    const was = d3.ex.map((b2) => ({ b: b2, ss: b2.plan.ss }));
+    fixSupersets(d3.ex.map((b2) => b2.plan));
+    return () => {
+      for (const { b: b2, ss } of was) b2.plan.ss = ss;
+    };
   }
   function moveBlock(a2, b2) {
     const d3 = state.draft;
@@ -31333,6 +31356,7 @@ ${onList()}</div>`;
     W.needAt = null;
     W.stripAt = null;
     W.foldWait = /* @__PURE__ */ new WeakSet();
+    restFollow();
   }
   function drawNow() {
     const v3 = document.getElementById("view");
@@ -31343,6 +31367,7 @@ ${onList()}</div>`;
       return;
     }
     drawScreen(v3, viewWorkout(d3));
+    restFollow();
   }
 
   // src/app/workfields.ts
@@ -34893,6 +34918,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const plan = { ...y2.plan };
     let added = [];
     let handed = [];
+    let paired = () => void 0;
     act(
       () => {
         added = joinRows(y2, nb);
@@ -34903,7 +34929,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
           handed = keepLiftMachine(d3, [b2]);
           keepOpen(() => d3.ex.splice(bi, 1));
         }
-        fixSupersets(d3.ex.map((x2) => x2.plan));
+        paired = repairSupersets(d3);
       },
       {
         inProgress: true,
@@ -34919,6 +34945,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
             if (i5 < 0) return false;
             dd.ex[i5] = orig;
           } else dd.ex.splice(dd.ex.indexOf(yy) + (ni < bi ? 1 : 0), 0, orig);
+          paired();
           takeBackMachine(dd, handed);
           return true;
         }
@@ -35670,6 +35697,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const drop3 = /* @__PURE__ */ new Set();
       const removed = /* @__PURE__ */ new Map(), order = d3.ex.slice(), did2 = d3.id;
       let handed = [];
+      let paired = () => void 0;
       act(
         () => {
           for (const x2 of pl.bl) {
@@ -35696,7 +35724,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
             d3.ex.filter((_b, bi) => drop3.has(bi))
           );
           d3.ex = d3.ex.filter((_b, bi) => !drop3.has(bi));
-          fixSupersets(d3.ex.map((b2) => b2.plan));
+          paired = repairSupersets(d3);
         },
         {
           inProgress: true,
@@ -35712,7 +35740,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
               if (drop3.has(i5) && !dd.ex.includes(b2)) dd.ex.splice(Math.min(i5, dd.ex.length), 0, b2);
             });
             takeBackMachine(dd, handed);
-            fixSupersets(dd.ex.map((b2) => b2.plan));
+            paired();
             return true;
           }
         }
@@ -37103,9 +37131,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       shown3 == null && !ex.bw && !ex.timed ? `${x2.r} rep${Number(x2.r) === 1 ? "" : "s"}` : setShort(ex, { w: shown3 ?? 0, r: x2.r, u: shownU })
     ) : x2.w != null ? saidLoad(ex, x2.w, x2.u) : "";
     const at2 = i5;
+    const typed = +(x2.r ?? 0) > 0 || x2.rir != null || own2.has(x2) || !(x2.warm || x2.drop);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
-      `${ex.name}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : "typed, not ticked"}. **Undo** is offered right after.`,
+      `${ex.name}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : typed ? "typed, not ticked" : "not ticked"}. **Undo** is offered right after.`,
       "Remove Set",
       () => {
         const dd = state.draft;
@@ -37154,10 +37183,12 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
       const prevBlk = bi > 0 ? dd.ex[bi - 1] : null;
       let handed = [];
+      let paired = () => void 0;
       act(
         () => {
           handed = keepLiftMachine(dd, [blk]);
           keepOpen(() => dd.ex.splice(bi, 1));
+          paired = repairSupersets(dd);
         },
         {
           inProgress: true,
@@ -37167,7 +37198,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
             const k2 = prevBlk ? d32.ex.indexOf(prevBlk) : -1;
             d32.ex.splice(prevBlk == null ? 0 : k2 >= 0 ? k2 + 1 : Math.min(bi, d32.ex.length), 0, blk);
             takeBackMachine(d32, handed);
-            fixSupersets(d32.ex.map((x2) => x2.plan));
+            paired();
             return true;
           }
         }
@@ -37439,6 +37470,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         () => {
           const row = newRow({ warm: true });
           madeLoad(row, w2);
+          carried.add(row);
           b2.sets.splice(at2, 0, row);
           adjSync(b2);
         },
@@ -37570,6 +37602,7 @@ Or skip the rest.${repeats}`,
         () => {
           const row = newRow({ drop: true });
           madeLoad(row, w2);
+          carried.add(row);
           b2.sets.splice(at2 + 1, 0, row);
         },
         { inProgress: true }
@@ -37800,7 +37833,7 @@ Or skip the rest.${repeats}`,
     tStart(t4) {
       const b2 = tapBlock(t4);
       const d3 = state.draft;
-      if (b2 && d3 && +b2.plan.rest > 0) startTimer(+b2.plan.rest, restNext(d3.ex.indexOf(b2)));
+      if (b2 && d3 && +b2.plan.rest > 0) startTimer(+b2.plan.rest, restNext(d3.ex.indexOf(b2)), b2.bid);
     },
     /* A session with nothing in it goes at once; one with anything entered
        (sets, reps, cardio, a note) asks first. An edit always asks, since the

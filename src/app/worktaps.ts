@@ -8,7 +8,7 @@
 import { act } from './act';
 import { parkedHere, unpark } from './park';
 import { CARDIOL } from './library';
-import { fixSupersets, linkToggle } from './routines';
+import { linkToggle } from './routines';
 import { isMissed, DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
 import { today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
@@ -75,6 +75,7 @@ import {
   mixCheck,
   moveBlock,
   refreshBlock,
+  repairSupersets,
   rirClose,
   rirShowStrip,
   rowBlank,
@@ -166,9 +167,11 @@ function setRemove(t: Tap): void {
         ? saidLoad(ex, x.w, x.u)
         : '';
   const at = i;
+  // Said to be typed only when it is known to be: after a reload, a warm-up's or a drop set's load may be the app's own.
+  const typed = +(x.r ?? 0) > 0 || x.rir != null || own.has(x) || !(x.warm || x.drop);
   confirmBox(
     `Remove ${what.toLowerCase()}?`,
-    `${ex.name}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : 'typed, not ticked'}. **Undo** is offered right after.`,
+    `${ex.name}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
     'Remove Set',
     () => {
       const dd = state.draft;
@@ -221,10 +224,12 @@ function blockRemove(t: Tap): void {
     }
     const prevBlk = bi > 0 ? dd.ex[bi - 1] : null;
     let handed: DraftBlock[] = [];
+    let paired = (): void => undefined;
     act(
       () => {
         handed = keepLiftMachine(dd, [blk]);
         keepOpen(() => dd.ex.splice(bi, 1));
+        paired = repairSupersets(dd);
       },
       {
         inProgress: true,
@@ -234,7 +239,7 @@ function blockRemove(t: Tap): void {
           const k = prevBlk ? d3.ex.indexOf(prevBlk) : -1;
           d3.ex.splice(prevBlk == null ? 0 : k >= 0 ? k + 1 : Math.min(bi, d3.ex.length), 0, blk);
           takeBackMachine(d3, handed);
-          fixSupersets(d3.ex.map(x => x.plan));
+          paired();
           return true;
         }
       }
@@ -534,6 +539,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow({ warm: true });
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
+        carried.add(row);
         b.sets.splice(at, 0, row);
         adjSync(b);
       },
@@ -682,6 +688,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow({ drop: true });
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
+        carried.add(row);
         b.sets.splice(at + 1, 0, row);
       },
       { inProgress: true }
@@ -924,7 +931,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   tStart(t) {
     const b = tapBlock(t);
     const d = state.draft;
-    if (b && d && +b.plan.rest > 0) startTimer(+b.plan.rest, restNext(d.ex.indexOf(b)));
+    if (b && d && +b.plan.rest > 0) startTimer(+b.plan.rest, restNext(d.ex.indexOf(b)), b.bid);
   },
   /* A session with nothing in it goes at once; one with anything entered
      (sets, reps, cardio, a note) asks first. An edit always asks, since the

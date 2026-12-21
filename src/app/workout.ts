@@ -75,6 +75,7 @@ import {
   liftsOn,
   stepAt,
   stepTo,
+  restFollow,
   STEP_SECONDS
 } from './worksets';
 import { LIMITS } from './records';
@@ -638,6 +639,7 @@ export function workoutFullDraw(): void {
   W.needAt = null;
   W.stripAt = null;
   W.foldWait = new WeakSet();
+  restFollow();
 }
 
 /** Draws the session screen again in place, where it is on screen: lit-html changes only what differs, so the field being typed in and its caret stay. */
@@ -650,4 +652,5 @@ export function drawNow(): void {
     return;
   }
   drawScreen(v, viewWorkout(d));
+  restFollow();
 }
