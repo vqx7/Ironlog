@@ -46,6 +46,7 @@
 //  11  The glossary's rules over every text the source holds (2.92, docs/GLOSSARY.md): bracketed asides, "as shown",
 //      British spellings and "session" where the glossary says "workout", each a count of the breaks of 2.92 that may
 //      only fall; and no em dash or exclamation mark at all.
+//      Since 2.93 also lb and kg only (no "lbs" or "kgs") and no word that reads as an AI's or an advert's.
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -559,6 +560,13 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // No em dash and no exclamation mark anywhere a lifter reads (Copy, CLAUDE.md): none today, and none may come.
     const loud = hits(/—|!(?=\s|$)/g);
     ok(!loud.length, '11. no em dash and no exclamation mark in anything a lifter reads', loud);
+    // 2.93 (V, 2026-12-20: rules a script can hold, not a chat): lb and kg only, never "lbs" or "kgs"; and none of the
+    // words that make text read as written by an AI or an advert. None today, and none may come. (A neck harness and a
+    // phone's unlock are things, not slogans, so neither word is on the list.)
+    const units = hits(/\b(lbs|kgs)\b/gi);
+    ok(!units.length, '11. lb and kg only: no "lbs" or "kgs" in anything a lifter reads', units);
+    const slogan = hits(/\b(seamless(ly)?|leverag(e|es|ed|ing)|delv(e|es|ing)|robust|elevat(e|es|ed|ing)|empower\w*|game[- ]chang\w*|streamlin\w*|effortless\w*|cutting[- ]edge|tailored|supercharg\w*|level up|journey|holistic|synerg\w*|revolutioni[sz]\w*|transformative|unleash\w*|curated|dive into|deep dive|crush (it|your)|beast mode|you'?ve got this|whether you'?re)\b/gi);
+    ok(!slogan.length, '11. none of the words that read as written by an AI or an advert (seamless, leverage, journey, unleash and the like)', slogan);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

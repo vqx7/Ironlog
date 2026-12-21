@@ -96,7 +96,7 @@ import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScr
 import { toast } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
-import { pageTo } from './frame';
+import { justScrolled, pageTo } from './frame';
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
@@ -111,12 +111,18 @@ const tapBlock = (t: Tap): DraftBlock | null => (state.draft && state.draft.ex[N
    removes the last one on a single tap: it asks first, naming the set, and
    Undo still follows; the last row not ticked goes first, a logged set only
    after. Found again when confirmed: a cloud refresh may have replaced the
-   session while the question was open. */
+   session while the question was open. The last set takes the exercise with it (item 130): an exercise is never left
+   with no sets, so − Set on its one set removes it as Remove from Workout does, asking first if the set holds
+   anything, with Undo. */
 function setRemove(t: Tap): void {
   const d = state.draft;
   const bi = Number(t.dataset.b);
   const b = d && d.ex[bi];
   if (!d || !b || !b.sets.length) return;
+  if (b.sets.length === 1) {
+    blockRemove(t);
+    return;
+  }
   let i = -1;
   for (let k = b.sets.length - 1; k >= 0; k--)
     if (rowBlank(b, b.sets[k])) {
@@ -242,7 +248,7 @@ function blockRemove(t: Tap): void {
     if (ui.modal) closeModal();
     confirmBox(
       `Remove ${EX(blk.exId).name}?`,
-      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} go with it. **Undo** is offered right after.`,
+      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. **Undo** is offered right after.`,
       'Remove Exercise',
       go,
       true
@@ -322,6 +328,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      exercise the tick moved up goes back if it has no set left ticked,
      within REORDER_BACK_MS. */
   sDone(t) {
+    // A tap on a tick during or just after the lifter's own scroll is part of the scroll, not a set done (item 67).
+    if (justScrolled()) return;
     const bi = Number(t.dataset.b),
       si = Number(t.dataset.s);
     const s = draftSet(t);
@@ -400,10 +408,10 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         for (const [s, lr] of todo) s.r = lr;
       },
-      { inProgress: true }
+      { inProgress: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(`${todo.length} set${todo.length === 1 ? '' : 's'} filled with last time's reps`);
+    toast(`${todo.length} set${todo.length === 1 ? '' : 's'} filled with last time's reps`, true);
   },
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above

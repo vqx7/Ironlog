@@ -97,7 +97,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ['trashEmpty', 'history', '[data-act="trashEmpty"]', 1, "L.state.trash=[{id:'tx2',kind:'cardio',date:'2026-10-23',data:{id:'tx2',date:'2026-10-20',kind:'walk',min:30,when:'solo'}}];"],
     // Restore keeps an Undo step since 2.30 (RC-4, NEW-73: Undo and Recently deleted are one history; r57 to 2.29 kept none).
     ['restore', 'history', '[data-act="restore"]', 1, "L.state.trash=[{id:'tx3',kind:'cardio',date:'2026-10-23',data:{id:'tx3',date:'2026-10-20',kind:'walk',min:30,when:'solo',hr:null,dist:null,note:''}}];"],
-    ['cardioDel', 'history', '[data-act="cardioDel"]', 0, "L.state.cardio.push({id:'cx1',date:'2026-10-22',kind:'walk',min:20,when:'solo',hr:null,dist:null,note:''});"],
+    // A cardio entry deleted keeps an Undo step since 2.93 (V, walkthrough item 132: one Undo rule; r57 to 2.92 kept none).
+    ['cardioDel', 'history', '[data-act="cardioDel"]', 1, "L.state.cardio.push({id:'cx1',date:'2026-10-22',kind:'walk',min:20,when:'solo',hr:null,dist:null,note:''});"],
     ['histDel', 'history', '[data-act="histDel"]', 1, "L.ui.histOpen=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0].id;"],
     ['demoClear', 'settings', '[data-act="demoClear"]', 1]
   ];

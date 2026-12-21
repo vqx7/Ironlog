@@ -328,11 +328,11 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             if (c2) toTrash('cardio', c2);
             state.cardio = state.cardio.filter(x => x.id !== id);
           },
-          { check: () => state.cardio.some(x => x.id === id) }
+          { check: () => state.cardio.some(x => x.id === id), undo: true }
         );
         if (!done) return;
         rerenderKeepScroll();
-        toast('Cardio entry moved to **Recently Deleted**');
+        toast('Cardio entry moved to **Recently Deleted**', true);
       },
       true
     );

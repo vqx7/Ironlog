@@ -629,7 +629,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (!(now && now.kind === 'confirm')) {
         closeModal();
         rerenderKeepScroll();
-        toast(`${n} set${n === 1 ? '' : 's'} filled and marked done`);
+        toast(`${n} set${n === 1 ? '' : 's'} filled and marked done`, true);
       }
       return;
     }

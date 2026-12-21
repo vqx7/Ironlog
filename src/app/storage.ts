@@ -107,6 +107,9 @@ export const RIRTIP_KEY = KEY + '.rirTip';
 export const PARKED_KEY = KEY + '.parked';
 /** The workout this phone closed last, for the next one started here to note (act.ts, followsAfter): kept on the phone, as the next is often started after the app was closed. */
 export const CLOSED_KEY = KEY + '.closed';
+/** When each of the newest workouts in progress last had a set ticked or entered, by its id (act.ts liftedAt): its
+    time ends there, whenever Finish is tapped. Kept on the phone, so the app closed and opened again keeps it. */
+export const LIFTED_KEY = KEY + '.lifted';
 /** The account's profile photo as this phone holds it (kept on this phone only in 2.33), the note of where that
     copy stands against the account (photo.ts), its one-time line on Today answered (Add photo or Not now), and the
     one-time tip to pick a photo an older build kept small again said (page.ts photoTip). */

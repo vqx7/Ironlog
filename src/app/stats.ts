@@ -131,6 +131,10 @@ const BESTS_SHOWN = 6,
   EX_ROWS = 8;
 /** A tape change under this many centimetres is within what a tape repeats to (typical minimum detectable change 5 to 15 mm): about 1 cm on a limb or the neck, 1.5 on the chest. */
 const TAPE_NOISE_CM = { chest: 1.5, other: 1 } as const;
+/* How a bodyweight lift is counted, said once on Stats, under All-Time Bests when it lists one (V, 2026-12-15: the
+   workout shows the sets as done, and only Stats, where totals are, says a share was applied). */
+const BW_SAID =
+  'Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.';
 /** A bodyweight rate within this many points of its goal a week is on track. */
 const BW_GOAL_TOL = 0.15;
 /** Waist to height: under WHTR[0] healthy, under WHTR[1] increased risk, else high (NICE 2022). */
@@ -480,7 +484,9 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       f =>
         html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
     )}</table></details>`;
-    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
+    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}${
+      rows.some(r => r.ex.bw) ? html`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : nothing
+    }<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
   };
 }
 function sizeBody(): TemplateResult {

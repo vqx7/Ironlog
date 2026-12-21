@@ -342,6 +342,31 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(m2 && m2.title === 'Remove set 2?' && m2.text.includes('185×6, logged.'), 'L-9: with every row ticked it asks about the last: "logged"', m2);
     await mOk(P);
     ok((await P.toasts()).includes('Logged set removed'), 'L-9: and says "Logged set removed"', await P.toasts());
+    // The last set (2.93, item 130): − Set on an exercise's one set removes the exercise. Its set logged, it asks first,
+    // as removing the exercise does, and Undo brings it back with the set.
+    const nEx = (await P.draft()).ex.length, id0 = (await P.draft()).ex[0].exId;
+    // Every set done, the exercise is drawn folded: opened again first.
+    if (await P.page.$('#view [data-act="bOpen"][data-b="0"]')) await P.tap('#view [data-act="bOpen"][data-b="0"]', 250);
+    await P.tap(btn('sDel', 0), 250);
+    const m4 = await P.modal();
+    ok(m4 && m4.title === 'Remove Barbell Bench Press?' && m4.text.includes('Barbell Bench Press? 1 logged set goes with it.'), 'L-9: − Set on an exercise\'s one set, logged, asks first about the exercise: "Remove Barbell Bench Press?", "1 logged set goes with it."', m4);
+    if (m4) await mOk(P);
+    const d4 = await P.draft();
+    ok(d4.ex.length === nEx - 1 && !d4.ex.some(b => b.exId === id0) && (await P.toasts()).includes('Exercise removed'), 'L-9: then the exercise goes, "Exercise removed", with Undo', { n: d4.ex.length, t: await P.toasts() });
+    await P.tap('#toast button', 250);
+    const d5 = await P.draft();
+    ok(d5.ex.length === nEx && d5.ex[0].exId === id0 && d5.ex[0].sets.length === 1 && d5.ex[0].sets[0].done, 'L-9: Undo brings the exercise back with its logged set', d5.ex.map(b => [b.exId, b.sets.length]));
+    // An exercise whose sets are all blank: − Set takes them one by one, quietly, and on the last removes the exercise at
+    // once, with no question, and Undo.
+    const id1 = d5.ex[1].exId;
+    for (let k = (await P.rows(1)).length; k > 1; k--) await P.tap(btn('sDel', 1));
+    const one = (await P.rows(1)).length;
+    await P.tap(btn('sDel', 1), 250);
+    const d6 = await P.draft();
+    ok(one === 1 && !(await P.modal()) && !d6.ex.some(b => b.exId === id1) && (await P.toasts()).includes('Exercise removed'), 'L-9: − Set on an exercise\'s one blank set removes the exercise at once, no question, "Exercise removed" with Undo', { one, ex: d6.ex.map(b => b.exId), t: await P.toasts() });
+    await P.tap('#toast button', 250);
+    const d7 = await P.draft();
+    ok(d7.ex.some(b => b.exId === id1 && b.sets.length === 1), 'L-9: Undo brings it back with its one set', d7.ex.map(b => [b.exId, b.sets.length]));
     await P.close();
     // A first session of a lift: reps typed and no load anywhere, typed or grey. The question names the reps alone,
     // never a load of 0 the row does not show (REV12-5).
@@ -1418,6 +1443,136 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await R.page.fill('#qTxt', '185x8, 8, 7'); await R.tap('#modal [data-act="qFill"]', 400);
     const rd = (await R.draft()).ex[0].sets.filter(x => x.done).map(x => x.sg || null);
     ok(rd.length === 3 && JSON.stringify(rd) === JSON.stringify([[rsw, 8], [rsw, 8], [rsw, 7]]), 'L-36: sets typed in quick entry keep what was asked of each, as sets ticked by their button do (REV15-7)', rd);
+    await R.close();
+  }
+
+  /* ---------- L-57: one Undo rule (2.93, item 132) ---------- */
+  // Every action that deletes, discards or changes many things offers Undo, and Undo takes back exactly that action
+  // (docs/RULES.md U; the exceptions are listed there). Each of these offered none on 2.92.
+  if (run('L-57')) {
+    const undoShown = P => P.ev(() => { const t = document.getElementById('toast'); return !!(t && !t.hidden && t.querySelector('[data-act="undo"]')); });
+    const undo = P => P.tap('#toast [data-act="undo"]', 300);
+    const P = await lifter({ settings: { autoDone: false } });
+    await start(P);
+    // Fill with last time's reps: three rows filled at once.
+    await P.tap(btn('fillLast', 0));
+    const f1 = await undoShown(P);
+    if (f1) await undo(P);
+    const r1 = (await P.draft()).ex[0].sets.map(x => x.r);
+    ok(f1 && r1.every(r => r == null), 'L-57: filling rows with last time\'s reps offers Undo, and Undo empties them again', { undo: f1, r: r1 });
+    // Sets typed in the quick entry: filled and ticked at once.
+    await P.ev(() => window.__ironlog.ACT.bQuick({ dataset: { b: '0' } })); await wait(250);
+    await P.page.fill('#qTxt', '185x8, 8, 7'); await P.tap('#modal [data-act="qFill"]', 400);
+    const f2 = await undoShown(P);
+    if (f2) await undo(P);
+    const s2 = (await P.draft()).ex[0].sets;
+    ok(f2 && s2.every(x => !x.done && x.r == null), 'L-57: sets typed in the quick entry, filled and ticked, offer Undo, and Undo leaves the rows as they were', { undo: f2, sets: s2.map(x => [x.r, x.done]) });
+    // Discard and Start: a workout is set aside, another is open with a set ticked, and a past workout is started over it.
+    const openB = async (Q, b) => { const sel = `#view [data-act="bOpen"][data-b="${b}"]`; if (await Q.page.$(sel)) await Q.tap(sel, 250); };
+    await openB(P, 0);
+    await P.tap(tick(0, 0));
+    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'past', date: '2026-11-10' }); }); await wait(150);
+    await P.ev(() => window.__ironlog.ACT.pastGo({ dataset: { day: '0' } })); await wait(300);
+    const parked = await P.ev(() => !!localStorage.getItem(window.__ironlog.KEY + '.parked'));
+    await openB(P, 0);
+    await P.tap(tick(0, 0));
+    const pastId = (await P.draft()).id;
+    await P.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'past', date: '2026-11-10' }); }); await wait(150);
+    await P.ev(() => window.__ironlog.ACT.pastGo({ dataset: { day: '1' } })); await wait(250);
+    const q = await P.modal();
+    if (q && q.kind === 'confirm') await mOk(P);
+    const f3 = await undoShown(P);
+    if (f3) await undo(P);
+    const t3 = await P.toasts();
+    ok(parked && q && q.title === 'Replace the session in progress?' && f3 && t3.some(t => /Finish.*Discard.*the open workout first/.test(t)), 'L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to finish or discard it first and keeps the step', { parked, q: q && q.title, undo: f3, t: t3.slice(-3) });
+    // The new workout discarded, the one set aside comes back in its place, so the one discarded waits its turn; once
+    // that one is discarded too, Undo brings back the workout discarded by Discard and Start, its set ticked.
+    await P.ev(() => window.__ironlog.ACT.discard());
+    if ((await P.modal())) await mOk(P);
+    await P.ev(() => { const L = window.__ironlog; if (L.state.draft) { L.state.draft = null; L.saveNow(); L.render(); } }); await wait(200);
+    await P.ev(() => window.__ironlog.ACT.undo()); await wait(300);
+    const back = await P.draft();
+    ok(back && back.id === pastId && back.ex[0].sets[0].done, 'L-57: Undo then brings back the workout Discard and Start discarded, its set ticked', back && { id: back.id, pastId });
+    await P.close();
+    // A cardio entry deleted from History: Undo brings it back, and it is no longer in Recently Deleted.
+    const C = await lifter({ settings: { autoDone: false } });
+    await C.ev(() => { const L = window.__ironlog; L.state.cardio.push({ id: 'cu1', date: '2026-11-10', kind: 'run', min: 20 }); L.saveNow(); L.invalidate(); L.ui.tab = 'history'; L.render(); }); await wait(200);
+    // The entry's ✕, as the History list draws it (folded away in its section here, so called by its action).
+    ok(await C.ev(() => !!document.querySelector('#view [data-act="cardioDel"][data-id="cu1"]')), 'L-57: (History draws the cardio entry with its delete button)');
+    await C.ev(() => window.__ironlog.ACT.cardioDel({ dataset: { id: 'cu1' } })); await wait(250);
+    if ((await C.modal())) await mOk(C);
+    const f4 = await undoShown(C);
+    if (f4) await undo(C);
+    const c4 = await C.ev(() => { const L = window.__ironlog; return { cardio: L.state.cardio.some(x => x.id === 'cu1'), trash: L.state.trash.some(x => x.id === 'cu1') }; });
+    ok(f4 && c4.cardio && !c4.trash, 'L-57: a cardio entry deleted from History offers Undo, and Undo brings it back out of Recently Deleted', { undo: f4, ...c4 });
+    // Demo data loaded: eight weeks of sessions added at once; Undo takes them all away.
+    const n5 = await C.ev(() => window.__ironlog.state.sessions.length);
+    await C.ev(() => window.__ironlog.ACT.demoLoad()); await wait(150);
+    if ((await C.modal())) await mOk(C);
+    const added = await C.ev(() => window.__ironlog.state.sessions.filter(x => x.demo).length);
+    const f5 = await undoShown(C);
+    if (f5) await undo(C);
+    const after5 = await C.ev(() => ({ n: window.__ironlog.state.sessions.length, demo: window.__ironlog.state.sessions.filter(x => x.demo).length }));
+    ok(added > 0 && f5 && after5.demo === 0 && after5.n === n5, 'L-57: demo data loaded offers Undo, and Undo takes every demo session away, the log as it was', { added, undo: f5, ...after5, before: n5 });
+    await C.close();
+  }
+
+  /* ---------- L-58: a workout's time runs from its first set to its last (2.93, items 12 and 14) ---------- */
+  // Finish tapped late, after the app was closed and opened again, adds nothing: the minutes end at the last set ticked.
+  if (run('L-58')) {
+    const at = (P, time) => P.ev(t => { window.__setClock(t); }, DAY + 'T' + time + ':00');
+    const P = await lifter({ settings: { autoDone: false }, movable: true });
+    await start(P);
+    await at(P, '10:31'); await P.tap(tick(0, 0));
+    await at(P, '10:50'); await P.tap(tick(0, 1));
+    await at(P, '11:16'); for (const [b, k] of [[0, 2], [1, 0], [1, 1]]) await P.tap(tick(b, k));
+    // Something else changed after the last set (a note), then the app closed and opened again at 11:41.
+    await at(P, '11:30'); await P.ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.notes = 'felt good'; }, { inProgress: true }); });
+    await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
+    await at(P, '11:41');
+    await P.tap('#view [data-act="finish"]', 400);
+    const fm = await P.modal(); if (fm && fm.kind === 'confirm') await mOk(P);
+    await wait(300);
+    const s = await P.ev(() => window.__ironlog.state.sessions.find(x => x.id !== 'last') || null);
+    ok(s && s.durMin === 45, 'L-58: saved with the minutes from its first set (10:31) to its last (11:16), 45; a note after it and Finish 25 minutes later add nothing (70 on 2.92)', s && s.durMin);
+    await P.close();
+  }
+
+  /* ---------- L-59: a value confirmed once on an exercise is not asked about again in that workout (2.93, item 28) ---------- */
+  if (run('L-59')) {
+    const P = await lifter({ settings: { autoDone: false } });
+    await start(P);
+    // Reps far past the range and anything logged: 45 asked about on the first set, confirmed, then not on the next.
+    await P.page.fill(field('r', 0, 0), '45'); await P.tap(tick(0, 0));
+    const q1 = await P.modal();
+    if (q1 && q1.kind === 'confirm') await mOk(P);
+    await P.page.fill(field('r', 0, 1), '45'); await P.tap(tick(0, 1));
+    const q2 = await P.modal();
+    const r2 = (await P.draft()).ex[0].sets.map(x => [x.r, !!x.done]);
+    ok(q1 && /45 reps is far past/.test(q1.text) && !q2 && r2[1][0] === 45 && r2[1][1], 'L-59: 45 reps asked about once and logged; 45 reps on the next set of the exercise is ticked with no question', { q1: q1 && q1.text, q2: q2 && q2.text, r2 });
+    if (q2) await P.tap('#modal [data-act="mClose"]', 200);
+    await P.close();
+    // 0 reps at a weight well under today's: logged as missed once, then not asked on the next such set.
+    const Q = await lifter({ settings: { autoDone: false } });
+    await start(Q);
+    await Q.tap(tick(0, 0));
+    await Q.page.fill(field('w', 0, 1), '95'); await Q.page.fill(field('r', 0, 1), '0'); await Q.tap(tick(0, 1));
+    const z1 = await Q.modal();
+    if (z1 && z1.kind === 'confirm') await mOk(Q);
+    await Q.page.fill(field('w', 0, 2), '95'); await Q.page.fill(field('r', 0, 2), '0'); await Q.tap(tick(0, 2));
+    const z2 = await Q.modal();
+    const zs = (await Q.draft()).ex[0].sets.map(x => [x.w != null ? Math.round(x.w / 0.45359237) : null, x.r, !!x.done]);
+    ok(z1 && /0 reps at a weight well under/.test(z1.text) && !z2 && zs[2][1] === 0 && zs[2][2], 'L-59: 0 reps at a light weight logged as missed once; the next such set of the exercise is ticked with no question', { z1: z1 && z1.text, z2: z2 && z2.text, zs });
+    await Q.close();
+    // A load far off: confirmed once, not asked on the next set at it (a guard: so since 2.36).
+    const R = await lifter({ settings: { autoDone: false } });
+    await start(R);
+    await R.page.fill(field('w', 0, 0), '400'); await R.tap(tick(0, 0));
+    const l1 = await R.modal();
+    if (l1 && l1.kind === 'confirm') await mOk(R);
+    await R.page.fill(field('w', 0, 1), '400'); await R.tap(tick(0, 1));
+    const l2 = await R.modal();
+    ok(l1 && l1.kind === 'confirm' && !l2 && (await R.draft()).ex[0].sets[1].done, 'L-59: a load far off asked about once; the next set at it is ticked with no question', { l1: l1 && l1.text, l2: l2 && l2.text });
     await R.close();
   }
 

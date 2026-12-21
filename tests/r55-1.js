@@ -193,7 +193,9 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const g2 = { m: await modal(), done: await ev(() => window.__ironlog.state.draft.ex[0].sets[3].done) };
     ok(!g1.m && g1.done && /missed/i.test(g1.t) && !g2.m && g2.done, 'a guard: 100 x 0 and 92.5 x 0 are logged as missed at once, nothing asked', { g1, g2 });
     // A ticked set at a light weight whose reps are then changed to 0 asks too (the spec review: it was logged at once).
-    await ev(() => { const L = window.__ironlog; L.state.draft.ex[0].sets.push({ w: null, r: null, rir: null, warm: false, drop: false, done: false }); L.saveNow(); L.render(); });
+    // Since 2.93 a light 0 logged as missed once on the exercise is not asked about again in that workout (item 28,
+    // tests/session.js L-59), so 60 x 0 above is made 60 x 8 first: this workout then has none, as the check needs.
+    await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.ex[0].sets[1].r = 8; }, { inProgress: true }); L.state.draft.ex[0].sets.push({ w: null, r: null, rir: null, warm: false, drop: false, done: false }); L.saveNow(); L.render(); });
     await typ(W(0, 4), 60); await typ(R(0, 4), 8); await page.click('[data-act="sDone"][data-b="0"][data-s="4"]'); await wait(150);
     await typ(R(0, 4), 0); await wait(150);
     const e1 = { m: await modal(), done: await ev(() => window.__ironlog.state.draft.ex[0].sets[4].done) };

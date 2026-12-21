@@ -16,6 +16,7 @@
       the account's own requests (sync.ts storeOf), so no step can forget it.
    A copy's own commits move the mark it holds with them; a lifter's edits are not account work and move none. */
 import { KEY, prefGet, prefSet } from './storage';
+import { timed } from './timing';
 
 /** The key the gate mark is kept under; another copy's write of it is a step of theirs committed. */
 const GATE_KEY = KEY + '.gate';
@@ -109,9 +110,12 @@ async function locked<T>(fn: () => Promise<T>, ifFree: boolean): Promise<T | und
     inStep = true;
     movedSeen = false;
     held = stored();
+    // A step's time from the lock taken to its end, for Diagnostics (timing.ts).
+    const t0 = performance.now();
     try {
       return await fn();
     } finally {
+      timed('sync', performance.now() - t0);
       inStep = false;
       held = null;
     }

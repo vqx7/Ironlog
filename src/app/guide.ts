@@ -54,7 +54,8 @@ import {
   WORK_FLOOR
 } from './formulas';
 import { DEFAULT_STEP, EQUIP_STEP, LB } from './units';
-import { MK, ML, TARGETED, TRACK_ONLY, USUAL_RANGE } from './library';
+import { BWF, MK, ML, TARGETED, TRACK_ONLY, USUAL_RANGE } from './library';
+import { CAL_WEEKS, RIR_USUAL_MIN } from './setread';
 import { DEFAULT_PLAN, PROFILE_PLAN } from './routines';
 import { FOCUS_MAX, FOCUS_UP, MAINT_SHARE, STR_NEAR, STR_REST } from './profile';
 import { BLOCK_WEEKS_DEFAULT, BW_EVERY_DEFAULT } from './layout';
@@ -78,7 +79,6 @@ import type { TemplateResult } from 'lit-html';
 import { markup } from './view';
 import { BIG_STEP_REPS } from './loadsteps';
 import { ODD_ADDED_BEST, ODD_ADDED_BW, ODD_BEST, ODD_SESSION } from './oddloads';
-import { CAL_WEEKS, RIR_USUAL_MIN } from './setread';
 import { USUAL_SHARE } from './usual';
 
 /* The muscles the Guide names, read from the tables that decide them, not typed in, so a muscle added to a table is
@@ -214,6 +214,7 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}) or a rest week is swapped for an earlier one. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
    <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped.</p>
    <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. The bars show the muscles with a target; tap <b>Show More</b> for the rest. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
+   <p><b>Bodyweight Lifts in Totals</b>: estimates, PRs, and weight lifted count your bodyweight at your latest weigh-in: all of it on pull-ups, chin-ups, and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. The workout shows your sets as you did them.</p>
    <p><b>Bodyweight</b> trends use ${WEEK_DAYS}-day averages. <b>Waist to Height</b>: ${whtrBands(String)}.</p>`
     ],
     [

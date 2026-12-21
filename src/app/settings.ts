@@ -15,7 +15,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { APP_NAME, PREVIEW_NAME, VERSION_LINE } from './config';
+import { APP_NAME, APP_VERSION, DISPLAY_VERSION, PREVIEW_NAME, VERSION_LINE } from './config';
 import { parkSettle } from './park';
 import { act } from './act';
 import { MK, ML, MUSCLES, TARGETED, TRACK_ONLY } from './library';
@@ -67,6 +67,8 @@ import {
 } from './storage';
 import { cloudPull, cloudStop, cq, photoSyncSoon, setCloud } from './sync';
 import { rowsDiag } from './rows';
+import { timings } from './timing';
+import type { TimedPart } from './timing';
 import { AUTH, FB, noSignalSaid } from './providers';
 import {
   activeRoutine,
@@ -932,13 +934,9 @@ function helpBody(): TemplateResult {
 `;
 }
 
-/** More: demo data, the version with the error log and, on an account that has rows, how their check stands, the licenses in the installed app, and Erase everything. */
+/** More: demo data, the version alone with Diagnostics behind a tap (the account, the errors logged, the rows' check,
+    the timing this visit, Copy Diagnostics), the licenses in the installed app, and Erase everything. */
 function moreBody(hasDemo: boolean): TemplateResult {
-  const rows = rowsDiag();
-  // The errors said here are faults: a request the network did not carry is said by the save state and tried again,
-  // and its line stays in the log, for Copy diagnostics and a problem report.
-  // Read by the app's own words: what a server said beside them (" (server: ...)", storage.ts log) is not the network.
-  const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
   return html`<div class="card stack">
 <div>
 <p class="small u-m0-0-6"><b>Demo Data</b> ${tipButton(
@@ -952,11 +950,39 @@ function moreBody(hasDemo: boolean): TemplateResult {
   }</div>
 </div>
 <div>
-<p class="small u-m0-0-6"><b>Version</b> ${VERSION_LINE}${
-    faults.length
-      ? html` <span class="muted">· account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${faults.length} logged error${faults.length === 1 ? '' : 's'}</span>`
+<p class="small u-m0-0-6"><b>Version</b> ${DISPLAY_VERSION}</p>
+${diagBody()}${
+    window.IRONLOG_APP
+      ? html`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-Source Licenses</a></p>
+`
       : nothing
-  }</p>
+  }</div>
+<div><button class="btn danger" data-act="resetAll">Erase Everything</button></div>
+</div>
+`;
+}
+
+/** The names the timing line gives each part timed, in its order. */
+const TIMED_SAID: readonly (readonly [TimedPart, string])[] = [
+  ['start', 'start'],
+  ['today', 'Today'],
+  ['workout', 'workout'],
+  ['stats', 'Stats'],
+  ['sync', 'last account save']
+];
+
+/** Diagnostics, behind a tap under the version (V: the version alone on show): what a problem report needs. */
+function diagBody(): TemplateResult {
+  const rows = rowsDiag();
+  // The errors said here are faults: a request the network did not carry is said by the save state and tried again,
+  // and its line stays in the log, for Copy diagnostics and a problem report.
+  // Read by the app's own words: what a server said beside them (" (server: ...)", storage.ts log) is not the network.
+  const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
+  const t = timings();
+  const said = TIMED_SAID.filter(([k]) => t[k] != null).map(([k, w]) => `${w} ${t[k]} ms`);
+  return html`<details class="subsec" id="diag"><summary>Diagnostics</summary><div class="sec-b stack">
+<p class="small u-m0">Build ${APP_VERSION} · account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'} · ${faults.length ? `${faults.length} logged error${faults.length === 1 ? '' : 's'}` : 'no errors logged'}</p>
+${said.length ? html`<p class="small muted u-m0" id="timingLine">Timing this visit: ${said.join(' · ')}</p>` : nothing}
 ${
   rows
     ? html`<p class="small muted u-m0-0-6" id="rowsLine">${rows.line}</p>
@@ -982,19 +1008,8 @@ ${
           )}</ul>
 `
       : nothing
-  }${
-    logBuf.length || rows
-      ? html`<div class="row"><button class="btn sm" data-act="diagCopy">Copy Diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear Log</button>` : nothing}</div>
-`
-      : nothing
-  }${
-    window.IRONLOG_APP
-      ? html`<p class="small u-m8-0-0"><a href="LICENSES.txt" target="_blank" rel="noopener" class="u-diflex_aicenter_minh44">Open-Source Licenses</a></p>
-`
-      : nothing
-  }</div>
-<div><button class="btn danger" data-act="resetAll">Erase Everything</button></div>
-</div>
+  }<div class="row"><button class="btn sm" data-act="diagCopy">Copy Diagnostics</button>${faults.length ? html`<button class="btn sm" data-act="diagClear">Clear Log</button>` : nothing}</div>
+</div></details>
 `;
 }
 

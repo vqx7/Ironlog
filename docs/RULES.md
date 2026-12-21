@@ -354,6 +354,43 @@ carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts
 
 **Tests:** `tests/messages.js`, `tests/hygiene.js`.
 
+## U. Undo (2.93; V, 2026-12-20, walkthrough items 130 and 132)
+
+Every action that deletes, discards or changes many things at once offers Undo in its message, and Undo takes back that
+action alone (`act` with an Undo step, `toast(…, true)`). A change of one value that the same control changes back (a
+field, a switch, a setting, a reorder) is an edit and keeps none. A set removed with nothing in it says nothing and
+keeps none: nothing is lost. The last set of an exercise takes the exercise with it: **− Set** on its one set removes
+the exercise as **Remove from Session** does, asking first if the set holds anything, with Undo (item 130), so no
+exercise is left with no sets.
+
+The exceptions, each with its reason:
+- "Photo removed": the profile photo is not part of the log Undo keeps. It asks first.
+- "Forgotten": a save kept aside from another account or an older build, not the log. It asks first and says it is
+  deleted for good.
+- "Log cleared": the app's own error log under Diagnostics, not the lifter's data.
+- "Account deleted": the account is deleted on the server, which keeps no copy. It asks first, and the log stays on
+  this phone.
+- "Demo data cleared. It never goes into an account.": the app's own step at a sign-in.
+- "The workout set aside was removed": the app's own step once the day it was kept until has passed, said as it goes.
+- "Session discarded" with nothing entered: nothing is lost.
+- "Loads filled in": **Fill In Suggested Loads**, a switch the same tap reverses (to be removed in 3.1, item 87).
+- An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
+  saved session stays as it was.
+- **Finish** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.
+- **Sign Out**: the log stays in the account. **Switch Back**: the saving method, removed with the old method (2.96).
+- **Erase Everything** keeps Undo for the log; pictures go at once, and its question says so.
+
+`tests/hygiene.js` section 10 reads every message in the code that says something was removed, deleted, discarded,
+cleared, erased, filled, loaded, skipped, trimmed or forgotten, and fails on one without Undo that is not an exception
+above, or an exception that has gone. An action that changes the log and says nothing is outside what it reads: those
+were audited by reading, on 2.92, with every one of the 41 questions the app asks. Five actions had no Undo and now
+have it: rows filled with last time's reps, sets typed in the quick entry, **Discard and Start** or **Discard and
+Edit** over a new workout, a cardio entry deleted from History, and demo data loaded.
+
+**Sources:** V's ruling of 2026-12-20 (walkthrough items 130, 132); release 2.93.
+
+**Tests:** `tests/session.js` "L-57: a cardio entry deleted from History offers Undo", `tests/session.js` "one blank set removes the exercise at once", `tests/hygiene.js` "every message that says something was removed".
+
 ## W. Words (V, 2026-11-25, 2.78.2)
 
 few words, plain ones. A screen says a thing once (no row of buttons over sections of
@@ -373,6 +410,9 @@ sentence style and ends with its stop (tests/wording.js 7, which reads the names
 source, confirm sheets included). A library lift renamed keeps its old name in `LIB_NAMES_BEFORE`; one renamed to the
 title style is saved by its old name (`LIB_NAMES_SAVED`, merge.ts `savedAs`), so no log is rewritten.
 
+lb and kg only, never "lbs" or "kgs", and none of the words that make text read as written by an AI or an advert
+(seamless, leverage, journey, unleash and the like), each held by `tests/wording.js` section 11 (2.93).
+
 **Sources:** V's rulings of 2026-11-25, 2026-12-03, 2026-12-08; releases 2.78.2, 2.88; tracker rows NEW-279.
 
 **Tests:** `tests/wording.js`.
@@ -387,11 +427,15 @@ too (2.78.2, NEW-224): while one is up for a field in the page, `frame.ts` ends 
 the bars along the bottom step aside, and the page's own scroll shows the field above the keyboard, so iOS has
 nothing to move; the height is learned the first time and fitted for as a field takes focus after that. An
 iPhone's keyboard and pickers are checked on the preview on an iPhone before a merge (OWNER.md F2, F3), since no
-engine here has them.
+engine here has them. Each screen keeps its place for the visit (2.93, item 53): the tab bar and Back show a screen
+where it was left, a tap on the tab already open scrolls it to its top, and an app opened afresh starts each screen at
+its top (`screenPlace`). A tap on a set's tick within 300 ms of the lifter's own scroll is part of the scroll and ticks
+nothing (2.93, item 67; `justScrolled`, conventions, docs/EVIDENCE.md); a scroll is the lifter's when a finger moved
+or a wheel turned just before it, a fling included for as long as it lasts, so the app's own scrolls hold no tick back.
 
-**Sources:** the bugs and conventions docs/ARCHIVE.md lists; releases 2.78.1, 2.78.2; tracker rows NEW-218, NEW-224.
+**Sources:** the bugs and conventions docs/ARCHIVE.md lists; releases 2.78.1, 2.78.2, 2.93; tracker rows NEW-218, NEW-224; V's ruling of 2026-12-20 (walkthrough items 53, 67).
 
-**Tests:** `tests/hygiene.js`, `tests/frame.js`.
+**Tests:** `tests/hygiene.js`, `tests/frame.js` "7. a tap on the tab already open scrolls it to its top", `tests/frame.js` "8. a tap on a tick just after the lifter scrolls ticks nothing".
 
 ## H. Phone
 

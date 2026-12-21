@@ -11,6 +11,7 @@
 
 import {
   CLOSED_KEY,
+  LIFTED_KEY,
   log,
   prefDel,
   prefGet,
@@ -91,7 +92,7 @@ let outerUndo = false;
    message never names an older change's step. */
 let lastStep: (typeof undoStack)[number] | undefined;
 // The workout in progress as the outer change being made found it (begunBefore): its clock is started against it.
-let outerBegun: { id: string; begun: boolean; live: boolean } | null = null;
+let outerBegun: ReturnType<typeof begunBefore> = null;
 /** The one document a change to the workout alone touches (chunks.ts: the workout in progress's). */
 const WORKOUT_DOC: ReadonlySet<string> = new Set(['draft']);
 /** The documents a change to the log's core touches: core, and the workout, which a setting often changes too. */
@@ -292,9 +293,58 @@ function keepWeekPlan(was: Omit<WeekPlan, 'id'>): void {
    it had begun. The clock starts only at the change that begins it, so a workout that arrives begun (another tab's or
    phone's on a build that keeps no start, a backup restored) keeps the start it came with, or none. */
 /** The workout in progress before a change: its id, whether it had begun, whether it is one being lifted (not a past workout or an edit), and the one it follows. */
-function begunBefore(): { id: string; begun: boolean; live: boolean; follows?: string | undefined } | null {
+function begunBefore(): {
+  id: string;
+  begun: boolean;
+  live: boolean;
+  follows?: string | undefined;
+  lifted: number;
+} | null {
   const d = state.draft;
-  return d ? { id: d.id, begun: begunIn(d), live: !d.past && !d.editingId, follows: d.follows } : null;
+  return d
+    ? { id: d.id, begun: begunIn(d), live: !d.past && !d.editingId, follows: d.follows, lifted: liftedIn(d) }
+    : null;
+}
+/** How much of a workout is done: its sets ticked, its sets with reps entered and its cardio minutes, added up. A
+    change that raises it is lifting (a set ticked or entered); one that lowers it (a tick taken back) or leaves it (a
+    note, a reorder, reps corrected) is not. */
+function liftedIn(d: {
+  ex: { sets: { done?: boolean | undefined; r?: unknown }[] }[];
+  cardio?: { min?: number | null | undefined }[] | undefined;
+}): number {
+  let n = 0;
+  for (const b of d.ex) for (const x of b.sets) n += (x.done ? 1 : 0) + (x.r != null ? 1 : 0);
+  for (const c of d.cardio || []) n += c.min && c.min > 0 ? c.min : 0;
+  return n;
+}
+/** The newest workouts whose last lifting this phone keeps (LIFTED_KEY): one open and one set aside, with room. */
+const LIFTED_KEPT = 4;
+/* A workout's time runs from its first set ticked or entered to its last (V, 2026-12-20): Finish tapped late, or after
+   the app was closed and opened again, adds nothing. Each change that is lifting notes its moment by the workout's id,
+   on the phone, the newest few kept; Finish reads it (workfinish.ts saveSession). */
+/** When the workout with this id last had a set ticked or entered on this phone, or null where none is kept. */
+export function liftedAt(id: string): number | null {
+  const t = liftedKept()[id];
+  return typeof t === 'number' && t > 0 ? t : null;
+}
+/** The moments kept (LIFTED_KEY), by workout id; none where nothing, or nothing readable, is kept. */
+function liftedKept(): Rec {
+  const t = prefGet(LIFTED_KEY);
+  if (!t) return {};
+  try {
+    return rec(parseJson(t)) || {};
+  } catch (e) {
+    // Damaged storage: the time then ends at Finish, as before anything was kept.
+    log('lifted', e);
+    return {};
+  }
+}
+/** Notes now as the last lifting of the workout with this id, keeping the newest few (LIFTED_KEPT). */
+function liftedNote(id: string): void {
+  const keep: [string, number][] = [];
+  for (const [k, t] of Object.entries(liftedKept())) if (k !== id && typeof t === 'number') keep.push([k, t]);
+  keep.sort((a, b) => b[1] - a[1]);
+  prefSet(LIFTED_KEY, JSON.stringify(Object.fromEntries([[id, Date.now()], ...keep.slice(0, LIFTED_KEPT - 1)])));
 }
 /* The workout this phone closed last (finished or discarded), for the next one started here, which notes it
    (follows): a merge with a copy of the closed one that another phone kept working in then knows this phone moved on
@@ -325,9 +375,12 @@ function followsAfter(
   }
 }
 /** Starts or stops the clock of the workout in progress after a change, given what it was before (begunBefore). */
-function clockAfter(before: { id: string; begun: boolean } | null): void {
+function clockAfter(before: { id: string; begun: boolean; lifted: number } | null): void {
   const d = state.draft;
   clockStart(d, !before || !d || before.id !== d.id ? true : before.begun);
+  // Lifting in the workout in progress: its time ends here until the next (liftedAt).
+  if (d && !d.past && !d.editingId && d.begunAt && liftedIn(d) > (before && before.id === d.id ? before.lifted : 0))
+    liftedNote(d.id);
 }
 
 /** Puts a copy of a deleted session, routine or cardio entry into Recently deleted, newest first, within its count and size; a ready-made routine left as it came is not kept. Called inside a change given to `act`. */

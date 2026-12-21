@@ -26,6 +26,12 @@
 //      height is kept (the number pad's apart); going on to the next field keeps the bars aside; once the keyboard goes all comes back. With
 //      the height known, a field is fitted for as it takes focus, before the keyboard shows, and nothing then moves;
 //      when no keyboard shows (one attached to the phone) all is given back; a field outside the page is left alone.
+//   7  The phone keeps its place (2.93, item 53): each screen is shown where it was left, by the tab bar and by Back,
+//      and a tap on the tab already open scrolls it to its top.
+//   8  A tick during or just after a scroll is ignored (2.93, item 67): a tap on a set's tick within TICK_SCROLL_MS of
+//      the lifter's own scroll ticks nothing; once the page is still, the same tap ticks the set. A scroll the app
+//      makes itself is not the lifter's and holds no tick back.
+// On 2.92 (`node tests/frame.js baselines/r141.html` once it is kept, or a checkout of 2.92) sections 7 and 8 fail.
 // FRAME_ONLY=1,2 runs some sections.
 const { open, ENGINE } = require('./h');
 const fails = [];
@@ -341,6 +347,112 @@ const at = P => P.page.evaluate(PAGE => {
     ok(!sheet.keys && !sheet.height, '6. a field outside the page, as in a sheet, is left to its sheet', sheet);
     const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
     ok(!errs.length, '6. no page errors', errs);
+    await P.browser.close();
+  }
+
+  if (run(7)) {
+    const P = await phone(false);
+    const tabTo = async t => { await P.page.click(`#tabs button[data-tab="${t}"]`); await wait(250); };
+    const y = () => P.page.evaluate(PAGE => Math.round(eval(PAGE).scrollTop), PAGE);
+    const scrollBy = async dy => { await P.page.mouse.move(195, 420); await P.page.mouse.wheel(0, dy); await wait(350); };
+    await tabTo('today'); await P.page.evaluate(() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })); await wait(100);
+    await scrollBy(500);
+    const today1 = await y();
+    await tabTo('dash'); await P.page.evaluate(() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })); await wait(100);
+    const dash0 = await y();
+    await scrollBy(300);
+    const dash1 = await y();
+    await tabTo('today');
+    const today2 = await y();
+    ok(today1 > 200 && dash0 === 0 && Math.abs(today2 - today1) <= 2, '7. back on Today by its tab, the page is where it was left; a tab first opened starts at its top', { today1, dash0, today2 });
+    await tabTo('today');
+    const top = await y();
+    ok(top === 0, '7. a tap on the tab already open scrolls it to its top', top);
+    await P.page.goBack(); await wait(300);
+    const back = await y();
+    const tab = await P.page.evaluate(() => window.__ironlog.ui.tab);
+    ok(tab === 'dash' && Math.abs(back - dash1) <= 2 && dash1 > 100, '7. Back shows Stats where it was left', { tab, back, dash1 });
+    const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
+    ok(!errs.length, '7. no page errors', errs);
+    await P.browser.close();
+  }
+
+  if (run(8)) {
+    const P = await phone(false);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await wait(150);
+    await P.page.click('.hero [data-act="startSession"]');
+    await wait(300);
+    const done = sel => P.page.evaluate(sel => { const b = document.querySelector(sel); return b ? b.getAttribute('aria-pressed') === 'true' : null; }, sel);
+    // A later set's tick, under the finger as the page is scrolled to it.
+    const sel = '[data-act="sDone"][data-b="1"][data-s="0"]';
+    await P.page.fill('[data-b="1"] .sg input[data-f="w"], .sg input[data-f="w"][data-b="1"]', '40').catch(() => {});
+    await P.page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+    await P.page.evaluate(sel => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel);
+    await wait(400);
+    // The app's own scroll just now holds nothing back: the tick lands.
+    await P.page.click(sel);
+    await wait(250);
+    const afterAppScroll = await done(sel);
+    await P.page.click(sel); // untick, to try again
+    await wait(400);
+    // The lifter's own scroll, then a tap at once on the tick under the finger: ignored.
+    await P.page.mouse.move(195, 420);
+    await P.page.mouse.wheel(0, 40);
+    await P.page.click(sel, { delay: 0 });
+    const duringScroll = await done(sel);
+    await wait(600);
+    await P.page.click(sel);
+    await wait(250);
+    const once = await done(sel);
+    // A fling: the wheel turns once, and the page goes on scrolling a little every frame for 1.4 s after it, as a fling
+    // does once the finger lifts. A tap 1.1 s in, still scrolling, ticks nothing.
+    await P.page.click(sel); await wait(400); // untick
+    await P.page.mouse.move(195, 420);
+    await P.page.mouse.wheel(0, 10);
+    await P.page.evaluate(PAGE => { const pg = eval(PAGE), t0 = performance.now(); let dir = 1;
+      const step = () => { if (performance.now() - t0 > 1400) return; if (pg.scrollTop > pg.scrollHeight - pg.clientHeight - 4) dir = -1; if (pg.scrollTop < 4) dir = 1; pg.scrollTop += dir * 2; requestAnimationFrame(step); };
+      requestAnimationFrame(step); }, PAGE);
+    await wait(1100);
+    await P.page.click(sel, { delay: 0 });
+    const inFling = await done(sel);
+    await wait(900);
+    ok(inFling === false, '8. a tap on a tick while a fling still scrolls the page, a second after the finger lifted, ticks nothing', inFling);
+    ok(afterAppScroll === true, '8. a tick right after a scroll the app made lands (the app\'s scroll is not the lifter\'s)', afterAppScroll);
+    ok(duringScroll === false && once === true, '8. a tap on a tick just after the lifter scrolls ticks nothing; once the page is still, the tap ticks the set', { duringScroll, once });
+    const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
+    ok(!errs.length, '8. no page errors', errs);
+    await P.browser.close();
+  }
+
+  if (run(8)) {
+    // On a touch screen: a tap opens an exercise and the app brings it into view; a tap on its first tick at once lands,
+    // since a tap moves no finger and the scroll was the app's.
+    const P = await phone(true);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await wait(150);
+    await P.page.tap('.hero [data-act="startSession"]');
+    await wait(300);
+    // The last exercise folded by hand, then opened again by a tap.
+    const fold = await P.page.$$('[data-act="bFold"]');
+    const b = fold.length ? await fold[fold.length - 1].getAttribute('data-b') : null;
+    if (b !== null) { await fold[fold.length - 1].tap(); await wait(400); }
+    const head = b === null ? [] : await P.page.$$(`[data-act="bOpen"][data-b="${b}"]`);
+    let landed = null;
+    if (head.length) {
+      const h = head[0];
+      await h.scrollIntoViewIfNeeded();
+      await wait(400);
+      await h.tap();
+      await wait(60);
+      const tick = `[data-act="sDone"][data-b="${b}"][data-s="0"]`;
+      await P.page.tap(tick);
+      await wait(250);
+      landed = await P.page.evaluate(sel => { const x = document.querySelector(sel); return x ? x.getAttribute('aria-pressed') === 'true' : null; }, tick);
+    }
+    ok(head.length > 0 && landed === true, '8. on a touch screen, a tick tapped just after a tap opened its exercise lands', { heads: head.length, landed });
+    const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
+    ok(!errs.length, '8. no page errors on a touch screen', errs);
     await P.browser.close();
   }
 

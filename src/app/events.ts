@@ -40,7 +40,7 @@ import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
 import { WORKOUT_ACTS } from './worktaps';
-import { pageTo } from './frame';
+import { pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
 
 /** How often a page on the screen checks whether the day has turned, in milliseconds. */
 const NEW_DAY_MS = 30000;
@@ -186,12 +186,15 @@ function onClick(e: MouseEvent): void {
   if (!(el instanceof Element)) return;
   const tab = el.closest('#tabs button');
   if (tab instanceof HTMLElement) {
+    const was = screenKey();
     ui.tab = tab.dataset.tab || '';
     // Back to the tab from anywhere opens the workout in progress (V: Today defaults to it).
     ui.away = null;
     if (ui.tab === 'program') ui.planView = 'routine';
-    pageTo(0);
+    // The screen already on show goes to its top, as a phone app's tab does; another opens where it was left (item 53).
+    if (screenKey() === was) screenPlaceDrop();
     render();
+    pageTo(screenPlace());
     return;
   }
   const t = el.closest('[data-act]');

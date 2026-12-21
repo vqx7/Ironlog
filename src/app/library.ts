@@ -254,10 +254,13 @@ export const MEAS: readonly (readonly [string, string])[] = [
 
 /* Share of bodyweight an exercise actually moves. Only push-ups are measured
    (force plates, Ebben 2011: 64% on the floor, about 70% feet on a 30 cm
-   box). A deficit adds depth, not load, so it stays at 64%. Pull-ups and dips
-   use the whole body (the hands and forearms barely move; about 95% by
-   segment tables). The rest are estimates from segment masses (de Leva 1996)
-   and are editable per exercise. Only a user edit is stored. */
+   box). A deficit adds depth, not load, so it stays at 64%. Pull-ups, chin-ups,
+   dips and hangs count the whole body, as lifting studies count them (the
+   pull-up's 1RM is body mass plus the load added, Sanchez-Moreno 2017): segment
+   tables would give about 95%, the hands and forearms barely moving, a
+   difference kept simple (V, 2026-12-15). The rest are estimates from segment
+   masses (de Leva 1996) and are editable per exercise. Only a user edit is
+   stored. */
 export const BWF: Readonly<Record<string, number>> = {
   assistPullup: 1,
   assistDip: 1,

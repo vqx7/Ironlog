@@ -108,9 +108,12 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150);
       const field = await H.page.$('#view input[data-bind="draftMin"]');
       if (c.want == null) ok(!field, '1. a session in progress offers no minutes field (its clock times it)');
-      await tickAll(H);
-      // The phone's clock moved on by the minutes the session took.
+      // The first set ticked at the start, the phone's clock moved on by the minutes the session took, then the rest
+      // ticked: since 2.93 a workout's time runs from its first set to its last (items 12 and 14), so the sets are
+      // spread over the minutes, as lifted, rather than all ticked at the start and Finish tapped later.
+      await H.ev(() => { const L = window.__ironlog; L.act(() => { const s = L.state.draft.ex[0].sets[0]; s.w = s.w == null ? 100 * 0.45359237 : s.w; s.r = s.r || 8; s.done = true; }, { inProgress: true }); L.render(); });
       await H.ev(m => { window.__setClock(window.__ironlog.state.draft.startedAt + m * 60000); }, c.min);
+      await tickAll(H);
       const recap = await finish(H);
       const got = await H.ev(() => window.__ironlog.state.sessions[0].durMin);
       ok(got === c.want, `1. ${c.name}: saved ${c.want == null ? 'untimed' : c.want + ' minutes'}`, { got });
@@ -378,8 +381,12 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
     await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150);
     // Each lift: a top set, then three drops, every one ticked.
     // Through act, as tickAll above, so the ticks start the workout's clock (NEW-129).
-    await H.ev(() => { const L = window.__ironlog; L.act(() => { for (const b of L.state.draft.ex) b.sets.forEach((s, i) => { s.w = (100 - i * 15) * 0.45359237; s.r = 8; s.rir = 0; s.drop = i > 0; s.done = true; }); }, { inProgress: true }); L.render(); });
+    // Since 2.93 a workout's time runs from its first set to its last (items 12 and 14): the first lift's top set at the
+    // start, the clock moved on 17 minutes, then the rest, as lifted.
+    const sets = all => H.ev(all => { const L = window.__ironlog; L.act(() => { L.state.draft.ex.forEach((b, j) => b.sets.forEach((s, i) => { if (!all && (j || i)) return; s.w = (100 - i * 15) * 0.45359237; s.r = 8; s.rir = 0; s.drop = i > 0; s.done = true; })); }, { inProgress: true }); L.render(); }, all);
+    await sets(false);
     await H.ev(m => { window.__setClock(window.__ironlog.state.draft.startedAt + m * 60000); }, 17);
+    await sets(true);
     const recap = await finish(H);
     const s = await H.ev(() => { const s = window.__ironlog.state.sessions[0]; return s && { durMin: s.durMin, drops: s.ex.reduce((a, b) => a + b.sets.filter(x => x.drop).length, 0) }; });
     ok(s && s.drops === 9 && s.durMin === 17, '6. 3 lifts of a top set and 3 drops, lifted in 17 minutes at 3 minutes\' rest, are saved as 17 minutes', s);
