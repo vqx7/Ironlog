@@ -55,7 +55,7 @@ const del = async (pg, id) => { await pg.evaluate(i => window.__ironlog.ACT.hist
   const nx = await page.evaluate(() => window.__ironlog.undoNext());
   note('reopened:', JSON.stringify({ sessions: await ids(page), undo: nx, steps: await undoKeys(page) }));
   ok(await ids(page) === 'm2 m3', 'reopened: the log is the one before that visit (m1 deleted)', await ids(page));
-  ok(nx === 'Session deleted', 'Undo still offers taking back the delete of m1, made before that visit', nx);
+  ok(nx === 'Workout deleted', 'Undo still offers taking back the delete of m1, made before that visit', nx);
   await page.evaluate(() => window.__ironlog.ACT.undo()); await wait(800);
   const said = await page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText.replace(/\s+/g, ' ').trim() : ''; });
   note('Undo tapped:', JSON.stringify({ sessions: await ids(page), said }));

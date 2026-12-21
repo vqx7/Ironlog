@@ -46,3 +46,4 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 What 2.92 found in the app's words, as counts the wording test holds and that may only fall: 243 "session" where this
 list says "workout", 258 bracketed asides (115 of them in the Guide), 31 British spellings and 6 "as shown". The
 message registry (2.94) and each screen's rewrite (Stack 5) bring them down.
+After 2.94's message rewrite: 227 "session", 254 bracketed asides, 29 British spellings and no "as shown".

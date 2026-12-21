@@ -15,7 +15,7 @@ import type { Rec } from './records';
 import { loadNote } from './loads';
 import { prName, prOverall } from './prs';
 import { stripDemo } from './chunks';
-import { demoRestore, device, prefGet, prefSet, RIRTIP_KEY } from './storage';
+import { demoRestore, device, prefGet, prefSet, RIRBLANK_KEY, RIRTIP_KEY } from './storage';
 import {
   activeRoutine,
   bwLoad,
@@ -47,7 +47,7 @@ import type { Pr } from './model';
 import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
-import { toast, undoToastHide } from './toast';
+import { say, undoToastHide } from './toast';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
 
@@ -55,8 +55,6 @@ import { pageTo } from './frame';
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
 /** A session open longer than this many minutes was left open, so it is not timed. */
 const TIMED_MAX_MIN = 360;
-/** Said when a workout set aside for an edit or a past workout comes back. */
-export const BACK_SAID = ' Your workout in progress is back: Resume it on Today.';
 
 /* A lift back after a long break whose session beat every set since it came back, under its older best (V 2026-11-10: the lifter knows when they hit new numbers; an old best is never the goal). Said in the recap as
    Heaviest yet is, not counted as a PR: the heaviest set since if this session made it, else the set behind the best
@@ -78,6 +76,9 @@ function backBests(ex: readonly { exId: string }[], prAll: readonly Pr[], sid: s
 
 /** The lifts the recap's Heaviest yet line names before "and N more". */
 const HEAVIEST_SHOWN = 4;
+/** Reps in reserve left blank on nearly every set: at least this share of the working sets of the last this many
+    workouts, the one finished included, unrated (a convention, docs/EVIDENCE.md; V, walkthrough items 2 and 58). */
+const RIR_BLANK = { workouts: 3, share: 0.9 } as const;
 
 /* ---------- Finish ---------- */
 
@@ -379,10 +380,11 @@ export function finishNow(): void {
       ui.todayDay = null;
       pageTo(0);
       render();
-      toast(`Cardio saved. No lifting session was recorded.${back ? BACK_SAID : ''}`);
+      say('cardioOnlySaved');
+      if (back) say('workoutBack');
       return;
     }
-    toast('Mark at least one set done');
+    say('markOneSet');
     return;
   }
   const blanks: string[] = [];
@@ -514,6 +516,26 @@ function recapPr(pr: Pr): { name: string; what: string; was: string } {
    failure); heavier than ever without a new
    best estimate is said once, quietly, not counted as a PR; the PR
    moment is its own gold block, each with what it beat. */
+
+/** Whether reps in reserve was left blank on nearly every working set of the last RIR_BLANK.workouts workouts saved. */
+function mostlyBlank(): boolean {
+  const last = [...state.sessions]
+    .filter(x => !x.demo)
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, RIR_BLANK.workouts);
+  if (last.length < RIR_BLANK.workouts) return false;
+  let all = 0,
+    blank = 0;
+  for (const x of last)
+    for (const b of x.ex)
+      for (const st of b.sets)
+        if (isWork(st)) {
+          all++;
+          if (st.rir == null) blank++;
+        }
+  return all > 0 && blank >= all * RIR_BLANK.share;
+}
+
 function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioEntry[]): void {
   /* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
      when it was opened, as that build times it, to its last set ticked or entered; kept when it began on the day it is saved on (one set up the
@@ -648,10 +670,11 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   pageTo(0);
   render();
   if (editing) {
-    toast(`Session updated.${back ? BACK_SAID : ''}`);
+    say('sessionUpdated');
+    if (back) say('workoutBack');
     return;
   }
-  if (back) toast(BACK_SAID.trim());
+  if (back) say('workoutBack');
   const lines = [
     `${work} working set${work === 1 ? '' : 's'}, ${hard} ${rirHalfOn() ? 'counted toward the week' : 'counted as hard'}${miss ? `, and ${miss} missed` : ''}`
   ];
@@ -670,12 +693,13 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (!device.ok) lines.unshift('Export a backup from the menu.');
   /* A lifter who starts with RIR off (a new install's default, V 2026-12-03) is told once, on the first workout he
      finishes, that he can rate his sets: after a workout, not during one, and in the recap, where it applies. */
-  const rirTip = prefGet(RIRTIP_KEY)
-    ? undefined
-    : state.settings.rirMode === 'off'
-      ? ('off' as const)
-      : ('on' as const);
-  if (rirTip) prefSet(RIRTIP_KEY, '1');
+  const first = prefGet(RIRTIP_KEY) ? undefined : state.settings.rirMode === 'off' ? ('off' as const) : ('on' as const);
+  if (first) prefSet(RIRTIP_KEY, '1');
+  /* With reps in reserve on and left blank on nearly every set of the last workouts, the lifter is told once that it can
+     be turned off (V, 2026-12-20: existing users get the one-time note), after a workout, where it applies. */
+  const blankTip = !first && state.settings.rirMode !== 'off' && !prefGet(RIRBLANK_KEY) && mostlyBlank();
+  if (blankTip) prefSet(RIRBLANK_KEY, '1');
+  const rirTip = first ?? (blankTip ? ('blank' as const) : undefined);
   openModal({
     kind: 'recap',
     title: device.ok ? 'Session Saved' : 'Not Saved on This Phone',

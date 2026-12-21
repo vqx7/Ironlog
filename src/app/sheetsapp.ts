@@ -132,12 +132,12 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
      from them"); recent sessions lead once there are some, and it is a record like any set: a later set is a PR only when
      stronger (A PR, CLAUDE.md), whatever break came between. */
   if (m.old)
-    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add an Old Best</h3>${closeX()}</div>
+    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add a Best from Before</h3>${closeX()}</div>
   <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
     "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next load starts from it, lighter for the time since; recent sessions take over once you have them. A later set is a PR only when it's stronger.",
-    'About old bests'
+    'About bests from before'
   )}</p></div>`;
   const R = activeRoutine();
   const due = pastDue(R, m.date);

@@ -39,7 +39,7 @@ const same=await b.page.evaluate(()=>JSON.stringify(window.__ironlog.state.sessi
 const orig=await ev(()=>JSON.stringify(window.__ironlog.state.sessions));
 ok(same===orig,'backup import restores sessions exactly');
 const bad=await b.page.evaluate(()=>{window.__ironlog.importData('{"state":{"exercises":[],"routines":[],"sessions":[{}]}}');return document.getElementById('toast').innerText;});
-ok(/No readable sessions/.test(bad),'damaged backup refused with a message',bad);
+ok(/No workouts found/.test(bad),'damaged backup refused with a message',bad);
 await b.ctx.close();
 // ---- 3. CSV export: columns and load meaning
 const [dl]=await Promise.all([page.waitForEvent('download'),ev(()=>window.__ironlog.exportCSV())]);

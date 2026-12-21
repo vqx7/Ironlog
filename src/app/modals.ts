@@ -96,8 +96,9 @@ export interface RecapSheet {
   prs?: readonly { name: string; what: string; was?: string | undefined }[] | undefined;
   note?: string | undefined;
   upd?: RoutineUpdate | null | undefined;
-  /** Say, once on this phone, that reps in reserve can be switched: from 'off', turned on; from 'on', it is optional. */
-  rirTip?: 'on' | 'off' | undefined;
+  /** Say, once on this phone, that reps in reserve can be switched: from 'off', turned on; from 'on', it is optional;
+      'blank', on and left blank on nearly every set of the last workouts, it can be turned off. */
+  rirTip?: 'on' | 'off' | 'blank' | undefined;
 }
 
 /** The account sheet's pages: sign in, create an account, a reset link, a new password, a message, waiting for the confirmation, and where the app is used. */

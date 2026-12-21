@@ -6,7 +6,8 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { APP_NAME, DISPLAY_VERSION, PREVIEW_NAME, TICKETS_AT } from './config';
+import { APP_NAME, DISPLAY_VERSION, EMAIL_LINK_MIN, PREVIEW_NAME, TICKETS_AT } from './config';
+import { minutesSaid } from './util';
 import { FB_ASK, FB_CATS, FB_HINT, FB_IMG_MB, FB_MAX, FB_SHOT_RE, FB_TITLE, FB_WHAT } from './feedback';
 import { ENV, backupDue, saveStateNow } from './storage';
 import { acct, cloud } from './store';
@@ -217,7 +218,7 @@ export function acctSheet(m: AccountModal): TemplateResult {
           : m.mode === 'newpw'
             ? html`${pw('New password (8 or more characters)', 'new-password', true)}${err}${go('Save new password')}`
             : m.mode === 'wait'
-              ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I Have Confirmed</button><div class="row">${link('signup', 'Use a Different Email')}</div>`
+              ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I Have Confirmed</button><div class="row">${link('signup', 'Use a Different Email')}</div>`
               : m.mode === 'where'
                 ? html`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>`
                 : html`<p class="u-m0">${marked(m.msg || '')}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;

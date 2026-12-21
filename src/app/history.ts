@@ -29,7 +29,7 @@ import type { CardioEntry, LoggedSet, Session } from './types';
 import type { ExerciseLike, Pr } from './model';
 import { UNDO_DAYS } from './storage';
 import { confirmBox, render, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { unitOnGrid } from './units';
 
 /** The cardio entries History lists; older ones are in the CSV export. */
@@ -332,7 +332,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         );
         if (!done) return;
         rerenderKeepScroll();
-        toast('Cardio entry moved to **Recently Deleted**', true);
+        say('cardioToDeleted');
       },
       true
     );
@@ -349,7 +349,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast('Deleted for good', true);
+    say('deletedForGood');
   },
   trashEmpty() {
     const n = trashShown().length;
@@ -366,7 +366,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { core: true, undo: true }
         );
         render();
-        toast('**Recently Deleted** cleared', true);
+        say('deletedCleared');
       },
       true
     );
@@ -394,7 +394,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     render();
     // Its own Undo step, like every change, so the delete's step is not left on top for Undo to read "Nothing to undo there".
-    toast(`${x.kind === 'session' ? 'Session' : x.kind === 'cardio' ? 'Cardio entry' : 'Routine'} restored`, true);
+    sayWith('restored', { kind: x.kind === 'session' ? 'session' : x.kind === 'cardio' ? 'cardio' : 'routine' });
   },
   histDel(t) {
     const id = t.dataset.id;
@@ -412,7 +412,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { undo: true }
         );
         render();
-        toast('Session deleted', true);
+        say('sessionDeleted');
       },
       true
     );

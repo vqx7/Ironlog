@@ -29,7 +29,7 @@ import type { ExEdit, ExEditSheet, Modal, PickerModal } from './modals';
 import { act } from './act';
 import { curRoutineB, findItem, newItem } from './display';
 import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
 import { keepLiftMachine, newBlock, refreshEx, rowBlank, takeBackMachine } from './worksets';
@@ -127,7 +127,7 @@ function pickAddDay(m: PickerModal, id: string): void {
   );
   rerenderKeepScroll();
   // Bodyweight, if this lift counts it and none is logged, is asked on Plan under the lift, not here (the message rule).
-  toast(`${exName(id)} added to ${dayLabel(R, di)}${m.pm ? ', second workout' : ''}`);
+  sayWith('addedToDay', { lift: exName(id), day: dayLabel(R, di), second: !!m.pm });
   return;
 }
 
@@ -190,7 +190,7 @@ function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
       }
     );
     afterAdd(li);
-    toast(`${EX(id).name}: ${added.length} more set${added.length === 1 ? '' : 's'}, with the ones above`, true);
+    sayWith('moreSets', { lift: EX(id).name, n: added.length });
     return;
   }
   act(() => d.ex.push(nb), { inProgress: true });
@@ -235,7 +235,7 @@ function swapMoveSets(sw: SwapCtx): void {
     }
   );
   rerenderKeepScroll();
-  toast(`Your sets are on ${EX(id).name} now`, true);
+  sayWith('setsMoved', { lift: EX(id).name });
   return;
 }
 
@@ -277,12 +277,8 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
     }
   );
   rerenderKeepScroll();
-  toast(
-    done.length
-      ? `${EX(id).name}: the sets left join the ones below. Your sets so far stay with ${EX(orig.exId).name}.`
-      : `Swapped to ${EX(id).name}: its sets are together now`,
-    true
-  );
+  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: EX(orig.exId).name });
+  else sayWith('swapTogether', { lift: EX(id).name });
   return;
 }
 
@@ -321,14 +317,9 @@ function swapInPlace(sw: SwapCtx): void {
     }
   );
   rerenderKeepScroll();
-  toast(
-    done.length && left
-      ? `${EX(id).name} added for the sets left. Your sets so far stay with ${EX(orig.exId).name}.`
-      : done.length
-        ? `${EX(id).name} added after ${EX(orig.exId).name}`
-        : `Swapped to ${EX(id).name}`,
-    true
-  );
+  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: EX(orig.exId).name });
+  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: EX(orig.exId).name });
+  else sayWith('swapped', { lift: EX(id).name });
   return;
 }
 
@@ -515,7 +506,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     act(() => d.ex.push(nb), { inProgress: true });
     closeModal();
     afterAdd(d.ex.length - 1);
-    toast(`${exName(id)} added: ${p.sets} set${p.sets === 1 ? '' : 's'}`);
+    sayWith('addedWithSets', { lift: exName(id), n: p.sets });
   },
   exNew() {
     openModal({ kind: 'exEdit', isNew: true, e: newEx('', 'chest') });
@@ -562,12 +553,12 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const e = m.e;
     e.name = (e.name || '').trim();
     if (!e.name) {
-      toast('Give the exercise a name');
+      say('nameTheExercise');
       return;
     }
     // A quick create from search does not default to Chest, which would count a curl made in a hurry as chest work from then on.
     if (!MK.some(k => k === e.primary)) {
-      toast('Pick the main muscle it trains');
+      say('pickMainMuscle');
       const el = document.querySelector('[data-ebind="primary"]');
       if (el instanceof HTMLElement)
         try {
@@ -641,14 +632,14 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     else delete e.equipOwn;
     // Sets already logged with machine help are below 0; the exercise must stay assisted to read them right.
     if (!m.isNew && !(e.bw && e.assist) && hasSets(e.id, w => w < 0)) {
-      toast('This exercise has sets logged with machine help, so it stays assisted.');
+      say('staysAssisted');
       return;
     }
     // The reverse: sets with added weight would read as help once Assisted is on, so it goes on a separate exercise.
     const old = state.exercises.find(x => x.id === e.id);
     const wasA = !m.isNew && !!(old && old.assist);
     if (!m.isNew && e.bw && e.assist && !wasA && hasSets(e.id, w => w > 0)) {
-      toast('Not changed: logged with added weight. For machine help, pick **Assisted Pull-Up** or **Assisted Dip**.');
+      say('staysWeighted');
       return;
     }
     /* The editor showed the lift as on the machine it is on (exEdit); what is saved is the lift's own. Its unit, not set
@@ -686,14 +677,13 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const back = m.back;
     if (m.isNew && back && back.kind === 'picker') {
       applyPick(back, e.id);
-      toast(
-        /* Joined to what the pick said (the message rule): a Plan day's add and a session's swap say what they
-           did, so this says only that it was created; the others say nothing, so this says it all. */
+      sayWith(
         back.mode === 'addDay' || back.mode === 'swapBlock'
-          ? `${e.name} created`
+          ? 'exCreated'
           : back.mode === 'addBlock'
-            ? `${e.name} created and added`
-            : `${e.name} created and swapped in`
+            ? 'exCreatedAdded'
+            : 'exCreatedSwapped',
+        { lift: e.name }
       );
       return;
     }
@@ -702,7 +692,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       openModal(back);
     } else closeModal();
     rerenderKeepScroll();
-    toast(m.isNew ? 'Exercise created' : 'Exercise saved');
+    say(m.isNew ? 'exerciseCreated' : 'exerciseSaved');
   }
 };
 

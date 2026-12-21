@@ -161,6 +161,8 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await fill(A, 'signup', 'V@Example.com ', 'correct horse 1');
   let sh = await sheet(A);
   ok(sh && sh.mode === 'wait' && /confirmation email to v@example\.com/.test(sh.text) && /signs you in by itself/.test(sh.text), 'sign-up asks to confirm the email, and says the app signs in by itself', sh);
+  // 2.94 (V, walkthrough item 90): a screen that sends a code or a link says how long it lasts.
+  ok(sh && /last 1 hour/.test(sh.text), 'the confirmation screen says how long its code and link last: 1 hour', sh && sh.text);
   ok(fake.users.has('v@example.com') && !fake.users.get('v@example.com').confirmed, 'the account exists, unconfirmed (email stored lowercase)');
   // Item 61a: "I have confirmed" before the link was opened says so, and nothing is signed in.
   await A.page.click('#modal [data-act="acctWaitNow"]'); await A.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && !m.busy && m.err; }, null, { timeout: 10000 });
@@ -329,6 +331,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await fill(D, 'forgot', 'v@example.com');
   sh = await sheet(D);
   ok(sh && sh.mode === 'sent' && /reset link/.test(sh.text) && fake.log.some(l => l.startsWith('POST /auth/v1/recover')), 'Forgot password sends a reset email', sh);
+  ok(sh && /lasts 1 hour/.test(sh.text), 'the reset email\'s screen says how long its link lasts: 1 hour (item 90)', sh && sh.text);
   const s2 = await (await fetch(fake.base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'v@example.com', password: 'correct horse 1' }) })).json();
   const E = await device();
   await E.page.goto(fake.base + '/ironlog/index.html#access_token=' + s2.access_token + '&expires_at=' + s2.expires_at + '&expires_in=3600&refresh_token=' + s2.refresh_token + '&token_type=bearer&type=recovery');

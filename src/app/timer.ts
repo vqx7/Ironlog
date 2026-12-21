@@ -6,7 +6,7 @@ import { html, render } from 'lit-html';
 import { pad, r1, PERCENT } from './util';
 import { KEY, log, prefDel, prefGet, prefSet } from './storage';
 import { state } from './store';
-import { noteOnce, toast } from './toast';
+import { say, sayOnce } from './toast';
 
 /** The timer's times, in milliseconds: the bar redrawn, a second, a tip waiting for the toast before it to go, and the first wait before it. */
 const TIMER_MS = { tick: 250, second: 1000, tipFirst: 600, tipShow: 6000 } as const;
@@ -96,9 +96,8 @@ function wakeTip(): void {
   prefDel(k);
   setTimeout(
     () =>
-      noteOnce(
-        'A locked screen delays the alert until you unlock. **Settings** can keep the screen on.',
-        TIMER_MS.tipShow,
+      sayOnce(
+        'lockedScreen',
         seen => {
           if (seen) prefSet(k, '1');
         },
@@ -189,7 +188,7 @@ export async function wakeOn(): Promise<void> {
     wakeSentinel = null;
     if (!wakeWarned) {
       wakeWarned = true;
-      toast('This browser would not keep the screen on');
+      say('wakeRefused');
     }
   }
 }

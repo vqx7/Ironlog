@@ -363,16 +363,16 @@ function strongCsv(weeks, name) {
       return { chips: [...sec.querySelectorAll('[data-act="regionWk"]')].map(b => b.innerText), on: on ? on.innerText : null, text: (sec.innerText + ' ' + [...sec.querySelectorAll('.tipi')].map(i => i.getAttribute('data-tip')).join(' ')).replace(/\s+/g, ' '), chest: chest ? parseFloat(chest.querySelector('.r').textContent) : null, avg: avg ? Math.round(avg.chest * 10) / 10 : null, label: L.regionSrc().label, ring: radar ? radar.data.datasets.map(d => d.label) : null, coach: L.coach().text }; });
     await seed(6);
     const a4 = await read();
-    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /Hard sets a week over your last 4 full weeks/.test(a4.text) && a4.chest === a4.avg && a4.label === 'your 4-week average', 'Muscles averages the last 2, 4, or 8 full weeks, and opens on 4: the radar and the bars on the same weeks', a4);
+    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /Hard sets a week, 4-week average/.test(a4.text) && /Your last 4 full weeks\./.test(a4.text) && a4.chest === a4.avg && a4.label === 'your 4-week average', 'Muscles averages the last 2, 4, or 8 full weeks, and opens on 4: the radar and the bars on the same weeks', a4);
     ok(Array.isArray(a4.ring) && a4.ring.some(l => /^Minimum/.test(l)) && !a4.ring.some(l => /\d-\d{2}\b/.test(l)), 'the radar\'s ring is each region\'s minimum, not a sum of ranges like 14-66', a4.ring);
     await P.page.click('[data-act="regionWk"][data-v="2"]'); await wait(150);
     const a2 = await read();
-    ok(a2.on === '2 wk' && /over your last 2 full weeks/.test(a2.text) && a2.label === 'your 2-week average' && a2.chest === a2.avg && a2.chest > a4.chest, '2 weeks averages the last two full weeks, the radar and the bars alike (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest, label: a2.label });
+    ok(a2.on === '2 wk' && /Hard sets a week, 2-week average/.test(a2.text) && /Your last 2 full weeks\./.test(a2.text) && a2.label === 'your 2-week average' && a2.chest === a2.avg && a2.chest > a4.chest, '2 weeks averages the last two full weeks, the radar and the bars alike (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest, label: a2.label });
     ok(a2.coach === a4.coach, 'the choice changes Muscles only, never the coach', { a4: a4.coach, a2: a2.coach });
     await P.page.click('[data-act="regionWk"][data-v="8"]'); await wait(150);
     const a8 = await read();
     // The log began on a Thursday, so its first week is not a full week (r29), and since r54 a log's first week is left out however it began: 5 full weeks after it.
-    ok(a8.on === '8 wk' && /the 5 full weeks after your first week/.test(a8.text) && a8.chest === a8.avg, '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
+    ok(a8.on === '8 wk' && /5-week average/.test(a8.text) && /The 5 full weeks after your first week\./.test(a8.text) && a8.chest === a8.avg, '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog); await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
     ok((await read()).on === '8 wk', 'the choice is kept on this phone after a reload');
     await P.page.click('[data-act="regionWk"][data-v="4"]'); await wait(150);
@@ -386,7 +386,7 @@ function strongCsv(weeks, name) {
       L.state.sessions = s.filter(x => wk(x.date) !== '2026-09-07'); L.invalidate(); L.saveNow(); L.render(); });
     await P.page.click('[data-act="regionWk"][data-v="4"]'); await wait(150);
     const dm = await read();
-    ok(!/full weeks? logged so far/.test(dm.text) && /the 3 weeks you trained of the last 5, a lighter week left out/.test(dm.text), 'a deload and a missed week in the window: it says the weeks trained and the lighter week left out, never "logged so far"', dm.text.slice(0, 400));
+    ok(!/full weeks? logged so far/.test(dm.text) && /3-week average/.test(dm.text) && /The 3 weeks you trained of the last 5, a lighter week left out\./.test(dm.text), 'a deload and a missed week in the window: it says the weeks trained and the lighter week left out, never "logged so far"', dm.text.slice(0, 400));
     ok(P.errors.length === 0, 'no page errors (region weeks)', P.errors);
     await P.browser.close();
   }

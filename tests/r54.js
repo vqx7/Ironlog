@@ -200,7 +200,10 @@ const FILE = process.argv[2] || 'index.html';
       const rows = [...document.querySelectorAll('#dashSummary .srow')].map(txt);
       // Since 2.90 the coach's change is Stats' whole opening.
       const line = txt(document.querySelector('#dashSummary .sact .st'));
-      const recent = txt([...document.querySelectorAll('#view [data-mkey="volume"] p')].find(e => /Hard sets a week over|An average/.test(e.textContent)));
+      // The average's line, and since 2.94 the weeks it covers in its i (item 170 b), read as one.
+      const rp = [...document.querySelectorAll('#view [data-mkey="volume"] p')].find(e => /Hard sets a week( over|,)|An average/.test(e.textContent));
+      const ri = rp && rp.querySelector('.tipi');
+      const recent = rp ? (ri ? `${txt(rp).replace(/\s*i$/, '')}. ${ri.dataset.tip}` : txt(rp)) : '';
       L.ui.volMode = 'trend'; L.ui.dashMuscle = 'chest'; L.render();
       const head = txt([...document.querySelectorAll('#view p.headline')].find(e => /^Chest\./.test(txt(e))));
       return { line, volume: rows.find(t => /^Volume/.test(t)) || '', change: rows.find(t => /^Change/.test(t)) || null, recent, head };
@@ -213,7 +216,7 @@ const FILE = process.argv[2] || 'index.html';
         out.push({ id: 'x' + w + 'd' + i, date, dayIdx: i, dayId: day.id, dayName: day.name, routineId: R.id, notes: '', ex: day.items.map(it => ({ exId: it.exId, rr: [+it.repMin, +it.repMax], sets: Array.from({ length: +it.sets }, () => ({ w: 40, r: +it.repMin, rir: +it.rir, done: true })) })) }); });
       S.sessions = out; L.state = L.normalize(S); L.invalidate(); L.saveNow(); return true; });
     const r3 = w3 && await said();
-    ok(/^Hard sets a week over the 1 full week after your first week\./.test(r3.recent), 'in its third week Muscles says it is the 1 full week after the first, as the radar does (r53: "the 1 week with training in the last 4")', r3);
+    ok(/^Hard sets a week, 1-week average\. The 1 full week after your first week\./.test(r3.recent), 'in its third week Muscles says it is the 1 full week after the first, as the radar does (r53: "the 1 week with training in the last 4")', r3);
   }
 
   // ---- "Add sets" only when the plan itself is short of the target (the audit V asked for).

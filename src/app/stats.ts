@@ -36,7 +36,19 @@ import { whyTarget } from './session';
 import { ENV, REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
-import { addDays, andList, daysBetween, r1, today, WEEK_DAYS, SUNDAY, PERCENT, HUNDREDTHS, pctOf } from './util';
+import {
+  addDays,
+  andList,
+  daysBetween,
+  r1,
+  today,
+  upFirst,
+  WEEK_DAYS,
+  SUNDAY,
+  PERCENT,
+  HUNDREDTHS,
+  pctOf
+} from './util';
 import {
   activeRoutine,
   allTimeBests,
@@ -442,7 +454,7 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       return x != null && y != null && x !== y ? (x < y ? 1 : -1) : a.ex.name.localeCompare(b.ex.name);
     });
   // Add an old best: a best from before this app, or from a gap in the log, one set on its date.
-  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add an Old Best</button></p>`;
+  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add a Best from Before</button></p>`;
   if (!rows.length)
     return { n: 0, html: html`<p class="muted">Your bests appear here after your first session.</p>${oldBest}` };
   // A bodyweight lift's estimate includes the body, so it says total; its sets read BW+x.
@@ -945,7 +957,7 @@ function musclesSec(I: Idx): TemplateResult {
       html`<button class=${n === k ? 'chip on' : 'chip'} data-act="regionWk" data-v=${String(k)} aria-pressed=${String(n === k)}>${l}</button>`
   )}</div></div>`;
   const radar = rs.empty
-    ? html`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
+    ? html`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
     : html`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? html`<p class="small muted u-tc">This week so far.</p>` : rs.old ? html`<p class="small muted u-tc">Nothing logged in the last ${n} weeks: showing ${rs.label}.</p>` : nothing}`;
   const st = avg ? muscleStatus(avg) : null;
   const ms = Object.keys(st || {});
@@ -957,16 +969,16 @@ function musclesSec(I: Idx): TemplateResult {
     : undefined;
   const onT = avg ? onTarget(avg) : null;
   const w = avgWait();
+  /* An average says its number and how many weeks it is of; which weeks, and any left out, are a tap away (V, 2026-12-19,
+     item 170 b: "the 2 weeks you trained of the last 4" said nothing a lifter acts on). */
   const bars = avg
-    ? html`<p class="small muted u-m0-0-6">Hard sets a week over ${avgWeeksTxt(avg)}.</p>${volumeRows(
-        avg,
-        rirOff() ? null : avg._conf,
-        false,
-        {
-          all: !!(ui.dashMore && ui.dashMore['tracked']),
-          more: k => moreButton('tracked', `Show ${k} More`)
-        }
-      )}`
+    ? html`<p class="small muted u-m0-0-6" id="avgLine">Hard sets a week, ${avg._weeks}-week average ${tipButton(
+        `${upFirst(avgWeeksTxt(avg))}.`,
+        'The weeks averaged'
+      )}</p>${volumeRows(avg, rirOff() ? null : avg._conf, false, {
+        all: !!(ui.dashMore && ui.dashMore['tracked']),
+        more: k => moreButton('tracked', `Show ${k} More`)
+      })}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
   const action = short
     ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? '' : 's'} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>`

@@ -33,7 +33,9 @@
 // 9. The records read from the code (2.92): the inventory, the module map, the rules register, the glossary, the
 //    check-in briefs and CLAUDE.md.
 // 10. One Undo rule (2.93): every message that says something was removed, deleted, discarded, cleared or filled
-//    offers Undo, but the exceptions the rules register lists.
+//    offers Undo, but the exceptions the rules register lists; read from the message registry since 2.94.
+// 11. One message system (2.94): every message is declared in the registry (src/app/messages.ts) and raised only
+//    through it; every message in it is raised somewhere.
 const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..');
 // Every script file under src/: the typed modules in src/app/ (and any script beside the page parts, which section 5 refuses).
@@ -1257,52 +1259,44 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(cm9.includes('`docs/RULES.md`') && cm9.includes('## Check-ins') && cm9.includes('`docs/VISION.md`') && !/a tracker for one lifter|a handful of users/i.test(cm9), 'CLAUDE.md opens on the vision, names the rules register and the check-ins, and no longer says one lifter or a handful of users');
 }
 
+// The message registry (src/app/messages.ts, 2.94), read as the page reads it: built on its own and run, each message's
+// words drawn from its example values, so the checks below read what a lifter is shown.
+const MSGS = (() => {
+  const out = require('esbuild').buildSync({ entryPoints: [path.join(ROOT, 'src', 'app', 'messages.ts')], bundle: true, format: 'cjs', platform: 'node', write: false });
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'require', out.outputFiles[0].text)(mod, mod.exports, require);
+  return Object.entries(mod.exports.MSG).map(([id, m]) => ({ id, by: m.by, undo: !!m.undo, words: m.words(m.eg) }));
+})();
+
 // 10. One Undo rule (2.93, item 132; docs/RULES.md U): every message that says something was removed, deleted,
-// discarded, cleared, erased, filled, loaded, skipped, trimmed or forgotten offers Undo, read from the syntax tree of
-// every toast call in src/app/: its second argument is not absent, false or null. The exceptions are the ones the
-// register lists, each by its module and its words; one that offers Undo now, or is gone, fails too, so the list stays
-// true. A change that deletes and says nothing is outside what this reads (the register says how those were audited).
+// discarded, cleared, erased, filled, loaded, skipped, trimmed or forgotten offers Undo, read from the message registry
+// (2.94; until then from each toast call's syntax tree). The exceptions are the ones the register lists, each by its id
+// and its words; one that offers Undo now, or is gone, fails too, so the list stays true. A change that deletes and says
+// nothing is outside what this reads (the register says how those were audited).
 {
-  const ts = require('typescript');
   const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
   // Not an action: the change was not made.
   const NONE = /\bNothing (was|to)\b/;
   const EXCEPT = [
-    ['actsapp.ts', 'Photo removed'],
-    ['settings.ts', 'Forgotten'],
-    ['settings.ts', 'Log cleared'],
-    ['account.ts', 'Account deleted'],
-    ['sync.ts', 'Demo data cleared. It never goes into an account.'],
-    ['park.ts', 'The workout set aside was removed'],
-    ['worktaps.ts', 'Session discarded'],
-    ['actslift.ts', 'Loads filled in']
+    ['photoRemoved', 'Photo removed'],
+    ['forgotten', 'Forgotten'],
+    ['logCleared', 'Log cleared'],
+    ['accountDeleted', 'Account deleted'],
+    ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
+    ['parkedRemoved', 'The workout set aside was removed'],
+    ['discardedEmpty', 'Workout discarded'],
+    ['loadsFilled', 'Loads filled in'],
+    ['editsDiscarded', 'Edits discarded']
   ];
-  const textOf = n => {
-    if (!n) return null;
-    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return [n.text];
-    if (ts.isTemplateExpression(n)) return [n.head.text + n.templateSpans.map(sp => '…' + sp.literal.text).join('')];
-    if (ts.isConditionalExpression(n)) return [...(textOf(n.whenTrue) || []), ...(textOf(n.whenFalse) || [])];
-    if (ts.isParenthesizedExpression(n)) return textOf(n.expression);
-    return null;
-  };
-  const noUndo = (args) => args.length < 2 || args[1].kind === ts.SyntaxKind.FalseKeyword || args[1].kind === ts.SyntaxKind.NullKeyword;
   const missing = [], used = new Set();
   let read = 0;
-  for (const f of fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(x => x.endsWith('.ts') && x !== 'toast.ts')) {
-    const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'), ts.ScriptTarget.Latest, true);
-    (function walk(n) {
-      if (ts.isCallExpression(n) && ((ts.isIdentifier(n.expression) && n.expression.text === 'toast') || (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'toast'))) {
-        for (const t of textOf(n.arguments[0]) || []) {
-          if (!DONE.test(t) || NONE.test(t)) continue;
-          read++;
-          if (!noUndo(n.arguments)) continue;
-          const ex = EXCEPT.find(([m, w]) => m === f && t.startsWith(w));
-          if (ex) used.add(ex.join(': '));
-          else missing.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} "${t}"`);
-        }
-      }
-      ts.forEachChild(n, walk);
-    })(sf);
+  for (const m of MSGS) {
+    if (!DONE.test(m.words) || NONE.test(m.words)) continue;
+    read++;
+    if (m.undo) continue;
+    const ex = EXCEPT.find(([id, w]) => id === m.id && m.words.startsWith(w));
+    if (ex) used.add(ex.join(': '));
+    else missing.push(`${m.id}: "${m.words}"`);
   }
   const stale = EXCEPT.map(e => e.join(': ')).filter(e => !used.has(e));
   ok(read > 20 && !missing.length, `every message that says something was removed, deleted, discarded, cleared or filled offers Undo, or is an exception the rules register lists (${read} read)`, missing);
@@ -1311,6 +1305,35 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const u = (reg.split(/\n(?=## [A-Z]\. )/).find(e => e.startsWith('## U. ')) || '');
   const unlisted = EXCEPT.filter(([, w]) => !u.includes(`"${w}`)).map(e => e.join(': '));
   ok(u && !unlisted.length, 'the rules register lists each exception to the Undo rule by its words (docs/RULES.md U)', unlisted);
+}
+
+// 11. One message system (2.94; master plan, Change 7; V's items 2, 9, 22, 77): every message the app raises is
+// declared in the registry and raised through it, so its words, whose it is, its Undo and its time are in one place.
+// Read from the syntax tree of src/app/: no call of toast or noteOnce outside toast.ts, which raises them for the
+// registry's say, sayWith and sayOnce, and no fx.toast in storage or sync; every message of the registry is raised
+// somewhere, so none is left behind when its use goes; and each is of a known kind, with words.
+{
+  const ts = require('typescript');
+  const outside = [], ids = new Set();
+  for (const f of fs.readdirSync(path.join(ROOT, 'src', 'app')).filter(x => x.endsWith('.ts'))) {
+    const sf = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, 'src', 'app', f), 'utf8'), ts.ScriptTarget.Latest, true);
+    (function walk(n) {
+      if (ts.isCallExpression(n)) {
+        const e = n.expression;
+        const name = ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : '';
+        if (f !== 'toast.ts' && ['toast', 'noteOnce'].includes(name)) outside.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${e.getText(sf)}(…)`);
+        if (['say', 'sayWith', 'sayOnce'].includes(name)) for (const a of n.arguments.slice(0, 1)) (function lit(x) { if (ts.isStringLiteral(x)) ids.add(x.text); else ts.forEachChild(x, lit); })(a);
+        // An id handed on to a helper that says it (syncAndSay, exportFile): a string argument naming a message.
+        for (const a of n.arguments) if (ts.isStringLiteral(a) && MSGS.some(m => m.id === a.text)) ids.add(a.text);
+      }
+      ts.forEachChild(n, walk);
+    })(sf);
+  }
+  ok(MSGS.length > 150 && !outside.length, `every message is raised through the registry: no toast or noteOnce called outside toast.ts (${MSGS.length} messages)`, outside);
+  const unsaid = MSGS.filter(m => !ids.has(m.id)).map(m => m.id);
+  ok(!unsaid.length, 'every message in the registry is raised somewhere', unsaid);
+  const odd = MSGS.filter(m => !['tap', 'news', 'note', 'pr'].includes(m.by) || !m.words.trim()).map(m => m.id);
+  ok(!odd.length, 'every message says whose it is (a tap, news, a note, a PR) and has words', odd);
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

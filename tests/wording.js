@@ -47,6 +47,7 @@
 //      British spellings and "session" where the glossary says "workout", each a count of the breaks of 2.92 that may
 //      only fall; and no em dash or exclamation mark at all.
 //      Since 2.93 also lb and kg only (no "lbs" or "kgs") and no word that reads as an AI's or an advert's.
+//  12  The effort scale's choices in Settings say the scale and its range in words, with no brackets (2.94, item 96).
 // On the build before (`node tests/wording.js baselines/r126.html`) sections 1, 2 and 5's drawn checks read the page
 // given; the source-read checks read this checkout, so the build before is checked by running the suite from its
 // checkout. Every section fails on 2.78.1 that way.
@@ -196,7 +197,8 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       const src = fs.readdirSync(APP).filter(f => f.endsWith('.ts')).map(f => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
       const named = new Set([...src.matchAll(/\b(?:toast|noteOnce|syncAndSay)\(\s*([A-Z][A-Z0-9_]+)\b|setCloud\(\s*'[a-z]+',\s*([A-Z][A-Z0-9_]+)\b/g)].map(m => m[1] || m[2]));
       // The account script's sentences are the account's messages, shown as they come (Settings, the account sheets).
-      const says = e => /toast|noteOnce|syncAndSay|setCloud/.test(e.kind) || (e.kind === 'text' && named.has(e.in)) || (e.file === 'scripts/cloud-supabase.js' && /[.!?]$/.test(e.text.trim()));
+      // Since 2.94 every message's words are in the registry (src/app/messages.ts), listed as kind message.
+      const says = e => e.kind === 'message' || /toast|noteOnce|syncAndSay|setCloud/.test(e.kind) || (e.kind === 'text' && named.has(e.in)) || (e.file === 'scripts/cloud-supabase.js' && /[.!?]$/.test(e.text.trim()));
       const long = list.filter(e => says(e) && words(e.text).split(/\s+/).filter(w => /[A-Za-z]/.test(w)).length > WORDS.toast);
       ok(!long.length, `3. no message runs past ${WORDS.toast} words`, long.map(e => `${e.file}:${e.line}: ${e.text.slice(0, 140)}`));
     }
@@ -247,7 +249,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       // a tip or a help line (W-2). Read from the source; a name that opens its text is a label or a title, not a mention,
       // and so is a text of three words or fewer, or a short title ending in a question mark.
       const NAMES = ['Plan', 'Stats', 'History', 'Settings', 'Undo', 'Discard', 'Resume', 'Finish', 'Recently Deleted', 'Weekly Set Targets', 'Default Targets', 'Set a Target', 'Your Training', 'Save Now', 'Export Backup', 'Change Photo', 'Create Account', 'Save for Later', 'Short on Time', 'Make It Lighter', 'New from a Template', 'Your Data and Backups', 'Add to Home Screen', 'Guide', 'Muscle Map', 'More Options', 'Measurements', 'Apply', 'Copy Diagnostics', 'Report a Problem', 'Log a Past Workout', 'Type or Dictate Sets'];
-      const KINDS = /toast|confirmBox|\bask\b|tip|help|howText|noteOnce|syncAndSay|setCloud|text \((msg|why)\)/;
+      const KINDS = /^message$|toast|confirmBox|\bask\b|tip|help|howText|noteOnce|syncAndSay|setCloud|text \((msg|why)\)/;
       const bare = t => t.replace(/\*\*[^*]+\*\*/g, m => ' '.repeat(m.length)).replace(/<b>.*?<\/b>/g, m => ' '.repeat(m.length));
       const plain = [];
       for (const e of list) {
@@ -545,18 +547,18 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     // No bracketed aside (V, 2026-12-19 and 2026-12-20): "(Optional)", "(5 to 10, in halves)", "(kept for next time)".
     const asides = hits(/\([^()]*[A-Za-z]{2}[^()]*\)/g);
     console.log(`note 11. bracketed asides ${asides.length}`);
-    ok(asides.length <= 258, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
+    ok(asides.length <= 254, '11. bracketed asides in what a lifter reads: no more than in 2.92, and falling', [asides.length, ...asides.slice(0, 20)]);
     // Never "as shown" or any shorthand for which numbers are recorded (V, 2026-12-14): say them.
     const asShown = hits(/\bas shown\b/gi);
-    ok(asShown.length <= 6, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
+    ok(asShown.length <= 0, '11. "as shown" in what a lifter reads: no more than in 2.92, and falling', [asShown.length, ...asShown]);
     // US spelling (V, 2026-12-20: "license").
     const brit = hits(/\b(grey(?:s|ed|ing)?|colour(?:s|ed|ing|ful)?|favour\w*|behaviour\w*|organis(?:e|ed|es|ing|ation)|recognis(?:e|ed|es|ing)|realis(?:e|ed|es|ing)|centre\w*|metres?|litres?|programmes?|analys(?:e|ed|es|ing)|optimis(?:e|ed|es|ing|ation)|minimis\w*|maximis\w*|prioritis\w*|customis\w*|summaris\w*|labelled|labelling|cancelled|cancelling|travelled|modelled|honour\w*|neighbour\w*|licence|defence|practise[sd]?|catalogue|whilst|amongst)\b/gi);
     console.log(`note 11. British spellings ${brit.length}`);
-    ok(brit.length <= 31, '11. British spellings in what a lifter reads: no more than in 2.92, and falling', [brit.length, ...brit]);
+    ok(brit.length <= 29, '11. British spellings in what a lifter reads: no more than in 2.92, and falling', [brit.length, ...brit]);
     // One word for one thing: "workout" on screen, never "session" (docs/GLOSSARY.md).
     const session = hits(/\bsessions?\b/gi);
     console.log(`note 11. "session" ${session.length}`);
-    ok(session.length <= 243, '11. "session" where the glossary says "workout": no more than in 2.92, and falling', [session.length, ...session.slice(0, 20)]);
+    ok(session.length <= 227, '11. "session" where the glossary says "workout": no more than in 2.92, and falling', [session.length, ...session.slice(0, 20)]);
     // No em dash and no exclamation mark anywhere a lifter reads (Copy, CLAUDE.md): none today, and none may come.
     const loud = hits(/—|!(?=\s|$)/g);
     ok(!loud.length, '11. no em dash and no exclamation mark in anything a lifter reads', loud);
@@ -567,6 +569,15 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     ok(!units.length, '11. lb and kg only: no "lbs" or "kgs" in anything a lifter reads', units);
     const slogan = hits(/\b(seamless(ly)?|leverag(e|es|ed|ing)|delv(e|es|ing)|robust|elevat(e|es|ed|ing)|empower\w*|game[- ]chang\w*|streamlin\w*|effortless\w*|cutting[- ]edge|tailored|supercharg\w*|level up|journey|holistic|synerg\w*|revolutioni[sz]\w*|transformative|unleash\w*|curated|dive into|deep dive|crush (it|your)|beast mode|you'?ve got this|whether you'?re)\b/gi);
     ok(!slogan.length, '11. none of the words that read as written by an AI or an advert (seamless, leverage, journey, unleash and the like)', slogan);
+  }
+  if (run(12)) {
+    // 12. The effort scale's choices in Settings name the scale and its range in words, no brackets (2.94, V's item 96:
+    // "RPE (5 to 10, in halves)" read as an aside).
+    const P = await phone(demo);
+    const opts = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      return [...document.querySelectorAll('#view select[data-bind="rirScale"] option')].map(o => o.textContent.trim()); });
+    ok(opts.join(' | ') === 'RIR: whole reps, 0 to 5 | RIR: half reps, 0 to 5 | RPE: 5 to 10 in halves' && !opts.some(o => /[()]/.test(o)), '12. the effort scale\'s choices say the scale and its range, with no brackets', opts);
+    await P.browser.close();
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

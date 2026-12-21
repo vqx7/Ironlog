@@ -88,7 +88,7 @@ function xlsx(rows) {
     const want = ['2026-09-20 Push day: Barbell Bench Press [83.9x8 83.9x7 83.9x6]; Incline DB Press [27.2x10 27.2x10 27.2x10]; DB Lateral Raise [11.3x15 11.3x12]; Triceps Pressdown [22.7x12 22.7x12 22.7x12]',
       '2026-09-22 Imported: Barbell Back Squat [102.1x5 102.1x5 102.1x5 102.1x5 102.1x5]; Pull-Up [0x10 0x8 0x8]; Plank [0x60]'];
     ok(JSON.stringify(got) === JSON.stringify(want), 'notes: every exercise, set, date and unit as written (185x8, 3x10 @ 60, sets on the next lines, 50 x 12 x 3, 225 5x5, bodyweight, seconds)', got);
-    ok(await ev(() => window.__ironlog.ui.tab === 'history' && /Imported 2 sessions/.test(document.getElementById('toast').innerText) && !!document.querySelector('#toast button')), 'after importing: History, with an Undo');
+    ok(await ev(() => window.__ironlog.ui.tab === 'history' && /Imported 2 workouts/.test(document.getElementById('toast').innerText) && !!document.querySelector('#toast button')), 'after importing: History, with an Undo');
     ok(await ev(() => window.__ironlog.state.sessions.every(s => s.free === true)), 'imported sessions are freestyle, so a routine\'s next up does not move');
     // The same paste again adds nothing.
     await openImp(A); await A.page.fill('#impText', NOTES); await A.page.click('[data-act="impRead"]'); await wait(300);

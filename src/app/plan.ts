@@ -89,7 +89,7 @@ import type { Field } from './view';
 import type { Part } from './view';
 import type { Day, Exercise, PlanItem, Routine } from './types';
 import { confirmBox, render, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { bwWarn } from './bwnudge';
 import { refreshEx, syncDraftPlan } from './worksets';
 import { parkedNames } from './park';
@@ -440,7 +440,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    if (gone) toast(`${exName(gone.exId)} removed`, true);
+    if (gone) sayWith('exRemovedFrom', { lift: exName(gone.exId) });
   },
   libAdd(t) {
     const R = curRoutineB();
@@ -455,7 +455,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(`Added to ${dayLabel(R, ui.bTarget)}`);
+    sayWith('addedTo', { day: dayLabel(R, ui.bTarget) });
   },
   rActive() {
     const id = ui.bRoutine;
@@ -468,7 +468,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     ui.todayDay = null;
     render();
-    toast('Active routine changed');
+    say('activeChanged');
   },
   rClean() {
     const c = routineClutter();
@@ -492,7 +492,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (!done) return;
         if (!state.routines.find(r => r.id === ui.bRoutine)) ui.bRoutine = state.activeRoutineId;
         render();
-        toast(`${n} routine${n > 1 ? 's' : ''} removed`, true);
+        sayWith('routinesRemoved', { n });
       },
       true
     );
@@ -544,7 +544,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         }
         ui.bRoutine = state.activeRoutineId;
         render();
-        toast('Routine deleted', true);
+        say('routineDeleted');
       },
       true
     );
@@ -561,7 +561,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.bTarget = R.days.length - 1;
     ui.dayFocus = undefined;
     rerenderKeepScroll();
-    toast(`Day ${R.days.length} added`);
+    sayWith('dayAdded', { n: R.days.length });
   },
   dAddRest() {
     const R = curRoutineB();
@@ -573,7 +573,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(`Day ${R.days.length} added as rest`);
+    sayWith('restDayAdded', { n: R.days.length });
   },
   dFold(t) {
     const R = curRoutineB();
@@ -616,7 +616,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const i = num(t.dataset.day);
     if (R.schedule === 'weekly') return;
     if (R.days.length < 2) {
-      toast('A cycle needs at least one day');
+      say('cycleNeedsDay');
       return;
     }
     const d = R.days[i];
@@ -629,7 +629,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const R2 = state.routines.find(r => r.id === rid);
       const j = R2 ? R2.days.findIndex(x => x.id === did) : -1;
       if (!R2 || j < 0 || R2.days.length < 2) {
-        toast('That day changed on another device. Nothing was removed.');
+        say('dayChangedElsewhere');
         rerenderKeepScroll();
         return;
       }
@@ -637,7 +637,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (ui.bTarget >= R2.days.length) ui.bTarget = R2.days.length - 1;
       ui.todayDay = null;
       rerenderKeepScroll();
-      toast(`${d.name} removed`, true);
+      sayWith('dayRemoved', { day: d.name });
     };
     if (d.items.length)
       confirmBox(
@@ -697,7 +697,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { core: true, check: () => state.exercises.some(x => x.id === id), undo: true }
         );
         rerenderKeepScroll();
-        if (done) toast('Exercise deleted', true);
+        if (done) say('exerciseDeleted');
       },
       true
     );
@@ -798,7 +798,7 @@ function itemChange(t: Field): void {
     },
     { core: true }
   );
-  if (range) toast(`Range set to ${range}`);
+  if (range) sayWith('rangeSet', { range });
   rerenderKeepScroll();
 }
 
@@ -887,12 +887,7 @@ export function planChange(t: Field): boolean {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    toast(
-      on
-        ? `${d.name || 'Day'} is now a rest day. Its exercises are kept.`
-        : `${d.name || 'Day'} is a training day again`,
-      true
-    );
+    sayWith(on ? 'nowRestDay' : 'trainingAgain', { day: d.name || 'Day' });
     return true;
   }
   if (t.dataset.moveto) {
@@ -916,7 +911,7 @@ export function planChange(t: Field): boolean {
       { core: true }
     );
     rerenderKeepScroll();
-    toast(`Moved to ${dayLabel(f.r, to)}${pm ? `, ${pmNameOf(dest)}` : ''}`);
+    sayWith('movedToDay', { day: dayLabel(f.r, to), pm: pm ? pmNameOf(dest) : null });
     return true;
   }
   return false;
@@ -938,7 +933,7 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       },
       { core: true }
     );
-    if (nameTaken(R.name, R.id)) toast('Another routine has the same name');
+    if (nameTaken(R.name, R.id)) say('routineNameSame');
     render();
   },
   rSchedule(t) {
@@ -946,7 +941,7 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
     const v = t.value === 'weekly' ? 'weekly' : 'cycle';
     if (v === R.schedule) return;
     if (v === 'weekly' && R.days.length > WEEK_DAYS) {
-      toast(`**Fixed Weekdays** needs exactly ${WEEK_DAYS} days. Remove ${R.days.length - WEEK_DAYS} first.`);
+      sayWith('weekdaysNeedSeven', { days: WEEK_DAYS, over: R.days.length - WEEK_DAYS });
       rerenderKeepScroll();
       return;
     }
@@ -966,7 +961,7 @@ export const PLAN_BINDS: Readonly<Record<string, (t: Field) => void>> = {
     );
     ui.todayDay = null;
     rerenderKeepScroll();
-    toast(v === 'weekly' ? 'Days are now pinned to Monday to Sunday' : 'Days are now a numbered cycle', true);
+    say(v === 'weekly' ? 'daysPinned' : 'daysCycle');
   },
   bLibM(t) {
     ui.bLibM = t.value;
@@ -1054,7 +1049,7 @@ export function dropDay(evt: DragEnd): void {
     ui.todayDay = null;
     ui.bTarget = 0;
     const d = R.days[ni];
-    toast(`${(d && d.name) || 'Day'} is now ${dayLabel(R, ni)}`);
+    sayWith('dayIsNow', { day: (d && d.name) || 'Day', place: dayLabel(R, ni) });
   });
 }
 
@@ -1080,7 +1075,7 @@ export function dropLib(evt: DragEnd): void {
       },
       { core: true }
     );
-    toast(`${exName(exId)} added to ${dayLabel(R, to)}`);
+    sayWith('exAddedToDay', { lift: exName(exId), day: dayLabel(R, to) });
   });
 }
 
@@ -1097,5 +1092,5 @@ export function dayKey(dg: HTMLElement, up: boolean): void {
   const n = document.querySelector<HTMLElement>(`.dgrip[data-di="${j}"]`);
   if (n) n.focus();
   const d = R.days[j];
-  toast(`${(d && d.name) || 'Day'} is now ${dayLabel(R, j)}`);
+  sayWith('dayIsNow', { day: (d && d.name) || 'Day', place: dayLabel(R, j) });
 }

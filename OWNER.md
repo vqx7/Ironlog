@@ -65,6 +65,9 @@ What the right answer looks like, in short (the whole of it is `SUPABASE.md` Par
 - `feedback`: `signed-in people can add`, cmd `INSERT`, with_check `(user_id = ( SELECT auth.uid() AS uid))`, and `readers read feedback`, cmd `SELECT`. `feedback_readers`: `see own reader row`, cmd `SELECT`, using `(user_id = ( SELECT auth.uid() AS uid))`.
 - No other table in `public`; `storage`'s `objects` and `buckets` on, with no policy.
 
+### E3. Confirm how long a sign-in code and a reset link last (1 minute, read-only)
+Status: to do. The app says "1 hour" on the screens that send them (2.94); this checks that is the project's setting. Supabase, the live project > **Authentication** > **Sign In / Providers** > **Email** > **Email OTP Expiration**: it should read **3600** (seconds). If it reads another number, tell Claude the number; nothing needs changing in Supabase.
+
 ### D5. Lock down every account (about 30 minutes, once)
 Status: to do; tell Claude where each step stands. Step 3's Dependabot alerts are on (checked by Claude on 2026-12-20, no open alerts). Each step is free, and none of them stops Claude from building and publishing.
 1. **Your email** (the one every reset link goes to): turn on two-step verification with an authenticator app or a passkey. Everything else can be reset from this inbox, so it comes first.

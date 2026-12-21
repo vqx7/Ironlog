@@ -106,6 +106,8 @@ fs.cpSync(path.join(ROOT, 'dist-preview'), path.join(tmp, 'preview'), { recursiv
   await ev(() => new Promise(res => { localStorage.removeItem('ironlog.v1'); localStorage.removeItem('ironlog.v1.wal'); const r = indexedDB.deleteDatabase('ironlog-log'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await openData();
   ok(await ev(() => !!document.querySelector('#view [data-act="previewCopy"]')), 'Settings > Your data in the preview offers Copy my log from Ironlog');
+  // 2.94 (V's item 84): the button says what it does; "Copy My Log In" read like signing in.
+  ok(await ev(() => document.querySelector('#view [data-act="previewCopy"]').textContent.trim() === 'Copy My Log from the App'), 'its button says Copy My Log from the App, not Copy My Log In', await ev(() => document.querySelector('#view [data-act="previewCopy"]').textContent));
   await ev(() => window.__ironlog.ACT.previewCopy()); await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }, null, { timeout: 10000 });
   ok(await ev(() => /Replace the preview log/.test(document.getElementById('modal').innerText) && /1 session/.test(document.getElementById('modal').innerText)), 'with a preview log already there it asks first, naming what Ironlog has');
   await page.click('#modal [data-act="mOk"]'); await wait(400);

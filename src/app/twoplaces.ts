@@ -32,15 +32,12 @@ export function draftNote(prev: unknown, kept?: Kept, where = 'on another device
      on a save that did not upload. The draft goes up last, so in the
      ordinary case the session is already here and this says saved. */
   if (P.editingId) {
-    if (!d) fx.toast('The edit in progress was closed on another device.');
+    if (!d) fx.say('editClosedElsewhere');
     else if (d.editingId) {
       const s = state.sessions.find(x => x.id === d.editingId);
-      fx.toast(
-        s
-          ? `Now editing ${s.dayName || 'a session'}, ${fmtDate(s.date)}, opened on another device.`
-          : 'A different saved session was opened for editing on another device.'
-      );
-    } else fx.toast('The edit in progress was replaced by the workout on another device.');
+      if (s) fx.sayWith('editingElsewhere', { day: s.dayName || 'a workout', date: fmtDate(s.date) });
+      else fx.say('editingOtherElsewhere');
+    } else fx.say('editReplacedElsewhere');
     return;
   }
   // What became of the sets ticked here (keepLost) is said with it: joined to the session the other phone
@@ -48,21 +45,12 @@ export function draftNote(prev: unknown, kept?: Kept, where = 'on another device
   // either finished there or kept there from this copy; either way its sets are in History, and that is what is said.
   // Where it happened: another device, or another tab of this phone for a tab's merge (mergeIn).
   const saved = state.sessions.some(s => s.id === P.id);
-  fx.toast(
-    kept === 'joined' || kept === 'cardioJoined'
-      ? `Your workout was saved ${where}. Sets done here since were added to it.`
-      : kept === 'changed'
-        ? `Your workout was saved ${where}. Your changes here were added to it.`
-        : kept === 'saved' || kept === 'cardio'
-          ? `Your workout was ${state.draft ? 'replaced by the one' : 'closed'} ${where}. Your ${kept === 'saved' ? 'sets are' : 'cardio is'} in **History**.`
-          : state.draft
-            ? saved
-              ? `Your workout was replaced by the one ${where}. Your sets are in **History**.`
-              : `Your workout was replaced by the one ${where}.`
-            : saved
-              ? `Your workout was saved ${where}.`
-              : `Your workout was closed ${where}.`
-  );
+  if (kept === 'joined' || kept === 'cardioJoined') fx.sayWith('savedJoined', { where });
+  else if (kept === 'changed') fx.sayWith('savedChanged', { where });
+  else if (kept === 'saved' || kept === 'cardio')
+    fx.sayWith('keptInHistory', { where, open: !!state.draft, cardio: kept === 'cardio' });
+  else if (state.draft) fx.sayWith(saved ? 'replacedSaved' : 'replaced', { where });
+  else fx.sayWith(saved ? 'savedElsewhere' : 'closedElsewhere', { where });
 }
 /* The copy of the workout in progress that loses a merge is never dropped:
    its ticked sets go into the log as a session,
@@ -187,11 +175,11 @@ function edited(date: string, keys: readonly string[]): void {
 }
 /** Says what became of the account's copy of a workout that lost a merge here (keepLost): the sets ticked or the cardio logged on the other phone, saved, or added to the session saved here. */
 export function lostNote(kept: Kept): void {
-  if (kept === 'saved') fx.toast('Sets ticked on another device were saved in **History**.');
-  else if (kept === 'joined') fx.toast('Sets ticked on another device were added to the session saved here.');
-  else if (kept === 'cardio') fx.toast('Cardio logged on another device was saved in **History**.');
-  else if (kept === 'cardioJoined') fx.toast('Cardio logged on another device was added to the session saved here.');
-  else if (kept === 'changed') fx.toast('Changes made on another device were added to the session saved here.');
+  if (kept === 'saved') fx.say('setsSavedHistory');
+  else if (kept === 'joined') fx.say('setsAddedHere');
+  else if (kept === 'cardio') fx.say('cardioSavedHistory');
+  else if (kept === 'cardioJoined') fx.say('cardioAddedHere');
+  else if (kept === 'changed') fx.say('changesAddedHere');
 }
 /** Says how many records were edited on two devices, if any (the later edit kept). */
 /* What a clash kept, in words that are true of it. Between devices the later edit is kept, by each document's time
@@ -208,11 +196,6 @@ export function conflictNote(stat: { conflicts: number; byTime?: number }, tabs 
     'sync-conflict',
     `${n} record(s) edited ${tabs ? `in two tabs; kept ${later ? 'the later change' : "the other tab's copy"}` : 'on two devices; kept the later edit'}`
   );
-  const items = `${n} item${n === 1 ? ' was' : 's were'}`,
-    was = n === 1 ? ' was' : 's were';
-  fx.toast(
-    tabs
-      ? `${items} changed in two tabs at once. ${later ? `The later change${was}` : `The other tab's change${was}`} kept.`
-      : `${items} edited on two devices. The later edit was kept.`
-  );
+  if (tabs) fx.sayWith('changedInTabs', { n, later });
+  else fx.sayWith('editedOnTwo', { n });
 }

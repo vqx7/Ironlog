@@ -10,7 +10,6 @@ import { html, render as draw } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { APP_VERSION, DARK_BG, STORAGE_ID, VERSION_LINE } from './config';
 import { ACCENT0 } from './layout';
-import { DIRTY_SAID } from './format';
 import { numIn } from './util';
 import { MENU_ICON } from './icons';
 import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
@@ -21,7 +20,7 @@ import { coarse } from './env';
 import { sheetClear, sheetDraw } from './sheets';
 import { drawScreen, drawnBeforeToday, keepUnits, markup } from './view';
 import { stopTimer, wakeOff } from './timer';
-import { noteOnce, toast } from './toast';
+import { say, sayOnce, sayWith } from './toast';
 import { tipLabels } from './tips';
 import { pageTo, pageY, screenKey, screenPlace } from './frame';
 import { timed } from './timing';
@@ -203,7 +202,7 @@ export function pageBack(): void {
   if (ui.modal) {
     if (ui.modal.dirty) {
       modalPush();
-      toast(DIRTY_SAID);
+      say('saveOrCancel');
       return;
     }
     closeModal();
@@ -473,9 +472,8 @@ function photoTip(ph: string): void {
     prefDel(PHOTO_TIP);
     setTimeout(
       () =>
-        noteOnce(
-          'Your profile photo looks soft. Tap it in the menu and choose **Change Photo**.',
-          PHOTO_TIP_MS.show,
+        sayOnce(
+          'photoSoft',
           seen => {
             if (seen) prefSet(PHOTO_TIP, '1');
           },
@@ -512,7 +510,7 @@ export function setSaveState(): void {
   if (!el) return;
   const { cls, txt } = saveStateNow();
   const notSaving = cls === 'bad';
-  if (notSaving && !notSavingSaid) toast(txt, null, null, 'notice');
+  if (notSaving && !notSavingSaid) sayWith('notSaving', { said: txt });
   notSavingSaid = notSaving;
   // The profile photo, where this phone keeps one, takes the menu icon's place; the save state's dot stays on it.
   const ph = photoUrl();

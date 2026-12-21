@@ -9,7 +9,7 @@
 import { html, nothing, render } from 'lit-html';
 import { ui } from './store';
 import { saveNow } from './sync';
-import { toast } from './toast';
+import { say } from './toast';
 
 declare global {
   interface Window {
@@ -58,7 +58,7 @@ export function updateStart(changed: () => void): void {
 export const UPDATE_ACTS = {
   appUpdate(): void {
     if (ui.modal && ui.modal.dirty) {
-      toast('Save or cancel first. Your changes are still here.');
+      say('saveOrCancel');
       return;
     }
     saveNow();

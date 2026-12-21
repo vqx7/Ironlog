@@ -63,18 +63,18 @@ const T = '2026-11-06';
     await del();
     const u1 = await undo();
     ok(await has(), '1. Undo after the second delete brings the session back', u1);
-    ok(!/step/i.test(u1) && /session deleted/i.test(u1), '1. Undo says what it took back, "Session deleted", with no count of steps (2.29: "Undone. 2 steps left")', u1);
+    ok(!/step/i.test(u1) && /workout deleted/i.test(u1), '1. Undo says what it took back, "Workout deleted", with no count of steps (2.29: "Undone. 2 steps left")', u1);
     const u2 = await undo();
     ok(!(await has()) && /restored/i.test(u2) && !/step/i.test(u2), '1. the next Undo takes back the Restore, and says so (2.29: "Nothing to Undo there", the delete\'s stale step)', { u2, has: await has() });
     const u3 = await undo();
-    ok((await has()) && /session deleted/i.test(u3), '1. the next takes back the first delete: one history, newest first', u3);
+    ok((await has()) && /workout deleted/i.test(u3), '1. the next takes back the first delete: one history, newest first', u3);
     const u4 = await undo();
     ok(/nothing left to undo/i.test(u4), '1. (a guard) with nothing kept, Undo says so', u4);
 
     // Settings' button names the change it would take back, not a count.
     await del();
     const btn = await ev(async () => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); await new Promise(q => setTimeout(q, 150)); const b = document.querySelector('#view [data-act="undo"]'); return b ? { text: b.textContent.replace(/\s+/g, ' ').trim(), tip: b.dataset.tip || '' } : null; });
-    ok(btn && /session deleted/i.test(btn.text) && !/available/i.test(btn.text), '1. Settings\' Undo button names the change it takes back (2.29: "Undo last delete or reset (N available)")', btn);
+    ok(btn && /workout deleted/i.test(btn.text) && !/available/i.test(btn.text), '1. Settings\' Undo button names the change it takes back (2.29: "Undo last delete or reset (N available)")', btn);
     ok(btn && !/not undoable/i.test(btn.tip), '1. its tip no longer says edits cannot be undone, which was wrong (goals, plans and units are undoable)', btn);
 
     // A step whose change has since been changed again reads as a sentence a lifter follows.

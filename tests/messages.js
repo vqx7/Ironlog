@@ -25,6 +25,11 @@
 //      ready-made routine, a workout, Finish, the recap, Today again. Read every 40 ms, Today never shows two lines
 //      at once (2.78: "Only on this phone" and "Get the app" together after the first workout), and news or a note
 //      never shows over an open sheet.
+//   8  Refresh, reopening, a tab switch and a sign-in never repeat or stack a message (2.94; V's items 2, 22): on the
+//      built app against the stand-in server, every message shown is read every 40 ms. Creating an account on a phone
+//      with a log and an open workout, and signing in on a second phone with a log of its own, say each message once;
+//      reloading either phone, opening it again in a new tab, and going through every tab say nothing said before. A
+//      guard: 2.93 holds it (item 2's two offers on refresh were ended in 2.78.1), and the registry must keep it.
 // MESSAGES_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -325,6 +330,115 @@ const tapAway = P => P.page.mouse.click(195, 420);
     ok(!two.length, '7. Today never shows two lines at once, read every 40 ms through the first visit (2.78: two after the first workout)', two.slice(0, 3));
     ok(!overSheet.length, '7. news or a note never shows over an open sheet through the first visit (2.78: the locked-screen note over Finish and the recap)', overSheet.slice(0, 3));
     ok(!errors.length, '7. no page errors', errors);
+    await browser.close(); if (fake.close) fake.close();
+  }
+
+  if (run(8)) {
+    // The built app, its account code against the stand-in server, at phone size.
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const H = require('./h');
+    const { start, quietHibp } = require('./fake-supabase');
+    H.build();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-msg8-'));
+    fs.cpSync(path.join(__dirname, '..', 'dist'), tmp, { recursive: true });
+    const fake = await start(tmp);
+    const html = fs.readFileSync(path.join(tmp, 'index.html'), 'utf8');
+    fs.writeFileSync(path.join(tmp, 'index.html'), H.cspFix(html.replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
+    const APP = fake.base + '/ironlog/';
+    const browser = await H.engine.launch();
+    const errors = [];
+    // Every message as it shows, read every 40 ms from the first draw: its words and whose it is. A message counts again
+    // only once it has gone, or changed its words, so one message staying up is one message.
+    const watch = () => {
+      let last = '';
+      window.__msgs = [];
+      setInterval(() => {
+        const t = document.getElementById('toast');
+        const text = t && !t.hidden ? ((t.querySelector('span') || t).textContent || '').trim() : '';
+        if (text && text !== last) window.__msgs.push({ text, by: t.dataset.by || 'tap', step: window.__step || '' });
+        last = text;
+      }, 40);
+    };
+    const phone = async () => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+      await quietHibp(ctx);
+      await ctx.addInitScript(watch);
+      const page = await ctx.newPage();
+      page.on('pageerror', e => errors.push(e.message));
+      await page.goto(APP); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
+      const D = { ctx, page, ev: (f, a) => page.evaluate(f, a) };
+      D.step = n => D.ev(n => { window.__step = n; }, n);
+      D.msgs = () => D.ev(() => window.__msgs.slice());
+      return D;
+    };
+    // A lifter's phone in use: two workouts logged, the install offer and the wake tip seen, and a workout open.
+    const inUse = (D, id, w) => D.ev(([id, w]) => {
+      const L = window.__ironlog; const R = L.state.routines[0];
+      localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
+      L.state.settings.onboarded = true;
+      for (const [k, date] of [[1, '2026-11-02'], [2, '2026-11-05']])
+        L.state.sessions.push({ id: id + k, date, dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w, r: 8, rir: null, warm: false, drop: false, done: true }] }] });
+      L.invalidate(); L.saveNow(); L.render();
+    }, [id, w]);
+    const openWorkout = async D => { await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await D.page.click('.hero [data-act="startSession"]'); await wait(400); };
+    const fill = async (D, email, pw) => {
+      await D.page.fill('#modal [data-abind="email"]', email); await D.page.fill('#modal [data-abind="pw"]', pw);
+      await D.page.click('#modal [data-act="acctSubmit"]');
+      await D.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 }); await wait(150);
+    };
+    const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
+    const acctSheet = async (D, mode) => {
+      await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+      await D.page.click(`#acctPanel [data-act="acctOpen"][data-mode="${mode}"]`); await wait(150);
+    };
+    // The same words said twice in one visit: a repeat. The lifter's own taps are none here, so every message counts.
+    const twice = list => { const seen = new Set(), out = []; for (const m of list) { if (seen.has(m.text)) out.push(m); seen.add(m.text); } return out; };
+    // What a later visit said that an earlier one had said already.
+    const again = (before, after) => after.filter(m => before.some(b => b.text === m.text));
+
+    // Phone A: a lifter with a log and an open workout creates an account.
+    const A = await phone();
+    await inUse(A, 'a', 100); await openWorkout(A);
+    await A.step('create account'); await acctSheet(A, 'signup');
+    await fill(A, 'v8@example.com', 'correct horse 8');
+    fake.confirm('v8@example.com');
+    await A.page.click('#modal [data-act="acctWaitNow"]').catch(() => {});
+    const aOn = await synced(A); await wait(5000);
+    const aSign = await A.msgs();
+    ok(aOn, '8. the first phone creates its account and saves its log there', aSign);
+    ok(!twice(aSign).length, '8. creating the account says each message once', aSign);
+    // Reload, then the app opened again in a new tab of the same phone, then every tab in turn.
+    await A.step('reload'); await A.page.reload(); await A.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await synced(A); await wait(5000);
+    const aRe = await A.msgs();
+    ok(!again(aSign, aRe).length && !twice(aRe).length, '8. reloading says nothing said before', { before: aSign, after: aRe });
+    const A2 = { page: await A.ctx.newPage() }; A2.ev = (f, a) => A2.page.evaluate(f, a);
+    A2.page.on('pageerror', e => errors.push(e.message));
+    await A.page.close();
+    await A2.page.goto(APP); await A2.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await synced(A2); await wait(5000);
+    const aOpen = await A2.ev(() => window.__msgs.slice());
+    ok(!again([...aSign, ...aRe], aOpen).length && !twice(aOpen).length, '8. opening the app again says nothing said before', { before: [...aSign, ...aRe], after: aOpen });
+    const before = (await A2.ev(() => window.__msgs.length));
+    for (const t of ['program', 'dash', 'history', 'settings', 'today', 'today']) { await A2.page.click(`#tabs [data-tab="${t}"]`); await wait(700); }
+    const aTabs = (await A2.ev(() => window.__msgs.slice())).slice(before);
+    ok(!aTabs.length, '8. going through every tab says nothing', aTabs);
+
+    // Phone B: a log of its own, signed in to the same account.
+    const B = await phone();
+    await inUse(B, 'b', 120);
+    await B.step('sign in'); await acctSheet(B, 'signin');
+    await fill(B, 'v8@example.com', 'correct horse 8');
+    const bOn = await synced(B); await wait(6000);
+    // A question the first sign-in asks is answered as most lifters would: keep both.
+    const q = await B.ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.title : null; });
+    if (q) { await B.page.click('#modal [data-act="mOk"]'); await synced(B); await wait(5000); }
+    const bSign = await B.msgs();
+    ok(bOn, '8. the second phone signs in', bSign);
+    ok(!twice(bSign).length, '8. signing in on a phone with its own log says each message once', bSign);
+    await B.step('reload'); await B.page.reload(); await B.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 }); await synced(B); await wait(5000);
+    const bRe = await B.msgs();
+    ok(!again(bSign, bRe).length && !twice(bRe).length, '8. reloading the second phone says nothing said before', { before: bSign, after: bRe });
+    if (process.env.MSG8_SHOW) console.log(JSON.stringify({ aSign, aRe, aOpen, aTabs, bSign, bRe, q }, null, 1));
+    ok(!errors.length, '8. no page errors', errors);
     await browser.close(); if (fake.close) fake.close();
   }
 

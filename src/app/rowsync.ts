@@ -783,7 +783,7 @@ function sayFound(sd: Said): void {
   if (sd.mine) draftNote(sd.mine.prev, sd.mine.sets ?? undefined);
   if (sd.held && !heldSaid) {
     heldSaid = true;
-    fx.toast('A workout is open on another device. This one saves when you finish.');
+    fx.say('workoutOpenElsewhere');
   }
 }
 /** Lets go of a workout kept here once it is no longer open (finished, its session sent alone, or discarded): the

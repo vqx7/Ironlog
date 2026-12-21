@@ -50,7 +50,7 @@ import { LIMITS, within } from './records';
 
 import { rerenderKeepScroll } from './page';
 
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
 /** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
@@ -296,7 +296,7 @@ export function workoutChange(t: Field): boolean {
       );
     else {
       t.value = d.durMin ? String(d.durMin) : '';
-      toast(`Minutes from 1 to ${LIMITS.minutes}`);
+      sayWith('minutesRange', { most: LIMITS.minutes });
     }
     return true;
   }
@@ -313,7 +313,7 @@ export function workoutChange(t: Field): boolean {
       if (moved && !d.editingId) rerenderKeepScroll();
     } else {
       t.value = d.date;
-      toast('A session cannot be dated in the future');
+      say('pickEarlierDate');
     }
     return true;
   }
@@ -367,7 +367,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
     rerenderKeepScroll();
     const n = document.querySelector<HTMLElement>(`.bgrip[data-b="${j}"]`);
     if (n) n.focus();
-    toast(`Moved to position ${j + 1}`);
+    sayWith('movedTo', { pos: j + 1 });
     return true;
   }
   return false;

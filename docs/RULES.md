@@ -297,7 +297,8 @@ Strength shows wins, the lifts moving up, and weak spots by muscle in strength t
 falling, or flat with a lift stalled), the muscles rising and holding in a line each; a stalled lift is said on its
 own card and in its workout; a time window or a change over time is never cut as clutter (V,
 2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
-(`regionWk`), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
+(`regionWk`), an average saying its number and how many weeks it is of, the weeks themselves and any left out in its i
+(2.94, walkthrough item 170 b, `tests/r69.js` section 7), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
 (Auto, 4, 5, 6 or 8 weeks), the day grid reaches back 6 months or all of it, and Weight Lifted shows load times reps
 week by week, Today's lifted line opening it; the radar on
 Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
@@ -350,9 +351,18 @@ never show over one, and a one-time note goes through `noteOnce`, never its own 
 carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
 (`tests/hygiene.js`).
 
-**Sources:** V's rulings of 2026-11-10, 2026-11-25; releases 2.48, 2.78.1.
+With reps in reserve on and left blank on nearly every set of the last three workouts, the recap says once that it
+can be turned off (2.94, `tests/session.js` L-60); a new install, where it starts off, is told once on its first recap
+that it can be turned on.
 
-**Tests:** `tests/messages.js`, `tests/hygiene.js`.
+Every message is declared once, in the registry (`messages.ts`, 2.94; master plan, Change 7): its words, whose it is
+(a tap's answer, news about the log, a note said once, a PR), when it is raised, its Undo and how long it stays.
+Nothing raises one outside it (`tests/hygiene.js` section 11), its words follow docs/GLOSSARY.md and the wording checks
+read each one, and refresh, reopening, a tab switch and a sign-in never repeat one (`tests/messages.js` section 8).
+
+**Sources:** V's rulings of 2026-11-10, 2026-11-25; releases 2.48, 2.78.1; walkthrough items 2, 9, 22, 77 (2.94).
+
+**Tests:** `tests/messages.js`, `tests/hygiene.js`, `tests/wording.js`.
 
 ## U. Undo (2.93; V, 2026-12-20, walkthrough items 130 and 132)
 
@@ -372,7 +382,7 @@ The exceptions, each with its reason:
   this phone.
 - "Demo data cleared. It never goes into an account.": the app's own step at a sign-in.
 - "The workout set aside was removed": the app's own step once the day it was kept until has passed, said as it goes.
-- "Session discarded" with nothing entered: nothing is lost.
+- "Workout discarded" with nothing entered: nothing is lost.
 - "Loads filled in": **Fill In Suggested Loads**, a switch the same tap reverses (to be removed in 3.1, item 87).
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.

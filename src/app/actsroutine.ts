@@ -23,7 +23,7 @@ import { act } from './act';
 import { nameTaken } from './display';
 import { profApplyList } from './settings';
 import { closeModal, openModal, render, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say, sayWith } from './toast';
 import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
@@ -53,7 +53,7 @@ function rNewDo(nm: string): void {
     );
     ui.bRoutine = blank.id;
     render();
-    toast('Reused your empty routine');
+    say('emptyReused');
     return;
   }
   const r: Routine = {
@@ -118,14 +118,14 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       render();
       /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: the weekly targets
          now its plan's show in Plan and Stats, and Your training's reps, reps in reserve and rest are on each lift. */
-      toast(`${r.name} is ready.`);
+      sayWith('routineReady', { name: r.name });
       // No bodyweight note over this message: Today's bodyweight card asks just below it.
       return;
     }
     if (same) {
       ui.bRoutine = same.id;
       render();
-      toast('You already have this routine unchanged. Opened it instead.');
+      say('routineSame');
       return;
     }
     act(
@@ -136,7 +136,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     ui.bRoutine = r.id;
     render();
-    toast(`${r.name} added. Tap **Make Active** to use it.`);
+    sayWith('routineAdded', { name: r.name });
   },
   rNew() {
     openModal({ kind: 'routineNew' });
@@ -145,11 +145,11 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const el = document.getElementById('rNewName');
     const nm = (el instanceof HTMLInputElement ? el.value : '').slice(0, LIMITS.name).trim();
     if (!nm) {
-      toast('Give the routine a name');
+      say('nameTheRoutine');
       return;
     }
     if (nameTaken(nm)) {
-      toast('A routine already has that name. Pick another.');
+      say('routineNameTaken');
       return;
     }
     closeModal();
@@ -166,7 +166,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const R = state.routines.find(r => r.id === u.rid);
     const day = R && R.days.find(x => x.id === u.dayId);
     if (!day) {
-      toast('That routine day no longer exists');
+      say('dayGone');
       return;
     }
     // The workout it was done as: the day's second, or its first, so an exercise added in the second goes into the second.
@@ -212,6 +212,6 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     render();
-    toast(`${u.dayName} updated`, true);
+    sayWith('dayUpdated', { day: u.dayName });
   }
 };

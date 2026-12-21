@@ -27,13 +27,13 @@ import type { MuscleStatus } from './weeks';
 import { lowSt, metSt } from './volume';
 import { musTrend } from './coach';
 import { NIL } from './format';
-import { andList, r1, today } from './util';
+import { andList, r1, today, upFirst } from './util';
 import { actualAvg4, hasTarget, IDX, muscleStatus, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
 import { noLog, onTarget } from './display';
 import { section, tipButton } from './view';
-import { toast } from './toast';
+import { sayWith } from './toast';
 import { rerenderKeepScroll } from './page';
 
 /* ---------- the flat figures ---------- */
@@ -629,7 +629,10 @@ function map3dTap(cx: number, cy: number): void {
   // On an exercise's body a tap names the muscle; the week's numbers are on Today.
   const hb = b3Host();
   if (hb && hb.id === 'bm3dx' && B3.ex) {
-    toast(`${ML[m] || m}${m === B3.ex.main ? ': main' : B3.ex.help.includes(m) ? ': helper' : ''}`);
+    sayWith('muscleOf', {
+      muscle: ML[m] || m,
+      role: m === B3.ex.main ? 'main' : B3.ex.help.includes(m) ? 'helper' : null
+    });
     return;
   }
   ui.mapSel = ui.mapSel === m ? null : m;
@@ -805,9 +808,9 @@ export function mapCard(): TemplateResult {
               : '';
     detail = html`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x.st === 'plan' ? ON_PLAN_TIP : nothing}>${where}</span></div><p class="small u-m4-0-6">${
       src === 'avg' && avg
-        ? `${hsw(x.v)} on average over ${avgWeeksTxt(avg)}`
+        ? `${hsw(x.v)}, ${avg._weeks}-week average`
         : `${r1(x.v)} hard set${r1(x.v) === 1 ? '' : 's'} so far this week`
-    }${tgt(sel)}. ${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+    }${tgt(sel)}. ${tr}${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
     const low = MK.filter(m => hasTarget(m) && lowSt(S(m)));
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(

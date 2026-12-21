@@ -3,7 +3,7 @@
    timer's buttons, a question's answers, and the backup and spreadsheet
    exports. Each change to the log goes through `act`. */
 
-import { APP_NAME, APP_VERSION, FILE_PREFIX, STORAGE_ID } from './config';
+import { APP_VERSION, FILE_PREFIX, STORAGE_ID } from './config';
 import { today } from './util';
 import { CARDIOL, CWHENL, MK, ML, noE1 } from './library';
 import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS } from './layout';
@@ -22,12 +22,13 @@ import { isStandalone, installKind } from './env';
 import { distShow, distU, machineLabels, machineName } from './display';
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
-import { toast, toastHide } from './toast';
+import { say, sayWith, toastHide } from './toast';
 import { obActive } from './today';
 import type { Tap } from './workstate';
 import { csvGuard } from './importing';
 import { pageTo } from './frame';
 import { rirOff } from './effort';
+import type { FixedId } from './messages';
 
 /** Clears what earlier builds put in Recently deleted: a ready-made routine removed unchanged is not kept. Once, at start. */
 export function trashTidy(): void {
@@ -69,7 +70,7 @@ async function exportFile(
   data: string,
   filename: string,
   mime: string,
-  okMsg: string,
+  okMsg: FixedId,
   onSaved: (() => void) | null,
   fallbackTitle: string,
   fallbackHelp: string
@@ -84,11 +85,11 @@ async function exportFile(
       try {
         await dl.save({ filename, data });
         if (onSaved) onSaved();
-        toast(okMsg);
+        say(okMsg);
         return;
       } catch (e) {
         if (codeIs(e, 'declined')) {
-          toast('Save cancelled');
+          say('saveCancelled');
           return;
         }
         log('export', e);
@@ -106,11 +107,11 @@ async function exportFile(
       try {
         await navigator.share({ files: [file], title: filename });
         if (onSaved) onSaved();
-        toast(okMsg);
+        say(okMsg);
         return;
       } catch (e) {
         if (nameIs(e, 'AbortError')) {
-          toast('Save cancelled');
+          say('saveCancelled');
           return;
         }
         log('export', e);
@@ -155,7 +156,7 @@ async function exportFile(
     'Yes, I Have the File',
     () => {
       if (onSaved) onSaved();
-      toast('Backup recorded');
+      say('backupRecorded');
     },
     false,
     {
@@ -175,7 +176,7 @@ function exportBackup(): Promise<void> {
     data,
     `${FILE_PREFIX}-backup-${today()}.json`,
     'application/json',
-    'Backup saved',
+    'backupSaved',
     markExported,
     'Backup Text',
     'Copy all of this and keep it somewhere safe. Paste it into **Import** on any device to restore.'
@@ -301,7 +302,7 @@ export function exportCSV(): Promise<void> | undefined {
       ''
     ]);
   if (rows.length === 1) {
-    toast('No sessions to export');
+    say('noSessionsToExport');
     return undefined;
   }
   const data = rows.map(r => r.map(q).join(',')).join('\r\n');
@@ -309,7 +310,7 @@ export function exportCSV(): Promise<void> | undefined {
     data,
     `${FILE_PREFIX}-sets-${today()}.csv`,
     'text/csv',
-    'CSV saved',
+    'csvSaved',
     null,
     'CSV text',
     'Copy all of this and paste it into a spreadsheet. This is not a backup.'
@@ -335,17 +336,17 @@ export function photoChange(t: EventTarget | null): boolean {
   photoSet(f).then(
     why => {
       if (why) {
-        toast(why);
+        sayWith('photoRefused', { why });
         return;
       }
       prefSet(PHOTO_ASKED, '1');
       photoSyncSoon();
       photoShown();
-      toast('Photo added');
+      say('photoAdded');
     },
     (e: unknown) => {
       log('photo-set', e);
-      toast('This phone could not prepare the photo.');
+      say('photoNotPrepared');
     }
   );
   return true;
@@ -362,7 +363,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         photoRemove();
         photoSyncSoon();
         photoShown();
-        toast('Photo removed');
+        say('photoRemoved');
       },
       true
     );
@@ -401,8 +402,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         e.prompt();
         Promise.resolve(e.userChoice).then(
           (r: unknown) => {
-            if (r && typeof r === 'object' && 'outcome' in r && r.outcome === 'accepted')
-              toast(`Installing ${APP_NAME}. Open it from your home screen.`);
+            if (r && typeof r === 'object' && 'outcome' in r && r.outcome === 'accepted') say('installing');
             rerenderKeepScroll();
           },
           () => {
@@ -431,7 +431,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const el = document.querySelector(`#view > [data-sk="${k}"]`);
     if (el) el.scrollIntoView({ block: 'nearest' });
     const lab = (HIDEABLE.find(x => x[0] + ':' + x[1] === k) || [])[2] || 'Section';
-    toast(`${lab} added. Hide it again in **Settings**, **Layout**.`);
+    sayWith('sectionShown', { label: lab });
   },
   goLayout() {
     if (ui.modal) closeModal();
@@ -457,12 +457,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     if (ui.modal) renderModal();
     else rerenderKeepScroll();
-    toast(
-      on
-        ? '**Reps in Reserve** on: rate a set in its **RIR** box'
-        : '**Reps in Reserve** off: every working set counts as hard',
-      true
-    );
+    say(on ? 'rirOn' : 'rirOff');
   },
   goBackup() {
     if (ui.modal) closeModal();
@@ -483,7 +478,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       ex = el0 ? el0.getAttribute('data-ex') : t.dataset.ex || null;
     const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
     if (sec && state.settings.hidden.includes('dash:' + sec)) {
-      toast('Hidden. **Settings**, **Layout** brings it back.');
+      say('sectionHidden');
       return;
     }
     // A muscle opens its weeks one by one, under Muscles.
@@ -528,11 +523,10 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   undo() {
     const r = undoStep();
-    if (r === 'none') toast('Nothing left to undo');
-    else if (r === 'open')
-      toast('**Finish** or **Discard** the open workout first, then **Undo** brings this one back.');
-    else if (r === 'failed') toast('Could not undo that');
-    else if (r === 'unchanged') toast('Nothing to undo: that change was already reversed or edited since.');
+    if (r === 'none') say('nothingToUndo');
+    else if (r === 'open') say('undoAfterWorkout');
+    else if (r === 'failed') say('undoFailed');
+    else if (r === 'unchanged') say('undoStale');
     else {
       toastHide();
       /* What a lift's cards in the workout open read can change with an Undo (a machine added taken back, a session
@@ -540,7 +534,8 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (state.draft) act(() => draftBack(), { inProgress: true });
       render();
       // What was taken back, in the words its own message used; never a count of the steps kept.
-      toast(r.said ? `Undone: ${r.said}` : 'Undone');
+      if (r.said) sayWith('undoneOf', { said: r.said });
+      else say('undone');
     }
   },
   help(t) {
@@ -617,11 +612,11 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         navigator.clipboard.writeText(ta.value).then(
           () => {
             made();
-            toast('Copied');
+            say('copied');
           },
           () => {
             // Refused (no permission, or the page not in focus): the lifter copies by hand, as the toast says.
-            toast('Select the text and copy it manually');
+            say('copyByHand');
           }
         );
         return;
@@ -631,6 +626,6 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       log('copy', e);
     }
     if (ok) made();
-    toast(ok ? 'Copied' : 'Select the text and copy it manually');
+    say(ok ? 'copied' : 'copyByHand');
   }
 };

@@ -103,6 +103,8 @@ export const BWSNOOZE_KEY = KEY + '.bwSnooze',
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */
 export const RIRTIP_KEY = KEY + '.rirTip';
+/** The recap's line that reps in reserve, on and left blank on nearly every set, can be turned off: said once on this device. */
+export const RIRBLANK_KEY = KEY + '.rirBlank';
 /** A workout in progress set aside while an earlier one is edited or logged: this phone's, with its account. */
 export const PARKED_KEY = KEY + '.parked';
 /** The workout this phone closed last, for the next one started here to note (act.ts, followsAfter): kept on the phone, as the next is often started after the app was closed. */

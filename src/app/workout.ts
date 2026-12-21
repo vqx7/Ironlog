@@ -529,7 +529,7 @@ function blockPart(
           : ''
       }${
         !d.editingId && b.sets.some(x => x.done && !x.warm) && b.sets.some(x => !x.done)
-          ? html`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Log the sets left as shown, or skip them">✓ Done</button>`
+          ? html`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>`
           : ''
       }${
         state.settings.timerMode !== 'off' && +p.rest > 0 && !d.past

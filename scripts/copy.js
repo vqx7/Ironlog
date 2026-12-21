@@ -46,6 +46,22 @@ function readable(s) {
   return true;
 }
 
+// In the message registry (src/app/messages.ts), whether a string is a message's words (true), another argument of its
+// entry, when it is raised or an example value (false), or neither (null): the words are the second argument of
+// fixed(...) and valued(...), a string or the text a valued message's function gives.
+function wordsArg(node) {
+  for (let p = node, up = node.parent; up; p = up, up = up.parent) {
+    if (ts.isCallExpression(up) && /^(fixed|valued)$/.test(up.expression.getText())) return up.arguments.indexOf(p) === 1;
+  }
+  return null;
+}
+
+// Whether a string is a message's words whole: the argument itself, or the text its function gives.
+function wordsTop(node) {
+  const p = node.parent;
+  return (ts.isCallExpression(p) && /^(fixed|valued)$/.test(p.expression.getText())) || ts.isArrowFunction(p);
+}
+
 // The call or attribute a string is handed to, to leave out what is not shown.
 function context(node) {
   const p = node.parent;
@@ -106,6 +122,21 @@ function fromSource(file) {
       return;
     }
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
+      // The message registry: a message's words are its own kind; when it is raised and its example values are the
+      // code's notes, not text a lifter reads.
+      if (path.basename(file) === 'messages.ts') {
+        const w = wordsArg(n);
+        if (w === false) return;
+        if (w) {
+          const s = ts.isTemplateExpression(n)
+            ? n.head.text + n.templateSpans.map(x => '${' + x.expression.getText() + '}' + x.literal.text).join('')
+            : n.text;
+          // A part inside the words (a template's choice of word) counts as text does elsewhere: two words or a sentence.
+          if (wordsTop(n) || /\s/.test(s.trim()) || /[.!?]$/.test(s.trim())) add(n, 'message', s);
+          if (ts.isTemplateExpression(n)) for (const x of n.templateSpans) visit(x.expression);
+          return;
+        }
+      }
       const c = context(n);
       if (SKIP_CALLS.test(c) || SKIP_PROPS.test(c)) return;
       const s = ts.isTemplateExpression(n)

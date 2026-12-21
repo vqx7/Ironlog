@@ -8,13 +8,12 @@ import { LIMITS, within } from './records';
 import { BW_ACTS } from './bwnudge';
 import { isDate, today } from './util';
 import { bwShare } from './library';
-import { DIRTY_SAID } from './format';
 import { FORM_SHEETS } from './layout';
 import { ui } from './store';
 import type { ExEdit } from './modals';
 import { drawnBeforeToday, fieldOf, fitLines } from './view';
 import { closeModal, modalFocusables, pageBack, render, renderModal, rerenderKeepScroll } from './page';
-import { toast } from './toast';
+import { say } from './toast';
 import { picsRefresh } from './pics';
 import { log } from './storage';
 import { tick, wakeOn } from './timer';
@@ -40,7 +39,7 @@ import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
 import { WORKOUT_ACTS } from './worktaps';
-import { pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
+import { justScrolled, pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
 
 /** How often a page on the screen checks whether the day has turned, in milliseconds. */
 const NEW_DAY_MS = 30000;
@@ -175,7 +174,7 @@ function onOutside(e: MouseEvent): void {
   if (e.target !== e.currentTarget) return;
   // A half-filled new exercise or note is not thrown away by a stray tap.
   if (ui.modal && ui.modal.dirty) {
-    toast(DIRTY_SAID);
+    say('saveOrCancel');
     return;
   }
   closeModal();
@@ -199,6 +198,14 @@ function onClick(e: MouseEvent): void {
   }
   const t = el.closest('[data-act]');
   if (!(t instanceof HTMLElement || t instanceof SVGElement)) return;
+  /* A tap on the screen during or just after the lifter's own scroll is part of the scroll, as on a phone's own
+     screens: it ticks, steps, removes or marks nothing (item 67). One rule for every control on the screen, not only the
+     tick (the set-type button turned a set into a warm-up after a scroll). The app's own scrolls, and a sheet's, never
+     count. */
+  if (justScrolled() && t.closest('#view')) {
+    e.preventDefault();
+    return;
+  }
   // getAttribute rather than dataset: the muscle map's targets are SVG groups.
   const fn = ACT[t.getAttribute('data-act') || ''];
   if (fn) {
@@ -306,7 +313,7 @@ function onChange(e: Event): void {
   if (t.dataset.mbind) return;
   if (t.dataset.pbind === 'date' && m && m.kind === 'past') {
     if (isDate(t.value) && t.value <= today()) m.date = t.value;
-    else toast('Pick today or an earlier date');
+    else say('pickEarlierDate');
     renderModal();
     return;
   }
@@ -352,7 +359,7 @@ function onKey(e: KeyboardEvent): void {
   if (workoutKey(e)) return;
   // Escape closes a sheet as a tap outside it does: one with something typed in it stays.
   if (e.key === 'Escape' && ui.modal) {
-    if (ui.modal.dirty) toast(DIRTY_SAID);
+    if (ui.modal.dirty) say('saveOrCancel');
     else closeModal();
     return;
   }
