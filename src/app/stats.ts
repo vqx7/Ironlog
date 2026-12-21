@@ -442,7 +442,7 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       return x != null && y != null && x !== y ? (x < y ? 1 : -1) : a.ex.name.localeCompare(b.ex.name);
     });
   // Add an old best: a best from before this app, or from a gap in the log, one set on its date.
-  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add an Old Best</button></p>`;
+  const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add a Best from Before</button></p>`;
   if (!rows.length)
     return { n: 0, html: html`<p class="muted">Your bests appear here after your first session.</p>${oldBest}` };
   // A bodyweight lift's estimate includes the body, so it says total; its sets read BW+x.
@@ -945,7 +945,7 @@ function musclesSec(I: Idx): TemplateResult {
       html`<button class=${n === k ? 'chip on' : 'chip'} data-act="regionWk" data-v=${String(k)} aria-pressed=${String(n === k)}>${l}</button>`
   )}</div></div>`;
   const radar = rs.empty
-    ? html`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
+    ? html`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
     : html`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? html`<p class="small muted u-tc">This week so far.</p>` : rs.old ? html`<p class="small muted u-tc">Nothing logged in the last ${n} weeks: showing ${rs.label}.</p>` : nothing}`;
   const st = avg ? muscleStatus(avg) : null;
   const ms = Object.keys(st || {});

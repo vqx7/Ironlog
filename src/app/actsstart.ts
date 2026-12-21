@@ -601,7 +601,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (di == null)
         openModal(
           m.old
-            ? { kind: 'picker', mode: 'addBlock', title: 'The Lift of Your Old Best', q: '', m: '', one: true }
+            ? { kind: 'picker', mode: 'addBlock', title: 'The Lift of Your Best from Before', q: '', m: '', one: true }
             : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }
         );
     };

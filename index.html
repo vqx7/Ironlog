@@ -25010,7 +25010,7 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
 <button class="btn sm primary" data-act="install">${/^ios/.test(installKind()) ? "Add to Home Screen" : "Install"}</button></div>
 ` : A}${ENV === "preview" ? b`<div class="panel row spread u-mt8">
 <p class="small u-m0_f1n1n180"><b>Test version.</b> It keeps a separate log. Copy yours in to try it; your log in ${APP_NAME} stays as it is.</p>
-<button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></div>
+<button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></div>
 ` : A}${asideLine()}${privacyLine()}${safetyLine()}${backupDue() ? b`<p class="callout yellow u-m10-0-0"><b>Backup due.</b> ${s3.lastExport ? `Last backup file ${fmtDate(s3.lastExport)}.` : "No backup file yet."}${cloud.on ? " Nothing has reached your account this week. Export one below." : ""}</p>
 ` : A}${logNearFull() ? b`<p class="callout yellow u-m10-0-0" id="logNearFull"><b>Your log is near this browser's storage limit.</b> ${cloud.on ? "Your account keeps it. Export a backup too." : "Sign in or export a backup, so nothing is lost when it fills."}</p>
 ` : A}${device.ok ? A : b`<p class="small u-cred">This browser blocks storage: nothing is kept after a reload unless you sign in.</p>
@@ -26938,7 +26938,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       const x2 = a2.last, y2 = b2.last;
       return x2 != null && y2 != null && x2 !== y2 ? x2 < y2 ? 1 : -1 : a2.ex.name.localeCompare(b2.ex.name);
     });
-    const oldBest = b`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add an Old Best</button></p>`;
+    const oldBest = b`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add a Best from Before</button></p>`;
     if (!rows2.length)
       return { n: 0, html: b`<p class="muted">Your bests appear here after your first session.</p>${oldBest}` };
     const u4 = (ex) => " " + liftU(ex) + (ex.bw ? " total" : "");
@@ -27247,7 +27247,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const chips = b`<div class="wkpick"><span class="small muted" id="wkpickL">Average of the Last</span><div class="chips" role="group" aria-labelledby="wkpickL">${REGION_WKS.map(
       ([k2, l4]) => b`<button class=${n3 === k2 ? "chip on" : "chip"} data-act="regionWk" data-v=${String(k2)} aria-pressed=${String(n3 === k2)}>${l4}</button>`
     )}</div></div>`;
-    const radar = rs.empty ? b`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === "preview" ? b`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log In</button></p>` : A}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}` : b`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? b`<p class="small muted u-tc">This week so far.</p>` : rs.old ? b`<p class="small muted u-tc">Nothing logged in the last ${n3} weeks: showing ${rs.label}.</p>` : A}`;
+    const radar = rs.empty ? b`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === "preview" ? b`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></p>` : A}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}` : b`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? b`<p class="small muted u-tc">This week so far.</p>` : rs.old ? b`<p class="small muted u-tc">Nothing logged in the last ${n3} weeks: showing ${rs.label}.</p>` : A}`;
     const st = avg ? muscleStatus(avg) : null;
     const ms = Object.keys(st || {});
     const short = st ? ms.filter((m3) => !inj.has(m3) && st[m3] && st[m3].st === "under").map((m3) => ({ m: m3, gap: bandOf(m3)[0] - (avg ? avg[m3] || 0 : 0) })).sort((a2, b2) => b2.gap - a2.gap)[0] : void 0;
@@ -28817,7 +28817,7 @@ ${obTourPart()}
 <p class="ob-why">Backed up, on every device</p>
 <button class="btn primary fullw" data-act="acctOpen" data-mode="signup">Create Account</button>
 <button class="btn fullw" data-act="acctOpen" data-mode="signin">I Have an Account</button></div>
-${ENV === "preview" ? b`<button class="btn fullw" data-act="previewCopy">Copy My Log In</button>` : A}
+${ENV === "preview" ? b`<button class="btn fullw" data-act="previewCopy">Copy My Log from the App</button>` : A}
 <button class="linkbtn ob-later" data-act="obAcctLater">Continue Without an Account</button>${undo}</div>`;
     const todayBw = state.bodyweights.find((x2) => x2.date === today());
     return b`<div class="ob welcome" id="obPage" data-step="start">
@@ -28836,7 +28836,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
 <button class="ob-opt primary" data-act="obSample"><b>Pick a Ready-Made Routine</b><span>${tplCountLine()}</span></button>
 <button class="ob-opt" data-act="obFree"><b>Log a Workout Now</b></button>
 <button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
-<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${ENV === "preview" ? b`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log In</b><span>Try this test version on your own log</span></button>` : A}</div>
+<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${ENV === "preview" ? b`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>` : A}</div>
 <button class="linkbtn ob-skip" data-act="demoLoad">Look Around with Sample Data First</button>${undo}
 <p class="small muted u-m10-0-0_tacenter" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p>
 <button class="linkbtn ob-skip" data-act="menuOpen">Help</button></div>`;
@@ -34651,7 +34651,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         begin(past.d, false, past.cards);
         if (di == null)
           openModal(
-            m3.old ? { kind: "picker", mode: "addBlock", title: "The Lift of Your Old Best", q: "", m: "", one: true } : { kind: "picker", mode: "addBlock", title: "Add Exercise to Session", q: "", m: "" }
+            m3.old ? { kind: "picker", mode: "addBlock", title: "The Lift of Your Best from Before", q: "", m: "", one: true } : { kind: "picker", mode: "addBlock", title: "Add Exercise to Session", q: "", m: "" }
           );
       };
       closeModal();
@@ -37644,12 +37644,12 @@ Or skip the rest.${repeats}`,
   }
   function pastSheet(m3) {
     if (m3.old)
-      return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add an Old Best</h3>${closeX()}</div>
+      return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add a Best from Before</h3>${closeX()}</div>
   <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${l3(m3.date)} max=${today()}></label>
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
         "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next load starts from it, lighter for the time since; recent sessions take over once you have them. A later set is a PR only when it's stronger.",
-        "About old bests"
+        "About bests from before"
       )}</p></div>`;
     const R2 = activeRoutine();
     const due = pastDue(R2, m3.date);

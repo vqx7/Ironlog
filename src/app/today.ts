@@ -426,7 +426,7 @@ ${obTourPart()}
 <p class="ob-why">Backed up, on every device</p>
 <button class="btn primary fullw" data-act="acctOpen" data-mode="signup">Create Account</button>
 <button class="btn fullw" data-act="acctOpen" data-mode="signin">I Have an Account</button></div>
-${ENV === 'preview' ? html`<button class="btn fullw" data-act="previewCopy">Copy My Log In</button>` : nothing}
+${ENV === 'preview' ? html`<button class="btn fullw" data-act="previewCopy">Copy My Log from the App</button>` : nothing}
 <button class="linkbtn ob-later" data-act="obAcctLater">Continue Without an Account</button>${undo}</div>`;
   const todayBw = state.bodyweights.find(x => x.date === today());
   return html`<div class="ob welcome" id="obPage" data-step="start">
@@ -450,7 +450,7 @@ ${acctStep && !acct.user ? html`<button class="linkbtn ob-back" data-act="obAcct
 <button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
 <button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, a spreadsheet, another app, a backup</span></button>${
     ENV === 'preview'
-      ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log In</b><span>Try this test version on your own log</span></button>`
+      ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>`
       : nothing
   }</div>
 <button class="linkbtn ob-skip" data-act="demoLoad">Look Around with Sample Data First</button>${undo}
