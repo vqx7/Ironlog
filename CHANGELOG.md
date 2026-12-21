@@ -13,6 +13,12 @@ goes live. Earlier releases are described in `docs/ARCHIVE.md` and the tracker's
 - GitHub's test runs in eight parts at once instead of four, about half the wait.
 - Each release is tagged in git when it goes live, and listed here.
 - The copyright line in Settings and in the repository.
+- With a profile photo, the menu button's photo, dot and words sit in line on every screen; on a wide screen the photo
+  sat at the top and the words at the bottom.
+- Settings' privacy note and "Delete My Account" say that the database's backups are encrypted and kept for 30 days at
+  most.
+- A weekly update bot for the outside libraries and GitHub's actions.
+- For V: the sync comparison (`docs/SYNC-CHOICE.md`) and his standing rules in the repository (`docs/STANDING.md`).
 
 ## 2.95
 
