@@ -379,11 +379,9 @@ async function finish(D, date) {
         ses(4, '2026-10-06', [set(95, 8, 1), set(95, 12, null, { at: 8, pred: 2 })]), ses(5, '2026-10-13', [set(95, 8, 1), set(95, 12, null, { at: 8, pred: 2 })])];
       L.state = L.normalize(S); L.invalidate();
       const ex = L.EX('bench');
-      const T = L.today(); return { blank: L.rirEst({ w: 105, r: 8, rir: null, done: true }, ex, T), rated: L.rirEst({ w: 105, r: 8, rir: 1, done: true }, ex, T) };
+      const T = L.today(); return { usual: L.rirUsual('bench', T), blank: L.rirEst({ w: 105, r: 8, rir: null, done: true }, ex, T), rated: L.rirEst({ w: 105, r: 8, rir: 1, done: true }, ex, T) };
     });
-    // Since 2.93 a blank is not rated (V, 2026-12-20, item 58): it reads null, as with RIR off; until then it read the
-    // lift's usual, corrected (2).
-    ok(r.blank == null && r.rated === 2, '9. R74-3: Corrected RIR on, today: a set rated 1 reads 2 by the RIR checks, and a blank set is not rated (2.29 before: 1; 2.28 to 2.92: the usual, 2)', r);
+    ok(r.usual === 2 && r.blank === 2 && r.rated === 2, '9. R74-3: Corrected RIR on, today: the usual, a blank set and a set rated at the usual all read 2, as on 2.28 (2.29 before: 1, 1, 2)', r);
     ok(!D.errors.length, '9. no page errors', D.errors);
     await D.browser.close();
   }

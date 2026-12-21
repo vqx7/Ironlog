@@ -752,22 +752,22 @@ async function stats(P) {
 
   /* ---------- B-20: a workout's effort is read as of its day ---------- */
   if (run('B-20')) {
-    /* RC-3 (387-C6, NEW-71, R75-5; V's go 2026-11-12): a rated effort, with Corrected RIR on, reads its correction from
-       the 12 weeks before the workout's own day, never as of today: nothing logged that day or after moves a
-       workout's numbers, so a set reads the same as it is ticked, in the recap and on every list (R75-1). A blank
-       effort is not rated (2.93, V 2026-12-20, item 58): read as with RIR off, its reps alone, on any day; until 2.93
-       it read the lift's usual effort of those weeks. Estimates in kg here: Brzycki to 10 reps to failure, Epley at 11
-       and 12, shown to the half kilo. */
+    /* RC-3 (387-C6, NEW-71, R75-5; V's go 2026-11-12): a blank effort reads the lift's usual effort, and a rated one,
+       with Corrected RIR on, its correction, each from the 12 weeks before the workout's own day, never as of today:
+       nothing logged that day or after moves a workout's numbers, so a set reads the same as it is ticked, in the
+       recap and on every list (R75-1). Until a lift has a usual effort, its blanks read its first one once it forms,
+       so a lifter who starts rating sees no step in the lift's history. Estimates in kg here: Brzycki to 10 reps to
+       failure, Epley at 11 and 12, shown to the half kilo. */
     const kgE = v => String(Math.round(v * 2) / 2);
     const bench = st => st.board.find(b => b.ex === 'bench');
     {
-      // 387-C6: Sep 15's 102.5 x 8, blank, is not rated: 8 to failure, under Sep 1 and 8's 100 x 8 at 2 (10 to failure).
-      // October's sets at 0 and today's change nothing of either.
+      // 387-C6: Sep 15's 102.5 x 8, blank, read with Sep 1 and 8's effort (2 in reserve on six sets): 10 to failure.
+      // October's sets at 0 and today's change the usual of today's weeks, never Sep 15's.
       const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 3, 6, 10]], log: [
         ['2026-09-01', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]], ['2026-09-08', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]],
         ['2026-09-15', [['bench', [[102.5, 8, null], [102.5, 8, null], [102.5, 8, null]]]]],
         ['2026-10-06', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]], ['2026-10-13', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]]] });
-      const want = `best est ${kgE(e1(100, 10))} kg, Sep 1`;
+      const want = `best est ${kgE(e1(102.5, 10))} kg, Sep 15`;
       let st = await stats(P);
       const before = bench(st) && bench(st).lines[0];
       await start(P);
@@ -775,7 +775,7 @@ async function stats(P) {
       await finish(P);
       st = await stats(P);
       const after = bench(st) && bench(st).lines[0];
-      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: Sep 15's 102.5 x 8, blank, is not rated, read by its reps alone, under Sep 1's 100 x 8 at 2: "${want}", before and after October's and today's sets at 0 (387-C6)`, { before, after });
+      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: Sep 15's 102.5 x 8, blank, reads the effort of the weeks before it (2 in reserve): "${want}", before and after October's and today's sets at 0 (387-C6)`, { before, after });
       await P.close();
     }
     {
@@ -791,38 +791,36 @@ async function stats(P) {
       await P.close();
     }
     {
-      /* R75-5: four sets rated 0 today, then 110 x 8 left blank. Not rated, it reads its reps alone, 8 to failure, past
-         100 x 8 at 2: a PR, said alike by its row, its toast and the recap. On 2.29, read with today's ratings once
-         saved and without them while open, the row announced a PR the recap did not count. (105 x 8 here until 2.93,
-         read then at the lift's usual 2.) */
-      ok(e1(110, 8) > e1(100, 10), 'B-20: worked out from the rule: 110 x 8 to failure is stronger than 100 x 8 at 2', [e1(110, 8), e1(100, 10)]);
+      /* R75-5: four sets rated 0 today, then 105 x 8 left blank. It reads the usual of the weeks before today (100 x 8 at
+         2, three sets), 10 to failure, past 100 x 8 at 2: a PR, said alike by its row, its toast and the recap. Read
+         with today's ratings once saved and without them while open, the row announced a PR the recap did not count. */
+      ok(e1(105, 10) > e1(100, 10), 'B-20: worked out from the rule: 105 x 8 read at 2 in reserve is stronger than 100 x 8 at 2', [e1(105, 10), e1(100, 10)]);
       const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 5, 6, 10]], log: [['2026-11-04', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]] });
       await start(P);
       for (let k = 0; k < 4; k++) await logSet(P, 0, k, 100, 8, 0);
       await P.clearToasts();
-      await logSet(P, 0, 4, 110, 8);
+      await logSet(P, 0, 4, 105, 8);
       const t = await P.prToasts(), gold = await P.gold(0, 4);
       const rc = await finish(P);
-      ok(t.length === 1 && /Barbell Bench Press, 110×8/.test(t[0]) && gold && /NEW PR/.test(rc || '') && /Barbell Bench Press/.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-20: 110 x 8 left blank after four sets rated 0 today: not rated, read by its reps alone, a PR on its row, in its toast and in the recap alike (R75-5)', { t, gold, rc });
+      ok(t.length === 1 && /Barbell Bench Press, 105×8/.test(t[0]) && gold && /NEW PR/.test(rc || '') && /Barbell Bench Press/.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-20: 105 x 8 left blank after four sets rated 0 today: read at the usual of the weeks before (2), a PR on its row, in its toast and in the recap alike (R75-5)', { t, gold, rc });
       await P.close();
     }
     {
-      // A lifter who starts rating: Sep 1 and 8 blank, Oct 6 rated 2. The blanks are not rated, read by their reps alone,
-      // so the best estimate is Oct 6's 100 x 8 at 2 (until 2.93 the blanks read Oct 6's first usual, and Sep 1 held it).
+      // A lifter who starts rating: Sep 1 and 8 blank, Oct 6 rated 2 (the lift's first usual). The earlier blanks read
+      // it too, so the lift's estimate is the same 100 x 8 throughout and its best was first reached Sep 1.
       const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 3, 6, 10]], log: [
         ['2026-09-01', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]], ['2026-09-08', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]],
         ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]] });
       const st = await stats(P);
       const line = bench(st) && bench(st).lines[0];
-      ok(line && line.startsWith(`best est ${kgE(e1(100, 10))} kg, Oct 6`), `B-20: a lift first rated Oct 6: its earlier blanks are not rated, so its best estimate is Oct 6's 100 x 8 at 2: "best est ${kgE(e1(100, 10))} kg, Oct 6"`, line);
+      ok(line && line.startsWith(`best est ${kgE(e1(100, 10))} kg, Sep 1`), `B-20: a lift first rated Oct 6 reads its earlier blanks at that first usual effort: "best est ${kgE(e1(100, 10))} kg, Sep 1", no step when rating starts`, line);
       await P.close();
       {
       /* R75-4, a guard (the review of 2.29's first try): a lift's first rated day, Oct 6, three sets at 2 and 102.5 x 8
-         left blank. The blank is not rated, 8 to failure, under 100 x 8 at 2, and a later, lighter workout at 0 leaves
-         it (until 2.93 the blank read the usual first formed that day, 2). */
+         left blank. The blank reads the usual first formed that day (2), and a later, lighter workout at 0 leaves it. */
       const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 4, 6, 10]], log: [
         ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2], [102.5, 8, null]]]]]] });
-      const want = `best est ${kgE(e1(100, 10))} kg, Oct 6`;
+      const want = `best est ${kgE(e1(102.5, 10))} kg, Oct 6`;
       const before = (b => b && b.lines[0])(bench(await stats(P)));
       await P.ev(() => {
         const L = window.__ironlog; const s0 = L.state.sessions[0];
@@ -830,25 +828,20 @@ async function stats(P) {
         L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render();
       });
       const after = (b => b && b.lines[0])(bench(await stats(P)));
-      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: a blank on a lift's first rated day is not rated: "${want}", before and after a later, lighter workout (R75-4)`, { before, after });
+      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: a lift's first rated day reads its blank at the usual first formed that day: "${want}", before and after a later, lighter workout (R75-4)`, { before, after });
       await P.close();
     }
     {
-      /* R75-3, a guard (the review of 2.29's first try): History's Edit moving Sep 8's workout to Sep 22. Open, it reads
-         the weeks before Sep 22 without its own saved copy, as it reads once saved there. Until 2.93 it was read by the
-         lift's usual effort, which a blank no longer reads (item 58); it is read here by Corrected RIR's checks, which
-         read the weeks the same way: Sep 1's two checks, 2 reps past the call each, correct a set rated 1 to 2. Sep 8's
-         own two checks, called right, read in, it would be 1.5. */
+      /* R75-3, a guard (the review of 2.29's first try): History's Edit moving Sep 8's workout, its three sets rated 0, to
+         Sep 22. Open, it reads the weeks before Sep 22 without its own saved copy: Sep 1's three sets at 2, a usual of 2,
+         as it reads once saved there. Its own Sep 8 ratings read in, the usual would be 1. */
       const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 3, 6, 10]], log: [
-        ['2026-09-01', [['bench', [[100, 12, 2], [100, 12, 2], [100, 8, 2]]]]], ['2026-09-08', [['bench', [[100, 10, 0], [100, 10, 0], [100, 8, 0]]]]]] });
+        ['2026-09-01', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]], ['2026-09-08', [['bench', [[100, 8, 0], [100, 8, 0], [100, 8, 0]]]]]] });
       const r = await P.ev(() => {
         const L = window.__ironlog; const id = L.state.sessions[1].id;
-        for (const s of L.state.sessions) s.ex[0].sets.slice(0, 2).forEach(x => { x.cal = { at: 8, pred: 2 }; });
-        L.state.settings.rirMode = 'cal'; L.state = L.normalize(L.state); L.invalidate();
-        const ex = L.EX('bench'), one = { w: 100, r: 8, rir: 1, done: true };
-        const open = L.rirEff(one, ex, { id: 'edit', date: '2026-09-22', editingId: id });
+        const open = L.rirUsual('bench', { id: 'edit', date: '2026-09-22', editingId: id });
         L.state.sessions[1].date = '2026-09-22'; L.state = L.normalize(L.state); L.invalidate();
-        return { open, saved: L.rirEff(one, ex, '2026-09-22') };
+        return { open, saved: L.rirUsual('bench', '2026-09-22') };
       });
       ok(r.open === 2 && r.saved === 2, 'B-20: an edit moved to a later day reads its effort without its own saved copy, as once saved there (R75-3)', r);
       await P.close();

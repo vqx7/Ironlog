@@ -322,6 +322,13 @@ export interface Suggestion {
 export type ExerciseLike = Pick<Exercise, 'id' | 'name' | 'primary' | 'secondary' | 'equip' | 'bw' | 'archived'> &
   Partial<Exercise>;
 
+/** A rated working set as a lift's usual effort reads it (setread.ts): its day, its RIR as typed, and its session. */
+export interface RatedSet {
+  date: string;
+  rir: number;
+  sid: string;
+}
+
 /** A RIR check as the correction reads it (setread.ts): its day, the reps left at the stop less the reps called, the
     kind of lift (compound or isolation), and its session. */
 export interface CheckSet {
@@ -331,11 +338,15 @@ export interface CheckSet {
   sid: string;
 }
 
-/** The log's efforts as saved (setread.ts), built once per change: every RIR check in date order, and the correction
-    read of them as of a day. */
+/** The log's efforts as saved (setread.ts), built once per change: each lift's rated working sets and every RIR
+    check, in date order, and what has been read of them as of a day (the correction, each lift's usual effort, and
+    the first usual effort a lift had). */
 export interface Efforts {
+  rated: Map<string, RatedSet[]>;
   checks: CheckSet[];
   cal: Map<string, CalStats>;
+  usual: Map<string, Map<string, number | null>>;
+  first: Map<string, { date: string; v: number } | null>;
 }
 
 /** The values built from the log once per change, under their first names,

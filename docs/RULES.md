@@ -274,11 +274,7 @@ exercise any record still names (a routine, a session, the workout open or set a
 from the library, never removed, and a lift the log does not hold counts to no muscle. A muscle has a weekly target by default only when lifters train it directly for size
 (`TARGETED`); any other is tracked only until the lifter gives it one, which then counts everywhere (`hasTargetIn`, r58).
 
-A blank RIR is not rated (2.93; V, 2026-12-20, walkthrough item 58): with RIR on, a set left blank is read exactly
-as every set is with RIR off, hard and estimated by its reps alone, so no number moves with whether a rating was
-tapped (`rirEst`, setread.ts); until 2.93 it was filled with the lift's usual RIR.
-
-**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269.; 2.93 (walkthrough item 58)
+**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269.
 
 **Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
 

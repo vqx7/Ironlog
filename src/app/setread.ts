@@ -1,8 +1,8 @@
-/* Reading a set: its effort as RIR (typed or a RIR check; a blank is not rated), the
+/* Reading a set: its effort as RIR (typed, a RIR check, or the lift's usual), the
    RIR checks' calibration, whether it was hard, the bodyweight it is read with, and its load, PR load and weight
    lifted. Each function that reads the log, the date or a cache takes the model first (model.ts). */
 import type { Bodyweight, OpenSet, OpenWorkout, Rir } from './types';
-import type { CalStats, CalSummary, CheckSet, Efforts, ExerciseLike, Model } from './model';
+import type { CalStats, CalSummary, CheckSet, Efforts, ExerciseLike, Model, RatedSet } from './model';
 import { bwShare, isCompound, loadMode } from './library';
 import { addDays, median, WEEK_DAYS } from './util';
 import { EXIn, rirHalfOnIn } from './model';
@@ -49,15 +49,20 @@ export const CAL_WEEKS = 12,
   CAL_CAP = 2,
   CAL_MIN = 2;
 
+/** A lift's usual RIR is read once it has RIR_USUAL_MIN rated working sets in the CAL_WEEKS weeks before the day read (a convention). */
+export const RIR_USUAL_MIN = 3;
+
 /** The days a reading of effort looks back over: the CAL_WEEKS weeks before the day read. */
 const LOOKBACK_DAYS = WEEK_DAYS * CAL_WEEKS;
 
 /* ---------- the day a set is read as of ----------
-   With Corrected RIR on, a rated set's effort is read by the RIR checks of the 12 weeks before its workout's day. Read
-   as of today, a past workout would move as later checks were logged (October's checks correcting September's
-   ratings). Read from before its day, nothing logged that day or after moves it, so a set reads the same as it is
-   ticked, in the recap and on every list once saved. A workout not yet saved is read in the log as it will be once
-   saved: its saved copy and the session it is an edit of left out, its ticked rows in on its day. */
+   A set's effort is read from the 12 weeks before its workout's day: a blank by the lift's usual effort then, and with
+   Corrected RIR on a rated one by the RIR checks then. Read as of today, a past workout would move as later ones
+   were logged (a blank read at today's usual; October's checks correcting September's ratings). Read from before its
+   day, nothing logged that day or after moves it, so a set reads the same as it is ticked, in the recap and on every
+   list once saved (a row never announces a PR its saved session then does not count). A workout not yet saved is read
+   in the log as it will be once saved: its saved copy and the session it is an edit of left out (an edit moved to a
+   later day must not read its own saved ratings), its ticked rows in on its day. */
 
 /** A workout not yet saved as a reading of effort takes it: its day, its saved copy's id and the session it is an edit
     of, which the reading leaves out, and its rows, which it puts in on its day. */
@@ -69,10 +74,11 @@ export type ReadDay = string | OpenRead;
 /** The date a reading is as of. */
 export const dayOf = (at: ReadDay): string => (typeof at === 'string' ? at : at.date);
 
-/** A workout not yet saved's own RIR checks, on its day, as Finish saves its rows. */
-type Own = { date: string; checks: CheckSet[] };
+/** A workout not yet saved's own rated sets and RIR checks, on its day, as Finish saves its rows. */
+type Own = { date: string; rated: Map<string, RatedSet[]>; checks: CheckSet[] };
 
-/** What one reading sees: its day, the saved sessions it leaves out, and a workout not yet saved's own checks. */
+/* What one reading sees: its day, the saved sessions it leaves out, and a workout not yet saved's own sets. A lift's
+   first usual effort is read in the same log, as of the day after it formed. */
 type View = { day: string; out: readonly string[]; own: Own | null };
 
 /** A set's RIR as typed, as a number, or null when blank or not a number. */
@@ -82,25 +88,32 @@ function typedRir(s: Effort): number | null {
   return isFinite(v) ? v : null;
 }
 
-/* One lift's RIR checks added to the list (not a demo session's). A workout not yet saved gives its ticked rows alone,
-   each as Finish saves it (savedEx: a warm-up keeps no drop or check mark). */
+/* One lift's rows added to the lists: its rated working sets (not warm-ups, drop sets, RIR checks or timed holds) and
+   its RIR checks (not a demo session's). A workout not yet saved gives its ticked rows alone, each as Finish saves it
+   (savedEx: a warm-up keeps no drop or check mark). */
 function addRows(
   M: Model,
-  to: { checks: CheckSet[] },
+  to: { rated: Map<string, RatedSet[]>; checks: CheckSet[] },
   b: { exId: string; sets: readonly OpenSet[] },
   date: string,
   sid: string,
   o: { demo: boolean; open: boolean }
 ): void {
-  if (o.demo) return;
+  const ex = EXIn(M, b.exId);
   // The kind of lift is read only for a block with a RIR check: most have none.
   let c: 'c' | 'i' | null = null;
   for (const x of b.sets) {
     if (o.open && !x.done) continue;
     const cal = x.cal && !(o.open && x.warm) ? x.cal : null;
     const r = Number(x.r) || 0;
-    if (cal && r >= cal.at)
-      to.checks.push({ date, err: r - cal.at - cal.pred, c: c ?? (c = isCompound(EXIn(M, b.exId)) ? 'c' : 'i'), sid });
+    if (cal && !o.demo && r >= cal.at)
+      to.checks.push({ date, err: r - cal.at - cal.pred, c: c ?? (c = isCompound(ex) ? 'c' : 'i'), sid });
+    if (ex.timed || !isWork(x) || (x.drop && !(o.open && x.warm)) || cal) continue;
+    const v = typedRir(x);
+    if (v == null) continue;
+    const l = to.rated.get(b.exId);
+    if (l) l.push({ date, rir: v, sid });
+    else to.rated.set(b.exId, [{ date, rir: v, sid }]);
   }
 }
 
@@ -122,10 +135,16 @@ function bound(list: readonly { date: string }[], d: string): number {
 function effortsIn(M: Model): Efforts {
   if (M.c._eff) return M.c._eff;
   const checks: CheckSet[] = [];
-  for (const s of M.s.sessions)
-    for (const b of s.ex) addRows(M, { checks }, b, s.date, s.id, { demo: !!s.demo, open: false });
+  const to = { rated: new Map<string, RatedSet[]>(), checks };
+  for (const s of M.s.sessions) for (const b of s.ex) addRows(M, to, b, s.date, s.id, { demo: !!s.demo, open: false });
+  for (const l of to.rated.values()) l.sort(byDate);
   checks.sort(byDate);
-  return (M.c._eff = { checks, cal: new Map<string, CalStats>() });
+  return (M.c._eff = {
+    ...to,
+    cal: new Map<string, CalStats>(),
+    usual: new Map<string, Map<string, number | null>>(),
+    first: new Map<string, { date: string; v: number } | null>()
+  });
 }
 
 /** What a reading as of `at` sees (above). */
@@ -134,7 +153,8 @@ function viewOf(M: Model, at: ReadDay): View {
   const out: string[] = [];
   if (at.id) out.push(at.id);
   if (at.editingId) out.push(at.editingId);
-  const own: Own = { date: at.date, checks: [] };
+  const checks: CheckSet[] = [];
+  const own = { date: at.date, rated: new Map<string, RatedSet[]>(), checks };
   for (const b of at.ex || []) addRows(M, own, b, at.date, '', { demo: false, open: true });
   return { day: at.date, out, own };
 }
@@ -239,16 +259,83 @@ export function rirEffIn(M: Model, s: Effort, ex: ExerciseLike | null | undefine
   return s.cal || m !== 'cal' || v > E1_MAX_RIR ? v : correctedOf(M, v, kindOf(ex), viewOf(M, at));
 }
 
-/* A blank RIR is not rated (V, 2026-12-20): with RIR on it is read exactly as every set is with RIR off, so a set
-   left blank counts as hard and its estimate uses its reps alone, and the numbers never move with whether a rating was
-   tapped on a set. A lift's trend reads ratings only where most of its sets are rated (trend.ts). */
-/** A set's RIR as an estimate reads it: as entered, read as of its workout's day; null for a blank or with RIR off. */
-export const rirEstIn = (M: Model, s: Effort, ex: ExerciseLike | null | undefined, at: ReadDay): number | null =>
-  rirEffIn(M, s, ex, at);
+/** A lift's usual effort as a view sees it: the median of its rated sets of the weeks before its day, each read with
+    that day's correction, once there are RIR_USUAL_MIN; null with fewer. */
+function usualFrom(M: Model, ex: ExerciseLike, v: View): number | null {
+  const saved = effortsIn(M).rated.get(ex.id) || [];
+  const got = before(saved, (v.own && v.own.rated.get(ex.id)) || [], v);
+  if (got.length < RIR_USUAL_MIN) return null;
+  if (M.s.settings.rirMode !== 'cal') return median(got.map(p => p.rir));
+  const k = kindOf(ex);
+  return median(got.map(p => correctedOf(M, p.rir, k, v)));
+}
+
+/** A lift's first usual effort in a view's log, read on the day after the first day it had RIR_USUAL_MIN rated sets
+    in the weeks to it, that day's included; with that day after, or null if it has none. */
+function firstOf(M: Model, ex: ExerciseLike, v: View): { date: string; v: number } | null {
+  const saved = effortsIn(M).rated.get(ex.id) || [];
+  const days = new Set<string>();
+  for (const p of saved) if (!v.out.includes(p.sid)) days.add(p.date);
+  if (v.own && v.own.rated.get(ex.id)) days.add(v.own.date);
+  for (const d of [...days].sort()) {
+    const day = addDays(d, 1);
+    const u = usualFrom(M, ex, { ...v, day });
+    if (u != null) return { date: day, v: u };
+  }
+  return null;
+}
+
+/* A blank RIR, for estimates and the hard-set count. RIR is optional and
+   opened with a tap, so most logs mix rated and blank sets. Reading every
+   blank as 0 would make the same 100 x 8 estimate lower when left blank than
+   when rated 2, so trends would dip, stalls be flagged and PRs appear just
+   from whether RIR was tapped. A blank is instead read as your usual RIR on that
+   lift as of its workout's day: the median of your rated working sets of it
+   (not warm-ups, drop sets or RIR checks) in the 12 weeks before that day,
+   once there are at least 3. That is a convention, not a study figure. Before
+   a lift's first usual RIR forms, its blanks read that first one, which never
+   moves once formed, so a lifter who starts rating sees no step in the lift's
+   history. After it, in weeks with fewer than 3, a blank counts as
+   hard and as 0 for estimates, which errs low and never inflates a PR.
+   Recovery and the "that load was light" step read only the RIR you entered,
+   since both act on what you said about effort. RIR off: no ratings are read
+   at all. */
+/** A lift's usual RIR as of a day (above), or null. */
+export function rirUsualIn(M: Model, exId: string, at: ReadDay): number | null {
+  if (M.s.settings.rirMode === 'off') return null;
+  const eff = effortsIn(M);
+  // A saved day read before is a lookup, the many reads of the index's sets with it.
+  const kept = typeof at === 'string' ? eff.usual.get(exId)?.get(at) : undefined;
+  if (kept !== undefined) return kept;
+  const v = viewOf(M, at);
+  // The log as saved has its readings kept per lift and day; a workout not yet saved's are read each time.
+  let byDay = asSaved(v) ? eff.usual.get(exId) : undefined;
+  if (asSaved(v) && !byDay) eff.usual.set(exId, (byDay = new Map<string, number | null>()));
+  const hit = byDay ? byDay.get(v.day) : undefined;
+  if (hit !== undefined) return hit;
+  const ex = EXIn(M, exId);
+  let u = usualFrom(M, ex, v);
+  if (u == null) {
+    let f = asSaved(v) ? eff.first.get(exId) : undefined;
+    if (f === undefined) {
+      f = firstOf(M, ex, v);
+      if (asSaved(v)) eff.first.set(exId, f);
+    }
+    if (f && f.date > v.day) u = f.v;
+  }
+  if (byDay) byDay.set(v.day, u);
+  return u;
+}
+
+/** A set's RIR as read, else the lift's usual RIR for a blank, each as of its workout's day, else null. */
+export const rirEstIn = (M: Model, s: Effort, ex: ExerciseLike | null | undefined, at: ReadDay): number | null => {
+  const q = rirEffIn(M, s, ex, at);
+  return q != null ? q : ex ? rirUsualIn(M, ex.id, at) : null;
+};
 
 /* Hard set: RIR HARD_RIR or less (Robinson 2024, Refalo 2023: growth rises as sets
    end closer to failure; the exact cut-off is a convention). A blank RIR is
-   not rated (above): the set counts as hard, shown as assumed. A drop set is half a set: one heavy
+   read as above and shown as assumed. A drop set is half a set: one heavy
    set with three drops is not four sets of work. */
 /** Whether a working set was hard, read as of its workout's day. */
 export const isHardIn = (M: Model, s: CountedSet, ex: ExerciseLike | null | undefined, at: ReadDay): boolean => {

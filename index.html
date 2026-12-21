@@ -7212,6 +7212,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return best || earliest ? (best || earliest).kg : null;
   }
   var CAL_WEEKS = 12, CAL_N = 8, CAL_SHRINK = 3, CAL_CAP = 2, CAL_MIN = 2;
+  var RIR_USUAL_MIN = 3;
   var LOOKBACK_DAYS = WEEK_DAYS * CAL_WEEKS;
   var dayOf = (at2) => typeof at2 === "string" ? at2 : at2.date;
   function typedRir(s3) {
@@ -7220,14 +7221,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return isFinite(v3) ? v3 : null;
   }
   function addRows(M3, to, b2, date, sid, o3) {
-    if (o3.demo) return;
+    const ex = EXIn(M3, b2.exId);
     let c4 = null;
     for (const x2 of b2.sets) {
       if (o3.open && !x2.done) continue;
       const cal = x2.cal && !(o3.open && x2.warm) ? x2.cal : null;
       const r4 = Number(x2.r) || 0;
-      if (cal && r4 >= cal.at)
-        to.checks.push({ date, err: r4 - cal.at - cal.pred, c: c4 ?? (c4 = isCompound(EXIn(M3, b2.exId)) ? "c" : "i"), sid });
+      if (cal && !o3.demo && r4 >= cal.at)
+        to.checks.push({ date, err: r4 - cal.at - cal.pred, c: c4 ?? (c4 = isCompound(ex) ? "c" : "i"), sid });
+      if (ex.timed || !isWork(x2) || x2.drop && !(o3.open && x2.warm) || cal) continue;
+      const v3 = typedRir(x2);
+      if (v3 == null) continue;
+      const l4 = to.rated.get(b2.exId);
+      if (l4) l4.push({ date, rir: v3, sid });
+      else to.rated.set(b2.exId, [{ date, rir: v3, sid }]);
     }
   }
   var byDate = (a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0;
@@ -7243,17 +7250,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function effortsIn(M3) {
     if (M3.c._eff) return M3.c._eff;
     const checks = [];
-    for (const s3 of M3.s.sessions)
-      for (const b2 of s3.ex) addRows(M3, { checks }, b2, s3.date, s3.id, { demo: !!s3.demo, open: false });
+    const to = { rated: /* @__PURE__ */ new Map(), checks };
+    for (const s3 of M3.s.sessions) for (const b2 of s3.ex) addRows(M3, to, b2, s3.date, s3.id, { demo: !!s3.demo, open: false });
+    for (const l4 of to.rated.values()) l4.sort(byDate);
     checks.sort(byDate);
-    return M3.c._eff = { checks, cal: /* @__PURE__ */ new Map() };
+    return M3.c._eff = {
+      ...to,
+      cal: /* @__PURE__ */ new Map(),
+      usual: /* @__PURE__ */ new Map(),
+      first: /* @__PURE__ */ new Map()
+    };
   }
   function viewOf(M3, at2) {
     if (typeof at2 === "string") return { day: at2, out: [], own: null };
     const out = [];
     if (at2.id) out.push(at2.id);
     if (at2.editingId) out.push(at2.editingId);
-    const own3 = { date: at2.date, checks: [] };
+    const checks = [];
+    const own3 = { date: at2.date, rated: /* @__PURE__ */ new Map(), checks };
     for (const b2 of at2.ex || []) addRows(M3, own3, b2, at2.date, "", { demo: false, open: true });
     return { day: at2.date, out, own: own3 };
   }
@@ -7314,7 +7328,53 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (v3 == null) return null;
     return s3.cal || m3 !== "cal" || v3 > E1_MAX_RIR ? v3 : correctedOf(M3, v3, kindOf2(ex), viewOf(M3, at2));
   }
-  var rirEstIn = (M3, s3, ex, at2) => rirEffIn(M3, s3, ex, at2);
+  function usualFrom(M3, ex, v3) {
+    const saved = effortsIn(M3).rated.get(ex.id) || [];
+    const got = before(saved, v3.own && v3.own.rated.get(ex.id) || [], v3);
+    if (got.length < RIR_USUAL_MIN) return null;
+    if (M3.s.settings.rirMode !== "cal") return median(got.map((p3) => p3.rir));
+    const k2 = kindOf2(ex);
+    return median(got.map((p3) => correctedOf(M3, p3.rir, k2, v3)));
+  }
+  function firstOf(M3, ex, v3) {
+    const saved = effortsIn(M3).rated.get(ex.id) || [];
+    const days = /* @__PURE__ */ new Set();
+    for (const p3 of saved) if (!v3.out.includes(p3.sid)) days.add(p3.date);
+    if (v3.own && v3.own.rated.get(ex.id)) days.add(v3.own.date);
+    for (const d3 of [...days].sort()) {
+      const day = addDays(d3, 1);
+      const u4 = usualFrom(M3, ex, { ...v3, day });
+      if (u4 != null) return { date: day, v: u4 };
+    }
+    return null;
+  }
+  function rirUsualIn(M3, exId, at2) {
+    if (M3.s.settings.rirMode === "off") return null;
+    const eff = effortsIn(M3);
+    const kept2 = typeof at2 === "string" ? eff.usual.get(exId)?.get(at2) : void 0;
+    if (kept2 !== void 0) return kept2;
+    const v3 = viewOf(M3, at2);
+    let byDay = asSaved(v3) ? eff.usual.get(exId) : void 0;
+    if (asSaved(v3) && !byDay) eff.usual.set(exId, byDay = /* @__PURE__ */ new Map());
+    const hit = byDay ? byDay.get(v3.day) : void 0;
+    if (hit !== void 0) return hit;
+    const ex = EXIn(M3, exId);
+    let u4 = usualFrom(M3, ex, v3);
+    if (u4 == null) {
+      let f3 = asSaved(v3) ? eff.first.get(exId) : void 0;
+      if (f3 === void 0) {
+        f3 = firstOf(M3, ex, v3);
+        if (asSaved(v3)) eff.first.set(exId, f3);
+      }
+      if (f3 && f3.date > v3.day) u4 = f3.v;
+    }
+    if (byDay) byDay.set(v3.day, u4);
+    return u4;
+  }
+  var rirEstIn = (M3, s3, ex, at2) => {
+    const q = rirEffIn(M3, s3, ex, at2);
+    return q != null ? q : ex ? rirUsualIn(M3, ex.id, at2) : null;
+  };
   var isHardIn = (M3, s3, ex, at2) => {
     if (!isWork(s3)) return false;
     const q = rirEstIn(M3, s3, ex, at2);
@@ -12007,6 +12067,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var prLoad = live(prLoadIn);
   var rirEff = live(rirEffIn);
   var rirEst = live(rirEstIn);
+  var rirUsual = live(rirUsualIn);
   var sessionWords = live(sessionWordsIn);
   var stallWeeks = live(stallWeeksIn);
   var stallWords = live(stallWordsIn);
@@ -26682,7 +26743,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   var DISAGREE_PCT = 0.5;
   var BESTS_SHOWN = 6, EX_ROWS = 8;
   var TAPE_NOISE_CM = { chest: 1.5, other: 1 };
-  var BW_SAID = "Totals on bodyweight lifts count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and others.";
+  var BW_SAID = "Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.";
   var BW_GOAL_TOL = 0.15;
   var WHTR = [0.5, 0.6];
   function whtrBands(f3, under = "under") {
@@ -26971,7 +27032,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   function rirCoverLine(I2) {
     const rc = I2.rirCov;
     const covPct = rc.total && !rirOff() ? Math.round(rc.logged / rc.total * PERCENT) : null;
-    return covPct == null || covPct >= RIR_COVER_PCT ? "" : b`<p class="small muted hastip u-m0-0n12" data-tip="A set left without an RIR is not rated, and counts as hard, as with RIR off. The lighter shading shows those sets.">RIR on ${covPct}% of recent sets. The lighter part of each bar is assumed.</p>`;
+    return covPct == null || covPct >= RIR_COVER_PCT ? "" : b`<p class="small muted hastip u-m0-0n12" data-tip="A blank RIR is read as your usual RIR on that lift once you have rated 3 of its sets in 12 weeks, else the set counts as hard. The lighter shading shows those sets.">RIR on ${covPct}% of recent sets. The lighter part of each bar is assumed.</p>`;
   }
   function dashTiles() {
     const sk = weekStreak();
@@ -30085,7 +30146,7 @@ ${onList()}</div>`;
       (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB)
     )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Log the sets left as shown, or skip them">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
-  var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a set left blank is not rated, and counts as hard. ";
+  var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
   var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
   function logHelp(d3) {
     const rest = marked(
@@ -37041,7 +37102,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
    <p><b>A Number Far Off</b> asks before the set is logged, <b>Log It</b> or <b>Fix It</b>: reps over ${ODD_REPS} and more than ${timesWord(ODD_REPS_TIMES)} the top of your range or your most ever, whichever is more, or a load more than ${timesWord(ODD_SESSION)}, or under ${shareWords(1 / ODD_SESSION)} of, the heaviest set you ticked today, or more than ${timesWord(ODD_BEST)} the heaviest you have logged on the exercise (rules of thumb, to catch a slipped digit or the other unit). On a bodyweight lift, so does added load of ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, or more than ${timesWord(ODD_ADDED_BEST)} the most you have added (rules of thumb too). So does a load under the empty bar, on any set of a lift on the full bar typed as the total (the bar in <b>Settings</b>, or the exercise's own).</p>
-   <p><b>RIR</b>, reps in reserve: how many more reps you could have done. Tap a set's RIR box for 0 to ${RIR_CALL_TOP} (Settings can switch it to half reps or RPE; RPE ${effAt("rpe", 2)} is RIR 2). ${off2 ? "RIR is off in <b>Settings</b>, so every working set counts as hard." : "It is optional: a set left blank is not rated, and counts as hard, as every set does with RIR off."}</p>
+   <p><b>RIR</b>, reps in reserve: how many more reps you could have done. Tap a set's RIR box for 0 to ${RIR_CALL_TOP} (Settings can switch it to half reps or RPE; RPE ${effAt("rpe", 2)} is RIR 2). ${off2 ? "RIR is off in <b>Settings</b>, so every working set counts as hard." : `It is optional: a blank reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks, and until then as hard.`}</p>
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} sessions, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
    <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up (kept, never analysed), twice for a drop set (counts ${shareWords(DROP_CREDIT)} a set of volume, never as a PR or target). <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
    <p><b>Supersets</b>: an exercise's ⋯ menu, Superset with the next one (Finish then offers to keep it in your plan), or <b>Plan</b>'s <b>Superset with Next</b>. The rest timer waits until the partners are done, and session minutes leave out the rest between them.</p>
@@ -37106,7 +37167,7 @@ Or skip the sets left.${repeats}`,
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}) or a rest week is swapped for an earlier one. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
    <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped.</p>
    <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. The bars show the muscles with a target; tap <b>Show More</b> for the rest. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
-   <p><b>Bodyweight Lifts in Totals</b>: estimates, PRs and weight lifted count your bodyweight at your latest weigh-in: all of it on pull-ups, chin-ups and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. The workout shows your sets as you did them.</p>
+   <p><b>Bodyweight Lifts in Totals</b>: estimates, PRs, and weight lifted count your bodyweight at your latest weigh-in: all of it on pull-ups, chin-ups, and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. The workout shows your sets as you did them.</p>
    <p><b>Bodyweight</b> trends use ${WEEK_DAYS}-day averages. <b>Waist to Height</b>: ${whtrBands(String)}.</p>`
       ],
       [
@@ -38420,6 +38481,7 @@ Or skip the sets left.${repeats}`,
       fmtW: fmtWApp,
       fmtWApp,
       fmtWOf,
+      rirUsual,
       rirEst,
       routineFromTemplate,
       plannedSets,

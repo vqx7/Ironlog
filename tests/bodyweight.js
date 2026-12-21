@@ -329,8 +329,8 @@ async function pickPullups(P, mode) {
       S.sessions = [ses('p1', '2026-11-03', 'pullup', [[0, 8], [0, 8], [0, 7]]), ses('p2', '2026-11-05', 'pushup', [[0, 20], [0, 18]]), ses('p3', '2026-11-07', 'bench', [[185, 8], [185, 8]])];
       L.state = L.normalize(S); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await wait(300);
-    const said = await P.page.evaluate(() => [...document.querySelectorAll('#view p, #view span, #view li')].filter(e => !e.children.length || e.tagName === 'P').map(e => e.textContent.trim()).filter(t => /counts? your bodyweight|share of (your )?bodyweight/i.test(t)));
-    ok(said.length === 1 && /all of it on pull-ups, chin-ups and dips/.test(said[0]) && /a share on push-ups and others/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
+    const said = await P.page.evaluate(() => [...document.querySelectorAll('#view p, #view span, #view li')].filter(e => !e.children.length || e.tagName === 'P').map(e => e.textContent.trim()).filter(t => /bodyweight on pull-ups|counts? your bodyweight|share of (your )?bodyweight/i.test(t)));
+    ok(said.length === 1 && /all of your bodyweight on pull-ups, chin-ups, and dips/.test(said[0]) && /a share of it on the others/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
     // The workout: pull-ups shown as done, with no share of bodyweight anywhere on the screen.
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(150);
@@ -341,7 +341,7 @@ async function pickPullups(P, mode) {
     ok(/pull-up/i.test(wk) && !/\d+\s?%\s*(of\s*)?(your\s*)?bodyweight|share of (your )?bodyweight/i.test(wk), 'the workout shows pull-ups with no share of bodyweight on the screen', wk.slice(0, 300));
     // The Guide lists each share and its source.
     const guide = await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'guide', open: 'stats' }); return new Promise(r => setTimeout(() => r(document.getElementById('modal') ? document.getElementById('modal').innerText : ''), 250)); });
-    ok(/Bodyweight Lifts in Totals/.test(guide) && /all of it on pull-ups, chin-ups and dips/.test(guide) && /64% on a push-up/.test(guide) && /70% with the feet raised/.test(guide) && /body-segment/.test(guide), 'the Guide lists how each bodyweight lift is counted and where it comes from', guide.slice(0, 200));
+    ok(/Bodyweight Lifts in Totals/.test(guide) && /all of it on pull-ups, chin-ups, and dips/.test(guide) && /64% on a push-up/.test(guide) && /70% with the feet raised/.test(guide) && /body-segment/.test(guide), 'the Guide lists how each bodyweight lift is counted and where it comes from', guide.slice(0, 200));
     const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
     ok(!errs.length, 'no page errors (13)', errs);
     await P.browser.close();

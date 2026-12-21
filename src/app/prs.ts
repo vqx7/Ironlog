@@ -50,7 +50,7 @@ export function prName(p: PrMark): string {
    alone against the lift's sessions before), so the two read the same bands
    from the same sessions and a drop set or a band's first set the same way.
    A blank effort is read once, as
-   every estimate reads it (rirEst: not rated). */
+   every estimate reads it (rirEst: the lift's usual). */
 
 /** What a lift's sessions so far are, as the next session's sets are judged against them. */
 interface PrSoFar {

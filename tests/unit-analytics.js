@@ -134,25 +134,28 @@ const res=await page.evaluate(()=>{
   {const lp=L.state.exercises.find(e=>e.id==='legPress');const old=lp.load;lp.load='side';L.state.bodyweights=[{id:'b',date:T,kg:80}];L.invalidate();
    const h1=L.exHeadline('legPress');lp.load='total';L.invalidate();const h2=L.exHeadline('legPress');lp.load=old;L.state.bodyweights=[];L.invalidate();
    ok(!/bodyweight/.test(h1)&&/× bodyweight/.test(h2),'r14: bodyweight ratio shown for total loads only');}
-  // 2.93 (V, 2026-12-20, item 58): a blank RIR is not rated. With RIR on, a set left blank reads exactly as every set
-  // does with RIR off: hard, and its estimate from its reps alone. Until 2.93 it was filled with the lift's usual RIR.
+  // r20: a blank RIR is read as your usual RIR on that lift (3+ rated sets in 12 weeks).
   {const mix=[0,7,14,21,28,35].map((k,i)=>S(addDays(T,-35+k),'bench',[[100,8,i%2?null:2],[100,8,i%2?null:2]]));
    let I=reset(mix);const bests=I.byEx.bench.map(x=>x.best);
-   ok(near(bests[0],L.e1(100,8,2))&&near(bests[1],L.e1(100,8,0))&&L.rirEst({r:8,w:100,rir:null},L.EX('bench'),L.today())==null,'mixed rated and blank: a rated set reads its RIR, a blank one its reps alone, as with RIR off',bests.map(v=>+v.toFixed(1)));
-   // On, off, on, every set blank: each number the index gives is the same with RIR on as with it off, and back.
-   const blank=[0,7,14,21,28,35].map((k,i)=>S(addDays(T,-35+k),'bench',[[100+2.5*i,8,null],[100+2.5*i,8,null],[100+2.5*i,7,null]]));
-   const read=()=>{const J=L.IDX();return JSON.stringify({b:J.byEx.bench.map(x=>[x.date,+x.best.toFixed(6)]),h:J.weekHard,p:J.prs.map(p=>p.type+'@'+p.date),f:J.dayMeta[T]&&J.dayMeta[T].chest});};
-   reset(blank);const on1=read();L.state.settings.rirMode='off';L.invalidate();const off=read();L.state.settings.rirMode='on';L.invalidate();const on2=read();
-   ok(on1===off&&on2===off,'every set blank: estimates, PRs, hard sets and recovery read the same with RIR on, off and on again',{on1:on1.slice(0,160),off:off.slice(0,160)});
-   // A log mixing rated and blank days: the blank days read with RIR on exactly as with it off.
-   reset(mix);const blankOn=L.IDX().byEx.bench.filter((x,i)=>i%2).map(x=>+x.best.toFixed(6));L.state.settings.rirMode='off';L.invalidate();
-   const blankOff=L.IDX().byEx.bench.filter((x,i)=>i%2).map(x=>+x.best.toFixed(6));L.state.settings.rirMode='on';L.invalidate();
-   ok(blankOn.length===3&&JSON.stringify(blankOn)===JSON.stringify(blankOff),'rated and blank days mixed: each blank day reads the same with RIR on as with it off (on 2.92 it read the lift\'s usual RIR, 2)',{blankOn,blankOff});
-   ok(L.isHard({r:12,w:20,rir:null,warm:false},L.EX('inclineCurl'),L.today())&&L.isHard({r:8,w:100,rir:null,warm:false},L.EX('bench'),L.today()),'a blank set is hard with RIR on, as every set is with it off');
+   ok(new Set(bests.map(v=>v.toFixed(6))).size===1&&near(bests[1],L.e1(100,8,2)),'mixed rated and blank at the same load and reps: one estimate, no dips',bests.map(v=>+v.toFixed(1)));
+   ok(!I.prs.some(p=>p.exId==='bench'&&p.date>addDays(T,-35)),'rating RIR on some days creates no PRs by itself',I.prs.filter(p=>p.exId==='bench').map(p=>p.type+'@'+p.date));
+   ok(L.rirUsual('bench',L.today())===2&&L.rirEst({r:8,w:100,rir:null},L.EX('bench'),L.today())===2,'the usual RIR is the median of rated working sets');
+   I=reset([S(addDays(T,-14),'bench',[[100,8,2]]),S(addDays(T,-7),'bench',[[100,8,2]]),S(T,'bench',[[100,8,null]])]);
+   ok(L.rirUsual('bench',L.today())==null&&near(I.byEx.bench[2].best,L.e1(100,8,0))&&I.weekHard[Object.keys(I.weekHard).pop()]>=1,'fewer than 3 rated sets: a blank is hard and 0 for estimates (errs low)');
+   I=reset([S(addDays(T,-14),'inclineCurl',[[20,12,5],[20,12,5],[20,12,5]]),S(T,'inclineCurl',[[20,12,null]])]);
+   ok(L.rirUsual('inclineCurl',L.today())===5&&!L.isHard({r:12,w:20,rir:null,warm:false},L.EX('inclineCurl'),L.today())&&(I.weekHard[Object.keys(I.weekHard).pop()]||0)===0,'usually 5 in reserve: a blank set there is not hard');
    I=reset([S(addDays(T,-7),'bench',[[100,8,0],[100,8,0],[100,8,0]]),S(T,'bench',[[100,8,null],[100,8,null]])]);
-   ok(I.dayMeta[T].chest.fail===0,'recovery reads only entered RIR: blanks never count as failure sets',I.dayMeta[T].chest);
+   ok(L.rirUsual('bench',L.today())===0&&I.dayMeta[T].chest.fail===0,'recovery reads only entered RIR: blanks never count as failure sets',I.dayMeta[T].chest);
+   reset([S(addDays(T,-7),'bench',[[100,8,3,{drop:true}],[100,8,3,{drop:true}],[100,8,3,{warm:true}],[100,8,3,{cal:{at:8,pred:3}}]])]);
+   ok(L.rirUsual('bench',L.today())==null,'warm-ups, drop sets and RIR checks are not part of the usual RIR');
+   // REV15-T1: each kind alone, so leaving out one kind and not another fails: two rated working sets and one of the kind.
+   for(const [k,mark] of [['drop sets',{drop:true}],['warm-ups',{warm:true}],['RIR checks',{cal:{at:8,pred:3}}]]){
+     reset([S(addDays(T,-7),'bench',[[100,8,3],[100,8,3],[100,8,3,mark]])]);
+     ok(L.rirUsual('bench',L.today())==null,`${k} alone are not part of the usual RIR: two rated working sets and one of them give none (REV15-T1)`,L.rirUsual('bench',L.today()));}
+   reset([S(addDays(T,-90),'bench',[[100,8,2],[100,8,2],[100,8,2]])]);
+   ok(L.rirUsual('bench',L.today())==null,'ratings older than 12 weeks do not count');
    reset(mix);L.state.settings.rirMode='off';L.invalidate();
-   ok(L.rirEst({r:8,w:100,rir:2},L.EX('bench'),L.today())==null&&L.isHard({r:8,w:100,rir:5,warm:false},L.EX('bench'),L.today()),'RIR off: nothing is read, every working set is hard');
+   ok(L.rirUsual('bench',L.today())==null&&L.isHard({r:8,w:100,rir:5,warm:false},L.EX('bench'),L.today()),'RIR off: nothing is read, every working set is hard');
    L.state.settings.rirMode='on';L.invalidate();}
   // ---- NEW-165 (V, 2026-11-15): a session short of the sets it is held to, its sets skipped, repeats its target by V's
   // one rule and is no test of progress, so the stall test leaves it out, as it does a lighter one. Bench planned for 3

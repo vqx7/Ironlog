@@ -106,8 +106,10 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
   const sc = effScaleOf(M.s.settings);
   // A first session back after a break: its reserve is the return's, 2 or more; the load from before it is a re-approach, and the most it asks.
   const back = backDaysIn(M, b.exId, p, {}) > BACK_DAYS;
-  /* A blank effort is not rated, read as everywhere else (setread.ts rirEstIn), but on a first session back, where
-     it reads as BACK_RIR, what the return asked (V's decision 1). */
+  /* A blank effort is read as the lift's usual effort, as everywhere else
+     (not as failure here only, which would drop the load further), but on a
+     first session back, where it reads as BACK_RIR, what the return
+     asked (V's decision 1). */
   const tgt = +p.rir || 0,
     lo = +p.repMin,
     hi = +p.repMax,

@@ -108,9 +108,12 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150);
       const field = await H.page.$('#view input[data-bind="draftMin"]');
       if (c.want == null) ok(!field, '1. a session in progress offers no minutes field (its clock times it)');
-      await tickAll(H);
-      // The phone's clock moved on by the minutes the session took.
+      // The first set ticked at the start, the phone's clock moved on by the minutes the session took, then the rest
+      // ticked: since 2.93 a workout's time runs from its first set to its last (items 12 and 14), so the sets are
+      // spread over the minutes, as lifted, rather than all ticked at the start and Finish tapped later.
+      await H.ev(() => { const L = window.__ironlog; L.act(() => { const s = L.state.draft.ex[0].sets[0]; s.w = s.w == null ? 100 * 0.45359237 : s.w; s.r = s.r || 8; s.done = true; }, { inProgress: true }); L.render(); });
       await H.ev(m => { window.__setClock(window.__ironlog.state.draft.startedAt + m * 60000); }, c.min);
+      await tickAll(H);
       const recap = await finish(H);
       const got = await H.ev(() => window.__ironlog.state.sessions[0].durMin);
       ok(got === c.want, `1. ${c.name}: saved ${c.want == null ? 'untimed' : c.want + ' minutes'}`, { got });
