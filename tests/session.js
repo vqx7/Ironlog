@@ -2637,7 +2637,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       const plus = await P.ev(() => { const q = window.__ironlog.state.draft.ex[1].sets[0]; return { w: q.w, u: q.u }; });
       await P.page.fill(field('r', 1, 0), '12'); await P.tap(tick(1, 0));
       await unfold(1);
-      await P.tap(btn('bDoneAll', 1), 250); await mOk(P);
+      // Done with a set left: Log, the second answer since 2.94 (Skip the Rest leads, item 5).
+      await P.tap(btn('bDoneAll', 1), 250); await mAlt(P);
       const draft = await P.ev(() => window.__ironlog.state.draft.ex.map(b => b.sets.map(q => ({ w: q.w, u: q.u, warm: q.warm, drop: q.drop, cal: q.cal, r: q.r, done: q.done }))));
       await finish(P);
       const saved = await P.ev(() => window.__ironlog.state.sessions.find(x => x.date === '2026-11-11'));

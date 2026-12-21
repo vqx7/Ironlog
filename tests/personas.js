@@ -969,9 +969,9 @@ async function finish() {
     let d = await H.draft();
     ok(d.ex[0].sets[3] && d.ex[0].sets[3].drop, '13. + Drop goes under the last bench set', d.ex[0].sets.map(x => x.drop));
     await H.type('r', 0, 3, 10); await H.effort(0, 3, 0); await H.tick(0, 3); await stop();
-    // The rows end a set early: Done, Skip them.
+    // The rows end a set early: Done, Skip the Rest (the first answer since 2.94, item 5).
     await page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
-    await page.click('#modal [data-act="mAlt"]'); await wait(150);
+    await page.click('#modal [data-act="mOk"]'); await wait(150);
     d = await H.draft();
     ok(d.ex[1].sets.length === 2 && d.ex[1].sets.every(x => x.done), '13. Done, Skip: the rows end at two sets', d.ex[1].sets.length);
     // A seat note with a picture, from the bench's own note button.
