@@ -197,7 +197,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -219,9 +219,16 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
+      # The nightly's own tools and server (backup.yml): pg_dump 17 writes settings a Postgres 16 server refuses on
+      # restore ("transaction_timeout"), and the runner's own pg_dump is whatever its image carries.
+      - name: Postgres 17's tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - name: Install
         run: npm install --no-audit --no-fund
-      - name: Back up, encrypt, restore and compare on Postgres 16
+      - name: Back up, encrypt, restore and compare on Postgres 17
         run: node tests/backup.js
   # The app's own account code against a real Supabase project (2.79, tests/supabase-real.js): the data API, its
   # sign-in, its row rule, its limits and its timeouts, which PGlite and the Postgres server above cannot show. A test
