@@ -74,7 +74,7 @@ const ev = (P, fn, arg) => P.page.evaluate(fn, arg);
       const o = await P.page.evaluate(async () => {
         const L = window.__ironlog; L.ACT.startSession({ dataset: { day: '0' } }); await new Promise(r => setTimeout(r, 200));
         L.applyPick({ kind: 'picker', mode: 'swapBlock', b: 0, title: '', q: '', m: '' }, 'bench'); await new Promise(r => setTimeout(r, 200));
-        const b = L.state.draft.ex[0]; const ex = L.EX(b.exId); const m = String(b.hint || '').match(/About ([\d.]+)/);
+        const b = L.state.draft.ex[0]; const ex = L.EX(b.exId); const m = String(b.hint || '').match(/\babout ([\d.]+)/i);
         const r = { hint: b.hint, about: m ? +m[1] : null, bar: +L.fmtW(L.exBarKg(ex)), odd: L.oddLoad(b, 0, L.today()) };
         L.state.draft = null; return r;
       });

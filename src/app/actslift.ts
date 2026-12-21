@@ -17,7 +17,6 @@ import {
   effU,
   effW,
   EX,
-  exName,
   fmtWOf,
   fromDOf,
   greyU,
@@ -28,7 +27,8 @@ import {
   liftU,
   listLabel,
   loadReadOf,
-  typedBoundOf
+  typedBoundOf,
+  itemName
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -117,7 +117,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
       lift: e.name,
       said: `${fmtDate(was.date)} · ${listLabel(e, was.w, was.u, true)} × ${was.r}`.replace(/ /g, '\u00a0')
     });
-  else sayWith('machineNew', { lift: e.name });
+  else sayWith('machineNew', { lift: e.name, gear: onMachines(e) ? 'machine' : 'equipment' });
 }
 
 /* A lift's machine named, inside a change: the name under the machine's key, in its place among the others (none
@@ -627,7 +627,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const bi = Number(t.dataset.b);
     const b = state.draft && state.draft.ex[bi];
     if (!b) return;
-    openModal({ kind: 'note', bi, title: `Note: ${exName(b.exId)}`, text: b.note || '' });
+    openModal({ kind: 'note', bi, title: `Note: ${itemName(b)}`, text: b.note || '' });
   },
   noteSave() {
     const m = ui.modal;

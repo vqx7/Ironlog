@@ -9,7 +9,7 @@ import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { onMachines, rackKind } from './library';
+import { gearWord, onMachines, rackKind } from './library';
 import { kindOf, kindable } from './library';
 import {
   draftMachine,
@@ -22,7 +22,9 @@ import {
   liftMax,
   liftU,
   listLabel,
-  loadReadOf
+  loadReadOf,
+  itemName,
+  shownEx
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -35,7 +37,6 @@ import {
   pendingMachine,
   rirShow
 } from './display';
-import { markedNew } from './session';
 import type { DraftBlock } from './types';
 import { loadNote } from './loads';
 import { effName, rirScale } from './effort';
@@ -73,8 +74,8 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const e = EX(b.exId);
   const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${exName(b.exId)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${onMachines(e) ? op('machineOpen', 'Machine') : op('bNew', markedNew(d, b.exId) ? 'Same Machine as Before' : 'New Machine or Gym')}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b)}</h3>${closeX()}</div>
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${exName(nx.exId)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -147,31 +148,36 @@ export function unitSheet(m: { b: number }): TemplateResult | null {
 export function machineSheet(m: { b: number; naming?: string | undefined }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   const ms = liftMachines(b.exId);
   if (m.naming != null) return machineNameSheet(m.b, b.exId, m.naming);
   // The machine in use: one added and not saved is listed as New machine (by its name once given) until it is saved.
   const k0 = draftMachine(b.exId);
   const now = pendingMachine(b.exId) ? NEW_MACHINE : k0;
+  const word = gearWord(ex);
+  const unnamed = onMachines(ex) ? 'New Machine' : 'New Equipment';
   const row = (k: string, name: string | null, last: string | null): TemplateResult => {
     const setup = machineSetup(b.exId, k);
     const sub = [setup, last].filter(Boolean).join(' · ');
     return html`<div class="mcitem"><button class=${'mcrow' + (k === now ? ' on' : '')} data-act="machinePick" data-b=${m.b} data-k=${k} aria-pressed=${String(k === now)}><span class="mcdot"></span><span class="mcl">${
       name
         ? html`<b>${name}</b>${sub ? html`<span class="mcsub">${sub}</span>` : nothing}`
-        : html`${last ?? 'New Machine'}${setup ? html`<span class="mcsub">${setup}</span>` : nothing}`
-    }</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m.b} data-k=${k} aria-label=${`Name ${name || last || 'the new machine'}`}>✎</button></div>`;
+        : html`${last ?? unnamed}${setup ? html`<span class="mcsub">${setup}</span>` : nothing}`
+    }</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m.b} data-k=${k} aria-label=${`Name ${name || last || unnamed}`}>✎</button></div>`;
   };
   const lastOf = (x: (typeof ms)[number]): string => `${fmtDate(x.date)} · ${listLabel(ex, x.w, x.u, true)} × ${x.r}`;
   // A lift never done is on its first machine, listed so its pencil can name it.
   const unlisted = now && !ms.some(x => x.key === now) ? row(now, machineName(b.exId, now), null) : nothing;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
-    <p class="mc-h">Machine</p><div class="mclist">${ms.map(x => row(x.key, machineName(b.exId, x.key), lastOf(x)))}${unlisted}${
+    <p class="mc-h">${word}</p><div class="mclist">${ms.map(x => row(x.key, machineName(b.exId, x.key), lastOf(x)))}${unlisted}${
       canAddMachine(b.exId)
-        ? html`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m.b} data-k=${NEW_MACHINE}>Add a Machine</button>`
+        ? html`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m.b} data-k=${NEW_MACHINE}>${addWord(ex)}</button>`
         : nothing
     }</div></div>`;
 }
+
+/** The sheet's button that adds a machine or equipment (library.ts gearWord). */
+const addWord = (e: { equip: string }): string => (onMachines(e) ? 'Add a Machine' : 'Add Equipment');
 
 /* A machine's name typed (V, 2026-11-15: "I go ahead and select that machine or add in a new one"): the names given on
    other lifts offered as one tap each, so a brand is typed once. Adding with no name adds a new machine unnamed, said
@@ -180,10 +186,11 @@ export function machineSheet(m: { b: number; naming?: string | undefined }): Tem
 function machineNameSheet(b: number, exId: string, key: string): TemplateResult {
   const adding = key === NEW_MACHINE && !pendingMachine(exId);
   const picks = machineNameChoices(exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? 'Add a Machine' : 'This Machine'}</h3>${closeX()}</div>
-    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(exId, key) || ''} enterkeyhint="next"></label>
+  const ex = EX(exId);
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? addWord(ex) : `This ${gearWord(ex)}`}</h3>${closeX()}</div>
+    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? 'Hammer Strength' : 'Home Gym'} .value=${machineName(exId, key) || ''} enterkeyhint="next"></label>
     ${picks.length ? html`<div class="chips u-mt8">${picks.map(n => html`<button type="button" class="chip" data-act="machineChip" data-v=${n}>${n}</button>`)}</div>` : nothing}
-    <label class="field u-mt10">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ''} enterkeyhint="done"></label>
+    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ''} enterkeyhint="done"></label>
     <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b} data-k=${key}>${adding ? 'Add' : 'Save'}</button><button class="btn" data-act="machineOpen" data-b=${b}>Back</button></div></div>`;
 }
 
@@ -199,7 +206,7 @@ export function noteSheet(m: { bi: number; title: string; text?: string | undefi
     b && k
       ? html`<p class="mc-h">Machine <span class="muted">(kept for next time)</span></p>
     <label class="field">Name<input type="text" id="mcName" aria-label="Machine name" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(b.exId, k) || ''} enterkeyhint="next"></label>
-    <label class="field u-mt8">How You Set It <span class="muted">(Optional)</span><input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b.exId, k) || ''} enterkeyhint="next"></label>
+    <label class="field u-mt8">How You Set It<input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b.exId, k) || ''} enterkeyhint="next"></label>
     <p class="mc-h u-mt10">Today's note</p>`
       : nothing;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>${mc}
@@ -257,7 +264,7 @@ export function calibrationSheet(m: {
 }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
     <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>

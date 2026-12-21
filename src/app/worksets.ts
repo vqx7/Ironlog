@@ -39,6 +39,7 @@ import {
   greyW,
   lightZero,
   loadLabel,
+  liftOf,
   loadOf,
   nextSets,
   noBody,
@@ -53,7 +54,8 @@ import {
   suggestCore,
   trimPlan,
   typedLabel,
-  listLabel
+  listLabel,
+  itemName
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { lastDup, effTarget, newRow, blockDone, madeLoad, setLoad } from './session';
@@ -606,12 +608,17 @@ export function lastNoteOf(exId: string, before?: string | null): { date: string
 
 /* sw is the load the app suggested, kept so a later refresh can tell a row
    still on the suggestion from one the lifter typed (refreshBlock). */
+/* A variation that counts with another lift is that lift in the block, named by the variation (model.ts liftOfIn): picked
+   by its own id, or planned as the lift with the variation it is done as (`vr`), kept only while it still counts with it. */
 /** A new block for a lift in a session, its rows and its suggestion. */
 export function newBlock(
-  exId: string,
+  pick: string,
   plan: DraftBlock['plan'],
-  opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
+  opts?: { deload?: boolean; light?: boolean; before?: string | null } | null,
+  vr?: string
 ): DraftBlock {
+  const L = vr ? (liftOf(vr).exId === pick ? { exId: pick, vr } : { exId: pick }) : liftOf(pick);
+  const exId = L.exId;
   const ease = easesBack(exId, opts);
   const p = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
   const sg = suggest(exId, p, ease ? { ...opts, light: true, ease: true } : opts);
@@ -639,7 +646,8 @@ export function newBlock(
       const row = newRow();
       madeLoad(row, fillLoads() ? (sg.w ?? null) : null);
       return row;
-    })
+    }),
+    ...(L.vr ? { vr: L.vr } : {})
   };
 }
 
@@ -1140,7 +1148,7 @@ function prValues(bi: number, si: number): MsgVals['pr'] | null {
   const ex = EX(b.exId);
   return {
     kind: pr === 'Best' ? (isCompound(ex) ? 'New best estimate' : 'PR') : pr,
-    lift: exName(b.exId),
+    lift: itemName(b),
     set: setShort(ex, { w: +(s.w ?? 0) || 0, r: s.r, u: s.u }),
     beat: prBeat(b.exId, s, d, pr, earlierSets(b, si))
   };

@@ -6,7 +6,7 @@
 
 import type { Plan, Routine } from './types';
 import type { Model } from './model';
-import { EXIn, exNameIn, freeModeIn } from './model';
+import { EXIn, exNameIn, freeModeIn, itemNameIn } from './model';
 import { andList, isDate } from './util';
 import { offTarget } from './formulas';
 import { IDXIn } from './analytics';
@@ -64,6 +64,7 @@ interface FinishedDraft {
   light?: boolean | undefined;
   ex: {
     exId: string;
+    vr?: string | undefined;
     swappedFrom?: string | null | undefined;
     full?: number | undefined;
     light?: boolean | undefined;
@@ -79,10 +80,11 @@ export interface RoutineUpdate {
   /** The day's second workout, when the session was it: the change goes there. */
   part?: 2 | undefined;
   dayName: string;
-  add: { exId: string; plan: Partial<Plan> & { sets: number } }[];
+  add: { exId: string; vr?: string | undefined; plan: Partial<Plan> & { sets: number } }[];
   swap: {
     from: string;
     to: string;
+    vr?: string | undefined;
     plan: Partial<Pick<Plan, 'repMin' | 'repMax' | 'rir' | 'rest' | 'inc' | 'jump'>>;
   }[];
   ss: string[][];
@@ -123,7 +125,7 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
         const v = b.plan[k];
         if (v != null) plan[k] = v;
       }
-      swap.push({ from: b.swappedFrom, to: b.exId, plan });
+      swap.push({ from: b.swappedFrom, to: b.exId, ...(b.vr ? { vr: b.vr } : {}), plan });
     } else {
       const { ss: _s, ...p } = b.plan;
       // A lift done lighter (the session, or the lift easing back after an injury) goes in at its full count.
@@ -131,7 +133,12 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
         d.deload || d.light || b.light
           ? (b.full ?? planForIn(M, b.exId, R, d.dayId, false, d.date, d.part === 2 ? 2 : 1).sets)
           : p.sets;
-      add.push({ exId: b.exId, plan: { ...p, sets: Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets) } });
+      // A lift done as a variation that counts with it goes in as the lift named by the variation, as it was done.
+      add.push({
+        exId: b.exId,
+        ...(b.vr ? { vr: b.vr } : {}),
+        plan: { ...p, sets: Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets) }
+      });
     }
   }
   /* A superset made in the session (V, as Strong and Hevy ask): pairs
@@ -165,8 +172,8 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
   }
   if (!add.length && !swap.length && !ss.length) return null;
   const bits = [
-    ...swap.map(x => `${exNameIn(M, x.from)} → ${exNameIn(M, x.to)}`),
-    ...add.map(x => `add ${exNameIn(M, x.exId)}`),
+    ...swap.map(x => `${exNameIn(M, x.from)} → ${itemNameIn(M, { exId: x.to, vr: x.vr })}`),
+    ...add.map(x => `add ${itemNameIn(M, x)}`),
     ...ss.map(u => `superset ${andList(u.map(id => exNameIn(M, id)))}`)
   ];
   return {

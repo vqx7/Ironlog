@@ -102,6 +102,10 @@ const EXTRA = {
   liftRead: (s, ids) => ids.flatMap(id => [[id], [id, s.sessions.length ? s.sessions[Math.floor(s.sessions.length / 2)].date : ''], [id, '9999-12-31']]),
   // 390 C: the machine a lift of the workout in progress is on, the machines each lift was done on, and the machine to save.
   draftMachine: (s, ids) => ids.map(id => [id]), liftMachines: (s, ids) => ids.map(id => [id]), machineToSave: (s, ids) => ids.map(id => [id]),
+  // 2.95 (item 147): the lift a pick is held as, each lift and each variation that counts with one, and the name a card
+  // or plan item is shown by: its lift's, a variation's, and one naming a variation that is not the lift's.
+  liftOf: (s, ids) => [...ids.map(id => [id]), ...s.exercises.filter(e => e.of).map(e => [e.id])],
+  itemName: (s, ids) => [...ids.map(id => [{ exId: id }]), ...s.exercises.filter(e => e.of).flatMap(e => [[{ exId: e.of, vr: e.id }], [{ exId: ids[0], vr: e.id }]])],
   defBand: () => [['chest'], ['serratus'], ['quads', { focus: ['quads'] }], ['biceps', { focus: ['quads'] }]],
   appBand: () => [['chest'], ['serratus'], ['quads', { focus: ['quads'] }], ['chest', null, { chest: 5 }], ['chest', null, null]],
   fitFloors: (s) => s.routines.flatMap(r => [[r], [r, { chest: 3, quads: 4 }], [r, null, 1.75]]),
@@ -512,6 +516,15 @@ const MACHINE_SCENARIOS = [
     ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),
   draft: dr && { id: 'mkd', date: day(h.today, dr.at || 0), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ...(dr.editingId ? { editingId: dr.editingId } : {}), ex: dr.ex } } }));
 
+/* 2.95 (items 147 and 171): a variation that counts with the bench and one made from it (Separate), never done, its first
+   load a guess from the bench's last workout; and a workout adding a machine named Home to the chest press. */
+const VARIATION_SCENARIOS = [
+  (h, { LIB }) => ({ ...h, ids: ['c_sep', 'c_with', 'bench', 'machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
+    exercises: [...h.raw.exercises.filter(e => !['c_sep', 'c_with', 'machPress'].includes(e.id)), { ...LIB.find(e => e.id === 'bench'), id: 'c_sep', name: 'Pin Press', custom: true, from: 'bench' }, { ...LIB.find(e => e.id === 'bench'), id: 'c_with', name: 'Close Bench', custom: true, of: 'bench' }, { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', vd: 'Home' } }],
+    sessions: [...h.raw.sessions, ...[[-14, 80], [-7, 82.5]].map(([n, w], i) => ({ id: 'vb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+      ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w, r: 8, rir: 2, done: true })), ...(i ? { vr: 'c_with' } : {}) }, { exId: 'machPress', rr: [8, 12], sets: [0, 1].map(() => ({ w: 60, r: 10, rir: 2, done: true })) }] }))],
+    draft: { id: 'vd', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }, { exId: 'bench', vr: 'c_with', sets: [{ w: null, r: null }] }] } } })
+];
 
 (async () => {
   // The page's answers and its normalized logs, and its language and time zone.
@@ -523,7 +536,7 @@ const MACHINE_SCENARIOS = [
   const intl = await B.page.evaluate(() => { const o = Intl.DateTimeFormat().resolvedOptions(); return { locale: o.locale, timeZone: o.timeZone }; });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-engine-'));
   const histories = [], batches = [], made = [];
-  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS];
+  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS, ...VARIATION_SCENARIOS];
   for (let i = 0; i < K + ALL.length; i++) {
     const h = i < K ? wide(52000 + i, LIB) : ALL[i - K](wide(52000 + i, LIB), { LIB, BANDS });
     await B.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
@@ -584,7 +597,7 @@ const MACHINE_SCENARIOS = [
     ok(res.locale === intl.locale && res.timeZone === intl.timeZone, `Node read dates in the page's language and time zone (${intl.locale}, ${intl.timeZone})`, { node: [res.locale, res.timeZone], page: intl });
     const missing = ADAPTERS.filter(n => !(res.names[n] > 0));
     ok(ADAPTERS.length >= 79 && missing.length === 0 && Object.keys(res.names).length === ADAPTERS.length + PLAIN.length && PLAIN.every(n => res.names[n] > 0), `all ${ADAPTERS.length} adapters in live.ts and ${PLAIN.join(', ')} were called in Node (${Object.keys(res.names).length})`, { missing, names: Object.keys(res.names) });
-    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
+    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length + VARIATION_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
     ok(res.again === res.calls, `and gives it again on a second fresh model (${res.again} of ${res.calls})`);
     ok(res.tables > 40, `every table the modules keep was frozen for the run, so no write to one passes (${res.tables})`);
     ok(res.watched > 0 && !res.wroteAny, `no call tried to change the log, watched on every tenth history's second round, a caught error included (${res.watched} calls)`, res.writes);

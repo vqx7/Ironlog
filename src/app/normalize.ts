@@ -312,6 +312,11 @@ const picsField = (v: unknown): { pics?: string[] } => {
   return p ? { pics: p } : {};
 };
 
+/** The variation a block or plan item is done as (Exercise.of), as a field to spread last: { vr } when it names one other
+    than its own lift, nothing otherwise. */
+const vrField = (v: unknown, exId: string): { vr?: string } =>
+  typeof v === 'string' && v && v !== exId ? { vr: fixId(v) } : {};
+
 /** A pair of numbers, as a rep range is kept. */
 const pair = (a: number, b: number): [number, number] => [a, b];
 
@@ -398,7 +403,9 @@ export function cleanSess(raw: unknown, si: number): Session {
                 // The machine it was done on, after it, as Finish writes it, and whether the app kept that name; absent unless named, so older records keep their hash.
                 ...cleanName(b),
                 // The pictures on its note, by id, last; absent unless there are any, so older records keep their hash.
-                ...picsField(b.pics)
+                ...picsField(b.pics),
+                // The variation that counts with it, done as, last: absent unless done as one, so older records keep their hash.
+                ...vrField(b.vr, fixId(b.exId))
               },
               KNOWN_SEX
             )
@@ -903,7 +910,10 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     // How each machine is set, as typed: absent until one is, last, where an older build keeps it.
     machineSet: machineTexts(e.machineSet, LIMITS.machineSet),
     // Whether each machine is a stack or plates, as picked while the lift was on it: absent until one is, last.
-    machineKind: machineKinds(e.machineKind)
+    machineKind: machineKinds(e.machineKind),
+    // A variation's lift (Make a Variation): the one it counts with, or the one it was made from; never itself; last.
+    of: liftField(e.of, e.id),
+    from: liftField(e.from, e.id)
   });
 }
 
@@ -988,6 +998,10 @@ function machineNames(v: unknown): Record<string, string> | undefined {
 function machineTexts(v: unknown, max: number): Record<string, string> | undefined {
   return machineField(v, x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '') || undefined);
 }
+/** Another lift's id, as a variation names the lift it counts with or was made from; undefined for none or itself. */
+function liftField(v: unknown, self: unknown): string | undefined {
+  return typeof v === 'string' && v && v !== self ? fixId(v) : undefined;
+}
 /** A lift's machines' units as stored: kg or lb (machineField). */
 function machineUnits(v: unknown): Record<string, Unit> | undefined {
   return machineField<Unit>(v, x => (x === 'kg' || x === 'lb' ? x : undefined));
@@ -1040,7 +1054,9 @@ function cleanRoutine(r0: unknown, ri: number): Routine {
             ss: typeof it.ss === 'string' && it.ss ? fixId(it.ss) : null,
             ...jumpOf(it),
             // In the day's second workout: true or absent, last, so older items keep their hash.
-            ...(it.pm === true && schedule === 'weekly' ? { pm: true as const } : {})
+            ...(it.pm === true && schedule === 'weekly' ? { pm: true as const } : {}),
+            // Planned as a variation that counts with it, after it; absent unless planned as one.
+            ...vrField(it.vr, fixId(it.exId))
           },
           KNOWN_ITEM
         );
@@ -1220,7 +1236,9 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
         // The machine it is on, after it: one picked, or in an edit the session's as saved, kept or given (cleanName).
         ...cleanName(b),
         // The pictures on its note, by id, last; absent unless there are any.
-        ...picsField(b.pics)
+        ...picsField(b.pics),
+        // The variation that counts with it, done as, last; absent unless done as one.
+        ...vrField(b.vr, fixId(b.exId))
       } satisfies DraftBlock,
       KNOWN_BLOCK
     )

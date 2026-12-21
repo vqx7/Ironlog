@@ -6,6 +6,7 @@
 // Each rule's parts each have a check, with the number the rule gives rather than a range (V 2026-11-10, from the audit
 // of 2.47's chat: the 10% cap was not pinned, P-27 never changed units, P-26 could not fail on its button), and the
 // suite was run on builds with one rule's number changed to show each check fails there (PENDING, REV11-3).
+// P-46 (2.95, items 129 and 156): one lift planned, added and swapped in reads its history alike.
 // PROGRESSION_ONLY=P-5,P-8 runs some rules.
 const { open, asDrawn } = require('./h');
 const fails = [];
@@ -538,7 +539,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       o.light = { w: lt.w, t: lt.text, r: lt.lastR }; o.deload = { w: de.w, t: de.text };
       return o;
     }, [mk.toString()]);
-    okP(r.hammer.w === 14 && r.hammer.kin === 'dbCurl' && /from your DB Curl \(16×10, Oct 1\)/.test(r.hammer.t), 'a hammer curl after DB curl 16 x 10 starts at 14 kg, worked out by hand, and says where it came from', r.hammer);
+    okP(r.hammer.w === 14 && r.hammer.kin === 'dbCurl' && /^A guess from DB Curl: about 14\skg per dumbbell for 8 to 12 reps, about \d to spare\.$/.test(r.hammer.t), 'a hammer curl after DB curl 16 x 10 starts at 14 kg, worked out by hand, and says where it came from', r.hammer);
     okP(r.incCurl.w === 14, 'an incline DB curl the same way', r.incCurl);
     okP(r.front.w === 92.5 && r.front.kin === 'backSquat', 'a front squat after back squat 120 x 8 starts at 92.5 kg (80% on a compound lift)', r.front);
     okP(r.inc.w === 75 && r.inc.kin === 'bench', 'an incline bench after bench 100 x 8 starts at 75 kg', r.inc);
@@ -548,8 +549,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     okP(r.bb.w == null && !r.bb.kin, 'a barbell curl does not borrow from DB curls', r.bb);
     okP(r.self.kin === null && !/First time/.test(r.self.t), 'the DB curl itself still reads its own history', r.self);
     okP(r.old.w == null && !r.old.kin, 'a related lift last trained over 120 days ago is not used', r.old);
-    okP(r.dl.w === 14 && r.dl.kin === 'dbCurl' && /Sep 24/.test(r.dl.t), 'a deload session is skipped: the start comes from the full session before it', r.dl);
-    okP(r.light.w === 12 && r.deload.w === 12 && /Lighter Day\. About 12\skg per dumbbell for 8-12 with 3 or more reps in reserve, from your DB Curl/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
+    okP(r.dl.w === 14 && r.dl.kin === 'dbCurl', 'a deload session is skipped: the start comes from the full session before it (14 kg; the deload\'s 8 x 10 would give less)', r.dl);
+    okP(r.light.w === 12 && r.deload.w === 12 && /^A guess from DB Curl, Lighter Day: about 12\skg per dumbbell for 8-12 with 3 or more reps in reserve\. Half the usual sets, nothing to beat\.$/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
     okP(Math.abs(r.lbD - 30) < 1e-6, 'in lb on a 5 lb rack, DB curl 35 x 10 gives a hammer curl of 30 lb', r.lb);
 
     // Through the screen: a session with DB curls, swapped for hammer curls; the grey load is 14.
@@ -564,7 +565,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const picked = await P.page.evaluate(() => { const q = document.querySelector('#pickQ, #pickList input, .sheet input[type="search"]'); const el = document.querySelector('#pickList .pick[data-ex="hammer"]'); if (el) { el.click(); return 'list'; } if (q) { q.value = 'hammer'; q.dispatchEvent(new Event('input', { bubbles: true })); return 'search'; } return null; });
     if (picked === 'search') { await P.page.waitForTimeout(150); await P.page.evaluate(() => { const el = document.querySelector('#pickList .pick[data-ex="hammer"]'); if (el) el.click(); }); }
     await P.page.waitForTimeout(200);
-    const after = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const x = L.suggest('hammer', b.plan, {}); return { id: b.exId, sw: b.sw, w: wf && (wf.value || wf.placeholder), want: x.w, kin: x.kin, plan: [b.plan.repMin, b.plan.repMax, b.plan.rir], text: document.querySelector('#view').innerText.includes('from your DB Curl') }; });
+    const after = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const x = L.suggest('hammer', b.plan, {}); return { id: b.exId, sw: b.sw, w: wf && (wf.value || wf.placeholder), want: x.w, kin: x.kin, plan: [b.plan.repMin, b.plan.repMax, b.plan.rir], text: document.querySelector('#view').innerText.includes('A guess from DB Curl') }; });
     okP(after.id === 'hammer' && after.kin === 'dbCurl' && after.want > 0 && Math.abs(after.sw - after.want) < 1e-9 && +after.w === after.want && after.text, 'swapped to hammer curls in a session: the grey load is the start from the DB curl for the plan it got (' + after.want + ' kg for ' + after.plan.slice(0, 2).join('-') + '), and the line names the DB curl', after);
     // Once a hammer curl session is logged, it goes by its own history.
     const own = await P.page.evaluate(([mkS]) => { const mk = eval(mkS); const L = window.__ironlog; L.state.draft = null; L.state.sessions.push(mk('h', '2026-10-04', 'hammer', [[14, 12, 1], [14, 12, 1], [14, 11, 1]], [8, 12])); L.invalidate(); const x = L.suggest('hammer', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 }, {}); return { kin: x.kin || null, t: x.text }; }, [mk.toString()]);
@@ -674,13 +675,16 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const pr = await P.page.evaluate(() => { const p = window.__ironlog.IDX().prs; return { marked: p.filter(x => x.sid === 's3').length, next: p.filter(x => x.sid === 's4' && x.big).length }; });
     ok(pr.marked === 0 && pr.next > 0, 'P-29 after 200 x 8 x 3, 150 x 8 x 3 marked New Machine or Gym is no PR, and 160 x 8 x 3 the week after is one', pr);
     const g = await P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); return (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); });
-    ok(/New Machine or Gym/.test(g) && /only when the loads there don.t compare/i.test(g) && /plates and dumbbells weigh the same/i.test(g), 'P-29 the Guide says when to mark New Machine or Gym: only when loads don\'t compare, as plates and dumbbells weigh the same anywhere', g.slice(g.indexOf('New Machine or Gym'), g.indexOf('New Machine or Gym') + 400));
+    ok(/Add Equipment/.test(g) && /only when the loads there don.t compare/i.test(g) && /plates and dumbbells weigh the same/i.test(g), 'P-29 the Guide says when to add equipment: only when loads don\'t compare, as plates and dumbbells weigh the same anywhere', g.slice(g.indexOf('Machine or Equipment'), g.indexOf('Machine or Equipment') + 1400));
     await P.page.evaluate(() => window.__ironlog.ACT.mClose());
     await startOn(P, 0);
+    // Since 2.95 (item 171) a free weight's other gym is Equipment, added from its sheet: the lift starts there as a first time.
     await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
-    await P.page.click('#modal [data-act="bMenuDo"][data-op="bNew"]'); await wait(200);
-    const tip = await P.page.evaluate(() => { const t = document.querySelector('#blk-0 .tag[data-tip]'); return t ? t.getAttribute('data-tip') : ''; });
-    ok(/only when the loads there don.t compare/i.test(tip), 'P-29 marked from the exercise\'s menu, its New machine tag says the same in its tip', tip);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="machineOpen"]'); await wait(200);
+    await P.page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
+    await P.page.click('#modal [data-act="machineNameSave"]'); await wait(200);
+    const hint = await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); return L.state.draft.ex[0].hint || ''; });
+    ok(/^First time on new equipment: pick a load/.test(hint), 'P-29 equipment added from the exercise\'s menu starts the lift there as a first time', hint);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -1264,6 +1268,71 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w === 165), 'P-45 a guard: 185 lb in lb, a Lighter Day of 165 lb, whole steps as before', s.rows);
     await P.ctx.close(); await P.browser.close();
+  }
+
+  // ---- P-46. One lift, three ways into a workout (V's items 129 and 156, 2.95): planned on its day, added with + Add
+  // Exercise on another day, and swapped in for that day's lift. Each reads the lift's own history and the plan it is done
+  // at alike: the same grey loads and reps, the same target, and the same set the same PR.
+  if (run('P-46')) {
+    const DAYS = [{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2]] }, { id: 'B', name: 'Pull', items: [['bbRow', 3, 6, 10, 2]] }];
+    const LOG = weeks('A', [[200, 8, 2], [200, 8, 2], [200, 7, 2]]);
+    // The bench's rows and target as the screen shows them, then a set of 210 x 8 ticked on its first row: its PR.
+    const read = async P => {
+      const at = await shows(P, 'bench');
+      const b = await P.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(x => x.exId === 'bench'));
+      await tick(P, b, 0, 210, 8);
+      const pr = await P.page.evaluate(b => { const L = window.__ironlog; const row = document.querySelector(`#view [data-act="sDone"][data-b="${b}"][data-s="0"]`); const sg = row && row.closest('.sg');
+        const t = document.getElementById('toast'); return { mark: !!(sg && sg.classList.contains('pr')), said: t && !t.hidden && t.dataset.ids === 'pr' ? t.textContent.trim() : null }; }, b);
+      return { rows: at.rows, tgt: at.tgt, hint: at.hint, pr };
+    };
+    const ways = {};
+    let P = await lifter(DAYS, LOG);
+    await startOn(P, 0);
+    ways.planned = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await startOn(P, 1);
+    await P.page.click('#view [data-act="pickSession"]'); await wait(200);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    ways.added = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await startOn(P, 1);
+    await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="bSwap"]'); await wait(250);
+    await P.page.selectOption('#modal select[data-mbind="m"]', '').catch(() => {}); await wait(150);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#pickList .pick[data-ex="bench"]'); await wait(350);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    ways.swapped = await read(P);
+    await P.browser.close();
+    const same = k => JSON.stringify(ways.added[k]) === JSON.stringify(ways.planned[k]) && JSON.stringify(ways.swapped[k]) === JSON.stringify(ways.planned[k]);
+    ok(ways.planned.rows.length === 3 && ways.planned.rows.every(x => x.w > 0), 'P-46: (setup) planned, the bench shows its three rows with loads', ways.planned);
+    ok(same('rows'), 'P-46: planned, added and swapped in, the bench shows the same grey loads and reps', ways);
+    ok(same('tgt') && same('hint'), 'P-46: and the same target', { planned: [ways.planned.tgt, ways.planned.hint], added: [ways.added.tgt, ways.added.hint], swapped: [ways.swapped.tgt, ways.swapped.hint] });
+    ok(ways.planned.pr.mark && /^Weight PR: Barbell Bench Press/.test(ways.planned.pr.said || '') && same('pr'), 'P-46: and 210 x 8, past every set before, is the same PR all three ways', { planned: ways.planned.pr, added: ways.added.pr, swapped: ways.swapped.pr });
+    /* On a one-day deload (item 156): planned on its day, or added to another, the bench is the same half of its sets at
+       the same lighter loads, and 210 x 8 is the same PR. */
+    const light = {};
+    P = await lifter(DAYS, LOG);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.todayDay = 0; L.render(); });
+    await startLighter(P);
+    light.planned = await read(P);
+    await P.browser.close();
+    P = await lifter(DAYS, LOG);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.todayDay = 1; L.render(); });
+    await startLighter(P);
+    await P.page.click('#view [data-act="pickSession"]'); await wait(200);
+    await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
+    await P.page.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
+    await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
+    light.added = await read(P);
+    await P.browser.close();
+    ok(light.planned.rows.length === 2 && light.planned.rows.every(x => x.w > 0 && x.w < 200), 'P-46: (setup) on a one-day deload, the planned bench shows two of its three sets, lighter', light.planned);
+    ok(JSON.stringify(light.added.rows) === JSON.stringify(light.planned.rows) && light.added.hint === light.planned.hint, 'P-46: on a one-day deload, added to another day, the bench shows the same lighter sets and words as planned', light);
+    ok(light.planned.pr.mark && JSON.stringify(light.added.pr) === JSON.stringify(light.planned.pr), 'P-46: and 210 x 8 on the deload is the same PR either way', { planned: light.planned.pr, added: light.added.pr });
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');

@@ -93,7 +93,7 @@ export interface Exposure {
 
 /* A lift's machines (390 C, V 2026-11-14). Each session of a lift was done on one machine, named by a key: the one
    it was saved with (mc, read as `named`); else the machine its stretch
-   began on, the session marked "New Machine or Gym" (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
+   began on, the session that added a machine or equipment (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
    An unnamed session follows its stretch, never the session before it, so moving one session to another machine in
    its edit moves only that session. A lift never marked is one machine, as before. Its readings (target, PRs, bests,
    the estimate, trend, stalls, its usual) read the sessions on one machine; what counts work (sets, volume, the plan,
@@ -611,6 +611,13 @@ function newKeyIn(M: Model): string | null {
   return d ? d.editingId || d.id || null : null;
 }
 
+/** The name the lifter gave the machine or equipment the session in progress adds for lift `exId`, or null. */
+export function newMachineNameIn(M: Model, exId: string): string | null {
+  const k = newKeyIn(M);
+  const names = exStoredIn(M, exId).machines;
+  return (k && names && names[k]) || null;
+}
+
 /* On a lift with a unit picked on any of its machines, a machine's weights are in the unit picked for the lift while it
    was on it (Exercise.machineU), else in the unit its last session's heaviest working set was entered in (G-22, L4-5): a
    machine's kg or lb is the machine's own. */
@@ -683,6 +690,20 @@ export function exStoredIn(M: Model, id: string): ExerciseLike {
 
 /** An exercise's name by id. */
 export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name;
+
+/* A variation that counts with another lift (Make a Variation) is that lift under another name: a workout or plan holds
+   it as the lift (exId) named by the variation (vr), so every reading of the lift reads it and none needs to know. A
+   variation whose lift the log no longer holds is a lift of its own. */
+/** The lift a pick of exercise `id` is held as, and the variation it is done as when it counts with another (above). */
+export function liftOfIn(M: Model, id: string): { exId: string; vr?: string } {
+  const of = exStoredIn(M, id).of;
+  return of && of !== id && M.s.exercises.some(x => x.id === of) ? { exId: of, vr: id } : { exId: id };
+}
+/** The name a workout's or a plan's exercise is shown by: the variation it is done as, else its lift's. */
+export function itemNameIn(M: Model, x: { exId: string; vr?: string | undefined }): string {
+  const v = x.vr ? exStoredIn(M, x.vr) : null;
+  return v && v.of === x.exId ? v.name : exNameIn(M, x.exId);
+}
 
 /** The routine in use: the one chosen, else the first. */
 export function activeRoutineIn(M: Model): Routine {

@@ -9,6 +9,7 @@ At every release:
 - CLAUDE.md, OWNER.md, ARCHITECTURE.md, docs/RULES.md, docs/INVENTORY.md, docs/GLOSSARY.md and PENDING.md each match GitHub and the code. `node scripts/inventory.js --check` and `tests/hygiene.js` hold what a machine can; read the rest.
 - Every item V raised is a row in PENDING.md with its release and status. Closed rows are listed for V before they move to docs/ARCHIVE.md.
 - OWNER.md lists only the steps still open, each with exact taps or SQL inline.
+- docs/OPERATIONS.md rechecked line by line against GitHub, the code and the live project as V's steps left it: each status and its evidence true, every line not OK pointing at a PENDING.md row with a release, and its date set to today.
 
 The message to V when a release is on the preview, in this order:
 1. What is live, and what is on the preview.

@@ -17,7 +17,7 @@ import { closeX } from './sheetsmisc';
 import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
-import { exName } from './live';
+import { itemName } from './live';
 
 /** Where a picture belongs: an exercise of the session in progress by its place, or the workout's notes (null). */
 type At = number | null;
@@ -125,7 +125,7 @@ export function picChange(t: EventTarget | null): boolean {
 export function picSheet(m: { id: string; at: At; ro?: boolean | undefined }): TemplateResult {
   const u = picUrl(m.id);
   const b = !m.ro && m.at != null && state.draft ? state.draft.ex[m.at] : null;
-  const title = m.ro ? 'Picture' : b ? exName(b.exId) : 'Workout notes';
+  const title = m.ro ? 'Picture' : b ? itemName(b) : 'Workout notes';
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>
     ${u ? html`\x3cimg class="pbig" src=${u} alt=${`Picture on ${title}`}>` : html`<p class="small muted">This picture is not on this phone.</p>`}
     <div class="row u-mt10">${state.draft && !m.ro ? html`<button class="btn danger" data-act="picRemove" data-id=${m.id} data-at=${atKey(m.at)}>Remove Picture</button>` : nothing}<button class="btn" data-act="mClose">Close</button></div></div>`;

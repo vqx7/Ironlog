@@ -509,16 +509,24 @@ const stored = H => H.ev(async secret => {
       await wait(250);
       // Paired by what each button does, in order: the look is compared, while the words on them are held to the rules of
       // the build under test (tests/wording.js), not to r65.2's.
-      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: e.dataset.act || e.tagName, t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
+      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
       await P.ctx.close();
       return got;
     };
+    /* Paired by what each button does: its action and, in a menu, the option it runs (the third button doing it pairs
+       with r65.2's third). Every button shown looks as r65.2's of its kind; a kind r65.2 never had (Make a Variation,
+       2.95) looks exactly as the button before it, itself held to r65.2's. A kind taken out since has no look left to
+       compare (New Machine or Gym, 2.95). */
+    const keyed = list => { const seen = {}; return list.map(x => ({ ...x, key: x.k + '#' + (seen[x.k] = (seen[x.k] || 0) + 1) })); };
     const off = []; let n = 0;
     for (const dark of [false, true]) for (const [name, code] of STATES) {
-      const a = await read(R652, dark, code), b = await read(FILE, dark, code);
+      const a = keyed(await read(R652, dark, code)), b = keyed(await read(FILE, dark, code));
       n += b.length;
-      if (a.length !== b.length) off.push({ name, dark, count: [a.length, b.length] });
-      a.forEach((x, i) => { if (!b[i] || x.k !== b[i].k || x.s !== b[i].s) off.push({ name, dark, was: x, now: b[i] }); });
+      b.forEach((y, i) => {
+        const x = a.find(z => z.key === y.key);
+        if (x) { if (x.s !== y.s) off.push({ name, dark, was: x, now: y }); }
+        else if (!(i > 0 && b[i - 1].s === y.s)) off.push({ name, dark, added: y, before: b[i - 1] || null });
+      });
     }
     ok(n > 50 && !off.length, `5. all ${n} full-width buttons, light and dark, look exactly as on r65.2`, off.slice(0, 3));
   }

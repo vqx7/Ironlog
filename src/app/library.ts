@@ -206,6 +206,11 @@ export const EQL = Object.fromEntries(EQUIP);
 /** Whether a lift is done on a machine, a cable or a Smith machine, so its menu offers Machine (above). */
 export const onMachines = (ex: { equip: string }): boolean =>
   ex.equip === 'machine' || ex.equip === 'cable' || ex.equip === 'smith';
+/* What a lift is done on, by the word lifters use (item 171; V 2026-12-21: "whatever makes most sense from real
+   world pov"): a machine, cable or Smith lift's is its Machine, any other lift's its Equipment (a bench, a station, a
+   set of dumbbells, a gym). One sheet and one behavior for both. */
+/** The word for what lift `e` is done on (above). */
+export const gearWord = (e: { equip: string }): 'Machine' | 'Equipment' => (onMachines(e) ? 'Machine' : 'Equipment');
 
 // Plate-loaded machines in the built-in library. Selectorized versions exist,
 // so this is only the default; the exercise editor can change it.

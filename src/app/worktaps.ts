@@ -19,7 +19,6 @@ import {
   effU,
   effW,
   EX,
-  exName,
   fromDOf,
   greyU,
   greyW,
@@ -29,10 +28,11 @@ import {
   lightZero,
   oddLoad,
   saidLoad,
-  toDOf
+  toDOf,
+  itemName
 } from './live';
 import { state, ui } from './store';
-import { blockDone, newRow, editFp, madeLoad, markedNew, setLoad } from './session';
+import { blockDone, newRow, editFp, madeLoad, setLoad } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
 import type { DraftBlock } from './types';
@@ -640,14 +640,14 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
        when the sets left show one load and reps, else "Log These 2", each named in the question. */
     if (blocked)
       confirmBox(
-        `${exName(b.exId)}: ${sets} left`,
+        `${itemName(b)}: ${sets} left`,
         `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
         'Skip the Rest',
         skip
       );
     else
       confirmBox(
-        `${exName(b.exId)}: ${sets} left`,
+        `${itemName(b)}: ${sets} left`,
         `${alike ? `Skip them, or log ${n === 1 ? 'it' : 'them'} at ${alike}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
         'Skip the Rest',
         skip,
@@ -809,32 +809,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (moveBlock(Number(t.dataset.b), Number(t.dataset.b) + 1)) rerenderKeepScroll();
   },
   bDel: blockRemove,
-  /* New machine or gym (V's decision of 2026-10-24): the
-     lift starts over from this session, every block of it marked and its
-     suggestion read again as a first session's; tapped again, it reads its
-     history again. Rows typed are kept; rows still on the suggestion take
-     the new one (refreshBlock). In an edit from History it marks the saved
-     session, or takes the mark off, when the edit is saved. */
-  bNew(t) {
-    const d = state.draft;
-    const b0 = d && d.ex[Number(t.dataset.b)];
-    if (!d || !b0) return;
-    const on = !markedNew(d, b0.exId);
-    act(
-      () => {
-        for (const b of d.ex)
-          if (b.exId === b0.exId) {
-            if (on) b.nw = true;
-            else delete b.nw;
-          }
-        // An edit's sets are saved ones, its words "Editing saved sets.": nothing is suggested there to read again.
-        if (!d.editingId) for (const b of d.ex) if (b.exId === b0.exId) refreshBlock(b);
-      },
-      { inProgress: true }
-    );
-    rerenderKeepScroll();
-    sayWith(on ? 'startsOver' : 'readsHistory', { lift: exName(b0.exId) });
-  },
   // A superset made here is this session's; Finish offers to keep it in the plan, so it is not gone next time without a word.
   bSs(t) {
     const d = state.draft;

@@ -69,7 +69,8 @@ import {
   typedBoundOf,
   muscleStatus,
   plannedSets,
-  sessionMuscleSets
+  sessionMuscleSets,
+  shownEx
 } from './live';
 import { state, ui } from './store';
 import { curRoutineB, effTgt, findItem, libFiltered, nameTaken, newItem, rirShow, routineClutter } from './display';
@@ -219,7 +220,7 @@ function dayFocusId(R: Routine): string {
 }
 
 function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateResult {
-  const ex = EX(it.exId);
+  const ex = shownEx(it);
   const open = ui.openItem === it.uid;
   const day = R.days[di];
   const items = day ? day.items : [];

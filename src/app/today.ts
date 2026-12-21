@@ -88,7 +88,8 @@ import {
   suggest,
   weekStart,
   weekStats,
-  weekStreak
+  weekStreak,
+  shownEx
 } from './live';
 import { acct, awayFrom, cloud, state, ui } from './store';
 import { keptUntil, parkedHere } from './park';
@@ -953,7 +954,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   const letters = ssLetters(day.items);
   let fresh = 0;
   const rows = asStarted(day, deload).items.map((it, k) => {
-    const ex = EX(it.exId);
+    const ex = shownEx(it);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
     const ease = easesBack(it.exId, { deload, before: today() });
     const sg = suggest(it.exId, it, { deload, before: today(), ...(ease ? { light: true, ease: true } : {}) });

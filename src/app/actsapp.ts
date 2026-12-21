@@ -12,7 +12,7 @@ import { PHOTO_ASKED, RIRTIP_KEY, log, prefSet } from './storage';
 import { photoRemove, photoSet, photoUrl } from './photo';
 import { photoSyncSoon } from './sync';
 import { plainTemplate } from './normalize';
-import { appU, EX, fmtWApp, IDX, liftU, loadOf, noBody, rirEst, sortedSessions } from './live';
+import { appU, shownEx, fmtWApp, IDX, liftU, loadOf, noBody, rirEst, sortedSessions } from './live';
 import { LB } from './units';
 import { e1 } from './formulas';
 import { state, ui } from './store';
@@ -241,7 +241,8 @@ export function exportCSV(): Promise<void> | undefined {
   };
   for (const ss of sortedSessions()) {
     for (const b of ss.ex) {
-      const ex = EX(b.exId);
+      // A lift done as a variation that counts with it is named by the variation, so a file read back keeps it (importflow.ts).
+      const ex = shownEx(b);
       b.sets.forEach((s, i) => {
         const total = loadOf(ex, s, ss.date);
         const est = s.warm || s.drop || noE1(ex) || noBody(ex) ? null : e1(total, +s.r, rirEst(s, ex, ss.date));

@@ -545,15 +545,18 @@ async function stats(P) {
     await P.close();
   }
 
-  /* ---------- B-11: a New machine or gym starts the lift over ---------- */
+  /* ---------- B-11: equipment added starts the lift over (New Machine or Gym before 2.95) ---------- */
   if (run('B-11')) {
     const P = await lifter({ log: [['2026-10-31', [['bench', [[185, 7, 2], [185, 7, 2], [135, 15, 2]]]]], ['2026-11-07', [['bench', [[185, 8, 2], [185, 8, 2], [185, 7, 2]]]]]] });
     await start(P);
     await P.tap('#view [data-act="bMenu"][data-b="0"]', 200);
-    await P.tap('#modal [data-act="bMenuDo"][data-op="bNew"]', 250);
-    const marked = await P.ev(() => /New Machine/.test(document.getElementById('blk-0').textContent));
+    await P.tap('#modal [data-act="bMenuDo"][data-op="machineOpen"]', 250);
+    await P.tap('#modal [data-act="machineNaming"][data-k="new"]', 200);
+    await P.tap('#modal [data-act="machineNameSave"]', 250);
+    await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
+    const marked = await P.ev(() => /Equipment: New Equipment/.test(document.getElementById('blk-0').textContent));
     await logSet(P, 0, 0, 205, 8); await logSet(P, 0, 1, 210, 8);
-    ok(marked && (await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(0, 1)), 'B-11: marked New Machine or Gym, 205 x 8 and 210 x 8, heavier than ever at the old gym: no PR, a first session there', await P.toasts());
+    ok(marked && (await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(0, 1)), 'B-11: on equipment added, 205 x 8 and 210 x 8, heavier than ever on the old: no PR, a first session there', await P.toasts());
     const rc = await finish(P);
     ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-11: the recap names no PR and no Heaviest yet', rc);
     const st = await stats(P);

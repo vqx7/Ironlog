@@ -35,7 +35,7 @@ import { guideSheet } from './guide';
 import { impSheet } from './sheetsimport';
 import { cardioSheet, confirmSheet, dayPickSheet, textSheet } from './sheetsmisc';
 import { breakSheet, injBackSheet } from './sheetsbreak';
-import { exEditSheet, exHistSheet, exMusSheet } from './sheetsexercise';
+import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
 import { iconSheet, installSheet, pastSheet } from './sheetsapp';
 import { eqSheet, pickExSheet, pickTodaySheet, pickerSheet, shortSheet } from './sheetspicker';
 import { recapSheet, routineNewSheet, startAltSheet, templatesSheet } from './sheetsplan';
@@ -360,6 +360,7 @@ export const SHEETS: Sheets = {
   max: { draw: maxSheet },
   unit: { draw: unitSheet },
   machine: { draw: machineSheet },
+  variation: { draw: variationSheet },
   cal: { draw: calibrationSheet },
   // Short on time's trial session (startShort) goes again when the sheet closes without its trim and nothing was logged: only a question was asked.
   short: {

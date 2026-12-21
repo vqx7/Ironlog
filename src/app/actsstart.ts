@@ -107,7 +107,7 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: Draft
     editingId: null,
     ex: []
   };
-  return { d, cards: () => day.items.map(it => newBlock(it.exId, it, { before: date })) };
+  return { d, cards: () => day.items.map(it => newBlock(it.exId, it, { before: date }, it.vr)) };
 }
 
 /* A start with a workout already open opens that one instead: Today
@@ -169,7 +169,7 @@ function startSession(t: Tap): void {
       ex: []
     },
     true,
-    () => items.map(it => newBlock(it.exId, it, { deload, light, before: today() }))
+    () => items.map(it => newBlock(it.exId, it, { deload, light, before: today() }, it.vr))
   );
 }
 
@@ -423,7 +423,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       };
       const cards = (): DraftBlock[] =>
         s.ex.map(b => {
-          const nb = newBlock(b.exId, plan(b), { deload, before: today() });
+          const nb = newBlock(b.exId, plan(b), { deload, before: today() }, b.vr);
           const n = b.sets.filter(isWork).length;
           if (deload && n && !(day && day.items.some(i => i.exId === b.exId))) nb.full = Math.min(n, MAX_FULL);
           return nb;
@@ -550,7 +550,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         // A much harder swap gets a range it can be done in: 3 to 6 reps, 2 in reserve.
         const sp = x.from ? swapPlan(it, x.from, x.to, R, day.id) : { ...it };
         if (x.hard) Object.assign(sp, HARD_SWAP);
-        const b = newBlock(x.to, sp, { deload, before: today() });
+        const b = newBlock(x.to, sp, { deload, before: today() }, x.to === x.it.exId ? x.it.vr : undefined);
         if (x.from) b.swappedFrom = x.from;
         return [b];
       });
@@ -679,7 +679,9 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             ...(b.nw ? { nw: true as const } : {}),
             // The machine it was saved on, given or kept as it was (machines.ts): a name the app kept stays so unless a machine is picked.
             ...nameAsIs(b),
-            ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {})
+            ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
+            // The variation it was done as: an edit keeps it.
+            ...(b.vr ? { vr: b.vr } : {})
           };
         })
       };

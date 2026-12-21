@@ -13,7 +13,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r143, version 2.94, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r144, version 2.95, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -22,6 +22,8 @@ stand-in cloud.
 ## Where to look
 
 - `docs/VISION.md`: what Ironlog is for, V's words. Read it first.
+- `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
+  process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
 - `docs/RULES.md`: the rules register, every rule the code and tests keep (data, saving, numbers, screens, words), each
   with its sources and the suites that hold it. Read the entries a change touches before making it.
@@ -89,6 +91,7 @@ Evidence-based, scoped to what changed, never a hunt for problems.
 
 | When | What | Who |
 |---|---|---|
+| Every session, before any task | `docs/OPERATIONS.md`, line by line; a gap raised to V that day | The chat running Ironlog |
 | Every release | Every test, the wording and cross-screen checks, and a claims check on the message to V | Machines, claims check |
 | A release on the preview | One short message: what changed, pictures, a five-minute optional try for V | Housekeeper |
 | End of each stack | A lifter walkthrough of only the journeys that stack changed, on the preview at phone size | Lifter test, design lead |
@@ -105,8 +108,8 @@ What keeps a check-in honest:
 The briefs, in `.claude/agents/`: `claims-check` (before any message that says done, fixed, passing, merged or ready),
 `design-lead` (draws each screen before it is built; checks the renders against the drawing at a stack's end),
 `lifter-test` (the walkthroughs above), `security-privacy` (when sign-in, saving, the SQL, uploads or problem reports
-change, and before anyone new is invited) and `housekeeper` (every release: the documents, the tracker, the one message
-to V). Each runs fresh, given its brief and the branch, and edits no code.
+change, and before anyone new is invited, with `docs/OPERATIONS.md` whatever changed) and `housekeeper` (every release:
+the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one message to V). Each runs fresh, given its brief and the branch, and edits no code.
 
 ## What is in this repo
 

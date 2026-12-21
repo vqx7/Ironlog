@@ -185,10 +185,18 @@ export function draftMachineIn(M: Model, exId: string): string | null {
    session's own id, the key its mark (nw) gives it. */
 /** The machine key to save on a lift of the session in progress, or null for a free weight (above). */
 export function machineToSaveIn(M: Model, exId: string): string | null {
-  /* A free weight's stretches are read as before (machineKeys): its sessions name no machine. A lift whose sessions
-     name machines goes on naming them whatever it is filed as now (a lift the library refiled from the machines, or
-     set to a free weight in the editor), so a session saved or edited stays on the machine it is read on. */
-  if (!onMachines(EXIn(M, exId)) && !M.s.sessions.some(s => s.ex.some(b => b.exId === exId && !!b.mc))) return null;
+  /* A lift that is not a machine lift names its equipment once the lifter picks or adds some (item 171): from
+     the workout that does, and every one after, since its sessions then name one. Until then its stretches are read as
+     before (machineKeys): its sessions name none. A lift whose sessions name machines goes on naming them whatever it
+     is filed as now (a lift the library refiled from the machines, or set to a free weight in the editor), so a
+     session saved or edited stays on the machine it is read on. */
+  const d = M.s.draft;
+  if (
+    !onMachines(EXIn(M, exId)) &&
+    !M.s.sessions.some(s => s.ex.some(b => b.exId === exId && !!b.mc)) &&
+    !(d && d.ex.some(b => b.exId === exId && (!!b.mc || !!b.nw)))
+  )
+    return null;
   return M.s.draft ? machineKeyIn(M, exId) : null;
 }
 

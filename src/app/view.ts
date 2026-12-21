@@ -142,9 +142,9 @@ export function keepUnits(root: Node): void {
   join();
 }
 
-/* A title marked data-fit (the lines it may take, two if no number is given) that runs past them at its size is drawn a
-   size smaller, step by step down to the smallest: a long name keeps to its lines where the phone's width allows, and a
-   name that fits keeps the title's size. Its lines are the rows its words take as drawn, read again whenever the
+/* A title marked data-fit (the lines it may take, two if no number is given) that runs past them at its size, or whose
+   note's i wraps to a line of its own, is drawn a size smaller, step by step down to the smallest: a long name keeps to
+   its lines, its i beside its last word, where the phone's width allows, and a name that fits keeps the title's size. Its lines are the rows its words take as drawn, read again whenever the
    screen is drawn or its width changes. */
 /** Rows closer than this are one line: the words of one line sit a pixel or two apart where an inline box starts. */
 const LINE_SLOP_PX = 6;
@@ -156,7 +156,7 @@ export function fitLines(root: ParentNode): void {
     const most = Number(el.dataset.fit) || 2;
     el.classList.remove(...FIT_STEPS);
     for (const c of FIT_STEPS) {
-      if (linesOf(el) <= most) break;
+      if (linesOf(el) <= most && !iAlone(el)) break;
       el.classList.remove(...FIT_STEPS);
       el.classList.add(c);
     }
@@ -164,17 +164,37 @@ export function fitLines(root: ParentNode): void {
 }
 /** The rows of text an element's words take as drawn. */
 function linesOf(el: HTMLElement): number {
+  return wordRows(el).tops.length;
+}
+/** The tops of the rows an element's words take as drawn, and the bottom of the lowest. */
+function wordRows(el: HTMLElement): { tops: number[]; bottom: number } {
   const tops: number[] = [];
+  let bottom = -Infinity;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    // A control beside the words (a note's i) is a box of its own, not a row of the title's words.
+    // A control beside the words (a note's i) is a box of its own, not a row of the title's words (iAlone).
     if (!(n.textContent || '').trim() || (n.parentElement && n.parentElement.closest('button'))) continue;
     const r = document.createRange();
     r.selectNodeContents(n);
     for (const x of Array.from(r.getClientRects()))
-      if (x.width > 1 && !tops.some(t => Math.abs(t - x.top) < LINE_SLOP_PX)) tops.push(x.top);
+      if (x.width > 1) {
+        bottom = Math.max(bottom, x.bottom);
+        if (!tops.some(t => Math.abs(t - x.top) < LINE_SLOP_PX)) tops.push(x.top);
+      }
   }
-  return tops.length;
+  return { tops, bottom };
+}
+/** Whether a control beside an element's words (a note's i) wrapped to a row of its own under them (45°
+    Hyperextension's i alone under its name at 390 px). */
+function iAlone(el: HTMLElement): boolean {
+  const { tops, bottom } = wordRows(el);
+  return (
+    tops.length > 0 &&
+    Array.from(el.querySelectorAll('button')).some(b => {
+      const r = b.getBoundingClientRect();
+      return r.width > 1 && r.top + r.height / 2 > bottom;
+    })
+  );
 }
 /* The suites read some parts as markup (tests/r44.js reads Plan's
    usual-range note): the part drawn into an

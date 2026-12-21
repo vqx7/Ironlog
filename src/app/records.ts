@@ -219,14 +219,14 @@ export const EXTRA_MAX = 2000,
     letters, digits, or underscores, and no name Object already has. */
 export const okExtraKey = (k: string): boolean => /^[A-Za-z][\w]{0,39}$/.test(k) && !(k in Object.prototype);
 
-/** The fields of a plan item, a cardio entry, a tape entry and a saved session's exercise that are written only when valid. */
-export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm']),
+/** The fields of a plan item (its load jump, its part of the day, the variation it is planned as), a cardio entry, a tape entry and a saved session's exercise that are written only when valid. */
+export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr']),
   KNOWN_CARDIO: ReadonlySet<string> = new Set(['dist']),
   KNOWN_MEAS: ReadonlySet<string> = new Set(MEAS.map(x => x[0])),
-  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or gym, the machine it was done on and whether the app kept that name, and its note's pictures.
-  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics']),
-  // An exercise of a workout in progress, and one an edit saves over: a new machine or gym, true or absent, the machine picked and whether the app kept that name, and its note's pictures.
-  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics']),
+  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, and the variation it was done as.
+  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr']),
+  // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, and the variation it is done as.
+  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
   KNOWN_SESS: ReadonlySet<string> = new Set(['pics', 'part']),
   // A routine's day: the name of its second workout, absent when none.

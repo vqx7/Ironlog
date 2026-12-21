@@ -15,7 +15,7 @@ import type { TemplateResult } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 
 import { parkedHeld } from './park';
-import { CARDIO, CWHEN, ML, injLabel, onMachines } from './library';
+import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
@@ -25,7 +25,7 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, effW, EX, exName, fmtWOf, greyW, liftU, saidLoad, tapStep } from './live';
+import { bodyU, draftMachine, effW, EX, fmtWOf, greyW, liftU, saidLoad, tapStep, itemName, shownEx } from './live';
 import { sessionShown, state } from './store';
 import {
   RIR_OPTS,
@@ -38,7 +38,6 @@ import {
   lastHead,
   hintOnce,
   sessProgress,
-  markedNew,
   begunIn,
   effLeastShort
 } from './session';
@@ -83,31 +82,24 @@ import { PICK_DAYS } from './analytics';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
 
-/** What the New machine tag on an exercise says, tapped. */
-const NEW_TIP =
-  "A new machine or gym: its targets, trend, stalls, PRs and bests start over from this session. Earlier sessions stay in History. Use it only when the loads there don't compare; take it off in the ⋯ menu.";
-/* A free weight marked New machine or gym keeps its tag and tip in the line under its name. */
-/** What the line under a free weight's name says of a new machine or gym (above). */
-function machineTag(d: NonNullable<typeof state.draft>, exId: string): Part {
-  if (onMachines(EX(exId))) return '';
-  return markedNew(d, exId) ? html` <span class="tag" data-tip=${NEW_TIP}>New Machine</span>` : '';
-}
-/* A machine, cable or Smith lift's own line (V's friend, 2026-11-25: gyms have several machines for one lift, and a
-   lifter writes the machine into each session's note to tell them apart): the machine it is on and how the lifter
-   sets it, both kept with the machine, a tap that opens its Machine sheet to switch. Said once the lifter has named
-   the machine or typed how it is set (in the lift's note sheet or its Machine sheet), so a lifter with one machine
-   for a lift sees nothing; New machine when the session marks it new. Under the card's head, across the card. */
-/** A machine lift's line saying the machine it is on and how it is set (above); nothing for a free weight or a
-    machine the lifter has said nothing of. */
+/* A lift's own line of what it is done on (V's friend, 2026-11-25: gyms have several machines for one lift, and a
+   lifter writes the machine into each session's note to tell them apart; item 171: every lift, a machine
+   lift's Machine, any other's Equipment): the one it is on and how the lifter sets it, both kept with it, a tap that
+   opens its sheet to switch. Said once the lifter has named it or typed how it is set (in the lift's note sheet or
+   its sheet), so a lifter with one for a lift sees nothing; New Machine or New Equipment when the session adds one
+   unnamed. Under the card's head, across the card. */
+/** A lift's line saying the machine or equipment it is on and how it is set (above); nothing where the lifter has said
+    nothing of it. */
 function machineLine(exId: string, bi: number): Part {
-  if (!onMachines(EX(exId))) return '';
+  const ex = EX(exId);
+  const word = gearWord(ex);
   const k = draftMachine(exId);
-  const name = k ? machineName(exId, k) || (k === NEW_MACHINE ? 'New Machine' : null) : null;
+  const name = k ? machineName(exId, k) || (k === NEW_MACHINE ? `New ${word}` : null) : null;
   const setup = k ? machineSetup(exId, k) : null;
   if (!k || (!name && !setup)) return '';
   if (!name)
-    return html`<p class="small mcline">Setup: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`Machine setup: ${setup}. Change`}>${setup}</button></p>`;
-  return html`<p class="small mcline">Machine: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`Machine: ${name}. Change`}>${name}</button>${setup ? html` · ${setup}` : nothing}</p>`;
+    return html`<p class="small mcline">Setup: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word} setup: ${setup}. Change`}>${setup}</button></p>`;
+  return html`<p class="small mcline">${word}: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word}: ${name}. Change`}>${name}</button>${setup ? html` · ${setup}` : nothing}</p>`;
 }
 /** The gap above the cardio buttons when there are entries, in pixels. */
 const CARDIO_ADD_GAP_PX = 10;
@@ -467,7 +459,7 @@ function blockPart(
   calIdx: number,
   bwAt: number
 ): TemplateResult {
-  const ex = EX(b.exId);
+  const ex = shownEx(b);
   const p = b.plan;
   const ss = p.ss ? letters[p.ss] : null;
   const nr = !rirShow(ex);
@@ -494,7 +486,7 @@ function blockPart(
   const partner = ss
     ? d.ex
         .filter(x => x !== b && x.plan.ss === p.ss)
-        .map(x => exName(x.exId))
+        .map(x => itemName(x))
         .join(' + ')
     : '';
   const why = whyTarget(b);
@@ -510,7 +502,7 @@ function blockPart(
      nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
   return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}${machineTag(d, b.exId)}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
           ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`

@@ -89,6 +89,13 @@ export interface Exercise {
       for it while the lift was on it (the unit sheet) and differs from the lift's own; absent until one is. Last, where
       a build before it keeps the fields it does not know. Read by model.ts EXIn, never copied onto the lift. */
   machineKind?: Record<string, MachineKind> | undefined;
+  /** A variation that counts with another lift (Make a Variation): that lift's id. Its workouts are saved as that lift
+      (exId) named by this one (vr), so they are that lift's history, targets and PRs. Last, where a build before it
+      keeps the fields it does not know. */
+  of?: string | undefined;
+  /** A variation of its own (Make a Variation, Separate): the lift it was made from, whose last workout gives its first
+      load as a guess. Last. */
+  from?: string | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */
@@ -105,6 +112,8 @@ export interface PlanItem {
   jump?: number | undefined;
   /** On a fixed-weekday routine, in the day's second workout; absent for the first. */
   pm?: true | undefined;
+  /** Planned as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
+  vr?: string | undefined;
 }
 
 /** The parts of a plan the engine reads (an item, or DEFAULT_PLAN with no ids). */
@@ -191,6 +200,8 @@ export interface SessionEx {
   kp?: true | undefined;
   /** The pictures on this exercise's note, by id; their bytes are kept on the phone that took them (pics.ts). Absent when none. */
   pics?: string[] | undefined;
+  /** Done as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
+  vr?: string | undefined;
 }
 
 /** A saved session (cleanSess in the storage part). `t` is when it started,
@@ -569,6 +580,8 @@ export interface DraftBlock {
   kp?: true | undefined;
   /** The pictures on this exercise's note, by id, carried to the saved exercise by Finish; absent when none. */
   pics?: string[] | undefined;
+  /** Done as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
+  vr?: string | undefined;
 }
 
 /** The next sets adjusted from a ticked set: see DraftBlock's `adj`. */

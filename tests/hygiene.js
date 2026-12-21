@@ -1336,4 +1336,26 @@ const MSGS = (() => {
   ok(!odd.length, 'every message says whose it is (a tap, news, a note, a PR) and has words', odd);
 }
 
+// 12. The whole-project check (V, 2026-12-21): docs/OPERATIONS.md, read before any task every session and rechecked at
+// every release, is never older than 14 days (read against today's real date, on purpose: a check left undone stops the
+// next merge), and every line that is not OK names a row PENDING.md holds with a release.
+{
+  const ops = fs.readFileSync(path.join(ROOT, 'docs', 'OPERATIONS.md'), 'utf8');
+  const pend = fs.readFileSync(path.join(ROOT, 'PENDING.md'), 'utf8');
+  const when = (ops.match(/^Last checked: (\d{4}-\d{2}-\d{2})/m) || [])[1];
+  const age = when ? Math.floor((Date.now() - Date.parse(when + 'T00:00:00Z')) / 864e5) : null;
+  ok(when && age >= -1 && age <= 14, `docs/OPERATIONS.md was rechecked in the last 14 days (${when || 'no date'}${age != null ? `, ${age} days ago` : ''})`);
+  const rows = ops.split('\n').filter(l => /^\| [A-Z][\w ]+ \| /.test(l) && !/^\| Area \|/.test(l)).map(l => l.split(' | ').map(c => c.replace(/^\| |\s*\|$/g, '').trim()));
+  const bad = [], placed = [];
+  for (const [area, what, status, , row] of rows) {
+    if (!['OK', 'GAP', 'DECISION', 'GATE'].includes(status)) { bad.push(`${area}: ${what.slice(0, 50)}: status "${status}"`); continue; }
+    if (status === 'OK') continue;
+    const line = pend.split('\n').find(l => row && l.startsWith(`| ${row} |`));
+    const cells = line ? line.split(' | ') : [];
+    if (!line || !(cells[3] || '').trim()) bad.push(`${area}: ${what.slice(0, 50)}: ${row || 'no row'}${line ? ' has no release' : ' is not in PENDING.md'}`);
+    else placed.push(row);
+  }
+  ok(rows.length >= 30 && !bad.length, `every line of docs/OPERATIONS.md has a status, and each that is not OK names a PENDING.md row with a release (${rows.length} lines, ${placed.length} placed)`, bad);
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
