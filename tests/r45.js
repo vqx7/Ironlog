@@ -281,9 +281,9 @@ const PW = 'correct horse 45';
   await I.page.click('.sheet [data-act="mOk"]'); await wait(150);
   const after = await I.page.evaluate(() => ({ n: window.__ironlog.state.sessions.length, aside: localStorage.getItem('ironlog.v1.unreadable'), panel: !!document.getElementById('unreadPanel') }));
   ok(after.n > 10 && after.aside === null, 'restored: the sessions are back and the copy aside is gone', after);
-  // Damaged records in the save itself are counted in Diagnostics at start.
+  // Damaged records in the save itself are counted in Diagnostics at start (behind its own tap since 2.93, opened here).
   const J = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: async (ctx) => { await ctx.addInitScript(d => { localStorage.setItem('ironlog.v1', d); }, dmg); } });
-  const dg = await J.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:more'] = true; L.render(); return document.querySelector('[data-mkey="more"]').innerText; });
+  const dg = await J.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:more'] = true; L.render(); const f = document.getElementById('diag'); if (f) f.open = true; return document.querySelector('[data-mkey="more"]').innerText; });
   ok(/2 damaged records were skipped when the save was read/.test(dg), 'Diagnostics says how many damaged records the save held', dg.slice(0, 300));
   ok(!I.errors.length && !J.errors.filter(e => !/load/.test(e)).length, 'no page errors', [I.errors, J.errors]);
   await I.ctx.close(); await J.ctx.close();

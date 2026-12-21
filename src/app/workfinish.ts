@@ -523,13 +523,15 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   const began = d.begunAt || d.startedAt || 0;
   // It ends at its last set ticked or entered on this phone (act.ts liftedAt), else now, as before that was kept.
   const ended = liftedAt(d.id) ?? Date.now();
-  const clockMin =
+  // The minutes by the clock, whole, and none past TIMED_MAX_MIN (left open); 0 when the sets went in within a minute.
+  const rawMin =
     d.editingId || d.past || !d.startedAt || !began || iso(new Date(began)) !== d.date
       ? null
       : ((): number | null => {
           const m = Math.round((ended - began) / (MINUTE_S * SECOND_MS));
-          return m >= 1 && m <= TIMED_MAX_MIN ? m : null;
+          return m >= 0 && m <= TIMED_MAX_MIN ? m : null;
         })();
+  const clockMin = rawMin != null && rawMin >= 1 ? rawMin : null;
   const durMin = d.editingId || d.past ? typedMin(d) : clockMin;
   // Records carrying fields a newer build stored (keepExtra) are plain objects of their fields, as normalize builds them.
   const exR: (SessionEx & Rec)[] = ex.map(b => ({ ...b }));
@@ -555,9 +557,10 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
      (under PACE_LO of what the time model gives its sets), and the recap says
      how to add its minutes. */
   let untimed = false;
-  if (clockMin != null) {
+  // All its sets ticked or entered within a minute (the clock ends at the last one) is the same: entered after.
+  if (rawMin != null) {
     const model = sessModelMin(sess);
-    if (model >= 1 && clockMin < PACE_LO * model) {
+    if (model >= 1 && rawMin < PACE_LO * model) {
       sess.durMin = null;
       untimed = true;
     }

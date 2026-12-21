@@ -1020,15 +1020,16 @@ async function finish() {
     await H.type('w', 0, 0, 185); await H.type('r', 0, 0, 8); await H.tick(0, 0);
     await H.type('r', 0, 1, 7); await H.tick(0, 1);
     await add('lat pulldown');
-    for (let k = 0; k < 3; k++) { if (k === 0) await H.type('w', 1, 0, 140); await H.type('r', 1, k, 10); await H.tick(1, k); }
+    // The pulldown's last set 50 minutes after the session began: since 2.93 a workout's time runs from its first set to
+    // its last (items 12 and 14), so the clock moves on before that set, as it does at the gym, not before Finish.
+    const t0 = await ev(() => window.__ironlog.state.draft.startedAt);
+    for (let k = 0; k < 3; k++) { if (k === 0) await H.type('w', 1, 0, 140); if (k === 2) await ev(t => window.__setClock(t + 50 * 60000), t0); await H.type('r', 1, k, 10); await H.tick(1, k); }
     const y0 = await ev(() => (document.getElementById('page')||document.documentElement).scrollTop);
     await wait(2600);
     const y1 = await ev(() => (document.getElementById('page')||document.documentElement).scrollTop);
     const at = await ev(() => ({ benchTop: Math.round(document.getElementById('blk-0').getBoundingClientRect().top), end: Math.round((document.getElementById('page')||document.documentElement).scrollHeight - innerHeight) }));
     // The pulldown folding shortens the page, so at its end the screen can only move up by what folded.
     ok((y1 >= y0 - 40 || y1 >= at.end - 2) && !(at.benchTop >= -2 && at.benchTop < 140), '14. the pulldown done, the screen stays there and does not go back up to the bench', { y0, y1, ...at });
-    const t0 = await ev(() => window.__ironlog.state.draft.startedAt);
-    await ev(t => window.__setClock(t + 50 * 60000), t0);
     let fin = await H.finish();
     let sv = await ev(() => window.__ironlog.state.sessions.map(s => ({ date: s.date, durMin: s.durMin, ex: s.ex.map(b => [b.exId, b.sets.length]) })));
     ok(fin.recap.kind === 'recap' && sv.length === 1 && sv[0].durMin === 50, '14. Finish times the blank session by the clock: 50 minutes', sv);

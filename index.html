@@ -35638,10 +35638,11 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   function saveSession(d3, ex, cardio) {
     const began = d3.begunAt || d3.startedAt || 0;
     const ended2 = liftedAt(d3.id) ?? Date.now();
-    const clockMin = d3.editingId || d3.past || !d3.startedAt || !began || iso(new Date(began)) !== d3.date ? null : (() => {
+    const rawMin = d3.editingId || d3.past || !d3.startedAt || !began || iso(new Date(began)) !== d3.date ? null : (() => {
       const m3 = Math.round((ended2 - began) / (MINUTE_S * SECOND_MS));
-      return m3 >= 1 && m3 <= TIMED_MAX_MIN ? m3 : null;
+      return m3 >= 0 && m3 <= TIMED_MAX_MIN ? m3 : null;
     })();
+    const clockMin = rawMin != null && rawMin >= 1 ? rawMin : null;
     const durMin = d3.editingId || d3.past ? typedMin(d3) : clockMin;
     const exR = ex.map((b2) => ({ ...b2 }));
     const sess = {
@@ -35660,9 +35661,9 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       chk: cleanChk(d3.chk) || void 0
     };
     let untimed = false;
-    if (clockMin != null) {
+    if (rawMin != null) {
       const model = sessModelMin(sess);
-      if (model >= 1 && clockMin < PACE_LO * model) {
+      if (model >= 1 && rawMin < PACE_LO * model) {
         sess.durMin = null;
         untimed = true;
       }
