@@ -959,13 +959,23 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-dist-'));
     for (const [kind, args] of [['live', []], ['preview', ['--preview']]]) {
       const dir = path.join(tmp, kind);
-      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], { encoding: 'utf8', cwd: ROOT });
+      const own = require('./h').PREVIEW_PROJECT;
+      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], { encoding: 'utf8', cwd: ROOT, env: { ...process.env, ...own } });
       if (b.status !== 0) { ok(false, `scripts/build.js builds the ${kind} app`, (b.stdout + b.stderr).trim().split('\n').slice(-3)); continue; }
       const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
       const all = scripts(html), app = [...all].sort((a, b) => b.length - a.length)[0];
       ok(app === pageApp, `the ${kind} build's app script is index.html's, byte for byte`);
-      const acct = `window.IRONLOG_SUPABASE=${JSON.stringify({ url: cloud.url, key: cloud.key })};`;
-      ok(all.includes(acct), `the ${kind} build's account settings are supabase.config.json's`);
+      // The live app's are the repository's; the preview's are the project its build was given, never the live one (2.95.5).
+      const acct = `window.IRONLOG_SUPABASE=${JSON.stringify(kind === 'live' ? { url: cloud.url, key: cloud.key } : { url: own.PREVIEW_SUPABASE_URL, key: own.PREVIEW_SUPABASE_KEY })};`;
+      ok(all.includes(acct), `the ${kind} build's account settings are ${kind === 'live' ? "supabase.config.json's" : 'those of the project it was given'}`);
+      if (kind === 'preview') {
+        const host = new URL(cloud.url).host;
+        const text = fs.readdirSync(dir).filter(f => /\.(html|js|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+        ok(!text.includes(host) && !text.includes(cloud.key), "nothing in the preview names the live app's project");
+        const tried = [['given nothing', { PREVIEW_SUPABASE_URL: '', PREVIEW_SUPABASE_KEY: '' }], ["given the live app's", { PREVIEW_SUPABASE_URL: cloud.url, PREVIEW_SUPABASE_KEY: cloud.key }], ["given the live app's address alone", { PREVIEW_SUPABASE_URL: cloud.url + '/', PREVIEW_SUPABASE_KEY: 'sb_publishable_other' }]]
+          .filter(([, env]) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), '--preview', '--out', path.join(tmp, 'no')], { cwd: ROOT, env: { ...process.env, ...env } }).status === 0).map(([w]) => w);
+        ok(!tried.length, "a preview does not build with no project of its own, or with the live app's", tried);
+      }
       const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
       const want = all.map(t => `'sha256-${crypto.createHash('sha256').update(t, 'utf8').digest('base64')}'`);
       ok(want.every(h => csp.includes(h)) && (csp.match(/'sha256-/g) || []).length === want.length, `the ${kind} build's Content Security Policy allows exactly its ${all.length} inline scripts`);

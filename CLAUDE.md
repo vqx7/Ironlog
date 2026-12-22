@@ -13,8 +13,8 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
-preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, signed in with a test account
-alone. Build r148, version 2.95.4, state schema v5.
+preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
+own. Build r149, version 2.95.5, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -167,7 +167,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
   libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
 - `scripts/cloud-supabase.js` and `supabase.config.json`: accounts and sync for the installed app (the publishable
-  key is public; row level security protects the data). The secret key never goes in this repo.
+  key is public; row level security protects the data). The preview uses the test project instead, in a schema of its
+  own made from the same SQL (`scripts/preview-sql.js`), and does not build with the live project's settings. The secret key never goes in this repo.
 - `supabase/functions/delete-account/index.ts` and `supabase/functions/feedback-to-issue/index.ts`: the server
   functions for Delete my account and problem reports. `.github/workflows/publish.yml` tests, publishes and tags;
   `.github/workflows/keepalive.yml` pings the free project daily; the nightly backup is V's

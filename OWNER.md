@@ -124,7 +124,7 @@ Leave **Require branches to be up to date** off: the pull requests are merged on
 
 Built in 2.95.4; it works once these steps are done. A phone's browser is enough for all but step 9 (Safari or Chrome, not the GitHub app). Why: the live site is served from the branch `gh-pages`, which has no rule, so anything that can write to Ironlog can change the live app with no pull request and no test. The preview also sits on the live site's address, so in the same browser an unmerged pull request's code can read the live app's sign-in and log (an iPhone keeps each home-screen app's storage apart; Safari itself doesn't). The change: GitHub publishes the live site itself, only from `main`, and the preview moves to `https://vqx7.github.io/ironlog-preview/`, off ironapp.org. That changes your decision 3, which named `preview.ironapp.org`: code nobody has merged is then never on Ironlog's own name, and there is no DNS step.
 
-**On the preview, sign in only with a test account, never your own**, now and after the move, until it has accounts of its own. It uses the live app's accounts, so its code, signed in as you, could read and change your real log. A new address does not change that; the preview's own accounts do (items 23 and 84, the release after this).
+The preview has accounts of its own since 2.95.5 (2.95.4 is the last that used the live app's: don't sign in on that one). Your own account is not in it. The first time, tap **Create Account** there, with any email you own and a password you use nowhere else: no email is sent. To see your own log in it, tap **Export Backup (.json)** in Ironlog and restore that file in the preview, in Settings > **Your Data**.
 
 **Part 1 (about 10 minutes, any time; the live site does not change):**
 1. `github.com/new`: Repository name `ironlog-preview`, Visibility **Public**, turn on **Add README**, **Create repository**.
@@ -142,7 +142,9 @@ Built in 2.95.4; it works once these steps are done. A phone's browser is enough
 9. The proof, both ways in: the setup chat has the laptop push a harmless file to `gh-pages`, and ironapp.org does not show it; Claude runs a publish from a branch that is not `main`, and GitHub refuses it.
 10. The way back, until the branch is deleted a week later on your word: add the `gh-pages` rule again (step 5), then **Pages** > **Source** > **Deploy from a branch** > `gh-pages`. It shows the last version published the old way, so Claude publishes the current one there at once.
 
-Next, in the release after this: the preview's own accounts in the test project (items 23 and 84); Claude gives the steps with it. Also yours, any time after the move: in Google Search Console, verify ironapp.org and ask for the old preview address to be removed from results.
+11. Once your test account is made (optional, 1 minute): Supabase > **ironlog-test** (not the live project; check the name at the top) > **Authentication** > **Sign In / Providers** > turn off **Allow new users to sign up**. That project takes sign-ups without a confirmed email, so this keeps strangers from filling it. The checks' own accounts exist already.
+
+Also yours, any time after the move: in Google Search Console, verify ironapp.org and ask for the old preview address to be removed from results.
 
 ## Before the old saving method is taken out (2.96)
 

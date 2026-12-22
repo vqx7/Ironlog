@@ -4,12 +4,17 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.5
+
+- The preview has accounts of its own. Your Ironlog account isn't in it, so nothing tried there can reach a real log, and
+  the preview can't be built with the live app's accounts. A report made there is copied as text for a message.
+
 ## 2.95.4
 
 - The preview moved to its own address, https://vqx7.github.io/ironlog-preview/, so nothing in it can read the live app's
   sign-in or log. Its old address says where it went, and the old preview's offline copy is taken off the phone.
 - On the preview, "Copy My Log from the App" is gone: export a backup in Ironlog and restore it there. Its sign-in asks
-  for a test account.
+  for a test account, until 2.95.5.
 - For the project: the live site is published by GitHub Pages from `main` alone, once V approves it, and never from a
   branch. The daily check fails if any part of that is undone. A merge that changes nothing on the site publishes nothing.
 

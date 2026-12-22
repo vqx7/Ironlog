@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.21-r148">
+<meta name="app-build" content="2026.12.21-r149">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2511,8 +2511,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.4";
-  var APP_VERSION = "2026.12.21-r148";
+  var DISPLAY_VERSION = "2.95.5";
+  var APP_VERSION = "2026.12.21-r149";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -38195,7 +38195,7 @@ Or skip the rest.${repeats}`,
     newpw: "Saving"
   };
   function testAcctLine(mode) {
-    return ENV === "preview" && (mode === "signin" || mode === "signup") ? b`<p class="small" id="testAcct"><b>Test version.</b> Use a test account here, not your own.</p>` : A;
+    return ENV === "preview" && (mode === "signin" || mode === "signup") ? b`<p class="small" id="testAcct"><b>Test version.</b> It has accounts of its own. Yours in ${APP_NAME} isn't one of them.</p>` : A;
   }
   function acctSheet(m3) {
     const email = b`<label class="field">Email<input type="email" data-abind="email" .value=${l3(m3.email || "")} autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" enterkeyhint="next"></label>`;

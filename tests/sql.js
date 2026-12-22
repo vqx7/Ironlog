@@ -302,5 +302,36 @@ const V = '11111111-1111-1111-1111-111111111111', F = '22222222-2222-2222-2222-2
     ok(src.length === 2 && src.every(r => /pg_advisory_xact_lock\(hashtextextended\(/.test(r.prosrc)), `${label}: both counts take the account's lock before counting`);
   }
 }
+// The preview's own tables (2.95.5; scripts/preview-sql.js), beside the live ones the tests drop and make: the same rules,
+// in a schema of their own, made once, made again only when SUPABASE.md's text changes, and untouched by the public ones.
+{
+  const { previewSql, previewTables } = require('../scripts/preview-sql');
+  const db = new PGlite(); await db.exec(stub);
+  await db.exec('create role authenticator nologin; create role service_role nologin;');
+  for (const n of ['create table public.docs (', 'create table public.records (', 'create or replace function public.docs_frozen()']) await db.exec(pick(n));
+  const { text } = previewSql();
+  ok(!/\bpublic\./.test(text) && !/_preview\b/.test(text), "the preview's SQL is the live app's, all of it under the preview's own schema");
+  // The helper runs its texts through psql, one after another: here through PGlite, the answers put together after.
+  const sent = []; let mark = '';
+  const psql = t => { sent.push(t); return /^select coalesce/.test(t) ? mark : ''; };
+  const flush = async () => { for (const t of sent.splice(0)) await db.exec(t); mark = (await db.query(`select coalesce((select obj_description(oid, 'pg_namespace') from pg_namespace where nspname = 'preview'), '') m`)).rows[0].m; };
+  const first = previewTables(psql); await flush();
+  await as(db, V);
+  ok(first && await tryq(db, `insert into preview.docs(path,data) values ('data/users/x/core','{"v":1}')`) === 'ok', 'an account writes its own row there');
+  const pushed = await db.query(`select preview.records_push($1::jsonb, null) as r`, [JSON.stringify([{ kind: 'session', id: 's1', body: '{"id":"s1"}', t: 1, dev: 'd', a: 0 }])]).then(r => r.rows[0].r, e => String(e.message));
+  ok(pushed && pushed.rows && pushed.rows.length === 1, 'and its records by the same functions' + (typeof pushed === 'string' ? ': ' + pushed : ''));
+  ok(await tryq(db, `select preview.docs_guarded()`) === 'ok' && await tryq(db, `insert into preview.app_errors(version,build,screen,area,message,stack,browser) values ('1','b','today','a','m','','x')`) === 'ok', "the documents' guard and the error log answer there too");
+  await as(db, F);
+  const seen = [(await db.query('select count(*)::int n from preview.docs')).rows[0].n, (await db.query('select count(*)::int n from preview.records')).rows[0].n];
+  ok(seen.join() === '0,0' && /row-level security|violates/i.test(await tryq(db, `insert into preview.docs(user_id,path,data) values ('${V}','p','{}')`)), 'another account sees none of them and writes none for someone else');
+  await as(db, null);
+  ok(/permission denied/i.test(await tryq(db, 'select * from preview.docs')) && /permission denied/i.test(await tryq(db, 'select preview.records_digest()')), 'signed out: nothing there answers');
+  await db.exec('reset role;');
+  ok((await db.query('select (select count(*) from public.docs)::int + (select count(*) from public.records)::int n')).rows[0].n === 0, "nothing of it is in the live app's tables");
+  const again = previewTables(psql); await flush();
+  ok(!again && (await db.query('select count(*)::int n from preview.docs')).rows[0].n === 1, 'the same SQL again leaves the tables and their rows as they are');
+  mark = 'another text'; const changed = previewTables(psql); await flush();
+  ok(changed && (await db.query('select count(*)::int n from preview.docs')).rows[0].n === 0, 'a changed SQL makes them again');
+}
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL crash', e); process.exit(1); });

@@ -134,10 +134,12 @@ Tracked for later:
 - **365**: problem reports encrypted, with an alert when one arrives. Decision pending.
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
-- **Items 23 and 84**: the preview has an address of its own since 2.95.4 (339 m), so its code can read nothing the live
-  app keeps on a phone. It still uses the live app's accounts: signed in with a real one, its code could read and change
-  that account's real log. Until it has its own database schema and accounts in the test project, only a test account
-  signs in there, and its sign-in says so.
+
+Also now, for code nobody has merged yet: the preview has an address of its own since 2.95.4, so it can read nothing the
+live app keeps on a phone, and accounts of its own since 2.95.5 (the test project's, in a schema of its own). A preview
+does not build with the live project's settings (`scripts/build.js`; `tests/preview.js`, `tests/hygiene.js`). The test
+project holds no real data. Its address and publishable key are public, as the live app's are, and it takes sign-ups
+without a confirmed email, so a stranger could fill it: V can turn its sign-ups off once his test account is made.
 
 ### 5. Someone changes the code or the site
 

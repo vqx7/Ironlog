@@ -24,7 +24,7 @@ Backup last seen: not yet
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
 | Data | A lifter can export a backup, and is nudged to | GAP | Export Backup exists in Settings; the nudge for a lifter with no account is placed | item 154 |
-| Environments | The preview has its own address, phone storage and accounts, and never touches the real log | GAP | Its own address and phone storage since 2.95.4 (`tests/preview.js`). It still uses the live app's accounts, so only a test account signs in there until it has its own | item 23 |
+| Environments | The preview has its own address, phone storage and accounts, and never touches the real log | OK | Address and phone storage since 2.95.4, accounts since 2.95.5: `tests/preview.js`, and `tests/supabase-real.js` part 11 on the real test project | item 23 |
 | Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1) | |
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |

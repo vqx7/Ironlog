@@ -15,7 +15,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 ## Where things stand
 
 - 2.92 to 2.95.3 are live (2.95.3 on 2026-12-21 at 19:32 PT, pull request #157, build r147).
-- Stack 1 is finished except 2.95.4 (the preview's own address) and the preview's own accounts after it (item 23).
+- Stack 1 ends with 2.95.4 (the live site's lock, the preview's own address) and 2.95.5 (the preview's own accounts).
 - `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
 
 ## Next, in order

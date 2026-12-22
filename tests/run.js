@@ -71,7 +71,7 @@ const mine=ordered.filter((_,i)=>i%shard[1]===shard[0]-1);
    Suites build for themselves only when run alone (tests/h.js build()). */
 const t0=Date.now();
 execFileSync('node',[path.join('scripts','build.js')],{stdio:'inherit'});
-execFileSync('node',[path.join('scripts','build.js'),'--preview'],{stdio:'inherit'});
+execFileSync('node',[path.join('scripts','build.js'),'--preview'],{stdio:'inherit',env:{...process.env,...require('./h').PREVIEW_PROJECT}});
 
 let bad=0;const failed=[];
 /* On GitHub each suite's start and end are also written to

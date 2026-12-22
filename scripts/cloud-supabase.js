@@ -24,14 +24,10 @@
   let framed = true;
   try { framed = window.top !== window.self; } catch (e) { /* refused: only a frame is refused that */ }
   if (framed) return;
-  /* The preview build (r24) uses the live app's project and accounts (on an address of its own since 2.95.4) until it
-     has its own (items 23 and 84), so its sign-in sheet asks for a test account. It keeps its own sign-in
-     slot in storage (signing out of one leaves the other signed in), syncs
-     to its own table (public.docs_preview, SUPABASE.md Part 5), so nothing
-     tried in the preview reaches the real log, and offers no Delete my
-     account, which would delete the real account. */
+  /* The preview build (r24) has accounts of its own (2.95.5): the test project's, its tables in a schema of their own
+     beside the ones the tests drop and make again (scripts/preview-sql.js). The live app's accounts are not in it, so
+     nothing tried there can reach a real log. It keeps its own sign-in slot in storage. */
   const PREVIEW = window.IRONLOG_ENV === 'preview';
-  const DOCS = PREVIEW ? 'docs_preview' : 'docs';
 
   /* Links in emails (confirm, reset) come back with the result in the address
      fragment. Read it before the client consumes and clears it. */
@@ -90,6 +86,7 @@
      need a secret kept by the browser that asked for the email, and the link
      usually opens in a different one. */
   const sb = window.supabase.createClient(CFG.url, CFG.key, {
+    ...(PREVIEW ? { db: { schema: 'preview' } } : {}),
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: AUTH_KEY },
     global: { fetch: limitedFetch }
   });
@@ -159,7 +156,7 @@
     if (/docs_frozen/.test(msg)) return Object.assign(new Error('docs_frozen'), { code: 'error' });
     // A setup step still to do, shown in Your data like a table without
     // permissions ('denied'), while sync keeps retrying.
-    if (PREVIEW && /docs_preview/.test(msg) && /PGRST205|42P01|does not exist|schema cache/i.test(msg + code)) return Object.assign(new Error('The preview\'s account table is not set up yet. Its log stays on this phone.'), { code: 'denied' });
+    if (PREVIEW && /PGRST106|PGRST205|42P01/.test(code)) return Object.assign(new Error('The preview\'s accounts are not set up yet. Its log stays on this phone.'), { code: 'denied' });
     /* The account is gone (r55.1, V 2026-10-19: a phone still signed in to an
        account deleted on another phone kept saying its log would sync): the
        docs table's rows belong to the account (a foreign key, SUPABASE.md),
@@ -342,7 +339,7 @@
        this phone's (signedIn above): its start reports it with no session. */
     onChange(cb) { sb.auth.onAuthStateChange((ev, s) => { try { cb(ev, ev === 'SIGNED_OUT' ? null : who(s) || kept()); } catch (e) { /* the app logs its own errors */ } }); }
   };
-  // The app shows Delete my account only when this function exists.
+  // The app shows Delete my account only when this function exists. The preview's project has no function to delete one.
   if (PREVIEW) delete window.ironlogAuth.deleteAccount;
 
   const last = p => p.slice(p.lastIndexOf('/') + 1);
@@ -371,7 +368,7 @@
     doc(path) {
       return {
         async get() {
-          const { data, error } = await authed(() => sb.from(DOCS).select('data').eq('path', path).maybeSingle());
+          const { data, error } = await authed(() => sb.from('docs').select('data').eq('path', path).maybeSingle());
           if (error) throw friendly(error);
           return { id: last(path), exists: !!data, data: () => (data ? data.data : undefined) };
         },
@@ -386,13 +383,13 @@
           const user_id = await uid();
           const updated_at = new Date().toISOString();
           if (!seen) {
-            const { data, error } = await authed(() => sb.from(DOCS).insert({ user_id, path, data: obj, updated_at }).select('path'));
+            const { data, error } = await authed(() => sb.from('docs').insert({ user_id, path, data: obj, updated_at }).select('path'));
             if (error && String(error.code) === '23505') return false;
             if (error) throw friendly(error);
             return Array.isArray(data) && data.length === 1;
           }
           const { data, error } = await authed(() => {
-            const q = sb.from(DOCS).update({ data: obj, updated_at }).eq('path', path);
+            const q = sb.from('docs').update({ data: obj, updated_at }).eq('path', path);
             const held = typeof seen.w === 'string' ? q.eq('data->>w', seen.w)
               : (seen.at === null ? q.is('data->>at', null) : q.eq('data->>at', String(seen.at))).is('data->>w', null);
             return held.select('path');
@@ -405,7 +402,7 @@
     collection(path) {
       return {
         async get() {
-          const { data, error } = await authed(() => sb.from(DOCS).select('path,data').like('path', likeEsc(path) + '/%'));
+          const { data, error } = await authed(() => sb.from('docs').select('path,data').like('path', likeEsc(path) + '/%'));
           if (error) throw friendly(error);
           // Direct children only, like a document store's collection listing.
           const docs = (data || []).filter(r => r.path.indexOf('/', path.length + 1) < 0)
@@ -419,7 +416,7 @@
      null when the account has no rows table yet (its SQL not run): the app then syncs by the documents alone. An
      error the rows' own SQL raises keeps its name (rows_draft_stale and the rest), which the app reads; the name is
      never shown. */
-  const RECORDS = PREVIEW ? 'records_preview' : 'records';
+  const RECORDS = 'records';
   const LISTED = 'kind,id,sum,t,dev,a,gone_saw,gone_saw_dev,gone_good,gone_day,gone_clash,seq';
   const noRows = e => /PGRST202|PGRST205|42P01|42883/.test(String((e && e.code) || ''));
   async function rowsCall(run) {
@@ -435,13 +432,13 @@
     digest: () => rowsCall(() => sb.rpc(RECORDS + '_digest')),
     list: (since, most) => rowsCall(() => sb.from(RECORDS).select(LISTED).gt('seq', since).order('seq').limit(most)),
     // Whether the documents are guarded once the rows decide (SUPABASE.md, Part 9): null where its SQL was never run.
-    guarded: () => rowsCall(() => sb.rpc(PREVIEW ? 'docs_preview_guarded' : 'docs_guarded'))
+    guarded: () => rowsCall(() => sb.rpc('docs_guarded'))
   };
   /* The app's own error log (SUPABASE.md, Part 9): one row added, never read back (no select: nobody may read the
      table through the app). Null where the account has no table for it yet, which the app then stops asking. */
   db.errors = {
     async add(row) {
-      const { error } = await authed(() => sb.from(PREVIEW ? 'app_errors_preview' : 'app_errors').insert(row));
+      const { error } = await authed(() => sb.from('app_errors').insert(row));
       if (!error) return true;
       if (noRows(error)) return null;
       throw friendly(error);
@@ -450,7 +447,8 @@
   /* Feedback (PENDING 58): anyone can add a report, signed in or out; only
      accounts listed in feedback_readers (the app owner) can read them. The
      table rules in SUPABASE.md, Part 4, enforce both. */
-  window.ironlogFeedback = {
+  // Not on the preview: its project has no inbox V reads, so a report there is copied as text for a message (report.ts).
+  if (!PREVIEW) window.ironlogFeedback = {
     /* Signed in only since r25 (V's choice, to keep spam out): the table
        takes reports from signed-in accounts only, at most 5 a day each
        (SUPABASE.md, Part 4). */
