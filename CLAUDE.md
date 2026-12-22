@@ -169,8 +169,9 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   key is public; row level security protects the data). The secret key never goes in this repo.
 - `supabase/functions/delete-account/index.ts` and `supabase/functions/feedback-to-issue/index.ts`: the server
   functions for Delete my account and problem reports. `.github/workflows/publish.yml` tests, publishes and tags;
-  `.github/workflows/keepalive.yml` pings the free project daily; `backup.yml` backs it up every night
-  (`scripts/backup.js`); `operations.yml` runs the daily operations check and scorecard (`scripts/operations.js`).
+  `.github/workflows/keepalive.yml` pings the free project daily; the nightly backup runs in V's
+  private repository, from `scripts/private-backup.yml` (`scripts/backup.js` at one exact commit), and no secret of its
+  is ever in this one; `operations.yml` runs the daily operations check and scorecard (`scripts/operations.js`).
   `CHANGELOG.md` says what each release changed.
 - `baselines/`: every published build since r11, with `baselines/SHA256SUMS`. `tests/migration.js` saves data with
   each and loads it into the current build. Never delete them. After publishing, copy the build it replaced here

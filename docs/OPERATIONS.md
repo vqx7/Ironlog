@@ -14,11 +14,12 @@ Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a re
 with a recommendation), **GATE** (placed before anyone new is invited).
 
 Last checked: 2026-12-21 (2.95.3)
+Backup last seen: not yet
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|
 | Data | Each phone keeps its own log, written ahead to a second copy before the database | OK | `logstore.ts`; `tests/storage-sync.js` | |
-| Data | The account's database backed up every night, encrypted (the repository is public), and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups. Built; V chooses where the files are kept (NEW-384), then adds two secrets | NEW-345 |
+| Data | The account's database backed up every night, encrypted, kept where strangers can't download it, and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups. Built, to run in V's private repository (NEW-384); it starts with his nine steps (OWNER.md, Backups). "Backup last seen" above is the date of the newest green run V showed; the daily check asks again after 14 days | NEW-345 |
 | Data | The database never pauses for lack of use | OK | `.github/workflows/keepalive.yml` pings both projects daily; GitHub stops scheduled jobs after 60 days with no commits, so this check looks at its last run | |
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
@@ -41,12 +42,13 @@ Last checked: 2026-12-21 (2.95.3)
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
 | Monitoring | The live site checked every day: it loads and runs the build main published | OK | `scripts/operations.js`, daily; first green run on main 2026-12-21 | NEW-348 |
-| Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run, the backup and the ping are scheduled | |
+| Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run and the ping are scheduled here, the backup in V's private repository | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
-| Process | Nothing merges unless every job is green on the exact head commit | GAP | CLAUDE.md rule 1; `main` protected with the `test` check, which waits on every job (B6, 2026-10-15). Whether anyone can bypass it is not confirmed: Claude can't read the setting (GitHub answers 403); OWNER.md, Main's protection | NEW-360 |
+| Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; a ruleset on `main` requires a pull request and the `test` check, which waits on every job, and its bypass list is empty (read from GitHub and seen by V, 2026-12-21) | |
+| Process | The live site changes only through `main` | GAP | It is served from `gh-pages`, which has no rule: anything that can write to the repository can change it with no pull request and no test. The fix is planned and waits on V's go; OWNER.md, The live site's lock, with NEW-390 | NEW-389 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |

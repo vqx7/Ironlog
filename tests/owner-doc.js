@@ -15,5 +15,8 @@ const fn = fs.readFileSync(path.join(R, 'supabase/functions/feedback-to-issue/in
 // Four backticks: the function itself contains three in a row.
 const ts = [...owner.matchAll(/````ts\n([\s\S]*?)````/g)].map(m => m[1]);
 ok(ts.length === 1 && ts[0] === fn, 'the function in OWNER.md is the repo\'s feedback-to-issue exactly');
+// The backup job V pastes into his private repository (NEW-384) is scripts/private-backup.yml exactly.
+const yml = [...owner.matchAll(/```yml\n([\s\S]*?)```/g)].map(m => m[1]);
+ok(yml.length === 1 && yml[0] === fs.readFileSync(path.join(R, 'scripts/private-backup.yml'), 'utf8'), 'the backup job in OWNER.md is scripts/private-backup.yml exactly');
 ok(!/—/.test(owner), 'no em dashes');
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

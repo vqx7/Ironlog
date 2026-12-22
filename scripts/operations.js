@@ -3,10 +3,10 @@
 // fails the run, and GitHub emails V about a failed scheduled run.
 //
 // It fails when: the live site does not answer with the build main publishes (unless main's publish is running now);
-// no backup was kept in the last two days; the daily database ping has not run in two days; docs/OPERATIONS.md was not
-// rechecked in 14 days; more than two release pull requests are open; or one has been green for more than three days
+// no one has looked at the last backup in 14 days (they are private, so it can't look itself); the daily database ping
+// has not run in two days; docs/OPERATIONS.md was not rechecked in 14 days; more than two release pull requests are open; or one has been green for more than three days
 // without being merged or closed (CLAUDE.md, How work is done 5). The scorecard covers the last seven days: releases
-// merged and the time from green to merged, the test runs and how long they took, backups kept, pull requests open.
+// merged and the time from green to merged, the test runs and how long they took, pull requests open.
 //
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=vqx7/Ironlog node scripts/operations.js
 const fs = require('fs');
@@ -33,25 +33,20 @@ async function operations({ get, repo, site, now, version, opsText }) {
   else if (!String(page.text || '').includes(version) && !running)
     fails.push(`the live site is not the build main publishes (${version})`);
 
-  // A backup kept in the last two days: a successful run that kept its encrypted file.
   const runsOf = async (wf, q = '') =>
     ((await api(`actions/workflows/${wf}/runs?status=success&per_page=20${q}`)).json || {}).workflow_runs || [];
-  const backups = [];
-  for (const r of await runsOf('backup.yml')) {
-    const a = ((await api(`actions/runs/${r.id}/artifacts`)).json || {}).total_count || 0;
-    if (a > 0) backups.push(r);
-  }
-  const lastBackup = backups[0];
-  /* Before the two secrets are set, every nightly run passes and keeps nothing (backup.yml says why): the day waits on
-     them and does not fail, or GitHub would email V about it each morning. Once one backup is kept, two days without
-     another fails. */
+
+  /* The backups run in V's private repository (NEW-384), which nothing here can see, by design. GitHub emails him about
+     a night that fails; a night that never starts says nothing, so its last file is looked at by eye every 14 days and
+     the date kept in docs/OPERATIONS.md. Until the first one, the day waits on it and does not fail. */
   const waiting = [];
-  const backupRuns = await runsOf('backup.yml');
-  if (lastBackup) {
-    if (ago(lastBackup.updated_at) > 2) fails.push(`the last backup is ${days(ago(lastBackup.updated_at))} old`);
-  } else if (backupRuns.length)
-    waiting.push('no backup yet: the nightly run is waiting on the two secrets (OWNER.md, Backups)');
-  else fails.push('the nightly backup has not run successfully');
+  const seen = (String(opsText).match(/^Backup last seen: (not yet|\d{4}-\d{2}-\d{2})/m) || [])[1];
+  if (!seen) fails.push('docs/OPERATIONS.md does not say when a backup was last seen');
+  else if (seen === 'not yet') waiting.push('no backup yet: your steps are in OWNER.md, Backups');
+  else if (ago(seen + 'T00:00:00Z') > 14)
+    fails.push(
+      `the last backup anyone looked at is from ${seen}: open ${cfg.STORAGE_ID}-backups > Actions > Nightly backup, and tell Claude the date of the newest green run`
+    );
 
   // The daily ping that keeps the database from pausing.
   const ping = (await runsOf('keepalive.yml'))[0];
@@ -113,7 +108,6 @@ async function operations({ get, repo, site, now, version, opsText }) {
     .sort((a, b) => a - b);
   const median = mins.length ? Math.round(mins[Math.floor(mins.length / 2)]) : null;
   const failed = week.filter(r => r.conclusion === 'failure').length;
-  const kept = backups.filter(r => Date.parse(r.updated_at) >= since).length;
   const card = [
     `## ${cfg.APP_NAME}, the week to ${new Date(now).toISOString().slice(0, 10)}`,
     '',
@@ -122,7 +116,7 @@ async function operations({ get, repo, site, now, version, opsText }) {
       : '**Everything checked is in order.**',
     ...(waiting.length ? ['', `**Waiting on you:**\n${waiting.map(w => `- ${w}`).join('\n')}`] : []),
     '',
-    `Live: ${page.status === 200 && String(page.text || '').includes(version) ? `the build main publishes (${version})` : `not ${version}`}. Backups kept: ${kept} of 7 days. Database ping: ${ping ? `${days(ago(ping.updated_at))} ago` : 'never'}.`,
+    `Live: ${page.status === 200 && String(page.text || '').includes(version) ? `the build main publishes (${version})` : `not ${version}`}. Backup last seen: ${seen || 'unknown'}. Database ping: ${ping ? `${days(ago(ping.updated_at))} ago` : 'never'}.`,
     `Test runs: ${week.length}, ${failed} failed${median != null ? `, ${median} minutes for a passing run (median)` : ''}.`,
     '',
     '| Released this week | Merged | Green to merged |',
