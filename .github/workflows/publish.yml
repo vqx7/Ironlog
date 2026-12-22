@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
@@ -77,7 +77,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
@@ -120,7 +120,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
@@ -176,7 +176,7 @@ jobs:
       SQL_TWO_MUST: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Writers at the same moment on Postgres ${{ matrix.postgres }}
@@ -216,7 +216,7 @@ jobs:
       BACKUP_MUST: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       # The nightly's own tools and server (backup.yml): pg_dump 17 writes settings a Postgres 16 server refuses on
@@ -249,7 +249,7 @@ jobs:
       SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
@@ -278,7 +278,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
@@ -317,7 +317,7 @@ jobs:
           if [ "${{ needs.supabase.result }}" != "success" ]; then echo "The app's calls on the test project: ${{ needs.supabase.result }}"; exit 1; fi
           if [ "${{ needs.trust.result }}" != "success" ]; then echo "Checks deleted, changed or left out without a reason: ${{ needs.trust.result }}"; exit 1; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install and build
