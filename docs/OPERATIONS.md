@@ -37,7 +37,7 @@ Last checked: 2026-12-21 (2.95.3)
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
-| Monitoring | The live site checked every day: it loads and runs the build main published | GAP | Built in 2.95.1 (`scripts/operations.js`, daily); OK once its first run on main is green | NEW-348 |
+| Monitoring | The live site checked every day: it loads and runs the build main published | OK | `scripts/operations.js`, daily; first green run on main 2026-12-21 | NEW-348 |
 | Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run, the backup and the ping are scheduled | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
@@ -47,7 +47,7 @@ Last checked: 2026-12-21 (2.95.3)
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
-| Process | One handoff document for the project, replaced in place each release | GAP | A new one each release today | NEW-351 |
+| Process | One handoff document for the project, replaced in place each release | OK | claude/START-HERE-ironlog.md in the project; deleting the older ones waits on V | NEW-351 |
 | Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
 | Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Compared: docs/SYNC-CHOICE.md recommends keeping ours; V decides before 2.96 | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
