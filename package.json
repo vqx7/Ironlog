@@ -27,6 +27,6 @@
     "prettier": "3.3.3",
     "sortablejs": "1.15.2",
     "three": "0.159.0",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }
