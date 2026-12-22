@@ -165,6 +165,10 @@ Now:
 r66 adds:
 - **Workflows on least privilege**: the token every job gets can only read the repository; only the job that
   publishes to `gh-pages` may write (`.github/workflows/publish.yml`, `keepalive.yml`).
+- **A secret reaches only the step that uses it** (2026-12-21, NEW-382 and NEW-383; `tests/hygiene.js` 16): never a whole
+  job or workflow, never a step that installs anything. The two that open the live database sit in the `backup`
+  environment, which only `main` can use, in a job that installs no npm package. Before, the backup's job gave both to
+  `npm install`; neither had been set.
 - **Every dependency pinned exactly**: the last three ranges (`playwright`, the two `@fontsource` packages) fixed at
   the versions already installed.
 

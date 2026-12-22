@@ -243,25 +243,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: supabase-test
-    env:
-      SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
-      SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
-      SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
+    # The three secrets go to the steps that use them, after the install, whose packages run nothing of their own
+    # (NEW-382, tests/hygiene.js 16).
     steps:
+      - name: The test project is set
+        id: ready
+        env:
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
+        run: if [ -n "$SUPA_TEST_DB_URL" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned to its commit (NEW-36)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: The app's calls on the test project
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: node tests/supabase-real.js
       - name: The same on the SQL without the workout's "over the copy read" rule must fail
-        if: env.SUPA_TEST_DB_URL != ''
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: |
           if node tests/supabase-real.js --broken over; then echo "::error::tests/supabase-real.js passed on the SQL without the workout's rule"; exit 1; fi
       - name: The same with one table's row rule opened to every account must fail
-        if: env.SUPA_TEST_DB_URL != ''
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: |
           if node tests/supabase-real.js --broken rls; then echo "::error::tests/supabase-real.js passed with the preview documents' row rule opened"; exit 1; fi
   # Tests that can be trusted (2.92, item 172): a pull request may not delete a suite or a check, change what a check

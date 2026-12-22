@@ -18,7 +18,7 @@ Last checked: 2026-12-21 (2.95.3)
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|
 | Data | Each phone keeps its own log, written ahead to a second copy before the database | OK | `logstore.ts`; `tests/storage-sync.js` | |
-| Data | The account's database backed up every night, encrypted (the repository is public), and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups | NEW-345 |
+| Data | The account's database backed up every night, encrypted (the repository is public), and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups. Built; V chooses where the files are kept (NEW-384), then adds two secrets | NEW-345 |
 | Data | The database never pauses for lack of use | OK | `.github/workflows/keepalive.yml` pings both projects daily; GitHub stops scheduled jobs after 60 days with no commits, so this check looks at its last run | |
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
@@ -28,6 +28,8 @@ Last checked: 2026-12-21 (2.95.3)
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
 | Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
+| Security | A workflow's secret reaches only the step that uses it; the live database's two only a job on `main` with no outside package | OK | `tests/hygiene.js` 16 | NEW-382 |
+| Security | V's laptop reaches Ironlog's repository alone, and no Windows files | GAP | Set up 2026-12-21 with wide access; nothing is built there until it is cut down | NEW-385 |
 | Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | 2.95.1 adds the update bot (`.github/dependabot.yml`, weekly); a fix for a known hole as its own pull request needs Dependabot security updates on (OWNER.md, D5) | NEW-354 |
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |

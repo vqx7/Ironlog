@@ -40,7 +40,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 
 | Point | Where it stands |
 |---|---|
-| Build inside the repository on V's computer | Done 2026-12-21: `docs/HANDOFF.md` |
+| Build inside the repository on V's computer | Installed 2026-12-21. The work moves once the laptop review's steps are done (below) |
 | Automatic checks decide a merge | Done. The `test` check waits on every job |
 | Look at a ready-made sync tool before writing more sync code | Compared, `docs/SYNC-CHOICE.md`. V decides, NEW-356 |
 | Merge small changes as they are done | Done. Unfinished work stays on its branch, so no switches are needed yet |
@@ -57,3 +57,16 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 | The menu button and photo out of line on a computer (V's screenshot) | Fixed in 2.95.1, NEW-357 |
 | "Accidentally scavenging for 1 million issues" (V): the app isn't judged as a whole | The plan's first whole-app walkthrough comes after Stack 3, which is late for this. V decides whether it comes first, NEW-381 |
 | "Post quantum" (V) | Checked: Ironlog has no public-key encryption of its own. The connections are GitHub's and Supabase's. The backups use AES-256 with V's passphrase, which a quantum computer is not known to break |
+
+## The laptop and the backups (2026-12-21)
+
+From the setup chat's security review, which stays in V's project (claude/ironlog-laptop-cutover-security.md).
+
+| Point | Where it stands |
+|---|---|
+| A. The backup job showed its secrets to outside packages | Right, and fixed before either was set, NEW-382 |
+| B. Any branch could reach the repository's secrets | Fixed with it, NEW-383. V limits the environment to `main` as he adds them |
+| C. Strangers could download the encrypted files | Right. V decides where they are kept, NEW-384 |
+| D. The laptop's GitHub access is too broad | V's step, NEW-385 |
+| E. Ubuntu can read the Windows drive | V's step, NEW-386 |
+| F. Whether main's protection can be bypassed | V's screenshot, NEW-360 |

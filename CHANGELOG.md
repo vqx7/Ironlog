@@ -4,6 +4,11 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## After 2.95.3, nothing in the app
+
+- The nightly backup's two secrets reach only the steps that use them, in a job that installs no outside package, from a
+  place only the main branch can use. The test project's three are given the same way.
+
 ## 2.95.3
 
 - A "Counts With" variation is called by its own name everywhere in a workout and in Plan: the rest timer, the questions
