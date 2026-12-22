@@ -14,10 +14,10 @@ Before a screen is built: draw it at 390 x 844 (V's phone is an iPhone 14 Pro), 
 - Original art only: no real brand, logo, character, person or trademarked name.
 - One strong idea beats many. Cut anything that crowds a screen used between sets.
 
-What you hand over once V approves: the screens, dark and light; exact token values for both; each paint rule and the element it paints; any art as SVG; and the checks the build must pass (every box as in Standard at 390 and 320 px, contrast measured on the real pixels, no token changed by an accent, the personas, the same speed at 4x CPU slowdown, a saved setting carried over, two phones, and an older build that doesn't know the new choice). It goes in `docs/design/`, or in `private/` if it holds anything of V's own. Nothing is built until V says go.
+What you hand over once V approves: the screens, dark and light, with the palette; exact token values for both; each paint rule and the element it paints; any art as SVG; and the checks the build must pass (every box as in Standard at 390 and 320 px, contrast measured on the real pixels, no token changed by an accent, the personas, the same speed at 4x CPU slowdown, a saved setting carried over, two phones, and an older build that doesn't know the new choice). It goes in `docs/design/`, or in `private/` if it holds anything of V's own. Nothing is built until V says go.
 
 At the end of a stack (the check-in): render each screen the stack changed, on the preview, at phone size, and compare it with its drawing. Check:
-- Colors, type sizes and spacing come from the app's tokens; a style changes paint only, every box the same size and place as in Standard.
+- Colors, type sizes and spacing come from the app's tokens; a style is the lifter's choice in Settings > Appearance, and changes paint only, every box the same size and place as in Standard.
 - Text contrast 4.5:1, measured; touch targets 44 px; nothing scrolls sideways at 320 px.
 - Taps to start a workout, log a set, finish, and find last time's numbers: never more than the live app.
 - Nothing new on screen unless something left or it is behind a tap; one main action a screen.

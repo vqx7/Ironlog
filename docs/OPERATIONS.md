@@ -59,4 +59,4 @@ Backup last seen: 2026-12-22
 | Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | OK | Compared: docs/SYNC-CHOICE.md. Ours stays (V, 2026-12-22) | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
 | Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
-| Standing rules | V's standing rules read before work: CLAUDE.md, this project's preferences in memory, `docs/VISION.md` | OK | CLAUDE.md loads every session | |
+| Standing rules | V's standing rules read before work: CLAUDE.md, `docs/VISION.md`, `docs/STANDING.md`, and `private/DECISIONS.md` on V's laptop | OK | CLAUDE.md loads every session | |

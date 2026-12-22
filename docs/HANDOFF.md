@@ -5,8 +5,8 @@ One page, replaced in place at the end of every session. It says where the work 
 ## Who changes the code
 
 One Claude at a time: Claude Code on V's laptop (`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium
-and WebKit installed), from the day this page reached `main` (V's go, 2026-12-22, 11:46). Nothing before "First, on the
-laptop" below is done. The claude.ai chats change nothing here any more; what one of them says goes in
+and WebKit installed), from the day this page reached `main` (V's go, 2026-12-22, 11:46). It does the steps under
+"First, on the laptop" before anything else. The claude.ai chats change nothing here any more; what one of them says goes in
 `docs/REVIEWS.md`, weighed as any review.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
@@ -25,9 +25,10 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## First, on the laptop
 
-In this order. Change nothing before step 3 is done.
+In this order. No code changes before step 3 is done. V has pulled `main` and placed `private/` before he opened this
+session; if CLAUDE.md doesn't name `private/`, stop and say so: the session started from an old copy.
 
-1. Read CLAUDE.md, then what it says to read every session, `private/DECISIONS.md` included. Pull `main` first.
+1. Read CLAUDE.md, then what it says to read every session, `private/DECISIONS.md` included.
 2. V pastes ten questions. Answer them from the files alone, naming the file each answer is in; say so where one doesn't
    say. A miss is fixed in the files.
 3. Prove the laptop: `npm install`, `npx tsc --noEmit -p .`, `npm run join:check`, `node tests/hygiene.js`, then one full
@@ -35,15 +36,15 @@ In this order. Change nothing before step 3 is done.
 4. Prove what its token can't do: on a throwaway branch, change one comment in a file under `.github/workflows/` and push.
    GitHub must refuse it. Then tell V to suspend the Claude app (OWNER.md, "Now", 1).
 5. A second copy of `private/`, in a private repository of its own (OWNER.md, "Now", 2; NEW-430).
-6. The first change: the unit in the heading of All-Time Bests (NEW-407; V, 2026-12-22), one small release from start to
-   live. The row says the rule to build and the test to start from.
+6. The first change: the unit in the heading of All-Time Bests (NEW-407; V, 2026-12-22), one small release, 2.95.6,
+   from start to live. The row says the rule to build and the test to start from.
 
 ## Next, in order
 
-1. On V's go, which he had not given when this was written: 2.95.6, two small faults that change or lose what was typed
-   (NEW-420, NEW-421); 2.95.7, the one rule for a week (NEW-396); 2.95.8, what an exercise asks today (NEW-413), if he
+1. On V's go, which he had not given when this was written: 2.95.7, two small faults that change or lose what was typed
+   (NEW-420, NEW-421); 2.95.8, the one rule for a week (NEW-396); 2.95.9, what an exercise asks today (NEW-413), if he
    says the gray reps should be today's target. Each a release of its own; none stores anything new
-   (`private/week-and-machine-plan.md`).
+   (`private/week-and-machine-plan.md`). V was first told these as 2.95.6 to 2.95.8, before the first change took 2.95.6.
 2. The rest of V's project, from his data export, into `private/archive/` (NEW-431). Before 2.96, which needs the designs
    of the saving.
 3. 2.96, one way of saving. It waits on step 2, a backup file from each phone, and V's go. It keeps what reads an old
@@ -53,7 +54,9 @@ In this order. Change nothing before step 3 is done.
 
 ## Waiting on V
 
-- His go for 2.95.6 and 2.95.7, and yes or no on the gray reps (NEW-413).
+The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
+
+- His go for the two faults and the week rule, and yes or no on the gray reps (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
@@ -65,7 +68,8 @@ In this order. Change nothing before step 3 is done.
 - Change a workflow file, or merge a pull request that does: V does those on GitHub himself (NEW-385). The update bot's
   pull requests for GitHub's own actions are of this kind.
 - Read check runs: read the run's jobs instead (CLAUDE.md, Releasing).
-- See any repository but Ironlog. It ends about 2027-03-21.
+- Stop a run or run it again: V does, on the run's page. An older run of `main` may simply finish.
+- See any other private repository (`ironlog-notes` aside, once V adds it). It ends about 2027-03-21.
 - Approve a release. V does, on its run: **Review deployments**, then **Approve and deploy**.
 
 ## Learned on the way

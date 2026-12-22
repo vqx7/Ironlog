@@ -8,8 +8,8 @@ Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT
 
 1. **Suspend the Claude app on GitHub** (NEW-395; your go 2026-12-22, 11:46; 1 minute). Only when Claude on your laptop says so. GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**. Your laptop doesn't use that app; the claude.ai chats then can't change Ironlog. The same page's **Unsuspend** undoes it. Tell the build chat, which tries a push that GitHub must refuse.
 2. **A second copy of your private notes** (NEW-430; about 5 minutes, once the laptop is proved). (a) `github.com/new`: Repository name `ironlog-notes`, Visibility **Private**, nothing else turned on, **Create repository**. (b) Your photo > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > the laptop's token > **Edit** > **Repository access**: keep **Only select repositories** and `Ironlog`, add `ironlog-notes` > **Update**. The token itself doesn't change. (c) Tell Claude on the laptop "the notes repository is ready".
-3. **Your project's other documents and chats** (NEW-431; about 10 minutes, before 2.96). On the laptop: claude.ai > **Settings** > **Privacy** > **Export data**. GitHub is not part of this. The link comes by email, works for 24 hours and may work once. The file holds your whole account, so it never goes inside Ironlog's folder: tell Claude on the laptop when you have it, and it takes only this project's part with a script, then you delete the file.
-4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; and the branch `gh-pages`, deleted on your word from 2026-12-29.
+3. **Your project's other documents and chats** (NEW-431; about 10 minutes, before 2.96). On the laptop: claude.ai > **Settings** > **Privacy** > **Export data**. The link comes by email, works for 24 hours and may work once. The file holds your whole account, so it never goes inside Ironlog's folder: tell Claude on the laptop when you have it, and it takes only this project's part with a script, then you delete the file.
+4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
 5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 7. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
@@ -157,8 +157,8 @@ Also yours, any time after the move: in Google Search Console, verify ironapp.or
 
 ## Before the old saving method is taken out (2.96)
 
-1. On each phone: Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Ask your friend and your girlfriend to open the app, signed in, on **3 different days** within a few days of each other, on **every** phone, tablet or computer they used it on in the last month. Opening it once is not enough: an account moves to the new saving format by itself, after 3 clean daily checks on each of those devices, the newest from today or yesterday. A device they no longer use holds it back until **Forget It** is tapped for it, in Settings > **More** > **Diagnostics**.
-2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. **The old format stays in the app until every account you need to keep is gone from that list** (your word, 2026-12-21). You keep all eight that were on it on 2026-12-20, until you say otherwise (2026-12-22):
+1. On each phone in use, yours and each of the others': Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Nobody has to open the app on set days any more: since your word of 2026-12-22, 2.96 moves an old account by itself the next time it opens the app.
+2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. It holds nothing up: 2.96 takes out the old way of saving and keeps a small part that reads an old account when it next opens. You keep all eight that were on it on 2026-12-20, until you say otherwise (2026-12-22, which replaced your condition of the day before):
 
 ```sql
 select u.email, r.body::jsonb ->> 'decides' as decides, r.body::jsonb ->> 'level' as level, r.body::jsonb ->> 'hold' as held_back
@@ -176,7 +176,7 @@ where not exists (
 group by u.email order by last_write desc;
 ```
 
-3. Your go on taking it out: given 2026-12-20 (decision 4). Weeks after 2.96, the SQL that deletes the old documents' rows comes to you, run on your word.
+3. Your go to start 2.96. You agreed on 2026-12-20 that the old way of saving goes (decision 4); Claude still asks before it starts. Weeks after 2.96, the SQL that deletes the old documents' rows comes to you, run on your word.
 
 ## Standing
 
