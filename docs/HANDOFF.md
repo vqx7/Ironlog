@@ -20,9 +20,9 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 
 ## Next, in order
 
-1. The backups, in V's private repository `ironlog-backups` (NEW-384): his nine steps in OWNER.md. Claude can't see that
-   repository, on purpose: his screenshot of the first green run is the proof, and its date goes in
-   `docs/OPERATIONS.md` ("Backup last seen"), again every 14 days.
+1. The backups run nightly in V's private repository `ironlog-backups` since 2026-12-22 (NEW-384). Claude can't see that
+   repository, on purpose: the date of the newest green run V showed goes in `docs/OPERATIONS.md` ("Backup last
+   seen"), again every 14 days. Next for it: a login that can only read (NEW-388).
 2. The live site published by GitHub from `main` alone, once V approves, and the preview on its own address (NEW-389,
    NEW-390): live since 2.95.4, published by its own job while the source was still the branch. Left: his steps 6 to 8
    (OWNER.md, "The live site's lock"), then the two rehearsals (step 9).
@@ -32,12 +32,11 @@ V is not a programmer. He reads plain words, version numbers and button names, n
    what was typed (NEW-420, NEW-421), then the one rule for a week (NEW-396), then what an exercise asks today (NEW-413),
    proposed as 2.95.6, 2.95.7 and 2.95.8.
    Each a release of its own; none stores anything new. Only then 2.96, one way of saving. Machines (NEW-402) in 2.98.
-6. 2.96 waits on the first backup and a backup file from each phone. It keeps what reads an old account (NEW-394).
+6. 2.96 waits on a backup file from each phone; the first nightly backup has run. It keeps what reads an old account (NEW-394).
 7. The updates left, one a release: NEW-375, and NEW-378 with the security check.
 
 ## Waiting on V
 
-- The backups' nine steps (OWNER.md, Backups). Before 2.96.
 - His go to the plan of 2026-12-22, and one answer in it: should the gray reps be today's target (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - A second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).

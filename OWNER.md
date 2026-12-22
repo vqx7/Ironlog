@@ -2,18 +2,18 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT), with 2.95.4 (#161, live 09:18 PT) before it. Next: steps 6 to 8 of "The live site's lock" below, and the backups in your private repository (nine steps below). Claude merges each release once its own run is green.
+Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT), with 2.95.4 (#161, live 09:18 PT) before it. Next: steps 6 to 8 of "The live site's lock" below, then the test of the lock and the move to the laptop. Claude merges each release once its own run is green.
 
 ## Now
 
-1. The backups: the nine steps under "Backups" below (about 25 minutes, once).
+1. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 2. The live site's lock: the two things to clear and steps 1 to 5 are done (you, 2026-12-22, 09:11). Now steps 6 to 8 (about 5 minutes); 9 to 11 come later, each when Claude or the step says. It blocks the move to the laptop.
 3. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 4. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 5. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
 6. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
 
-## Backups (about 25 minutes, once)
+## Backups (done 2026-12-22; kept here for setting them up again)
 
 Decided by you on 2026-12-21: the backups run in a private repository, `ironlog-backups`, with three conditions. The job there runs one exact version of the script, never whatever is newest in the public repository. Neither secret ever goes in the public repository. Neither the Claude app nor the laptop's token can see `ironlog-backups`.
 

@@ -14,12 +14,12 @@ Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a re
 with a recommendation), **GATE** (placed before anyone new is invited).
 
 Last checked: 2026-12-22 (2.95.5)
-Backup last seen: not yet
+Backup last seen: 2026-12-22
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|
 | Data | Each phone keeps its own log, written ahead to a second copy before the database | OK | `logstore.ts`; `tests/storage-sync.js` | |
-| Data | The account's database backed up every night, encrypted, kept where strangers can't download it, and restored every night into a throwaway database to prove it | GAP | None today: Supabase's free plan keeps no backups. Built, to run in V's private repository (NEW-384); it starts with his nine steps (OWNER.md, Backups). "Backup last seen" above is the date of the newest green run V showed; the daily check asks again after 14 days | NEW-345 |
+| Data | The account's database backed up every night, encrypted, kept where strangers can't download it, and restored every night into a throwaway database to prove it | OK | Runs in V's private repository (NEW-384). First green run 2026-12-22, about 10:39 PT, one file of 1.37 MB kept, seen on V's screenshot by the setup chat; V then opened the file with his passphrase. "Backup last seen" above is the date of the newest green run V showed; the daily check asks again after 14 days | NEW-345 |
 | Data | The database never pauses for lack of use | OK | `.github/workflows/keepalive.yml` pings both projects daily; GitHub stops scheduled jobs after 60 days with no commits, so this check looks at its last run | |
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
