@@ -5,8 +5,9 @@ One page, replaced in place at the end of every session. It says where the work 
 ## Who changes the code
 
 One Claude at a time. Today that is the claude.ai chat "Ironlog build chat setup". Claude Code on V's laptop
-(`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium and WebKit installed) takes over when its access is
-cut down (NEW-385, NEW-386), the backups run (NEW-345) and V has confirmed main's protection (NEW-360). Until this
+(`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium and WebKit installed) takes over when the backups
+run (NEW-345) and the live site can only be changed through `main` (NEW-389). Its access was cut down and `main`'s
+ruleset checked on 2026-12-21 (NEW-385, NEW-386, NEW-360). Until this
 paragraph says it has, nothing is changed from there. Other chats may review; what they say goes in `docs/REVIEWS.md`.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers.
@@ -19,9 +20,11 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 
 ## Next, in order
 
-1. The backups: V says where they are kept (NEW-384), the steps in OWNER.md follow it, V adds the two secrets, Claude
-   runs the first one and records its link.
-2. The laptop cut down to Ironlog alone (NEW-385, NEW-386), and main's protection confirmed (NEW-360).
+1. The backups, in V's private repository `ironlog-backups` (NEW-384): his nine steps in OWNER.md. Claude can't see that
+   repository, on purpose: his screenshot of the first green run is the proof, and its date goes in
+   `docs/OPERATIONS.md` ("Backup last seen"), again every 14 days.
+2. The live site published by GitHub from `main` alone, and the preview on its own address (NEW-389): nothing changes
+   before V's go; his steps are in OWNER.md, "The live site's lock".
 3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
 4. V's answers, below. Without them nothing in Stack 2 (2.96, one way of saving) starts.
 5. If V says yes to NEW-381, the whole-app walkthrough comes before 2.96.
@@ -29,11 +32,12 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 
 ## Waiting on V
 
-- Where the backups are kept (NEW-384), then their two secrets (OWNER.md, Backups). Before 2.96.
+- The backups' nine steps (OWNER.md, Backups). Before 2.96.
 - Keep our own sync, or a ready-made tool: `docs/SYNC-CHOICE.md` recommends ours (NEW-356). Before 2.96.
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- Main's protection screenshot (NEW-360); the leak plan read (NEW-347); the preview's steps; D5, E1, E3, D6, the
+- His go on the live site's lock (NEW-389), and whether each release waits for his tap (NEW-390).
+- The leak plan read (NEW-347); D5, E1, E3, D6, the
   rate-limits screenshot; the 2.93 phone check; deleting the old START-HERE documents (NEW-351).
 
 ## His notes that are not in this repository
@@ -44,6 +48,10 @@ release. Never copy from `private/` into a tracked file, a commit message or a p
 
 ## Learned on the way
 
+- `scripts/backup.js` changed: `scripts/private-backup.yml` must name the new commit and fingerprint (`tests/hygiene.js`
+  16 fails until it does), and V pastes the job again. Merge such a change with a merge commit, so the commit stays.
+- The publishing job of 2026-12-21 (#158) has not yet pushed a changed app: nothing in the app changed with it. Watch it
+  at the next release.
 - Before a push, run every suite that names a word, field, button or package the release touches. Each of the first
   runs that failed on GitHub (2.95, 2.95.1, 2.95.3) failed in a suite not run here first.
 - A full run takes hours on two cores, so the cloud workspace ran only the suites touched. The laptop should run all of

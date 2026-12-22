@@ -29,14 +29,6 @@ function day(o = {}) {
     'actions/workflows/publish.yml/runs?branch=main&status=in_progress&per_page=1': {
       total_count: o.publishing ? 1 : 0
     },
-    'actions/workflows/backup.yml/runs?status=success&per_page=20': {
-      workflow_runs: o.backups || [
-        { id: 1, updated_at: at(10) },
-        { id: 2, updated_at: at(34) }
-      ]
-    },
-    'actions/runs/1/artifacts': { total_count: o.noArtifacts ? 0 : 1 },
-    'actions/runs/2/artifacts': { total_count: o.noArtifacts ? 0 : 1 },
     'actions/workflows/keepalive.yml/runs?status=success&per_page=20': {
       workflow_runs: o.pings || [{ id: 9, updated_at: at(5) }]
     },
@@ -89,7 +81,7 @@ function day(o = {}) {
     site: SITE,
     now: NOW,
     version: VERSION,
-    opsText: o.ops || 'Last checked: 2026-12-21 (2.95.1)\n'
+    opsText: o.ops || 'Last checked: 2026-12-21 (2.95.1)\nBackup last seen: 2026-12-27\n'
   });
 }
 
@@ -99,8 +91,8 @@ function day(o = {}) {
   ok(
     /Everything checked is in order/.test(r.card) &&
       /Live: the build main publishes \(2026\.12\.28-r146\)/.test(r.card) &&
-      /Backups kept: 2 of 7 days/.test(r.card),
-    'its scorecard says so: the live build, the backups kept',
+      /Backup last seen: 2026-12-27/.test(r.card),
+    'its scorecard says so: the live build, the backup last seen',
     r.card
   );
   ok(
@@ -133,26 +125,26 @@ function day(o = {}) {
     'a live site that does not answer fails the day',
     r.fails
   );
-  // Before V has added the two secrets, every nightly run passes and keeps nothing: the day says it waits on them,
-  // and does not fail, or GitHub would email V about it every morning (2.95.2).
-  r = await day({ noArtifacts: true });
+  // The backups are private (NEW-384), so this check can't see them: a person looks at the last one every 14 days. Until
+  // the first, the day waits on V's steps and does not fail, or GitHub would email him about it every morning.
+  r = await day({ ops: 'Last checked: 2026-12-21 (2.95.1)\nBackup last seen: not yet\n' });
   ok(
-    !r.fails.some(f => /backup/.test(f)) &&
-      r.waiting.some(w => /waiting on the two secrets/.test(w)) &&
+    !r.fails.length &&
+      r.waiting.some(w => /no backup yet: your steps are in OWNER\.md/.test(w)) &&
       /Waiting on you/.test(r.card),
-    'runs that kept no backup yet (the secrets not set): the day waits on the secrets, and does not fail',
+    "before the first backup the day waits on V's steps, and does not fail",
     r
   );
-  r = await day({ backups: [] });
+  r = await day({ ops: 'Last checked: 2026-12-21 (2.95.1)\nBackup last seen: 2026-12-10\n' });
   ok(
-    r.fails.some(f => /the nightly backup has not run successfully/.test(f)),
-    'no nightly run that passed at all fails the day',
+    r.fails.some(f => /the last backup anyone looked at is from 2026-12-10: open ironlog-backups/.test(f)),
+    'a last backup no one has looked at in 14 days fails the day, and says where to look',
     r.fails
   );
-  r = await day({ backups: [{ id: 1, updated_at: at(60) }] });
+  r = await day({ ops: 'Last checked: 2026-12-21 (2.95.1)\n' });
   ok(
-    r.fails.some(f => /the last backup is 2 days old/.test(f)),
-    'a last backup over two days old fails the day',
+    r.fails.some(f => /does not say when a backup was last seen/.test(f)),
+    'so does a whole-project check that no longer says when one was seen',
     r.fails
   );
   r = await day({ pings: [{ id: 9, updated_at: at(80) }] });
@@ -161,7 +153,7 @@ function day(o = {}) {
     'a database ping not run in two days fails the day',
     r.fails
   );
-  r = await day({ ops: 'Last checked: 2026-12-10 (2.95)\n' });
+  r = await day({ ops: 'Last checked: 2026-12-10 (2.95)\nBackup last seen: 2026-12-27\n' });
   ok(
     r.fails.some(f => /OPERATIONS\.md was last rechecked 2026-12-10/.test(f)),
     'the whole-project check not rechecked in 14 days fails the day',

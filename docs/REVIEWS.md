@@ -25,7 +25,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 
 | Point | Where it stands |
 |---|---|
-| No database backup | Built. Starts when V adds two secrets, NEW-345 |
+| No database backup | Built. Starts with V's nine steps in his private repository, NEW-345 |
 | The database switches itself off when idle | Done. Pinged daily; the ping is checked daily |
 | Big releases sit unmerged | Done. Each merges when its own run is green (V, 2026-12-21) |
 | The preview shares the live sign-in | Open, waits on V's steps: item 23 |
@@ -45,7 +45,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 | Look at a ready-made sync tool before writing more sync code | Compared, `docs/SYNC-CHOICE.md`. V decides, NEW-356 |
 | Merge small changes as they are done | Done. Unfinished work stays on its branch, so no switches are needed yet |
 | Freeze new scope | Kept in the order: nothing new for lifters until Stack 2 is in. The 172 items stay V's list |
-| Main protected | On; whether it can be bypassed needs V's screenshot, NEW-360 |
+| Main protected | On, by a ruleset whose bypass list is empty, NEW-360. It does not cover `gh-pages`, which the live site is served from, NEW-389 |
 | Checks that email on failure, a limit on open releases, a weekly scorecard | Done. `scripts/operations.js`, daily. The limit is two open releases, not one, so the next can be tested while one runs |
 
 ## The screens (2026-12-21)
@@ -65,8 +65,9 @@ From the setup chat's security review, which stays in V's project (claude/ironlo
 | Point | Where it stands |
 |---|---|
 | A. The backup job showed its secrets to outside packages | Right, and fixed before either was set, NEW-382 |
-| B. Any branch could reach the repository's secrets | Fixed with it, NEW-383. V limits the environment to `main` as he adds them |
-| C. Strangers could download the encrypted files | Right. V decides where they are kept, NEW-384 |
-| D. The laptop's GitHub access is too broad | V's step, NEW-385 |
-| E. Ubuntu can read the Windows drive | V's step, NEW-386 |
-| F. Whether main's protection can be bypassed | V's screenshot, NEW-360 |
+| B. Any branch could reach the repository's secrets | Gone: neither secret is ever in this repository, NEW-383 |
+| C. Strangers could download the encrypted files | Right. V chose a private repository that runs the job itself, NEW-384 |
+| D. The laptop's GitHub access is too broad | Done by V, 2026-12-21, NEW-385 |
+| E. Ubuntu can read the Windows drive | Done by V, 2026-12-21, NEW-386 |
+| F. Whether main's protection can be bypassed | No: checked 2026-12-21, NEW-360 |
+| G. The live site's branch has no protection | Right. The preview on the live address is a second way in, found checking it. Waits on V's go, NEW-389 |

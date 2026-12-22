@@ -2,42 +2,143 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-21. Live: version 2.95.3 (pull request #157, live 19:32 PT). Next: the backup's secrets made safe (no change to the app), then what waits on you below; Claude merges each release once its own run is green.
+Last updated: 2026-12-21. Live: version 2.95.3 (pull request #157, live 19:32 PT). The backup's secrets made safe the same evening (#158, no change to the app). Next: the backups in your private repository (steps below), then what else waits on you; Claude merges each release once its own run is green.
 
 ## Now
 
-1. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
-2. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
-3. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
-4. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
+1. The backups: the nine steps under "Backups" below (about 25 minutes, once).
+2. Your "go", or not, on "The live site's lock" below. It blocks the move to the laptop.
+3. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
+4. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
+5. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
+6. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
 
-## Backups (about 10 minutes; not yet)
+## Backups (about 25 minutes, once)
 
-**Wait for Claude's word before adding anything here.** Two things come first: the fix that keeps these two secrets away from outside packages and other branches goes live, and you choose where the files are kept (the question is in the build chat). If you choose a private repository, steps 1 and 4 change to it and Claude replaces them here.
+Decided by you on 2026-12-21: the backups run in a private repository, `ironlog-backups`, with three conditions. The job there runs one exact version of the script, never whatever is newest in the public repository. Neither secret ever goes in the public repository. Neither the Claude app nor the laptop's token can see `ironlog-backups`.
 
-The database is copied every night, encrypted with a passphrase only you hold, and restored into a throwaway database to prove it. Each encrypted copy is kept 30 days. The two secrets open the live database, so they go in a place only the `main` branch can use, never under the repository's own Actions secrets.
-1. GitHub > **vqx7/Ironlog** > **Settings** > **Environments** > **backup** (or **New environment**, named `backup`). Under **Deployment branches and tags**, change **No restriction** to **Selected branches and tags** > **Add deployment branch or tag rule** > type `main` > **Add rule**. Do this before adding a secret.
-2. Supabase > your **ironlog** project > **Project Settings** > **Database** > **Reset database password** > **Generate**, then copy it into your password manager. The app never uses this password, so nothing breaks.
-3. In your password manager, have it generate a passphrase of at least 40 random characters. Save it as "Ironlog backup passphrase". Never type one yourself or reuse one: it is what protects the files, and without it no backup opens.
-4. Back in the **backup** environment, under **Environment secrets** > **Add environment secret**: `SUPA_DB_URL`, with the address from Supabase's **Connect** > **Session pooler** and the password in place of `[YOUR-PASSWORD]`; then `BACKUP_PASSPHRASE`, with the passphrase.
-5. Tell Claude. Claude starts the backup by hand once (Actions > **Nightly backup** > **Run workflow**) and sends you the link to its green run.
+Each night the database is copied, encrypted with a passphrase only you hold, restored into a throwaway database to prove it, and kept 30 days. **Start only after the laptop's "GitHub CLI" access is revoked** (done 2026-12-21, 20:18, by the setup chat's record).
 
-## Main's protection (2.95.1, about 2 minutes, any time)
+Do these yourself in your own browser, with no Claude in it, and paste no password, passphrase or address into any chat.
 
-Claude can't read this setting, so it is checked by you once. The `test` check waits on every other job, so requiring it requires all of them; if any job fails or is skipped, `test` fails.
-1. GitHub > **vqx7/Ironlog** > **Settings** > **Branches** (or **Rules** > **Rulesets**) > the rule for `main`.
-2. It should have **Require a pull request before merging** and **Require status checks to pass**, with `test` in the list. Add `test` if it is missing. Leave **Require branches to be up to date** off: the stacked pull requests are merged one after another, and each would otherwise wait for another full run.
-3. Turn on **Do not allow bypassing the above settings**, so nobody, Claude included, can merge past a red run.
-4. Screenshot the page for Claude.
+1. **Who can see your repositories** (before the new one exists). GitHub > your photo > **Settings** > **Applications**:
+   - **Installed GitHub Apps** > **Claude** > **Configure** > **Repository access**: **Only select repositories**, with only `Ironlog` in the list. **Save** if you changed it. Any other app in that list set to **All repositories**: change it the same way, or tell Claude its name first.
+   - **Authorized OAuth Apps**: **GitHub CLI** is not there. If anything else is, such as Visual Studio Code or Git Credential Manager, open it. One that says it can reach private repositories would see the backups too: **Revoke access**. The laptop's code goes through its own token, not these.
+   - **Settings** > **Developer settings** > **Personal access tokens** > **Tokens (classic)**: empty. Under **Fine-grained tokens**, each one lists one repository, never `ironlog-backups`.
+2. **The repository.** Go to `github.com/new`. Owner: you. Repository name: `ironlog-backups`. Visibility: **Private**. Turn on **Add README**. **Create repository**.
+3. **The job.** In `ironlog-backups`: **Add file** > **Create new file**. As its name, type **.github/workflows/backup.yml** (each `/` makes a folder). Paste the block below, all of it, then **Commit changes** > **Commit changes**.
+4. **The database password.** In your password manager, generate a password of 40 letters and numbers, no symbols (a symbol would break the address in step 6). Save it as "Ironlog database password". Then Supabase > your live **ironlog** project > **Connect** (top of the page) > **Reset database password** (it is also under **Database** > **Settings**), paste it in, and confirm. The app doesn't use this password, so nothing in it stops.
+5. **The passphrase.** Generate a second one, 40 or more letters and numbers. Save it as "Ironlog backup passphrase". Never type one yourself or reuse one: without it no backup opens, and nobody can recover it for you.
+6. **The two secrets.** Open `ironlog-backups` and check that the page's address says `ironlog-backups`, not `Ironlog`. Then **Settings** > **Secrets and variables** > **Actions** > **New repository secret**, twice:
+   - Name `SUPA_DB_URL`. Secret: the address under Supabase > **Connect** > **Session pooler**, with the password from step 4 in place of `[YOUR-PASSWORD]`, brackets included.
+   - Name `BACKUP_PASSPHRASE`. Secret: the passphrase from step 5.
+7. **The email when a night fails.** GitHub > your photo > **Settings** > **Notifications** > **System** > **Actions**: **Email**, and **Only notify for failed workflows**.
+8. **The first run.** `ironlog-backups` > **Actions** > **Nightly backup** > **Run workflow** > **Run workflow**. A few minutes later it is green, or red with the reason in one line. If it says the password is wrong, wait five minutes and run it again: a new password takes a few minutes to work. Open the green run and send Claude a screenshot of its page, with the date and **ironlog-backup** under **Artifacts**. It shows no secret. Claude can't open that repository, so the picture is the proof.
+9. **Prove the saved passphrase opens it, once.** On the laptop, download **ironlog-backup** from that run and unzip it. In File Explorer's address bar type `\\wsl.localhost\Ubuntu\tmp`, press Enter, and copy the `.tar.gpg` file in. In an Ubuntu window (not Claude Code): `gpg --no-symkey-cache -d /tmp/ironlog-backup-*.tar.gpg | tar -t`, and paste the passphrase when it asks. A list of file names means it works; it writes nothing to the disk. Then delete the download, its unzipped folder and the copy: `rm /tmp/ironlog-backup-*.tar.gpg`.
 
-## The preview's own address (for the release after your steps; Claude gives the exact text when you're ready)
+After that: every 14 days Claude's daily check asks for the date of the newest green run, because a night that never starts sends no email. If Claude ever improves the script, it gives you a new block to paste in step 3's file; until you paste it, nothing there changes.
 
-The preview moves to its own address and its own accounts, so it never touches your real log:
-1. Cloudflare (where ironapp.org is registered, by C2's steps; tell Claude if it is elsewhere) > ironapp.org > **DNS** > **Records** > **Add record**: Type `CNAME`, Name `preview`, Target `vqx7.github.io`, Proxy status **DNS only** (grey cloud).
-2. On GitHub, create an empty public repository named `ironlog-preview`, and a token that can write only to it, saved as a secret in Ironlog.
-3. In the test project (ironlog-test): paste the preview's SQL; add `preview` to the Data API's exposed schemas; add the preview's address to Authentication's URL settings.
-4. Only if E1 is on by then: in Cloudflare Turnstile, add `preview.ironapp.org` to the widget's hostnames.
-5. In Google Search Console: verify ironapp.org, then ask for the old preview address to be removed from results.
+The job, for step 3 (the same text as `scripts/private-backup.yml`):
+
+```yml
+# The nightly backup of Ironlog's database. This job lives only in the private repository ironlog-backups, which holds
+# its two secrets and the files it keeps. Nothing in the public repository can reach either.
+#
+# The backup script is taken from one exact commit of vqx7/Ironlog and checked against its fingerprint before it runs, so
+# nothing newer there can change what runs here. It changes only when V pastes a new version of this file.
+name: Nightly backup
+on:
+  schedule:
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # A throwaway server the copy is restored into to prove it, pinned to its content.
+        image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: This repository is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private || true)
+          if [ "$private" != "true" ]; then echo "::error::GitHub does not say this repository is private. No backup is made until it does."; exit 1; fi
+      - name: Both secrets are set
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SRC_URL" ]; then echo "::error::The secret SUPA_DB_URL is not set in this repository"; exit 1; fi
+          if [ "${#PASSPHRASE}" -lt 40 ]; then echo "::error::The secret BACKUP_PASSPHRASE is not set, or is shorter than 40 characters"; exit 1; fi
+      - name: The backup script, from one exact commit
+        run: |
+          git init -q code
+          cd code
+          git fetch -q --depth 1 https://github.com/vqx7/Ironlog.git 4bb03d323a3890a3d6a74c94f5d1f5aa988fab53
+          git checkout -q FETCH_HEAD -- scripts/backup.js package.json
+          echo "c2d5753f4e97f80ccc92d5b217dadd869e516a9f1c61fccc82906635b1a0c6a1  scripts/backup.js" | sha256sum --check
+      # pg_dump must be as new as the server it copies: Postgres 17's tools read 15 and 17.
+      - name: Postgres 17's tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Back up, encrypt, restore and compare
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DRILL_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          OUT: backup
+        run: node code/scripts/backup.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ironlog-backup
+          path: backup/*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error
+```
+
+## Main's protection (checked 2026-12-21; nothing for you to do)
+
+`main` is held by a **ruleset** named `main` (Ironlog > **Settings** > **Rules** > **Rulesets**), not by a classic branch rule, so there is no "Do not allow bypassing" box: its **bypass list** does that job, and it is empty. You saw it at 20:33; Claude read the same from GitHub at 20:35: active, a pull request required, the `test` check required and accepted only from GitHub Actions, no deletion, no force push, nobody on the bypass list. `test` waits on every other job, so requiring it requires all of them.
+
+Leave **Require branches to be up to date** off: the pull requests are merged one after another, and each would otherwise wait for another full run.
+
+## The live site's lock, and the preview's own address (NEW-389; waits on your "go")
+
+Nothing here changes until you say go. Why: the live site is served from the branch `gh-pages`, which has no rule, so anything that can write to Ironlog can change the live app with no pull request and no test. The preview also sits on the live site's address, so an unmerged pull request's code can read the live app's sign-in on a phone that opens it. The change: GitHub publishes the live site itself, only from `main`, and the preview moves to `https://vqx7.github.io/ironlog-preview/`, off ironapp.org.
+
+**Part 1, after your go (about 10 minutes, any time; the live site does not change):**
+1. `github.com/new`: Repository name `ironlog-preview`, Visibility **Public**, turn on **Add README**, **Create repository**.
+2. In `ironlog-preview`: **Settings** > **Pages** > **Source**: **Deploy from a branch** > Branch `main`, folder `/ (root)` > **Save**.
+3. Your photo > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > **Generate new token**. Name `Ironlog preview`. Expiration: one year. Repository access: **Only select repositories** > `ironlog-preview`. Permissions: **Contents**, **Read and write**, nothing else. **Generate token** and copy it.
+4. In `Ironlog`: **Settings** > **Secrets and variables** > **Actions** > **New repository secret**. Name `PREVIEW_TOKEN`, Secret: the token. It can change the preview and nothing else.
+5. In `Ironlog`: **Settings** > **Environments** > **github-pages** > **Deployment branches and tags**. If it says **No restriction**, change it to **Selected branches and tags**. **Add deployment branch or tag rule** > `main` > **Add rule**. If `gh-pages` is listed, leave it for now; if it is not, add it the same way. Tell Claude "part 1 done".
+
+**Part 2, when Claude says its pull request is green (about 2 minutes, with Claude ready to merge):**
+6. In `Ironlog`: **Settings** > **Pages** > **Source**: **GitHub Actions**. Check that **Custom domain** still says `ironapp.org` and **Enforce HTTPS** is still ticked. Open ironapp.org in a private window. If it does not open, set **Source** back to **Deploy from a branch**, `gh-pages`, `/ (root)`, and tell Claude. If it opens, tell Claude "switched", and Claude merges.
+
+**Part 3, once Claude has confirmed the live site came from `main` (about 3 minutes):**
+7. **Settings** > **Environments** > **github-pages**: remove the `gh-pages` rule, so only `main` is left.
+8. Your choice (NEW-390), recommended: on the same page tick **Required reviewers**, add `vqx7`, leave **Prevent self-review** off, untick **Allow administrators to bypass configured protection rules**, and save. From then on each release waits for you to press **Review deployments** > **Approve and deploy** on its run.
+9. The proof: the setup chat has the laptop push a harmless file to `gh-pages`, and ironapp.org does not show it. The branch is deleted a week later, on your word: until then it is the way back.
+
+Later, not needed for this: the preview's own accounts in the test project (items 23 and 84); Claude gives the steps with that release.
 
 ## Before the old saving method is taken out (2.96)
 
@@ -92,7 +193,7 @@ Status: to do; tell Claude where each step stands. Step 3's Dependabot alerts ar
 1. **Your email** (the one every reset link goes to): turn on two-step verification with an authenticator app or a passkey. Everything else can be reset from this inbox, so it comes first.
 2. **GitHub:** your photo > Settings > Password and authentication > enable two-factor authentication (authenticator app or passkey). Save the recovery codes in your password manager.
 3. **GitHub, the Ironlog repository:** Settings > Advanced Security (or Code security) > turn on **Dependabot alerts**, **Dependabot security updates**, **Secret Protection** and **Push protection**. They warn you if a key is ever committed by mistake. The repository stays public for now: free GitHub Pages needs that, and nothing secret is in it (the Supabase keys in it are the public ones; row level security protects the data). It stays public until a public launch (your decision 6, 2026-12-20).
-4. **GitHub:** main is protected: done 2026-10-15 (a pull request and the `test` check, no deletion or force push).
+4. **GitHub:** main is protected by a ruleset: done 2026-10-15, checked 2026-12-21 ("Main's protection" above).
 5. **GitHub, what Claude can reach:** your photo > Settings > Applications > Installed GitHub Apps > the Claude app > Configure > Repository access: **Only select repositories**, with `Ironlog` only (checked 2026-10-27: it reaches Ironlog and not `ironlog-feedback`). Nothing automated reads a ticket. You can revoke it here at any time.
 6. **Supabase:** your account (top right) > Account preferences > Security > enable multi-factor authentication. Then Authentication > Sign In / Providers > Email: keep **Confirm email** on. Then Advisors > Security Advisor > Refresh: only the Leaked Password Protection warning should remain (Pro plan; the app checks passwords itself).
 7. **Cloudflare:** My Profile > Authentication > enable two-factor. Then your domain > DNS > Settings > **Enable DNSSEC** (one tap on a Cloudflare-registered domain). Domain Registration > Manage > check **Registrar lock** is on.
@@ -118,6 +219,7 @@ Status: to do. On 2026-12-20 GitHub holds 111 branches besides main and gh-pages
 
 ## Reminders
 
+- Renew the laptop's Ironlog token before 2027-03-21, 90 days after you made it. Without it, the laptop can't send its work to GitHub.
 - Renew the `ironlog-feedback` token (B3) before 2027-10-04, a year after you made it. Without it, problem reports stop becoming issues.
 - Before any public launch: a lawyer reads the terms, privacy policy and health note Claude drafts; and the brand-name check (is "Ironlog" free to use, and the theme names).
 

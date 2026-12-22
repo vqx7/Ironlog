@@ -1,0 +1,70 @@
+# The nightly backup of Ironlog's database. This job lives only in the private repository ironlog-backups, which holds
+# its two secrets and the files it keeps. Nothing in the public repository can reach either.
+#
+# The backup script is taken from one exact commit of vqx7/Ironlog and checked against its fingerprint before it runs, so
+# nothing newer there can change what runs here. It changes only when V pastes a new version of this file.
+name: Nightly backup
+on:
+  schedule:
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # A throwaway server the copy is restored into to prove it, pinned to its content.
+        image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: This repository is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private || true)
+          if [ "$private" != "true" ]; then echo "::error::GitHub does not say this repository is private. No backup is made until it does."; exit 1; fi
+      - name: Both secrets are set
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SRC_URL" ]; then echo "::error::The secret SUPA_DB_URL is not set in this repository"; exit 1; fi
+          if [ "${#PASSPHRASE}" -lt 40 ]; then echo "::error::The secret BACKUP_PASSPHRASE is not set, or is shorter than 40 characters"; exit 1; fi
+      - name: The backup script, from one exact commit
+        run: |
+          git init -q code
+          cd code
+          git fetch -q --depth 1 https://github.com/vqx7/Ironlog.git 4bb03d323a3890a3d6a74c94f5d1f5aa988fab53
+          git checkout -q FETCH_HEAD -- scripts/backup.js package.json
+          echo "c2d5753f4e97f80ccc92d5b217dadd869e516a9f1c61fccc82906635b1a0c6a1  scripts/backup.js" | sha256sum --check
+      # pg_dump must be as new as the server it copies: Postgres 17's tools read 15 and 17.
+      - name: Postgres 17's tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Back up, encrypt, restore and compare
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DRILL_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          OUT: backup
+        run: node code/scripts/backup.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ironlog-backup
+          path: backup/*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -6,8 +6,10 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 
 ## After 2.95.3, nothing in the app
 
-- The nightly backup's two secrets reach only the steps that use them, in a job that installs nothing from npm. The test
-  project's three reach only their own steps too.
+- The nightly backup runs in a private repository of V's, never this public one: its two secrets and its files are kept
+  there, and it runs one exact version of the script, checked before it starts. The job here is removed. It had never
+  held the secrets or kept a file.
+- The test project's three secrets reach only the steps that use them.
 - The site is built in one job and published by another that installs nothing, so no outside package runs where a token
   can push to the live site.
 

@@ -166,9 +166,13 @@ r66 adds:
 - **Workflows on least privilege**: the token every job gets can only read the repository; only the job that
   publishes to `gh-pages` may write (`.github/workflows/publish.yml`, `keepalive.yml`).
 - **A secret reaches only the step that uses it** (2026-12-21, NEW-382 and NEW-383; `tests/hygiene.js` 16): never a whole
-  job or workflow, never a step that installs anything. The two that open the live database are
-  read from the `backup` environment, which V limits to `main` before adding them, by a job that installs nothing from
-  npm. Before, the backup's job gave both to `npm install`; neither had been set.
+  job or workflow, never a step that installs anything. Before, the
+  backup's job gave both of its secrets to `npm install`; neither had been set.
+- **The backups are out of this repository's reach** (V, 2026-12-21, NEW-384; the same check): the two secrets that open
+  the live database, and the files, live only in V's private repository `ironlog-backups`. Its job
+  (`scripts/private-backup.yml`) stops unless GitHub says that repository is private, and takes the script from one
+  exact commit here, checked by its fingerprint, so nothing pushed here changes what runs there. Neither the Claude app
+  nor the laptop's token can see it.
 - **Nothing outside runs where a token can write** (2026-12-21, NEW-387; the same check): one job builds the site with
   a token that can only read, and another, which installs nothing, publishes it.
 - **Every dependency pinned exactly**: the last three ranges (`playwright`, the two `@fontsource` packages) fixed at
@@ -253,7 +257,7 @@ by one before anyone new is invited (item 123); until then the steps below err t
 5. **Keep the record:** the date, what got out, who was told and when, kept in docs/ARCHIVE.md.
 
 The nightly backup (`scripts/backup.js`) is what a restore starts from if data is lost rather than leaked: encrypted
-with V's passphrase, kept 30 days, restored and counted every night.
+with V's passphrase, kept 30 days in his private repository `ironlog-backups`, restored and counted every night.
 
 ## What only V can do
 

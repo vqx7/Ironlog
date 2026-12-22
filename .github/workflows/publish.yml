@@ -219,7 +219,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
         with:
           node-version: 22
-      # The nightly's own tools and server (backup.yml): pg_dump 17 writes settings a Postgres 16 server refuses on
+      # The nightly's own tools and server (scripts/private-backup.yml): pg_dump 17 writes settings a Postgres 16 server refuses on
       # restore ("transaction_timeout"), and the runner's own pg_dump is whatever its image carries.
       - name: Postgres 17's tools
         run: |
