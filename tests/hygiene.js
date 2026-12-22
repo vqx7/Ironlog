@@ -1495,7 +1495,11 @@ const MSGS = (() => {
       }
       if (/\bsecrets\./.test(l) && !(inJobs && inSteps)) out.push(`${name}:${i + 1} a secret given to a whole ${inJobs ? 'job' : 'workflow'}`);
     });
+    // A write given to a whole workflow, or every one at once, reaches jobs the rules below read one at a time.
+    const top = text.split(/^jobs:\s*$/m)[0].replace(/(^|\s)#.*$/gm, '');
+    if (/^permissions:\s*write-all\s*$/m.test(top) || /^  [\w-]+: write\s*$/m.test(top)) out.push(`${name}: a write given to the whole workflow`);
     for (const x of jobs) {
+      if (/^    permissions:\s*write-all\s*$/m.test(x.text)) out.push(`${name} ${x.name}: every write given to one job`);
       for (const s of x.steps) if (/\bsecrets\./.test(s.text) && INSTALLS.test(s.text)) out.push(`${name}:${s.at} a step that installs holds a secret`);
       if (/^      (contents|packages|actions|pull-requests|issues|id-token|deployments|pages): write\s*$/m.test(x.text)) {
         if (x.steps.some(s => INSTALLS.test(s.text))) out.push(`${name} ${x.name}: a job that may write to the repository installs packages`);
@@ -1544,6 +1548,8 @@ const MSGS = (() => {
   // And the publishing as it was until 2.95.4, with the live site's and the preview's jobs done wrong.
   const wasPub = "on:\n  push:\njobs:\n  publish:\n    permissions:\n      contents: write\n    steps:\n      - run: git push origin HEAD:gh-pages\n  live:\n    permissions:\n      pages: write\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@x\n  preview:\n    steps:\n      - uses: actions/checkout@x\n      - run: node scripts/push.js\n        env:\n          T: ${{ secrets.PREVIEW_TOKEN }}\n";
   const foundPub = broken('was.yml', wasPub, () => false);
+  const wide = [broken('w.yml', 'on: push\npermissions: write-all\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\npermissions:\n  pages: write\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\njobs:\n  a:\n    permissions: write-all\n    steps:\n      - run: x\n', () => false)];
+  ok(wide.every(x => x.some(l => /write given/.test(l))), 'and a write given to a whole workflow, or every one to a job', wide);
   ok(['publish: writes to gh-pages', 'live: may publish the live site from elsewhere', "preview: the preview's token beside code"].every(w => foundPub.some(x => x.includes(w))), 'and the publishing as it was: a push to a branch the site is served from, a publish from any branch, a token beside a pull request\'s code', foundPub);
 }
 

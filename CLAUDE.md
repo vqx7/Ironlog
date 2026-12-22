@@ -204,7 +204,9 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   WebKit and, if they pass, publishes the preview to its own repository, `ironlog-preview` (one slot: the latest pull
   request wins). A merge into `main` runs them again, and a site that differs from the live one waits for V to press
   **Review deployments** > **Approve and deploy** on the run (V, 2026-12-21, NEW-390). GitHub Pages then takes it from
-  that run: only a run on `main` may publish, and no branch holds the site (NEW-389). Its `live` job passes once
+  that run, through the `github-pages` environment, which lets only `main` in; no branch holds the site (NEW-389; what
+  a changed workflow on a branch could still do is NEW-395). A run waiting for him holds the next one back, so an urgent
+  revert needs him to press **Reject** on it first. Its `live` job passes once
   ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
   Reload before) the next time they come to the foreground.
 - `main` is protected (a pull request and the `test` check, which waits on every other job). Claude merges each

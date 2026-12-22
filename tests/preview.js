@@ -133,6 +133,7 @@ const pvSite = () => new Promise(res => {
   // live app's log from the phone they shared, or read the account's live rows).
   const liveRowsBefore = JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data]));
   await openData();
+  ok(await ev(() => { const t = document.getElementById('view').innerHTML; return /a test version, on a test server/.test(t) && /Never type your Ironlog password here/.test(t) && !/encrypted backups|Only you and the app/i.test(t); }), 'its privacy note says it is a test server, and makes none of the live app\'s promises');
   ok(await ev(() => { const e = document.getElementById('testVersion'); return !!e && /tap Export Backup \(\.json\) in Ironlog, then restore that file below/.test(e.innerText) && !!document.getElementById('importFile'); }), 'Settings > Your Data in the preview says how to try it on your own log, over the restore field', await ev(() => (document.getElementById('testVersion') || {}).innerText));
   ok(await ev(() => !document.querySelector('[data-act="previewCopy"]') && !window.ironlogLiveDocs && !window.__ironlog.liveStored), 'nothing in the preview reaches for the live app\'s log or rows any more');
   const file = path.join(tmp, 'backup.json'); fs.writeFileSync(file, JSON.stringify({ app: 'ironlog', state: JSON.parse(liveSaved) }));

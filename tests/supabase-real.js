@@ -231,6 +231,19 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
     ok(!(await PB.db.rows.pull(0, 500)).rows.some(r => r.id === id), '11. another account of the preview reads none of it');
     const bare = await fetch(URL + '/rest/v1/records?select=id&limit=5', { headers: { apikey: KEY, 'Accept-Profile': 'preview' } }).then(async r => ({ status: r.status, body: await r.text() }));
     ok(bare.status >= 400 || bare.body.trim() === '[]', '11. signed out, it reads nothing', bare);
+    // Every table of the schema, by the catalog, and a crossing tried on each one the app reads or writes there.
+    if (!FAKE) {
+      const cat = psql(`select tablename || ':' || case when rowsecurity then 'on' else 'off' end from pg_tables where schemaname = 'preview' order by 1;`).trim().split('\n').filter(Boolean);
+      ok(cat.join() === 'app_errors:on,docs:on,records:on', "11. every table in the preview's schema has row level security on", cat);
+      const tB = JSON.parse(PB.P.localStorage.getItem(`${cfg.STORAGE_ID}-preview.auth`) || '{}').access_token;
+      const as = (method, table, body) => fetch(`${URL}/rest/v1/${table}${method === 'GET' ? '?select=user_id&limit=50' : ''}`, { method, headers: { apikey: KEY, Authorization: 'Bearer ' + tB, 'Content-Type': 'application/json', Prefer: 'return=minimal', [method === 'GET' ? 'Accept-Profile' : 'Content-Profile']: 'preview' }, body: body && JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.text() }));
+      psql(`insert into preview.docs (user_id, path, data) values ('${PA.id}', 'ci', '{}') on conflict do nothing; insert into preview.app_errors (user_id, version, build, screen, area, message, stack, browser) values ('${PA.id}', '1', 'b', 'today', 'ci', 'm', '', 'node');`);
+      const leaks = [];
+      for (const t of ['docs', 'records', 'app_errors']) { const r = await as('GET', t); if (r.status < 300 && r.body.includes(PA.id)) leaks.push(`read ${t}`); }
+      for (const [t, b] of [['docs', { user_id: PA.id, path: 'ci2', data: {} }], ['records', { user_id: PA.id, kind: 'session', id: 'x', body: '{}' }], ['app_errors', { user_id: PA.id, version: '1', build: 'b', screen: 's', area: 'a', message: 'm', stack: '', browser: 'n' }]]) { const r = await as('POST', t, b); if (r.status < 300) leaks.push(`wrote ${t} as another`); }
+      ok(!!tB && !leaks.length, '11. another account reads none of the first\'s rows in any of them, and writes none as it', leaks);
+      psql(`delete from preview.app_errors where user_id = '${PA.id}'; delete from preview.docs where user_id = '${PA.id}';`);
+    }
     ok(PA.P.ironlogFeedback === undefined && PA.P.ironlogAuth.deleteAccount === undefined, '11. the preview has no report service and no Delete my account');
     if (!FAKE) psql(`delete from preview.records where user_id in ('${PA.id}', '${PB.id}'); delete from preview.docs where user_id in ('${PA.id}', '${PB.id}');`);
   }

@@ -15,8 +15,9 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   sign-in or log. Its old address says where it went, and the old preview's offline copy is taken off the phone.
 - On the preview, "Copy My Log from the App" is gone: export a backup in Ironlog and restore it there. Its sign-in asks
   for a test account, until 2.95.5.
-- For the project: the live site is published by GitHub Pages from `main` alone, once V approves it, and never from a
-  branch. The daily check fails if any part of that is undone. A merge that changes nothing on the site publishes nothing.
+- For the project: the live site is published by a run on `main`, once V approves it, and no longer from a branch anyone
+  with write access could push to. The daily check compares the live site with `main`'s build file for file, and fails
+  when a setting of that lock is changed. A merge that changes nothing on the site publishes nothing.
 
 ## Before it, nothing in the app
 

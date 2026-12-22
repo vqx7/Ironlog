@@ -26069,6 +26069,15 @@ ${stuck}${typeof A2.deleteAccount === "function" ? b`<button type="button" class
   }
   function privacyLine() {
     const claude = inClaude();
+    if (ENV === "preview")
+      return noteLine(
+        "privacy",
+        "Privacy",
+        "a test version, on a test server.",
+        `No ads, no tracking. With an account here, your log is also kept on a test server that ${APP_NAME}'s own checks use, with no backups. The app owner can see it. Nothing here reaches your ${APP_NAME} account.`,
+        `Never type your ${APP_NAME} password here. To delete an account made here, ask the app owner.`,
+        "About privacy"
+      );
     if (!claude && AUTH() && acct.user)
       return noteLine(
         "privacy",

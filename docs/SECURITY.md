@@ -11,7 +11,7 @@ that changes any of it; brought current in 2.92 (2026-12-20), whose additions ar
   one row per document, readable only by its own account (row level security) and by V as the project's owner
   (Table Editor).
 - **One row per record** (2.78): from 2.78 the same project also holds each record of the log as a row of its own
-  (`records`, and `records_preview` for the preview), beside the documents, under the same row level security and
+  (`records`), beside the documents, under the same row level security and
   visible to V in the Table Editor. A phone can add and change its account's rows and never delete one; the
   database works out each row's checksum itself. Deleting an account deletes them.
 - **Problem reports** go to the `feedback` table: anyone signed in can add one, only accounts in `feedback_readers`
@@ -137,9 +137,15 @@ Tracked for later:
 
 Also now, for code nobody has merged yet: the preview has an address of its own since 2.95.4, so it can read nothing the
 live app keeps on a phone, and accounts of its own since 2.95.5 (the test project's, in a schema of its own). A preview
-does not build with the live project's settings (`scripts/build.js`; `tests/preview.js`, `tests/hygiene.js`). The test
-project holds no real data. Its address and publishable key are public, as the live app's are, and it takes sign-ups
-without a confirmed email, so a stranger could fill it: V can turn its sign-ups off once his test account is made.
+does not build with the live project's settings (`scripts/build.js`; `tests/preview.js`, `tests/hygiene.js`). That stops a
+mistake, not a pull request written to harm, which could change the check: so nobody types their Ironlog password in the
+preview, and its sign-in says its accounts are its own. What V restores there from a backup is a copy of his own log, in
+a project whose database password the checks of every pull request hold. No other lifter's data is in it. Its address
+and publishable key are public, as the live app's are, and it takes sign-ups without a confirmed email, so a stranger
+could fill it and stop every merge: V turns its sign-ups off once his test account is made (`OWNER.md`). A computer's
+browser signed in at `vqx7.github.io` before 2026-10-02 may still hold an old log there, the preview's address now:
+`OWNER.md` says how to clear it. AI crawlers are not turned away from the preview (robots.txt counts only at the top of
+a site); the page's own tag keeps it out of search.
 
 ### 5. Someone changes the code or the site
 
@@ -149,8 +155,13 @@ Now:
   through GitHub's API once every job is green.
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
-  check fails if any part of that is undone (`scripts/operations.js`). It holds once V's steps in `OWNER.md` are done;
-  until then a push to `gh-pages`, which has no rule, changes the live site.
+  check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
+  another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. It holds once
+  V's steps in `OWNER.md` are done; until then a push to `gh-pages`, which has no rule, changes the live site.
+- **Not settled (NEW-395):** by GitHub's documents, a workflow changed on a branch could publish by naming another
+  environment, one with no rule. That takes a token that may change workflows: Claude's cloud access can, the laptop's
+  can't. It is tried once the lock is on; if it works, V chooses between publishing from a repository neither can reach
+  and relying on the daily check.
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
@@ -252,7 +263,8 @@ by one before anyone new is invited (item 123); until then the steps below err t
 
 1. **Stop it, within the hour.** Close the hole first: a secret that leaked is replaced (Supabase: the secret key on the project's API keys
    settings, and **Reset database password** in its database settings; GitHub: the repository's secrets), a
-   bad build is taken off by reverting it on `main` (its run publishes the last good one), and sign-ups are turned off
+   bad build is taken off by reverting it on `main` (its run publishes the last good one once V approves it; if another
+   release is waiting for him, he presses **Reject** on that one first), and sign-ups are turned off
    in the project's sign-in settings if accounts are being made to abuse it. V does the Supabase and GitHub
    steps; Claude gives the exact taps and does the revert.
 2. **Find out what, the same day.** Which tables, which accounts, from when, and how: Supabase's logs (**Logs**), the

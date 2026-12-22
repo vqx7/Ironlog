@@ -69,7 +69,7 @@ export const VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
 export const SITE_HOST = 'ironapp.org';
 export const SITE_DIR_FALLBACK = '/Ironlog';
 /** Where a pull request's preview is published: a repository and an address of its own, off the live site's, so code
-    nobody has merged shares neither its storage nor its name. The page left where the preview was links here. */
+    nobody has merged shares neither the live app's storage nor its name. The page left where the preview was links here. */
 export const PREVIEW_AT = 'https://vqx7.github.io/ironlog-preview/';
 
 /* Outside addresses and library versions (from the outside review V
