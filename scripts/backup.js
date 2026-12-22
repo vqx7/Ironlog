@@ -1,6 +1,9 @@
 // The account's database backed up, encrypted, and proven to restore (2.95.1; docs/OPERATIONS.md, Data). Supabase's free
-// plan keeps no backups, and the repository is public, so a file GitHub keeps from a run can be downloaded by anyone
-// signed in to GitHub: nothing leaves this script unencrypted, and nothing it prints names a lifter or holds their data.
+// plan keeps no backups. It runs every night in V's private repository, ironlog-backups, never in this one, which is
+// public (V, 2026-12-21, NEW-384): that repository holds the two secrets and the files, and takes this script from one
+// exact commit, checked by its contents (scripts/private-backup.yml, the job V pastes there). So a change here reaches
+// the backups only when V pastes a new job; tests/hygiene.js 16 fails until private-backup.yml names the change. Nothing
+// leaves this script unencrypted, and nothing it prints names a lifter or holds their data.
 //
 //   SRC_URL=postgres://...  PASSPHRASE=...  DRILL_URL=postgres://...  OUT=dir  node scripts/backup.js
 //
