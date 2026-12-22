@@ -14,8 +14,8 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 
 ## Where things stand
 
-- 2.92 to 2.95.3 are live (2.95.3 on 2026-12-21 at 19:32 PT, pull request #157, build r147).
-- Stack 1 ends with 2.95.4 (the live site's lock, the preview's own address) and 2.95.5 (the preview's own accounts).
+- 2.92 to 2.95.5 are live (2.95.4 on 2026-12-22 at 09:18 PT, pull request #161, build r148; 2.95.5 at 09:21, #162,
+  build r149), which ends Stack 1.
 - `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
 
 ## Next, in order
@@ -24,12 +24,13 @@ V is not a programmer. He reads plain words, version numbers and button names, n
    repository, on purpose: his screenshot of the first green run is the proof, and its date goes in
    `docs/OPERATIONS.md` ("Backup last seen"), again every 14 days.
 2. The live site published by GitHub from `main` alone, once V approves, and the preview on its own address (NEW-389,
-   NEW-390): built in 2.95.4. It needs his steps 1 to 5 before it can merge (OWNER.md, "The live site's lock"); merge
-   it before he switches the source (step 6), then the two rehearsals.
+   NEW-390): live since 2.95.4, published by its own job while the source was still the branch. Left: his steps 6 to 8
+   (OWNER.md, "The live site's lock"), then the two rehearsals (step 9).
 3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
 4. The laptop's first change: the unit in All-Time Bests' heading (NEW-407; V, 2026-12-22). Not built here on purpose.
 5. On V's go to the plan (claude/ironlog-week-and-machine-plan.md in the project): two small faults that change or lose
-   what was typed (NEW-420, NEW-421), then the one rule for a week (NEW-396), then what an exercise asks today (NEW-413).
+   what was typed (NEW-420, NEW-421), then the one rule for a week (NEW-396), then what an exercise asks today (NEW-413),
+   proposed as 2.95.6, 2.95.7 and 2.95.8.
    Each a release of its own; none stores anything new. Only then 2.96, one way of saving. Machines (NEW-402) in 2.98.
 6. 2.96 waits on the first backup and a backup file from each phone. It keeps what reads an old account (NEW-394).
 7. The updates left, one a release: NEW-375, and NEW-378 with the security check.
@@ -40,7 +41,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 - His go to the plan of 2026-12-22, and one answer in it: should the gray reps be today's target (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - A second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- The live site's lock: the two things to clear and steps 1 to 5, then 6 to 11 when told (OWNER.md).
+- The live site's lock: steps 6 to 11 (OWNER.md).
 - The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394). 2.96 keeps what
   reads them.
 - Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.

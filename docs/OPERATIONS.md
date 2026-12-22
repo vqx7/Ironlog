@@ -13,7 +13,7 @@ date below is more than 14 days old, or when a line that is not OK names no row 
 Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
 with a recommendation), **GATE** (placed before anyone new is invited).
 
-Last checked: 2026-12-21 (2.95.3)
+Last checked: 2026-12-22 (2.95.5)
 Backup last seen: not yet
 
 | Area | What | Status | Evidence | Row |
@@ -49,7 +49,7 @@ Backup last seen: not yet
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
 | Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; a ruleset on `main` requires a pull request and the `test` check, which waits on every job, and its bypass list is empty (read from GitHub and seen by V, 2026-12-21) | |
-| Process | The live site changes only through `main`, and only with V's approval | GAP | Built in 2.95.4: one job on `main` publishes, through the `github-pages` environment, and the daily check fails if any part is undone (`scripts/operations.js`). It holds once V has done the steps in OWNER.md, The live site's lock, and both rehearsals are refused; with NEW-390 | NEW-389 |
+| Process | The live site changes only through `main`, and only with V's approval | GAP | Since 2.95.4, live 2026-12-22, one job on `main` publishes, through the `github-pages` environment, and the daily check fails if any part is undone (`scripts/operations.js`). It holds once V has done steps 6 to 8 in OWNER.md, The live site's lock, and both rehearsals are refused; with NEW-390 | NEW-389 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
