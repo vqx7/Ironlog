@@ -6,9 +6,11 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 
 ## After 2.95.3, nothing in the app
 
-- The nightly backup runs in a private repository of V's, never this public one: its two secrets and its files are kept
-  there, and it runs one exact version of the script, checked before it starts. The job here is removed. It had never
-  held the secrets or kept a file.
+- The nightly backup is written for a private repository of V's, never this public one: its two secrets and its files are
+  kept there, and it runs one exact version of the script, checked before it starts. It starts when he sets that up. The
+  job here is removed. It had never held the secrets or kept a file.
+- Code scanning's 40 alerts read: none a way in. Seven small faults in the project's own tools and tests fixed; the rest
+  are false alarms, listed for V.
 - The test project's three secrets reach only the steps that use them.
 - The site is built in one job and published by another that installs nothing, so no outside package runs where a token
   can push to the live site.

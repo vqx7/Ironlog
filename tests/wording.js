@@ -257,7 +257,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
         const n = words(e.text).split(/\s+/).filter(w => /[A-Za-z]/.test(w)).length;
         if (n <= 3 || (n <= 6 && /\?$/.test(e.text.trim()))) continue;
         for (const name of NAMES) {
-          const re = new RegExp(`(?<![A-Za-z*])${name.replace(/ /g, ' ')}(?![A-Za-z])`, 'g');
+          const re = new RegExp(`(?<![A-Za-z*])${name.replace(/ /g, '\\s+')}(?![A-Za-z])`, 'g');
           for (const m of bare(e.text).matchAll(re)) if (m.index > 0) plain.push(`${e.file}:${e.line}: ${name}`);
         }
       }

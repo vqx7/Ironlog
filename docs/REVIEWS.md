@@ -14,7 +14,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 | Test in the iPhone's browser engine, at phone size | Done. Every suite runs in WebKit too |
 | Contrast and a speed budget | Done for both: `tests/design.js` (AA contrast), `tests/perf.js` (ceilings at three years of training), and timings from V's own phone in Diagnostics. Screen readers, the phone's text size and reduced motion: 3.1, NEW-353 |
 | Prove one account can't read another's rows | Done. On Postgres 15 and 17 and on the real test project, every pull request |
-| Code scanning, an update bot, secret scanning | The first two run. Secret scanning is a setting only V can check: OWNER.md, D5 |
+| Code scanning, an update bot, secret scanning | The first two run. Secret scanning is on, with no open alerts (V, 2026-12-21). Code scanning's 40 open alerts were read on 2026-12-21, NEW-391 |
 | An AI reviewer started by GitHub on every pull request | Not taken. It needs V's Claude sign-in stored in a public repository's settings and costs usage on every push; the same briefs run from `.claude/agents/` before a release |
 | A second company's AI reviews each stack | V decides, NEW-380 |
 | Crash reports and usage numbers from a service | Errors already reach the app's own log in the account. A service waits for V's privacy call: items 44 and 72 |

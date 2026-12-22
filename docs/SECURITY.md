@@ -135,14 +135,19 @@ Tracked for later:
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
 - **339 m**: the preview lives under the live site's address, so the two share the phone's storage room (each with
-  its own keys). Decided 2026-12-20 (decision 3): the preview moves to its own address, `preview.ironapp.org`, with its
-  own database schema and accounts in the test project, in 2.95.
+  its own keys). Decided 2026-12-20 (decision 3): the preview moves to an address of its own, with its own database schema and
+  accounts in the test project. Not done: it waits on V's steps. Decision 3 named `preview.ironapp.org`; Claude now
+  recommends `vqx7.github.io/ironlog-preview` (NEW-389, V's to decide). Until it has its own accounts, the preview's code,
+  signed in with a real account, can read and change that account's real log: only a test account signs in there.
 
 ### 5. Someone changes the code or the site
 
 Now:
 - `main` is protected: a pull request and the `test` check, all suites in Chromium and WebKit, before anything
-  merges; V merges on GitHub's website; no force pushes or deletion (`OWNER.md` B6).
+  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, NEW-360). Claude merges
+  through GitHub's API once every job is green.
+- **Open: the live site itself is not covered.** It is served from `gh-pages`, which has no rule, so anything that can
+  write to the repository can change it with no pull request and no test. The fix waits on V's go (NEW-389, NEW-390).
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
@@ -169,7 +174,8 @@ r66 adds:
   job or workflow, never a step that installs anything. Before, the
   backup's job gave both of its secrets to `npm install`; neither had been set.
 - **The backups are out of this repository's reach** (V, 2026-12-21, NEW-384; the same check): the two secrets that open
-  the live database, and the files, live only in V's private repository `ironlog-backups`. Its job
+  the live database, and the files, are to live only in V's private repository `ironlog-backups`, once he sets it up
+  (NEW-345; no backup has run yet). Its job
   (`scripts/private-backup.yml`) stops unless GitHub says that repository is private, and takes the script from one
   exact commit here, checked by its fingerprint, so nothing pushed here changes what runs there. Neither the Claude app
   nor the laptop's token can see it.
@@ -256,7 +262,7 @@ by one before anyone new is invited (item 123); until then the steps below err t
    say it in CHANGELOG.md.
 5. **Keep the record:** the date, what got out, who was told and when, kept in docs/ARCHIVE.md.
 
-The nightly backup (`scripts/backup.js`) is what a restore starts from if data is lost rather than leaked: encrypted
+The nightly backup (`scripts/backup.js`; not running yet, NEW-345) is what a restore starts from if data is lost rather than leaked: encrypted
 with V's passphrase, kept 30 days in his private repository `ironlog-backups`, restored and counted every night.
 
 ## What only V can do
