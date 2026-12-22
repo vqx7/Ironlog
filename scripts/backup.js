@@ -9,6 +9,9 @@
 // manager, and the file cannot be opened without it. DRILL_URL: a throwaway Postgres server the copy is restored into
 // to prove it, as its owner. OUT: where the encrypted file is written.
 //
+// It needs no npm package, so the job that holds these two secrets installs none (NEW-382): Node's own modules, and
+// Postgres's, gpg's and tar's own programs.
+//
 // What is kept: every table of the public schema, whole (what the app stores), and the rows of auth.users and
 // auth.identities (the accounts, so a lifter signs in again after a restore into a new project), as data. The drill
 // rebuilds the public schema from the copy in an empty database, loads every row, and fails unless each table holds the
@@ -17,7 +20,8 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const cfg = require('./config');
+// The app's name as package.json has it: scripts/config.js reads the app's own through a package (esbuild).
+const NAME = require('../package.json').name;
 
 const { SRC_URL, PASSPHRASE, DRILL_URL } = process.env;
 const OUT = process.env.OUT || '.';
@@ -56,7 +60,7 @@ function run(cmd, args, opts = {}) {
 const cleanup = [];
 function main() {
   if (!SRC_URL || !PASSPHRASE || !DRILL_URL) fail('SRC_URL, PASSPHRASE and DRILL_URL are each needed');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `${cfg.STORAGE_ID}-backup-`));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `${NAME}-backup-`));
   cleanup.push(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const day = new Date().toISOString().slice(0, 10);
 
@@ -97,7 +101,7 @@ function main() {
   // 3. Encrypted with the passphrase before anything is written where it is kept; the plain files never leave tmp.
   const files = ['public.dump', 'counts.json', ...(authTables.length ? ['auth.dump'] : [])];
   run('tar', ['-cf', path.join(tmp, 'backup.tar'), '-C', tmp, ...files]);
-  const enc = path.join(OUT, `${cfg.FILE_PREFIX}-backup-${day}.tar.gpg`);
+  const enc = path.join(OUT, `${NAME}-backup-${day}.tar.gpg`);
   fs.mkdirSync(OUT, { recursive: true });
   run(
     'gpg',
@@ -121,7 +125,7 @@ function main() {
 
   // 4. The drill, from the encrypted file alone: opened with the passphrase into a fresh folder, restored into an empty
   // database, every count compared.
-  const back = fs.mkdtempSync(path.join(os.tmpdir(), `${cfg.STORAGE_ID}-restore-`));
+  const back = fs.mkdtempSync(path.join(os.tmpdir(), `${NAME}-restore-`));
   cleanup.push(() => fs.rmSync(back, { recursive: true, force: true }));
   run(
     'gpg',
@@ -141,7 +145,7 @@ function main() {
   );
   run('tar', ['-xf', path.join(back, 'backup.tar'), '-C', back]);
   const kept = JSON.parse(fs.readFileSync(path.join(back, 'counts.json'), 'utf8'));
-  const db = `${cfg.STORAGE_ID}_drill_${process.pid}`;
+  const db = `${NAME}_drill_${process.pid}`;
   q(DRILL_URL, `create database ${db}`);
   cleanup.push(() => spawnSync('psql', ['-X', '-q', '-d', DRILL_URL, '-c', `drop database if exists ${db}`]));
   const drill = DRILL_URL.replace(/\/[^/?]*(\?|$)/, `/${db}$1`);
@@ -184,8 +188,9 @@ function main() {
     }
   }
   const rows = Object.values(counts).reduce((a, b) => a + b, 0);
+  const kb = Math.ceil(fs.statSync(enc).size / 1024);
   console.log(
-    `ok   backed up and restored: ${tables.length} tables, ${rows} rows and ${accounts} accounts, every count matching (${path.basename(enc)})`
+    `ok   backed up and restored: ${tables.length} tables, ${rows} rows and ${accounts} accounts, every count matching (${path.basename(enc)}, ${kb} KB)`
   );
 }
 try {

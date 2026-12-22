@@ -14,7 +14,7 @@ on:
     branches: [main]
   workflow_dispatch:
 # Least privilege (r66, PENDING 378): the token every job gets can only read the repository; the one job that
-# publishes to gh-pages (test, below) is given write, and nothing else is. A pull request from a fork gets a
+# publishes to gh-pages (publish, below) is given write, and nothing else is. A pull request from a fork gets a
 # read-only token whatever this says, and its preview is never published (the step's condition).
 permissions:
   contents: read
@@ -197,7 +197,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -243,25 +243,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: supabase-test
-    env:
-      SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
-      SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
-      SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
+    # The three secrets go to the steps that use them, after the install, whose packages run nothing of their own
+    # (NEW-382, tests/hygiene.js 16).
     steps:
+      - name: The test project is set
+        id: ready
+        env:
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
+        run: if [ -n "$SUPA_TEST_DB_URL" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned to its commit (NEW-36)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
         with:
           node-version: 22
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: The app's calls on the test project
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: node tests/supabase-real.js
       - name: The same on the SQL without the workout's "over the copy read" rule must fail
-        if: env.SUPA_TEST_DB_URL != ''
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: |
           if node tests/supabase-real.js --broken over; then echo "::error::tests/supabase-real.js passed on the SQL without the workout's rule"; exit 1; fi
       - name: The same with one table's row rule opened to every account must fail
-        if: env.SUPA_TEST_DB_URL != ''
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: |
           if node tests/supabase-real.js --broken rls; then echo "::error::tests/supabase-real.js passed with the preview documents' row rule opened"; exit 1; fi
   # Tests that can be trusted (2.92, item 172): a pull request may not delete a suite or a check, change what a check
@@ -301,9 +316,6 @@ jobs:
   test:
     needs: [tested, suites, webkit, sqltwo, backup, supabase, trust]
     if: always()
-    # The only job that writes: it pushes the build to gh-pages.
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -320,10 +332,42 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
         with:
           node-version: 22
+      # The site is built here, where the packages are, with a token that can only read, and handed to the job below as
+      # files (NEW-387). Only a pull request of this repository's own, and not the update bot's, has a preview.
       - name: Install and build
         run: |
-          npm install --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           node scripts/build.js
+      - name: Build the preview
+        if: github.event_name == 'pull_request'
+        run: node scripts/build.js --preview
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned to its commit (NEW-36)
+        with:
+          name: site
+          path: ${{ github.event_name == 'pull_request' && 'dist-preview/' || 'dist/' }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+  # The one job that writes to the repository: it pushes the site built above to gh-pages, live or preview, and tags a
+  # release. It installs nothing and runs nothing of this repository's, so no outside package ever runs where that token
+  # is (NEW-387; tests/hygiene.js 16). Until 2.95.3 the job above did both.
+  publish:
+    needs: test
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success' &&
+      ((github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')) }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned to its commit (NEW-36)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2, pinned to its commit (NEW-36)
+        with:
+          name: site
+          path: ${{ github.event_name == 'pull_request' && 'dist-preview' || 'dist' }}
       # The live app and the preview share the gh-pages branch, and either can
       # publish while the other is running, so each push starts from the
       # latest branch and tries again if it lost the race. The live publish
@@ -367,9 +411,8 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then echo "::notice::v$v is tagged already"; exit 0; fi
           git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
       - name: Publish the pull request to preview/
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+        if: github.event_name == 'pull_request'
         run: |
-          node scripts/build.js --preview
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for try in 1 2 3; do

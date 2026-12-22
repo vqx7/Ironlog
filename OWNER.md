@@ -2,7 +2,7 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-21. Live: version 2.95 (pull request #143, merged 12:29 PT, published 13:39 PT; 2.92 and 2.93 went live before it, 2.94 inside it). Next: 2.95.1 (pull request #144); Claude merges each release once its own run is green.
+Last updated: 2026-12-21. Live: version 2.95.3 (pull request #157, live 19:32 PT). Next: the backup's secrets made safe (no change to the app), then what waits on you below; Claude merges each release once its own run is green.
 
 ## Now
 
@@ -11,13 +11,15 @@ Last updated: 2026-12-21. Live: version 2.95 (pull request #143, merged 12:29 PT
 3. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
 4. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
 
-## Backups (2.95.1, about 10 minutes, any time)
+## Backups (about 10 minutes; not yet)
 
-The database is copied every night, encrypted with a passphrase only you hold, and restored into a throwaway database to prove it. GitHub keeps each encrypted copy 30 days. It starts once these two secrets are set. They can be added before 2.95.1 is live; nothing reads them until then.
-1. Supabase > your **ironlog** project > **Project Settings** > **Database** > **Reset database password** > **Generate**, then copy it into your password manager. The app never uses this password, so nothing breaks.
-2. At the top of the project, **Connect** > **Session pooler**: copy the URI and put the password in place of `[YOUR-PASSWORD]`.
-3. GitHub > **vqx7/Ironlog** > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**: name `SUPA_DB_URL`, the URI as its value, **Add secret**.
-4. In your password manager, generate a passphrase of 32 or more characters and save it as "Ironlog backup passphrase". Add it as a second secret named `BACKUP_PASSPHRASE`.
+**Wait for Claude's word before adding anything here.** Two things come first: the fix that keeps these two secrets away from outside packages and other branches goes live, and you choose where the files are kept (the question is in the build chat). If you choose a private repository, steps 1 and 4 change to it and Claude replaces them here.
+
+The database is copied every night, encrypted with a passphrase only you hold, and restored into a throwaway database to prove it. Each encrypted copy is kept 30 days. The two secrets open the live database, so they go in a place only the `main` branch can use, never under the repository's own Actions secrets.
+1. GitHub > **vqx7/Ironlog** > **Settings** > **Environments** > **backup** (or **New environment**, named `backup`). Under **Deployment branches and tags**, change **No restriction** to **Selected branches and tags** > **Add deployment branch or tag rule** > type `main` > **Add rule**. Do this before adding a secret.
+2. Supabase > your **ironlog** project > **Project Settings** > **Database** > **Reset database password** > **Generate**, then copy it into your password manager. The app never uses this password, so nothing breaks.
+3. In your password manager, have it generate a passphrase of at least 40 random characters. Save it as "Ironlog backup passphrase". Never type one yourself or reuse one: it is what protects the files, and without it no backup opens.
+4. Back in the **backup** environment, under **Environment secrets** > **Add environment secret**: `SUPA_DB_URL`, with the address from Supabase's **Connect** > **Session pooler** and the password in place of `[YOUR-PASSWORD]`; then `BACKUP_PASSPHRASE`, with the passphrase.
 5. Tell Claude. Claude starts the backup by hand once (Actions > **Nightly backup** > **Run workflow**) and sends you the link to its green run.
 
 ## Main's protection (2.95.1, about 2 minutes, any time)

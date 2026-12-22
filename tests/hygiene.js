@@ -1452,4 +1452,68 @@ const MSGS = (() => {
   ok(!bad.length && used.size === LIFTS.size, `an exercise of a workout or a plan is named as it is done, never by the lift it counts with (the ${LIFTS.size} places that name a lift's own record listed)`, { bad, gone: [...LIFTS.keys()].filter(f => !used.has(f)) });
 }
 
+// 16. A workflow's secret reaches only the step that uses it (NEW-382, NEW-383; the laptop security review V relayed on
+// 2026-12-21, findings A and B). The nightly backup gave the live database's password and the passphrase to its whole
+// job, `npm install` included, where any package's install script could have read them (never set, so never exposed).
+// Four rules: no secret in a workflow's or a job's own env, only in a step's; no step that installs anything holds
+// one; and the two that open the live database are read only by a job named into the `backup` environment, which GitHub
+// limits to `main`, in a workflow no pull request starts, that installs no npm package and whose script needs none.
+// The job's own token is a secret too (NEW-387): a job that may write to the repository installs nothing and runs no
+// script that needs a package. The one that publishes the site did, with a token that could push to it.
+{
+  const LIVE = /secrets\.(SUPA_DB_URL|BACKUP_PASSPHRASE)\b/;
+  const INSTALLS = /\b(npm (install|ci|i)|npx|pnpm|yarn|pip3? install|apt(-get)? |apt\.postgresql\.org|curl [^\n|]*\|)/;
+  /** What a workflow's text breaks of the four rules, by line. */
+  const broken = (name, text, needsPkg) => {
+    const out = [], lines = text.split('\n');
+    let inJobs = false, job = null, inSteps = false, step = null;
+    const jobs = [];
+    lines.forEach((raw, i) => {
+      const l = raw.replace(/(^|\s)#.*$/, '');
+      if (/^jobs:\s*$/.test(l)) { inJobs = true; return; }
+      if (/^\S/.test(l)) inJobs = false;
+      const j = inJobs && l.match(/^  ([\w-]+):\s*$/);
+      if (j) { job = { name: j[1], steps: [], text: '' }; jobs.push(job); inSteps = false; step = null; }
+      if (job && inJobs) {
+        job.text += l + '\n';
+        if (/^    steps:\s*$/.test(l)) { inSteps = true; return; }
+        if (inSteps && /^    \S/.test(l)) inSteps = false;
+        if (inSteps && /^      - /.test(l)) { step = { at: i + 1, text: '' }; job.steps.push(step); }
+        if (inSteps && step) step.text += l + '\n';
+      }
+      if (/\bsecrets\./.test(l) && !(inJobs && inSteps)) out.push(`${name}:${i + 1} a secret given to a whole ${inJobs ? 'job' : 'workflow'}`);
+    });
+    for (const x of jobs) {
+      for (const s of x.steps) if (/\bsecrets\./.test(s.text) && INSTALLS.test(s.text)) out.push(`${name}:${s.at} a step that installs holds a secret`);
+      if (/^      (contents|packages|actions|pull-requests|issues|id-token|deployments): write\s*$/m.test(x.text)) {
+        if (x.steps.some(s => INSTALLS.test(s.text))) out.push(`${name} ${x.name}: a job that may write to the repository installs packages`);
+        for (const m of x.text.matchAll(/\bnode ((?:scripts|tests)\/[\w.-]+\.js)/g)) if (needsPkg(m[1])) out.push(`${name} ${x.name}: a job that may write to the repository runs ${m[1]}, which needs a package`);
+      }
+      if (!LIVE.test(x.text)) continue;
+      if (!/^    environment: backup\s*$/m.test(x.text)) out.push(`${name} ${x.name}: the live database's secrets outside the backup environment`);
+      if (/^\s*pull_request(_target)?:/m.test(text)) out.push(`${name} ${x.name}: the live database's secrets in a workflow a pull request starts`);
+      if (/\b(npm|npx|pnpm|yarn)\b/.test(x.steps.map(s => s.text).join(''))) out.push(`${name} ${x.name}: npm in the job that holds the live database's secrets`);
+      for (const m of x.text.matchAll(/\bnode ((?:scripts|tests)\/[\w.-]+\.js)/g)) if (needsPkg(m[1])) out.push(`${name} ${x.name}: ${m[1]} needs a package`);
+    }
+    return out;
+  };
+  const own = new Set(require('module').builtinModules.flatMap(m => [m, 'node:' + m]));
+  /** Whether a script, or anything of this repository it requires, requires a package. */
+  const needs = (file, seen = new Set()) => {
+    const f = path.resolve(ROOT, file);
+    if (seen.has(f)) return false;
+    seen.add(f);
+    return [...fs.readFileSync(f, 'utf8').matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].some(m =>
+      m[1].startsWith('.') ? needs(path.relative(ROOT, require.resolve(path.resolve(path.dirname(f), m[1]))), seen) : !own.has(m[1])
+    );
+  };
+  const dir = path.join(ROOT, '.github', 'workflows');
+  const bad = fs.readdirSync(dir).filter(x => /\.ya?ml$/.test(x)).flatMap(f => broken(f, fs.readFileSync(path.join(dir, f), 'utf8'), needs));
+  ok(!bad.length, "a workflow's secret reaches only the step that uses it, the live database's two only a job that installs no package, and nothing outside runs where a token can write", bad);
+  // The rules find what they name: the backup as it was, planted here.
+  const was = "on:\n  schedule:\n    - cron: '1 1 * * *'\njobs:\n  backup:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    env:\n      SRC_URL: ${{ secrets.SUPA_DB_URL }}\n    steps:\n      - name: Install\n        run: npm install\n        env:\n          T: ${{ secrets.OTHER }}\n      - run: node scripts/backup.js\n";
+  const found = broken('was.yml', was, () => true);
+  ok(['whole job', 'installs holds', 'may write to the repository installs', 'outside the backup environment', 'npm in the job', 'needs a package'].every(w => found.some(x => x.includes(w))), 'and the check finds each of those faults in the backup as it was', found);
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

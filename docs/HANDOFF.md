@@ -4,29 +4,32 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time. From 2026-12-21 that is Claude Code on V's laptop, in `~/ironlog` (Ubuntu 26.04 inside Windows,
-VS Code, Node 22, `gh` signed in as vqx7, Chromium and WebKit installed). Before that it was the claude.ai chat
-"Ironlog build chat setup", which no longer pushes anything. Other chats may review; what they say goes in
-`docs/REVIEWS.md`.
+One Claude at a time. Today that is the claude.ai chat "Ironlog build chat setup". Claude Code on V's laptop
+(`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium and WebKit installed) takes over when its access is
+cut down (NEW-385, NEW-386), the backups run (NEW-345) and V has confirmed main's protection (NEW-360). Until this
+paragraph says it has, nothing is changed from there. Other chats may review; what they say goes in `docs/REVIEWS.md`.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers.
 
 ## Where things stand
 
-- 2.92 to 2.95.2 are live. 2.95.3 is pull request #157, build r147: live once `main`'s index.html says r147.
+- 2.92 to 2.95.3 are live (2.95.3 on 2026-12-21 at 19:32 PT, pull request #157, build r147).
 - Stack 1 is finished except the preview's own address, which waits on V's steps (items 23 and 84).
 - `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
 
 ## Next, in order
 
-1. Prove the laptop: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
-2. V's answers, below. Without them nothing in Stack 2 (2.96, one way of saving) starts.
-3. If V says yes to NEW-381, the whole-app walkthrough comes before 2.96.
-4. The updates left, one a release: NEW-375, and NEW-378 with the security check.
+1. The backups: V says where they are kept (NEW-384), the steps in OWNER.md follow it, V adds the two secrets, Claude
+   runs the first one and records its link.
+2. The laptop cut down to Ironlog alone (NEW-385, NEW-386), and main's protection confirmed (NEW-360).
+3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
+4. V's answers, below. Without them nothing in Stack 2 (2.96, one way of saving) starts.
+5. If V says yes to NEW-381, the whole-app walkthrough comes before 2.96.
+6. The updates left, one a release: NEW-375, and NEW-378 with the security check.
 
 ## Waiting on V
 
-- The backup's two secrets (OWNER.md, Backups), then the first backup's link (NEW-345). Before 2.96.
+- Where the backups are kept (NEW-384), then their two secrets (OWNER.md, Backups). Before 2.96.
 - Keep our own sync, or a ready-made tool: `docs/SYNC-CHOICE.md` recommends ours (NEW-356). Before 2.96.
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
@@ -50,5 +53,6 @@ release. Never copy from `private/` into a tracked file, a commit message or a p
 - The update bot's changes are made again on the next release's branch, never merged alone. The account's library
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
-- A pull request's checks: `gh api repos/vqx7/Ironlog/commits/<sha>/check-runs?per_page=100`. Merge with the tested
+- A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`; the laptop's token can't read
+  check-runs, and can't push a change to a workflow (NEW-385). Merge with the tested
   commit named (`-f sha=`), then wait for `main`'s own run and the build on `gh-pages` before saying live.

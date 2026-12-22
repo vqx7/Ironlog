@@ -4,6 +4,12 @@
 # repository is public, so anyone signed in to GitHub can download what a run keeps), restores it into the Postgres
 # server below and compares every count. The encrypted file is kept 30 days. Until V adds the two secrets (OWNER.md,
 # Backups), the run says so and copies nothing. tests/backup.js runs the same script on every pull request.
+#
+# The two secrets open the live database, so (NEW-382, NEW-383; tests/hygiene.js 16):
+# - they are kept in the `backup` environment, which V limits to `main` before adding them, not among the repository's
+#   secrets, which a changed workflow on any branch could read;
+# - only the two steps that use them are given them, never the whole job;
+# - nothing here comes from npm. The one thing installed is Postgres's own client, by a step that is given neither.
 name: Nightly backup
 on:
   schedule:
@@ -14,10 +20,12 @@ permissions:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    environment: backup
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        # Pinned to its content: the drill restores the opened copy into it.
+        image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -27,22 +35,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-    env:
-      SRC_URL: ${{ secrets.SUPA_DB_URL }}
-      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-      DRILL_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-      OUT: backup
     steps:
       - name: The secrets are set
         id: ready
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$SRC_URL" ] || [ -z "$PASSPHRASE" ]; then echo "::warning::No backup made: the secrets SUPA_DB_URL and BACKUP_PASSPHRASE are not set (OWNER.md, Backups)"; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$SRC_URL" ] || [ -z "$PASSPHRASE" ]; then echo "::warning::No backup made: the secrets SUPA_DB_URL and BACKUP_PASSPHRASE are not set in the backup environment (OWNER.md, Backups)"; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned to its commit (NEW-36)
         if: steps.ready.outputs.go == 'yes'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
-        if: steps.ready.outputs.go == 'yes'
-        with:
-          node-version: 22
       # pg_dump must be as new as the server it copies: Postgres 17's tools read 15 and 17.
       - name: Postgres 17's tools
         if: steps.ready.outputs.go == 'yes'
@@ -50,11 +52,14 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -q postgresql-client-17 >/dev/null
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
-      - name: Install
-        if: steps.ready.outputs.go == 'yes'
-        run: npm install --no-audit --no-fund
+      # On the Node the runner's image carries: the script needs nothing of its own.
       - name: Back up, encrypt, restore and compare
         if: steps.ready.outputs.go == 'yes'
+        env:
+          SRC_URL: ${{ secrets.SUPA_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DRILL_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          OUT: backup
         run: node scripts/backup.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned to its commit (NEW-36)
         if: steps.ready.outputs.go == 'yes'
