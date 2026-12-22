@@ -86,7 +86,7 @@ const ROOT = path.join(__dirname, '..');
       ok(man.name === name && man.short_name === label, `${dir}: the manifest names the app ${name}, home-screen label ${label}`, { name: man.name, short: man.short_name });
       ok(html.includes(`<title>${name}</title>`), `${dir}: the page title is ${name}`);
       const cloud = fs.readFileSync(path.join(ROOT, dir, 'cloud.js'), 'utf8');
-      ok(!/\{\{\w+\}\}/.test(cloud) && cloud.includes(`Sign in with your ${cfg.APP_NAME} account first.`), `${dir}: the account script has the name from config written in, and no placeholder left`);
+      ok(!/\{\{\w+\}\}/.test(cloud) && [`'${cfg.INSTALLED_MODES}'`, `Number('${cfg.NET_MS}')`, `'${cfg.HIBP_ORIGIN}/range/'`].every(v => cloud.includes(v)), `${dir}: the account script has config's values written in, and no placeholder left`);
       // ---- 4 (in the build). The sign-in slot keeps its exact keys.
       // Since r64 (F3) the key is named once, as the script also reads the stored sign-in itself; the keys are the same.
       ok(cloud.includes("const AUTH_KEY = PREVIEW ? 'ironlog-preview.auth' : 'ironlog.auth';") && cloud.includes('storageKey: AUTH_KEY'), `${dir}: the sign-in slot is still "ironlog.auth" (preview "ironlog-preview.auth")`);

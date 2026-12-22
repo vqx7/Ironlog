@@ -462,6 +462,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/preview.js | signed out, it copies the live log kept on this phone, and the first-run pages end | The preview has an address of its own since 2.95.4 (NEW-389), so nothing can copy from the phone | item 84 |
 | tests/preview.js | with the live app's last writes in its write-ahead copy alone, the preview copies them too | The preview has an address of its own since 2.95.4 (NEW-389), so nothing can copy from the phone; an exported backup holds the log as the live app has it | item 84 |
 | tests/r27.js | the Add to Home Screen steps and picture show the address this copy is on (${inst.host}) | Unchanged; GitHub's address is read from config.ts, which now holds it | NEW-389 |
+| tests/r49.js | ${dir}: the account script has the name from config written in, and no placeholder left | The one sentence that held the app's name went with the preview's copy of the live rows; the check now reads the three values config still writes there | item 84 |
 | tests/r59.js | 13. a month of the account's log that will not read is named in the error log, not left out unsaid | The copy it tested (Copy My Log from the App reading the account's live rows) is gone | item 84 |
 
 ## Closed in 2.92 or before, for V to see
