@@ -96,7 +96,7 @@ jobs:
         run: node tests/run.js --shard ${{ matrix.shard }}/8 --jobs 1
       - name: Screenshots from the run
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned to its commit (NEW-36)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4, pinned to its commit (NEW-36)
         with:
           name: screenshots-${{ matrix.shard }}
           path: screenshots/
@@ -135,7 +135,7 @@ jobs:
         run: node tests/run.js --browser webkit --shard ${{ matrix.shard }}/8 --jobs 1
       - name: Screenshots from the run
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned to its commit (NEW-36)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4, pinned to its commit (NEW-36)
         with:
           name: screenshots-webkit-${{ matrix.shard }}
           path: screenshots/
