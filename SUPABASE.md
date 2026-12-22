@@ -308,7 +308,7 @@ alter function public.ping() set search_path = '';
 
 ## Part 5: the preview build's table (added in r24, about 2 minutes)
 
-The preview build (vqx7.github.io/Ironlog/preview/) uses the same project and the same accounts, so you sign in with your usual email and password. It syncs to its own table, so nothing tried in a preview reaches your real log. Until this step is done, the preview works on the phone only and Your data says "Preview sync is not set up yet".
+The preview build (vqx7.github.io/ironlog-preview/ since 2.95.4) uses the same project and the same accounts until it has its own (items 23 and 84). Sign in there with a test account, never your own: its code is not merged yet. It syncs to its own table, so nothing tried in a preview reaches your real log. Until this step is done, the preview works on the phone only and Your data says "Preview sync is not set up yet".
 
 1. Supabase > SQL Editor > New query. Paste this and Run:
 
@@ -334,7 +334,7 @@ create or replace trigger docs_preview_limit before insert or update on public.d
 
    To check: sign in on the preview, log a set, then Table Editor > docs_preview shows your rows, and docs is unchanged.
 
-2. Optional: Authentication > URL Configuration > Redirect URLs, add `https://vqx7.github.io/Ironlog/preview/`. Only needed to create a new account or reset a password from inside the preview; signing in to an existing account works without it.
+2. Never add the preview's address to this project's Redirect URLs: a reset link for a real account could then land on code nobody has merged. (Until 2.95.4 this step said to add it.)
 
 The preview has no Delete my account (it would delete your real account). Deleting an account deletes its preview rows too (`on delete cascade`). To clear preview data only: Table Editor > docs_preview, delete your rows.
 

@@ -495,24 +495,6 @@ const SCREENS = [
     await C.page.context().close();
   }
 
-  // ---- 13. Copy my log in (the preview) says in the error log what it could not read: a month of the account's log that
-  // would not read was left out of the copy with nothing said (fails on r58 and 2f6a50d).
-  if (run(13) && process.env.IRONLOG_FILE) console.log('note r59 section 13 gives the page an account service; the standalone build brings its own, so it runs on the source build');
-  else if (run(13)) {
-    const C = await open(FILE, { browser, clock: '2026-10-24T10:00:00', setup: async ctx => ctx.addInitScript(() => {
-      window.ironlogAuth = { onChange() {}, user() { return Promise.resolve({ id: 'u59', email: 'v@example.com' }); }, signOut() { return Promise.resolve(); }, deleteAccount() { return Promise.resolve(); } };
-      window.ironlogLiveDocs = async () => [{ id: 's-2026-10-2', data: { json: '{not json' } }];
-    }) });
-    await wait(800);
-    const r = await C.page.evaluate(async () => {
-      const L = window.__ironlog; const before = L.logBuf.length;
-      const got = await L.liveLogFetch();
-      return { signedIn: !!L.acctUser(), err: got.err ? String(got.err) : null, logged: L.logBuf.slice(before).map(e => [e.a, e.m]) };
-    });
-    ok(r.signedIn && r.logged.some(([a, m]) => a === 'preview-copy' && m.includes('s-2026-10-2')), '13. a month of the account\'s log that will not read is named in the error log, not left out unsaid', r);
-    await C.page.context().close();
-  }
-
   // ---- 14. A cycle's days ahead, worked out by hand (section 4 and tests/coherence.js read them against the app's own
   // projection, which would agree with itself if it were wrong). A cycle of A, B and a rest day: with A done today,
   // November starts on the rest day, then A, B; resting today after B yesterday, it starts on B, then the rest day, A;

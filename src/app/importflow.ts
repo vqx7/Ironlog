@@ -13,8 +13,6 @@
    preview. The readers (rows, dates, names, sets, notes) are importing.ts's;
    the preview's sheet is sheetsimport.ts's. */
 
-import { liveStored } from './logstore';
-import { APP_NAME } from './config';
 import { addDays, andList, daysBetween, isDate, median, today, uid, WEEK_DAYS } from './util';
 import { KM_MI, LB, TYPED_STEP } from './units';
 import { LIB_NAMES_BEFORE, ML, equipAsSaved, onMachines } from './library';
@@ -37,18 +35,15 @@ import {
 } from './importing';
 import type { ImpRead } from './importing';
 import { cleanCardio, normalize, starterSigs } from './normalize';
-import { ENV, log, unreadableForget, unreadableRaw } from './storage';
-import { arr, parseJson, rec } from './records';
-import { assemble, cloudStop } from './sync';
-import { isChunkId, realCount } from './chunks';
-import type { Rec } from './records';
+import { log, unreadableForget, unreadableRaw } from './storage';
+import { arr, parseJson } from './records';
+import { cloudStop } from './sync';
+import { realCount } from './chunks';
 import { activeRoutine, actualAvg4, appU, EX, IDX, invalidate, saidLoad } from './live';
-import { acct, cloud, setState, state, ui } from './store';
+import { cloud, setState, state, ui } from './store';
 import type { ImpPreviewModal, ImpTable } from './modals';
 import type { CardioEntry, Exercise, Unit } from './types';
 import type { State } from './store';
-import { AUTH, codeOf } from './providers';
-import { NO_ANSWER } from './report';
 import { act } from './act';
 import { isDayLabel, machineLabels, newItem } from './display';
 import { closeModal, confirmBox, openModal, render, renderModal } from './page';
@@ -62,7 +57,6 @@ import { pageTo } from './frame';
 declare global {
   interface Window {
     /** The preview only: the live app's documents of this account, read-only (scripts/cloud-supabase.js). */
-    ironlogLiveDocs?: (() => Promise<{ id: string; data: unknown }[]>) | undefined;
   }
 }
 
@@ -838,51 +832,6 @@ export function routineFromLog(
   };
 }
 
-/* The preview only (V): the preview keeps its own log so nothing tried
-   there reaches the real one, which left its Stats empty. This copies the
-   real log in, read-only: the live app's copy on this phone when there is one (logstore.ts liveStored)
-   (Android, or both opened in the same browser tab), else the account's cloud
-   copy (an iPhone keeps each home-screen app's storage apart). The one with
-   more sessions wins. The live app and its table are never written. */
-/** The live app's log for the preview to copy, the one with more sessions of this phone's and the account's, and why the account's could not be read. */
-export async function liveLogFetch(): Promise<{ st: State | null; err: unknown }> {
-  let local: State | null = null;
-  try {
-    const raw = await liveStored();
-    if (raw) local = normalize(raw);
-  } catch (e) {
-    log('preview-copy', e);
-    local = null;
-  }
-  let remote: State | null = null,
-    err: unknown = null;
-  if (typeof window.ironlogLiveDocs === 'function' && acct.user) {
-    try {
-      const parts: Record<string, Rec | null> = {};
-      for (const d of await window.ironlogLiveDocs()) {
-        const data = d.data && typeof d.data === 'object' && 'json' in d.data ? d.data.json : null;
-        if (!isChunkId(d.id) || typeof data !== 'string') continue;
-        try {
-          parts[d.id] = rec(parseJson(data));
-        } catch (e) {
-          log('preview-copy', {
-            message: `${d.id} could not be read and is left out`,
-            stack: e instanceof Error ? e.stack : undefined
-          });
-        }
-      }
-      if (Object.keys(parts).length) remote = assemble(parts);
-    } catch (e) {
-      // Said by the caller: the copy could not be read from the account.
-      err = e;
-    }
-  }
-  const both: State[] = [];
-  for (const x of [local, remote]) if (x) both.push(x);
-  const best = both.sort((a, b) => realCount(b) - realCount(a))[0] || null;
-  return { st: best && realCount(best) ? best : null, err };
-}
-
 /** A backup's text checked and, once confirmed, put in place of the whole log (Undo steps it back); `after` runs once it is in. */
 export function importData(text: string, after?: () => void): void {
   // Replacing the log waits for a workout set aside for it (parkSettle).
@@ -1073,52 +1022,6 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     sayWith('imported', { said: msg });
-  },
-  async previewCopy() {
-    if (ENV !== 'preview') return;
-    if (!parkSettle()) return;
-    say('lookingForLog');
-    const { st, err } = await liveLogFetch();
-    if (!st) {
-      if (!acct.user && AUTH()) {
-        confirmBox(
-          'Sign in first.',
-          `This test version keeps a separate log. Sign in with your ${APP_NAME} account to copy your log in.\n\nYour log in ${APP_NAME} stays as it is.`,
-          'Sign In',
-          () => openModal({ kind: 'account', mode: 'signin', email: '', pw: '' })
-        );
-        return;
-      }
-      if (err)
-        sayWith('liveLogUnread', {
-          why: codeOf(err) === 'timeout' ? NO_ANSWER : err instanceof Error ? err.message : String(err)
-        });
-      else say('liveLogNone');
-      return;
-    }
-    const n = realCount(st);
-    st.draft = null;
-    const go = () => {
-      act(
-        () => {
-          setState(st);
-          if (!cloud.on) cloudStop(true);
-        },
-        { undo: true, whole: true }
-      );
-      closeModal();
-      ui.tab = 'today';
-      render();
-      sayWith('liveLogCopied', { n });
-    };
-    if (realCount(state) || state.draft)
-      confirmBox(
-        'Replace the preview log?',
-        `Your ${APP_NAME} log has ${n} session${n === 1 ? '' : 's'}. Copying replaces everything in this test version.\n\nYour log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
-        'Copy My Log',
-        go
-      );
-    else go();
   },
   // The save kept aside at start: restored through the import's checks, or shown as text (Forget it is Settings', settings.ts).
   unreadRestore() {

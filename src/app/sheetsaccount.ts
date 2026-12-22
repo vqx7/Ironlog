@@ -185,6 +185,13 @@ const BUSY: Partial<Record<AcctMode, string>> = {
   forgot: 'Sending the Link',
   newpw: 'Saving'
 };
+/** On the preview, whose code nobody has merged yet and whose accounts are the live app's until it has its own: sign in with a test account. */
+function testAcctLine(mode: AcctMode): TemplateResult | typeof nothing {
+  return ENV === 'preview' && (mode === 'signin' || mode === 'signup')
+    ? html`<p class="small" id="testAcct"><b>Test version.</b> Use a test account here, not your own.</p>`
+    : nothing;
+}
+
 /** The account sheet: sign in, create an account, a reset link, a new password, waiting for the confirmation, where the app is used, or a message. */
 export function acctSheet(m: AccountModal): TemplateResult {
   const email = html`<label class="field">Email<input type="email" data-abind="email" .value=${live(m.email || '')} autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" enterkeyhint="next"></label>`;
@@ -223,5 +230,5 @@ export function acctSheet(m: AccountModal): TemplateResult {
                 ? html`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>`
                 : html`<p class="u-m0">${marked(m.msg || '')}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
   const title = T[m.mode] || 'Account';
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div><form class="stack" id="acctForm" novalidate>${b}</form></div>`;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m.mode)}<form class="stack" id="acctForm" novalidate>${b}</form></div>`;
 }

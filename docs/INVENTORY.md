@@ -34,7 +34,7 @@ an older build reads it.
 | `program:routine` | Fix | The routine card from the Stitch picks (item 50), 3.4 |
 | `program:schedule` | Fix | Fixed weekdays, a rotation, two a day: designed so none limits a lifter (item 49), 3.0 |
 | `settings:bands` | Keep | Weekly Set Targets per muscle; each setting's effect proven in 3.4 (item 65) |
-| `settings:data` | Keep | Backups, import, export; the backup restore replaces "Copy My Log In" on the preview in 2.95 |
+| `settings:data` | Keep | Backups, import, export; on the preview, a backup from the live app restores here (2.95.4) |
 | `settings:general` | Keep | Measurements: units, bar, bodyweight unit |
 | `settings:gym` | Fix | Your Gym: a test that each setting changes what it says it changes, and any that changes nothing cut (items 65, 76), 3.4 |
 | `settings:help` | Keep | Report a Problem, Ask a Question, Suggest Something, the Guide |

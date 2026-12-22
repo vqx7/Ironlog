@@ -1460,7 +1460,8 @@ const MSGS = (() => {
 // publishes the site did); and the two secrets that open the live database are named by no workflow here at all. The
 // backup runs in V's private repository, from scripts/private-backup.yml, which he pastes there: the same rules hold
 // for it, no pull request starts it, it installs no npm package, and the script it runs is the one here, by one exact
-// commit and its fingerprint.
+// commit and its fingerprint. Since 2.95.4 (NEW-389) the live site is published by one job, on main alone, through the
+// github-pages environment; no workflow writes to gh-pages; and the preview's token sits beside no code of a pull request.
 {
   const LIVE = /secrets\.(SUPA_DB_URL|BACKUP_PASSPHRASE)\b/;
   const INSTALLS = /\b(npm (install|ci|i)|npx|pnpm|yarn|pip3? install|apt(-get)? |apt\.postgresql\.org|curl [^\n|]*\|)/;
@@ -1484,12 +1485,23 @@ const MSGS = (() => {
       }
       if (/\bsecrets\./.test(l) && !(inJobs && inSteps)) out.push(`${name}:${i + 1} a secret given to a whole ${inJobs ? 'job' : 'workflow'}`);
     });
+    // A write given to a whole workflow, or every one at once, reaches jobs the rules below read one at a time.
+    const top = text.split(/^jobs:\s*$/m)[0].replace(/(^|\s)#.*$/gm, '');
+    if (/^permissions:\s*write-all\s*$/m.test(top) || /^  [\w-]+: write\s*$/m.test(top)) out.push(`${name}: a write given to the whole workflow`);
     for (const x of jobs) {
+      if (/^    permissions:\s*write-all\s*$/m.test(x.text)) out.push(`${name} ${x.name}: every write given to one job`);
       for (const s of x.steps) if (/\bsecrets\./.test(s.text) && INSTALLS.test(s.text)) out.push(`${name}:${s.at} a step that installs holds a secret`);
-      if (/^      (contents|packages|actions|pull-requests|issues|id-token|deployments): write\s*$/m.test(x.text)) {
+      if (/^      (contents|packages|actions|pull-requests|issues|id-token|deployments|pages): write\s*$/m.test(x.text)) {
         if (x.steps.some(s => INSTALLS.test(s.text))) out.push(`${name} ${x.name}: a job that may write to the repository installs packages`);
         for (const m of x.text.matchAll(/\bnode ((?:scripts|tests)\/[\w.-]+\.js)/g)) if (needsPkg(m[1])) out.push(`${name} ${x.name}: a job that may write to the repository runs ${m[1]}, which needs a package`);
       }
+      // The live site (2.95.4, NEW-389): published by GitHub Pages from one job, on main, through the environment that
+      // lets only main in and waits for V; no workflow writes to a branch it could be served from.
+      if (/^      pages: write\s*$/m.test(x.text) && !(/^    environment:\s*\n      name: github-pages\s*$/m.test(x.text) && /github\.ref == 'refs\/heads\/main'/.test(x.text) && /github\.event_name != 'pull_request'/.test(x.text)))
+        out.push(`${name} ${x.name}: may publish the live site from elsewhere than main, or past V's approval`);
+      if (/\bgh-pages\b/.test(x.steps.map(s => s.text).join(''))) out.push(`${name} ${x.name}: writes to gh-pages`);
+      // The preview's token can change what the preview shows: the job that holds it runs nothing a pull request wrote.
+      if (/secrets\.PREVIEW_TOKEN\b/.test(x.text) && /actions\/checkout|\b(node|npm|npx|bash|sh) \S+/.test(x.steps.map(s => s.text).join(''))) out.push(`${name} ${x.name}: the preview's token beside code of a pull request`);
       if (!LIVE.test(x.text)) continue;
       if (!privately) out.push(`${name} ${x.name}: the live database's secrets in a workflow of this public repository`);
       if (/^\s*pull_request(_target)?:/m.test(text)) out.push(`${name} ${x.name}: the live database's secrets in a workflow a pull request starts`);
@@ -1510,7 +1522,7 @@ const MSGS = (() => {
   };
   const dir = path.join(ROOT, '.github', 'workflows');
   const bad = fs.readdirSync(dir).filter(x => /\.ya?ml$/.test(x)).flatMap(f => broken(f, fs.readFileSync(path.join(dir, f), 'utf8'), needs));
-  ok(!bad.length, "a workflow's secret reaches only the step that uses it, the live database's two no workflow here, and nothing outside runs where a token can write", bad);
+  ok(!bad.length, "a workflow's secret reaches only the step that uses it, the live database's two no workflow here, nothing outside runs where a token can write, and the live site is published from main alone", bad);
   const priv = fs.readFileSync(path.join(ROOT, 'scripts', 'private-backup.yml'), 'utf8'), script = fs.readFileSync(path.join(ROOT, 'scripts', 'backup.js'));
   const print = require('crypto').createHash('sha256').update(script).digest('hex');
   const off = broken('private-backup.yml', priv, needs, true);
@@ -1523,6 +1535,12 @@ const MSGS = (() => {
   const was = "on:\n  schedule:\n    - cron: '1 1 * * *'\njobs:\n  backup:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    env:\n      SRC_URL: ${{ secrets.SUPA_DB_URL }}\n    steps:\n      - name: Install\n        run: npm install\n        env:\n          T: ${{ secrets.OTHER }}\n      - run: node scripts/backup.js\n";
   const found = broken('was.yml', was, () => true);
   ok(['whole job', 'installs holds', 'may write to the repository installs', 'of this public repository', 'npm in the job', 'needs a package'].every(w => found.some(x => x.includes(w))), 'and the check finds each of those faults in the backup as it was', found);
+  // And the publishing as it was until 2.95.4, with the live site's and the preview's jobs done wrong.
+  const wasPub = "on:\n  push:\njobs:\n  publish:\n    permissions:\n      contents: write\n    steps:\n      - run: git push origin HEAD:gh-pages\n  live:\n    permissions:\n      pages: write\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@x\n  preview:\n    steps:\n      - uses: actions/checkout@x\n      - run: node scripts/push.js\n        env:\n          T: ${{ secrets.PREVIEW_TOKEN }}\n";
+  const foundPub = broken('was.yml', wasPub, () => false);
+  const wide = [broken('w.yml', 'on: push\npermissions: write-all\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\npermissions:\n  pages: write\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\njobs:\n  a:\n    permissions: write-all\n    steps:\n      - run: x\n', () => false)];
+  ok(wide.every(x => x.some(l => /write given/.test(l))), 'and a write given to a whole workflow, or every one to a job', wide);
+  ok(['publish: writes to gh-pages', 'live: may publish the live site from elsewhere', "preview: the preview's token beside code"].every(w => foundPub.some(x => x.includes(w))), 'and the publishing as it was: a push to a branch the site is served from, a publish from any branch, a token beside a pull request\'s code', foundPub);
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

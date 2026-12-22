@@ -184,9 +184,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#menuAcct [data-act="acctSignOut"]'); await wait(150);
     const outSheet = await ev(() => { const m = window.__ironlog.ui.modal; return m && (m.kind === 'confirm' || m.kind === 'signout' || /Sign Out|keep/i.test(document.getElementById('modal').innerText)); });
     ok(outSheet, 'Sign Out from the menu asks whether to keep the log on this phone');
-    // ---- The install steps name the address the app is on, not vqx7.github.io.
+    // ---- The install steps name the address the app is on, not GitHub's own for it.
     const inst = await ev(() => { const L = window.__ironlog; L.ACT.mClose(); return { host: location.host, a: L.installSheet({ kind: 'install', how: 'ios-other' }), b: L.installSheet({ kind: 'install', how: 'ios-safari26' }) }; });
-    ok(inst.a.includes(inst.host) && inst.b.includes(inst.host) && !/vqx7\.github\.io/.test(inst.a + inst.b), 'the Add to Home Screen steps and picture show the address this copy is on (' + inst.host + ')', inst.host);
+    ok(inst.a.includes(inst.host) && inst.b.includes(inst.host) && !(inst.a + inst.b).includes(new URL(require('../scripts/config').PREVIEW_AT).host), 'the Add to Home Screen steps and picture show the address this copy is on (' + inst.host + ')', inst.host);
 
     ok(!errors.length, 'built app: no page errors (' + errors.join(' | ') + ')');
     await browser.close(); await fake.close();

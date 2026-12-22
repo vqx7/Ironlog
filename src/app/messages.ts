@@ -563,27 +563,6 @@ const TABLE = {
     'a first import with no routine to make',
     { undo: true, ms: STAY_MS.eight }
   ),
-  lookingForLog: fixed('tap', `Looking for your ${APP_NAME} log`, 'Copy My Log from the App'),
-  liveLogUnread: valued(
-    'tap',
-    (v: { why: string }) => `Could not read your ${APP_NAME} log: ${v.why}`,
-    { why: 'No answer. Check your connection and try again.' },
-    'Copy My Log from the App could not read the log',
-    { ms: STAY_MS.six }
-  ),
-  liveLogNone: fixed(
-    'tap',
-    `No ${APP_NAME} log found for this account or on this phone.`,
-    'Copy My Log from the App found no log',
-    { ms: STAY_MS.six }
-  ),
-  liveLogCopied: valued(
-    'tap',
-    (v: { n: number }) => `Copied ${count(v.n, 'workout')} from ${APP_NAME}. ${APP_NAME} is unchanged.`,
-    { n: 12 },
-    'Copy My Log from the App done',
-    { undo: true }
-  ),
   fileUnreadable: fixed('tap', 'Could not read that file', 'an import file that cannot be read'),
 
   // ---- The muscle map and notes' pictures.

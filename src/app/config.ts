@@ -47,7 +47,7 @@ export const DARK_BG = '#08090b';
 /** The version people see (V, 2026-10-16): 2.0 from build r49, the minor
     number up by one for each release merged, the major number for a large change,
     and a third number for a small release put in before the next minor one. */
-export const DISPLAY_VERSION = '2.95.3';
+export const DISPLAY_VERSION = '2.95.4';
 
 /** The build: shown beside the version in Diagnostics, problem reports and
     backups, so a report is matched to the exact code; also names the service
@@ -55,7 +55,7 @@ export const DISPLAY_VERSION = '2.95.3';
     Problem reports and Copy diagnostics carry it as `build` and the version
     people see as `version`; a backup keeps it under `version`, as every
     build before r49 wrote backups, so old and new backups read the same. */
-export const APP_VERSION = '2026.12.21-r147';
+export const APP_VERSION = '2026.12.21-r148';
 
 /** The copyright line, in Settings beside the version and in the README (item 94; V, 2026-12-21: "VS" until he gives
     his full legal name). */
@@ -68,6 +68,9 @@ export const VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
     from a file; a page on the web reads its own address instead. */
 export const SITE_HOST = 'ironapp.org';
 export const SITE_DIR_FALLBACK = '/Ironlog';
+/** Where a pull request's preview is published: a repository and an address of its own, off the live site's, so code
+    nobody has merged shares neither the live app's storage nor its name. The page left where the preview was links here. */
+export const PREVIEW_AT = 'https://vqx7.github.io/ironlog-preview/';
 
 /* Outside addresses and library versions (from the outside review V
    brought): each is defined here once. The page's library loader and fonts

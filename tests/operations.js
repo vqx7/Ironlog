@@ -19,15 +19,49 @@ const green = (h, n = 3) => ({
   check_runs: Array.from({ length: n }, () => ({ status: 'completed', conclusion: 'success', completed_at: at(h) }))
 });
 
+/** The live site's environment as V set it: only the branches listed, his approval, and no way past it for an administrator. */
+const yes = (...logins) => ({
+  type: 'required_reviewers',
+  reviewers: logins.map(login => ({ type: 'User', reviewer: { login } }))
+});
+const ENV_SET = {
+  can_admins_bypass: false,
+  protection_rules: [yes('vqx7'), { type: 'branch_policy' }],
+  deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
+};
+
+/** The rules GitHub lists for main. */
+const RULES = [
+  { type: 'deletion' },
+  { type: 'non_fast_forward' },
+  { type: 'pull_request' },
+  {
+    type: 'required_status_checks',
+    parameters: { required_status_checks: [{ context: 'test', integration_id: 15368 }] }
+  }
+];
+
 /** GitHub's and the site's answers for a day, each part overridable. */
 function day(o = {}) {
   const pulls = o.pulls || [
     { number: 150, title: '2.97: the core', head: { ref: 'r150', sha: 'p150' }, created_at: at(30) }
   ];
   const answers = {
+    'environments?per_page=100': o.envs || { environments: [{ name: 'github-pages' }] },
     site: o.site || { status: 200, text: `<script>const APP_VERSION = '${VERSION}';</script>` },
     'actions/workflows/publish.yml/runs?branch=main&status=in_progress&per_page=1': {
       total_count: o.publishing ? 1 : 0
+    },
+    'actions/workflows/publish.yml/runs?branch=main&status=waiting&per_page=1': {
+      total_count: o.asked ? 1 : 0,
+      workflow_runs: o.asked ? [{ html_url: `${cfg.TICKETS_AT}x/actions/runs/7`, created_at: o.askedAt || at(2) }] : []
+    },
+    // The live site's lock as V set it (NEW-389, NEW-390).
+    'rules/branches/main': o.rules || RULES,
+    pages: o.pages || { build_type: 'workflow', cname: cfg.SITE_HOST, https_enforced: true },
+    'environments/github-pages': o.env || ENV_SET,
+    'environments/github-pages/deployment-branch-policies': o.branches || {
+      branch_policies: [{ name: 'main', type: 'branch' }]
     },
     'actions/workflows/keepalive.yml/runs?status=success&per_page=20': {
       workflow_runs: o.pings || [{ id: 9, updated_at: at(5) }]
@@ -73,6 +107,7 @@ function day(o = {}) {
     if (url === SITE) return answers.site;
     const p = url.replace(`${cfg.GITHUB_API}repos/${REPO}/`, '');
     if (!(p in answers)) throw new Error('asked for something not made by hand: ' + p);
+    if (o.refused === p) return { status: 403, json: { message: 'Resource not accessible' }, text: '' };
     return { status: 200, json: answers[p], text: JSON.stringify(answers[p]) };
   };
   return operations({
@@ -81,6 +116,7 @@ function day(o = {}) {
     site: SITE,
     now: NOW,
     version: VERSION,
+    differs: async () => o.differs || [],
     opsText: o.ops || 'Last checked: 2026-12-21 (2.95.1)\nBackup last seen: 2026-12-27\n'
   });
 }
@@ -119,6 +155,103 @@ function day(o = {}) {
   );
   r = await day({ site: { status: 200, text: "const APP_VERSION = '2026.12.21-r145';" }, publishing: true });
   ok(!r.fails.length, "but not while main's publish is running, right after a merge", r.fails);
+  r = await day({ site: { status: 200, text: "const APP_VERSION = '2026.12.21-r145';" }, asked: true });
+  ok(
+    !r.fails.length && r.waiting.includes(`a release waits for your approval: ${cfg.TICKETS_AT}x/actions/runs/7`),
+    "a release waiting for V's approval is said, with its link, and does not fail the day",
+    r
+  );
+
+  r = await day({ asked: true, askedAt: at(80) });
+  ok(
+    r.fails.some(f => /has waited 3 days for your approval/.test(f)),
+    'one that has waited more than three days fails the day',
+    r.fails
+  );
+  r = await day({ differs: ['index.html', 'vendor/chart.umd.js'] });
+  ok(
+    r.fails.length === 1 &&
+      /the live site is not main's build in: index\.html, vendor\/chart\.umd\.js/.test(r.fails[0]),
+    "a live site that names main's build and serves another file fails the day",
+    r.fails
+  );
+  r = await day({ differs: ['index.html'], asked: true });
+  ok(!r.fails.length, 'but not while a release waits or is being published', r.fails);
+
+  // The live site's lock (2.95.4): each part of it undone fails the day, by itself.
+  for (const [what, o, says] of [
+    ['a rule on main taken off', { rules: RULES.slice(1) }, /main's rules no longer have: deletion/],
+    [
+      'the tests no longer required on main',
+      {
+        rules: RULES.slice(0, 3).concat({ type: 'required_status_checks', parameters: { required_status_checks: [] } })
+      },
+      /main's rules no longer have: the test check/
+    ],
+    [
+      'the site served from a branch again',
+      { pages: { build_type: 'legacy', cname: cfg.SITE_HOST, https_enforced: true } },
+      /the live site is served from a branch again/
+    ],
+    [
+      'its domain taken off',
+      { pages: { build_type: 'workflow', cname: null, https_enforced: true } },
+      /GitHub Pages no longer has the domain/
+    ],
+    [
+      'another branch let into the publishing',
+      {
+        branches: {
+          branch_policies: [
+            { name: 'main', type: 'branch' },
+            { name: 'gh-pages', type: 'branch' }
+          ]
+        }
+      },
+      /may be published from: main, gh-pages/
+    ],
+    [
+      'any branch let into it',
+      { env: { ...ENV_SET, deployment_branch_policy: null } },
+      /may be published from: any branch/
+    ],
+    ["V's approval taken off", { env: { ...ENV_SET, protection_rules: [] } }, /no longer waits for your approval/],
+    [
+      'a second person able to approve',
+      { env: { ...ENV_SET, protection_rules: [yes('vqx7', 'someone')] } },
+      /no longer waits for your approval alone/
+    ],
+    [
+      'somebody else in his place',
+      { env: { ...ENV_SET, protection_rules: [yes('someone')] } },
+      /no longer waits for your approval alone/
+    ],
+    ['administrators let past it', { env: { ...ENV_SET, can_admins_bypass: true } }, /an administrator may skip/],
+    [
+      'a tag named main in the place of the branch',
+      { branches: { branch_policies: [{ name: 'main', type: 'tag' }] } },
+      /may be published from: tag main/
+    ],
+    [
+      'another environment made, which a changed workflow could publish through',
+      { envs: { environments: [{ name: 'github-pages' }, { name: 'x' }] } },
+      /environments that are not the live site's: x/
+    ],
+    [
+      'the tests on main accepted from anyone',
+      {
+        rules: RULES.slice(0, 3).concat({
+          type: 'required_status_checks',
+          parameters: { required_status_checks: [{ context: 'test' }] }
+        })
+      },
+      /main's rules no longer have: the test check/
+    ],
+    ['an answer refused', { refused: 'pages' }, /GitHub did not say how the live site is published \(403\)/]
+  ]) {
+    r = await day(o);
+    ok(r.fails.length === 1 && says.test(r.fails[0]), `the live site's lock: ${what} fails the day`, r.fails);
+  }
   r = await day({ site: { status: 503, text: '' } });
   ok(
     r.fails.some(f => /answered 503/.test(f)),
@@ -186,6 +319,46 @@ function day(o = {}) {
     }))
   });
   ok(!r.fails.length, 'pull requests that carry no release do not count toward the two', r.fails);
+
+  // Whether the live site is the build already (scripts/livesame.js), on a site of this suite's own: the same files are
+  // no change, and one that differs, is missing or cannot be read is, so a doubt always publishes.
+  const http = require('http');
+  const fs = require('fs');
+  const path = require('path');
+  const { differs, files } = require('../scripts/livesame');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-same-'));
+  fs.mkdirSync(path.join(dir, 'fonts'));
+  for (const [f, t] of [
+    ['index.html', 'page'],
+    ['sw.js', 'worker 1'],
+    ['fonts/a.woff2', 'font'],
+    ['.nojekyll', '']
+  ])
+    fs.writeFileSync(path.join(dir, f), t);
+  const live = { 'index.html': 'page', 'sw.js': 'worker 1', 'fonts/a.woff2': 'font' };
+  let asked = [];
+  const server = http.createServer((q, a) => {
+    const [f, mark] = q.url.slice(1).split('?');
+    asked.push(mark);
+    if (!(f in live)) a.writeHead(404);
+    a.end(live[f] || '');
+  });
+  await new Promise(res => server.listen(0, '127.0.0.1', res));
+  const at0 = `http://127.0.0.1:${server.address().port}/`;
+  const same = await differs(dir, at0, 'm1');
+  ok(
+    files(dir).length === 3 && !same.length && asked.length === 3 && asked.every(m => m === 'm1'),
+    'a site that serves every file of the build is not published again, each file read past the caches',
+    { same, asked }
+  );
+  live['sw.js'] = 'worker 2';
+  ok((await differs(dir, at0, 'm2')).join() === 'sw.js', 'one file that differs, of the same size, is a change');
+  live['sw.js'] = 'worker 1';
+  delete live['fonts/a.woff2'];
+  ok((await differs(dir, at0, 'm3')).join() === 'fonts/a.woff2', 'so is one the site does not have');
+  await new Promise(res => server.close(res));
+  ok((await differs(dir, at0, 'm4')).length === 3, 'and a site that does not answer');
+  fs.rmSync(dir, { recursive: true, force: true });
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);

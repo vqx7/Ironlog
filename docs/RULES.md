@@ -45,8 +45,8 @@ write waits for it (`logOnPhone`). The first start moves the old one-text save i
 once it was let go. The sync's notes (the documents', the rows' and the rows' small key) are kept under keys of
 this build's own (`SYNC_KEY`, `ROWS_KEY`, `NOW_KEY`), read from the old ones (`NOTES_BEFORE`, storage.ts) until first
 written: the old ones stay as they stood with the old save, a pair an older build (a merge reverted) reads as a log and
-notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it. The
-preview reads the live log there, read only (`liveStored`). Without a database the log stays one text in localStorage.
+notes that agree, so it takes in what is newer and never reads what it lacks as deleted, and they go with it.
+Without a database the log stays one text in localStorage.
 A tab that cannot reach its log, its database not opening at the start (`inDbHere`) or not read since (`logLost`),
 runs no further: one line over its page, the rest of it inert, "Your log did not open: close and reopen the app"
 (`LOST_LINE`, page.ts `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log

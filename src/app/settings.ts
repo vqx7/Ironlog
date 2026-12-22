@@ -725,9 +725,8 @@ function dataBody(): TemplateResult {
       : nothing
   }${
     ENV === 'preview'
-      ? html`<div class="panel row spread u-mt8">
-<p class="small u-m0_f1n1n180"><b>Test version.</b> It keeps a separate log. Copy yours in to try it; your log in ${APP_NAME} stays as it is.</p>
-<button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></div>
+      ? html`<div class="panel u-mt8" id="testVersion">
+<p class="small u-m0"><b>Test version.</b> It keeps a separate log. To try it on yours, tap <b>Export Backup (.json)</b> in ${APP_NAME}, then restore that file below.</p></div>
 `
       : nothing
   }${asideLine()}${privacyLine()}${safetyLine()}${

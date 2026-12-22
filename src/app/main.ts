@@ -286,7 +286,7 @@ import {
   takeOlder,
   withTimeout
 } from './sync';
-import { LOG_DB, kept, liveStored, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
+import { LOG_DB, kept, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
 import { writeLocal } from './save';
 import { act, undoNext } from './act';
 import { fitTargets, oldFloors } from './targets';
@@ -372,7 +372,7 @@ import { LEVEL } from './rowsnotes';
 import { errlogStart } from './errlog';
 import { timed } from './timing';
 import { accountStart, acctInit, syncLine, waiting } from './account';
-import { impBuild, impMatch, importData, impStart, liveLogFetch, routineFromLog } from './importflow';
+import { impBuild, impMatch, importData, impStart, routineFromLog } from './importflow';
 import { makeDemo } from './demo';
 import { exportCSV, trashTidy } from './actsapp';
 import { parkTidy } from './park';
@@ -589,7 +589,6 @@ function exposeForTests(): void {
     LOG_DB,
     logKept: kept,
     logBusy,
-    liveStored,
     saveStateNow,
     COMMON,
     COMMON_TIP,
@@ -631,7 +630,6 @@ function exposeForTests(): void {
     loadReadOf,
     typedBoundOf,
     typedBoundApp,
-    liveLogFetch,
     regionSrc,
     fitTargets,
     firstFullWeek,

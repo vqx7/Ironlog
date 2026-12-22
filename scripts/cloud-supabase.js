@@ -24,8 +24,8 @@
   let framed = true;
   try { framed = window.top !== window.self; } catch (e) { /* refused: only a frame is refused that */ }
   if (framed) return;
-  /* The preview build (r24) shares the live app's site, accounts and project,
-     so the same email and password work in both. It keeps its own sign-in
+  /* The preview build (r24) uses the live app's project and accounts (on an address of its own since 2.95.4) until it
+     has its own (items 23 and 84), so its sign-in sheet asks for a test account. It keeps its own sign-in
      slot in storage (signing out of one leaves the other signed in), syncs
      to its own table (public.docs_preview, SUPABASE.md Part 5), so nothing
      tried in the preview reaches the real log, and offers no Delete my
@@ -489,19 +489,6 @@
       if (error) throw friendly(error);
       return data || [];
     }
-  };
-  /* The preview only (r29): read, never write, this account's rows of the live
-     app's table, for "Copy my log from Ironlog". On an iPhone the preview and
-     the live app keep separate storage on the phone, so the account's cloud
-     copy is the one place the preview can find the real log. Row level
-     security limits the read to the signed-in account's own rows. */
-  if (PREVIEW) window.ironlogLiveDocs = async () => {
-    const s = await session().catch(e => { if (e && e.unanswered) throw e; return null; });
-    if (!s) throw Object.assign(new Error('Sign in with your {{APP_NAME}} account first.'), { code: 'signin' });
-    const base = `data/users/${s.user.id}`;
-    const { data, error } = await authed(() => sb.from('docs').select('path,data').like('path', likeEsc(base) + '/%'));
-    if (error) throw friendly(error);
-    return (data || []).filter(r => r.path.indexOf('/', base.length + 1) < 0).map(r => ({ id: last(r.path), data: r.data }));
   };
   window.ironlogCloud = async () => {
     if (hold) return null;
