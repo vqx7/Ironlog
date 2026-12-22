@@ -1545,6 +1545,28 @@ const MSGS = (() => {
   const was = "on:\n  schedule:\n    - cron: '1 1 * * *'\njobs:\n  backup:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    env:\n      SRC_URL: ${{ secrets.SUPA_DB_URL }}\n    steps:\n      - name: Install\n        run: npm install\n        env:\n          T: ${{ secrets.OTHER }}\n      - run: node scripts/backup.js\n";
   const found = broken('was.yml', was, () => true);
   ok(['whole job', 'installs holds', 'may write to the repository installs', 'of this public repository', 'npm in the job', 'needs a package'].every(w => found.some(x => x.includes(w))), 'and the check finds each of those faults in the backup as it was', found);
+  // The preview's publish step is run as written, on a pull request's files that try to turn it: a git folder, a link or a
+  // CNAME stops it before it calls git, which is the first thing to be given the token.
+  const sh = (fs.readFileSync(path.join(dir, 'publish.yml'), 'utf8').split('- name: Publish the preview\n')[1].match(/^ {8}run: \|\n((?: {10}.*\n|\n)+)/m) || ['', ''])[1].replace(/^ {10}/gm, '');
+  const tryWith = (plant, token = 'planted') => {
+    const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-preview-')), site = path.join(d, 'site'), bin = path.join(d, 'bin');
+    fs.mkdirSync(site); fs.mkdirSync(bin); fs.writeFileSync(path.join(site, 'index.html'), 'x'); plant(site);
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ntouch "${d}/called"\nexit 1\n`, { mode: 0o755 });
+    const r = require('child_process').spawnSync('bash', ['-e', '-c', sh], { cwd: d, encoding: 'utf8', timeout: 20000, env: { PATH: `${bin}:${process.env.PATH}`, PREVIEW_TOKEN: token, REPO: 'a/b', SAID: 's', GITHUB_REPOSITORY_OWNER: 'a', GITHUB_STEP_SUMMARY: path.join(d, 'sum') } });
+    const called = fs.existsSync(path.join(d, 'called'));
+    fs.rmSync(d, { recursive: true, force: true });
+    return { status: r.status, called, said: (r.stdout.match(/::error::.*/) || [''])[0] };
+  };
+  const tricks = {
+    'a git folder': d => { fs.mkdirSync(path.join(d, '.git')); fs.writeFileSync(path.join(d, '.git', 'config'), '[core]\n'); },
+    'a git folder deeper': d => fs.mkdirSync(path.join(d, 'a', '.git'), { recursive: true }),
+    'a git file': d => fs.writeFileSync(path.join(d, '.git'), 'gitdir: ../x\n'),
+    'a link': d => fs.symlinkSync('/etc/hostname', path.join(d, 'l')),
+    'a CNAME': d => fs.writeFileSync(path.join(d, 'CNAME'), 'ironapp.org\n')
+  };
+  const through = Object.entries(tricks).map(([k, f]) => [k, tryWith(f)]).filter(([, r]) => r.status !== 1 || r.called || !/may not/.test(r.said));
+  const clean = tryWith(() => {}), none = tryWith(() => {}, '');
+  ok(!through.length && clean.called && none.status === 1 && !none.called && /PREVIEW_TOKEN is not set/.test(none.said), "a pull request's files can't turn the preview's token: a git folder, a link or a CNAME stops the publish before git is called, clean files reach it, and with no token it says so", { through, clean, none });
   // And the publishing as it was until 2.95.4, with the live site's and the preview's jobs done wrong.
   const wasPub = "on:\n  push:\njobs:\n  publish:\n    permissions:\n      contents: write\n    steps:\n      - run: git push origin HEAD:gh-pages\n  live:\n    permissions:\n      pages: write\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@x\n  preview:\n    steps:\n      - uses: actions/checkout@x\n      - run: node scripts/push.js\n        env:\n          T: ${{ secrets.PREVIEW_TOKEN }}\n";
   const foundPub = broken('was.yml', wasPub, () => false);

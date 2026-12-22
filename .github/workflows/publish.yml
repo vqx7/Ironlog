@@ -379,7 +379,7 @@ jobs:
           path: dist-preview/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
   # The live site (NEW-389). GitHub Pages takes it from this job and from no branch; the github-pages environment lets
   # only main in, and waits for V's approval (NEW-390). It installs nothing and runs nothing of this repository's, so no
   # outside package runs where its token is (NEW-387; tests/hygiene.js 16). Until 2.95.4 a push to gh-pages, which no

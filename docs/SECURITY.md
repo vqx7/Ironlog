@@ -144,7 +144,10 @@ a project whose database password the checks of every pull request hold. No othe
 and publishable key are public, as the live app's are, and it takes sign-ups without a confirmed email, so a stranger
 could fill it and stop every merge: V turns its sign-ups off once his test account is made (`OWNER.md`). A computer's
 browser signed in at `vqx7.github.io` before 2026-10-02 may still hold an old log there, the preview's address now:
-`OWNER.md` says how to clear it. AI crawlers are not turned away from the preview (robots.txt counts only at the top of
+`OWNER.md` says how to clear it. The
+preview's token can write only to the preview's repository, and a pull request's files can't take it (`tests/hygiene.js`
+16); a branch that changes the workflow itself could, and could then change what the preview shows, nothing else.
+AI crawlers are not turned away from the preview (robots.txt counts only at the top of
 a site); the page's own tag keeps it out of search.
 
 ### 5. Someone changes the code or the site
