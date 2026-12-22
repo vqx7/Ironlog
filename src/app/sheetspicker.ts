@@ -20,6 +20,7 @@ import {
   eqPlan,
   exInjury,
   exName,
+  itemName,
   exReasons,
   pace,
   rankDays,
@@ -216,7 +217,7 @@ export function eqSheet(m: { day: number; equip: readonly string[]; part?: 2 | u
   return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k, l]) => html`<button class=${'chip ' + (eq.has(k) ? 'on' : '')} data-act="eqToggle" data-k=${k} aria-pressed=${String(eq.has(k))}>${l}</button>`)}</div>
-    <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${exName(x.from || '')} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
+    <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${itemName(x.it)} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
     <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button><button class="btn" data-act="mClose">Cancel</button></div>
     <p class="small muted u-m8-0-0">Swaps are for this session only.</p></div></div>`;
 }

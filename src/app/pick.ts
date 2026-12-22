@@ -23,6 +23,7 @@ import { skipsIn } from './breaks';
 import type { Model, ExerciseLike, ExStat } from './model';
 import {
   EXIn,
+  itemNameIn,
   activeRoutineIn,
   bandOfIn,
   exInjuryIn,
@@ -941,10 +942,10 @@ export function trimPlanIn(
   const changes: string[] = [];
   for (const x of bl) {
     if (x.keep === x.undone) continue;
-    if (x.keep === 0 && !x.started) changes.push(`Skip ${x.ex.name}`);
+    if (x.keep === 0 && !x.started) changes.push(`Skip ${itemNameIn(M, d.ex[x.bi])}`);
     else
       changes.push(
-        `${x.ex.name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
+        `${itemNameIn(M, d.ex[x.bi])}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
       );
   }
   return { bl, changes, est: cost(), over: !fits() };

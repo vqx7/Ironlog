@@ -1,9 +1,14 @@
-# The update bot (PENDING.md NEW-354, NEW-375): once a week. Minor and patch updates arrive together in one pull request
-# an ecosystem; a major update, and the packages a release changes by hand (the container image's Playwright, the
-# libraries config.ts names with their versions), each arrive alone, since each needs its own change and checks. Its
-# pull requests run every suite but publish no preview (publish.yml), and are folded into the next release rather than
-# merged on their own, so the stack stays one line (CLAUDE.md, Releasing). A fix for a known hole comes sooner, as its
-# own pull request, once Dependabot security updates are on in the repository's settings (OWNER.md, D5).
+# The update bot (PENDING.md NEW-354, NEW-375): once a week. Minor and patch updates of the packages arrive together in
+# one pull request. A major update, a package a release changes by hand (the container image's Playwright, the libraries
+# config.ts names with their versions), the account's library (2.120's Sign Out ends the session before its request goes,
+# NEW-378) and Prettier, whose every step can lay the code out anew, each arrive alone, since each needs its own change
+# and checks. Its pull requests run every suite but publish no preview (publish.yml), and are
+# folded into the next release rather than merged on their own, so the stack stays one line (CLAUDE.md, Releasing). A fix
+# for a known hole comes sooner, as its own pull request, once Dependabot security updates are on in the repository's
+# settings (OWNER.md, D5).
+# At most two package pull requests and one for the actions are open at a time, and none is rebased on its own: each run
+# is over 20 jobs and GitHub gives 20 at once, and after 2.95.2 merged nine opened together, hours in front of the next
+# release's run (NEW-376). The actions come together, majors too: the run that tests them is the one that uses them.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -13,12 +18,13 @@ updates:
       day: monday
       time: '06:00'
       timezone: America/Los_Angeles
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    rebase-strategy: disabled
     groups:
       packages:
         update-types: [minor, patch]
         # A 0.x package's minor step can break as a major does (PGlite 0.5 to 0.6), so it comes alone too.
-        exclude-patterns: [playwright, chart.js, three, sortablejs, '@electric-sql/pglite']
+        exclude-patterns: [playwright, chart.js, three, sortablejs, prettier, '@electric-sql/pglite', '@supabase/*']
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -26,7 +32,8 @@ updates:
       day: monday
       time: '06:00'
       timezone: America/Los_Angeles
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
     groups:
       actions:
-        update-types: [minor, patch]
+        patterns: ['*']

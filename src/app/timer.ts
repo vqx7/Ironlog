@@ -19,13 +19,15 @@ const BUZZ = [200, 100, 200] as const;
 /** The seconds in a minute. */
 const MINUTE_S = 60;
 
-/** The rest timer: when it ends (an absolute time, so a hidden tab comes back right), the interval drawing it, whether it has sounded, its full length, and what comes after it. */
+/** The rest timer: when it ends (an absolute time, so a hidden tab comes back right), the interval drawing it, whether it has sounded, its full length, what comes after it, and the lift it was started on. */
 export const timer: {
   end: number;
   iv: ReturnType<typeof setInterval> | null;
   fired: boolean;
   total?: number;
   next?: string;
+  /** The lift it was started on (its bid), so the words for what comes next follow the workout. */
+  of?: string;
 } = {
   end: 0,
   iv: null,
@@ -124,21 +126,24 @@ function timerSave(): void {
     if (
       !prefSet(TIMER_KEY, String(timer.end)) ||
       !prefSet(TIMER_KEY + 'Len', String(timer.total || 0)) ||
-      !prefSet(TIMER_KEY + 'Next', timer.next || '')
+      !prefSet(TIMER_KEY + 'Next', timer.next || '') ||
+      !prefSet(TIMER_KEY + 'Of', timer.of || '')
     )
       log('timer', new Error('Storage refused the rest timer'));
   } else {
     prefDel(TIMER_KEY);
     prefDel(TIMER_KEY + 'Len');
     prefDel(TIMER_KEY + 'Next');
+    prefDel(TIMER_KEY + 'Of');
   }
 }
-/** Starts the rest timer for so many seconds, naming what comes after it (restNext's words) when given. */
-export function startTimer(sec: number, next?: string): void {
+/** Starts the rest timer for so many seconds, on the lift whose bid is given, naming what comes after it (restNext's words). */
+export function startTimer(sec: number, next?: string, of?: string): void {
   wakeTip();
   timer.end = Date.now() + sec * TIMER_MS.second;
   timer.total = sec;
   timer.next = next || '';
+  timer.of = of || '';
   timer.fired = false;
   primeAudio();
   const el = bar();
@@ -146,6 +151,13 @@ export function startTimer(sec: number, next?: string): void {
   timerBuild();
   timerSave();
   if (!timer.iv) timer.iv = setInterval(tick, TIMER_MS.tick);
+  tick();
+}
+/** Changes what the rest under way says comes next, as the workout changes under it. */
+export function restSays(next: string): void {
+  if (!resting() || timer.next === next) return;
+  timer.next = next;
+  timerSave();
   tick();
 }
 /** Brings back a rest that was running when the page was reloaded, while its session is open. */
@@ -159,6 +171,7 @@ export function timerResume(): void {
   timer.end = end;
   timer.total = len > 0 ? len : Math.round((end - Date.now()) / TIMER_MS.second);
   timer.next = prefGet(TIMER_KEY + 'Next') || '';
+  timer.of = prefGet(TIMER_KEY + 'Of') || '';
   timer.fired = false;
   const el = bar();
   if (el) el.hidden = false;

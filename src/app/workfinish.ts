@@ -42,7 +42,7 @@ import {
 import { state, ui } from './store';
 import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
-import { setShort, fmtDateLong, fmtE, prSet, wasE } from './display';
+import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
 import { W, blkOpen, blkRef, own, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
@@ -66,24 +66,20 @@ const TIMED_MAX_MIN = 360;
 /* The recap is the session's own: each of its lines names a lift as the session did it, a counted variation by its
    own name ("Lean Lateral Raise: Rep PR" beside "Target beaten: Lean Lateral Raise"). Records across
    time, in Stats, keep the lift's name, since the lift holds them. */
-/** The name the session `ex` did lift `id` as: its first item's (itemName), else the lift's. */
-function doneName(ex: readonly { exId: string; vr?: string | undefined }[], id: string): string {
-  const b = ex.find(x => x.exId === id);
+/** The name the session `ex` did lift `id` as in that set: the item's whose set it is (itemOfSet), else the lift's. */
+function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: number } | null): string {
+  const b = itemOfSet(ex, id, set);
   return b ? itemName(b) : EX(id).name;
 }
 /** The recap's Best since you came back: each lift of the session that beat its sets since it came back, as "Bench 255×3". */
-function backBests(
-  ex: readonly { exId: string; vr?: string | undefined }[],
-  prAll: readonly Pr[],
-  sid: string
-): string[] {
+function backBests(ex: readonly SessionEx[], prAll: readonly Pr[], sid: string): string[] {
   const out: string[] = [];
   for (const id of new Set(ex.map(b => b.exId))) {
     if (prAll.some(p => p.exId === id && (p.big || p.type === 'Weight PR'))) continue;
     const r = sinceBack(id);
     if (!r || r.first) continue;
     const set = r.heavy && r.heavy.sid === sid ? r.heavy.p : r.est && r.est.sid === sid ? r.est.p : null;
-    if (set) out.push(`${doneName(ex, id)} ${setShort(EX(id), set)}`);
+    if (set) out.push(`${doneName(ex, id, set)} ${setShort(EX(id), set)}`);
   }
   return out;
 }
@@ -158,11 +154,13 @@ function askSetsLeft(d: Draft): boolean {
   let n = 0,
     left = 0,
     typedWork = 0,
-    any = false;
+    any = false,
+    short = false;
   for (const b of d.ex)
     for (const x of b.sets) {
       if (x.warm) continue;
       n++;
+      if (!x.done && !x.drop) short = true;
       if (x.done) any = true;
       else if (rowBlank(b, x)) left++;
       else if (typedNotDone(x)) typedWork++;
@@ -172,14 +170,16 @@ function askSetsLeft(d: Draft): boolean {
     const dd = state.draft;
     if (dd) dd._leftAsked = true;
   };
-  const fewer =
-    'An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.';
+  // Only a working set left out leaves a lift short of its usual sets; a drop set is not one.
+  const fewer = short
+    ? ' An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.'
+    : '';
   const typed = uncheckedIn(d);
   if (typed.length) {
     const total = typed.reduce((a, u) => a + u.n, 0);
     confirmBox(
       `${left + typedWork} of ${n} sets not done`,
-      `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'} ${fewer}`,
+      `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'}${fewer}`,
       `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
       () => {
         asked();
@@ -198,7 +198,7 @@ function askSetsLeft(d: Draft): boolean {
   }
   confirmBox(
     `${left} of ${n} sets not done`,
-    `Finish now and they are left out. ${fewer}`,
+    `Finish now and ${left === 1 ? 'it is' : 'they are'} left out.${fewer}`,
     'Finish Now',
     () => {
       asked();
@@ -675,7 +675,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     const set = p.big ? p.heavy : p.type === 'Weight PR' ? p : null;
     if (!set) return [];
     const e = EX(p.exId);
-    return [`${doneName(ex, p.exId)} ${setShort(e, set)}`];
+    return [`${doneName(ex, p.exId, set)} ${setShort(e, set)}`];
   });
   const backBest = backBests(ex, prAll, sess.id);
   // Read with the session saved, as of its day, as the week counts it.
@@ -700,7 +700,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
   if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
   if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId)));
+  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, prMade(p))));
   if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a, c) => a + c.min, 0)} min`);
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.

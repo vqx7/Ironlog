@@ -4,6 +4,21 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.3
+
+- A "Counts With" variation is called by its own name everywhere in a workout and in Plan: the rest timer, the questions
+  before a set or an exercise is removed, "Swap Exercise", "Short on Time", "Limited Equipment". With the original in
+  the same workout, the recap and History give a record to the one that made it; 2.95.2 could name the other.
+- "− Set" takes back a drop set or warm-up the app just added on one tap. It asks only when the set holds something you
+  entered, and says "typed" only when you typed it. Finish asks about a drop set you added and never did, and mentions
+  your next target only when a working set is left.
+- A superset left with one exercise is no longer labelled a superset, whichever way the other left. Undo gives the pair
+  back; after "Short on Time" it did not.
+- The rest timer says what is next as the workout stands now, when an exercise is removed, moved or swapped while it
+  runs.
+- For the project: GitHub's four actions and three outside packages updated to their current releases; the update bot
+  opens at most three pull requests at a time instead of ten.
+
 ## 2.95.2
 
 - A message never covers what the app brings up: after "Done", the next exercise comes up below the message, so a thumb

@@ -13,7 +13,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r146, version 2.95.2, state schema v5.
+preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r147, version 2.95.3, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -23,6 +23,8 @@ stand-in cloud.
 
 - `docs/VISION.md`: what Ironlog is for, V's words. Read it first.
 - `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
+- `docs/HANDOFF.md`: where the work stands, who changes the code, what waits on V. Read it third; replace it in place at
+  the end of every session. `docs/REVIEWS.md`: what outside reviews said and where each point went.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
   process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
@@ -208,7 +210,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
   pull request is pointed at `main`.
 - The update bot's weekly pull requests (`.github/dependabot.yml`) run every suite and publish no preview. Their
-  change is made again on the next release's branch, which then carries it, and the bot's pull request is closed.
+  change is made again on the next release's branch, which then carries it, and the bot's pull request is closed. Before
+  the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.

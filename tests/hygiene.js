@@ -1426,4 +1426,30 @@ const MSGS = (() => {
   ok(!bad.length, 'every GitHub job installs the packages before it runs a script that needs one', bad);
 }
 
+// 15. An exercise of a workout or a plan is named as it is done (NEW-377): a variation that counts with another lift is
+// held as that lift (exId) named by the variation (vr), so a line that reads the name from the item's exId says the
+// wrong one, as 2.95 to 2.95.2 did in many places. The item's name is itemName's or shownEx's; what is about the lift
+// itself, across workouts, is named by the lift: the two listed here, and the sheets of a lift's own settings, which
+// hold its id and no item (`m.exId`).
+{
+  const LIFTS = new Map([
+    ['stats.ts', 'a row of Recent PRs, a record the lift holds'],
+    ['today.ts', 'the latest PR on Today, a record the lift holds']
+  ]);
+  const bad = [], used = new Set();
+  const dir = path.join(ROOT, 'src', 'app');
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.ts') && x !== 'model.ts')) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8'), at = i => src.slice(0, i).split('\n').length;
+    const hits = [...src.matchAll(/\bexName(?:In)?\((?:M, )?(?!m\.)[\w.[\]]+\.exId\b|\bEX(?:In)?\((?:M, )?(?!m\.)[\w.[\]]+\.exId\)\.name\b/g)].map(m => m.index);
+    // The lift read from an item into a variable, then the variable's name said before the function ends.
+    for (const m of src.matchAll(/\b(\w+) = EX(?:In)?\((?:M, )?(?!m\.)[\w.[\]]+\.exId\)[,;]/g)) {
+      const end = src.slice(m.index).search(/\n(?:\}|  \},?)(?:\n|$)/), body = src.slice(m.index, end < 0 ? undefined : m.index + end);
+      const say = body.search(new RegExp('\\$\\{' + m[1] + '\\.name\\b|: ' + m[1] + '\\.name\\b'));
+      if (say >= 0) hits.push(m.index + say);
+    }
+    for (const i of hits) if (LIFTS.has(f)) used.add(f); else bad.push(`${f}:${at(i)}`);
+  }
+  ok(!bad.length && used.size === LIFTS.size, `an exercise of a workout or a plan is named as it is done, never by the lift it counts with (the ${LIFTS.size} places that name a lift's own record listed)`, { bad, gone: [...LIFTS.keys()].filter(f => !used.has(f)) });
+}
+
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

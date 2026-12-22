@@ -34,7 +34,7 @@ import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } fr
 import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
-import { keepLiftMachine, newBlock, refreshEx, rowBlank, takeBackMachine } from './worksets';
+import { keepLiftMachine, newBlock, refreshEx, repairSupersets, rowBlank, takeBackMachine } from './worksets';
 
 /** The most sets an exercise added by Pick for me may take. */
 const MAX_SETS = 30;
@@ -255,6 +255,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
   const plan = { ...y.plan };
   let added: ReturnType<typeof joinRows> = [];
   let handed: DraftBlock[] = [];
+  let paired = (): void => undefined;
   act(
     () => {
       added = joinRows(y, nb);
@@ -265,7 +266,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
         handed = keepLiftMachine(d, [b]);
         keepOpen(() => d.ex.splice(bi, 1));
       }
-      fixSupersets(d.ex.map(x => x.plan));
+      paired = repairSupersets(d);
     },
     {
       inProgress: true,
@@ -281,13 +282,14 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
           if (i < 0) return false;
           dd.ex[i] = orig;
         } else dd.ex.splice(dd.ex.indexOf(yy) + (ni < bi ? 1 : 0), 0, orig);
+        paired();
         takeBackMachine(dd, handed);
         return true;
       }
     }
   );
   rerenderKeepScroll();
-  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: EX(orig.exId).name });
+  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: itemName(orig) });
   else sayWith('swapTogether', { lift: EX(id).name });
   return;
 }
@@ -327,8 +329,8 @@ function swapInPlace(sw: SwapCtx): void {
     }
   );
   rerenderKeepScroll();
-  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: EX(orig.exId).name });
-  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: EX(orig.exId).name });
+  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: itemName(orig) });
+  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: itemName(orig) });
   else sayWith('swapped', { lift: EX(id).name });
   return;
 }

@@ -222,7 +222,10 @@ by the app's reading of names: Separate is a lift of its own (`from`), its first
 made from on the same equipment, loaded the same way, in the last 120 days ("A guess from Barbell Bench Press: ...",
 the words every related lift's start now uses); Counts with (`of`) is that lift under another name, held in a workout,
 a plan and a file as the lift (`exId`) named by the variation (`vr`, `liftOfIn`, `itemNameIn`), so every reading of the
-lift reads it and none needs to know, and a card of it never joins the lift's own. A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
+lift reads it and none needs to know, and a card of it never joins the lift's own. What is said of an exercise of a
+workout or a plan is named from it, never from the lift it counts with, and a workout's record goes to the exercise
+whose set made it (`itemOfSet`); a record across workouts and a lift's own settings are named by the lift (NEW-377;
+`tests/session.js` L-62 and L-67, `tests/hygiene.js` 15). A machine, cable or Smith lift is read per machine (V, 2026-11-14, 390 C): its ⋯ Machine
 sheet lists the machines it was done on, by the names the lifter gives them (one with none by its last session's
 date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
 it is on, the one last done on unless another is picked; its sets and volume count as one exercise. Its kg or lb
