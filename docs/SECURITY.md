@@ -192,7 +192,7 @@ r66 adds:
   job or workflow, never a step that installs anything. Before, the
   backup's job gave both of its secrets to `npm install`; neither had been set.
 - **The backups are out of this repository's reach** (V, 2026-12-21, NEW-384; the same check): the two secrets that open
-  the live database, and the files, are to live only in V's private repository `ironlog-backups`, once he sets it up
+  the live database, and the files, live only in V's private repository `ironlog-backups`, since 2026-12-22
   (NEW-345; no backup has run yet). Its job
   (`scripts/private-backup.yml`) stops unless GitHub says that repository is private, and takes the script from one
   exact commit here, checked by its fingerprint, so nothing pushed here changes what runs there. Neither the Claude app
