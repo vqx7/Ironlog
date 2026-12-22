@@ -37,7 +37,7 @@ jobs:
         id: ready
         run: |
           if [ -z "$SRC_URL" ] || [ -z "$PASSPHRASE" ]; then echo "::warning::No backup made: the secrets SUPA_DB_URL and BACKUP_PASSPHRASE are not set (OWNER.md, Backups)"; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned to its commit (NEW-36)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned to its commit (NEW-36)
         if: steps.ready.outputs.go == 'yes'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned to its commit (NEW-36)
         if: steps.ready.outputs.go == 'yes'
