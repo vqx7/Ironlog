@@ -2,12 +2,12 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-21. Live: version 2.95.3 (pull request #157, live 19:32 PT). The backup's secrets made safe the same evening (#158, no change to the app). Next: the backups in your private repository (steps below), then what else waits on you; Claude merges each release once its own run is green.
+Last updated: 2026-12-21. Live: version 2.95.3 (pull request #157, live 19:32 PT). Next: 2.95.4 (the live site's lock and the preview's own address), which needs steps 1 to 5 of "The live site's lock" below; and the backups in your private repository (nine steps below). Claude merges each release once its own run is green.
 
 ## Now
 
 1. The backups: the nine steps under "Backups" below (about 25 minutes, once).
-2. Your "go", or not, on "The live site's lock" below. It blocks the move to the laptop.
+2. The live site's lock: steps 1 to 5 below (about 10 minutes). It blocks the move to the laptop.
 3. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 4. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 5. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
@@ -120,25 +120,25 @@ jobs:
 
 Leave **Require branches to be up to date** off: the pull requests are merged one after another, and each would otherwise wait for another full run.
 
-## The live site's lock, and the preview's own address (NEW-389; waits on your "go")
+## The live site's lock, and the preview's own address (NEW-389; your yes 2026-12-21, 21:33)
 
-Nothing here changes until you say go. Why: the live site is served from the branch `gh-pages`, which has no rule, so anything that can write to Ironlog can change the live app with no pull request and no test. The preview also sits on the live site's address, so in the same browser an unmerged pull request's code can read the live app's sign-in and log (an iPhone keeps each home-screen app's storage apart; Safari itself doesn't). The change: GitHub publishes the live site itself, only from `main`, and the preview moves to `https://vqx7.github.io/ironlog-preview/`, off ironapp.org. That changes your decision 3, which named `preview.ironapp.org`: code nobody has merged is then never on Ironlog's own name, and there is no DNS step.
+Built in 2.95.4; it works once these steps are done. A phone's browser is enough for all but step 9 (Safari or Chrome, not the GitHub app). Why: the live site is served from the branch `gh-pages`, which has no rule, so anything that can write to Ironlog can change the live app with no pull request and no test. The preview also sits on the live site's address, so in the same browser an unmerged pull request's code can read the live app's sign-in and log (an iPhone keeps each home-screen app's storage apart; Safari itself doesn't). The change: GitHub publishes the live site itself, only from `main`, and the preview moves to `https://vqx7.github.io/ironlog-preview/`, off ironapp.org. That changes your decision 3, which named `preview.ironapp.org`: code nobody has merged is then never on Ironlog's own name, and there is no DNS step.
 
 **On the preview, sign in only with a test account, never your own**, now and after the move, until it has accounts of its own. It uses the live app's accounts, so its code, signed in as you, could read and change your real log. A new address does not change that; the preview's own accounts do (items 23 and 84, the release after this).
 
-**Part 1, after your go (about 10 minutes, any time; the live site does not change):**
+**Part 1 (about 10 minutes, any time; the live site does not change):**
 1. `github.com/new`: Repository name `ironlog-preview`, Visibility **Public**, turn on **Add README**, **Create repository**.
 2. In `ironlog-preview`: **Settings** > **Pages** > **Source**: **Deploy from a branch** > Branch `main`, folder `/ (root)` > **Save**.
 3. Your photo > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > **Generate new token**. Name `Ironlog preview`. Expiration: one year. Repository access: **Only select repositories** > `ironlog-preview`. Permissions: **Contents**, **Read and write**, nothing else. **Generate token** and copy it.
 4. In `Ironlog`: **Settings** > **Secrets and variables** > **Actions** > **New repository secret**. Name `PREVIEW_TOKEN`, Secret: the token. If it ever leaked, whoever had it could change what the preview shows, and nothing else.
 5. In `Ironlog`: **Settings** > **Environments** > **github-pages** > **Deployment branches and tags**. If it says **No restriction**, change it to **Selected branches and tags**. It must list `gh-pages` first, then `main`: for each one missing, **Add deployment branch or tag rule** > type its name > **Add rule**. Leave `gh-pages` there for now: today's live site still comes from it. Tell Claude "part 1 done".
 
-**Part 2, when Claude says its pull request is green (about 2 minutes, with Claude ready to merge):**
-6. In `Ironlog`: **Settings** > **Pages** > **Source**: **GitHub Actions**. Check that **Custom domain** still says `ironapp.org` and **Enforce HTTPS** is still ticked. Open ironapp.org in a private window, with `?1` after the address so the page is not a saved copy. If it does not open, set **Source** back to **Deploy from a branch**, `gh-pages`, `/ (root)`, and tell Claude. If it opens, tell Claude "switched", and Claude merges.
+**Part 2, when Claude says 2.95.4 is live the new way (about 2 minutes):**
+6. In `Ironlog`: **Settings** > **Pages** > **Source**: **GitHub Actions**. Check that **Custom domain** still says `ironapp.org` and **Enforce HTTPS** is still ticked. Open ironapp.org in a private window, with `?1` after the address so the page is not a saved copy. If it does not open, set **Source** back to **Deploy from a branch**, `gh-pages`, `/ (root)`, and tell Claude. If it opens, tell Claude "switched". (Claude merges before this step, not after: GitHub lets the new way publish while the source is still the branch, once step 5 lets `main` in. If it refuses, nothing on the live site changes, and Claude asks you for this step first.)
 
-**Part 3, once Claude has confirmed the live site came from `main` (about 3 minutes):**
+**Part 3, right after (about 3 minutes):**
 7. **Settings** > **Environments** > **github-pages**: remove the `gh-pages` rule, so only `main` is left.
-8. Your choice (NEW-390), recommended. First look at **Settings** (your photo) > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Permissions**, and tell Claude whether **Deployments** says "write": if it does, Claude's own access could press it too. Then, on the **github-pages** page of step 7, tick **Required reviewers**, add `vqx7`, leave **Prevent self-review** off, untick **Allow administrators to bypass configured protection rules**, and save. From then on each release waits for you to press **Review deployments** > **Approve and deploy** on its run.
+8. Your approval before each release (NEW-390; your yes the same evening). First look at **Settings** (your photo) > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Permissions**, and tell Claude whether **Deployments** says "write": if it does, Claude's own access could press it too. Then, on the **github-pages** page of step 7, tick **Required reviewers**, add `vqx7`, leave **Prevent self-review** off, untick **Allow administrators to bypass configured protection rules**, and save. From then on each release waits for you to press **Review deployments** > **Approve and deploy** on its run.
 9. The proof, both ways in: the setup chat has the laptop push a harmless file to `gh-pages`, and ironapp.org does not show it; Claude runs a publish from a branch that is not `main`, and GitHub refuses it.
 10. The way back, until the branch is deleted a week later on your word: add the `gh-pages` rule again (step 5), then **Pages** > **Source** > **Deploy from a branch** > `gh-pages`. It shows the last version published the old way, so Claude publishes the current one there at once.
 
@@ -146,8 +146,8 @@ Next, in the release after this: the preview's own accounts in the test project 
 
 ## Before the old saving method is taken out (2.96)
 
-1. On each phone: Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Ask your friend and your girlfriend to open the app once, so their accounts finish moving to rows.
-2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude:
+1. On each phone: Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Ask your friend and your girlfriend to open the app, signed in, on **3 different days** within a few days of each other, on **every** phone, tablet or computer they used it on in the last month. Opening it once is not enough: an account moves to the new saving format by itself, after 3 clean daily checks on each of those devices, the newest from today or yesterday. A device they no longer use holds it back until **Forget It** is tapped for it, in Settings > **More** > **Diagnostics**.
+2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. **The old format stays in the app until every account you need to keep is gone from that list** (your word, 2026-12-21):
 
 ```sql
 select u.email, r.body::jsonb ->> 'decides' as decides, r.body::jsonb ->> 'level' as level, r.body::jsonb ->> 'hold' as held_back

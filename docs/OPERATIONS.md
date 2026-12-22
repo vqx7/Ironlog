@@ -24,7 +24,7 @@ Backup last seen: not yet
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
 | Data | A lifter can export a backup, and is nudged to | GAP | Export Backup exists in Settings; the nudge for a lifter with no account is placed | item 154 |
-| Environments | The preview has its own address, phone storage and accounts, and never touches the real log | GAP | Today it shares the live site's storage and account project | item 23 |
+| Environments | The preview has its own address, phone storage and accounts, and never touches the real log | GAP | Its own address and phone storage since 2.95.4 (`tests/preview.js`). It still uses the live app's accounts, so only a test account signs in there until it has its own | item 23 |
 | Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1) | |
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
@@ -49,7 +49,7 @@ Backup last seen: not yet
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
 | Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; a ruleset on `main` requires a pull request and the `test` check, which waits on every job, and its bypass list is empty (read from GitHub and seen by V, 2026-12-21) | |
-| Process | The live site changes only through `main` | GAP | It is served from `gh-pages`, which has no rule: anything that can write to the repository can change it with no pull request and no test. The fix is planned and waits on V's go; OWNER.md, The live site's lock, with NEW-390 | NEW-389 |
+| Process | The live site changes only through `main`, and only with V's approval | GAP | Built in 2.95.4: one job on `main` publishes, through the `github-pages` environment, and the daily check fails if any part is undone (`scripts/operations.js`). It holds once V has done the steps in OWNER.md, The live site's lock, and both rehearsals are refused; with NEW-390 | NEW-389 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |

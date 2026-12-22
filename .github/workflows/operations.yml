@@ -1,7 +1,7 @@
 # The daily operations check and the weekly scorecard (2.95.1; docs/OPERATIONS.md), from GitHub's own records:
 # scripts/operations.js fails the run when the live site is not the build main publishes, no one has looked at the last
-# backup in 14 days, the database ping has not run in two days, docs/OPERATIONS.md is overdue, or the release pull requests break
-# CLAUDE.md's rule (at most two open, none green for more than three days). GitHub emails V about a failed scheduled run.
+# backup in 14 days, the database ping has not run in two days, docs/OPERATIONS.md is overdue, the live site's
+# lock is not as V set it, or the release pull requests break CLAUDE.md's rule (at most two open, none green for more than three days). GitHub emails V about a failed scheduled run.
 # The scorecard of the last seven days is on each run's summary page.
 name: Operations
 on:
@@ -13,6 +13,7 @@ permissions:
   actions: read
   checks: read
   pull-requests: read
+  pages: read
 jobs:
   check:
     runs-on: ubuntu-latest

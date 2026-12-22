@@ -35,6 +35,8 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   still runs at its end (2026-12-21). Claude merges, in order (2026-12-13, "Just do it correctly for me").
 - Fast, never at quality's cost (2026-12-21): main doesn't run the suites again on files a pull request already passed
   every job with, and nothing is published that its own files' run did not pass.
+- A release goes live when V approves it on its run, one tap (2026-12-21, "Yes"; NEW-390). The message that it is ready
+  carries the link. A merge that changes nothing on the site asks him for nothing.
 - V doesn't need to try every preview. He wants releases finished, checked and merged in order.
 - Before Stack 2 writes more saving or sync code, V gets a one-page comparison with an off-the-shelf sync tool
   (2026-12-21; docs/SYNC-CHOICE.md).

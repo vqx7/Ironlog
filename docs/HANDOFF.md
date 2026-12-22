@@ -15,7 +15,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 ## Where things stand
 
 - 2.92 to 2.95.3 are live (2.95.3 on 2026-12-21 at 19:32 PT, pull request #157, build r147).
-- Stack 1 is finished except the preview's own address, which waits on V's steps (items 23 and 84).
+- Stack 1 is finished except 2.95.4 (the preview's own address) and the preview's own accounts after it (item 23).
 - `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
 
 ## Next, in order
@@ -23,8 +23,9 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 1. The backups, in V's private repository `ironlog-backups` (NEW-384): his nine steps in OWNER.md. Claude can't see that
    repository, on purpose: his screenshot of the first green run is the proof, and its date goes in
    `docs/OPERATIONS.md` ("Backup last seen"), again every 14 days.
-2. The live site published by GitHub from `main` alone, and the preview on its own address (NEW-389): nothing changes
-   before V's go; his steps are in OWNER.md, "The live site's lock".
+2. The live site published by GitHub from `main` alone, once V approves, and the preview on its own address (NEW-389,
+   NEW-390): built in 2.95.4. It needs his steps 1 to 5 before it can merge (OWNER.md, "The live site's lock"); merge
+   it before he switches the source (step 6), then the two rehearsals.
 3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
 4. V's answers, below. Without them nothing in Stack 2 (2.96, one way of saving) starts.
 5. If V says yes to NEW-381, the whole-app walkthrough comes before 2.96.
@@ -36,7 +37,8 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 - Keep our own sync, or a ready-made tool: `docs/SYNC-CHOICE.md` recommends ours (NEW-356). Before 2.96.
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- His go on the live site's lock (NEW-389), and whether each release waits for his tap (NEW-390).
+- The live site's lock: steps 1 to 5, then 6 to 9 when told (OWNER.md).
+- Which of the eight accounts still on the old format to keep (NEW-394). Before 2.96.
 - Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the
   rate-limits screenshot; the 2.93 phone check; deleting the old START-HERE documents (NEW-351).
@@ -51,8 +53,6 @@ release. Never copy from `private/` into a tracked file, a commit message or a p
 
 - `scripts/backup.js` changed: `scripts/private-backup.yml` must name the new commit and fingerprint (`tests/hygiene.js`
   16 fails until it does), and V pastes the job again. Merge such a change with a merge commit, so the commit stays.
-- The publishing job of 2026-12-21 (#158) has not yet pushed a changed app: nothing in the app changed with it. Watch it
-  at the next release.
 - Before a push, run every suite that names a word, field, button or package the release touches. Each of the first
   runs that failed on GitHub (2.95, 2.95.1, 2.95.3) failed in a suite not run here first.
 - A full run takes hours on two cores, so the cloud workspace ran only the suites touched. The laptop should run all of
@@ -64,4 +64,4 @@ release. Never copy from `private/` into a tracked file, a commit message or a p
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
 - A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`; the laptop's token can't read
   check-runs, and can't push a change to a workflow (NEW-385). Merge with the tested
-  commit named (`-f sha=`), then wait for `main`'s own run and the build on `gh-pages` before saying live.
+  commit named (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.

@@ -33,7 +33,7 @@ import { sessionTag, sessionWord } from './analytics';
 import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt } from './weeks';
 import { FALL_WHY, STALL_WHY, musTrend } from './coach';
 import { whyTarget } from './session';
-import { ENV, REGION_KEY, prefSet } from './storage';
+import { REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
 import {
@@ -957,7 +957,7 @@ function musclesSec(I: Idx): TemplateResult {
       html`<button class=${n === k ? 'chip on' : 'chip'} data-act="regionWk" data-v=${String(k)} aria-pressed=${String(n === k)}>${l}</button>`
   )}</div></div>`;
   const radar = rs.empty
-    ? html`<p class="muted u-m0">Fills in after a few workouts.</p>${ENV === 'preview' ? html`<p class="small u-m6-0">This test version keeps a separate log. <button class="btn sm primary" data-act="previewCopy">Copy My Log from the App</button></p>` : nothing}<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
+    ? html`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
     : html`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? html`<p class="small muted u-tc">This week so far.</p>` : rs.old ? html`<p class="small muted u-tc">Nothing logged in the last ${n} weeks: showing ${rs.label}.</p>` : nothing}`;
   const st = avg ? muscleStatus(avg) : null;
   const ms = Object.keys(st || {});

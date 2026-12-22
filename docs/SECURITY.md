@@ -134,11 +134,10 @@ Tracked for later:
 - **365**: problem reports encrypted, with an alert when one arrives. Decision pending.
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
-- **339 m**: the preview lives under the live site's address, so the two share the phone's storage room (each with
-  its own keys). Decided 2026-12-20 (decision 3): the preview moves to an address of its own, with its own database schema and
-  accounts in the test project. Not done: it waits on V's steps. Decision 3 named `preview.ironapp.org`; Claude now
-  recommends `vqx7.github.io/ironlog-preview` (NEW-389, V's to decide). Until it has its own accounts, the preview's code,
-  signed in with a real account, can read and change that account's real log: only a test account signs in there.
+- **Items 23 and 84**: the preview has an address of its own since 2.95.4 (339 m), so its code can read nothing the live
+  app keeps on a phone. It still uses the live app's accounts: signed in with a real one, its code could read and change
+  that account's real log. Until it has its own database schema and accounts in the test project, only a test account
+  signs in there, and its sign-in says so.
 
 ### 5. Someone changes the code or the site
 
@@ -146,8 +145,10 @@ Now:
 - `main` is protected: a pull request and the `test` check, all suites in Chromium and WebKit, before anything
   merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, NEW-360). Claude merges
   through GitHub's API once every job is green.
-- **Open: the live site itself is not covered.** It is served from `gh-pages`, which has no rule, so anything that can
-  write to the repository can change it with no pull request and no test. The fix waits on V's go (NEW-389, NEW-390).
+- The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
+  environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
+  check fails if any part of that is undone (`scripts/operations.js`). It holds once V's steps in `OWNER.md` are done;
+  until then a push to `gh-pages`, which has no rule, changes the live site.
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
@@ -169,7 +170,8 @@ Now:
 
 r66 adds:
 - **Workflows on least privilege**: the token every job gets can only read the repository; only the job that
-  publishes to `gh-pages` may write (`.github/workflows/publish.yml`, `keepalive.yml`).
+  tags a release may write to it, and only the one that publishes the live site to GitHub Pages
+  (`.github/workflows/publish.yml`, `keepalive.yml`).
 - **A secret reaches only the step that uses it** (2026-12-21, NEW-382 and NEW-383; `tests/hygiene.js` 16): never a whole
   job or workflow, never a step that installs anything. Before, the
   backup's job gave both of its secrets to `npm install`; neither had been set.

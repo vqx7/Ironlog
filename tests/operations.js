@@ -19,6 +19,14 @@ const green = (h, n = 3) => ({
   check_runs: Array.from({ length: n }, () => ({ status: 'completed', conclusion: 'success', completed_at: at(h) }))
 });
 
+/** The rules GitHub lists for main. */
+const RULES = [
+  { type: 'deletion' },
+  { type: 'non_fast_forward' },
+  { type: 'pull_request' },
+  { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'test' }] } }
+];
+
 /** GitHub's and the site's answers for a day, each part overridable. */
 function day(o = {}) {
   const pulls = o.pulls || [
@@ -29,6 +37,18 @@ function day(o = {}) {
     'actions/workflows/publish.yml/runs?branch=main&status=in_progress&per_page=1': {
       total_count: o.publishing ? 1 : 0
     },
+    'actions/workflows/publish.yml/runs?branch=main&status=waiting&per_page=1': {
+      total_count: o.asked ? 1 : 0,
+      workflow_runs: o.asked ? [{ html_url: `${cfg.TICKETS_AT}x/actions/runs/7` }] : []
+    },
+    // The live site's lock as V set it (NEW-389, NEW-390).
+    'rules/branches/main': o.rules || RULES,
+    pages: o.pages || { build_type: 'workflow', cname: cfg.SITE_HOST, https_enforced: true },
+    'environments/github-pages': o.env || {
+      protection_rules: [{ type: 'required_reviewers' }, { type: 'branch_policy' }],
+      deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
+    },
+    'environments/github-pages/deployment-branch-policies': o.branches || { branch_policies: [{ name: 'main' }] },
     'actions/workflows/keepalive.yml/runs?status=success&per_page=20': {
       workflow_runs: o.pings || [{ id: 9, updated_at: at(5) }]
     },
@@ -73,6 +93,7 @@ function day(o = {}) {
     if (url === SITE) return answers.site;
     const p = url.replace(`${cfg.GITHUB_API}repos/${REPO}/`, '');
     if (!(p in answers)) throw new Error('asked for something not made by hand: ' + p);
+    if (o.refused === p) return { status: 403, json: { message: 'Resource not accessible' }, text: '' };
     return { status: 200, json: answers[p], text: JSON.stringify(answers[p]) };
   };
   return operations({
@@ -119,6 +140,53 @@ function day(o = {}) {
   );
   r = await day({ site: { status: 200, text: "const APP_VERSION = '2026.12.21-r145';" }, publishing: true });
   ok(!r.fails.length, "but not while main's publish is running, right after a merge", r.fails);
+  r = await day({ site: { status: 200, text: "const APP_VERSION = '2026.12.21-r145';" }, asked: true });
+  ok(
+    !r.fails.length && r.waiting.includes(`a release waits for your approval: ${cfg.TICKETS_AT}x/actions/runs/7`),
+    "a release waiting for V's approval is said, with its link, and does not fail the day",
+    r
+  );
+
+  // The live site's lock (2.95.4): each part of it undone fails the day, by itself.
+  for (const [what, o, says] of [
+    ['a rule on main taken off', { rules: RULES.slice(1) }, /main's rules no longer have: deletion/],
+    [
+      'the tests no longer required on main',
+      {
+        rules: RULES.slice(0, 3).concat({ type: 'required_status_checks', parameters: { required_status_checks: [] } })
+      },
+      /main's rules no longer have: the test check/
+    ],
+    [
+      'the site served from a branch again',
+      { pages: { build_type: 'legacy', cname: cfg.SITE_HOST, https_enforced: true } },
+      /the live site is served from a branch again/
+    ],
+    [
+      'its domain taken off',
+      { pages: { build_type: 'workflow', cname: null, https_enforced: true } },
+      /GitHub Pages no longer has the domain/
+    ],
+    [
+      'another branch let into the publishing',
+      { branches: { branch_policies: [{ name: 'main' }, { name: 'gh-pages' }] } },
+      /may be published from: main, gh-pages/
+    ],
+    [
+      'any branch let into it',
+      { env: { protection_rules: [{ type: 'required_reviewers' }], deployment_branch_policy: null } },
+      /may be published from: any branch/
+    ],
+    [
+      "V's approval taken off",
+      { env: { protection_rules: [], deployment_branch_policy: { custom_branch_policies: true } } },
+      /no longer waits for your approval/
+    ],
+    ['an answer refused', { refused: 'pages' }, /GitHub did not say how the live site is published \(403\)/]
+  ]) {
+    r = await day(o);
+    ok(r.fails.length === 1 && says.test(r.fails[0]), `the live site's lock: ${what} fails the day`, r.fails);
+  }
   r = await day({ site: { status: 503, text: '' } });
   ok(
     r.fails.some(f => /answered 503/.test(f)),

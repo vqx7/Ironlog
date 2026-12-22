@@ -11,11 +11,13 @@
 //        node scripts/build.js --preview   (writes dist-preview/, the preview build)
 //        node scripts/build.js --out <dir>  (writes there instead; either build)
 //
-// The preview build (r24) is the same app, published to /preview/ under the
-// live app on the same site. The site is one origin, so the two share this
-// browser's storage and caches; the preview therefore gets its own storage
-// keys (IRONLOG_ENV, read by index.html and cloud.js), its own cache names,
-// its own name and icons, and a service worker scoped to /preview/ only.
+// The preview build (r24) is the same app, published to a repository and an
+// address of its own (config's PREVIEW_AT, 2.95.4, NEW-389), so nothing in it
+// can read the live app's sign-in or log. Until then it sat under the live
+// app, sharing its storage; it keeps the storage keys (IRONLOG_ENV, read by
+// index.html and cloud.js), cache names, name and icons of its own it was
+// given for that, so the two are never taken for each other. The live build
+// leaves a page at the old address, /preview/, that says where it went.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -276,9 +278,8 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
    and offline, and the page always matches the files cached with it. A new
    version arrives only as a new worker with its own cache (the name carries a
    hash of every file), never by rewriting this one. Other sites (the CDN
-   fallbacks) go to the network untouched, and so does the preview build under
-   preview/: it has its own worker, which the preview page can only install
-   if this one lets the page load. */
+   fallbacks) go to the network untouched, and so does preview/, the page left
+   where the preview was, whose own worker takes the old preview's away. */
 const OWN=new URL('./',self.registration.scope).pathname;
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
@@ -330,8 +331,8 @@ fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
    pages, because a crawler turned away never sees the page's own robots tag (src/01-head.html, noindex), and a search
    engine that cannot read it can still list the bare address. robots.txt is a request a well-behaved crawler honors, not a lock: what protects a
    log is that it is never on the site at all (it lives on the phone and, signed in, in the account behind its
-   sign-in). The live build's file is the site's, at its root; the preview's, under preview/, changes nothing but
-   is kept the same so the two builds match. Not precached: the app never reads it. */
+   sign-in). The live build's file is the site's, at its root; the preview's, in a folder of its own site, changes
+   nothing but is kept the same so the two builds match. Not precached: the app never reads it. */
 {
   const AI_CRAWLERS = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai', 'Google-Extended', 'CCBot', 'PerplexityBot', 'Perplexity-User', 'Bytespider', 'Applebot-Extended', 'meta-externalagent', 'meta-externalfetcher', 'FacebookBot', 'Amazonbot', 'cohere-ai', 'Diffbot', 'ImagesiftBot', 'omgili', 'Timpibot', 'YouBot', 'DuckAssistBot', 'MistralAI-User'];
   const robots = `# ${cfg.APP_NAME}: nothing here to index. Every AI crawler stays off; search engines may read the pages, which ask not to be indexed.\n` +
@@ -339,6 +340,43 @@ fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
   fs.writeFileSync(path.join(DIST, 'robots.txt'), robots);
 }
 fs.writeFileSync(path.join(DIST, '404.html'), `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><title>${NAME}</title>`);
+/* Where the preview was until 2.95.4 (NEW-389): a page that says where it went, and a worker in the place of the old
+   preview's. A phone with the old preview still opens it from that worker's offline copy, asks for the worker again as
+   it opens, and gets this one: it clears the old preview's offline copies (never the live app's), takes itself away
+   and loads the page anew, from the site. The old preview's own log stays on the phone, read by nothing. */
+if (!PREVIEW) {
+  const old = path.join(DIST, 'preview');
+  fs.mkdirSync(old);
+  fs.writeFileSync(
+    path.join(old, 'index.html'),
+    `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>${cfg.PREVIEW_NAME} has moved</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;box-sizing:border-box;background:${cfg.DARK_BG};color:#fff;font:16px/1.5 system-ui,sans-serif}h1{margin:0;font-size:24px}p{margin:0;max-width:36ch}a{color:inherit;display:block;padding:14px 16px;border:1px solid;border-radius:12px;text-align:center;font-weight:600;text-decoration:none}</style>
+<h1>The preview has moved</h1>
+<p>Open it at its new address and add it to your Home Screen from there. You can remove this one.</p>
+<a href="${cfg.PREVIEW_AT}">Open the Preview</a>
+<a href="../">Open ${cfg.APP_NAME}</a>
+</html>
+`
+  );
+  fs.writeFileSync(
+    path.join(old, 'sw.js'),
+    `/* ${cfg.APP_NAME}: takes the old preview's worker away. Generated by scripts/build.js; do not edit. */
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys()
+  .then(ks=>Promise.all(ks.filter(k=>k.startsWith('ilpreview-')).map(k=>caches.delete(k))))
+  .then(()=>self.registration.unregister())
+  .then(()=>self.clients.matchAll({type:'window'}))
+  .then(cs=>Promise.all(cs.map(c=>c.navigate(c.url)))));});
+`
+  );
+}
 
 console.log(`built ${path.basename(DIST)}/ for ${version} (${cacheName})`);
 for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', ...files.filter(f => f !== './' && f !== 'index.html' && f !== 'manifest.webmanifest')]) {

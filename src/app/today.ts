@@ -97,7 +97,6 @@ import {
   ACCT_LATER,
   BWSNOOZE_KEY,
   DELOAD_ASK_KEY,
-  ENV,
   ICON_NOTE,
   INSTALL_LATER,
   WKVIEW_KEY,
@@ -425,7 +424,6 @@ ${obTourPart()}
 <p class="ob-why">Backed up, on every device</p>
 <button class="btn primary fullw" data-act="acctOpen" data-mode="signup">Create Account</button>
 <button class="btn fullw" data-act="acctOpen" data-mode="signin">I Have an Account</button></div>
-${ENV === 'preview' ? html`<button class="btn fullw" data-act="previewCopy">Copy My Log from the App</button>` : nothing}
 <button class="linkbtn ob-later" data-act="obAcctLater">Continue Without an Account</button>${undo}</div>`;
   const todayBw = state.bodyweights.find(x => x.date === today());
   return html`<div class="ob welcome" id="obPage" data-step="start">
@@ -447,11 +445,7 @@ ${acctStep && !acct.user ? html`<button class="linkbtn ob-back" data-act="obAcct
 <button class="ob-opt primary" data-act="obSample"><b>Pick a Ready-Made Routine</b><span>${tplCountLine()}</span></button>
 <button class="ob-opt" data-act="obFree"><b>Log a Workout Now</b></button>
 <button class="ob-opt" data-act="obOwn"><b>Build My Own Routine</b></button>
-<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, spreadsheets, other apps, or backups</span></button>${
-    ENV === 'preview'
-      ? html`<button class="ob-opt" data-act="previewCopy"><b>Copy My Log from the App</b><span>Try this test version on your own log</span></button>`
-      : nothing
-  }</div>
+<button class="ob-opt" data-act="impOpen"><b>Import My Workouts</b><span>Notes, spreadsheets, other apps, or backups</span></button></div>
 <button class="linkbtn ob-skip" data-act="demoLoad">Look Around with Sample Data First</button>${undo}
 <p class="small muted u-m10-0-0_tacenter" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p>
 <button class="linkbtn ob-skip" data-act="menuOpen">Help</button></div>`;

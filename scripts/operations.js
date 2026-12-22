@@ -4,8 +4,9 @@
 //
 // It fails when: the live site does not answer with the build main publishes (unless main's publish is running now);
 // no one has looked at the last backup in 14 days (they are private, so it can't look itself); the daily database ping
-// has not run in two days; docs/OPERATIONS.md was not rechecked in 14 days; more than two release pull requests are open; or one has been green for more than three days
-// without being merged or closed (CLAUDE.md, How work is done 5). The scorecard covers the last seven days: releases
+// has not run in two days; the live site's lock is not as V set it (2.95.4); docs/OPERATIONS.md was not rechecked in 14
+// days; more than two release pull requests are open; or one has been green for more than three days without being
+// merged or closed (CLAUDE.md, How work is done 5). The scorecard covers the last seven days: releases
 // merged and the time from green to merged, the test runs and how long they took, pull requests open.
 //
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=vqx7/Ironlog node scripts/operations.js
@@ -17,6 +18,45 @@ const DAY = 864e5;
 /** A pull request's branch is a release's when it is named after a build (r145). */
 const RELEASE = /^r\d+$/;
 
+/** What is no longer as V set it of the live site's lock (2.95.4, NEW-389, NEW-390): main asks for a pull request and the
+ *  tests, GitHub Pages is published by the workflow and not from a branch, only from main, and only with his approval. */
+async function lockOff(api) {
+  const out = [];
+  const read = async (p, what) => {
+    const r = await api(p);
+    if (r.status === 200 && r.json) return r.json;
+    out.push(`GitHub did not say ${what} (${r.status})`);
+    return null;
+  };
+  const rules = await read('rules/branches/main', "main's rules");
+  if (rules) {
+    const has = t => rules.some(r => r.type === t);
+    const gone = ['pull_request', 'deletion', 'non_fast_forward'].filter(t => !has(t));
+    const checks = rules
+      .filter(r => r.type === 'required_status_checks')
+      .flatMap(r => (r.parameters || {}).required_status_checks || []);
+    if (!checks.some(c => c.context === 'test')) gone.push('the test check');
+    if (gone.length) out.push(`main's rules no longer have: ${gone.join(', ')}`);
+  }
+  const pages = await read('pages', 'how the live site is published');
+  if (pages && pages.build_type !== 'workflow')
+    out.push('the live site is served from a branch again: Settings > Pages > Source, GitHub Actions');
+  if (pages && (pages.cname !== cfg.SITE_HOST || !pages.https_enforced))
+    out.push(`GitHub Pages no longer has the domain ${cfg.SITE_HOST} with HTTPS enforced`);
+  const env = await read('environments/github-pages', 'who may publish the live site');
+  const open = env && !(env.deployment_branch_policy || {}).custom_branch_policies;
+  const list =
+    env && !open
+      ? await read('environments/github-pages/deployment-branch-policies', 'which branches may publish the live site')
+      : null;
+  const from = open ? ['any branch'] : ((list || {}).branch_policies || []).map(b => b.name);
+  if (open || (list && from.join() !== 'main'))
+    out.push(`the live site may be published from: ${from.join(', ') || 'nothing'}`);
+  if (env && !(env.protection_rules || []).some(r => r.type === 'required_reviewers'))
+    out.push('a release no longer waits for your approval: Settings > Environments > github-pages, Required reviewers');
+  return out;
+}
+
 /** The day's checks and the scorecard, read through `get` (a URL to { status, json, text }), as of `now`. */
 async function operations({ get, repo, site, now, version, opsText }) {
   const fails = [];
@@ -24,14 +64,22 @@ async function operations({ get, repo, site, now, version, opsText }) {
   const ago = iso => (now - Date.parse(iso)) / DAY;
   const days = n => `${Math.floor(n)} day${Math.floor(n) === 1 ? '' : 's'}`;
 
-  // The live site answers with the build main publishes; right after a merge the publish may still be running.
+  const waiting = [];
+
+  // The live site answers with the build main publishes; right after a merge the publish may still be running, or wait
+  // for V's approval (NEW-390).
   const page = await get(site);
-  const running =
-    ((await api('actions/workflows/publish.yml/runs?branch=main&status=in_progress&per_page=1')).json || {})
-      .total_count > 0;
+  const runsNow = async status =>
+    (await api(`actions/workflows/publish.yml/runs?branch=main&status=${status}&per_page=1`)).json || {};
+  const asked = await runsNow('waiting');
+  const running = (await runsNow('in_progress')).total_count > 0 || asked.total_count > 0;
+  if (asked.total_count > 0)
+    waiting.push(`a release waits for your approval: ${((asked.workflow_runs || [])[0] || {}).html_url || 'Actions'}`);
   if (page.status !== 200) fails.push(`the live site answered ${page.status}`);
   else if (!String(page.text || '').includes(version) && !running)
     fails.push(`the live site is not the build main publishes (${version})`);
+
+  fails.push(...(await lockOff(api)));
 
   const runsOf = async (wf, q = '') =>
     ((await api(`actions/workflows/${wf}/runs?status=success&per_page=20${q}`)).json || {}).workflow_runs || [];
@@ -39,7 +87,6 @@ async function operations({ get, repo, site, now, version, opsText }) {
   /* The backups run in V's private repository (NEW-384), which nothing here can see, by design. GitHub emails him about
      a night that fails; a night that never starts says nothing, so its last file is looked at by eye every 14 days and
      the date kept in docs/OPERATIONS.md. Until the first one, the day waits on it and does not fail. */
-  const waiting = [];
   const seen = (String(opsText).match(/^Backup last seen: (not yet|\d{4}-\d{2}-\d{2})/m) || [])[1];
   if (!seen) fails.push('docs/OPERATIONS.md does not say when a backup was last seen');
   else if (seen === 'not yet') waiting.push('no backup yet: your steps are in OWNER.md, Backups');

@@ -2,8 +2,8 @@
 
 A lifting log for the phone: plan a routine, log sets at the gym, and see progress, weak points and trends. It works offline and installs to the home screen.
 
-- **Standalone app:** built into `dist/` and served by GitHub Pages from the `gh-pages` branch at https://ironapp.org. The log is kept on the phone; an optional account syncs it between phones (Supabase, `SUPABASE.md`).
-- **Preview:** every pull request that passes the tests is also published to https://ironapp.org/preview/, a separate app with its own storage and sync table, to try on a phone before merging.
+- **Standalone app:** built into `dist/` and served by GitHub Pages at https://ironapp.org, published only by a run on `main`. The log is kept on the phone; an optional account syncs it between phones (Supabase, `SUPABASE.md`).
+- **Preview:** every pull request that passes the tests is also published to https://vqx7.github.io/ironlog-preview/, a separate app with its own address, storage and sync table, to try on a phone before merging.
 - **Claude artifact:** retired on 2026-09-27, when the log moved into the installed app. Nothing is published there any more.
 
 ## Develop

@@ -13,7 +13,8 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
-preview app at https://ironapp.org/preview/ to try on the phone before merging. Build r147, version 2.95.3, state schema v5.
+preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, signed in with a test account
+alone. Build r148, version 2.95.4, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -199,9 +200,12 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   next minor one: 2.77.1, V, 2026-11-21); `STATE_VERSION` only when the stored shape changes.
   The build named at the top of this file is the one in config (`tests/hygiene.js` checks).
 - Work on a branch named after the build it carries (`r80` for build r80; V, 2026-11-07: branches named a build ahead of their own read as a skipped build), and open a pull request. `.github/workflows/publish.yml` runs every suite in Chromium and in
-  WebKit and, if they pass, publishes the preview to `gh-pages` under `preview/` (one slot: the latest pull request
-  wins). A merge into `main` runs them again and publishes `dist/` to `gh-pages`. Open apps show "Update ready" with
-  Update (r60; "New version ready" with Reload before) the next time they come to the foreground.
+  WebKit and, if they pass, publishes the preview to its own repository, `ironlog-preview` (one slot: the latest pull
+  request wins). A merge into `main` runs them again, and a site that differs from the live one waits for V to press
+  **Review deployments** > **Approve and deploy** on the run (V, 2026-12-21, NEW-390). GitHub Pages then takes it from
+  that run: only a run on `main` may publish, and no branch holds the site (NEW-389). Its `live` job passes once
+  ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
+  Reload before) the next time they come to the foreground.
 - `main` is protected (a pull request and the `test` check, which waits on every other job). Claude merges each
   release through GitHub's API as soon as its own run is green (rule 5), in order. On main, a merge whose files are
   byte for byte its pull request head's, whose run passed every job, is built and published without running the
@@ -216,8 +220,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
-- By hand, if the workflow cannot run: `npm test`, then `git worktree add ../pages gh-pages`, copy dist/* in,
-  commit, push.
+- Nothing is published by hand. If the workflow can't run, the live site stays as it is, and installed apps open from
+  their own copy. A bad release is taken back by a pull request that reverts it.
 - A suite holds the build under test to its rules. An old build is opened only to show a new test fails on it (the build
   before), to load its saves (`tests/migration.js`, `tests/wayback.js`, `tests/mixed.js`), or where V's ruling names an old
   build's look (`tests/r70.js` section 5, r69's compact rest pill; `tests/r66b.js` section 5, r65.2's buttons;

@@ -1,21 +1,22 @@
 # Item 22: every suite runs on every pull request and every push to main, in
 # a real Chromium, on both builds (npm test), and since 2026-10-14 in WebKit
-# too (npm run test:webkit). A push to main (a merged pull
-# request) then publishes dist/ to the gh-pages branch, which GitHub Pages
-# serves, but only if every suite passed. A pull request is tested, and if
-# every suite passes its build is published to preview/
-# (vqx7.github.io/Ironlog/preview/), a separate app with its own storage and
-# sync table, so it can be tried on a phone before the merge. Nothing a pull
-# request contains reaches the live app until then.
+# too (npm run test:webkit). A push to main (a merged pull request) whose
+# suites passed then publishes dist/ to ironapp.org through GitHub Pages itself
+# (2.95.4, NEW-389): only a run on main may, by the github-pages environment's
+# own rule, and once V has approved it. No branch holds the live site. A pull
+# request whose suites passed is published as the preview, to a repository and
+# an address of its own (ironlog-preview; config's PREVIEW_AT), so it can be
+# tried on a phone before the merge and shares nothing with the live app.
 name: Test and publish
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
-# Least privilege (r66, PENDING 378): the token every job gets can only read the repository; the one job that
-# publishes to gh-pages (publish, below) is given write, and nothing else is. A pull request from a fork gets a
-# read-only token whatever this says, and its preview is never published (the step's condition).
+# Least privilege (r66, PENDING 378): the token every job gets can only read the repository; the job that publishes the
+# live site may write to GitHub Pages, the one that tags a release to the repository, and nothing else is given write. A
+# pull request from a fork gets a read-only token whatever this says, and its preview is never published (the job's
+# condition).
 permissions:
   contents: read
 concurrency:
@@ -318,6 +319,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.site.outputs.changed }}
+      build: ${{ steps.site.outputs.build }}
+      site: ${{ steps.site.outputs.site }}
     steps:
       - name: Every shard and job passed
         run: |
@@ -332,101 +337,122 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned to its commit (NEW-36)
         with:
           node-version: 22
-      # The site is built here, where the packages are, with a token that can only read, and handed to the job below as
+      # The site is built here, where the packages are, with a token that can only read, and handed to the jobs below as
       # files (NEW-387). Only a pull request of this repository's own, and not the update bot's, has a preview.
       - name: Install and build
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/build.js
+      # A merge that changes nothing the site serves (a document, a test) is not published, so it never asks V for his
+      # approval: every file built is compared with the live site's (scripts/livesame.js).
+      - name: Is the live site this build already
+        id: site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/livesame.js dist
+      # Kept 30 days, as long as a run may wait for V's approval.
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1, pinned to its commit (NEW-36)
+        if: steps.site.outputs.changed == 'true'
+        with:
+          path: dist/
+          retention-days: 30
       - name: Build the preview
         if: github.event_name == 'pull_request'
         run: node scripts/build.js --preview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned to its commit (NEW-36)
+        if: github.event_name == 'pull_request'
         with:
-          name: site
-          path: ${{ github.event_name == 'pull_request' && 'dist-preview/' || 'dist/' }}
+          name: preview
+          path: dist-preview/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-  # The one job that writes to the repository: it pushes the site built above to gh-pages, live or preview, and tags a
-  # release. It installs nothing and runs nothing of this repository's, so no outside package ever runs where that token
-  # is (NEW-387; tests/hygiene.js 16). Until 2.95.3 the job above did both.
-  publish:
+  # The live site (NEW-389). GitHub Pages takes it from this job and from no branch; the github-pages environment lets
+  # only main in, and waits for V's approval (NEW-390). It installs nothing and runs nothing of this repository's, so no
+  # outside package runs where its token is (NEW-387; tests/hygiene.js 16). Until 2.95.4 a push to gh-pages, which no
+  # rule covered, was all it took.
+  live:
     needs: test
     if: >-
-      ${{ !cancelled() && needs.test.result == 'success' &&
-      ((github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]')) }}
+      ${{ !cancelled() && needs.test.result == 'success' && needs.test.outputs.changed == 'true' &&
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1, pinned to its commit (NEW-36)
+      # Said live only once the site itself answers with this build.
+      - name: The live site answers with this build
+        env:
+          BUILD: ${{ needs.test.outputs.build }}
+          SITE: ${{ needs.test.outputs.site }}
+        run: |
+          for try in $(seq 1 40); do
+            if curl -fsS -o page.html "$SITE?$GITHUB_RUN_ID-$try" && grep -qF "<meta name=\"app-build\" content=\"$BUILD\">" page.html; then echo "$SITE is $BUILD"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$SITE does not answer with $BUILD"; exit 1
+  # Each release published live is tagged with its version (2.95.1, NEW-349), so main's history says which commit each
+  # version is; CHANGELOG.md says what it changed (tests/hygiene.js holds an entry for every version). The one job whose
+  # token can write to the repository: it installs nothing.
+  tag:
+    needs: live
+    if: ${{ !cancelled() && needs.live.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned to its commit (NEW-36)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2, pinned to its commit (NEW-36)
-        with:
-          name: site
-          path: ${{ github.event_name == 'pull_request' && 'dist-preview' || 'dist' }}
-      # The live app and the preview share the gh-pages branch, and either can
-      # publish while the other is running, so each push starts from the
-      # latest branch and tries again if it lost the race. The live publish
-      # leaves preview/ alone, and the preview publish touches only preview/.
-      # CNAME is the file GitHub writes to gh-pages when a custom domain is set
-      # in Settings > Pages; deleting it would take the domain off the site.
-      # .nojekyll is GitHub's too, if it is ever added.
-      # Files are copied by content (--checksum). rsync's default check skips a
-      # file of the same size and the same whole-second time, and sw.js is the
-      # same size in every release (its cache name is fixed length), so when the
-      # build and the copy fell in one second the r61 publish (40313f7) left
-      # r59's worker live and installed apps stayed on r59. The site is then
-      # compared with the build, file for file, before anything is pushed, so a
-      # publish that would leave any file stale fails instead.
-      - name: Publish dist/ to gh-pages (live)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for try in 1 2 3; do
-            git fetch --depth 1 origin gh-pages
-            rm -rf ../pages; git worktree prune
-            git worktree add --detach ../pages origin/gh-pages
-            rsync -a --checksum --delete --exclude .git --exclude preview/ --exclude CNAME --exclude .nojekyll dist/ ../pages/
-            cd ../pages
-            if ! diff -r --exclude .git --exclude preview --exclude CNAME --exclude .nojekyll "$GITHUB_WORKSPACE/dist" .; then echo "::error::gh-pages would not match dist/"; exit 1; fi
-            git add -A
-            if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
-            git commit -q -m "Publish ${GITHUB_SHA::7}"
-            if git push origin HEAD:gh-pages; then exit 0; fi
-            cd "$GITHUB_WORKSPACE"; sleep 5
-          done
-          exit 1
-      # Each release published live is tagged with its version (2.95.1, NEW-349), so main's history says which commit
-      # each version is; CHANGELOG.md says what it changed (tests/hygiene.js holds an entry for every version).
       - name: Tag the release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           v=$(sed -n "s/^export const DISPLAY_VERSION = '\([^']*\)';$/\1/p" src/app/config.ts)
           if [ -z "$v" ]; then echo "::error::no DISPLAY_VERSION in src/app/config.ts"; exit 1; fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then echo "::notice::v$v is tagged already"; exit 0; fi
           git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
-      - name: Publish the pull request to preview/
-        if: github.event_name == 'pull_request'
+  # The preview, pushed to its own repository with a token that can write there and nowhere else (PREVIEW_TOKEN, OWNER.md),
+  # given to the one step that pushes. The latest pull request to pass wins the one address. Files are copied by content
+  # (--checksum) and compared before the push: rsync's own check skips a file of the same size and second, and left r59's
+  # worker live under r61's page once.
+  preview:
+    needs: test
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success' && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2, pinned to its commit (NEW-36)
+        with:
+          name: preview
+          path: site
+      - name: Publish the preview
+        env:
+          PREVIEW_TOKEN: ${{ secrets.PREVIEW_TOKEN }}
+          REPO: ${{ github.repository_owner }}/ironlog-preview
+          SAID: 'Preview of #${{ github.event.pull_request.number }} (${{ github.event.pull_request.head.sha }})'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$PREVIEW_TOKEN" ]; then echo "::error::The secret PREVIEW_TOKEN is not set (OWNER.md, The live site's lock, steps 3 and 4)"; exit 1; fi
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PREVIEW_TOKEN" | base64 -w0)"
+          echo "::add-mask::${auth##* }"
           for try in 1 2 3; do
-            git fetch --depth 1 origin gh-pages
-            rm -rf ../pages; git worktree prune
-            git worktree add --detach ../pages origin/gh-pages
-            mkdir -p ../pages/preview
-            rsync -a --checksum --delete dist-preview/ ../pages/preview/
-            cd ../pages
-            if ! diff -r "$GITHUB_WORKSPACE/dist-preview" preview; then echo "::error::gh-pages/preview would not match dist-preview/"; exit 1; fi
+            rm -rf out
+            git -c http.extraheader="$auth" clone -q --depth 1 "https://github.com/$REPO.git" out
+            rsync -a --checksum --delete --exclude .git --exclude README.md site/ out/
+            if ! diff -r --exclude .git --exclude README.md site out; then echo "::error::the preview's repository would not match the build"; exit 1; fi
+            cd out
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
             if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
-            git commit -q -m "Preview of #${{ github.event.pull_request.number }} (${GITHUB_SHA::7})"
-            if git push origin HEAD:gh-pages; then echo "Preview: https://vqx7.github.io/Ironlog/preview/" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
-            cd "$GITHUB_WORKSPACE"; sleep 5
+            git commit -q -m "$SAID"
+            if git -c http.extraheader="$auth" push -q origin HEAD:main; then echo "Preview: https://$GITHUB_REPOSITORY_OWNER.github.io/ironlog-preview/" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            cd ..; sleep 5
           done
           exit 1
