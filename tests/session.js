@@ -4080,6 +4080,79 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.close();
   }
 
+  /* ---------- L-67: a workout's or a plan's exercise is named as it is done, everywhere (NEW-377; the class of NEW-365):
+     a variation that counts with another lift by its own name in every question, message and sheet about it, and, with
+     the lift itself in the same workout, a record under the one whose set made it ---------- */
+  if (run('L-67')) {
+    const ok67 = okAs('L-67');
+    const LEAN = 'Lean Lateral Raise', RAISE = 'DB Lateral Raise';
+    const text = P => P.ev(() => { const m = document.getElementById('modal'); return m && !m.hidden ? m.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    const line = P => P.ev(() => { const e = document.querySelector('[data-t="l"]'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+    const call = async (P, act, data, ms = 300) => { await P.ev(([a, d]) => window.__ironlog.ACT[a]({ dataset: d }), [act, data]); await wait(ms); };
+    const shut = async P => { if (await P.modal()) await call(P, 'mClose', {}, 150); };
+    {
+      const P = await lifter({ settings: { autoDone: false }, seed: S => { const o = S.exercises.find(e => e.id === 'dbLateral'); S.exercises.push({ ...o, id: 'x-lean', name: 'Lean Lateral Raise', of: 'dbLateral', custom: true }); S.routines[0].days[0].items[1].vr = 'x-lean'; } });
+      await start(P);
+      const said = {};
+      for (const i of [0, 1, 2]) await P.tap(tick(0, i), 350);
+      said.timer = await line(P);
+      await P.page.fill(field('r', 1, 0), '12'); await P.page.fill(field('r', 1, 1), '12'); await P.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
+      await call(P, 'sDel', { b: '1' }); said.removeSet = await text(P); await shut(P);
+      await call(P, 'bDel', { b: '1' }); said.removeExercise = await text(P); await shut(P);
+      await call(P, 'unitOpen', { b: '1' }); said.unit = await text(P); await shut(P);
+      await call(P, 'liftUnit', { b: '1', v: 'kg' }); said.unitPicked = await P.toast(); await shut(P); await call(P, 'liftUnit', { b: '1', v: 'lb' }); await shut(P);
+      await call(P, 'bQuick', { b: '1' }); said.typeSets = await text(P); await shut(P);
+      await P.tap(tick(1, 0), 350);
+      await call(P, 'bSwap', { b: '1' }); await P.page.fill('#pickQ', 'Cable Lateral'); await wait(250);
+      await P.tap('#modal [data-act="pickDo"]', 400); if ((await P.modal() || {}).kind === 'confirm') await mAlt(P);
+      said.swap = await P.toast();
+      ok67(said.timer === `Rest · next: ${LEAN}`, `the rest timer after the bench: "Rest · next: ${LEAN}"`, said.timer);
+      ok67(said.removeSet.startsWith('Remove set 2? ' + LEAN), '"− Set" asks about it by its name', said.removeSet);
+      ok67(said.removeExercise.startsWith(`Remove ${LEAN}?`), '"Remove Exercise" too', said.removeExercise);
+      ok67(said.unit.startsWith(LEAN) && said.unitPicked.includes(LEAN) && !said.unitPicked.includes(RAISE), 'its unit sheet is titled by it, and the message of a unit picked says it', { sheet: said.unit.slice(0, 60), msg: said.unitPicked });
+      ok67(said.typeSets.startsWith(LEAN + ': Type Sets'), '"Type or Dictate Sets" is titled by it', said.typeSets.slice(0, 60));
+      ok67(said.swap.includes(LEAN) && !said.swap.includes(RAISE + ' '), 'swapped with a set done, the message names it as what the sets stay on', said.swap);
+      ok67(!P.errors.length, 'no page errors (the variation alone)', P.errors);
+      await P.close();
+    }
+    {
+      const P = await lifter({ settings: { autoDone: false }, seed: S => { const o = S.exercises.find(e => e.id === 'dbLateral'); S.exercises.push({ ...o, id: 'x-lean', name: 'Lean Lateral Raise', of: 'dbLateral', custom: true }); S.routines[0].days[0].items[1].vr = 'x-lean'; } });
+      await start(P);
+      await P.ev(() => window.__ironlog.openModal({ kind: 'short', mins: 10 })); await wait(250);
+      const short = await text(P); await shut(P);
+      ok67(short.includes(LEAN) && !short.includes(RAISE), '"Short on Time" says what it cuts by that name', short);
+      await P.ev(() => { window.__ironlog.openModal({ kind: 'eq', day: 0, equip: ['barbell', 'cable', 'machine'] }); }); await wait(200);
+      const eq = await text(P); await shut(P);
+      ok67(eq.includes(LEAN + ' →') && !eq.includes(RAISE + ' →'), '"Limited Equipment" names what it swaps the same way', eq);
+      await P.ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); }); await wait(250);
+      await call(P, 'iDel', { day: '0', i: '1' }); const gone = await P.toast();
+      ok67(gone.includes(LEAN), 'taken off a day in Plan, the message names it', gone);
+      ok67(!P.errors.length, 'no page errors (Short on Time, Limited Equipment and Plan)', P.errors);
+      await P.close();
+    }
+    // Both in one workout, each order, the record made on one of them: the recap and History's PR tag name that one.
+    for (const [first, made] of [['lean', 'raise'], ['raise', 'lean'], ['lean', 'lean'], ['raise', 'raise']]) {
+      const P = await lifter({ settings: { autoDone: false }, seed: S => { const x = S.exercises.find(e => e.id === 'dbLateral'); S.exercises.push({ ...x, id: 'x-lean', name: 'Lean Lateral Raise', of: 'dbLateral', custom: true }); } });
+      await P.ev(f => { const L = window.__ironlog, it = L.state.routines[0].days[0].items, a = it[1], b = { ...a, uid: a.uid + 'b' }; (f === 'lean' ? a : b).vr = 'x-lean'; L.state.routines[0].days[0].items = [a, b]; L.invalidate(); L.saveNow(); L.render(); }, first); await wait(100);
+      await start(P);
+      const at = first === made ? 0 : 1;
+      for (const b of [0, 1]) for (const i of [0, 1]) { await P.page.fill(field('w', b, i), b === at && i === 0 ? '30' : '15'); await P.page.fill(field('r', b, i), b === at && i === 0 ? '12' : '10'); await P.ev(() => document.activeElement && document.activeElement.blur()); await P.tap(tick(b, i), 200); if (await P.page.$(`#view [data-act="bOpen"][data-b="${b}"]`)) await P.tap(`#view [data-act="bOpen"][data-b="${b}"]`, 200); }
+      let recap = '';
+      await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
+      await call(P, 'finish', {});
+      for (let k = 0; k < 6; k++) { const m = await P.modal(); if (!m) break; if (m.kind === 'confirm') { await mOk(P); continue; } recap += ' ' + m.text; await call(P, 'mClose', {}, 150); }
+      const want = made === 'lean' ? LEAN : RAISE, not = made === 'lean' ? RAISE : LEAN;
+      await P.tap('#tabs [data-tab="history"]', 300);
+      const sid = await P.ev(() => window.__ironlog.state.sessions.find(x => x.date === '2026-11-11').id);
+      await P.tap(`#view [data-act="histToggle"][data-id="${sid}"]`, 250);
+      const tags = await P.ev(() => [...document.querySelectorAll('#view .hpr')].map(e => e.querySelector('b').textContent));
+      ok67(recap.includes(`${want}: Weight PR, 30×12`) && !recap.includes(`${not}: Weight PR`), `${first === 'lean' ? LEAN : RAISE} first, 30×12 on ${want}: the recap says "${want}: Weight PR, 30×12"`, recap);
+      ok67(tags.length === 1 && tags[0] === want, `and History's PR tag is on ${want} alone`, tags);
+      ok67(!P.errors.length, `no page errors (${first}, ${made})`, P.errors);
+      await P.close();
+    }
+  }
+
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL the suite stopped:', (e && e.stack) || e); process.exit(1); });

@@ -14,7 +14,7 @@ import type { DraftBlock, Plan } from './types';
 import { deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import type { DraftLike } from './session';
 import { estMin, min5 } from './format';
-import { activeRoutine, eqPlan, exName, deloadToday, planFor } from './live';
+import { activeRoutine, eqPlan, exName, deloadToday, itemName, planFor } from './live';
 import { HIST_PAGE, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
@@ -565,9 +565,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       });
     const sw = eqPlan(day, eq).filter(x => x.from);
     const note = sw.length
-      ? 'Limited equipment: ' +
-        sw.map(x => `${exName(x.from || '')} → ${x.to ? exName(x.to) : 'left out'}`).join('; ') +
-        '.'
+      ? 'Limited equipment: ' + sw.map(x => `${itemName(x.it)} → ${x.to ? exName(x.to) : 'left out'}`).join('; ') + '.'
       : '';
     begin(
       {

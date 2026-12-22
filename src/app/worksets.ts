@@ -26,7 +26,6 @@ import {
   dayMinutes,
   daysOff,
   EX,
-  exName,
   fmtWOf,
   fromDOf,
   IDX,
@@ -1250,10 +1249,10 @@ export function restNext(bi: number): string {
   const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && left(x)) || b : b;
   const k = to.sets.filter(y => !y.warm && !y.drop).findIndex(y => !y.done);
   // No-break spaces keep "next set 2" on one line when the card's line wraps on a narrow phone.
-  if (k >= 0) return to === b ? `next\u00a0set\u00a0${k + 1}` : `next: ${exName(to.exId)}`;
+  if (k >= 0) return to === b ? `next\u00a0set\u00a0${k + 1}` : `next: ${itemName(to)}`;
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
-  return nx >= 0 && nx !== i ? `next: ${exName(d.ex[nx].exId)}` : '';
+  return nx >= 0 && nx !== i ? `next: ${itemName(d.ex[nx])}` : '';
 }
 /* The rest under way follows the workout: a lift removed, swapped or moved, a set added, taken off or unticked while it
    runs changes what comes next, and the card says it as it is now. With its own lift gone, that is the first one not
@@ -1264,7 +1263,7 @@ export function restFollow(): void {
   if (!d || !timer.of) return;
   const i = d.ex.findIndex(b => b.bid === timer.of);
   const j = i >= 0 ? -1 : nextLift(d, -1);
-  restSays(i >= 0 ? restNext(i) : j >= 0 ? `next: ${exName(d.ex[j].exId)}` : '');
+  restSays(i >= 0 ? restNext(i) : j >= 0 ? `next: ${itemName(d.ex[j])}` : '');
 }
 
 /* A superset's next set: after a set of one exercise in

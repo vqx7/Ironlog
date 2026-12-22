@@ -22,7 +22,7 @@ import { ENV, KEY, log, logBuf, prefGet, prefSet } from './storage';
 import type { LogEntry } from './types';
 import { arr, parseJson } from './records';
 import { cloudPull, cq, withTimeout } from './sync';
-import { appU, exName } from './live';
+import { appU, itemName } from './live';
 import { acct, cloud, sessionShown, state, ui } from './store';
 import type { FeedbackModal, Modal } from './modals';
 import { FB, codeOf, said } from './providers';
@@ -255,7 +255,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       msg,
       shot: null,
       from: crash ? 'crash' : sessionShown() && d ? 'session' : from,
-      ex: b ? exName(b.exId) : null,
+      ex: b ? itemName(b) : null,
       crash: crash || undefined
     });
   },

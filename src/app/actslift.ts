@@ -111,13 +111,13 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
   );
   rerenderKeepScroll();
   const named = k === NEW_MACHINE ? name : machineName(e.id, k);
-  if (named) sayWith('machinePicked', { lift: e.name, said: named.replace(/ /g, '\u00a0') });
+  if (named) sayWith('machinePicked', { lift: itemName(b0), said: named.replace(/ /g, '\u00a0') });
   else if (was)
     sayWith('machinePicked', {
-      lift: e.name,
+      lift: itemName(b0),
       said: `${fmtDate(was.date)} · ${listLabel(e, was.w, was.u, true)} × ${was.r}`.replace(/ /g, '\u00a0')
     });
-  else sayWith('machineNew', { lift: e.name, gear: onMachines(e) ? 'machine' : 'equipment' });
+  else sayWith('machineNew', { lift: itemName(b0), gear: onMachines(e) ? 'machine' : 'equipment' });
 }
 
 /* A lift's machine named, inside a change: the name under the machine's key, in its place among the others (none
@@ -285,7 +285,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('liftUnit', { lift: e.name, unit: to });
+    sayWith('liftUnit', { lift: itemName(b), unit: to });
   },
   /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
      it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -321,7 +321,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('liftLoading', { lift: e.name, plates: to === 'plates' });
+    sayWith('liftLoading', { lift: itemName(b), plates: to === 'plates' });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);

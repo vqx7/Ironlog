@@ -60,6 +60,7 @@ import {
   defBand,
   EX,
   exName,
+  itemName,
   fmtWOf,
   hasTarget,
   incOf,
@@ -245,7 +246,7 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
         }`
     )}</select></label>
     <button class="btn sm u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button><button class="btn sm danger u-asflex-end" data-act="iDel" data-day=${String(di)} data-i=${String(ii)}>Remove</button></div>
-    ${nx ? html`<div class="row u-mt8"><button class=${linked ? 'btn sm noted' : 'btn sm '} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>${linked ? html`<span class="small muted">Paired with ${exName(nx.exId)}: alternate sets, rest once after the pair.</span>` : nothing}</div>` : nothing}
+    ${nx ? html`<div class="row u-mt8"><button class=${linked ? 'btn sm noted' : 'btn sm '} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>${linked ? html`<span class="small muted">Paired with ${itemName(nx)}: alternate sets, rest once after the pair.</span>` : nothing}</div>` : nothing}
     ${ex.note ? html`<p class="small muted">${ex.note}</p>` : nothing}</div>`
     : nothing;
   const letter = it.ss ? letters[it.ss] : undefined;
@@ -441,7 +442,7 @@ export const PLAN_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    if (gone) sayWith('exRemovedFrom', { lift: exName(gone.exId) });
+    if (gone) sayWith('exRemovedFrom', { lift: itemName(gone) });
   },
   libAdd(t) {
     const R = curRoutineB();

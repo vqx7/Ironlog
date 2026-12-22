@@ -289,7 +289,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
     }
   );
   rerenderKeepScroll();
-  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: EX(orig.exId).name });
+  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: itemName(orig) });
   else sayWith('swapTogether', { lift: EX(id).name });
   return;
 }
@@ -329,8 +329,8 @@ function swapInPlace(sw: SwapCtx): void {
     }
   );
   rerenderKeepScroll();
-  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: EX(orig.exId).name });
-  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: EX(orig.exId).name });
+  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: itemName(orig) });
+  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: itemName(orig) });
   else sayWith('swapped', { lift: EX(id).name });
   return;
 }

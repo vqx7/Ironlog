@@ -6,7 +6,7 @@
 
 import type { Plan, Routine } from './types';
 import type { Model } from './model';
-import { EXIn, exNameIn, freeModeIn, itemNameIn } from './model';
+import { EXIn, freeModeIn, itemNameIn } from './model';
 import { andList, isDate } from './util';
 import { offTarget } from './formulas';
 import { IDXIn } from './analytics';
@@ -171,10 +171,13 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
     ss.push(u);
   }
   if (!add.length && !swap.length && !ss.length) return null;
+  // Each by the name it is on the day or in the session as: a variation that counts with a lift by its own.
+  const named = (list: readonly { exId: string; vr?: string | undefined }[], id: string): string =>
+    itemNameIn(M, list.find(x => x.exId === id) || { exId: id });
   const bits = [
-    ...swap.map(x => `${exNameIn(M, x.from)} → ${itemNameIn(M, { exId: x.to, vr: x.vr })}`),
+    ...swap.map(x => `${named(day.items, x.from)} → ${itemNameIn(M, { exId: x.to, vr: x.vr })}`),
     ...add.map(x => `add ${itemNameIn(M, x)}`),
-    ...ss.map(u => `superset ${andList(u.map(id => exNameIn(M, id)))}`)
+    ...ss.map(u => `superset ${andList(u.map(id => named(d.ex, id)))}`)
   ];
   return {
     rid: R.id,

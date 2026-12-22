@@ -171,7 +171,7 @@ function setRemove(t: Tap): void {
   const typed = +(x.r ?? 0) > 0 || x.rir != null || own.has(x) || !(x.warm || x.drop);
   confirmBox(
     `Remove ${what.toLowerCase()}?`,
-    `${ex.name}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
+    `${itemName(b)}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
     'Remove Set',
     () => {
       const dd = state.draft;
@@ -252,7 +252,7 @@ function blockRemove(t: Tap): void {
   if (logged || typed) {
     if (ui.modal) closeModal();
     confirmBox(
-      `Remove ${EX(blk.exId).name}?`,
+      `Remove ${itemName(blk)}?`,
       `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. **Undo** is offered right after.`,
       'Remove Exercise',
       go,

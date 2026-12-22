@@ -270,6 +270,31 @@ export function prSet(exId: string, sid: string): { v: number; w: number; r: num
   return b;
 }
 
+/* A lift can be in one workout as itself and as a variation that counts with it, and its record is one of the two's: a
+   line that says who made it goes by the set (itemOfSet), never by the first of them. */
+/** The set a PR was made with: its own load and reps, or, for a best estimate, its session's best set. */
+export const prMade = (p: Pr): { w: number; r: number } | null => (p.type === 'e1RM' ? prSet(p.exId, p.sid) : p);
+/** The exercise of a workout that did lift `id` at the load and reps of `set`: the first whose working sets hold it, else the first of that lift. */
+export function itemOfSet<
+  X extends {
+    exId: string;
+    sets: readonly {
+      w: number | null;
+      r: number | string | null;
+      warm?: boolean | undefined;
+      drop?: boolean | undefined;
+    }[];
+  }
+>(ex: readonly X[], id: string, set: { w: number; r: number } | null): X | undefined {
+  const of = ex.filter(x => x.exId === id);
+  const did = set
+    ? of.find(x =>
+        x.sets.some(s => !s.warm && !s.drop && Math.abs((+(s.w ?? 0) || 0) - set.w) < EPS && +(s.r ?? 0) === set.r)
+      )
+    : undefined;
+  return did || of[0];
+}
+
 /* The last 28 days, today included, and the 28 before: the one window for
    sessions and PRs on Today, the Stats tiles and Recent PRs. The 4
    weeks before are given only when the log covers all of them, so 2 days of

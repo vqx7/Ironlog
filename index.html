@@ -8622,10 +8622,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ss.push(u4);
     }
     if (!add.length && !swap.length && !ss.length) return null;
+    const named2 = (list, id) => itemNameIn(M3, list.find((x2) => x2.exId === id) || { exId: id });
     const bits = [
-      ...swap.map((x2) => `${exNameIn(M3, x2.from)} → ${itemNameIn(M3, { exId: x2.to, vr: x2.vr })}`),
+      ...swap.map((x2) => `${named2(day.items, x2.from)} → ${itemNameIn(M3, { exId: x2.to, vr: x2.vr })}`),
       ...add.map((x2) => `add ${itemNameIn(M3, x2)}`),
-      ...ss.map((u4) => `superset ${andList(u4.map((id) => exNameIn(M3, id)))}`)
+      ...ss.map((u4) => `superset ${andList(u4.map((id) => named2(d3.ex, id)))}`)
     ];
     return {
       rid: R2.id,
@@ -10966,10 +10967,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const changes = [];
     for (const x2 of bl) {
       if (x2.keep === x2.undone) continue;
-      if (x2.keep === 0 && !x2.started) changes.push(`Skip ${x2.ex.name}`);
+      if (x2.keep === 0 && !x2.started) changes.push(`Skip ${itemNameIn(M3, d3.ex[x2.bi])}`);
       else
         changes.push(
-          `${x2.ex.name}: ${x2.done + x2.undone} → ${x2.done + x2.keep} set${x2.done + x2.keep === 1 ? "" : "s"}${x2.done ? ` (${x2.done} done)` : ""}`
+          `${itemNameIn(M3, d3.ex[x2.bi])}: ${x2.done + x2.undone} → ${x2.done + x2.keep} set${x2.done + x2.keep === 1 ? "" : "s"}${x2.done ? ` (${x2.done} done)` : ""}`
         );
     }
     return { bl, changes, est: cost(), over: !fits() };
@@ -19370,6 +19371,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return b2;
   }
+  var prMade = (p3) => p3.type === "e1RM" ? prSet(p3.exId, p3.sid) : p3;
+  function itemOfSet(ex, id, set) {
+    const of = ex.filter((x2) => x2.exId === id);
+    const did2 = set ? of.find(
+      (x2) => x2.sets.some((s3) => !s3.warm && !s3.drop && Math.abs((+(s3.w ?? 0) || 0) - set.w) < EPS && +(s3.r ?? 0) === set.r)
+    ) : void 0;
+    return did2 || of[0];
+  }
   function prsWithin(days) {
     const from = addDays(today(), -days);
     return IDX().prs.filter((x2) => x2.date >= from && x2.big);
@@ -23518,7 +23527,7 @@ ${more}`;
     return b`<div class="panel u-mt10">${chk ? b`<p class="small muted u-m0-0-6">Check-in: ${CHK_Q.filter(([k2]) => chk[k2]).map(([k2, l4, n3]) => `${l4.toLowerCase()} ${chkWord(n3[(chk[k2] || 1) - 1] || "")}`).join(", ")}</p>
 ` : A}${s3.ex.map((b2) => {
       const ex = shownEx(b2);
-      const pr = prs.some((p3) => p3.exId === b2.exId);
+      const pr = prs.some((p3) => p3.exId === b2.exId && itemOfSet(s3.ex, p3.exId, prMade(p3)) === b2);
       return b`<p class=${pr ? "small u-m0-0-6 hpr" : "small u-m0-0-6"}><b>${ex.name}</b>${pr ? b` <span class="tag gold">PR</span>` : A}${wTag(s3, b2.exId)}: ${b2.sets.map((x2) => setStr(ex, x2)).join(", ")}${histUnits(ex)}${askedLine(ex, b2.sets)}${b2.note ? b`<br /><span class="muted">${b2.note}</span>` : A}</p>${picStripSaved(b2.pics)}
 `;
     })}${s3.notes ? b`<p class="small muted u-m0-0-6">${s3.notes}</p>
@@ -25403,17 +25412,17 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const left = (x2) => x2.sets.some((y2) => !y2.done && !y2.warm && !y2.drop);
     const to = b2.plan.ss ? d3.ex.find((x2) => x2.plan && x2.plan.ss === b2.plan.ss && left(x2)) || b2 : b2;
     const k2 = to.sets.filter((y2) => !y2.warm && !y2.drop).findIndex((y2) => !y2.done);
-    if (k2 >= 0) return to === b2 ? `next set ${k2 + 1}` : `next: ${exName(to.exId)}`;
+    if (k2 >= 0) return to === b2 ? `next set ${k2 + 1}` : `next: ${itemName(to)}`;
     const i5 = d3.ex.indexOf(to);
     const nx = nextLift(d3, i5);
-    return nx >= 0 && nx !== i5 ? `next: ${exName(d3.ex[nx].exId)}` : "";
+    return nx >= 0 && nx !== i5 ? `next: ${itemName(d3.ex[nx])}` : "";
   }
   function restFollow() {
     const d3 = state.draft;
     if (!d3 || !timer.of) return;
     const i5 = d3.ex.findIndex((b2) => b2.bid === timer.of);
     const j3 = i5 >= 0 ? -1 : nextLift(d3, -1);
-    restSays(i5 >= 0 ? restNext(i5) : j3 >= 0 ? `next: ${exName(d3.ex[j3].exId)}` : "");
+    restSays(i5 >= 0 ? restNext(i5) : j3 >= 0 ? `next: ${itemName(d3.ex[j3])}` : "");
   }
   function ssNext(b2) {
     const d3 = state.draft;
@@ -27168,7 +27177,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       (d3, i5) => b`<option value=${String(i5)} .selected=${l3(i5 === di && !it.pm)}>${dayLabel(R2, i5)}: ${d3.name}</option>${R2.schedule === "weekly" ? b`<option value=${`${i5}:2`} .selected=${l3(i5 === di && !!it.pm)}>${dayLabel(R2, i5)}: ${pmNameOf(d3)} (second workout)</option>` : A}`
     )}</select></label>
     <button class="btn sm u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button><button class="btn sm danger u-asflex-end" data-act="iDel" data-day=${String(di)} data-i=${String(ii)}>Remove</button></div>
-    ${nx ? b`<div class="row u-mt8"><button class=${linked ? "btn sm noted" : "btn sm "} data-act="ssToggle" data-uid=${it.uid}>${linked ? "Unlink Superset" : "Superset with Next"}</button>${linked ? b`<span class="small muted">Paired with ${exName(nx.exId)}: alternate sets, rest once after the pair.</span>` : A}</div>` : A}
+    ${nx ? b`<div class="row u-mt8"><button class=${linked ? "btn sm noted" : "btn sm "} data-act="ssToggle" data-uid=${it.uid}>${linked ? "Unlink Superset" : "Superset with Next"}</button>${linked ? b`<span class="small muted">Paired with ${itemName(nx)}: alternate sets, rest once after the pair.</span>` : A}</div>` : A}
     ${ex.note ? b`<p class="small muted">${ex.note}</p>` : A}</div>` : A;
     const letter = it.ss ? letters[it.ss] : void 0;
     const bwFirst = items.findIndex((x2) => !!EX(x2.exId).bw) === ii;
@@ -27327,7 +27336,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      if (gone2) sayWith("exRemovedFrom", { lift: exName(gone2.exId) });
+      if (gone2) sayWith("exRemovedFrom", { lift: itemName(gone2) });
     },
     libAdd(t4) {
       const R2 = curRoutineB();
@@ -31890,7 +31899,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         msg,
         shot: null,
         from: crash ? "crash" : sessionShown() && d3 ? "session" : from,
-        ex: b2 ? exName(b2.exId) : null,
+        ex: b2 ? itemName(b2) : null,
         crash: crash || void 0
       });
     },
@@ -34952,7 +34961,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
     );
     rerenderKeepScroll();
-    if (done.length) sayWith("swapJoined", { lift: EX(id).name, was: EX(orig.exId).name });
+    if (done.length) sayWith("swapJoined", { lift: EX(id).name, was: itemName(orig) });
     else sayWith("swapTogether", { lift: EX(id).name });
     return;
   }
@@ -34990,8 +34999,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       }
     );
     rerenderKeepScroll();
-    if (done.length && left) sayWith("swapAddedLeft", { lift: EX(id).name, was: EX(orig.exId).name });
-    else if (done.length) sayWith("swapAddedAfter", { lift: EX(id).name, was: EX(orig.exId).name });
+    if (done.length && left) sayWith("swapAddedLeft", { lift: EX(id).name, was: itemName(orig) });
+    else if (done.length) sayWith("swapAddedAfter", { lift: EX(id).name, was: itemName(orig) });
     else sayWith("swapped", { lift: EX(id).name });
     return;
   }
@@ -35911,7 +35920,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         return [b2];
       });
       const sw = eqPlan(day, eq).filter((x2) => x2.from);
-      const note = sw.length ? "Limited equipment: " + sw.map((x2) => `${exName(x2.from || "")} → ${x2.to ? exName(x2.to) : "left out"}`).join("; ") + "." : "";
+      const note = sw.length ? "Limited equipment: " + sw.map((x2) => `${itemName(x2.it)} → ${x2.to ? exName(x2.to) : "left out"}`).join("; ") + "." : "";
       begin(
         {
           id: uid(),
@@ -36095,13 +36104,13 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     );
     rerenderKeepScroll();
     const named2 = k2 === NEW_MACHINE ? name : machineName(e5.id, k2);
-    if (named2) sayWith("machinePicked", { lift: e5.name, said: named2.replace(/ /g, " ") });
+    if (named2) sayWith("machinePicked", { lift: itemName(b0), said: named2.replace(/ /g, " ") });
     else if (was)
       sayWith("machinePicked", {
-        lift: e5.name,
+        lift: itemName(b0),
         said: `${fmtDate(was.date)} · ${listLabel(e5, was.w, was.u, true)} × ${was.r}`.replace(/ /g, " ")
       });
-    else sayWith("machineNew", { lift: e5.name, gear: onMachines(e5) ? "machine" : "equipment" });
+    else sayWith("machineNew", { lift: itemName(b0), gear: onMachines(e5) ? "machine" : "equipment" });
   }
   function nameMachine(e5, key, name) {
     const next2 = { ...e5.machines || {} };
@@ -36244,7 +36253,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftUnit", { lift: e5.name, unit: to });
+      sayWith("liftUnit", { lift: itemName(b2), unit: to });
     },
     /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
        it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -36280,7 +36289,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftLoading", { lift: e5.name, plates: to === "plates" });
+      sayWith("liftLoading", { lift: itemName(b2), plates: to === "plates" });
     },
     bCal(t4) {
       const bi = Number(t4.dataset.b);
@@ -36607,8 +36616,8 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   // src/app/workfinish.ts
   var WARM_SHARE = { compound: 0.75, isolation: 0.8 };
   var TIMED_MAX_MIN = 360;
-  function doneName(ex, id) {
-    const b2 = ex.find((x2) => x2.exId === id);
+  function doneName(ex, id, set) {
+    const b2 = itemOfSet(ex, id, set);
     return b2 ? itemName(b2) : EX(id).name;
   }
   function backBests(ex, prAll, sid) {
@@ -36618,7 +36627,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const r4 = sinceBack(id);
       if (!r4 || r4.first) continue;
       const set = r4.heavy && r4.heavy.sid === sid ? r4.heavy.p : r4.est && r4.est.sid === sid ? r4.est.p : null;
-      if (set) out.push(`${doneName(ex, id)} ${setShort(EX(id), set)}`);
+      if (set) out.push(`${doneName(ex, id, set)} ${setShort(EX(id), set)}`);
     }
     return out;
   }
@@ -37043,7 +37052,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const set = p3.big ? p3.heavy : p3.type === "Weight PR" ? p3 : null;
       if (!set) return [];
       const e5 = EX(p3.exId);
-      return [`${doneName(ex, p3.exId)} ${setShort(e5, set)}`];
+      return [`${doneName(ex, p3.exId, set)} ${setShort(e5, set)}`];
     });
     const backBest = backBests(ex, prAll, sess.id);
     const { work, miss, hard } = setCounts(ex, sess.date);
@@ -37066,7 +37075,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (beaten.length) lines.push(`Target${beaten.length === 1 ? "" : "s"} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
     if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
     if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-    const prList = prs.map((p3) => recapPr(p3, doneName(ex, p3.exId)));
+    const prList = prs.map((p3) => recapPr(p3, doneName(ex, p3.exId, prMade(p3))));
     if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a2, c4) => a2 + c4.min, 0)} min`);
     if (demoGone) lines.push("Demo data removed, so your stats show only your own sessions");
     if (!device.ok) lines.unshift("Export a backup from the menu.");
@@ -37135,7 +37144,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     const typed = +(x2.r ?? 0) > 0 || x2.rir != null || own2.has(x2) || !(x2.warm || x2.drop);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
-      `${ex.name}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : typed ? "typed, not ticked" : "not ticked"}. **Undo** is offered right after.`,
+      `${itemName(b2)}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : typed ? "typed, not ticked" : "not ticked"}. **Undo** is offered right after.`,
       "Remove Set",
       () => {
         const dd = state.draft;
@@ -37211,7 +37220,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (logged2 || typed) {
       if (ui.modal) closeModal();
       confirmBox(
-        `Remove ${EX(blk.exId).name}?`,
+        `Remove ${itemName(blk)}?`,
         `${logged2 ? `${logged2} logged set${logged2 === 1 ? "" : "s"}` : ""}${logged2 && typed ? " and " : ""}${typed ? `${typed} typed set${typed === 1 ? "" : "s"}` : ""} ${logged2 + typed === 1 ? "goes" : "go"} with it. **Undo** is offered right after.`,
         "Remove Exercise",
         go,
@@ -38637,7 +38646,7 @@ Or skip the rest.${repeats}`,
     const e5 = EX(b2.exId);
     const op = (o3, l4, dis, cls) => b`<button class=${"btn fullw u-mt6 " + (cls || "")} data-act="bMenuDo" data-op=${o3} data-b=${String(m3.b)} ?disabled=${!!dis}>${l4}</button>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b2)}</h3>${closeX()}</div>
-    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${op("varOpen", "Make a Variation")}${op("machineOpen", gearWord(e5))}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${exName(nx.exId)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
+    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${op("varOpen", "Make a Variation")}${op("machineOpen", gearWord(e5))}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${itemName(nx)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
   }
   function goalSheet(m3) {
     const e5 = EX(m3.exId);
@@ -38673,7 +38682,7 @@ Or skip the rest.${repeats}`,
   function unitSheet(m3) {
     const b2 = blockAt(m3.b);
     if (!b2) return null;
-    const ex = EX(b2.exId);
+    const ex = shownEx(b2);
     const u4 = liftU(ex);
     const kind = kindable(ex) ? kindOf(ex) : null;
     const seg = (label, act2, list, on) => b`<div class="row spread u-mt10"><span>${label}</span><div class="seg" role="group" aria-label=${label}>${list.map(
@@ -38729,7 +38738,7 @@ Or skip the rest.${repeats}`,
   function quickSheet(m3) {
     const b2 = blockAt(m3.b);
     if (!b2) return null;
-    const ex = EX(b2.exId);
+    const ex = shownEx(b2);
     const kg2 = liftU(ex) === "kg";
     const sc = rirScale();
     const rp = sc === "rpe";
@@ -39110,7 +39119,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k2, l4]) => b`<button class=${"chip " + (eq.has(k2) ? "on" : "")} data-act="eqToggle" data-k=${k2} aria-pressed=${String(eq.has(k2))}>${l4}</button>`)}</div>
-    <div class="sheet-scroll">${sw.length ? b`<ul class="eqsw">${sw.map((x2) => b`<li>${exName(x2.from || "")} → ${x2.to ? b`<b>${exName(x2.to)}</b>${x2.hard ? b`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ""}` : b`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : b`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
+    <div class="sheet-scroll">${sw.length ? b`<ul class="eqsw">${sw.map((x2) => b`<li>${itemName(x2.it)} → ${x2.to ? b`<b>${exName(x2.to)}</b>${x2.hard ? b`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ""}` : b`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : b`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
     <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some((x2) => x2.to)}>Start ${day.name}</button><button class="btn" data-act="mClose">Cancel</button></div>
     <p class="small muted u-m8-0-0">Swaps are for this session only.</p></div></div>`;
   }
