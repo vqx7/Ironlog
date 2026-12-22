@@ -255,6 +255,46 @@ function day(o = {}) {
   });
   ok(!r.fails.length, 'pull requests that carry no release do not count toward the two', r.fails);
 
+  // Whether the live site is the build already (scripts/livesame.js), on a site of this suite's own: the same files are
+  // no change, and one that differs, is missing or cannot be read is, so a doubt always publishes.
+  const http = require('http');
+  const fs = require('fs');
+  const path = require('path');
+  const { differs, files } = require('../scripts/livesame');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-same-'));
+  fs.mkdirSync(path.join(dir, 'fonts'));
+  for (const [f, t] of [
+    ['index.html', 'page'],
+    ['sw.js', 'worker 1'],
+    ['fonts/a.woff2', 'font'],
+    ['.nojekyll', '']
+  ])
+    fs.writeFileSync(path.join(dir, f), t);
+  const live = { 'index.html': 'page', 'sw.js': 'worker 1', 'fonts/a.woff2': 'font' };
+  let asked = [];
+  const server = http.createServer((q, a) => {
+    const [f, mark] = q.url.slice(1).split('?');
+    asked.push(mark);
+    if (!(f in live)) a.writeHead(404);
+    a.end(live[f] || '');
+  });
+  await new Promise(res => server.listen(0, '127.0.0.1', res));
+  const at0 = `http://127.0.0.1:${server.address().port}/`;
+  const same = await differs(dir, at0, 'm1');
+  ok(
+    files(dir).length === 3 && !same.length && asked.length === 3 && asked.every(m => m === 'm1'),
+    'a site that serves every file of the build is not published again, each file read past the caches',
+    { same, asked }
+  );
+  live['sw.js'] = 'worker 2';
+  ok((await differs(dir, at0, 'm2')).join() === 'sw.js', 'one file that differs, of the same size, is a change');
+  live['sw.js'] = 'worker 1';
+  delete live['fonts/a.woff2'];
+  ok((await differs(dir, at0, 'm3')).join() === 'fonts/a.woff2', 'so is one the site does not have');
+  await new Promise(res => server.close(res));
+  ok((await differs(dir, at0, 'm4')).length === 3, 'and a site that does not answer');
+  fs.rmSync(dir, { recursive: true, force: true });
+
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
 })();

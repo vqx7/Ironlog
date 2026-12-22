@@ -416,9 +416,9 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then echo "::notice::v$v is tagged already"; exit 0; fi
           git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
   # The preview, pushed to its own repository with a token that can write there and nowhere else (PREVIEW_TOKEN, OWNER.md),
-  # given to the one step that pushes. The latest pull request to pass wins the one address. Files are copied by content
-  # (--checksum) and compared before the push: rsync's own check skips a file of the same size and second, and left r59's
-  # worker live under r61's page once.
+  # given to the one step that pushes. The latest pull request to pass wins the one address. Every file is put in place
+  # anew and compared before the push: a copy that skipped files of the same size and second left r59's worker live
+  # under r61's page once.
   preview:
     needs: test
     if: >-
@@ -444,7 +444,8 @@ jobs:
           for try in 1 2 3; do
             rm -rf out
             git -c http.extraheader="$auth" clone -q --depth 1 "https://github.com/$REPO.git" out
-            rsync -a --checksum --delete --exclude .git --exclude README.md site/ out/
+            find out -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md -exec rm -rf {} +
+            cp -a site/. out/
             if ! diff -r --exclude .git --exclude README.md site out; then echo "::error::the preview's repository would not match the build"; exit 1; fi
             cd out
             git config user.name "github-actions[bot]"
