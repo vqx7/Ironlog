@@ -1,0 +1,59 @@
+# What the outside reviews said, and what became of each point
+
+V relayed six critiques from other chats on 2026-12-20 and 21. Each point was checked against the code, then done,
+placed in a release, given to V to decide, or not taken, with why. A new critique is added here the day it comes, one
+line a point. The work itself stays in PENDING.md; this says only where each point went.
+
+## Rules, tests and reviews (2026-12-20)
+
+| Point | Where it stands |
+|---|---|
+| Rules should be automatic checks, not prose | Done. Words: `tests/wording.js`. One source for each name, address, version and number: `tests/hygiene.js` 4 and 7. Tests that test nothing: `scripts/mutate.js` weekly, and the `trust` job on every pull request |
+| Generated inputs for kg and lb and for targets | Partly. `tests/fuzz.js` and `tests/rows.js` generate logs and histories; the units and the targets have none. 2.99, NEW-379 |
+| A finding counts only with a reproduction | Done. CLAUDE.md, Check-ins and rules 10 and 11 |
+| Test in the iPhone's browser engine, at phone size | Done. Every suite runs in WebKit too |
+| Contrast and a speed budget | Done for both: `tests/design.js` (AA contrast), `tests/perf.js` (ceilings at three years of training), and timings from V's own phone in Diagnostics. Screen readers, the phone's text size and reduced motion: 3.1, NEW-353 |
+| Prove one account can't read another's rows | Done. On Postgres 15 and 17 and on the real test project, every pull request |
+| Code scanning, an update bot, secret scanning | The first two run. Secret scanning is a setting only V can check: OWNER.md, D5 |
+| An AI reviewer started by GitHub on every pull request | Not taken. It needs V's Claude sign-in stored in a public repository's settings and costs usage on every push; the same briefs run from `.claude/agents/` before a release |
+| A second company's AI reviews each stack | V decides, NEW-380 |
+| Crash reports and usage numbers from a service | Errors already reach the app's own log in the account. A service waits for V's privacy call: items 44 and 72 |
+| The rules saved as a skill, and in the project's instructions | Not needed once the work is in the repository: CLAUDE.md, `docs/STANDING.md` and `docs/GLOSSARY.md` load there, and the checks hold them |
+| About 140 project documents, many out of date | One handoff now, `docs/HANDOFF.md`. Deleting the old ones waits on V, NEW-351 |
+
+## Is the product run properly (2026-12-21)
+
+| Point | Where it stands |
+|---|---|
+| No database backup | Built. Starts when V adds two secrets, NEW-345 |
+| The database switches itself off when idle | Done. Pinged daily; the ping is checked daily |
+| Big releases sit unmerged | Done. Each merges when its own run is green (V, 2026-12-21) |
+| The preview shares the live sign-in | Open, waits on V's steps: item 23 |
+| Privacy note, health note, leak plan, terms | The plan is written, V to read it, NEW-347. The note is in Settings; a page before sign-up, NEW-346. Terms with a lawyer before a public launch, item 123 |
+| Only AI knows the code | A one-page start for an engineer with 2.97, NEW-352. A paid human review: item 135 |
+| Suites named after old releases | 2.99, CA-1 |
+| Too many trackers; use GitHub Issues | One tracker, PENDING.md. Issues not taken: the checks read the tracker, and a row needs its evidence beside the code it was found on |
+| Three names for one release | Done from 2.95.1: a tag and a CHANGELOG.md entry by version |
+| Nobody owns the whole picture | Done. `docs/OPERATIONS.md` before any task, and the daily check fails when it goes 14 days unread |
+
+## How fast teams work (2026-12-21)
+
+| Point | Where it stands |
+|---|---|
+| Build inside the repository on V's computer | Done 2026-12-21: `docs/HANDOFF.md` |
+| Automatic checks decide a merge | Done. The `test` check waits on every job |
+| Look at a ready-made sync tool before writing more sync code | Compared, `docs/SYNC-CHOICE.md`. V decides, NEW-356 |
+| Merge small changes as they are done | Done. Unfinished work stays on its branch, so no switches are needed yet |
+| Freeze new scope | Kept in the order: nothing new for lifters until Stack 2 is in. The 172 items stay V's list |
+| Main protected | On; whether it can be bypassed needs V's screenshot, NEW-360 |
+| Checks that email on failure, a limit on open releases, a weekly scorecard | Done. `scripts/operations.js`, daily. The limit is two open releases, not one, so the next can be tested while one runs |
+
+## The screens (2026-12-21)
+
+| Point | Where it stands |
+|---|---|
+| The first page doesn't say where the app runs or what it costs | V decides, NEW-358 |
+| "Next sets: 75 lb, up" may push the next set down | Tried on 2.95: it doesn't. The line appears under the last set, NEW-359 |
+| The menu button and photo out of line on a computer (V's screenshot) | Fixed in 2.95.1, NEW-357 |
+| "Accidentally scavenging for 1 million issues" (V): the app isn't judged as a whole | The plan's first whole-app walkthrough comes after Stack 3, which is late for this. V decides whether it comes first, NEW-381 |
+| "Post quantum" (V) | Checked: Ironlog has no public-key encryption of its own. The connections are GitHub's and Supabase's. The backups use AES-256 with V's passphrase, which a quantum computer is not known to break |

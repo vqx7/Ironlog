@@ -47,7 +47,7 @@ Last checked: 2026-12-21 (2.95.3)
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
-| Process | One handoff document for the project, replaced in place each release | OK | claude/START-HERE-ironlog.md in the project; deleting the older ones waits on V | NEW-351 |
+| Process | One handoff document for the project, replaced in place each release | OK | docs/HANDOFF.md; deleting the older ones waits on V | NEW-351 |
 | Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
 | Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Compared: docs/SYNC-CHOICE.md recommends keeping ours; V decides before 2.96 | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
