@@ -24,8 +24,9 @@ V is not a programmer. He reads plain words, version numbers and button names, n
    repository, on purpose: the date of the newest green run V showed goes in `docs/OPERATIONS.md` ("Backup last
    seen"), again every 14 days. Next for it: a login that can only read (NEW-388).
 2. The live site published by GitHub from `main` alone, once V approves, and the preview on its own address (NEW-389,
-   NEW-390): live since 2.95.4, published by its own job while the source was still the branch. Left: his steps 6 to 8
-   (OWNER.md, "The live site's lock"), then the two rehearsals (step 9).
+   NEW-390): live since 2.95.4, published by its own job while the source was still the branch. His steps 6 to 8 are
+   done, and the laptop's push to `gh-pages` changed nothing (2026-12-22). Claude's trial got through one way, a
+   workflow that names another environment, so NEW-395 waits on V's answer.
 3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
 4. The laptop's first change: the unit in All-Time Bests' heading (NEW-407; V, 2026-12-22). Not built here on purpose.
 5. On V's go to the plan (claude/ironlog-week-and-machine-plan.md in the project): two small faults that change or lose
@@ -40,7 +41,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 - His go to the plan of 2026-12-22, and one answer in it: should the gray reps be today's target (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - A second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- The live site's lock: steps 6 to 11 (OWNER.md).
+- The live site's lock: his answer to NEW-395, then deleting the trial's environment and branch (OWNER.md, step 9).
 - The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394). 2.96 keeps what
   reads them.
 - Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.

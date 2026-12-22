@@ -7,7 +7,7 @@ Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT
 ## Now
 
 1. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
-2. The live site's lock: the two things to clear and steps 1 to 5 are done (you, 2026-12-22, 09:11). Now steps 6 to 8 (about 5 minutes); 9 to 11 come later, each when Claude or the step says. It blocks the move to the laptop.
+2. The live site's lock: the two things to clear and steps 1 to 5 are done (you, 2026-12-22, 09:11). Steps 6 to 8 are done (you, 11:01), and the laptop's half of step 9 passed (11:09). Claude's half found one way past the lock (NEW-395 in PENDING.md, 11:14), so it waits on your answer. Yours now, 1 minute: **Settings** > **Environments** > `lock-trial` > delete it, and on the **Branches** page delete the branch `lock-trial`. The daily check fails until the environment is gone.
 3. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 4. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 5. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
