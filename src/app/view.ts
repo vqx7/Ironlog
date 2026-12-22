@@ -143,8 +143,9 @@ export function keepUnits(root: Node): void {
 }
 
 /* A title marked data-fit (the lines it may take, two if no number is given) that runs past them at its size, or whose
-   note's i wraps to a line of its own, is drawn a size smaller, step by step down to the smallest: a long name keeps to
-   its lines, its i beside its last word, where the phone's width allows, and a name that fits keeps the title's size. Its lines are the rows its words take as drawn, read again whenever the
+   note's i wraps to a line of its own, is drawn a size smaller: for its lines step by step down to the smallest, for its
+   i one size at most. A long name keeps to its lines, its i beside its last word where one size allows it, and a name
+   that fits keeps the title's size. Its lines are the rows its words take as drawn, read again whenever the
    screen is drawn or its width changes. */
 /** Rows closer than this are one line: the words of one line sit a pixel or two apart where an inline box starts. */
 const LINE_SLOP_PX = 6;
@@ -154,11 +155,20 @@ const FIT_STEPS = ['fit1', 'fit2', 'fit3'];
 export function fitLines(root: ParentNode): void {
   for (const el of root.querySelectorAll<HTMLElement>('[data-fit]')) {
     const most = Number(el.dataset.fit) || 2;
-    el.classList.remove(...FIT_STEPS);
-    for (const c of FIT_STEPS) {
-      if (linesOf(el) <= most && !iAlone(el)) break;
+    const at = (n: number): void => {
       el.classList.remove(...FIT_STEPS);
-      el.classList.add(c);
+      if (n) el.classList.add(FIT_STEPS[n - 1]);
+    };
+    // The size its lines need, down to the smallest.
+    let need = 0;
+    at(0);
+    while (need < FIT_STEPS.length && linesOf(el) > most) at(++need);
+    /* Its i, wrapped to a line of its own, may bring the name one size smaller to sit beside it, no more: past that
+       the i keeps its own line, as drawn, rather than the name dropping far below the titles around it (45°
+       Hyperextension at 375 px went from 24 px to 15). */
+    if (need < FIT_STEPS.length && iAlone(el)) {
+      at(need + 1);
+      if (iAlone(el) || linesOf(el) > most) at(need);
     }
   }
 }

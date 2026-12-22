@@ -4,6 +4,17 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.2
+
+- A message never covers what the app brings up: after "Done", the next exercise comes up below the message, so a thumb
+  on its buttons can't hit Undo by mistake.
+- The workout recap names each exercise as it was done: a "Counts With" variation's record and target under the same
+  name.
+- A long exercise name steps down one text size at most to keep its i beside it; past that the i sits on its own line.
+- "Make a Variation" says why a name is refused: "An exercise already has that name. Pick another."
+- For the project: the daily check waits on the backup's secrets instead of failing each morning; the tool that guards
+  the tests reads about 210 checks it could not see; the update bot sends each major update alone.
+
 ## 2.95.1
 
 - The account's database is backed up every night, encrypted, and restored into a throwaway database to prove the copy
@@ -11,7 +22,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - A daily operations check emails V when something is wrong: the live site not on the published build, no backup in two
   days, the database ping not run, the whole-project check overdue, or a release pull request left waiting; each run's
   page carries the week's scorecard (`scripts/operations.js`).
-- GitHub's test runs in eight parts at once instead of four, about half the wait.
+- GitHub's test runs in eight parts at once instead of four (its first full run took 56 minutes, against 70 to 77).
 - A merge into main that holds exactly the files its pull request passed every test with is published without
   running every test a second time; anything else runs them all.
 - Each release is tagged in git when it goes live, and listed here.

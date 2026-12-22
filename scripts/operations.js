@@ -42,12 +42,16 @@ async function operations({ get, repo, site, now, version, opsText }) {
     if (a > 0) backups.push(r);
   }
   const lastBackup = backups[0];
-  if (!lastBackup || ago(lastBackup.updated_at) > 2)
-    fails.push(
-      lastBackup
-        ? `the last backup is ${days(ago(lastBackup.updated_at))} old`
-        : 'no backup has been kept (OWNER.md, Backups: the two secrets)'
-    );
+  /* Before the two secrets are set, every nightly run passes and keeps nothing (backup.yml says why): the day waits on
+     them and does not fail, or GitHub would email V about it each morning. Once one backup is kept, two days without
+     another fails. */
+  const waiting = [];
+  const backupRuns = await runsOf('backup.yml');
+  if (lastBackup) {
+    if (ago(lastBackup.updated_at) > 2) fails.push(`the last backup is ${days(ago(lastBackup.updated_at))} old`);
+  } else if (backupRuns.length)
+    waiting.push('no backup yet: the nightly run is waiting on the two secrets (OWNER.md, Backups)');
+  else fails.push('the nightly backup has not run successfully');
 
   // The daily ping that keeps the database from pausing.
   const ping = (await runsOf('keepalive.yml'))[0];
@@ -116,6 +120,7 @@ async function operations({ get, repo, site, now, version, opsText }) {
     fails.length
       ? `**Needs attention:**\n${fails.map(f => `- ${f}`).join('\n')}`
       : '**Everything checked is in order.**',
+    ...(waiting.length ? ['', `**Waiting on you:**\n${waiting.map(w => `- ${w}`).join('\n')}`] : []),
     '',
     `Live: ${page.status === 200 && String(page.text || '').includes(version) ? `the build main publishes (${version})` : `not ${version}`}. Backups kept: ${kept} of 7 days. Database ping: ${ping ? `${days(ago(ping.updated_at))} ago` : 'never'}.`,
     `Test runs: ${week.length}, ${failed} failed${median != null ? `, ${median} minutes for a passing run (median)` : ''}.`,
@@ -128,7 +133,7 @@ async function operations({ get, repo, site, now, version, opsText }) {
     '|---|---|---|',
     ...(openRows.length ? openRows : ['| none | | |'])
   ].join('\n');
-  return { fails, card };
+  return { fails, waiting, card };
 }
 
 module.exports = { operations };
@@ -167,9 +172,10 @@ if (require.main === module) {
     .match(/APP_VERSION = '([^']+)'/) || [])[1];
   const opsText = fs.readFileSync(path.join(ROOT, 'docs', 'OPERATIONS.md'), 'utf8');
   operations({ get, repo, site: process.env.SITE || `https://${cfg.SITE_HOST}/`, now: Date.now(), version, opsText })
-    .then(({ fails, card }) => {
+    .then(({ fails, waiting, card }) => {
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, card + '\n');
       console.log(card);
+      for (const w of waiting) console.log(`::notice::${w}`);
       for (const f of fails) console.log(`::error::${f}`);
       process.exit(fails.length ? 1 : 0);
     })

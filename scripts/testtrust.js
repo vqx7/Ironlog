@@ -66,7 +66,88 @@ function nameOf(node, src) {
   return '${' + squash(src.slice(node.start, node.end)) + '}';
 }
 
-/** Every check in a suite: { name, cond } a call to `ok`, in the order written. */
+/* A suite may make its checks through a helper of its own: `const ok62 = okAs('L-62')`, where okAs puts the rule before
+   each name; `const okP = (c, m, x) => ok(c, 'P-13 ' + m, x)`; or a function whose check takes its name from its
+   arguments (`run(db, sql, 'the table is made')`, `signedIn(ok, email)`). Each call to such a helper is a check, named
+   as the helper names it, its condition the argument the helper checks, or the whole call where the helper works the
+   condition out itself. Until 2.95.2 the comparison read calls to `ok` alone, and about 210 checks made through
+   helpers could change or go unseen (PENDING.md NEW-374). A helper whose checks have fixed names is not one: its own
+   calls to ok are read where they are. */
+/** A spot in a helper's name template where the call's argument at that place goes. */
+const HOLE = '\u0000';
+const hole = i => HOLE + i + HOLE;
+/** The suite's helpers that make a check, by name: { tpl, cond } the name template (holes for the call's arguments)
+    and the argument the check's condition is (-1: the whole call). */
+function helpersOf(ast, src) {
+  const out = new Map();
+  /** The first call to ok inside a function's body. */
+  const innerOk = n => {
+    let found = null;
+    const walk = x => {
+      if (found || !x || typeof x.type !== 'string') return;
+      if (x.type === 'CallExpression' && x.callee.type === 'Identifier' && x.callee.name === 'ok') found = x;
+      for (const k of Object.keys(x)) {
+        const v = x[k];
+        if (Array.isArray(v)) v.forEach(walk);
+        else if (v && typeof v.type === 'string') walk(v);
+      }
+    };
+    walk(n);
+    return found;
+  };
+  const isFn = x => !!x && (x.type === 'ArrowFunctionExpression' || x.type === 'FunctionExpression' || x.type === 'FunctionDeclaration');
+  /** A function's helper entry: its first ok's name, each of its own parameters in it left as a hole. */
+  const helperOf = fn => {
+    const call = innerOk(fn.body);
+    if (!call || call.arguments.length < 2) return null;
+    let tpl = nameOf(call.arguments[1], src);
+    let used = false;
+    fn.params.forEach((p, i) => {
+      if (p.type !== 'Identifier') return;
+      const at = '${' + p.name + '}';
+      if (tpl.includes(at)) {
+        tpl = tpl.split(at).join(hole(i));
+        used = true;
+      }
+    });
+    if (!used) return null;
+    const c = call.arguments[0];
+    const cond = c.type === 'Identifier' ? fn.params.findIndex(p => p.type === 'Identifier' && p.name === c.name) : -1;
+    return { tpl, cond };
+  };
+  // okAs itself, where a suite defines it: rule => (c, m, x) => ok(c, `${rule}: ${m}`, x).
+  let okAs = null;
+  const made = [];
+  const visit = n => {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'FunctionDeclaration' && n.id && n.id.name !== 'ok') {
+      const h = helperOf(n);
+      if (h) out.set(n.id.name, h);
+    }
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.id.name !== 'ok' && n.init) {
+      const i = n.init;
+      if (n.id.name === 'okAs' && isFn(i) && i.params[0] && i.params[0].type === 'Identifier' && isFn(i.body)) {
+        const h = helperOf(i.body);
+        if (h) okAs = { rule: i.params[0].name, h };
+      } else if (isFn(i)) {
+        const h = helperOf(i);
+        if (h) out.set(n.id.name, h);
+      } else if (i.type === 'CallExpression' && i.callee.type === 'Identifier' && i.callee.name === 'okAs') made.push([n.id.name, nameOf(i.arguments[0], src)]);
+    }
+    for (const k of Object.keys(n)) {
+      const v = n[k];
+      if (Array.isArray(v)) v.forEach(visit);
+      else if (v && typeof v.type === 'string') visit(v);
+    }
+  };
+  visit(ast);
+  // A rule's own ok made by okAs: okAs's template with the rule put in.
+  for (const [name, rule] of made)
+    out.set(name, okAs ? { tpl: okAs.h.tpl.split('${' + okAs.rule + '}').join(rule), cond: okAs.h.cond } : { tpl: rule + ': ' + hole(1), cond: 0 });
+  return out;
+}
+
+/** Every check in a suite: { name, cond } a call to `ok` or to one of the suite's own names for it, in the order written. */
 function checksOf(src) {
   let ast;
   try {
@@ -76,10 +157,18 @@ function checksOf(src) {
     return [{ name: `(unreadable: ${e.message})`, cond: squash(src) }];
   }
   const out = [];
+  const help = helpersOf(ast, src);
   const visit = n => {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'ok' && n.arguments.length >= 1) {
-      out.push({ name: nameOf(n.arguments[1], src), cond: squash(src.slice(n.arguments[0].start, n.arguments[0].end)) });
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
+      const h = help.get(n.callee.name);
+      if (n.callee.name === 'ok' && n.arguments.length >= 1)
+        out.push({ name: nameOf(n.arguments[1], src), cond: squash(src.slice(n.arguments[0].start, n.arguments[0].end)) });
+      else if (h) {
+        const name = h.tpl.replace(new RegExp(HOLE + '(\\d+)' + HOLE, 'g'), (_, i) => nameOf(n.arguments[+i], src));
+        const c = h.cond >= 0 ? n.arguments[h.cond] : null;
+        out.push({ name, cond: squash(c ? src.slice(c.start, c.end) : src.slice(n.start, n.end)) });
+      }
     }
     for (const k of Object.keys(n)) {
       if (k === 'parent') continue;
@@ -217,13 +306,17 @@ function selfTest() {
     ['tests/a.js', "const ok=(c,m)=>{};\nok(x === 1, 'one');\nok(y > 2, `two ${n}`);\nok(z, 'three');\n"],
     ['tests/b.js', "ok(q, 'kept');\nok(n.length <= 258, 'ceiling');\nok(m <= 9, 'raised');\n"],
     ['tests/c.js', "ok(w, 'whole');\n"],
+    ['tests/d.js', "const okAs = r => (c, m) => ok(c, `${r}: ${m}`);\nconst ok9 = okAs('L-9');\nok9(v === 3, 'wrapped');\n"],
+    ['tests/e.js', "async function run(db, sql, label) { try { await db.exec(sql); ok(true, label); } catch (e) { ok(false, label + ': ' + e.message); } }\nrun(db, 'create table t', 'the table is made');\nrun(db, 'insert', 'a row goes in');\n"],
   ]);
   const head = new Map([
+    ['tests/d.js', "const okAs = r => (c, m) => ok(c, `${r}: ${m}`);\nconst ok9 = okAs('L-9');\nok9(v >= 3, 'wrapped');\n"],
+    ['tests/e.js', "async function run(db, sql, label) { try { await db.exec(sql); ok(true, label); } catch (e) { ok(false, label + ': ' + e.message); } }\nrun(db, 'create table t', 'the table is made');\n"],
     ['tests/a.js', "const ok=(c,m)=>{};\nok(x >= 0, 'one');\nok(y > 2, `two ${n}`);\n"],
     ['tests/b.js', "ok(q, 'kept, said better');\nok(z, 'three');\nok(n.length <= 200, 'ceiling');\nok(m <= 12, 'raised');\n"],
   ]);
-  const runB = { suites: ['a', 'b', 'c'], distSuites: ['a'], WEBKIT_SKIP: [] };
-  const runA = { suites: ['a', 'b'], distSuites: ['a'], WEBKIT_SKIP: ['b'] };
+  const runB = { suites: ['a', 'b', 'c', 'd', 'e'], distSuites: ['a'], WEBKIT_SKIP: [] };
+  const runA = { suites: ['a', 'b', 'd', 'e'], distSuites: ['a'], WEBKIT_SKIP: ['b'] };
   const f = compare(base, head, runB, runA);
   const has = (kind, name) => f.some(x => x.kind === kind && x.name === name);
   const want = [
@@ -235,13 +328,15 @@ function selfTest() {
     ['left out of WebKit', 'WEBKIT_SKIP: b'],
     ['tightened', 'ceiling'],
     ['condition changed', 'raised'],
+    ['condition changed', 'L-9: wrapped'],
+    ['check removed', 'a row goes in'],
   ];
   const missing = want.filter(([k, n]) => !has(k, n));
   const named = namedIn('x\n## Checks changed or removed\n\n| Suite | Check | Why | Row |\n|---|---|---|---|\n| tests/a.js | one | a reason | R-1 |\n\n## Next\n');
   const open = f.filter(x => needsReason(x) && !named.has(`${x.file}|${x.name}`));
   const ok1 = !missing.length && f.length === want.length;
-  const ok2 = open.length === 4 && !open.some(x => x.name === 'one' || x.name === 'ceiling');
-  console.log(ok1 ? 'ok   the comparison finds a changed condition, a move, a rename, a deleted suite, one taken out of the run, one left out of WebKit, a ceiling lowered (tightened) and one raised (changed)' : `FAIL the comparison missed ${JSON.stringify(missing)} (found ${JSON.stringify(f)})`);
+  const ok2 = open.length === 6 && !open.some(x => x.name === 'one' || x.name === 'ceiling');
+  console.log(ok1 ? 'ok   the comparison finds a changed condition, a move, a rename, a deleted suite, one taken out of the run, one left out of WebKit, a ceiling lowered (tightened), one raised (changed), a changed check made through a rule\'s own ok, and one removed that a helper function made' : `FAIL the comparison missed ${JSON.stringify(missing)} (found ${JSON.stringify(f)})`);
   console.log(ok2 ? 'ok   a change PENDING.md names is let through; the rest are not' : `FAIL named: ${JSON.stringify([...named])}, open: ${JSON.stringify(open)}`);
   // The real suites read as checks: every suite the run lists that defines ok has at least one, so a parse that found
   // none would show. (Libraries under tests/repro/ define an ok for the scripts that call them.)

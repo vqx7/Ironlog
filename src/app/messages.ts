@@ -432,10 +432,10 @@ const TABLE = {
     'Your Own Exercise made in a swap'
   ),
   exerciseCreated: fixed('tap', 'Exercise created', 'Your Own Exercise made from Settings'),
-  variationOwnName: fixed(
+  exerciseNameTaken: fixed(
     'tap',
-    'Give the variation a name of its own',
-    'Make a Variation with the name of an exercise there is already'
+    'An exercise already has that name. Pick another.',
+    'Make a Variation with the name of an exercise there is already, a library one included'
   ),
   variationMade: valued(
     'tap',

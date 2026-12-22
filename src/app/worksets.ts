@@ -106,7 +106,7 @@ import { say, sayWith, toastTakeBack } from './toast';
 import { confirmBox, rerenderKeepScroll } from './page';
 import { bottomBarsTop, startTimer } from './timer';
 import { copyName, unname } from './machines';
-import { pageBy, pageEl, pageMost, pageTo, pageY } from './frame';
+import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
 import type { MsgVals } from './messages';
 
@@ -1449,11 +1449,8 @@ function foldGlide(a1: HTMLElement, top0: number): void {
     sm = parseFloat(cs.scrollMarginTop) || 0;
   // Where scrolling it into view puts it: its own scroll margin under the frame's top (the status bar's bottom), the
   // frame's own scroll padding too if it has one. a is on the screen, so the frame's top is taken off.
-  const pe = pageEl();
-  const sp = parseFloat(getComputedStyle(pe).scrollPaddingTop) || 0;
-  const ft = pe.id === 'page' ? pe.getBoundingClientRect().top : 0;
   const most = pageMost();
-  const y1 = Math.max(0, Math.min(most, y0 + a - ft - sm - sp));
+  const y1 = Math.max(0, Math.min(most, y0 + a - frameTop() - sm));
   const vEnd = y0 + a - y1;
   const held = Math.max(0, top0 - a);
   let calm = false;
