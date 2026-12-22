@@ -185,10 +185,10 @@ const BUSY: Partial<Record<AcctMode, string>> = {
   forgot: 'Sending the Link',
   newpw: 'Saving'
 };
-/** On the preview, whose code nobody has merged yet and whose accounts are the live app's until it has its own: sign in with a test account. */
+/** On the preview, whose accounts are its own: the app's account is not one of them. */
 function testAcctLine(mode: AcctMode): TemplateResult | typeof nothing {
   return ENV === 'preview' && (mode === 'signin' || mode === 'signup')
-    ? html`<p class="small" id="testAcct"><b>Test version.</b> Use a test account here, not your own.</p>`
+    ? html`<p class="small" id="testAcct"><b>Test version.</b> It has accounts of its own. Yours in ${APP_NAME} isn't one of them.</p>`
     : nothing;
 }
 

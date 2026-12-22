@@ -308,7 +308,7 @@ alter function public.ping() set search_path = '';
 
 ## Part 5: the preview build's table (added in r24, about 2 minutes)
 
-The preview build (vqx7.github.io/ironlog-preview/ since 2.95.4) uses the same project and the same accounts until it has its own (items 23 and 84). Sign in there with a test account, never your own: its code is not merged yet. It syncs to its own table, so nothing tried in a preview reaches your real log. Until this step is done, the preview works on the phone only and Your data says "Preview sync is not set up yet".
+Since 2.95.5 the preview (vqx7.github.io/ironlog-preview/) no longer uses this project. Its accounts and tables are in the test project, in a schema named `preview` that the workflow makes from this file's own SQL (`scripts/preview-sql.js`), so there is nothing to paste for it. The tables below stay in the live project, unused, until the old saving method is taken out (2.96); your step for removing them comes with it. As it was from r24 to 2.95.4:
 
 1. Supabase > SQL Editor > New query. Paste this and Run:
 

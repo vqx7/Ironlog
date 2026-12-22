@@ -65,12 +65,20 @@ fs.copyFileSync(path.join(NM, 'three/build/three.module.min.js'), path.join(DIST
 // It holds the project URL and the publishable key, both public by design:
 // the database's row level security decides what each signed-in person can
 // read. The secret key never goes anywhere near this repo.
+// The preview's accounts are its own (2.95.5, items 23 and 84): the test project's, whose address and publishable key the
+// workflow gives as it builds (PREVIEW_SUPABASE_URL, PREVIEW_SUPABASE_KEY), never the live project's. A preview built
+// without them does not build, so code nobody has merged never meets a real account.
 const CFG_FILE = path.join(ROOT, 'supabase.config.json');
-const cloudCfg = fs.existsSync(CFG_FILE) ? JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')) : null;
+const liveCfg = fs.existsSync(CFG_FILE) ? JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')) : null;
+const cloudCfg = PREVIEW ? { url: (process.env.PREVIEW_SUPABASE_URL || '').replace(/\/+$/, ''), key: process.env.PREVIEW_SUPABASE_KEY || '' } : liveCfg;
+if (PREVIEW) {
+  must(cloudCfg.url && cloudCfg.key, 'the preview needs its own project: PREVIEW_SUPABASE_URL and PREVIEW_SUPABASE_KEY');
+  must(!liveCfg || (cloudCfg.url !== liveCfg.url && cloudCfg.key !== liveCfg.key), "the preview must never use the live app's accounts");
+}
 if (cloudCfg) {
-  must(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cloudCfg.url || ''), 'supabase.config.json: url must look like https://<project>.supabase.co');
-  must(/^sb_publishable_/.test(cloudCfg.key || '') || /^eyJ/.test(cloudCfg.key || ''), 'supabase.config.json: key must be the publishable (or legacy anon) key');
-  must(!/secret|service_role/i.test(cloudCfg.key), 'supabase.config.json: never the secret key');
+  must(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cloudCfg.url || ''), 'the account settings: url must look like https://<project>.supabase.co');
+  must(/^sb_publishable_/.test(cloudCfg.key || '') || /^eyJ/.test(cloudCfg.key || ''), 'the account settings: key must be the publishable (or legacy anon) key');
+  must(!/secret|service_role/i.test(cloudCfg.key), 'the account settings: never the secret key');
   fs.copyFileSync(path.join(NM, '@supabase/supabase-js/dist/umd/supabase.js'), path.join(DIST, 'vendor/supabase.js'));
   // cloud.js gets the values it needs from src/app/config.ts written in at
   // build time (r49), not from a global set at run time: its sign-in storage

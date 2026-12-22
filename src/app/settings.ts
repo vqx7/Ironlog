@@ -661,6 +661,16 @@ function safetyLine(): TemplateResult {
 /** Where the data lives and what leaves the device, plainly. */
 function privacyLine(): TemplateResult {
   const claude = inClaude();
+  // The preview's accounts are in the project the app's own checks run on, so the app's promises are not made there.
+  if (ENV === 'preview')
+    return noteLine(
+      'privacy',
+      'Privacy',
+      'a test version, on a test server.',
+      `No ads, no tracking. With an account here, your log is also kept on a test server that ${APP_NAME}'s own checks use, with no backups. The app owner can see it. Nothing here reaches your ${APP_NAME} account.`,
+      `Never type your ${APP_NAME} password here. To delete an account made here, ask the app owner.`,
+      'About privacy'
+    );
   if (!claude && AUTH() && acct.user)
     return noteLine(
       'privacy',

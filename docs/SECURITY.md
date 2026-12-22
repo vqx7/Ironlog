@@ -11,7 +11,7 @@ that changes any of it; brought current in 2.92 (2026-12-20), whose additions ar
   one row per document, readable only by its own account (row level security) and by V as the project's owner
   (Table Editor).
 - **One row per record** (2.78): from 2.78 the same project also holds each record of the log as a row of its own
-  (`records`, and `records_preview` for the preview), beside the documents, under the same row level security and
+  (`records`), beside the documents, under the same row level security and
   visible to V in the Table Editor. A phone can add and change its account's rows and never delete one; the
   database works out each row's checksum itself. Deleting an account deletes them.
 - **Problem reports** go to the `feedback` table: anyone signed in can add one, only accounts in `feedback_readers`
@@ -134,10 +134,21 @@ Tracked for later:
 - **365**: problem reports encrypted, with an alert when one arrives. Decision pending.
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
-- **Items 23 and 84**: the preview has an address of its own since 2.95.4 (339 m), so its code can read nothing the live
-  app keeps on a phone. It still uses the live app's accounts: signed in with a real one, its code could read and change
-  that account's real log. Until it has its own database schema and accounts in the test project, only a test account
-  signs in there, and its sign-in says so.
+
+Also now, for code nobody has merged yet: the preview has an address of its own since 2.95.4, so it can read nothing the
+live app keeps on a phone, and accounts of its own since 2.95.5 (the test project's, in a schema of its own). A preview
+does not build with the live project's settings (`scripts/build.js`; `tests/preview.js`, `tests/hygiene.js`). That stops a
+mistake, not a pull request written to harm, which could change the check: so nobody types their Ironlog password in the
+preview, and its sign-in says its accounts are its own. What V restores there from a backup is a copy of his own log, in
+a project whose database password the checks of every pull request hold. No other lifter's data is in it. Its address
+and publishable key are public, as the live app's are, and it takes sign-ups without a confirmed email, so a stranger
+could fill it and stop every merge: V turns its sign-ups off once his test account is made (`OWNER.md`). A computer's
+browser signed in at `vqx7.github.io` before 2026-10-02 may still hold an old log there, the preview's address now:
+`OWNER.md` says how to clear it. The
+preview's token can write only to the preview's repository, and a pull request's files can't take it (`tests/hygiene.js`
+16); a branch that changes the workflow itself could, and could then change what the preview shows, nothing else.
+AI crawlers are not turned away from the preview (robots.txt counts only at the top of
+a site); the page's own tag keeps it out of search.
 
 ### 5. Someone changes the code or the site
 

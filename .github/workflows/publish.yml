@@ -260,13 +260,8 @@ jobs:
           node-version: 22
       - name: Install
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: The app's calls on the test project
-        env:
-          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
-          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
-          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
-        run: node tests/supabase-real.js
-      - name: The same on the SQL without the workout's "over the copy read" rule must fail
+      # The broken copies first: the last run leaves the tables with every rule on.
+      - name: The app's calls on the SQL without the workout's "over the copy read" rule must fail
         if: steps.ready.outputs.go == 'yes'
         env:
           SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
@@ -282,6 +277,12 @@ jobs:
           SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
         run: |
           if node tests/supabase-real.js --broken rls; then echo "::error::tests/supabase-real.js passed with the preview documents' row rule opened"; exit 1; fi
+      - name: The app's calls on the test project
+        env:
+          SUPA_TEST_URL: ${{ secrets.SUPA_TEST_URL }}
+          SUPA_TEST_ANON_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
+          SUPA_TEST_DB_URL: ${{ secrets.SUPA_TEST_DB_URL }}
+        run: node tests/supabase-real.js
   # Tests that can be trusted (2.92, item 172): a pull request may not delete a suite or a check, change what a check
   # asserts, take a suite out of the run or leave one out of WebKit unless PENDING.md's table "Checks changed or
   # removed" names it with the reason (scripts/testtrust.js). The comparison is first run on a planted deletion, change
@@ -357,17 +358,28 @@ jobs:
         with:
           path: dist/
           retention-days: 30
+      # Its accounts are the test project's (2.95.5), whose address and publishable key are public by design once built.
+      # The update bot's and a fork's runs have neither, and publish no preview.
       - name: Build the preview
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          PREVIEW_SUPABASE_URL: ${{ secrets.SUPA_TEST_URL }}
+          PREVIEW_SUPABASE_KEY: ${{ secrets.SUPA_TEST_ANON_KEY }}
         run: node scripts/build.js --preview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned to its commit (NEW-36)
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
         with:
           name: preview
           path: dist-preview/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
   # The live site (NEW-389). GitHub Pages takes it from this job and from no branch; the github-pages environment lets
   # only main in, and waits for V's approval (NEW-390). It installs nothing and runs nothing of this repository's, so no
   # outside package runs where its token is (NEW-387; tests/hygiene.js 16). Until 2.95.4 a push to gh-pages, which no

@@ -87,7 +87,11 @@ function start(root) {
     req.on('data', c => { body += c; });
     req.on('end', () => {
       const u = new URL(req.url, 'http://x');
-      const p = u.pathname;
+      let p = u.pathname;
+      /* The preview's own schema (2.95.5), asked for as the Data API is asked, by a header: the same tables under the
+         names this stand-in keeps them by. */
+      if (p.startsWith('/rest/v1/') && (req.headers['accept-profile'] || req.headers['content-profile']) === 'preview')
+        p = p.replace(/^\/rest\/v1\/(rpc\/)?(docs|records|app_errors)(?=$|_)/, '/rest/v1/$1$2_preview');
       if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }); res.end(); return; }
       const json = () => { try { return body ? JSON.parse(body) : {}; } catch (e) { return {}; } };
       if (p.startsWith('/auth/v1/') || p.startsWith('/rest/v1/')) log.push(`${req.method} ${p}${u.search}`);
@@ -234,7 +238,7 @@ function start(root) {
       if (p === '/rest/v1/docs' || p === '/rest/v1/docs_preview') {
         const docsRoute = () => {
           const rows = p === '/rest/v1/docs' ? rowsLive : rowsPreview;
-          if (rows === rowsPreview && !pvOn) return send(res, 404, { code: 'PGRST205', message: "Could not find the table 'public.docs_preview' in the schema cache" });
+          if (rows === rowsPreview && !pvOn) return send(res, 404, { code: 'PGRST205', message: "Could not find the table 'preview.docs' in the schema cache" });
           const c = caller(req);
           if (c && c.expired) return send(res, 401, { code: 'PGRST303', message: 'JWT expired' });
           if (!c) return send(res, 401, { code: '42501', message: 'permission denied for table docs' });

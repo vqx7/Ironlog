@@ -15,7 +15,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 ## Where things stand
 
 - 2.92 to 2.95.3 are live (2.95.3 on 2026-12-21 at 19:32 PT, pull request #157, build r147).
-- Stack 1 is finished except 2.95.4 (the preview's own address) and the preview's own accounts after it (item 23).
+- Stack 1 ends with 2.95.4 (the live site's lock, the preview's own address) and 2.95.5 (the preview's own accounts).
 - `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
 
 ## Next, in order
@@ -37,8 +37,9 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 - Keep our own sync, or a ready-made tool: `docs/SYNC-CHOICE.md` recommends ours (NEW-356). Before 2.96.
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- The live site's lock: steps 1 to 5, then 6 to 9 when told (OWNER.md).
-- Which of the eight accounts still on the old format to keep (NEW-394). Before 2.96.
+- The live site's lock: the two things to clear and steps 1 to 5, then 6 to 11 when told (OWNER.md).
+- The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394). 2.96 keeps what
+  reads them.
 - Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the
   rate-limits screenshot; the 2.93 phone check; deleting the old START-HERE documents (NEW-351).

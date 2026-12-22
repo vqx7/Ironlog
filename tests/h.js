@@ -167,9 +167,11 @@ function cspFix(html, fakeBase) {
    running suites side by side (r44) and sets IRONLOG_BUILT for its children,
    since scripts/build.js starts by deleting dist/ and a rebuild in one suite
    would pull it from under another. A suite run on its own still builds. */
+/** The project a preview built for the suites names: no real one, and never the live app's. */
+const PREVIEW_PROJECT = { PREVIEW_SUPABASE_URL: 'https://previewproject.supabase.co', PREVIEW_SUPABASE_KEY: 'sb_publishable_preview' };
 function build(preview) {
   if (process.env.IRONLOG_BUILT === '1') return;
-  require('child_process').execFileSync('node', [path.join(__dirname, '..', 'scripts', 'build.js'), ...(preview ? ['--preview'] : [])], { stdio: 'ignore' });
+  require('child_process').execFileSync('node', [path.join(__dirname, '..', 'scripts', 'build.js'), ...(preview ? ['--preview'] : [])], { stdio: 'ignore', env: { ...process.env, ...PREVIEW_PROJECT } });
 }
 /* Teardown that cannot hold a suite to the runner's 15 minutes: closing a
    context, the browser or a server goes on after `ms` either way, with a line
@@ -329,4 +331,4 @@ async function wkDate(page, v) {
 /* The page joins a number to its unit with a no-break space where text is drawn (keepUnits, view.ts), so a line built
    from the engine's or a format's words, with a plain space, is compared with the screen as the page draws it. */
 const asDrawn = s => String(s).replace(/(\d)\x20(lb|kg|km|mi|cm|min|sec)\b/g, '$1\u00a0$2');
-module.exports = { open, tab, asDrawn, cspFix, build, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };
+module.exports = { open, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

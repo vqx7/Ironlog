@@ -68,10 +68,10 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   /* ---------- the app's own account code, in Node with a stand-in window ---------- */
   const text = fs.readFileSync(path.join(ROOT, 'scripts/cloud-supabase.js'), 'utf8').replace(/\{\{(\w+)\}\}/g, (m, k) => String(cfg[k]));
   const lib = fs.readFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), 'utf8');
-  function phone(name) {
+  function phone(name, preview) {
     const store = new Map();
     const localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size; } };
-    const win = { IRONLOG_SUPABASE: { url: URL, key: KEY }, localStorage, location: { hash: '', href: 'https://ironapp.org/', origin: 'https://ironapp.org', protocol: 'https:', pathname: '/' }, navigator: { standalone: false, onLine: true, userAgent: 'node ' + name }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, visibilityState: 'visible' } };
+    const win = { IRONLOG_ENV: preview ? 'preview' : undefined, IRONLOG_SUPABASE: { url: URL, key: KEY }, localStorage, location: { hash: '', href: 'https://ironapp.org/', origin: 'https://ironapp.org', protocol: 'https:', pathname: '/' }, navigator: { standalone: false, onLine: true, userAgent: 'node ' + name }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, visibilityState: 'visible' } };
     win.top = win; win.self = win; win.window = win; win.globalThis = win;
     const ctx = vm.createContext(Object.assign(win, { WebSocket: globalThis.WebSocket || class { constructor() { throw new Error("no realtime here"); } }, console, setTimeout, clearTimeout, setInterval, clearInterval, fetch, AbortController, Headers, Request, Response, URL: globalThis.URL, URLSearchParams, TextEncoder, TextDecoder, crypto: globalThis.crypto, atob, btoa, structuredClone, queueMicrotask, Promise }));
     vm.runInContext(lib, ctx);
@@ -79,8 +79,8 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
     return win;
   }
   const pw = crypto.createHash('sha256').update('ironlog ci ' + DB).digest('hex').slice(0, 24) + 'Aa1!';
-  async function account(email) {
-    const P = phone(email);
+  async function account(email, preview) {
+    const P = phone(email, preview);
     if (FAKE && !fake.users.has(email)) fake.addUser(email, pw);
     let r = await P.ironlogAuth.signIn(email, pw).then(() => 'in', e => String(e.message || e));
     if (r !== 'in' && !FAKE) { await P.ironlogAuth.signUp(email, pw).catch(() => {}); r = await P.ironlogAuth.signIn(email, pw).then(() => 'in', e => String(e.message || e)); }
@@ -213,6 +213,39 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
     const after = count();
     ok(!leaks.length, '10. in each of the eight tables, the second account and a visitor signed out read none of the first account\'s rows, add none as it, change none and delete none', leaks);
     ok(TABLES.every(t => after[t] === before[t]) && psql(`select data::text from public.docs_preview where user_id = '${A.id}' and path = 'data/users/${A.id}/ci-pv';`).trim() === '{"v": 1}', '10. the first account\'s rows are as they were', { before, after });
+  }
+
+  /* ---------- 11. The preview's own tables (2.95.5): made here, for the preview this pull request publishes ---------- */
+  {
+    if (!FAKE) console.log(require('../scripts/preview-sql').previewTables(psql) ? "note 11. the preview's tables made from this SUPABASE.md" : "note 11. the preview's tables are this SUPABASE.md's already");
+    const PA = await account('ci-a@ironapp.org', true), PB = await account('ci-b@ironapp.org', true);
+    // The Data API serves the preview's schema once it has read its settings again: asked until it does.
+    let first = null;
+    for (let i = 0; i < 40 && first === null; i++) { first = await PA.db.rows.digest().catch(() => null); if (first === null) await wait(1500); }
+    ok(first && typeof first.n === 'number', "11. the preview's own schema answers the preview's account code", first);
+    const id = 'pv' + Date.now();
+    const put = await PA.db.rows.push([row(id, 1000)]).then(r => !!(r && r.rows), e => String(e.message));
+    const back = await PA.db.rows.pull(0, 500).catch(e => String(e.message));
+    ok(put === true && back.rows.some(r => r.id === id) && (await PA.db.rows.guarded()) === true, '11. a record written on the preview is read back there', { put });
+    ok(!(await A.db.rows.pull(0, 500)).rows.some(r => r.id === id), "11. and is in none of the public schema's tables");
+    ok(!(await PB.db.rows.pull(0, 500)).rows.some(r => r.id === id), '11. another account of the preview reads none of it');
+    const bare = await fetch(URL + '/rest/v1/records?select=id&limit=5', { headers: { apikey: KEY, 'Accept-Profile': 'preview' } }).then(async r => ({ status: r.status, body: await r.text() }));
+    ok(bare.status >= 400 || bare.body.trim() === '[]', '11. signed out, it reads nothing', bare);
+    // Every table of the schema, by the catalog, and a crossing tried on each one the app reads or writes there.
+    if (!FAKE) {
+      const cat = psql(`select tablename || ':' || case when rowsecurity then 'on' else 'off' end from pg_tables where schemaname = 'preview' order by 1;`).trim().split('\n').filter(Boolean);
+      ok(cat.join() === 'app_errors:on,docs:on,records:on', "11. every table in the preview's schema has row level security on", cat);
+      const tB = JSON.parse(PB.P.localStorage.getItem(`${cfg.STORAGE_ID}-preview.auth`) || '{}').access_token;
+      const as = (method, table, body) => fetch(`${URL}/rest/v1/${table}${method === 'GET' ? '?select=user_id&limit=50' : ''}`, { method, headers: { apikey: KEY, Authorization: 'Bearer ' + tB, 'Content-Type': 'application/json', Prefer: 'return=minimal', [method === 'GET' ? 'Accept-Profile' : 'Content-Profile']: 'preview' }, body: body && JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.text() }));
+      psql(`insert into preview.docs (user_id, path, data) values ('${PA.id}', 'ci', '{}') on conflict do nothing; insert into preview.app_errors (user_id, version, build, screen, area, message, stack, browser) values ('${PA.id}', '1', 'b', 'today', 'ci', 'm', '', 'node');`);
+      const leaks = [];
+      for (const t of ['docs', 'records', 'app_errors']) { const r = await as('GET', t); if (r.status < 300 && r.body.includes(PA.id)) leaks.push(`read ${t}`); }
+      for (const [t, b] of [['docs', { user_id: PA.id, path: 'ci2', data: {} }], ['records', { user_id: PA.id, kind: 'session', id: 'x', body: '{}' }], ['app_errors', { user_id: PA.id, version: '1', build: 'b', screen: 's', area: 'a', message: 'm', stack: '', browser: 'n' }]]) { const r = await as('POST', t, b); if (r.status < 300) leaks.push(`wrote ${t} as another`); }
+      ok(!!tB && !leaks.length, '11. another account reads none of the first\'s rows in any of them, and writes none as it', leaks);
+      psql(`delete from preview.app_errors where user_id = '${PA.id}'; delete from preview.docs where user_id = '${PA.id}';`);
+    }
+    ok(PA.P.ironlogFeedback === undefined && PA.P.ironlogAuth.deleteAccount === undefined, '11. the preview has no report service and no Delete my account');
+    if (!FAKE) psql(`delete from preview.records where user_id in ('${PA.id}', '${PB.id}'); delete from preview.docs where user_id in ('${PA.id}', '${PB.id}');`);
   }
 
   /* ---------- 9. Clears its tables; the two accounts stay ---------- */

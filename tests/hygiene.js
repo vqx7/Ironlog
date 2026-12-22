@@ -959,13 +959,23 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-dist-'));
     for (const [kind, args] of [['live', []], ['preview', ['--preview']]]) {
       const dir = path.join(tmp, kind);
-      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], { encoding: 'utf8', cwd: ROOT });
+      const own = require('./h').PREVIEW_PROJECT;
+      const b = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), ...args, '--out', dir], { encoding: 'utf8', cwd: ROOT, env: { ...process.env, ...own } });
       if (b.status !== 0) { ok(false, `scripts/build.js builds the ${kind} app`, (b.stdout + b.stderr).trim().split('\n').slice(-3)); continue; }
       const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
       const all = scripts(html), app = [...all].sort((a, b) => b.length - a.length)[0];
       ok(app === pageApp, `the ${kind} build's app script is index.html's, byte for byte`);
-      const acct = `window.IRONLOG_SUPABASE=${JSON.stringify({ url: cloud.url, key: cloud.key })};`;
-      ok(all.includes(acct), `the ${kind} build's account settings are supabase.config.json's`);
+      // The live app's are the repository's; the preview's are the project its build was given, never the live one (2.95.5).
+      const acct = `window.IRONLOG_SUPABASE=${JSON.stringify(kind === 'live' ? { url: cloud.url, key: cloud.key } : { url: own.PREVIEW_SUPABASE_URL, key: own.PREVIEW_SUPABASE_KEY })};`;
+      ok(all.includes(acct), `the ${kind} build's account settings are ${kind === 'live' ? "supabase.config.json's" : 'those of the project it was given'}`);
+      if (kind === 'preview') {
+        const host = new URL(cloud.url).host;
+        const text = fs.readdirSync(dir).filter(f => /\.(html|js|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+        ok(!text.includes(host) && !text.includes(cloud.key), "nothing in the preview names the live app's project");
+        const tried = [['given nothing', { PREVIEW_SUPABASE_URL: '', PREVIEW_SUPABASE_KEY: '' }], ["given the live app's", { PREVIEW_SUPABASE_URL: cloud.url, PREVIEW_SUPABASE_KEY: cloud.key }], ["given the live app's address alone", { PREVIEW_SUPABASE_URL: cloud.url + '/', PREVIEW_SUPABASE_KEY: 'sb_publishable_other' }]]
+          .filter(([, env]) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build.js'), '--preview', '--out', path.join(tmp, 'no')], { cwd: ROOT, env: { ...process.env, ...env } }).status === 0).map(([w]) => w);
+        ok(!tried.length, "a preview does not build with no project of its own, or with the live app's", tried);
+      }
       const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
       const want = all.map(t => `'sha256-${crypto.createHash('sha256').update(t, 'utf8').digest('base64')}'`);
       ok(want.every(h => csp.includes(h)) && (csp.match(/'sha256-/g) || []).length === want.length, `the ${kind} build's Content Security Policy allows exactly its ${all.length} inline scripts`);
@@ -1535,6 +1545,28 @@ const MSGS = (() => {
   const was = "on:\n  schedule:\n    - cron: '1 1 * * *'\njobs:\n  backup:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    env:\n      SRC_URL: ${{ secrets.SUPA_DB_URL }}\n    steps:\n      - name: Install\n        run: npm install\n        env:\n          T: ${{ secrets.OTHER }}\n      - run: node scripts/backup.js\n";
   const found = broken('was.yml', was, () => true);
   ok(['whole job', 'installs holds', 'may write to the repository installs', 'of this public repository', 'npm in the job', 'needs a package'].every(w => found.some(x => x.includes(w))), 'and the check finds each of those faults in the backup as it was', found);
+  // The preview's publish step is run as written, on a pull request's files that try to turn it: a git folder, a link or a
+  // CNAME stops it before it calls git, which is the first thing to be given the token.
+  const sh = (fs.readFileSync(path.join(dir, 'publish.yml'), 'utf8').split('- name: Publish the preview\n')[1].match(/^ {8}run: \|\n((?: {10}.*\n|\n)+)/m) || ['', ''])[1].replace(/^ {10}/gm, '');
+  const tryWith = (plant, token = 'planted') => {
+    const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ironlog-preview-')), site = path.join(d, 'site'), bin = path.join(d, 'bin');
+    fs.mkdirSync(site); fs.mkdirSync(bin); fs.writeFileSync(path.join(site, 'index.html'), 'x'); plant(site);
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ntouch "${d}/called"\nexit 1\n`, { mode: 0o755 });
+    const r = require('child_process').spawnSync('bash', ['-e', '-c', sh], { cwd: d, encoding: 'utf8', timeout: 20000, env: { PATH: `${bin}:${process.env.PATH}`, PREVIEW_TOKEN: token, REPO: 'a/b', SAID: 's', GITHUB_REPOSITORY_OWNER: 'a', GITHUB_STEP_SUMMARY: path.join(d, 'sum') } });
+    const called = fs.existsSync(path.join(d, 'called'));
+    fs.rmSync(d, { recursive: true, force: true });
+    return { status: r.status, called, said: (r.stdout.match(/::error::.*/) || [''])[0] };
+  };
+  const tricks = {
+    'a git folder': d => { fs.mkdirSync(path.join(d, '.git')); fs.writeFileSync(path.join(d, '.git', 'config'), '[core]\n'); },
+    'a git folder deeper': d => fs.mkdirSync(path.join(d, 'a', '.git'), { recursive: true }),
+    'a git file': d => fs.writeFileSync(path.join(d, '.git'), 'gitdir: ../x\n'),
+    'a link': d => fs.symlinkSync('/etc/hostname', path.join(d, 'l')),
+    'a CNAME': d => fs.writeFileSync(path.join(d, 'CNAME'), 'ironapp.org\n')
+  };
+  const through = Object.entries(tricks).map(([k, f]) => [k, tryWith(f)]).filter(([, r]) => r.status !== 1 || r.called || !/may not/.test(r.said));
+  const clean = tryWith(() => {}), none = tryWith(() => {}, '');
+  ok(!through.length && clean.called && none.status === 1 && !none.called && /PREVIEW_TOKEN is not set/.test(none.said), "a pull request's files can't turn the preview's token: a git folder, a link or a CNAME stops the publish before git is called, clean files reach it, and with no token it says so", { through, clean, none });
   // And the publishing as it was until 2.95.4, with the live site's and the preview's jobs done wrong.
   const wasPub = "on:\n  push:\njobs:\n  publish:\n    permissions:\n      contents: write\n    steps:\n      - run: git push origin HEAD:gh-pages\n  live:\n    permissions:\n      pages: write\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@x\n  preview:\n    steps:\n      - uses: actions/checkout@x\n      - run: node scripts/push.js\n        env:\n          T: ${{ secrets.PREVIEW_TOKEN }}\n";
   const foundPub = broken('was.yml', wasPub, () => false);
