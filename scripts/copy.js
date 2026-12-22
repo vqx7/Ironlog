@@ -21,11 +21,11 @@ function textOf(markup) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&') // last, so "&amp;lt;" reads as "&lt;", as a browser shows it
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -39,7 +39,7 @@ function readable(s) {
   if (/^(https?:|mailto:|\.\/|\/|#|data:|blob:)/.test(t)) return false;
   if (/^[a-z][A-Za-z0-9]*$/.test(t)) return false; // an identifier: a key, an id, a data-act name
   if (/^[a-z0-9_\-:.#\[\]= ]+$/.test(t) && !/ [a-z]+ [a-z]+ /.test(' ' + t + ' ')) return false; // class lists and selectors
-  if (/^[\w-]+(\s*[:;{}][\s\w-]*)+$/.test(t)) return false; // CSS
+  if (/^[\w-]+\s*[:;{}][\s\w:;{}-]*$/.test(t)) return false; // CSS
   // Code: a braced, semicoloned or assigning text, read without its placeholders, since a sentence can end in one
   // that calls a function ("Last backup file ${fmtDate(d)}").
   if (/[{};]\s*$/.test(bare) && /[=(]/.test(bare)) return false;

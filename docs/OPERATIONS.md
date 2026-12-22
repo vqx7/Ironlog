@@ -28,10 +28,11 @@ Backup last seen: not yet
 | Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1) | |
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
-| Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
+| Security | Code scanning, its alerts read, and the outside actions pinned to their commits | GAP | `.github/workflows/codeql.yml`; a pull request that adds a high alert fails its own check. The 40 open on 2026-12-21 are read and the real faults fixed; the rest wait for V to see the list and dismiss them | NEW-391 |
+| Security | Someone who finds a security fault can tell V privately | GATE | Off today: V turns it on before any public launch (OWNER.md) | NEW-392 |
 | Security | A workflow's secret reaches only the step that uses it, and no outside package runs where a token can write | OK | `tests/hygiene.js` 16 | NEW-382, NEW-387 |
-| Security | The live database's two secrets readable from `main` alone | GAP | The job is ready; V limits the environment as he adds them, or they go in a private repository | NEW-383 |
-| Security | V's laptop reaches Ironlog's repository alone, and no Windows files | GAP | Set up 2026-12-21 with wide access; nothing is built there until it is cut down | NEW-385 |
+| Security | The live database's two secrets, and the backups, out of this public repository's reach | OK | Neither secret has ever been set here, no workflow here names one (`tests/hygiene.js` 16), and the backup runs in V's private repository once he sets it up (NEW-345) | NEW-383, NEW-384 |
+| Security | V's laptop reaches Ironlog's repository alone, and no Windows files | OK | Cut down on 2026-12-21, on V's screenshots, recorded in the security plan; its token ends about 2027-03-21 (OWNER.md, Reminders) | NEW-385, NEW-386 |
 | Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | 2.95.1 adds the update bot (`.github/dependabot.yml`, weekly); a fix for a known hole as its own pull request needs Dependabot security updates on (OWNER.md, D5) | NEW-354 |
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |

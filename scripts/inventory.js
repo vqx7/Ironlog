@@ -48,7 +48,7 @@ function purpose(src) {
       break;
     }
   }
-  return text.slice(0, end).replace(/[:;]$/, '.').replace(/\|/g, '\\|');
+  return text.slice(0, end).replace(/[:;]$/, '.').replace(/[\\|]/g, '\\$&');
 }
 
 function moduleMap() {
@@ -108,7 +108,7 @@ function features() {
       for (const m of n.members)
         if (ts.isPropertySignature(m) && m.name && ts.isIdentifier(m.name)) {
           const doc = ts.getJSDocCommentsAndTags(m).map(d => (typeof d.comment === 'string' ? d.comment : '')).join(' ');
-          settings.push({ id: 'setting:' + m.name.text, title: (doc.replace(/\s+/g, ' ').match(/^(.*?\.)(\s|$)/) || [, doc])[1].replace(/\|/g, '\\|') });
+          settings.push({ id: 'setting:' + m.name.text, title: (doc.replace(/\s+/g, ' ').match(/^(.*?\.)(\s|$)/) || [, doc])[1].replace(/[\\|]/g, '\\$&') });
         }
   });
   settings.sort((a, b) => a.id.localeCompare(b.id));

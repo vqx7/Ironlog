@@ -2231,7 +2231,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(seen.every(s => ['local', 'connecting', 'saving', 'synced', 'offline'].includes(s)) && seen.includes('synced'), 'the sync passes through its five states only', seen);
       ok = okAs('S-24');
       const t = await S.ev(() => { const L = window.__ironlog; const st = L.normalize({ sessions: [{ id: 'x1', date: '2026-10-01', t: 1e17, ex: [{ exId: 'bench', sets: [{ w: 100, r: 8 }] }] }, { id: 'x2', date: '2026-10-01', t: 1760000000000, ex: [{ exId: 'bench', sets: [{ w: 100, r: 8 }] }] }], draft: { date: '2026-10-21', startedAt: 1e17, ex: [] } }); return [st.sessions.map(s => s.t), st.draft.startedAt]; });
-      ok(JSON.stringify(t) === '[[null,1760000000000],null]'.replace('null,', 'null,') && t[0][0] === undefined && t[0][1] === 1760000000000 && t[1] === null, 'a start time a Date cannot hold is dropped, one it can hold is kept (r56 kept any positive number)', t);
+      ok(JSON.stringify(t) === '[[null,1760000000000],null]' && t[0][0] === undefined && t[0][1] === 1760000000000 && t[1] === null, 'a start time a Date cannot hold is dropped, one it can hold is kept (r56 kept any positive number)', t);
     }
     noPageErrors('S-4', pages);
     await browser.close();

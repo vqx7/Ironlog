@@ -37,6 +37,7 @@ V is not a programmer. He reads plain words, version numbers and button names, n
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
 - The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
 - His go on the live site's lock (NEW-389), and whether each release waits for his tap (NEW-390).
+- Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the
   rate-limits screenshot; the 2.93 phone check; deleting the old START-HERE documents (NEW-351).
 
