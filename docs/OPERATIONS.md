@@ -55,7 +55,7 @@ Backup last seen: not yet
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
 | Process | One handoff document for the project, replaced in place each release | OK | docs/HANDOFF.md; deleting the older ones waits on V | NEW-351 |
 | Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
-| Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | DECISION | Compared: docs/SYNC-CHOICE.md recommends keeping ours; V decides before 2.96 | NEW-356 |
+| Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | OK | Compared: docs/SYNC-CHOICE.md. Ours stays (V, 2026-12-22) | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
 | Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
 | Standing rules | V's standing rules read before work: CLAUDE.md, this project's preferences in memory, `docs/VISION.md` | OK | CLAUDE.md loads every session | |

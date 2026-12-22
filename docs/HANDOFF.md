@@ -27,16 +27,19 @@ V is not a programmer. He reads plain words, version numbers and button names, n
    NEW-390): built in 2.95.4. It needs his steps 1 to 5 before it can merge (OWNER.md, "The live site's lock"); merge
    it before he switches the source (step 6), then the two rehearsals.
 3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
-4. V's answers, below. Without them nothing in Stack 2 (2.96, one way of saving) starts.
-5. If V says yes to NEW-381, the whole-app walkthrough comes before 2.96.
-6. The updates left, one a release: NEW-375, and NEW-378 with the security check.
+4. The laptop's first change: the unit in All-Time Bests' heading (NEW-407; V, 2026-12-22). Not built here on purpose.
+5. On V's go to the plan (claude/ironlog-week-and-machine-plan.md in the project): two small faults that change or lose
+   what was typed (NEW-420, NEW-421), then the one rule for a week (NEW-396), then what an exercise asks today (NEW-413).
+   Each a release of its own; none stores anything new. Only then 2.96, one way of saving. Machines (NEW-402) in 2.98.
+6. 2.96 waits on the first backup and a backup file from each phone. It keeps what reads an old account (NEW-394).
+7. The updates left, one a release: NEW-375, and NEW-378 with the security check.
 
 ## Waiting on V
 
 - The backups' nine steps (OWNER.md, Backups). Before 2.96.
-- Keep our own sync, or a ready-made tool: `docs/SYNC-CHOICE.md` recommends ours (NEW-356). Before 2.96.
+- His go to the plan of 2026-12-22, and one answer in it: should the gray reps be today's target (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
-- The whole-app walkthrough first (NEW-381); a second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
+- A second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
 - The live site's lock: the two things to clear and steps 1 to 5, then 6 to 11 when told (OWNER.md).
 - The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394). 2.96 keeps what
   reads them.
