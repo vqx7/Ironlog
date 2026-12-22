@@ -6,8 +6,10 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 
 ## After 2.95.3, nothing in the app
 
-- The nightly backup's two secrets reach only the steps that use them, in a job that installs no outside package, from a
-  place only the main branch can use. The test project's three are given the same way.
+- The nightly backup's two secrets reach only the steps that use them, in a job that installs nothing from npm. The test
+  project's three reach only their own steps too.
+- The site is built in one job and published by another that installs nothing, so no outside package runs where a token
+  can push to the live site.
 
 ## 2.95.3
 

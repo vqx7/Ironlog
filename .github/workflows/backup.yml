@@ -6,10 +6,10 @@
 # Backups), the run says so and copies nothing. tests/backup.js runs the same script on every pull request.
 #
 # The two secrets open the live database, so (NEW-382, NEW-383; tests/hygiene.js 16):
-# - they are kept in the `backup` environment, which GitHub lets only `main` use, not among the repository's secrets,
-#   which a changed workflow on any branch could read;
+# - they are kept in the `backup` environment, which V limits to `main` before adding them, not among the repository's
+#   secrets, which a changed workflow on any branch could read;
 # - only the two steps that use them are given them, never the whole job;
-# - nothing here comes from npm. The one thing installed is Postgres's own client, before any secret is given.
+# - nothing here comes from npm. The one thing installed is Postgres's own client, by a step that is given neither.
 name: Nightly backup
 on:
   schedule:
@@ -24,7 +24,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        # Pinned to its content: the drill restores the opened copy into it.
+        image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: postgres
         ports:

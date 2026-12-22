@@ -28,7 +28,8 @@ Last checked: 2026-12-21 (2.95.3)
 | Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md` | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
 | Security | Code scanning, and the outside actions pinned to their commits | OK | `.github/workflows/codeql.yml`; every workflow's `uses:` lines | |
-| Security | A workflow's secret reaches only the step that uses it; the live database's two only a job on `main` with no outside package | OK | `tests/hygiene.js` 16 | NEW-382 |
+| Security | A workflow's secret reaches only the step that uses it, and no outside package runs where a token can write | OK | `tests/hygiene.js` 16 | NEW-382, NEW-387 |
+| Security | The live database's two secrets readable from `main` alone | GAP | The job is ready; V limits the environment as he adds them, or they go in a private repository | NEW-383 |
 | Security | V's laptop reaches Ironlog's repository alone, and no Windows files | GAP | Set up 2026-12-21 with wide access; nothing is built there until it is cut down | NEW-385 |
 | Security | Outside libraries and actions kept up to date, a fix for a known hole raised automatically | GAP | 2.95.1 adds the update bot (`.github/dependabot.yml`, weekly); a fix for a known hole as its own pull request needs Dependabot security updates on (OWNER.md, D5) | NEW-354 |
 | Security | Sign-in and sign-up limited against guessing | GAP | The project's limits read by V from Supabase (OWNER.md) | item 145 |
