@@ -147,8 +147,13 @@ Now:
   through GitHub's API once every job is green.
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
-  check fails if any part of that is undone (`scripts/operations.js`). It holds once V's steps in `OWNER.md` are done;
-  until then a push to `gh-pages`, which has no rule, changes the live site.
+  check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
+  another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. It holds once
+  V's steps in `OWNER.md` are done; until then a push to `gh-pages`, which has no rule, changes the live site.
+- **Not settled (NEW-395):** by GitHub's documents, a workflow changed on a branch could publish by naming another
+  environment, one with no rule. That takes a token that may change workflows: Claude's cloud access can, the laptop's
+  can't. It is tried once the lock is on; if it works, V chooses between publishing from a repository neither can reach
+  and relying on the daily check.
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
@@ -250,7 +255,8 @@ by one before anyone new is invited (item 123); until then the steps below err t
 
 1. **Stop it, within the hour.** Close the hole first: a secret that leaked is replaced (Supabase: the secret key on the project's API keys
    settings, and **Reset database password** in its database settings; GitHub: the repository's secrets), a
-   bad build is taken off by reverting it on `main` (its run publishes the last good one), and sign-ups are turned off
+   bad build is taken off by reverting it on `main` (its run publishes the last good one once V approves it; if another
+   release is waiting for him, he presses **Reject** on that one first), and sign-ups are turned off
    in the project's sign-in settings if accounts are being made to abuse it. V does the Supabase and GitHub
    steps; Claude gives the exact taps and does the revert.
 2. **Find out what, the same day.** Which tables, which accounts, from when, and how: Supabase's logs (**Logs**), the

@@ -2,7 +2,8 @@
 // nothing depends on a chat remembering to look. Run by .github/workflows/operations.yml every day on main; a failure
 // fails the run, and GitHub emails V about a failed scheduled run.
 //
-// It fails when: the live site does not answer with the build main publishes (unless main's publish is running now);
+// It fails when: the live site is not the build main publishes, file for file (unless main's publish is running now or
+// waits for V, for up to three days);
 // no one has looked at the last backup in 14 days (they are private, so it can't look itself); the daily database ping
 // has not run in two days; the live site's lock is not as V set it (2.95.4); docs/OPERATIONS.md was not rechecked in 14
 // days; more than two release pull requests are open; or one has been green for more than three days without being
@@ -18,9 +19,15 @@ const DAY = 864e5;
 /** A pull request's branch is a release's when it is named after a build (r145). */
 const RELEASE = /^r\d+$/;
 
+/** GitHub Actions, as GitHub numbers the apps a check can come from. */
+const ACTIONS = 15368;
+/** A release may wait this many days for V's approval before the day fails. */
+const ASK_DAYS = 3;
+
 /** What is no longer as V set it of the live site's lock (2.95.4, NEW-389, NEW-390): main asks for a pull request and the
- *  tests, GitHub Pages is published by the workflow and not from a branch, only from main, and only with his approval. */
-async function lockOff(api) {
+ *  tests, GitHub Pages is published by the workflow and not from a branch, only from main, and only with his approval. Two things GitHub does not tell this check: main's own bypass list, and
+ *  whether it would take a publish that names no environment. */
+async function lockOff(api, owner) {
   const out = [];
   const read = async (p, what) => {
     const r = await api(p);
@@ -35,7 +42,8 @@ async function lockOff(api) {
     const checks = rules
       .filter(r => r.type === 'required_status_checks')
       .flatMap(r => (r.parameters || {}).required_status_checks || []);
-    if (!checks.some(c => c.context === 'test')) gone.push('the test check');
+    // From GitHub Actions alone: a check of that name from anywhere else is not this repository's tests.
+    if (!checks.some(c => c.context === 'test' && c.integration_id === ACTIONS)) gone.push('the test check');
     if (gone.length) out.push(`main's rules no longer have: ${gone.join(', ')}`);
   }
   const pages = await read('pages', 'how the live site is published');
@@ -49,16 +57,32 @@ async function lockOff(api) {
     env && !open
       ? await read('environments/github-pages/deployment-branch-policies', 'which branches may publish the live site')
       : null;
-  const from = open ? ['any branch'] : ((list || {}).branch_policies || []).map(b => b.name);
+  const from = open
+    ? ['any branch']
+    : ((list || {}).branch_policies || []).map(b => (b.type && b.type !== 'branch' ? `${b.type} ${b.name}` : b.name));
   if (open || (list && from.join() !== 'main'))
     out.push(`the live site may be published from: ${from.join(', ') || 'nothing'}`);
-  if (env && !(env.protection_rules || []).some(r => r.type === 'required_reviewers'))
-    out.push('a release no longer waits for your approval: Settings > Environments > github-pages, Required reviewers');
+  if (env) {
+    const who = (env.protection_rules || [])
+      .filter(r => r.type === 'required_reviewers')
+      .flatMap(r => (r.reviewers || []).map(v => `${v.type} ${(v.reviewer || {}).login || (v.reviewer || {}).slug}`));
+    if (who.join() !== `User ${owner}`)
+      out.push(
+        `a release no longer waits for your approval alone (${who.join(', ') || 'nobody'}): Settings > Environments > github-pages, Required reviewers`
+      );
+    if (env.can_admins_bypass)
+      out.push('an administrator may skip your approval: Settings > Environments > github-pages, the box under it');
+  }
+  // GitHub makes an environment the moment a workflow names one, with no rule on it.
+  const envs = await read('environments?per_page=100', 'which environments there are');
+  const others = envs ? (envs.environments || []).map(e => e.name).filter(n => n !== 'github-pages') : [];
+  if (others.length)
+    out.push(`there are environments that are not the live site's: ${others.join(', ')}. See which run made them`);
   return out;
 }
 
 /** The day's checks and the scorecard, read through `get` (a URL to { status, json, text }), as of `now`. */
-async function operations({ get, repo, site, now, version, opsText }) {
+async function operations({ get, repo, site, now, version, opsText, differs }) {
   const fails = [];
   const api = p => get(`${cfg.GITHUB_API}repos/${repo}/${p}`);
   const ago = iso => (now - Date.parse(iso)) / DAY;
@@ -73,13 +97,24 @@ async function operations({ get, repo, site, now, version, opsText }) {
     (await api(`actions/workflows/publish.yml/runs?branch=main&status=${status}&per_page=1`)).json || {};
   const asked = await runsNow('waiting');
   const running = (await runsNow('in_progress')).total_count > 0 || asked.total_count > 0;
-  if (asked.total_count > 0)
-    waiting.push(`a release waits for your approval: ${((asked.workflow_runs || [])[0] || {}).html_url || 'Actions'}`);
+  if (asked.total_count > 0) {
+    const run = (asked.workflow_runs || [])[0] || {};
+    waiting.push(`a release waits for your approval: ${run.html_url || 'Actions'}`);
+    if (run.created_at && ago(run.created_at) > ASK_DAYS)
+      fails.push(`a release has waited ${days(ago(run.created_at))} for your approval: approve it, or press Reject`);
+  }
   if (page.status !== 200) fails.push(`the live site answered ${page.status}`);
-  else if (!String(page.text || '').includes(version) && !running)
-    fails.push(`the live site is not the build main publishes (${version})`);
+  else if (!running) {
+    if (!String(page.text || '').includes(version))
+      fails.push(`the live site is not the build main publishes (${version})`);
+    else {
+      // The name alone could stand on another page: every file is compared with a build made here from main.
+      const other = await differs();
+      if (other.length) fails.push(`the live site is not main's build in: ${other.join(', ')}`);
+    }
+  }
 
-  fails.push(...(await lockOff(api)));
+  fails.push(...(await lockOff(api, repo.split('/')[0])));
 
   const runsOf = async (wf, q = '') =>
     ((await api(`actions/workflows/${wf}/runs?status=success&per_page=20${q}`)).json || {}).workflow_runs || [];
@@ -212,7 +247,10 @@ if (require.main === module) {
     .readFileSync(path.join(ROOT, 'src', 'app', 'config.ts'), 'utf8')
     .match(/APP_VERSION = '([^']+)'/) || [])[1];
   const opsText = fs.readFileSync(path.join(ROOT, 'docs', 'OPERATIONS.md'), 'utf8');
-  operations({ get, repo, site: process.env.SITE || `https://${cfg.SITE_HOST}/`, now: Date.now(), version, opsText })
+  const site = process.env.SITE || `https://${cfg.SITE_HOST}/`;
+  // The workflow builds dist/ from main just before.
+  const differs = () => require('./livesame').differs(path.join(ROOT, 'dist'), site, String(Date.now()));
+  operations({ get, repo, site, now: Date.now(), version, opsText, differs })
     .then(({ fails, waiting, card }) => {
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, card + '\n');
       console.log(card);

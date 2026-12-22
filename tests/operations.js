@@ -19,12 +19,26 @@ const green = (h, n = 3) => ({
   check_runs: Array.from({ length: n }, () => ({ status: 'completed', conclusion: 'success', completed_at: at(h) }))
 });
 
+/** The live site's environment as V set it: only the branches listed, his approval, and no way past it for an administrator. */
+const yes = (...logins) => ({
+  type: 'required_reviewers',
+  reviewers: logins.map(login => ({ type: 'User', reviewer: { login } }))
+});
+const ENV_SET = {
+  can_admins_bypass: false,
+  protection_rules: [yes('vqx7'), { type: 'branch_policy' }],
+  deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
+};
+
 /** The rules GitHub lists for main. */
 const RULES = [
   { type: 'deletion' },
   { type: 'non_fast_forward' },
   { type: 'pull_request' },
-  { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'test' }] } }
+  {
+    type: 'required_status_checks',
+    parameters: { required_status_checks: [{ context: 'test', integration_id: 15368 }] }
+  }
 ];
 
 /** GitHub's and the site's answers for a day, each part overridable. */
@@ -33,22 +47,22 @@ function day(o = {}) {
     { number: 150, title: '2.97: the core', head: { ref: 'r150', sha: 'p150' }, created_at: at(30) }
   ];
   const answers = {
+    'environments?per_page=100': o.envs || { environments: [{ name: 'github-pages' }] },
     site: o.site || { status: 200, text: `<script>const APP_VERSION = '${VERSION}';</script>` },
     'actions/workflows/publish.yml/runs?branch=main&status=in_progress&per_page=1': {
       total_count: o.publishing ? 1 : 0
     },
     'actions/workflows/publish.yml/runs?branch=main&status=waiting&per_page=1': {
       total_count: o.asked ? 1 : 0,
-      workflow_runs: o.asked ? [{ html_url: `${cfg.TICKETS_AT}x/actions/runs/7` }] : []
+      workflow_runs: o.asked ? [{ html_url: `${cfg.TICKETS_AT}x/actions/runs/7`, created_at: o.askedAt || at(2) }] : []
     },
     // The live site's lock as V set it (NEW-389, NEW-390).
     'rules/branches/main': o.rules || RULES,
     pages: o.pages || { build_type: 'workflow', cname: cfg.SITE_HOST, https_enforced: true },
-    'environments/github-pages': o.env || {
-      protection_rules: [{ type: 'required_reviewers' }, { type: 'branch_policy' }],
-      deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
+    'environments/github-pages': o.env || ENV_SET,
+    'environments/github-pages/deployment-branch-policies': o.branches || {
+      branch_policies: [{ name: 'main', type: 'branch' }]
     },
-    'environments/github-pages/deployment-branch-policies': o.branches || { branch_policies: [{ name: 'main' }] },
     'actions/workflows/keepalive.yml/runs?status=success&per_page=20': {
       workflow_runs: o.pings || [{ id: 9, updated_at: at(5) }]
     },
@@ -102,6 +116,7 @@ function day(o = {}) {
     site: SITE,
     now: NOW,
     version: VERSION,
+    differs: async () => o.differs || [],
     opsText: o.ops || 'Last checked: 2026-12-21 (2.95.1)\nBackup last seen: 2026-12-27\n'
   });
 }
@@ -147,6 +162,22 @@ function day(o = {}) {
     r
   );
 
+  r = await day({ asked: true, askedAt: at(80) });
+  ok(
+    r.fails.some(f => /has waited 3 days for your approval/.test(f)),
+    'one that has waited more than three days fails the day',
+    r.fails
+  );
+  r = await day({ differs: ['index.html', 'vendor/chart.umd.js'] });
+  ok(
+    r.fails.length === 1 &&
+      /the live site is not main's build in: index\.html, vendor\/chart\.umd\.js/.test(r.fails[0]),
+    "a live site that names main's build and serves another file fails the day",
+    r.fails
+  );
+  r = await day({ differs: ['index.html'], asked: true });
+  ok(!r.fails.length, 'but not while a release waits or is being published', r.fails);
+
   // The live site's lock (2.95.4): each part of it undone fails the day, by itself.
   for (const [what, o, says] of [
     ['a rule on main taken off', { rules: RULES.slice(1) }, /main's rules no longer have: deletion/],
@@ -169,18 +200,52 @@ function day(o = {}) {
     ],
     [
       'another branch let into the publishing',
-      { branches: { branch_policies: [{ name: 'main' }, { name: 'gh-pages' }] } },
+      {
+        branches: {
+          branch_policies: [
+            { name: 'main', type: 'branch' },
+            { name: 'gh-pages', type: 'branch' }
+          ]
+        }
+      },
       /may be published from: main, gh-pages/
     ],
     [
       'any branch let into it',
-      { env: { protection_rules: [{ type: 'required_reviewers' }], deployment_branch_policy: null } },
+      { env: { ...ENV_SET, deployment_branch_policy: null } },
       /may be published from: any branch/
     ],
+    ["V's approval taken off", { env: { ...ENV_SET, protection_rules: [] } }, /no longer waits for your approval/],
     [
-      "V's approval taken off",
-      { env: { protection_rules: [], deployment_branch_policy: { custom_branch_policies: true } } },
-      /no longer waits for your approval/
+      'a second person able to approve',
+      { env: { ...ENV_SET, protection_rules: [yes('vqx7', 'someone')] } },
+      /no longer waits for your approval alone/
+    ],
+    [
+      'somebody else in his place',
+      { env: { ...ENV_SET, protection_rules: [yes('someone')] } },
+      /no longer waits for your approval alone/
+    ],
+    ['administrators let past it', { env: { ...ENV_SET, can_admins_bypass: true } }, /an administrator may skip/],
+    [
+      'a tag named main in the place of the branch',
+      { branches: { branch_policies: [{ name: 'main', type: 'tag' }] } },
+      /may be published from: tag main/
+    ],
+    [
+      'another environment made, which a changed workflow could publish through',
+      { envs: { environments: [{ name: 'github-pages' }, { name: 'x' }] } },
+      /environments that are not the live site's: x/
+    ],
+    [
+      'the tests on main accepted from anyone',
+      {
+        rules: RULES.slice(0, 3).concat({
+          type: 'required_status_checks',
+          parameters: { required_status_checks: [{ context: 'test' }] }
+        })
+      },
+      /main's rules no longer have: the test check/
     ],
     ['an answer refused', { refused: 'pages' }, /GitHub did not say how the live site is published \(403\)/]
   ]) {

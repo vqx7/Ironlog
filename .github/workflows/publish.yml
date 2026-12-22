@@ -2,8 +2,10 @@
 # a real Chromium, on both builds (npm test), and since 2026-10-14 in WebKit
 # too (npm run test:webkit). A push to main (a merged pull request) whose
 # suites passed then publishes dist/ to ironapp.org through GitHub Pages itself
-# (2.95.4, NEW-389): only a run on main may, by the github-pages environment's
-# own rule, and once V has approved it. No branch holds the live site. A pull
+# (2.95.4, NEW-389), through the github-pages environment, which lets only main
+# in and waits for V's approval. No branch holds the live site. (Whether a
+# workflow changed on a branch could publish by naming another environment is
+# tried once the lock is on, NEW-395; the daily check names any other one.) A pull
 # request whose suites passed is published as the preview, to a repository and
 # an address of its own (ironlog-preview; config's PREVIEW_AT), so it can be
 # tried on a phone before the merge and shares nothing with the live app.
@@ -441,9 +443,12 @@ jobs:
           if [ -z "$PREVIEW_TOKEN" ]; then echo "::error::The secret PREVIEW_TOKEN is not set (OWNER.md, The live site's lock, steps 3 and 4)"; exit 1; fi
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PREVIEW_TOKEN" | base64 -w0)"
           echo "::add-mask::${auth##* }"
+          # The files are a pull request's own work: one that brings a git folder could turn the push below against the
+          # token, and a CNAME would move the preview's address.
+          if [ -n "$(find site -name .git -o -name CNAME -o -type l)" ]; then echo "::error::the preview holds a file it may not"; exit 1; fi
           for try in 1 2 3; do
             rm -rf out
-            git -c http.extraheader="$auth" clone -q --depth 1 "https://github.com/$REPO.git" out
+            git -c http.https://github.com/.extraheader="$auth" clone -q --depth 1 "https://github.com/$REPO.git" out
             find out -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md -exec rm -rf {} +
             cp -a site/. out/
             if ! diff -r --exclude .git --exclude README.md site out; then echo "::error::the preview's repository would not match the build"; exit 1; fi
@@ -453,7 +458,7 @@ jobs:
             git add -A
             if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
             git commit -q -m "$SAID"
-            if git -c http.extraheader="$auth" push -q origin HEAD:main; then echo "Preview: https://$GITHUB_REPOSITORY_OWNER.github.io/ironlog-preview/" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            if git -c http.https://github.com/.extraheader="$auth" push -q origin HEAD:main; then echo "Preview: https://$GITHUB_REPOSITORY_OWNER.github.io/ironlog-preview/" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
             cd ..; sleep 5
           done
           exit 1

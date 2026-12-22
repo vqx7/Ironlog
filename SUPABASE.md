@@ -334,7 +334,7 @@ create or replace trigger docs_preview_limit before insert or update on public.d
 
    To check: sign in on the preview, log a set, then Table Editor > docs_preview shows your rows, and docs is unchanged.
 
-2. Optional: Authentication > URL Configuration > Redirect URLs, add `https://vqx7.github.io/ironlog-preview/`. Only needed for the links in its emails; the code in the confirmation email works without it.
+2. Never add the preview's address to this project's Redirect URLs: a reset link for a real account could then land on code nobody has merged. (Until 2.95.4 this step said to add it.)
 
 The preview has no Delete my account (it would delete your real account). Deleting an account deletes its preview rows too (`on delete cascade`). To clear preview data only: Table Editor > docs_preview, delete your rows.
 

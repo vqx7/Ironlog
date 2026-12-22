@@ -25,6 +25,8 @@ jobs:
           node-version: 22
       - name: Install
         run: npm install --no-audit --no-fund
+      - name: The site as main builds it
+        run: node scripts/build.js
       - name: The day's checks and the week's scorecard
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
