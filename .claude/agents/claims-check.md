@@ -8,7 +8,7 @@ Read first: CLAUDE.md, the top of PENDING.md, and the draft message.
 
 For every claim in the draft:
 - "Fixed": open the code and confirm the fix; confirm a test exists that fails on the build before and passes now; confirm the other places of the same kind of fault were fixed too, not only the one reported.
-- "Tests pass": read GitHub's run for the exact commit named (`gh api repos/vqx7/Ironlog/commits/<sha>/check-runs`), every job; a run on another commit does not count. A local run counts only for what it ran, and the message must say which.
+- "Tests pass": read GitHub's runs for the exact commit named (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then each run's `/jobs`; the laptop's token can't read check runs), every job; a run on another commit does not count. A local run counts only for what it ran, and the message must say which.
 - A commit, branch, pull request, preview or live version: check it on GitHub. What is live: the `live` job of the newest run on `main` that has one, which asks ironapp.org itself, and the newest `github-pages` deployment. What is on the preview: the last commit of `vqx7/ironlog-preview`.
 - "Nothing else changed": read the diff of the branch against its base.
 - A number (a count, a score, a size): rerun what produced it.

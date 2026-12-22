@@ -26,6 +26,9 @@ stand-in cloud.
 - `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/HANDOFF.md`: where the work stands, who changes the code, what waits on V. Read it third; replace it in place at
   the end of every session. `docs/REVIEWS.md`: what outside reviews said and where each point went.
+- `private/`: V's plan, his 172 items and every decision he has made, kept on his computer alone and ignored by git.
+  Every session, before any task, read `private/README.md` (loaded with this file, below) and `private/DECISIONS.md`. If
+  the folder is missing there, stop and tell V. Nothing in it is ever copied into this repository, which is public.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
   process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
@@ -40,6 +43,13 @@ stand-in cloud.
   `docs/ARCHIVE.md`: the history behind each rule and every closed tracker row. `tests/SUITES.md`: what each suite
   checks. `SUPABASE.md` and `FEEDBACK.md`: the account backend and problem reports. `ARCHITECTURE.md`: the layers.
 - `.claude/agents/`: the briefs of the checks run at the check-ins below.
+
+**A decision of V's is written down the day he makes it** (V, 2026-12-22), in one place: what is safe in public in
+`docs/STANDING.md` or `docs/RULES.md` with its date, anything else at the end of `private/DECISIONS.md`, and an older
+entry it replaces is marked there. Never only in a chat; Claude Code's own memory is off (`.claude/settings.json`), so
+nothing is kept in a second place.
+
+@private/README.md
 
 ## How work is done
 
@@ -221,7 +231,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   change is made again on the next release's branch, which then carries it, and the bot's pull request is closed. Before
   the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
-  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
+  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. The laptop's token can't read check runs: there, read the run's
+  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
 - Nothing is published by hand. If the workflow can't run, the live site stays as it is, and installed apps open from
   their own copy. A bad release is taken back by a pull request that reverts it.

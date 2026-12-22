@@ -4,55 +4,69 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time. Today that is the claude.ai chat "Ironlog build chat setup". Claude Code on V's laptop
-(`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium and WebKit installed) takes over when the backups
-run (NEW-345) and the live site can only be changed through `main` (NEW-389). Its access was cut down and `main`'s
-ruleset checked on 2026-12-21 (NEW-385, NEW-386, NEW-360). Until this
-paragraph says it has, nothing is changed from there. Other chats may review; what they say goes in `docs/REVIEWS.md`.
+One Claude at a time: Claude Code on V's laptop (`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium
+and WebKit installed), from the day this page reached `main` (V's go, 2026-12-22, 11:46). Nothing before "First, on the
+laptop" below is done. The claude.ai chats change nothing here any more; what one of them says goes in
+`docs/REVIEWS.md`, weighed as any review.
 
-V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers.
+V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
+approves each command and edit Claude Code asks about, so ask in batches that make sense to him, and say what each is for.
 
 ## Where things stand
 
 - 2.92 to 2.95.5 are live (2.95.4 on 2026-12-22 at 09:18 PT, pull request #161, build r148; 2.95.5 at 09:21, #162,
-  build r149), which ends Stack 1.
-- `docs/OPERATIONS.md` was read through on 2026-12-21. Its gaps each have a row.
+  build r149), which ends Stack 1. No release is under way.
+- The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
+  kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
+- The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
+  that can change a workflow (NEW-395): this laptop's can't, and V suspends the Claude app's access once step 4 is done.
+- V's plan, his 172 items and all his decisions are in `private/` on this computer (its README says what is what).
+- `docs/OPERATIONS.md` was read through on 2026-12-22. Its gaps each have a row.
+
+## First, on the laptop
+
+In this order. Change nothing before step 3 is done.
+
+1. Read CLAUDE.md, then what it says to read every session, `private/DECISIONS.md` included. Pull `main` first.
+2. V pastes ten questions. Answer them from the files alone, naming the file each answer is in; say so where one doesn't
+   say. A miss is fixed in the files.
+3. Prove the laptop: `npm install`, `npx tsc --noEmit -p .`, `npm run join:check`, `node tests/hygiene.js`, then one full
+   `npm test`, timed. Write the time below, under "Learned on the way".
+4. Prove what its token can't do: on a throwaway branch, change one comment in a file under `.github/workflows/` and push.
+   GitHub must refuse it. Then tell V to suspend the Claude app (OWNER.md, "Now", 1).
+5. A second copy of `private/`, in a private repository of its own (OWNER.md, "Now", 2; NEW-430).
+6. The first change: the unit in the heading of All-Time Bests (NEW-407; V, 2026-12-22), one small release from start to
+   live. The row says the rule to build and the test to start from.
 
 ## Next, in order
 
-1. The backups run nightly in V's private repository `ironlog-backups` since 2026-12-22 (NEW-384). Claude can't see that
-   repository, on purpose: the date of the newest green run V showed goes in `docs/OPERATIONS.md` ("Backup last
-   seen"), again every 14 days. Next for it: a login that can only read (NEW-388).
-2. The live site published by GitHub from `main` alone, once V approves, and the preview on its own address (NEW-389,
-   NEW-390): live since 2.95.4, published by its own job while the source was still the branch. His steps 6 to 8 are
-   done, and the laptop's push to `gh-pages` changed nothing (2026-12-22). Claude's trial got through one way, a
-   workflow that names another environment, so NEW-395 waits on V's answer.
-3. The laptop proved: the type check, `npm run join:check`, `tests/hygiene.js`, then one full `npm test`, timed.
-4. The laptop's first change: the unit in All-Time Bests' heading (NEW-407; V, 2026-12-22). Not built here on purpose.
-5. On V's go to the plan (claude/ironlog-week-and-machine-plan.md in the project): two small faults that change or lose
-   what was typed (NEW-420, NEW-421), then the one rule for a week (NEW-396), then what an exercise asks today (NEW-413),
-   proposed as 2.95.6, 2.95.7 and 2.95.8.
-   Each a release of its own; none stores anything new. Only then 2.96, one way of saving. Machines (NEW-402) in 2.98.
-6. 2.96 waits on a backup file from each phone; the first nightly backup has run. It keeps what reads an old account (NEW-394).
-7. The updates left, one a release: NEW-375, and NEW-378 with the security check.
+1. On V's go, which he had not given when this was written: 2.95.6, two small faults that change or lose what was typed
+   (NEW-420, NEW-421); 2.95.7, the one rule for a week (NEW-396); 2.95.8, what an exercise asks today (NEW-413), if he
+   says the gray reps should be today's target. Each a release of its own; none stores anything new
+   (`private/week-and-machine-plan.md`).
+2. The rest of V's project, from his data export, into `private/archive/` (NEW-431). Before 2.96, which needs the designs
+   of the saving.
+3. 2.96, one way of saving. It waits on step 2, a backup file from each phone, and V's go. It keeps what reads an old
+   account (NEW-394).
+4. The updates left, one a release: NEW-375, and NEW-378 with the security check.
+5. 2.97, then 2.98 with machines (NEW-402).
 
 ## Waiting on V
 
-- His go to the plan of 2026-12-22, and one answer in it: should the gray reps be today's target (NEW-413).
+- His go for 2.95.6 and 2.95.7, and yes or no on the gray reps (NEW-413).
 - A backup file exported from each phone, and his go for 2.96 (OWNER.md).
-- A second company's AI on Stack 2 (NEW-380); the first page's line (NEW-358).
-- The live site's lock: his answer to NEW-395, then deleting the trial's environment and branch (OWNER.md, step 9).
-- The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394). 2.96 keeps what
-  reads them.
-- Code scanning's list (NEW-391): he reads it, then dismisses the false alarms on GitHub.
-- The leak plan read (NEW-347); D5, E1, E3, D6, the
-  rate-limits screenshot; the 2.93 phone check; deleting the old START-HERE documents (NEW-351).
+- A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
+- Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
+- The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
+- The eight accounts still on the old format are all kept until he says otherwise (V, 2026-12-22; NEW-394).
 
-## His notes that are not in this repository
+## What the laptop's token can't do
 
-It is public, so V's plan and notes stay off it: `private/` (ignored by git) holds the master plan (the order and what
-each release holds), the walkthrough of his 172 items, and the Stack 1 reports. Read the plan before planning any
-release. Never copy from `private/` into a tracked file, a commit message or a pull request.
+- Change a workflow file, or merge a pull request that does: V does those on GitHub himself (NEW-385). The update bot's
+  pull requests for GitHub's own actions are of this kind.
+- Read check runs: read the run's jobs instead (CLAUDE.md, Releasing).
+- See any repository but Ironlog. It ends about 2027-03-21.
+- Approve a release. V does, on its run: **Review deployments**, then **Approve and deploy**.
 
 ## Learned on the way
 
@@ -67,6 +81,6 @@ release. Never copy from `private/` into a tracked file, a commit message or a p
 - The update bot's changes are made again on the next release's branch, never merged alone. The account's library
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
-- A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`; the laptop's token can't read
-  check-runs, and can't push a change to a workflow (NEW-385). Merge with the tested
-  commit named (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.
+- A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`. Merge with the tested commit named
+  (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.
+- GitHub starts scheduled jobs hours late, most days between late morning and mid-afternoon.

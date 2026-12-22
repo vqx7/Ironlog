@@ -2,16 +2,19 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT), with 2.95.4 (#161, live 09:18 PT) before it. Next: steps 6 to 8 of "The live site's lock" below, then the test of the lock and the move to the laptop. Claude merges each release once its own run is green.
+Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT), with 2.95.4 (#161, live 09:18 PT) before it. Next: the move to the laptop ("Now", 1 to 3). Claude merges each release once its own run is green.
 
 ## Now
 
-1. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
-2. The live site's lock: the two things to clear and steps 1 to 5 are done (you, 2026-12-22, 09:11). Steps 6 to 8 are done (you, 11:01), and the laptop's half of step 9 passed (11:09). Claude's half found one way past the lock (NEW-395 in PENDING.md, 11:14), so it waits on your answer. Yours now, 1 minute: **Settings** > **Environments** > `lock-trial` > delete it, and on the **Branches** page delete the branch `lock-trial`. The daily check fails until the environment is gone.
-3. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
-4. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
-5. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
-6. D6 below: the old branches (about 5 minutes). Claude's access to the repository can delete them now; say "delete the old branches" and Claude does it, keeping the five that hold work not in main unless you say otherwise.
+1. **Suspend the Claude app on GitHub** (NEW-395; your go 2026-12-22, 11:46; 1 minute). Only when Claude on your laptop says so. GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**. Your laptop doesn't use that app; the claude.ai chats then can't change Ironlog. The same page's **Unsuspend** undoes it. Tell the build chat, which tries a push that GitHub must refuse.
+2. **A second copy of your private notes** (NEW-430; about 5 minutes, once the laptop is proved). (a) `github.com/new`: Repository name `ironlog-notes`, Visibility **Private**, nothing else turned on, **Create repository**. (b) Your photo > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > the laptop's token > **Edit** > **Repository access**: keep **Only select repositories** and `Ironlog`, add `ironlog-notes` > **Update**. The token itself doesn't change. (c) Tell Claude on the laptop "the notes repository is ready".
+3. **Your project's other documents and chats** (NEW-431; about 10 minutes, before 2.96). On the laptop: claude.ai > **Settings** > **Privacy** > **Export data**. GitHub is not part of this. The link comes by email, works for 24 hours and may work once. The file holds your whole account, so it never goes inside Ironlog's folder: tell Claude on the laptop when you have it, and it takes only this project's part with a script, then you delete the file.
+4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; and the branch `gh-pages`, deleted on your word from 2026-12-29.
+5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
+6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
+7. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
+8. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
+9. D6 below: the old branches. Say "delete the old branches" to Claude on the laptop, whose token can; it keeps the five that hold work not in main unless you say otherwise. (The claude.ai chats can't delete a branch: tried 2026-12-22.)
 
 ## Backups (done 2026-12-22; kept here for setting them up again)
 

@@ -1200,6 +1200,8 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     for (const m of txt.matchAll(pathish)) {
       const rel = m[1];
       if (/^(https?|node_modules|data\/)/.test(rel)) continue;
+      // V's private notes are on his computer alone (section 17): there each one named must exist, elsewhere none does.
+      if (rel.startsWith('private/') && !fs.existsSync(path.join(ROOT, 'private'))) continue;
       if (!fs.existsSync(path.join(ROOT, rel))) missing.push(`${d}: ${rel}`);
     }
   }
@@ -1573,6 +1575,27 @@ const MSGS = (() => {
   const wide = [broken('w.yml', 'on: push\npermissions: write-all\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\npermissions:\n  pages: write\njobs:\n  a:\n    steps:\n      - run: x\n', () => false), broken('w.yml', 'on: push\njobs:\n  a:\n    permissions: write-all\n    steps:\n      - run: x\n', () => false)];
   ok(wide.every(x => x.some(l => /write given/.test(l))), 'and a write given to a whole workflow, or every one to a job', wide);
   ok(['publish: writes to gh-pages', 'live: may publish the live site from elsewhere', "preview: the preview's token beside code"].every(w => foundPub.some(x => x.includes(w))), 'and the publishing as it was: a push to a branch the site is served from, a publish from any branch, a token beside a pull request\'s code', foundPub);
+}
+
+// 17. V's private notes stay private (V, 2026-12-22): this repository is public, so nothing under private/ and no package
+// of the notes is ever tracked, git ignores both, and no tracked file copies the notes' own first lines. A decision has
+// one home, so Claude Code's own memory stays off in this project, and a session starts from the notes when they are here.
+{
+  const git = (...a) => require('child_process').spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
+  const isPrivate = f => /(^|\/)private\//.test(f) || /ironlog-private-notes/.test(f);
+  const ls = git('ls-files');
+  if (ls.status === 0) {
+    const kept = ls.stdout.split('\n').filter(isPrivate);
+    ok(!kept.length, "none of V's private notes is tracked", kept);
+    const open = ['private/DECISIONS.md', 'private/archive/docs/a.md', 'ironlog-private-notes.zip'].filter(f => git('check-ignore', '-q', f).status !== 0);
+    ok(!open.length, 'and git ignores the folder and its package', open);
+  }
+  ok(['private/README.md', 'a/private/x.md', 'ironlog-private-notes-2.zip'].every(isPrivate) && !['scripts/private-backup.yml', 'docs/private.md'].some(isPrivate), 'and the check knows them from the files that only have the word in their name');
+  const FIRST = ["# V's decisions, preferences, rejected ideas and criticisms", "# V's Apple Notes backlog: verbatim transcription", '# Ironlog plan from 2.91: every decision mapped', '# Ironlog: laptop cutover and security plan'];
+  const copied = (ls.status === 0 ? ls.stdout.split('\n') : []).filter(f => /\.(md|txt|html|json)$/.test(f) && !f.startsWith('baselines/') && fs.existsSync(path.join(ROOT, f)) && FIRST.some(t => fs.readFileSync(path.join(ROOT, f), 'utf8').includes(t)));
+  ok(!copied.length, 'and none is copied into a file that is', copied);
+  const set = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')), cm = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
+  ok(set.autoMemoryEnabled === false && /^@private\/README\.md$/m.test(cm) && cm.includes('`private/DECISIONS.md`'), "a session reads V's notes when they are here, and Claude Code keeps no second memory");
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
