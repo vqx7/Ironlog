@@ -23,7 +23,7 @@ Do these yourself in your own browser, with no Claude in it, and paste no passwo
 
 1. **Who can see your repositories** (before the new one exists). GitHub > your photo > **Settings** > **Applications**:
    - **Installed GitHub Apps** > **Claude** > **Configure** > **Repository access**: **Only select repositories**, with only `Ironlog` in the list. **Save** if you changed it. Any other app in that list set to **All repositories**: change it the same way, or tell Claude its name first.
-   - **Authorized OAuth Apps**: **GitHub CLI** is not there. If anything else is, such as Visual Studio Code or Git Credential Manager, open it. One that says it can reach private repositories would see the backups too: **Revoke access**. The laptop's code goes through its own token, not these.
+   - **Authorized OAuth Apps**: **GitHub CLI** is not there. **GitHub iOS** stays: it is GitHub's own app on your phone, signed in as you, and no Claude or laptop uses it. If anything else is, such as Visual Studio Code or Git Credential Manager, open it. One that says it can reach private repositories would see the backups too: **Revoke access**. The laptop's code goes through its own token, not these.
    - **Settings** > **Developer settings** > **Personal access tokens** > **Tokens (classic)**: empty. Under **Fine-grained tokens**, each one lists one repository, never `ironlog-backups`.
    - **Settings** > **SSH and GPG keys**: no key you don't know. An SSH key on your account opens every repository.
 2. **The repository.** Go to `github.com/new`. Owner: you. Repository name: `ironlog-backups`. Visibility: **Private**. Turn on **Add README**. **Create repository**.
@@ -155,7 +155,7 @@ Also yours, any time after the move: in Google Search Console, verify ironapp.or
 ## Before the old saving method is taken out (2.96)
 
 1. On each phone: Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Ask your friend and your girlfriend to open the app, signed in, on **3 different days** within a few days of each other, on **every** phone, tablet or computer they used it on in the last month. Opening it once is not enough: an account moves to the new saving format by itself, after 3 clean daily checks on each of those devices, the newest from today or yesterday. A device they no longer use holds it back until **Forget It** is tapped for it, in Settings > **More** > **Diagnostics**.
-2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. **The old format stays in the app until every account you need to keep is gone from that list** (your word, 2026-12-21):
+2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. **The old format stays in the app until every account you need to keep is gone from that list** (your word, 2026-12-21). You keep all eight that were on it on 2026-12-20, until you say otherwise (2026-12-22):
 
 ```sql
 select u.email, r.body::jsonb ->> 'decides' as decides, r.body::jsonb ->> 'level' as level, r.body::jsonb ->> 'hold' as held_back

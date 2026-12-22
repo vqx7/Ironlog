@@ -29,6 +29,14 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   pushed if it would restart GitHub's run; it goes with the next change to the code.
 - Work with whatever model and effort setting V chose, at full quality either way.
 
+## Real lifters' data
+
+- A real person's log or export never goes inside `~/ironlog` on V's laptop, or anywhere else in a copy of this
+  repository, is never committed, and is deleted once the check it was for is done (V, 2026-12-22). An export holds the
+  person's notes and profile photo, and this repository is public.
+- Nothing that points to a real lifter goes in the repository either: no name, no health detail, no line of their log,
+  in a test, a tracker row, a commit message or a pull request. Tests use made-up lifters with the same shape.
+
 ## Releases
 
 - Each release is merged as soon as its own GitHub run is green and its preview looks right; the stack's walkthrough
