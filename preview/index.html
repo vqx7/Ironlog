@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-RKGnuJtwkYQYMYTpFoazPh6qDrk59cNedNeiV+Nx6KE=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N/mTXwFTBFccXJeXguQVUbWrTDOjfgCNUlJicBwRfWY=' 'sha256-tuSgXs5JTxAxl+0h6Mmbx/BgvpNDfjiq2RiZRPGtwkc=' 'sha256-wPLzC73GEvbNYrNhXc1Ex1rpB3qzO9VWswCq4wNE6RU=' 'sha256-3zRcSgYo5jQd1npTJZb9SpbohQpZ6hErKnIiLC+R6GU=' 'sha256-huPMTGr6cVObgHsnurSzS3VFHnVgOZK23rNVnZ1rNYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fqvupierxrvpoidtwlon.supabase.co wss://fqvupierxrvpoidtwlon.supabase.co https://api.pwnedpasswords.com; worker-src 'self'; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.21-r145">
+<meta name="app-build" content="2026.12.21-r146">
 <title>Ironlog Preview</title>
 <script>window.IRONLOG_APP=true;window.IRONLOG_ENV='preview';window.__installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installEvt=e;if(window.ironlogInstallReady)window.ironlogInstallReady();});
@@ -1027,7 +1027,7 @@ table.t td.r,table.t th.r{text-align:right}
 table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
-.sec[id^="sec-"]{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
+.sec[id^="sec-"]{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 .bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
 .bw-entry .btn{min-height:44px}
 /* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
@@ -1355,7 +1355,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"+ ";}
 details.more[open]>summary::before{content:"− ";}
 details.more>summary .small{display:block;font-weight:400}
-.block,.day,:where(.btn).fullw{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}
+.block,.day,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 @keyframes flashIn{0%{box-shadow:0 0 0 3px var(--volt-line)}100%{box-shadow:0 0 0 0 transparent}}
 .block.flash{animation:flashIn 1.4s ease-out}
 .sheet h3{font:700 22px/1.15 var(--font);letter-spacing:-.015em}
@@ -2527,8 +2527,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.1";
-  var APP_VERSION = "2026.12.21-r145";
+  var DISPLAY_VERSION = "2.95.2";
+  var APP_VERSION = "2026.12.21-r146";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -4687,7 +4687,7 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function extraInto(src, out, known) {
     const S4 = rec(src);
     if (!S4 || Array.isArray(src)) return 0;
-    let room = EXTRA_MAX, n3 = 0;
+    let room2 = EXTRA_MAX, n3 = 0;
     for (const k2 of Object.keys(S4)) {
       if (n3 >= EXTRA_KEYS) break;
       if (k2 in out || known && known.has(k2) || !okExtraKey(k2)) continue;
@@ -4700,8 +4700,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
         continue;
       }
       const cost = j3 === void 0 ? 0 : k2.length + j3.length + EXTRA_KEY_COST;
-      if (j3 === void 0 || cost > room) continue;
-      room -= cost;
+      if (j3 === void 0 || cost > room2) continue;
+      room2 -= cost;
       n3++;
       Object.assign(out, { [k2]: parseJson(j3) });
     }
@@ -10975,8 +10975,8 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     if (fits()) {
       for (const x2 of byHigh())
         if (x2.keep === 0 && !x2.started && x2.undone) tryBack2(x2, Math.min(SHORT_MIN_SETS, x2.undone));
-      for (let room = true, n3 = bl.reduce((a2, x2) => a2 + x2.undone, 0); room && n3 > 0; n3--)
-        room = byHigh().some((x2) => (x2.keep > 0 || x2.started) && x2.keep < x2.undone && tryBack2(x2, x2.keep + 1));
+      for (let room2 = true, n3 = bl.reduce((a2, x2) => a2 + x2.undone, 0); room2 && n3 > 0; n3--)
+        room2 = byHigh().some((x2) => (x2.keep > 0 || x2.started) && x2.keep < x2.undone && tryBack2(x2, x2.keep + 1));
     }
     const changes = [];
     for (const x2 of bl) {
@@ -12930,15 +12930,15 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
     try {
       walWrite(nw, text);
     } catch (e5) {
-      let room = false;
+      let room2 = false;
       if (dropOld())
         try {
           walWrite(nw, text);
-          room = true;
+          room2 = true;
         } catch (e22) {
           log("storage", e22);
         }
-      if (!room) {
+      if (!room2) {
         if (text.length <= WAL_CAP) throw e5;
         log("storage", e5);
         bulkWrite(changed, n3, w2);
@@ -20068,11 +20068,16 @@ loadScript(['vendor/chart.umd.js'],ok=>{window.__libs.chart=ok&&!!window.Chart;i
   function fitLines(root2) {
     for (const el of root2.querySelectorAll("[data-fit]")) {
       const most = Number(el.dataset.fit) || 2;
-      el.classList.remove(...FIT_STEPS);
-      for (const c4 of FIT_STEPS) {
-        if (linesOf(el) <= most && !iAlone(el)) break;
+      const at2 = (n3) => {
         el.classList.remove(...FIT_STEPS);
-        el.classList.add(c4);
+        if (n3) el.classList.add(FIT_STEPS[n3 - 1]);
+      };
+      let need = 0;
+      at2(0);
+      while (need < FIT_STEPS.length && linesOf(el) > most) at2(++need);
+      if (need < FIT_STEPS.length && iAlone(el)) {
+        at2(need + 1);
+        if (iAlone(el) || linesOf(el) > most) at2(need);
       }
     }
   }
@@ -20263,6 +20268,164 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function holoLine(id, w2) {
     return w`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w2)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
+  }
+
+  // src/app/frame.ts
+  var SETTLE_MS = 250;
+  var ZOOM_SLACK = 0.01;
+  var KEYS_MIN = 120;
+  var KEYS_GAP = 16;
+  var KEYS_WAIT_MS = 900;
+  var keysKey = (num3, side) => `${KEY}.keysH${num3 ? "Num" : ""}${side ? "Side" : ""}`;
+  var TICK_SCROLL_MS = 300;
+  var INPUT_SCROLL_MS = 250;
+  var SCROLL_GAP_MS = 100;
+  var places = /* @__PURE__ */ new Map();
+  var inputAt = -Infinity, scrolledAt = -Infinity;
+  function screenKey() {
+    return ui.tab === "today" ? sessionShown() ? "today:workout" : "today" : ui.tab === "program" ? `program:${ui.planView || "routine"}` : ui.tab;
+  }
+  var screenPlace = () => places.get(screenKey()) ?? 0;
+  var screenPlaceDrop = () => {
+    places.delete(screenKey());
+  };
+  var justScrolled = () => performance.now() - scrolledAt < TICK_SCROLL_MS;
+  function onPageScroll() {
+    const now3 = performance.now();
+    places.set(screenKey(), pageEl().scrollTop);
+    if (now3 - inputAt < INPUT_SCROLL_MS || now3 - scrolledAt < SCROLL_GAP_MS) scrolledAt = now3;
+  }
+  function pageEl() {
+    const el = document.getElementById("page");
+    if (el) return el;
+    const se = document.scrollingElement;
+    return se instanceof HTMLElement ? se : document.documentElement;
+  }
+  function pageY() {
+    return pageEl().scrollTop;
+  }
+  function pageMost() {
+    const el = pageEl();
+    return Math.max(0, el.scrollHeight - el.clientHeight);
+  }
+  function frameTop() {
+    const pe = pageEl();
+    const ft = pe.id === "page" ? pe.getBoundingClientRect().top : 0;
+    return ft + (parseFloat(getComputedStyle(pe).scrollPaddingTop) || 0);
+  }
+  function pageTo(y2, smooth) {
+    const el = pageEl();
+    if (smooth) el.scrollTo({ top: y2, behavior: "smooth" });
+    else el.scrollTop = y2;
+  }
+  function pageBy(dy, smooth) {
+    const el = pageEl();
+    if (smooth) el.scrollBy({ top: dy, behavior: "smooth" });
+    else el.scrollTop += dy;
+  }
+  function typing() {
+    const a2 = document.activeElement;
+    if (a2 instanceof HTMLTextAreaElement) return true;
+    if (a2 instanceof HTMLElement && a2.isContentEditable) return true;
+    return a2 instanceof HTMLInputElement && !["button", "checkbox", "radio", "range", "file", "submit"].includes(a2.type);
+  }
+  function frameSettle() {
+    if (typing()) return;
+    const vv = window.visualViewport;
+    if (vv && Math.abs(vv.scale - 1) > ZOOM_SLACK) return;
+    const moved = window.scrollY !== 0 || window.scrollX !== 0 || !!vv && vv.offsetTop !== 0;
+    if (moved) window.scrollTo(0, 0);
+  }
+  function pageField() {
+    const a2 = document.activeElement;
+    const pg = document.getElementById("page");
+    if (!pg || !(a2 instanceof HTMLElement) || a2 === pg || !pg.contains(a2)) return null;
+    return typing() || a2 instanceof HTMLSelectElement ? a2 : null;
+  }
+  function screenH() {
+    return document.documentElement.clientHeight || window.innerHeight;
+  }
+  function keysNow() {
+    const vv = window.visualViewport;
+    if (!vv || Math.abs(vv.scale - 1) > ZOOM_SLACK) return 0;
+    const h3 = Math.round(screenH() - vv.height);
+    return h3 >= KEYS_MIN ? h3 : 0;
+  }
+  function keysAt(f3) {
+    const num3 = f3 instanceof HTMLInputElement && (["numeric", "decimal"].includes(f3.inputMode) || ["number", "tel"].includes(f3.type));
+    return keysKey(num3, window.innerWidth > screenH());
+  }
+  function keysLearned(f3) {
+    const h3 = Number(prefGet(keysAt(f3)));
+    return h3 >= KEYS_MIN ? h3 : 0;
+  }
+  var keysOn = false;
+  var keysFor = null;
+  var keysBy = 0;
+  function keysOff() {
+    if (!keysOn) return;
+    keysOn = false;
+    document.body.classList.remove("keys");
+    const pg = document.getElementById("page");
+    if (pg) pg.style.removeProperty("height");
+  }
+  function frameFit() {
+    const f3 = pageField();
+    let kh = f3 ? keysNow() : 0;
+    if (f3 && kh) {
+      if (keysLearned(f3) !== kh) prefSet(keysAt(f3), String(kh));
+      keysFor = null;
+    } else if (f3 && f3 === keysFor && performance.now() < keysBy) kh = keysLearned(f3);
+    const pg = document.getElementById("page");
+    if (!f3 || !kh || !pg) {
+      keysOff();
+      frameSettle();
+      return;
+    }
+    const vv = window.visualViewport;
+    const moved = window.scrollY + (vv ? vv.offsetTop : 0);
+    const top = parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0;
+    const tall = Math.max(0, screenH() - kh - top);
+    keysOn = true;
+    document.body.classList.add("keys");
+    pg.style.height = `${tall}px`;
+    const ub = document.getElementById("updbar");
+    const head = KEYS_GAP + (ub && !ub.hidden ? ub.getBoundingClientRect().height : 0);
+    const fr = f3.getBoundingClientRect();
+    const at2 = fr.top - pg.getBoundingClientRect().top;
+    const want = Math.max(head, Math.min(at2 - moved, tall - KEYS_GAP - fr.height));
+    if (at2 !== want) pageBy(at2 - want);
+    if (window.scrollY !== 0 || window.scrollX !== 0 || !!vv && vv.offsetTop !== 0) window.scrollTo(0, 0);
+  }
+  function keysFocus() {
+    const f3 = pageField();
+    if (f3 && typing() && !keysNow() && keysLearned(f3)) {
+      keysFor = f3;
+      keysBy = performance.now() + KEYS_WAIT_MS;
+      setTimeout(frameFit, KEYS_WAIT_MS + SETTLE_MS);
+    }
+    frameFit();
+  }
+  function frameStart() {
+    document.addEventListener("focusin", keysFocus);
+    document.addEventListener("focusout", () => {
+      setTimeout(() => {
+        if (!pageField()) keysOff();
+      }, 0);
+      setTimeout(frameFit, SETTLE_MS);
+    });
+    window.addEventListener("scroll", frameFit, { passive: true });
+    const pg = pageEl();
+    pg.addEventListener("scroll", onPageScroll, { passive: true });
+    const moved = () => {
+      inputAt = performance.now();
+    };
+    for (const ev of ["touchmove", "wheel"]) pg.addEventListener(ev, moved, { passive: true });
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener("resize", frameFit);
+      vv.addEventListener("scroll", frameFit);
+    }
   }
 
   // src/app/messages.ts
@@ -20655,10 +20818,10 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Your Own Exercise made in a swap"
     ),
     exerciseCreated: fixed("tap", "Exercise created", "Your Own Exercise made from Settings"),
-    variationOwnName: fixed(
+    exerciseNameTaken: fixed(
       "tap",
-      "Give the variation a name of its own",
-      "Make a Variation with the name of an exercise there is already"
+      "An exercise already has that name. Pick another.",
+      "Make a Variation with the name of an exercise there is already, a library one included"
     ),
     variationMade: valued(
       "tap",
@@ -21337,10 +21500,22 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const moved = () => {
       tapSince = true;
     };
-    for (const t4 of ["pointerdown", "keydown", "touchstart"])
-      document.addEventListener(t4, moved, { capture: true, passive: true });
+    for (const t5 of ["pointerdown", "keydown", "touchstart"])
+      document.addEventListener(t5, moved, { capture: true, passive: true });
     const m3 = document.getElementById("modal");
     if (m3) new MutationObserver(sheetMoved).observe(m3, { attributes: true, attributeFilter: ["hidden"] });
+    const t4 = box();
+    if (t4) new MutationObserver(() => room(t4)).observe(t4, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  var ROOM_GAP_PX = 6;
+  function room(el) {
+    const root2 = document.documentElement;
+    if (el.hidden || !el.querySelector("button")) {
+      root2.style.removeProperty("--toast-room");
+      return;
+    }
+    const r4 = el.getBoundingClientRect();
+    root2.style.setProperty("--toast-room", `${Math.max(0, Math.ceil(r4.bottom + ROOM_GAP_PX - frameTop()))}px`);
   }
   function sheetMoved() {
     const el = box();
@@ -21378,6 +21553,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     el.dataset.by = c4.notice ? "news" : c4.once ? "note" : "tap";
     el.dataset.ids = c4.ids.join(" ");
     el.hidden = false;
+    room(el);
     clearTimeout(toastT);
     toastT = setTimeout(() => gone(el), Math.max(0, c4.at + c4.ms - now2()));
   }
@@ -21908,159 +22084,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     document.addEventListener("keydown", (e5) => {
       if (e5.key === "Escape" && TIP.el) tipHide();
     });
-  }
-
-  // src/app/frame.ts
-  var SETTLE_MS = 250;
-  var ZOOM_SLACK = 0.01;
-  var KEYS_MIN = 120;
-  var KEYS_GAP = 16;
-  var KEYS_WAIT_MS = 900;
-  var keysKey = (num3, side) => `${KEY}.keysH${num3 ? "Num" : ""}${side ? "Side" : ""}`;
-  var TICK_SCROLL_MS = 300;
-  var INPUT_SCROLL_MS = 250;
-  var SCROLL_GAP_MS = 100;
-  var places = /* @__PURE__ */ new Map();
-  var inputAt = -Infinity, scrolledAt = -Infinity;
-  function screenKey() {
-    return ui.tab === "today" ? sessionShown() ? "today:workout" : "today" : ui.tab === "program" ? `program:${ui.planView || "routine"}` : ui.tab;
-  }
-  var screenPlace = () => places.get(screenKey()) ?? 0;
-  var screenPlaceDrop = () => {
-    places.delete(screenKey());
-  };
-  var justScrolled = () => performance.now() - scrolledAt < TICK_SCROLL_MS;
-  function onPageScroll() {
-    const now3 = performance.now();
-    places.set(screenKey(), pageEl().scrollTop);
-    if (now3 - inputAt < INPUT_SCROLL_MS || now3 - scrolledAt < SCROLL_GAP_MS) scrolledAt = now3;
-  }
-  function pageEl() {
-    const el = document.getElementById("page");
-    if (el) return el;
-    const se = document.scrollingElement;
-    return se instanceof HTMLElement ? se : document.documentElement;
-  }
-  function pageY() {
-    return pageEl().scrollTop;
-  }
-  function pageMost() {
-    const el = pageEl();
-    return Math.max(0, el.scrollHeight - el.clientHeight);
-  }
-  function pageTo(y2, smooth) {
-    const el = pageEl();
-    if (smooth) el.scrollTo({ top: y2, behavior: "smooth" });
-    else el.scrollTop = y2;
-  }
-  function pageBy(dy, smooth) {
-    const el = pageEl();
-    if (smooth) el.scrollBy({ top: dy, behavior: "smooth" });
-    else el.scrollTop += dy;
-  }
-  function typing() {
-    const a2 = document.activeElement;
-    if (a2 instanceof HTMLTextAreaElement) return true;
-    if (a2 instanceof HTMLElement && a2.isContentEditable) return true;
-    return a2 instanceof HTMLInputElement && !["button", "checkbox", "radio", "range", "file", "submit"].includes(a2.type);
-  }
-  function frameSettle() {
-    if (typing()) return;
-    const vv = window.visualViewport;
-    if (vv && Math.abs(vv.scale - 1) > ZOOM_SLACK) return;
-    const moved = window.scrollY !== 0 || window.scrollX !== 0 || !!vv && vv.offsetTop !== 0;
-    if (moved) window.scrollTo(0, 0);
-  }
-  function pageField() {
-    const a2 = document.activeElement;
-    const pg = document.getElementById("page");
-    if (!pg || !(a2 instanceof HTMLElement) || a2 === pg || !pg.contains(a2)) return null;
-    return typing() || a2 instanceof HTMLSelectElement ? a2 : null;
-  }
-  function screenH() {
-    return document.documentElement.clientHeight || window.innerHeight;
-  }
-  function keysNow() {
-    const vv = window.visualViewport;
-    if (!vv || Math.abs(vv.scale - 1) > ZOOM_SLACK) return 0;
-    const h3 = Math.round(screenH() - vv.height);
-    return h3 >= KEYS_MIN ? h3 : 0;
-  }
-  function keysAt(f3) {
-    const num3 = f3 instanceof HTMLInputElement && (["numeric", "decimal"].includes(f3.inputMode) || ["number", "tel"].includes(f3.type));
-    return keysKey(num3, window.innerWidth > screenH());
-  }
-  function keysLearned(f3) {
-    const h3 = Number(prefGet(keysAt(f3)));
-    return h3 >= KEYS_MIN ? h3 : 0;
-  }
-  var keysOn = false;
-  var keysFor = null;
-  var keysBy = 0;
-  function keysOff() {
-    if (!keysOn) return;
-    keysOn = false;
-    document.body.classList.remove("keys");
-    const pg = document.getElementById("page");
-    if (pg) pg.style.removeProperty("height");
-  }
-  function frameFit() {
-    const f3 = pageField();
-    let kh = f3 ? keysNow() : 0;
-    if (f3 && kh) {
-      if (keysLearned(f3) !== kh) prefSet(keysAt(f3), String(kh));
-      keysFor = null;
-    } else if (f3 && f3 === keysFor && performance.now() < keysBy) kh = keysLearned(f3);
-    const pg = document.getElementById("page");
-    if (!f3 || !kh || !pg) {
-      keysOff();
-      frameSettle();
-      return;
-    }
-    const vv = window.visualViewport;
-    const moved = window.scrollY + (vv ? vv.offsetTop : 0);
-    const top = parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0;
-    const tall = Math.max(0, screenH() - kh - top);
-    keysOn = true;
-    document.body.classList.add("keys");
-    pg.style.height = `${tall}px`;
-    const ub = document.getElementById("updbar");
-    const head = KEYS_GAP + (ub && !ub.hidden ? ub.getBoundingClientRect().height : 0);
-    const fr = f3.getBoundingClientRect();
-    const at2 = fr.top - pg.getBoundingClientRect().top;
-    const want = Math.max(head, Math.min(at2 - moved, tall - KEYS_GAP - fr.height));
-    if (at2 !== want) pageBy(at2 - want);
-    if (window.scrollY !== 0 || window.scrollX !== 0 || !!vv && vv.offsetTop !== 0) window.scrollTo(0, 0);
-  }
-  function keysFocus() {
-    const f3 = pageField();
-    if (f3 && typing() && !keysNow() && keysLearned(f3)) {
-      keysFor = f3;
-      keysBy = performance.now() + KEYS_WAIT_MS;
-      setTimeout(frameFit, KEYS_WAIT_MS + SETTLE_MS);
-    }
-    frameFit();
-  }
-  function frameStart() {
-    document.addEventListener("focusin", keysFocus);
-    document.addEventListener("focusout", () => {
-      setTimeout(() => {
-        if (!pageField()) keysOff();
-      }, 0);
-      setTimeout(frameFit, SETTLE_MS);
-    });
-    window.addEventListener("scroll", frameFit, { passive: true });
-    const pg = pageEl();
-    pg.addEventListener("scroll", onPageScroll, { passive: true });
-    const moved = () => {
-      inputAt = performance.now();
-    };
-    for (const ev of ["touchmove", "wheel"]) pg.addEventListener(ev, moved, { passive: true });
-    const vv = window.visualViewport;
-    if (vv) {
-      vv.addEventListener("resize", frameFit);
-      vv.addEventListener("scroll", frameFit);
-    }
   }
 
   // src/app/page.ts
@@ -23183,11 +23206,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var atKey = (at2) => at2 == null ? "n" : String(at2);
   function picStrip(at2, add = true) {
     const ids = picsShown(idsAt(at2));
-    const room = add && ids.length < PIC_MAX;
-    if (!ids.length && !room) return A;
+    const room2 = add && ids.length < PIC_MAX;
+    if (!ids.length && !room2) return A;
     return b`<div class="pstrip">${ids.map(
       (id, i5) => b`<button class="pthumb" data-act="picOpen" data-id=${id} data-at=${atKey(at2)} aria-label=${`Picture ${i5 + 1}: open`}>\x3cimg src=${picUrl(id) || ""} alt="" loading="lazy" decoding="async"></button>`
-    )}${room ? b`<label class="btn sm padd" data-tip="Kept on this phone only: not in backups or your account yet">+ Picture<input type="file" accept="image/*" data-pic=${atKey(at2)} hidden></label>` : A}</div>`;
+    )}${room2 ? b`<label class="btn sm padd" data-tip="Kept on this phone only: not in backups or your account yet">+ Picture<input type="file" accept="image/*" data-pic=${atKey(at2)} hidden></label>` : A}</div>`;
   }
   function picStripSaved(ids) {
     const shown3 = picsShown(ids ? [...ids] : []);
@@ -25520,11 +25543,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const y0 = pageY(), a2 = a1.getBoundingClientRect().top;
     const cs = getComputedStyle(a1);
     const m0 = parseFloat(cs.marginTop) || 0, sm = parseFloat(cs.scrollMarginTop) || 0;
-    const pe = pageEl();
-    const sp = parseFloat(getComputedStyle(pe).scrollPaddingTop) || 0;
-    const ft = pe.id === "page" ? pe.getBoundingClientRect().top : 0;
     const most = pageMost();
-    const y1 = Math.max(0, Math.min(most, y0 + a2 - ft - sm - sp));
+    const y1 = Math.max(0, Math.min(most, y0 + a2 - frameTop() - sm));
     const vEnd = y0 + a2 - y1;
     const held7 = Math.max(0, top0 - a2);
     let calm = false;
@@ -35245,7 +35265,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
         const v4 = state.exercises.find((x2) => x2.id === m3.edit);
         if (!v4) return closeModal();
         if (taken(v4.id)) {
-          say("variationOwnName");
+          say("exerciseNameTaken");
           return;
         }
         act(
@@ -35262,7 +35282,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const o3 = state.exercises.find((x2) => x2.id === m3.exId);
       if (!o3) return closeModal();
       if (taken()) {
-        say("variationOwnName");
+        say("exerciseNameTaken");
         return;
       }
       const v3 = variationOf(o3, name, m3.with);
@@ -36574,6 +36594,10 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
   // src/app/workfinish.ts
   var WARM_SHARE = { compound: 0.75, isolation: 0.8 };
   var TIMED_MAX_MIN = 360;
+  function doneName(ex, id) {
+    const b2 = ex.find((x2) => x2.exId === id);
+    return b2 ? itemName(b2) : EX(id).name;
+  }
   function backBests(ex, prAll, sid) {
     const out = [];
     for (const id of new Set(ex.map((b2) => b2.exId))) {
@@ -36581,7 +36605,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const r4 = sinceBack(id);
       if (!r4 || r4.first) continue;
       const set = r4.heavy && r4.heavy.sid === sid ? r4.heavy.p : r4.est && r4.est.sid === sid ? r4.est.p : null;
-      if (set) out.push(`${EX(id).name} ${setShort(EX(id), set)}`);
+      if (set) out.push(`${doneName(ex, id)} ${setShort(EX(id), set)}`);
     }
     return out;
   }
@@ -36877,25 +36901,25 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     );
     return { work, miss, hard };
   }
-  function recapPr(pr) {
+  function recapPr(pr, name) {
     const e5 = EX(pr.exId);
     if (pr.type === "Weight PR") {
       const top = prSet(pr.exId, pr.sid);
       const own3 = pr.value != null && isCompound(e5) && !(top && top.v > pr.value + EPS_SAME);
       return {
-        name: e5.name,
+        name,
         what: `Weight PR, ${setShort(e5, pr)}${own3 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,
         was: e5.assist ? "less help than ever" : isFinite(pr.prevW ?? NaN) ? `heaviest before ${listLabel(e5, pr.prevW ?? 0, pr.prevU, !e5.bw)}` : ""
       };
     }
     const ps = pr.type === "e1RM" && !isCompound(e5) ? prSet(pr.exId, pr.sid) : null;
-    if (ps) return { name: e5.name, what: `PR, ${setShort(e5, ps)}`, was: "your best for that number of reps" };
+    if (ps) return { name, what: `PR, ${setShort(e5, ps)}`, was: "your best for that number of reps" };
     return pr.type === "e1RM" ? {
-      name: e5.name,
+      name,
       what: `${prName(pr)} ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}`,
       was: prOverall(pr) ? wasE(e5, pr.value, pr.prevAll) ? `was ${wasE(e5, pr.value, pr.prevAll)}` : "" : wasE(e5, pr.value, pr.prev) ? `was ${wasE(e5, pr.value, pr.prev)} at those reps` : ""
     } : {
-      name: e5.name,
+      name,
       what: `${e5.timed ? "Time" : "Rep"} PR, ${setShort(e5, pr)}`,
       was: pr.prevR ? `was ${pr.prevR} ${e5.timed ? "s" : "reps"} at this load or heavier` : "heaviest yet"
     };
@@ -37005,7 +37029,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
       const set = p3.big ? p3.heavy : p3.type === "Weight PR" ? p3 : null;
       if (!set) return [];
       const e5 = EX(p3.exId);
-      return [`${e5.name} ${setShort(e5, set)}`];
+      return [`${doneName(ex, p3.exId)} ${setShort(e5, set)}`];
     });
     const backBest = backBests(ex, prAll, sess.id);
     const { work, miss, hard } = setCounts(ex, sess.date);
@@ -37028,7 +37052,7 @@ Your log in ${APP_NAME} stays as it is. **Undo** can step this back.`,
     if (beaten.length) lines.push(`Target${beaten.length === 1 ? "" : "s"} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
     if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
     if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-    const prList = prs.map(recapPr);
+    const prList = prs.map((p3) => recapPr(p3, doneName(ex, p3.exId)));
     if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a2, c4) => a2 + c4.min, 0)} min`);
     if (demoGone) lines.push("Demo data removed, so your stats show only your own sessions");
     if (!device.ok) lines.unshift("Export a backup from the menu.");
@@ -38205,8 +38229,8 @@ Or skip the rest.${repeats}`,
           }
         const it = e5.item, t0 = it.getBoundingClientRect().top;
         document.body.classList.add("blkdrag");
-        const want = pageY() + it.getBoundingClientRect().top - t0, room = want - pageMost();
-        if (room > 0) v3.style.paddingBottom = Math.ceil(room) + "px";
+        const want = pageY() + it.getBoundingClientRect().top - t0, room2 = want - pageMost();
+        if (room2 > 0) v3.style.paddingBottom = Math.ceil(room2) + "px";
         pageTo(want);
         edgeScroll.start();
       },
