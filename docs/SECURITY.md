@@ -159,12 +159,12 @@ Now:
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
   check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
-  another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. It holds once
-  V's steps in `OWNER.md` are done; until then a push to `gh-pages`, which has no rule, changes the live site.
-- **Not settled (NEW-395):** by GitHub's documents, a workflow changed on a branch could publish by naming another
-  environment, one with no rule. That takes a token that may change workflows: Claude's cloud access can, the laptop's
-  can't. It is tried once the lock is on; if it works, V chooses between publishing from a repository neither can reach
-  and relying on the daily check.
+  another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. V's
+  steps were done on 2026-12-22: a push to `gh-pages` the same day changed nothing on the live site.
+- **Closed by the last step of the move to V's laptop (NEW-395):** a workflow changed on a branch published by naming
+  another environment, one with no rule (tried 2026-12-22 with the files already live). That takes a token that may
+  change workflows. The laptop's can't; Claude's cloud access can, so V suspends that app on GitHub (his go,
+  2026-12-22). Then only his own GitHub sign-in can, and the daily check still names any other environment.
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
@@ -192,8 +192,8 @@ r66 adds:
   job or workflow, never a step that installs anything. Before, the
   backup's job gave both of its secrets to `npm install`; neither had been set.
 - **The backups are out of this repository's reach** (V, 2026-12-21, NEW-384; the same check): the two secrets that open
-  the live database, and the files, are to live only in V's private repository `ironlog-backups`, once he sets it up
-  (NEW-345; no backup has run yet). Its job
+  the live database, and the files, live only in V's private repository `ironlog-backups`, since 2026-12-22
+  (NEW-345; the first ran and was opened that day). Its job
   (`scripts/private-backup.yml`) stops unless GitHub says that repository is private, and takes the script from one
   exact commit here, checked by its fingerprint, so nothing pushed here changes what runs there. Neither the Claude app
   nor the laptop's token can see it.

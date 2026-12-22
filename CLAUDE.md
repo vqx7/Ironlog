@@ -26,6 +26,9 @@ stand-in cloud.
 - `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/HANDOFF.md`: where the work stands, who changes the code, what waits on V. Read it third; replace it in place at
   the end of every session. `docs/REVIEWS.md`: what outside reviews said and where each point went.
+- `private/`: V's plan, his 172 items and every decision he has made, kept on his computer alone and ignored by git.
+  Every session, before any task, read `private/README.md` (loaded with this file, below) and `private/DECISIONS.md`. If
+  the folder is missing there, stop and tell V. Nothing in it is ever copied into this repository, which is public.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
   process). Read before any task, every session; a gap is raised that day and placed in PENDING.md (V, 2026-12-21).
 - This file: how work is done. Kept short (V, 2026-10-18).
@@ -41,14 +44,21 @@ stand-in cloud.
   checks. `SUPABASE.md` and `FEEDBACK.md`: the account backend and problem reports. `ARCHITECTURE.md`: the layers.
 - `.claude/agents/`: the briefs of the checks run at the check-ins below.
 
+**A decision of V's is written down the day he makes it** (V, 2026-12-22), in one place: what is safe in public in
+`docs/STANDING.md` or `docs/RULES.md` with its date, anything else at the end of `private/DECISIONS.md`, and an older
+entry it replaces is marked there. Never only in a chat; Claude Code's own memory is off (`.claude/settings.json`), so
+nothing is kept in a second place.
+
+@private/README.md
+
 ## How work is done
 
 1. One release is one pull request, on a branch named after the build it carries. GitHub runs every suite in Chromium
    and in WebKit (the engine of every iPhone browser), the rows' SQL on Postgres (`sqltwo`), the account code on the
    Supabase test project (`supabase`, OWNER.md G1) and the check that no test was removed or loosened without a reason
    (`trust`, 2.92), and publishes the preview. That run is the gate: every job green on the exact head commit, read
-   from GitHub's API. Locally: `npx tsc --noEmit -p .`, `npm run join:check`, `tests/hygiene.js` and every suite a
-   change touches.
+   from GitHub's API. Locally, before every push that changes the code: `npx tsc --noEmit -p .`, `npm run join:check` and
+   a full `npm test` (V, 2026-11-06).
 2. A change a lifter can see gets a test that fails without it, written before the fix, and run on the build before it
    (`node tests/<suite>.js baselines/rN.html`) to show that it fails there.
 3. Passing suites say behavior did not change, not that it is right. Check a number that moves against what a
@@ -82,8 +92,8 @@ stand-in cloud.
     moment it is found and reported to V in the same message; never fixed without a reproduction, never folded silently
     into scope). No row is deleted or merged into another; a closed row is listed for V and then moves, word for word,
     to docs/ARCHIVE.md, where it stays readable and comes back as OPEN if it turns out missed or wrongly closed (V,
-    2026-11-10, CA-5). Every session ends with the tracker and the project's ledger updated, so nothing lives only in a
-    chat.
+    2026-11-10, CA-5). Every session ends with the tracker, docs/HANDOFF.md and `private/DECISIONS.md` updated, so nothing
+    lives only in a chat.
 11. Finishing a release that changes saving (V, 2026-11-29): a finding is fixed in it only where it is in the rows
     (their deciding, the switch, a phone crossing over, Switch back), the release does worse than the live app on the
     same actions, or one phone, or two tabs by taps a person can make, reaches it. Anything else is a known limit,
@@ -172,7 +182,7 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
 - `supabase/functions/delete-account/index.ts` and `supabase/functions/feedback-to-issue/index.ts`: the server
   functions for Delete my account and problem reports. `.github/workflows/publish.yml` tests, publishes and tags;
   `.github/workflows/keepalive.yml` pings the free project daily; the nightly backup is V's
-  private repository's to run, once he sets it up (NEW-345), from `scripts/private-backup.yml` (`scripts/backup.js` at
+  private repository's to run, since 2026-12-22 (NEW-345), from `scripts/private-backup.yml` (`scripts/backup.js` at
   one exact commit), and no secret of its is ever in this one; `operations.yml` runs the daily operations check and scorecard (`scripts/operations.js`).
   `CHANGELOG.md` says what each release changed.
 - `baselines/`: every published build since r11, with `baselines/SHA256SUMS`. `tests/migration.js` saves data with
@@ -213,7 +223,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   release through GitHub's API as soon as its own run is green (rule 5), in order. On main, a merge whose files are
   byte for byte its pull request head's, whose run passed every job, is built and published without running the
   suites again; anything else runs every job (`scripts/tested.js`; V, 2026-12-21, NEW-271). When the next release's
-  run is green before main has published the one before, Claude merges it and stops main's older run, so main tests
+  run is green before main has published the one before, Claude merges it and stops main's older run (the laptop's token can't: it lets that run finish), so main tests
   and publishes the newer one, whose own run held everything the older one did; nothing is published that its own
   files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
   pull request is pointed at `main`.
@@ -221,7 +231,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   change is made again on the next release's branch, which then carries it, and the bot's pull request is closed. Before
   the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
-  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
+  `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. The laptop's token can't read check runs: there, read the run's
+  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
 - Nothing is published by hand. If the workflow can't run, the live site stays as it is, and installed apps open from
   their own copy. A bad release is taken back by a pull request that reverts it.

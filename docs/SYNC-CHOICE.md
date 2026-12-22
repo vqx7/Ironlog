@@ -3,6 +3,8 @@
 One page for V before Stack 2 (2.96) starts (PENDING.md NEW-356, decided yes on 2026-12-21). Written 2026-12-21 from
 the code, the live plan and the tools' own pages (sources at the end).
 
+**Decided by V, 2026-12-22: ours stays, and Stack 2 goes ahead as planned.**
+
 ## The question
 
 Stack 2 takes out the old way of saving (the documents) and leaves one: one row per record, decided by one rule.

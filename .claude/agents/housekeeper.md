@@ -8,6 +8,7 @@ At every release:
 - GitHub first: the open pull requests and their runs, what is live (the `live` job of `main`'s newest run that has one) and on the preview (`vqx7/ironlog-preview`'s last commit).
 - CLAUDE.md, OWNER.md, ARCHITECTURE.md, docs/RULES.md, docs/INVENTORY.md, docs/GLOSSARY.md and PENDING.md each match GitHub and the code. `node scripts/inventory.js --check` and `tests/hygiene.js` hold what a machine can; read the rest.
 - Every item V raised is a row in PENDING.md with its release and status. Closed rows are listed for V before they move to docs/ARCHIVE.md.
+- Every decision V made since the last release is written down, dated, in its one place: docs/STANDING.md or docs/RULES.md when it is safe in public, `private/DECISIONS.md` when it isn't. Nothing from `private/` is in a tracked file.
 - OWNER.md lists only the steps still open, each with exact taps or SQL inline.
 - docs/OPERATIONS.md rechecked line by line against GitHub, the code and the live project as V's steps left it: each status and its evidence true, every line not OK pointing at a PENDING.md row with a release, and its date set to today.
 

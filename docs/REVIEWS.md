@@ -1,6 +1,7 @@
 # What the outside reviews said, and what became of each point
 
-V relayed six critiques from other chats on 2026-12-20 and 21. Each point was checked against the code, then done,
+V relayed six critiques from other chats on 2026-12-20 and 21, and a check of the live app against a real lifter's
+log on 2026-12-22. Each point was checked against the code, then done,
 placed in a release, given to V to decide, or not taken, with why. A new critique is added here the day it comes, one
 line a point. The work itself stays in PENDING.md; this says only where each point went.
 
@@ -42,7 +43,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 |---|---|
 | Build inside the repository on V's computer | Installed 2026-12-21. The work moves once the laptop review's steps are done (below) |
 | Automatic checks decide a merge | Done. The `test` check waits on every job |
-| Look at a ready-made sync tool before writing more sync code | Compared, `docs/SYNC-CHOICE.md`. V decides, NEW-356 |
+| Look at a ready-made sync tool before writing more sync code | Compared, `docs/SYNC-CHOICE.md`. Ours stays (V, 2026-12-22), NEW-356 |
 | Merge small changes as they are done | Done. Unfinished work stays on its branch, so no switches are needed yet |
 | Freeze new scope | Kept in the order: nothing new for lifters until Stack 2 is in. The 172 items stay V's list |
 | Main protected | On, by a ruleset whose bypass list is empty, NEW-360. It does not cover `gh-pages`, which the live site is served from, NEW-389 |
@@ -55,7 +56,7 @@ line a point. The work itself stays in PENDING.md; this says only where each poi
 | The first page doesn't say where the app runs or what it costs | V decides, NEW-358 |
 | "Next sets: 75 lb, up" may push the next set down | Tried on 2.95: it doesn't. The line appears under the last set, NEW-359 |
 | The menu button and photo out of line on a computer (V's screenshot) | Fixed in 2.95.1, NEW-357 |
-| "Accidentally scavenging for 1 million issues" (V): the app isn't judged as a whole | The plan's first whole-app walkthrough comes after Stack 3, which is late for this. V decides whether it comes first, NEW-381 |
+| "Accidentally scavenging for 1 million issues" (V): the app isn't judged as a whole | Done 2026-12-22, before the saving work, NEW-381 (below) |
 | "Post quantum" (V) | Checked: Ironlog has no public-key encryption of its own. The connections are GitHub's and Supabase's. The backups use AES-256 with V's passphrase, which a quantum computer is not known to break |
 
 ## The laptop and the backups (2026-12-21)
@@ -71,3 +72,34 @@ From the setup chat's security review, which stays in V's project (claude/ironlo
 | E. Ubuntu can read the Windows drive | Done by V, 2026-12-21, NEW-386 |
 | F. Whether main's protection can be bypassed | No: checked 2026-12-21, NEW-360 |
 | G. The live site's branch has no protection | Right. The preview on the live address is a second way in, found checking it. Waits on V's go, NEW-389 |
+
+## A real lifter's log, and the nudges (2026-12-22)
+
+15 findings and 10 nudges (claude/ironlog-real-log-findings-and-nudges.md in the project; V accepted all its
+recommendations that morning). Each was tried on the code with made-up lifters. V's word on them: no fixing one by one;
+two root causes, one fix each, the plan before any building.
+
+| Point | Where it stands |
+|---|---|
+| F1 One real machine becomes several | True. Typing a machine's own name again also makes a second one. NEW-403, 2.98 |
+| F2 An open workout ends the streak, no reason said | True. NEW-397 |
+| F3 One lift's new level takes "Lighter" off a past week | True, and so is the cause given. NEW-398 |
+| F4 A skipped week: out of one average, in the other | True; a rest week is left out unsaid too. NEW-399 |
+| F5 "+LB" over a value in kg | True, and wider: any lift with a best in the other unit. NEW-407, the laptop's first change |
+| F6 The lift chart joins machines | True, and its table. NEW-404 |
+| F7 PRs and bests don't name the machine | True. Bests do follow the machine in use; they don't say so. NEW-405 |
+| F8 A cut-short workout and a late deload count as full | True. The late deload reads four ways at once, one of them "Deload due" the Monday after it. NEW-400; cut short is item 41 |
+| F9 A deload written only in a note | True. NEW-401, with nudge N5 |
+| F10 A workout of the split undone for weeks | True for fixed weekdays only; a rotation waits for it. NEW-408, with nudge N2 |
+| F11 A PR under the planned reps reads as plain progress | Partly. It counts only when it is the strongest set yet, so a flat lift gets none; that the reps fell short is not said. NEW-409, with nudge N7 |
+| F12 Rows of 0 for weeks with no cardio | True. NEW-410 |
+| F13 Stats shows pieces, not the story | Placed with item 126, 3.3 |
+| F14 Two exercises with one name | True. NEW-406 |
+| F15 The Privacy note doesn't mention AI | True. Item 123 |
+| Two root causes? | The first, yes: no one rule for a week, NEW-396. The second, half: the log holds one key a machine, but not one name, no join, and no screen says it, NEW-402 |
+| The nudges and their rules | Accepted by V, each in its release, NEW-411; N6 last and off until he sees it, NEW-412. N9 is mostly built: Muscles already ends with that line. Every notification waits for 3.8's server piece |
+
+## The whole-app walkthrough (2026-12-22)
+
+Our own check, on the live app's files (NEW-381). Ten findings that hurt and seven smaller, NEW-413 to NEW-429. A third
+root cause came out of it: what an exercise asks today is worked out twice, NEW-413.

@@ -46,8 +46,8 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 - A release goes live when V approves it on its run, one tap (2026-12-21, "Yes"; NEW-390). The message that it is ready
   carries the link. A merge that changes nothing on the site asks him for nothing.
 - V doesn't need to try every preview. He wants releases finished, checked and merged in order.
-- Before Stack 2 writes more saving or sync code, V gets a one-page comparison with an off-the-shelf sync tool
-  (2026-12-21; docs/SYNC-CHOICE.md).
+- Ironlog keeps its own saving and sync: compared with an off-the-shelf tool and decided by V (2026-12-22;
+  docs/SYNC-CHOICE.md).
 - The copyright line reads "VS" until V gives his full legal name (2026-12-21).
 
 ## Talking to V
@@ -64,10 +64,39 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 - State the edge of every check: what it covered and what it didn't. Every summary is reconciled with the tracker
   before it goes out.
 - Don't apologise with "that's on me"; avoid the mistake.
+- A plan or a design is a proposal until V says go. A question from him, a "why" included, is answered and is not a go.
+
+## The look
+
+What V settled, in the design lead's words; docs/RULES.md, section V, holds the rulings each screen keeps.
+
+- Standard: a near-black background, a dark steel main card on Today (white or silver metal in light), an orange accent,
+  the tall title font, plain white titles, rounded corners. No texture, atmosphere or heavy glow (2026-10-30). No bright
+  orange card on Today (2026-11-03). True black is not built: V saw no difference (2026-11-03); it is asked again with
+  3.5.
+- Titles stand upright: none leans. No bevel, shine or inner highlight on a button, a disc or a badge (2026-11-30).
+- A change of look covers every color scheme, light, dark and each style, never one mode or one screen (2026-10-30).
+- A style (Sunset Coast; Main Event, designed and not built) changes paint only: every box, font, word, number and flow
+  is the same as in Standard. It carries nothing from a game, a show, a brand or a real person (2026-11-21, 2026-11-29).
+- Clear, simple and a little game-like, details on demand; records, streaks and history made to pop (2026-11-29). More
+  numbers on a screen is not better (2026-11-06).
+- Layout and look may change; flow, function and numbers may not, for the sake of a look (2026-10-12). Two restyles that
+  still looked AI-made were turned down (2026-10-12). No restyle without V's word.
+- Pictures shown to V are sharp and full size, never rough drafts (2026-11-05). He sees each screen before it is built.
+- No app name or logo at the top of every screen (2026-11-07). No two-line column labels (2026-11-14).
+- An outside design is a source of ideas for the look, never for numbers, flow or function (2026-11-07).
+- What matters most on a lift's card: last time, the heaviest set, last time's sets, PRs, the target and the suggested
+  load. Rest seconds and effort ratings matter less (2026-12-02).
+- Rewards are for what a lifter controls: streaks, PRs, targets hit, consistency. Lifetime weight and workout counts are
+  not (2026-12-14). A reminder is gentle, easy to close, and never a nuisance (2026-12-22).
 
 ## The app's own words
 
 - Labels and options name the thing plainly, with no explanatory tail ("New machine", not "A new one, starting
   fresh").
 - No bracketed or parenthetical asides in the app's text ("RPE 5 to 10", not "RPE (5 to 10, in halves)").
+- Fragments are fine; longer or fuller sentences are not an improvement (2026-11-08). No needless "you" ("only count",
+  not "you only count"; 2026-11-10). No taglines (2026-10-03).
+- Never "as shown" or any shorthand for which numbers are saved: say the target, or last time (2026-12-14).
+- Tips say "rule of thumb", and the studies stay in the Guide (2026-11-08).
 - The app's text reads human and is understood by ordinary lifters.
