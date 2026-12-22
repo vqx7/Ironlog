@@ -208,7 +208,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
   pull request is pointed at `main`.
 - The update bot's weekly pull requests (`.github/dependabot.yml`) run every suite and publish no preview. Their
-  change is made again on the next release's branch, which then carries it, and the bot's pull request is closed.
+  change is made again on the next release's branch, which then carries it, and the bot's pull request is closed. Before
+  the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.

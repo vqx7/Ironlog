@@ -16,7 +16,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   back; after "Short on Time" it did not.
 - The rest timer says what is next as the workout stands now, when an exercise is removed, moved or swapped while it
   runs.
-- For the project: GitHub's four actions and four outside packages updated to their current releases; the update bot
+- For the project: GitHub's four actions and three outside packages updated to their current releases; the update bot
   opens at most three pull requests at a time instead of ten.
 
 ## 2.95.2

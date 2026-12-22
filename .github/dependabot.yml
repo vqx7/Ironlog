@@ -1,7 +1,8 @@
 # The update bot (PENDING.md NEW-354, NEW-375): once a week. Minor and patch updates of the packages arrive together in
 # one pull request. A major update, a package a release changes by hand (the container image's Playwright, the libraries
-# config.ts names with their versions) and Prettier, whose every step can lay the code out anew, each arrive alone, since
-# each needs its own change and checks. Its pull requests run every suite but publish no preview (publish.yml), and are
+# config.ts names with their versions), the account's library (2.120's Sign Out ends the session before its request goes,
+# NEW-378) and Prettier, whose every step can lay the code out anew, each arrive alone, since each needs its own change
+# and checks. Its pull requests run every suite but publish no preview (publish.yml), and are
 # folded into the next release rather than merged on their own, so the stack stays one line (CLAUDE.md, Releasing). A fix
 # for a known hole comes sooner, as its own pull request, once Dependabot security updates are on in the repository's
 # settings (OWNER.md, D5).
@@ -23,7 +24,7 @@ updates:
       packages:
         update-types: [minor, patch]
         # A 0.x package's minor step can break as a major does (PGlite 0.5 to 0.6), so it comes alone too.
-        exclude-patterns: [playwright, chart.js, three, sortablejs, prettier, '@electric-sql/pglite']
+        exclude-patterns: [playwright, chart.js, three, sortablejs, prettier, '@electric-sql/pglite', '@supabase/*']
   - package-ecosystem: github-actions
     directory: /
     schedule:
