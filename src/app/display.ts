@@ -180,15 +180,6 @@ export const lenD = (cm: number | null | undefined): string =>
 /** A load lifted, whole, with thousands separated (295,403). */
 export const fmtBig = (kg: number): string => Math.round(toDApp(kg) ?? 0).toLocaleString();
 
-/** The load column's heading: the unit, and what the number is (each, per side, the stack, added, or the machine's help). */
-export function loadHead(ex: ExerciseLike | null | undefined): string {
-  const m = loadMode(ex),
-    unit = liftU(ex).toUpperCase();
-  if (ex && ex.assist) return `Help ${unit}`;
-  if (m === 'bw') return `+${unit}`;
-  return unit + (m === 'each' ? ' each' : m === 'side' ? '/side' : m === 'stack' ? ' stack' : '');
-}
-
 /* What a lift's load column holds, said once for every place that says it (390's Release B, V 2026-11-14): the
    exercise's badge is its unit alone ("lb"), the one thing it changes; the column's heading says what the number is in
    one word, a lifter's word (Total, Each, Stack, Per side, Added, Assist), one line at every width; the exercise's
@@ -217,7 +208,7 @@ export function loadLong(ex: ExerciseLike): string {
   );
 }
 
-/** The load column's heading in a session: what the number is, in a lifter's word (Per side drops Per under 360 px). */
+/** A load column's heading, in a session and in All-Time Bests: what the number is, in a lifter's word, never its unit, since one column can hold two (a session drops Per from Per side under 360 px). */
 export function loadColWord(ex: ExerciseLike): string {
   if (ex.assist) return 'Assist';
   const m = loadMode(ex);

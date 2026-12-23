@@ -545,7 +545,7 @@ async function from_r56_1b() {
       await P.signIn('b@example.com', true);
       let m = await P.modal();
       ok(m && m.kind === 'confirm' && /another account/.test(m.title) && m.buttons.includes('Add It to This Account') && m.buttons.includes("Use This Account's Log") && m.buttons.includes('Cancel'), 'signing in to account B asks: add the log to this account, use this account\'s log, or cancel (r56 merged it into B unasked)', m);
-      await P.page.click('#modal [data-act="mClose"]');
+      await P.page.click('#modal [data-act="mCancel"]');
       await P.page.waitForFunction(() => !window.__ironlog.acctUser(), null, { timeout: 15000 }).catch(() => {}); await wait(800);
       let c = await P.cloud();
       ok(!c.user && !c.on && c.acct === aId && c.sessions.includes('own1') && !sessIn('b@example.com').length, 'Cancel: signed out again through the account service, the notes still name A, the log untouched, nothing in B', { cloud: c, b: sessIn('b@example.com') });

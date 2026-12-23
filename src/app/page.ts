@@ -197,15 +197,11 @@ function navSync(): void {
     // History is best effort in a frame.
   }
 }
-/** Back: closes the open sheet (one with something typed in it stays, as a tap outside it does), or shows the tab of the entry it lands on. */
+/** Back: leaves the open sheet (leaveSheet), or shows the tab of the entry it lands on. */
 export function pageBack(): void {
   if (ui.modal) {
-    if (ui.modal.dirty) {
-      modalPush();
-      say('saveOrCancel');
-      return;
-    }
-    closeModal();
+    // The sheet stays: the entry Back used up is put back for it.
+    if (!leaveSheet()) modalPush();
     return;
   }
   const st = histState();
@@ -223,9 +219,10 @@ export function pageBack(): void {
 
 /* ---------- the sheets ---------- */
 
-/** One kind of sheet: its draw (null when what it shows is gone, which closes it) and what closing it does beyond hiding it. */
+/** One kind of sheet: its draw (null when what it shows is gone, which closes it), whether its fields hold what a lifter types there until it is saved (false: it has none, or takes each as it is typed, or only searches), and what closing it does beyond hiding it. */
 interface SheetKind<K extends ModalKind> {
   draw(m: ModalOf<K>): TemplateResult | null;
+  typed: boolean;
   closed?: ((m: ModalOf<K>) => void) | undefined;
 }
 /** Every kind of sheet. */
@@ -384,6 +381,45 @@ export function openModal(m: Modal): void {
     }
 }
 
+/* What a lifter typed in a sheet goes only by the sheet's Cancel (V, 2026-12-23). Every other way of leaving
+   it (its ✕, a tap outside, Escape, Back, the update bar, a tap inside that opens another sheet in its place) asks
+   sheetHeld first, and the sheet stays while it, or one kept under it, holds something typed. */
+/** Marks the open sheet as typed in, when `field` is one of its own and its kind keeps what is typed until it is saved. A file picked is not typed: what takes it marks the sheet once it is on it. */
+export function sheetTyped(field: Element): void {
+  const m = ui.modal;
+  if (!m || !sheets || !kindOf(sheets, m).typed || !field.closest('#modal')) return;
+  if (field instanceof HTMLInputElement && field.type === 'file') return;
+  m.dirty = true;
+}
+/** Whether the open sheet must stay: it, or a sheet kept under it, holds something typed and not saved. Says to save or cancel when so. */
+export function sheetHeld(): boolean {
+  let m: Modal | null | undefined = ui.modal;
+  while (m && !m.dirty) m = m.back;
+  if (m) say('saveOrCancel');
+  return !!m;
+}
+/** Leaves the open sheet by any way but its Cancel: closes it, unless it is held (sheetHeld); false when it stays. */
+export function leaveSheet(): boolean {
+  if (sheetHeld()) return false;
+  closeModal();
+  return true;
+}
+/** Cancel, and a sheet done with: lets go of what was typed in it, and goes back to the sheet it was opened over, as that was left, else closes. */
+export function sheetBack(): void {
+  const m = ui.modal;
+  if (!m || !m.back) {
+    closeModal();
+    return;
+  }
+  sheetClosed(m);
+  openModal(m.back);
+}
+/** What a sheet's kind does as it closes. */
+function sheetClosed(m: Modal): void {
+  const k = sheets ? kindOf(sheets, m) : null;
+  if (k && k.closed) k.closed(m);
+}
+
 /** Closes the open sheet: what its kind does on closing, then the page drawn again if the day changed meanwhile, and the focus back where it was. */
 export function closeModal(): void {
   const was = ui.modal;
@@ -396,10 +432,7 @@ export function closeModal(): void {
   }
   document.body.classList.remove('modal-open');
   lastDrawn = null;
-  if (was && sheets) {
-    const k = kindOf(sheets, was);
-    if (k.closed) k.closed(was);
-  }
+  if (was) sheetClosed(was);
   // A sheet open since yesterday leaves today's screen when it closes (drawnBeforeToday).
   if (drawnBeforeToday()) rerenderKeepScroll();
   const r = modalReturn;
@@ -416,7 +449,8 @@ export function closeModal(): void {
    three-way ("keep them", "drop them", "go back") and collapsing that into
    OK/Cancel is how data gets thrown away by accident. onClose: the
    sheet closed without an answer, so a question the sync asked can read it
-   as Cancel. */
+   as Cancel. Asked over a sheet with something typed in it, the question
+   keeps that sheet, and Cancel goes back to it. */
 /** Asks before an action: the title, the question, the button's words, what it does, whether it deletes, a second answer, and what closing without an answer does. */
 export function confirmBox(
   title: string,
@@ -427,7 +461,8 @@ export function confirmBox(
   alt?: { label: string; fn: () => void; only?: boolean | undefined; quiet?: boolean | undefined } | null,
   onClose?: () => void
 ): void {
-  openModal({ kind: 'confirm', title, body, okLabel, fn, danger: !!danger || undefined, alt, onClose });
+  const back = ui.modal && ui.modal.dirty ? ui.modal : undefined;
+  openModal({ kind: 'confirm', title, body, okLabel, fn, danger: !!danger || undefined, alt, onClose, back });
 }
 /** Asks a question with two answers and Cancel: 'ok', 'alt', or 'cancel' when the sheet is closed without one. */
 export function ask(title: string, body: string, ok: string, alt: string): Promise<'ok' | 'alt' | 'cancel'> {

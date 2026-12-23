@@ -339,7 +339,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     if (!s || !d) return;
     if (W.lastAuto && (blkIdx(W.lastAuto.b) !== bi || W.lastAuto.s !== si)) W.lastAuto = null;
-    /* A tick of yours moves minus and plus on, to the first set not ticked; an untick keeps them on the set unticked.
+    /* A tick of yours moves minus and plus on, to the set to do next; an untick keeps them on the set unticked.
        The checkmark tapped after auto-mark keeps the tick and is a tick of yours too. */
     if (W.lastAuto && Date.now() - W.lastAuto.t < AUTO_CONFIRM_MS && s.done) {
       W.lastAuto = null;

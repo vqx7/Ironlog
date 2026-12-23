@@ -411,7 +411,7 @@ function obView(): TemplateResult {
   /* The first page (V): what the app does, in three lines, before
      anything is asked; then the account, said to be optional and what it is
      for, and Continue without an account as a plain, clearly worded link. A
-     page that opened on an account request alone lost a friend at the first
+     page that opened on an account request alone lost a tester at the first
      screen. After Erase everything these pages are all there is, so its Undo
      is here too. The header and its menu are hidden on these
      pages, so the Set up page ends with Help, the menu (Report a problem, the

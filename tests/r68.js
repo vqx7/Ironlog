@@ -5,7 +5,7 @@
 //      is drawn (its text, place, alignment and font), and its box is checked against every dot with a size and
 //      every line of both datasets: on a log like V's (Chest about half its minimum, four regions at nothing),
 //      on the demo, and on 120 readings drawn at random, each at 390 and 320 px wide. r67 writes them on the
-//      Chest spoke, over Chest's dot. A guard with them: on V's log every ring is still named.
+//      Chest spoke, over Chest's dot. A guard with them: on that log every ring is still named.
 //   2  No chart on Stats writes one text over another, and no dot is cut off at a plot's edge (found sweeping every
 //      chart after V's photo, 2026-11-02). Every text each chart writes (axis labels, legend, the radar's names and
 //      rings) is read off its canvas in one draw, and no two boxes overlap; every dot of a line chart is drawn
@@ -96,7 +96,7 @@ async function stats(w, seed) {
   await wait(250);
   return P;
 }
-// A log like V's of 2026-11-02: four weeks of one session each, chest, back, shoulders and arms only.
+// A made-up log like V's: four weeks of one session each, chest, back, shoulders and arms only.
 const vLog = mon => {
   const L = window.__ironlog; const S = L.state;
   S.sessions = [];
@@ -114,7 +114,7 @@ const vLog = mon => {
   // ---- 1. The radar's ring numbers never cover a dot or a line.
   if (run(1)) {
     for (const w of [390, 320]) {
-      // V's log, through the real path.
+      // A made-up log like V's, through the real path.
       const P = await stats(w, `(${vLog})(${JSON.stringify(MON)})`);
       const R = await radarNow(P.page);
       ok(R && R.sets.length === 2, `1. ${w} px, a log like V's: the radar draws both datasets`, R && R.sets.length);

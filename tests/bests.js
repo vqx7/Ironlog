@@ -561,7 +561,7 @@ async function stats(P) {
     ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-11: the recap names no PR and no Heaviest yet', rc);
     const st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
-    ok(bench && new RegExp(`^best est ${lbE(e1(210, 10))}\\slb, Nov 11 · heaviest 210×8, Nov 11$`).test(bench.lines[0] || '') && JSON.stringify(bench.table) === JSON.stringify([['210', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
+    ok(bench && new RegExp(`^best est ${lbE(e1(210, 10))}\\slb, Nov 11 · heaviest 210×8, Nov 11$`).test(bench.lines[0] || '') && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
     ok(st.prs.length === 1 && /^Barbell Bench Press Best Estimate 247\slb Nov 7/.test(st.prs[0] || ''), 'B-11: the PR from before (Nov 7) stays in Recent PRs', st.prs);
     await P.close();
   }
@@ -722,8 +722,32 @@ async function stats(P) {
       ['2026-10-08', [['bench', [[205, 5, 2], [195, 5, 2], [155, 15, 2, 'd']]]]]] });
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'bench');
-    ok(b && JSON.stringify(b.table) === JSON.stringify([['205', '5', 'Oct 8'], ['185', '8', 'Oct 1'], ['175', '10', 'Oct 1']]), 'B-16: the rep records, heaviest first: 205 x 5, 185 x 8 and 175 x 10, each dated first done; 195 x 5 matched by a heavier set, the warm-up and the drop set left out', b && b.table);
+    ok(b && JSON.stringify(b.table) === JSON.stringify([['205 lb', '5', 'Oct 8'], ['185 lb', '8', 'Oct 1'], ['175 lb', '10', 'Oct 1']]), 'B-16: the rep records, heaviest first: 205 x 5, 185 x 8 and 175 x 10, each dated first done; 195 x 5 matched by a heavier set, the warm-up and the drop set left out', b && b.table);
     ok(b && b.lines[0] === `best est ${lbE(e1(185, 10))} lb, Oct 1 · heaviest 205×5, Oct 8` && b.est === 'Best estimate from 185×8.', 'B-16: its best estimate (185 x 8, 247) and its heaviest (205 x 5), each with its date, and the set the estimate is from', b);
+    await P.close();
+  }
+  if (run('B-16')) {
+    /* A set keeps the unit it was entered in, so one lift's records can be in two (NEW-407): the heading is the workout's
+       own word for the column and names no unit, and every record names its own. Five lifts, each with a set in lb and a
+       heavier one entered in kg, one for each of the workout's words but one; bodyweight alone has no load to give a
+       unit to. */
+    const kg = (w, r) => [w / LB, r, 2, { u: 'kg' }];
+    const log = [
+      ['2026-10-01', [['bench', [[135, 12, 2]]], ['pullup', [[0, 12, 2], [25, 10, 2]]], ['dbBench', [[60, 12, 2]]], ['latPulldown', [[120, 12, 2]]], ['assistPullup', [[-60, 12, 2]]]]],
+      ['2026-10-08', [['bench', [kg(90, 5)]], ['pullup', [kg(20, 5)]], ['dbBench', [kg(40, 5)]], ['latPulldown', [kg(80, 5)]], ['assistPullup', [kg(-20, 5)]]]]
+    ];
+    const items = [['bench', 1, 6, 10], ['pullup', 1, 6, 10], ['dbBench', 1, 6, 10], ['latPulldown', 1, 6, 10], ['assistPullup', 1, 6, 10]];
+    const P = await lifter({ items, log, bw: [['2026-09-30', 80]] });
+    const st = await stats(P);
+    const heads = await P.ev(() => Object.fromEntries([...document.querySelectorAll('#sub-bests .bx')].map(b => [b.dataset.ex, b.querySelector('th').textContent.trim()])));
+    ok(Object.keys(heads).length === 5 && Object.values(heads).every(h => !/\b(lb|kg)\b/i.test(h)), 'B-16: no heading in All-Time Bests names a unit (NEW-407)', heads);
+    const loads = Object.fromEntries(st.board.map(b => [b.ex, b.table.map(r => r[0])]));
+    const want = { bench: ['90 kg', '135 lb'], pullup: ['BW+20 kg', 'BW+25 lb', 'BW'], dbBench: ['40 kg', '60 lb'], latPulldown: ['80 kg', '120 lb'], assistPullup: ['BW−20 kg', 'BW−60 lb'] };
+    ok(items.every(([id]) => JSON.stringify(loads[id]) === JSON.stringify(want[id])), 'B-16: every record names the unit it was entered in, the app\'s own included: 90 kg above 135 lb (NEW-407)', loads);
+    // The workout's own column says the same word.
+    await start(P);
+    const col = await P.ev(() => window.__ironlog.state.draft.ex.map((b, k) => { const h = document.querySelector(`#blk-${k} .sg.head .lh`); return [b.exId, h ? h.textContent.trim() : null]; }));
+    ok(col.length === 5 && col.every(([id, h]) => h && h === heads[id]) && new Set(col.map(c => c[1])).size === 5, 'B-16: and its heading is the word the workout\'s own load column has (NEW-407)', { col, heads });
     await P.close();
   }
   if (run('B-16')) {

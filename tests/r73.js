@@ -19,6 +19,9 @@
 //   8  393 and V's ask of 2026-11-05 (less explaining on screen): the first page's bodyweight field says only that it
 //      is optional, with no sentence in it, and its start options carry no taglines; a sheet's standing text is one
 //      short line (the injury sheet and the import sheet, as read).
+//   9  2.95.6, NEW-421: every sheet a lifter types in, left each way there is (the ✕, a tap outside, Escape, Back, the
+//      update bar, a tap inside that opens another): it stays with the text and says to save or cancel, and its Cancel
+//      is the one tap that lets the text go (2.95.5: the ✕ threw it away), in every state the sheet can change to.
 // R73_ONLY=1,2 runs some sections.
 const { open, sourceTexts } = require('./h');
 const fails = [];
@@ -248,6 +251,193 @@ async function started() {
     const longest = Math.max(...[...inj, ...imp].map(t => t.length));
     ok(longest <= 80, `8. the injury and import sheets' standing lines are short (the longest ${longest} characters; 2.27: 89)`, { inj, imp });
     ok(!D.errors.length, '8. no page errors', D.errors);
+    await D.browser.close();
+  }
+
+  if (run(9)) {
+    /* 2.95.6, NEW-421: one rule for every way of leaving a sheet. Every sheet a lifter types in, opened, typed in, and
+       left each way there is: it stays with the text and says to save or cancel, and its Cancel is the one tap that lets
+       the text go. The list is checked against the app's own (9d), so a sheet added later is held to it. */
+    const { DEMO, START, TAP, OPEN } = require('./sheetstates');
+    const D = await open(FILE, { w: 390, h: 844, clock: T + 'T10:00:00' });
+    const pg = D.page;
+    // The report's own form, as the source page draws it: the standalone build's asks to sign in first.
+    await pg.evaluate(() => { localStorage.setItem('ironlog.v1.tipWake', '1'); window.ironlogFeedback = undefined; window.__updates = 0; window.ironlogApplyUpdate = () => { window.__updates++; }; });
+    const js = code => pg.evaluate(c => { new Function('L', c)(window.__ironlog); }, code);
+    await js(DEMO + START); await wait(400);
+    // Every sheet closed, whatever is under it, before the next is opened.
+    const clear = async () => { await pg.evaluate(() => { const L = window.__ironlog; for (let i = 0; i < 6 && L.ui.modal; i++) { for (let m = L.ui.modal; m; m = m.back) m.dirty = false; L.ACT.mClose(); } }); await wait(60); };
+    const at = f => pg.evaluate(f => { const m = window.__ironlog.ui.modal; const el = document.querySelector('#modal ' + f); return { kind: m ? m.kind : null, text: el ? el.value : null, toast: (document.getElementById('toast') || {}).innerText || '' }; }, f);
+    const hush = () => pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; });
+    const LEAVE = {
+      'the ✕': () => pg.evaluate(() => document.querySelector('#modal .sheet-h [aria-label="Close"]').click()),
+      'a tap outside': () => pg.evaluate(() => document.getElementById('modal').click()),
+      Escape: () => pg.keyboard.press('Escape'),
+      Back: () => pg.goBack(),
+      'the update bar': () => pg.evaluate(() => window.__ironlog.ACT.appUpdate({ dataset: {} }))
+    };
+    const TYPED = [
+      ['Sign In', 'account', OPEN({ kind: 'account', mode: 'signin', email: '', pw: '' }), '[data-abind="email"]'],
+      ['Create Account', 'account', OPEN({ kind: 'account', mode: 'signup', email: '', pw: '' }), '[data-abind="email"]'],
+      ['Reset password', 'account', OPEN({ kind: 'account', mode: 'forgot', email: '' }), '[data-abind="email"]'],
+      ['New password', 'account', OPEN({ kind: 'account', mode: 'newpw', pw: '' }), '[data-abind="pw"]'],
+      ['Check Your Email', 'account', OPEN({ kind: 'account', mode: 'wait', email: 'a@b.co' }), '[data-abind="code"]'],
+      ['Report a Problem', 'feedback', TAP('fbOpen', {}), '[data-fbind="msg"]'],
+      ['Import Workouts', 'imp', OPEN({ kind: 'imp', step: 'input', text: '', err: '' }), '#impText'],
+      ['New Routine', 'routineNew', OPEN({ kind: 'routineNew' }), '#rNewName'],
+      ['Log Cardio', 'cardio', OPEN({ kind: 'cardio' }), '#cMin'],
+      ['Take a Break', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote'],
+      ['Edit Exercise', 'exEdit', TAP('exEdit', { ex: 'bench' }), '[data-ebind="name"]'],
+      ['New Exercise from a picker', 'exEdit', OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add', q: '', m: '' }) + "L.ACT.exNewFromPicker({dataset:{}});", '[data-ebind="name"]', 'picker'],
+      ['Goal', 'goal', OPEN({ kind: 'goal', exId: 'bench' }), '#goalW'],
+      ['Load Step', 'inc', TAP('bInc', { b: '0' }), '#incVal'],
+      ['Type Sets', 'quick', TAP('bQuick', { b: '0' }), '#qTxt'],
+      ['Heaviest Available', 'max', TAP('bMax', { b: '0' }), '#maxVal'],
+      ['a machine named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: 'new' }), '#mcName', 'machine'],
+      ['Make a Variation', 'variation', TAP('varOpen', { b: '0' }), '#varName'],
+      ['Calibration Set', 'cal', TAP('bCal', { b: '0' }), '#calAt'],
+      ['a note', 'note', TAP('bNote', { b: '0' }), '#mNote'],
+      ['Your Bodyweight', 'bw', TAP('bwOpen', {}), '#bwSheetVal'],
+      ['Import Backup Text', 'text', TAP('pasteImport', {}), '#mText']
+    ];
+    const lost = [], quiet = [], noCancel = [], kept = [], stuck = [];
+    for (const [name, kind, code, field, under] of TYPED) {
+      const fill = async () => { await clear(); await js(code); await wait(60); await pg.locator('#modal ' + field).first().fill('77'); };
+      for (const [way, go] of Object.entries(LEAVE)) {
+        await fill(); await hush(); await go(); await wait(80);
+        const r = await at(field);
+        if (r.kind !== kind || r.text !== '77') lost.push(`${name}: ${way}`);
+        if (!/Save or cancel first/.test(r.toast)) quiet.push(`${name}: ${way}`);
+      }
+      await fill();
+      const c = pg.locator('#modal button', { hasText: /^Cancel$/ });
+      if (await c.count() !== 1) noCancel.push(name);
+      else { await c.click(); await wait(80); const r = await at(field); if (r.kind !== (under || null) || r.text === '77') kept.push(name); }
+      // Nothing typed: the ✕ closes it, as it always did.
+      await clear(); await js(code); await wait(60); await LEAVE['the ✕'](); await wait(80);
+      if ((await at(field)).kind !== null) stuck.push(name);
+    }
+    ok(!lost.length, `9a. NEW-421: none of ${TYPED.length} sheets with something typed is closed by the ✕, a tap outside, Escape, Back or the update bar (2.95.5: the ✕ threw the text away on every one)`, lost);
+    ok(!quiet.length, '9a. and each says to save or cancel first', quiet);
+    ok(await pg.evaluate(() => window.__updates) === 0, '9a. and the update waits');
+    ok(!noCancel.length, '9b. each has one Cancel', noCancel);
+    ok(!kept.length, '9b. Cancel lets the text go: the sheet closes, or the one it was opened from is back', kept);
+    ok(!stuck.length, '9b. with nothing typed the ✕ closes each at once (a guard)', stuck);
+
+    const cancel = async () => { const c = pg.locator('#modal button', { hasText: /^Cancel$/ }); if (await c.count()) await c.first().click(); await wait(80); };
+
+    // 9c. A sheet kept under another: what was typed in it is held too, and comes back on Cancel.
+    const two = {};
+    await clear(); await js(TAP('exEdit', { ex: 'bench' })); await pg.fill('#modal [data-ebind="name"]', 'My bench');
+    await js(TAP('varOpen', {})); await wait(80); await LEAVE['the ✕'](); await wait(80); two.over = (await at('#varName')).kind;
+    await cancel(); two.under = await at('[data-ebind="name"]');
+    ok(two.over === 'variation' && two.under.kind === 'exEdit' && two.under.text === 'My bench', '9c. Make a Variation over an exercise being edited: the ✕ keeps both, Cancel goes back to the edit as typed', two);
+    await clear(); await js(TAP('exEdit', { ex: 'bench' })); await pg.fill('#modal [data-ebind="name"]', 'My bench');
+    await js(TAP('varOpen', {})); await pg.fill('#varName', 'Paused bench'); await pg.click('#modal [data-act="varMake"]'); await wait(200);
+    const made = await at('[data-ebind="name"]');
+    ok(made.kind === 'exEdit' && made.text === 'My bench', '9c. and a variation made from there goes back to the edit as typed', made);
+    const LOGTXT = 'Sep 20 2026\nBench press 185x8, 185x7';
+    await clear(); await js(OPEN({ kind: 'imp', step: 'input', text: '', err: '' })); await pg.fill('#impText', LOGTXT); await pg.click('#modal [data-act="impRead"]'); await wait(400);
+    const imp = { step: await pg.evaluate(() => (window.__ironlog.ui.modal || {}).step) };
+    await LEAVE['the ✕'](); await wait(80); imp.x = await pg.evaluate(() => (window.__ironlog.ui.modal || {}).step);
+    await cancel();
+    imp.back = await at('#impText');
+    ok(imp.step === 'preview' && imp.x === 'preview' && imp.back.text === LOGTXT, '9c. an import pasted and read: the ✕ keeps the preview, Cancel goes back to the pasted text (2.95.5: Back emptied it)', imp);
+    await clear(); await js(TAP('pasteImport', {})); const BK = await pg.evaluate(() => JSON.stringify({ state: window.__ironlog.state }));
+    await pg.fill('#mText', BK); await pg.click('#modal [data-act="importText"]'); await wait(300);
+    const q = { asked: (await at('#mText')).kind }; await pg.evaluate(() => document.getElementById('modal').click()); await wait(80); q.outside = (await at('#mText')).kind;
+    if (q.outside === 'confirm') await cancel();
+    q.back = await at('#mText'); q.same = q.back.text === BK; q.back = q.back.kind;
+    ok(q.asked === 'confirm' && q.outside === 'confirm' && q.back === 'text' && q.same, '9c. a backup pasted, then "Replace all data?": a tap outside keeps the question, Cancel goes back to the pasted text', q);
+    // The taps inside a typed sheet that open another in its place.
+    const inside = {};
+    await clear(); await js("L.act(()=>{L.state.exercises.push({...JSON.parse(JSON.stringify(L.EX('bench'))),id:'c_x1',name:'Own Press',custom:true});L.state.injuries=[{id:'i1',m:'chest',note:'',date:L.today()}];});");
+    await js(TAP('exEdit', { ex: 'c_x1' })); await pg.fill('#modal [data-ebind="name"]', 'Typed'); await js(TAP('exSuggest', {})); await wait(80); inside.suggest = await at('[data-ebind="name"]');
+    await clear(); await js(TAP('brkOpen', { k: 'injury' })); await pg.fill('#injNote', 'Typed'); await js(TAP('injClear', { id: 'i1' })); await wait(80); inside.cleared = await at('#injNote');
+    await clear(); await js(TAP('bNote', { b: '0' })); await pg.fill('#mNote', 'Typed'); await js(TAP('picOpen', { id: 'none', at: '0' })); await wait(80); inside.picture = await at('#mNote');
+    ok(Object.values(inside).every(r => r.text === 'Typed' && /Save or cancel first/.test(r.toast)), '9c. Suggest for the Library, Cleared and a picture opened, tapped inside a sheet typed in, keep it too', inside);
+    await clear();
+    // A name given on another lift, tapped into the field, is typed.
+    await js("{const on=L.state.draft.ex[0].exId;const id=L.state.sessions.flatMap(x=>x.ex).find(x=>x.exId!==on).exId;L.act(()=>{L.state.exercises.find(e=>e.id===id).machines={0:'Hammer'};});}" + TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: 'new' })); await wait(80);
+    if (await pg.locator('#modal [data-act="machineChip"]').count()) { await pg.locator('#modal [data-act="machineChip"]').first().click(); await LEAVE['the ✕'](); await wait(80); const r = await at('#mcName'); ok(r.kind === 'machine' && !!r.text, '9c. a machine\'s name tapped into the field counts as typed', r); }
+    else ok(false, '9c. (a machine name to tap is offered)');
+    await clear();
+
+    /* 9d. No sheet is left out: every kind the app says is typed in is above, and every text field drawn in the sheets
+       belongs to one (a search box, a date and a calibrated choice are not text to lose). */
+    const src = sourceTexts().join('\n');
+    const said = [...src.matchAll(/^ {2}(\w+): \{ draw: \w+,[^}\n]*typed: true/gm)].map(m => m[1]);
+    const missing = said.filter(k => !TYPED.some(x => x[1] === k));
+    ok(said.length >= 16 && !missing.length, '9d. every sheet the app says is typed in is in this list', { said, missing });
+    // One Cancel for them all: no button that says Cancel does anything else, and nothing else lets go.
+    const cancels = [...src.matchAll(/<button[^>]*?data-act="?([^\s">]+)"?[^>]*>(?:Cancel)<\/button>/g)].map(m => m[1]);
+    ok(cancels.length >= 14 && cancels.every(a => a === 'mCancel'), '9d. every Cancel is the same tap', cancels);
+    /* 9e. A sheet typed in can always be let go of: whatever it changes to while it is open, it has the one tap that lets
+       go (Cancel; Done or OK once nothing in it waits), and that tap takes it away. Each state is reached from the sheet as
+       typed in. Where Do You Use Ironlog?, a lift's list of machines and a text shown to copy hold no typing and follow none
+       (each is opened on its own), so they are not states of these. */
+    const AGAIN = 'L.openModal(L.ui.modal);';
+    const SET = o => `Object.assign(L.ui.modal,${JSON.stringify(o)});` + AGAIN;
+    // The report service of an installed app, with nobody signed in: what a sign-in ended partway leaves.
+    const SERVICE = "window.ironlogFeedback={send:async()=>{}};";
+    const REPORT = TAP('fbOpen', {}), MSG = '[data-fbind="msg"]', ACCT = mode => OPEN({ kind: 'account', mode, email: 'a@b.co', pw: '' });
+    const EDIT = TAP('exEdit', { ex: 'bench' }), NAME = '[data-ebind="name"]', IMP = OPEN({ kind: 'imp', step: 'input', text: '', err: '' });
+    const STATES = [
+      // [the state, its kind, what opens the sheet, the field typed in, what is typed, what changes it, what it must then show]
+      ...TYPED.map(([name, kind, code, field]) => [name, kind, code, field, '77', '', /./]),
+      ['Sign In, asking for the code', 'account', ACCT('signin'), '[data-abind="pw"]', 'secret', SET({ needCode: true, err: 'Confirm your email first.' }), /Code from the Email/],
+      ['Sign In, a request out', 'account', ACCT('signin'), '[data-abind="pw"]', 'secret', SET({ busy: true }), /Signing In/],
+      ['Sign In, turned to Create Account', 'account', ACCT('signin'), '[data-abind="email"]', 'c@d.co', TAP('acctMode', { mode: 'signup' }), /I Have an Account/],
+      ['Sign In, turned to Reset password', 'account', ACCT('signin'), '[data-abind="email"]', 'c@d.co', TAP('acctMode', { mode: 'forgot' }), /Email me a reset link/],
+      ['Check Your Email, back to Create Account', 'account', ACCT('wait'), '[data-abind="code"]', '123', TAP('acctMode', { mode: 'signup' }), /I Have an Account/],
+      ['a message after an account page', 'account', ACCT('forgot'), '[data-abind="email"]', 'c@d.co', SET({ mode: 'sent', title: 'Check Your Email', msg: 'On its way.' }), /On its way/],
+      ['a report turned to a question', 'feedback', REPORT, MSG, 'The timer stopped twice', TAP('fbCat', { v: 'question' }), /./],
+      ['a report too short', 'feedback', REPORT, MSG, 'x', TAP('fbSend', {}), /A few more words/],
+      ['a report being sent', 'feedback', REPORT, MSG, 'The timer stopped twice', SET({ busy: true }), /Sending/],
+      ['a report, the sign-in ended partway', 'feedback', REPORT, MSG, 'The timer stopped twice', SERVICE + TAP('fbCat', { v: 'bug' }), /Sign in to send a report/],
+      ['a report sent', 'feedback', REPORT, MSG, 'The timer stopped twice', SERVICE + TAP('fbSend', {}), /Thanks/],
+      ['an import not read', 'imp', IMP, '#impText', '77', SET({ err: 'That could not be read.' }), /could not be read/],
+      ['an import, which column is which', 'imp', IMP, '#impText', 'aa\tbb\tcc\n1\t2\t3', TAP('impRead', {}), /Which column is which/],
+      ['an import checked', 'imp', IMP, '#impText', LOGTXT, TAP('impRead', {}), /Check the import/],
+      ['Take a Break, turned to a deload', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote', 'left', TAP('brkKind', { k: 'deload' }), /Deload/],
+      ['Take a Break, turned to a rest', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote', 'left', TAP('brkKind', { k: 'rest' }), /Rest/],
+      ['an exercise made bodyweight', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.bw=true;' + AGAIN, /Share of Bodyweight/],
+      ['an exercise of your own', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.custom=true;' + AGAIN, /Suggest for the Library/],
+      ['a goal already set', 'goal', "L.act(()=>{L.state.exercises.find(x=>x.id==='bench').goal={w:120,r:5};});" + OPEN({ kind: 'goal', exId: 'bench' }), '#goalW', '77', '', /Remove Goal/],
+      ['Type Sets, not read', 'quick', TAP('bQuick', { b: '0' }), '#qTxt', 'zz', TAP('qFill', {}), /Could not read/],
+      ['a calibration set not filled in', 'cal', TAP('bCal', { b: '0' }), '#calAt', '7', TAP('calSave', {}), /Calibration Set/],
+      ['a machine already there, named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: '0' }), '#mcName', 'Hammer', '', /This /],
+      ['a variation renamed', 'variation', OPEN({ kind: 'variation', exId: 'bench', name: 'Pin', with: true, edit: 'v1' }), '#varName', 'Pin press', '', /Edit Variation/]
+    ];
+    const held = [], off = [];
+    for (const [name, kind, code, field, text, then, shows] of STATES) {
+      await clear(); await pg.evaluate(() => { window.ironlogFeedback = undefined; });
+      await js(code); await wait(60); await pg.locator('#modal ' + field).first().fill(text);
+      if (then) { await js(then); await wait(250); }
+      const r = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return { kind: m && m.kind, text: document.getElementById('modal').innerText.replace(/\s+/g, ' '), let: document.querySelectorAll('#modal [data-act="mCancel"]').length }; });
+      if (r.kind !== kind || !shows.test(r.text)) { off.push({ name, kind: r.kind, text: r.text.slice(0, 120) }); continue; }
+      if (r.let !== 1) { held.push(`${name}: ${r.let} taps that let go`); continue; }
+      const gone = await pg.evaluate(() => { const L = window.__ironlog, m = L.ui.modal; document.querySelector('#modal [data-act="mCancel"]').click(); return L.ui.modal !== m; });
+      if (!gone) held.push(`${name}: still open`);
+    }
+    ok(!off.length, `9e. (each of the ${STATES.length} states is reached)`, off);
+    ok(!held.length, `9e. NEW-421: a sheet typed in has the one tap that lets it go in every state it can change to (${STATES.length} states of ${said.length} sheets)`, held);
+    const pages = ((/export type AcctMode = ([^;]+);/.exec(src) || [])[1] || '').match(/\w+/g) || [];
+    const here = STATES.map(x => x[2] + x[5]).join(' ');
+    ok(pages.length >= 7 && pages.every(p => p === 'where' || new RegExp(`"mode":"${p}"`).test(here)), '9e. every page of the account sheet is among them', pages);
+    // A screenshot read after its report was sent leaves nothing waiting: the ✕ closes the sheet.
+    await clear(); await js(SERVICE + REPORT);
+    const late = await pg.evaluate(async () => {
+      const L = window.__ironlog, m = L.ui.modal; window.ironlogFeedback = undefined; L.openModal(m);
+      const c = document.createElement('canvas'); c.width = c.height = 1500; const b = await new Promise(r => c.toBlob(r, 'image/png'));
+      const f = document.getElementById('fbShot'), dt = new DataTransfer(); dt.items.add(new File([b], 'a.png', { type: 'image/png' })); f.files = dt.files;
+      f.dispatchEvent(new Event('change', { bubbles: true })); m.sent = true; m.dirty = false; L.openModal(m);
+      await new Promise(r => setTimeout(r, 1500));
+      document.querySelector('#modal .sheet-h [aria-label="Close"]').click();
+      return { open: L.ui.modal === m, dirty: !!m.dirty };
+    });
+    ok(!late.open && !late.dirty, '9e. a screenshot read after its report was sent does not hold the sheet', late);
+    ok(!D.errors.length, '9. no page errors', D.errors);
     await D.browser.close();
   }
 

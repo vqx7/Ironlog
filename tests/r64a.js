@@ -153,7 +153,7 @@ const TODAY = '2026-10-26';
     const far = await suggest('bench', plan);
     ok(Math.abs(lb(far.w) - 185) < EPS, 'R-3. a return far stronger than asked: 185, the load from before the break, not past it', { lb: lb(far.w), text: far.text });
 
-    // The first set back, ticked on the session screen as the app ticks it: V's own 165 x 10 at 2, and the same unrated.
+    // The first set back, ticked on the session screen as the app ticks it: the case V decided, 165 x 10 at 2, and the same unrated.
     const firstSet = (r, rir) => ev(([r, rir]) => {
       const L = window.__ironlog;
       L.ACT.startSession({ dataset: { day: '0' } });

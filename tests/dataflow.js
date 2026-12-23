@@ -44,7 +44,7 @@ await b.ctx.close();
 // ---- 3. CSV export: columns and load meaning
 const [dl]=await Promise.all([page.waitForEvent('download'),ev(()=>window.__ironlog.exportCSV())]);
 const csv=require('fs').readFileSync(await dl.path(),'utf8').split('\r\n');
-await page.waitForTimeout(100);ok(await ev(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='confirm'),'asks whether the file downloaded');await page.click('[data-act="mClose"]');
+await page.waitForTimeout(100);ok(await ev(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='confirm'),'asks whether the file downloaded');await page.click('[data-act="mCancel"]');
 ok(csv[0].includes('load_entry')&&csv[1].includes('total, bar included'),'CSV carries the load meaning',csv.slice(0,2));
 // Each row says its load as typed and its unit (390's Release B): a set typed in kg in an lb app, bench marked kg, comes
 // back from the CSV as typed, 100 kg, not the 220.5 lb its load column rounds to.
@@ -52,7 +52,7 @@ ok(csv[0].includes('load_entry')&&csv[1].includes('total, bar included'),'CSV ca
 await ev(()=>{const L=window.__ironlog;const s=L.state.sessions[0];const b=s.ex[0];L.state.exercises.find(e=>e.id===b.exId).unit='kg';b.sets=[{...b.sets[0],w:100,u:'kg'},{...b.sets[0],w:135*0.45359237,u:'lb'}];s.ex.push({exId:'assistPullup',rr:[6,10],ps:1,sets:[{w:-20,r:8,rir:2,done:true,u:'kg'}]});L.invalidate();L.saveNow();});
 const [dl2]=await Promise.all([page.waitForEvent('download'),ev(()=>window.__ironlog.exportCSV())]);
 const text=require('fs').readFileSync(await dl2.path(),'utf8');
-await page.waitForTimeout(100);await page.click('[data-act="mClose"]');
+await page.waitForTimeout(100);await page.click('[data-act="mCancel"]');
 const back=await ev(text=>{const L=window.__ironlog;const rows=L.impRows(text);const h=rows[0];const i=h.indexOf('typed_load'),j=h.indexOf('typed_unit'),k=h.indexOf('load_lb');const r=L.impFromTable(rows,L.impHeader(rows[0]));const sets=[...r.sessions[0].items.values()][0].sets;
   const help=[...r.sessions[0].items.values()].flatMap(it=>it.sets).find(x=>x.w<0)||null;
   return {cells:rows.slice(1,3).map(x=>[x[k],x[i],x[j]]),first:{w:sets[0].w,u:sets[0].u},second:{w:sets[1].w,u:sets[1].u},help:help&&{w:help.w,u:help.u}};},text);

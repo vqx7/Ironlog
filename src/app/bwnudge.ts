@@ -81,7 +81,7 @@ export function bodyField(
 const latestBw = (): { date: string; kg: number } | undefined =>
   state.bodyweights.filter(b => !b.demo).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
-/** The bodyweight sheet: what it is for, the latest weigh-in, the field, Save and Not now; from a session, dated the session's day. */
+/** The bodyweight sheet: what it is for, the latest weigh-in, the field, Save and Cancel; from a session, dated the session's day. */
 export function bwSheet(m: { ex?: string | undefined; date?: string | undefined }): TemplateResult {
   const last = latestBw();
   const on = m.date && m.date !== today() ? `the weigh-in for ${fmtDate(m.date)}` : "today's weigh-in";
@@ -89,7 +89,7 @@ export function bwSheet(m: { ex?: string | undefined; date?: string | undefined 
     <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips, and push-ups count'} your bodyweight, plus any weight you add on a belt or vest; you type only what you add. Without a bodyweight, they count only the added load.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSheetVal', { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap('bwSheetVal')}</div>
     <p class="small muted">Optional. ${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}. ` : ''}Saved as ${on}.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m.date || nothing}>Save</button><button class="btn" data-act="mClose">Not Now</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m.date || nothing}>Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** Settings' bodyweight line: the latest weigh-in or none, and a field to log one. */

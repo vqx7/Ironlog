@@ -1,6 +1,6 @@
 // Take a Break (NEW-283; V, 2026-12-06 and 12-07: "one clear button that comprehensively takes care of the rest", a
 // break never "counted against me", "easily optionality to carry over or skip a day in a plan", charts that draw a
-// deload or an injury apart, and a lifter's asks V passed on: a deload every 4 to 6 weeks asked about, a choice on coming
+// deload or an injury apart, and a lifter's asks: a deload every 4 to 6 weeks asked about, a choice on coming
 // back from an injury). A feature suite (CLAUDE.md, Tests): new checks of breaks, skips and the deload ask go here.
 // Run on the build before (`node tests/breaks.js /tmp/r131.html`, 2.82) every section fails there.
 //   1  Rest days lower what a week asks: the week bar, Today's slots, the streak, adherence and the averages skip them.

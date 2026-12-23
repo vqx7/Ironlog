@@ -218,7 +218,7 @@ export function eqSheet(m: { day: number; equip: readonly string[]; part?: 2 | u
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k, l]) => html`<button class=${'chip ' + (eq.has(k) ? 'on' : '')} data-act="eqToggle" data-k=${k} aria-pressed=${String(eq.has(k))}>${l}</button>`)}</div>
     <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${itemName(x.it)} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
-    <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button><button class="btn" data-act="mClose">Cancel</button></div>
+    <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button><button class="btn" data-act="mCancel">Cancel</button></div>
     <p class="small muted u-m8-0-0">Swaps are for this session only.</p></div></div>`;
 }
 
@@ -251,6 +251,6 @@ export function shortSheet(m: { mins?: number | null | undefined }): TemplateRes
         : ''
     }
     ${body}
-    <div class="row u-mt12">${trims ? html`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ''}<button class="btn" data-act="mClose">${trims ? 'Cancel' : 'Close'}</button></div>
+    <div class="row u-mt12">${trims ? html`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ''}${trims ? html`<button class="btn" data-act="mCancel">Cancel</button>` : html`<button class="btn" data-act="mClose">Close</button>`}</div>
     <p class="small muted hastip u-m8-0-0" data-tip="Kept longest: priority and lagging muscles, exercises already started, and at least one exercise per muscle. The rest lose sets down to 2, then drop out, later exercises first. Trimmed work does not count against trends. **Undo** is in the message after.">What Gets Cut First</p></div>`;
 }

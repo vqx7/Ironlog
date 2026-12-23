@@ -52,8 +52,9 @@ function placeOf(m: Modal): number | null {
   if (m.kind === 'pic') return m.at;
   return 'b' in m && typeof m.b === 'number' ? m.b : null;
 }
-/** Moves an open sheet's exercise place (placeOf) to `j`. */
+/** Moves an open sheet's exercise place (placeOf) to `j`, and that of the same lift's sheet kept under it. */
 function placeTo(m: Modal, j: number): void {
+  if (m.back && placeOf(m.back) === placeOf(m)) placeTo(m.back, j);
   if (m.kind === 'note') m.bi = j;
   else if (m.kind === 'pic') m.at = j;
   else if ('b' in m && typeof m.b === 'number') m.b = j;

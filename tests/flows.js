@@ -63,9 +63,9 @@ await page.selectOption('[data-ebind="primary"]','forearms');await page.selectOp
 await page.click('[data-act="exSave"]');await page.waitForTimeout(700);
 const c1=await ev(()=>{const L=window.__ironlog;const d=L.state.draft;const b=d.ex[d.ex.length-1];const e=L.state.exercises.find(x=>x.name==='Zercher Carry');return {modal:!document.getElementById('modal').hidden,exId:b.exId,eid:e&&e.id,prim:e&&e.primary,sec:e&&e.secondary};});
 ok(!c1.modal&&c1.exId===c1.eid,'created exercise added straight to session');ok(c1.prim==='forearms'&&c1.sec.includes('traps'),'created with chosen muscles');
-// Back button from editor returns to picker
+// Cancel in the editor returns to the picker
 await page.click('[data-act="pickSession"]');await page.waitForTimeout(50);await page.click('[data-act="exNewFromPicker"]');await page.waitForTimeout(50);
-await page.click('[data-act="exBack"]');await page.waitForTimeout(50);
+await page.click('#modal [data-act="mCancel"]');await page.waitForTimeout(50);
 ok(await ev(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='picker'),'Back returns to picker');
 await page.click('#modal [data-act="mClose"]');
 // pick for me in session

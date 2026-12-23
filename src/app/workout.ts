@@ -83,7 +83,7 @@ import { PICK_DAYS } from './analytics';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
 
-/* A lift's own line of what it is done on (V's friend, 2026-11-25: gyms have several machines for one lift, and a
+/* A lift's own line of what it is done on (2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart; item 171: every lift, a machine
    lift's Machine, any other's Equipment): the one it is on and how the lifter sets it, both kept with it, a tap that
    opens its sheet to switch. Said once the lifter has named it or typed how it is set (in the lift's note sheet or

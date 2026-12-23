@@ -739,8 +739,7 @@ export function lastLighterWeekIn(M: Model): { weeks: number | null; kind?: 'lig
   return { weeks: null };
 }
 
-/* The deload ask (a lifter V passed on, 2026-12-07, wanted to be asked "every 4-6 weeks" whether he needs a
-   deload). Strength and physique athletes deload about every 5.6 weeks (Rogerson 2024, docs/EVIDENCE.md), so after
+/* The deload ask (2026-12-07, a lifter's idea). Strength and physique athletes deload about every 5.6 weeks (Rogerson 2024, docs/EVIDENCE.md), so after
    DELOAD_ASK_WEEKS straight weeks of training, none of them lighter, a rest week or a week off, Today asks once. Nothing
    is asked while a deload or rest is on or planned. */
 /** Straight weeks of training before Today asks about a deload. */

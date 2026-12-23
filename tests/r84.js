@@ -16,7 +16,10 @@
 //      plus straight after changes set 1, ticked, and nothing else stored; the checkmark tapped moves them to set 2; a
 //      touch on set 2's field moves them there; on the last set they stay on its lift until it folds; guard: a minus
 //      or plus never ticks or unticks a set.
-// R84_ONLY=1,2,3,4 runs some sections. (The review's REV7-2 to REV7-5 are held in tests/r82.js 13 and 14 and tests/r83.js 7.)
+//   5  2.95.6, NEW-420: one rule says which set a lifter is on, and everything that needs it asks it: + Drop and + Set
+//      move minus and plus to the set to do next, not back to the one last typed in, and the rest card, Type Sets and a
+//      calibration set take the same one (2.95.5, `node tests/r84.js baselines/r149.html`: they changed the set done).
+// R84_ONLY=1,2,3,4,5 runs some sections. (The review's REV7-2 to REV7-5 are held in tests/r82.js 13 and 14 and tests/r83.js 7.)
 const { open } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
@@ -186,6 +189,98 @@ const tick = async (D, bi, si) => { await D.page.click(`#view [data-act="sDone"]
     ok((await sets(D))[n - 1].r === 10, '4. and plus then changes the last set', (await sets(D))[n - 1]);
     await wait(2600);
     ok(JSON.stringify(await pillsOn(D)) === '[1]', '4. once the lift folds, they go to the next lift', await pillsOn(D));
+    await D.browser.close();
+  }
+
+  if (run(5)) {
+    /* NEW-420: the set you are on is decided in one place, so a set added is never passed over for one already done. Each
+       case is a fresh workout: a bench of four sets with last time's, driven by taps, with minus's own set read from the
+       buttons, as it is named beside them, and from what one tap changes. */
+    const fresh = async () => {
+      const D = await open(FILE, { w: 390, h: 844, touch: true, clock: DAY + 'T10:00:00' });
+      await D.page.evaluate(() => {
+        const L = window.__ironlog, LB = 0.45359237; const S = L.state; S.settings.onboarded = true; S.settings.unit = 'lb';
+        const items = [['bench', 4], ['dbLateral', 2]].map(([exId, sets], k) => ({ uid: 'i' + k, exId, sets, repMin: 8, repMax: 12, rir: 2, rest: 90, ss: null }));
+        S.routines = [{ id: 'R1', name: 'Mine', schedule: 'cycle', days: [{ id: 'A', name: 'Push', rest: false, items }] }]; S.activeRoutineId = 'R1';
+        const row = w => ({ w: w * LB, r: 10, rir: 2, done: true, u: 'lb' });
+        S.sessions = [{ id: 's1', date: '2026-11-04', dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [8, 12], sets: [row(135), row(135), row(135), row(135)] }, { exId: 'dbLateral', rr: [8, 12], sets: [row(20), row(20)] }] }];
+        L.state = L.normalize(S); localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
+        L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
+      });
+      await wait(200);
+      await D.page.tap('#view .hero [data-act="startSession"]:not([data-light])'); await wait(400);
+      D.sets = () => D.page.evaluate(() => window.__ironlog.state.draft.ex[0].sets.map(s => ({ w: s.w == null ? null : Math.round(s.w / 0.45359237 * 10) / 10, r: s.r, k: s.warm ? 'W' : s.drop ? 'D' : '', done: !!s.done })));
+      D.check = async si => { await D.page.tap(`#view [data-act="sDone"][data-b="0"][data-s="${si}"]`); await wait(400); };
+      D.reps = async (si, v) => { await D.page.tap(`#view input[data-f="r"][data-b="0"][data-s="${si}"]`); await D.page.keyboard.type(v); await wait(80); await D.page.evaluate(() => document.activeElement.blur()); await wait(400); };
+      D.add = async act => { await D.page.tap(`#blk-0 [data-act="${act}"]`); await wait(400); };
+      // The set the buttons are on: its place, and its name beside them.
+      D.on = () => D.page.evaluate(() => { const s = document.querySelector('#blk-0 .stepr'); return s ? [+s.querySelector('.stepr-b').dataset.s, s.querySelector('.stepr-l').textContent] : null; });
+      // One minus on the load: which rows it changed.
+      D.minus = async () => { const a = await D.sets(); await D.page.tap('#blk-0 .stepr-b[data-sf="w"][data-d="-1"]'); await wait(400); const b = await D.sets(); return { on: b.map((x, i) => (JSON.stringify(x) === JSON.stringify(a[i]) ? -1 : i)).filter(i => i >= 0), a, b }; };
+      return D;
+    };
+    const is = (on, i, name) => JSON.stringify(on) === JSON.stringify([i, name]);
+
+    // As V's walkthrough met it: the last set's reps typed (which ticks it), a drop set added, then minus.
+    let D = await fresh();
+    for (let si = 0; si < 3; si++) await D.check(si);
+    await D.reps(3, '12');
+    ok((await D.sets()).every(x => x.done) && is(await D.on(), 3, 'Set 4'), '5. (setting up) reps typed in the last set tick it and the buttons stay on it', await D.on());
+    await D.add('dropAdd');
+    ok(is(await D.on(), 4, 'Drop set'), '5. "+ Drop" after a set whose reps were typed: minus and plus are on the drop set (NEW-420)', await D.on());
+    let m = await D.minus();
+    ok(JSON.stringify(m.on) === '[4]' && m.b[3].w === 135, '5. and minus lowers the drop set, leaving the set done at 135 (NEW-420)', m);
+    await D.browser.close();
+
+    D = await fresh();
+    for (let si = 0; si < 3; si++) await D.check(si);
+    await D.reps(3, '12'); await D.add('sAdd');
+    ok(is(await D.on(), 4, 'Set 5'), '5. "+ Set" after it: they are on the set added (NEW-420)', await D.on());
+    m = await D.minus();
+    ok(JSON.stringify(m.on) === '[4]', '5. and minus changes that set alone (NEW-420)', m);
+    await D.browser.close();
+
+    // A set added ahead of time is not the next one: with set 1 done of four, set 2 is.
+    D = await fresh();
+    await D.reps(0, '10'); await D.add('sAdd');
+    ok(is(await D.on(), 1, 'Set 2'), '5. "+ Set" with set 1 done and three left: they go on to set 2, the next to do, not to the set added at the end (NEW-420)', await D.on());
+    await D.browser.close();
+
+    // An earlier set skipped: the drop set just added is still the next one.
+    D = await fresh();
+    await D.check(1); await D.reps(2, '10'); await D.add('dropAdd');
+    ok(is(await D.on(), 3, 'Drop set'), '5. "+ Drop" with set 1 skipped: they are on the drop set, below the last set done, not back on set 1 (NEW-420)', await D.on());
+    m = await D.minus();
+    ok(JSON.stringify(m.on) === '[3]', '5. and minus changes the drop set alone (NEW-420)', m);
+    await D.browser.close();
+
+    // A warm-up passed over: the buttons and the rest card name one set.
+    D = await fresh();
+    await D.page.evaluate(() => window.__ironlog.ACT.wAdd({ dataset: { b: '0' } })); await wait(400);
+    ok(is(await D.on(), 0, 'Warm-up'), '5. (a guard) a warm-up added before starting is the first set to do', await D.on());
+    await D.check(1);
+    const card = await D.page.evaluate(() => { const t = document.getElementById('timer'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
+    ok(is(await D.on(), 2, 'Set 2') && /next set 2/.test(card), '5. a warm-up left unticked above set 1, done: the buttons are on set 2, the set the rest card names (NEW-420)', { on: await D.on(), card });
+    await D.browser.close();
+
+    // Sets logged another way move the buttons on too.
+    D = await fresh();
+    await D.reps(0, '10');
+    await D.page.evaluate(() => window.__ironlog.ACT.bQuick({ dataset: { b: '0' } })); await wait(300);
+    await D.page.fill('#qTxt', '135x10, 10'); await D.page.tap('#modal [data-act="qFill"]'); await wait(500);
+    ok((await D.sets()).map(x => x.done).join() === 'true,true,true,false' && is(await D.on(), 3, 'Set 4'), '5. sets 2 and 3 logged with Type Sets after set 1: they go on to set 4 (NEW-420)', { on: await D.on(), sets: await D.sets() });
+    await D.browser.close();
+
+    // Guards: what NEW-100 decided stays.
+    D = await fresh();
+    await D.reps(0, '10');
+    ok(is(await D.on(), 0, 'Set 1'), '5. (a guard) reps typed in set 1: they stay on it, ticked', await D.on());
+    m = await D.minus();
+    ok(m.on.includes(0) && m.b[0].done && m.b.slice(1).every(x => !x.done), '5. (a guard) and minus lowers it, still ticked', m);
+    await D.add('sDel');
+    ok(is(await D.on(), 0, 'Set 1'), '5. (a guard) a set taken off the end leaves them on it', await D.on());
+    await D.check(0);
+    ok(is(await D.on(), 1, 'Set 2'), '5. (a guard) your checkmark moves them on', await D.on());
     await D.browser.close();
   }
 

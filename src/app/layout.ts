@@ -71,26 +71,6 @@ export function orderKeys(saved: readonly string[], present: readonly string[]):
   return order;
 }
 
-// Sheets whose fields hold something typed. Search boxes in pickers do not count.
-export const FORM_SHEETS: ReadonlySet<string> = new Set([
-  'imp',
-  'feedback',
-  'account',
-  'exEdit',
-  'brk',
-  'cardio',
-  'quick',
-  'note',
-  'text',
-  'routineNew',
-  'inc',
-  'max',
-  'load',
-  'reps',
-  'cal',
-  'walk'
-]);
-
 /* The accents Settings > Appearance offers, as a key and a label.
    Violet, Cyan and Red among them (V). Ember is the default (V: "default to the orange ember one for now"): no accent stored reads as Ember. */
 export const ACCENTS: readonly (readonly [string, string])[] = [

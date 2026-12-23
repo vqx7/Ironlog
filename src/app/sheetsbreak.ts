@@ -96,6 +96,7 @@ export function breakSheet(m: BreakSheet): TemplateResult {
 ${m.k === 'injury' ? injuryPart(m) : spanPart(m)}
 <p class="brk-ok"><span class="kic">${markup(TICK_ICON)}</span>Doesn't count against your stats.</p>
 <button type="button" class="btn primary fullw" data-act="brkGo">${breakGoLabel(m)}</button>
+<button type="button" class="btn fullw u-mt6" data-act="mCancel">Cancel</button>
 ${onList()}</div>`;
 }
 

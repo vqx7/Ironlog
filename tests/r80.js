@@ -14,10 +14,10 @@
 //      whole hundredths up to the heaviest made, heaviest first, each once; a usual list is unchanged. (e) Settings:
 //      another plate is added from the field, shows as a chip, and goes with a tap; a bad entry or a repeat says why
 //      and changes nothing.
-//   3  Settings' General is two sections (an Android user via V): Measurements (units, bodyweight goal, weigh-in
+//   3  Settings' General is two sections: Measurements (units, bodyweight goal, weigh-in
 //      reminder, height) and Appearance (theme, accent) right after it; a saved order that had General keeps
 //      Measurements where General was. Guard: no sideways scroll at 320 px.
-//   4  "Get the app" never shows inside the installed app (an Android user via V): opened standalone, in minimal-ui
+//   4  "Get the app" never shows inside the installed app: opened standalone, in minimal-ui
 //      or with its own title bar, or in a browser that has installed it; a tab in full screen or opened from Gmail is
 //      a tab (the review's F1). Guard: a
 //      plain browser tab still offers it.

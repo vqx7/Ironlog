@@ -38,7 +38,16 @@ import type { AccountModal, AcctMode } from './modals';
 import { AUTH, codeOf, said } from './providers';
 import { isStandalone } from './env';
 import { act } from './act';
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
+import {
+  closeModal,
+  confirmBox,
+  openModal,
+  render,
+  renderModal,
+  rerenderKeepScroll,
+  setSaveState,
+  sheetBack
+} from './page';
 import { say, sayWith } from './toast';
 import { settingsSyncLine } from './settings';
 import { obOutClear } from './today';
@@ -111,12 +120,6 @@ const waitSheet = (): AccountModal | null => {
   const m = acctOpen();
   return m && m.mode === 'wait' ? m : null;
 };
-/** Back to the sheet the account sheet was opened from (a problem report), else closed. */
-function back(): void {
-  const m = acctOpen();
-  if (m && m.back) openModal(m.back);
-  else closeModal();
-}
 /** A request to the account service with the time limit. */
 const limited = <T>(pr: Promise<T>): Promise<T> => withTimeout(pr, NET_MS, 'auth-late');
 /** What the sheet says of a failed request: no answer, or the service's own words. */
@@ -200,7 +203,7 @@ async function waitTry(manual: boolean): Promise<void> {
     waitStop();
     obOutClear();
     prefDel(ACCT_LATER);
-    if (waitSheet()) back();
+    if (waitSheet()) sheetBack();
     await syncAndSay('emailConfirmed');
     acctRerender();
   } catch (e) {
@@ -238,7 +241,7 @@ export async function acctInit(): Promise<void> {
     if (ev === 'SIGNED_IN' && user && wait && flight !== 'code') {
       waitStop();
       if (waitSheet()) {
-        back();
+        sheetBack();
         syncAndSay('emailConfirmed');
       }
     }
@@ -403,7 +406,7 @@ async function acctCode(): Promise<void> {
     waitStop();
     obOutClear();
     prefDel(ACCT_LATER);
-    if (ui.modal === m) back();
+    if (ui.modal === m) sheetBack();
     syncAndSay('emailConfirmed');
     acctRerender();
   };
@@ -498,7 +501,7 @@ async function acctSubmit(): Promise<void> {
     if (next) {
       ui.modal = { kind: 'account', back: m.back, ...next };
       renderModal();
-    } else back();
+    } else sheetBack();
   };
   try {
     if (m.mode === 'signin') {

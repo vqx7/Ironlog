@@ -127,7 +127,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => { const d = window.__ironlog.state.draft; d.cardio.push({ id: 'c1', kind: 'bike', min: 10, hr: null, when: 'pre' }); });
   await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm' && !!window.__ironlog.state.draft), 'cardio minutes entered: Discard asks first');
-  await page.click('#modal [data-act="mClose"]'); await page.waitForTimeout(40);
+  await page.click('#modal [data-act="mCancel"]'); await page.waitForTimeout(40);
   await ev(() => { window.__ironlog.state.draft.cardio = []; window.__ironlog.state.draft.notes = 'Left knee a bit sore'; });
   await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'), 'a note of your own: Discard asks first');

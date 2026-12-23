@@ -7,9 +7,8 @@
    Reload. */
 
 import { html, nothing, render } from 'lit-html';
-import { ui } from './store';
 import { saveNow } from './sync';
-import { say } from './toast';
+import { sheetHeld } from './page';
 
 declare global {
   interface Window {
@@ -54,13 +53,10 @@ export function updateStart(changed: () => void): void {
   };
 }
 
-/** The bar's two buttons, by data-act. A sheet with unsaved changes keeps the page until it is saved or cancelled. */
+/** The bar's two buttons, by data-act. A sheet with something typed in it keeps the page until it is saved or cancelled. */
 export const UPDATE_ACTS = {
   appUpdate(): void {
-    if (ui.modal && ui.modal.dirty) {
-      say('saveOrCancel');
-      return;
-    }
+    if (sheetHeld()) return;
     saveNow();
     upd.ready = false;
     updRender();

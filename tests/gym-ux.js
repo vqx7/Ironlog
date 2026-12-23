@@ -90,7 +90,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // edge and never outside it (NEW-144).
   await page.mouse.click(195, 5); await page.waitForTimeout(150);
   ok(await ev(() => !document.getElementById('modal').hidden && document.querySelector('[data-ebind="name"]').value === 'Zercher Carry 2'), 'a half-filled new exercise is kept after an outside tap');
-  await ev(() => window.__ironlog.ACT.mClose && window.__ironlog.ACT.mClose());
+  await ev(() => window.__ironlog.ACT.mCancel());
   await ev(() => { if (!document.getElementById('modal').hidden) document.querySelector('#modal [data-act="mClose"]').click(); });
 
   // 7. Program: move buttons disabled at the ends; touch targets.

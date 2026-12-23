@@ -20,7 +20,17 @@ import { act, undoStep } from './act';
 import { draftBack } from './worksets';
 import { isStandalone, installKind } from './env';
 import { distShow, distU, machineLabels, machineName } from './display';
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
+import {
+  closeModal,
+  confirmBox,
+  leaveSheet,
+  openModal,
+  render,
+  renderModal,
+  rerenderKeepScroll,
+  setSaveState,
+  sheetBack
+} from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
 import { say, sayWith, toastHide } from './toast';
 import { obActive } from './today';
@@ -564,8 +574,12 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   tStop() {
     stopTimer();
   },
+  // The ✕, Close, Done and OK: a sheet with something typed in it stays (page.ts sheetHeld).
   mClose() {
-    closeModal();
+    leaveSheet();
+  },
+  mCancel() {
+    sheetBack();
   },
   mOk() {
     const m = ui.modal;

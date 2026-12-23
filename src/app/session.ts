@@ -95,6 +95,19 @@ export function blockDone(b: DraftBlock): boolean {
   return w.length > 0 && w.every(x => x.done);
 }
 
+/* The set of a lift to do next, one answer for everything that names it, scrolls to it or fills it: the first
+   not ticked below the last one ticked, else, with none below, the first not ticked, the shape the lift after a lift
+   has (worksets.ts nextLift). So a set passed over, a warm-up above all, is gone back to only when nothing below is
+   left, and a drop set just added under the last set done is next. `want` leaves out the rows an asker does not mean. */
+/** Whether a row is a set of the lift itself, a drop set included, not a warm-up. */
+export const notWarm = (s: DraftSet): boolean => !s.warm;
+/** The place of the set of a lift to do next, among the rows `want` takes, or -1 when none is left. */
+export function nextSet(b: Pick<DraftBlock, 'sets'>, want: (s: DraftSet) => boolean = () => true): number {
+  const last = b.sets.reduce((k, x, i) => (x.done ? i : k), -1);
+  const below = b.sets.findIndex((x, i) => i > last && want(x));
+  return below >= 0 ? below : b.sets.findIndex(x => !x.done && want(x));
+}
+
 /** Sets other than warm-ups ticked out of all of them, and the share in percent. */
 export function sessProgress(d: { ex: DraftBlock[] }): { n: number; k: number; pct: number } {
   let n = 0,

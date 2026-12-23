@@ -7,9 +7,10 @@ import type { DraftBlock, Exercise } from './types';
 import type { RoutineUpdate } from './plans';
 import type { ImpMap, ImpRead } from './importing';
 
-/** What any sheet may carry: something typed in it that a tap outside must not throw away, and More options opened by hand. */
+/** What any sheet may carry: something typed in it, which only its Cancel lets go of (page.ts sheetHeld), the sheet it was opened over, kept as it was for Cancel to go back to, and More options opened by hand. */
 interface SheetBase {
   dirty?: boolean | undefined;
+  back?: Modal | null | undefined;
   moreOpen?: boolean | undefined;
 }
 
@@ -83,7 +84,7 @@ export interface ExEdit extends Omit<Exercise, 'kind' | 'load' | 'timed' | 'assi
 export interface ExEditSheet {
   isNew: boolean;
   e: ExEdit;
-  /** The picker it was opened from, which Back returns to and Save adds to. */
+  /** The picker it was opened from, which Cancel returns to and Save adds to. */
   back?: PickerModal | null | undefined;
   /** More options opened or closed by hand. */
   moreOpen?: boolean | undefined;
@@ -237,7 +238,6 @@ export type Modal =
       with: boolean;
       b?: number | undefined;
       edit?: string | undefined;
-      back?: Modal | undefined;
     })
   | (SheetBase & {
       kind: 'cal';

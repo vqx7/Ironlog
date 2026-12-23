@@ -9,7 +9,7 @@ import { isDate, isNum, numIn, today, uid } from './util';
 import { onMachines } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
-import { setLoad } from './session';
+import { nextSet, notWarm, setLoad } from './session';
 import { rirScale } from './effort';
 import {
   appU,
@@ -193,13 +193,16 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // A machine's pencil, or Add a machine: its name to type, in the same sheet.
   machineNaming(t) {
     const b = Number(t.dataset.b);
-    if (state.draft && state.draft.ex[b] && t.dataset.k) openModal({ kind: 'machine', b, naming: t.dataset.k });
+    if (!state.draft || !state.draft.ex[b] || !t.dataset.k) return;
+    const list = ui.modal && ui.modal.kind === 'machine' ? ui.modal : undefined;
+    openModal({ kind: 'machine', b, naming: t.dataset.k, back: list });
   },
-  // A name given on another lift, tapped: typed into the field, to add or change before saving.
+  // A name given on another lift, tapped: typed into the field, as by the keyboard, to add or change before saving.
   machineChip(t) {
     const f = document.getElementById('mcName');
     if (f instanceof HTMLInputElement && t.dataset.v) {
       f.value = t.dataset.v;
+      f.dispatchEvent(new Event('input', { bubbles: true }));
       f.focus();
     }
   },
@@ -328,7 +331,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     const b = d && d.ex[bi];
     if (!b) return;
-    const nx = b.sets.find(x => !x.done && !x.warm);
+    const nx = b.sets[nextSet(b, notWarm)];
     const w =
       nx && nx.w != null
         ? nx.w
@@ -384,8 +387,9 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     setLoad(set, kg(ex, Math.max(0, w || 0)), liftU(ex));
     act(
       () => {
-        let si = b.sets.findIndex(x => !x.done && !x.warm && x.r == null);
-        if (si < 0) si = b.sets.findIndex(x => !x.done && !x.warm);
+        // The next set with no reps typed in it, so a set typed and not ticked is kept; with none, the next.
+        let si = nextSet(b, x => notWarm(x) && x.r == null);
+        if (si < 0) si = nextSet(b, notWarm);
         if (si >= 0) b.sets[si] = set;
         else b.sets.push(set);
       },
@@ -607,10 +611,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       renderModal();
       return;
     }
-    const fi = b.sets.findIndex(x => !x.done && !x.warm);
+    const fi = nextSet(b, notWarm);
     const defW = fi >= 0 ? effW(b, fi, d.date) : null;
     const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi, d.date) : null);
     if (got) {
+      // The text is the rows' now, so a question about one of them keeps no sheet under it.
+      m.dirty = false;
       const n = fillSets(m.b, got);
       const now = ui.modal;
       if (!(now && now.kind === 'confirm')) {

@@ -8,11 +8,19 @@ import { LIMITS, within } from './records';
 import { BW_ACTS } from './bwnudge';
 import { isDate, today } from './util';
 import { bwShare } from './library';
-import { FORM_SHEETS } from './layout';
 import { ui } from './store';
 import type { ExEdit } from './modals';
 import { drawnBeforeToday, fieldOf, fitLines } from './view';
-import { closeModal, modalFocusables, pageBack, render, renderModal, rerenderKeepScroll } from './page';
+import {
+  closeModal,
+  leaveSheet,
+  modalFocusables,
+  pageBack,
+  render,
+  renderModal,
+  rerenderKeepScroll,
+  sheetTyped
+} from './page';
 import { say } from './toast';
 import { picsRefresh } from './pics';
 import { log } from './storage';
@@ -169,15 +177,9 @@ export function pageListeners(): void {
   });
 }
 
-/** A tap on the dimmed layer around a sheet, outside the sheet: closes it, unless something was typed there. */
+/** A tap on the dimmed layer around a sheet, outside the sheet: leaves it. */
 function onOutside(e: MouseEvent): void {
-  if (e.target !== e.currentTarget) return;
-  // A half-filled new exercise or note is not thrown away by a stray tap.
-  if (ui.modal && ui.modal.dirty) {
-    say('saveOrCancel');
-    return;
-  }
-  closeModal();
+  if (e.target === e.currentTarget) leaveSheet();
 }
 /** A tap: a tab, or anything with an action (data-act). */
 function onClick(e: MouseEvent): void {
@@ -235,7 +237,7 @@ function onInput(e: Event): void {
   const t = fieldOf(e.target);
   if (!t) return;
   const m = ui.modal;
-  if (m && FORM_SHEETS.has(m.kind) && t.closest('#modal')) m.dirty = true;
+  sheetTyped(t);
   if (t.id === 'incVal' && m && m.kind === 'inc') m.typed = true;
   // A weigh-in typed over the number kept across a switch of the scale's unit is the lifter's own now (bodyField).
   if (ui.bwKept && t.id === ui.bwKept.id) ui.bwKept = undefined;
@@ -273,7 +275,7 @@ function onChange(e: Event): void {
   const t = fieldOf(e.target);
   if (!t) return;
   const m = ui.modal;
-  if (m && FORM_SHEETS.has(m.kind) && t.closest('#modal')) m.dirty = true;
+  sheetTyped(t);
   // A problem report's screenshot (src/app/report.ts).
   if (reportChange(t)) return;
   // A picture added to a note (src/app/notepics.ts).
@@ -357,10 +359,8 @@ function onKey(e: KeyboardEvent): void {
   }
   // The session screen's: Next through a set's fields, Escape on the effort strip, the arrows on an exercise's handle.
   if (workoutKey(e)) return;
-  // Escape closes a sheet as a tap outside it does: one with something typed in it stays.
   if (e.key === 'Escape' && ui.modal) {
-    if (ui.modal.dirty) say('saveOrCancel');
-    else closeModal();
+    leaveSheet();
     return;
   }
   if (e.key !== 'Tab' || !ui.modal) return;

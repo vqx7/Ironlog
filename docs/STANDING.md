@@ -13,6 +13,14 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   previous release does not mean right: check a result against what is right.
 - Fix what is found, whatever its size. Name the class a bug belongs to and fix every instance, not only the one
   reported. Ship an optimization only for a measured problem.
+- No slap-on fixes, in proposals or in code (V, 2026-12-23). Before a fix is built, its PENDING.md row answers five
+  questions from the code, a few lines each: what is the cause, not the symptom? Which places decide this same fact, and
+  which one keeps the job? How does the fix make the fault impossible, rather than handled? What old code gets deleted?
+  Where else does this kind of fault exist? A fix that adds an exception, or leaves two places deciding one fact, is
+  redesigned before it is built.
+- The five questions apply to every fix, small corrections and fixes to one's own work included (V, 2026-12-23). When a
+  fix touches only the case that was shown, stop and ask what else has the same problem; then fix the cause, or add a
+  test that covers them all.
 - Improve and simplify. No over-engineering; remove contradictions rather than add to them.
 - The code is the source of what the app does. The Guide is checked against the code and V's rulings, not the other
   way round.
@@ -25,17 +33,28 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   and fold the rest in without putting work in progress at risk (2026-12-21).
 - Never report a problem that wasn't verified, and say what was not checked. Every finding goes on the tracker
   (PENDING.md), and every problem raised is closed visibly: fixed, deferred or not a problem, with evidence.
-- A green local run before every push, and GitHub's run on top. A change to the tracker or a document alone is not
-  pushed if it would restart GitHub's run; it goes with the next change to the code.
+- A fault isn't recorded until the script that shows it is saved in `tests/repro` with a made-up lifter, or its row
+  gives the exact steps (2026-12-23).
+- Before a push, the type check, `join:check`, hygiene and every suite the change touches, on both the source and the
+  standalone build. The full `npm test` on the laptop is no longer required. GitHub's full run in both browsers stays
+  the gate, and nothing goes live with a failing test (V, 2026-12-23, replacing the full local run before every push). A
+  change to the tracker or a document alone is not pushed if it would restart GitHub's run; it goes with the next change
+  to the code.
 - Work with whatever model and effort setting V chose, at full quality either way.
 
 ## Real lifters' data
 
-- A real person's log or export never goes inside `~/ironlog` on V's laptop, or anywhere else in a copy of this
-  repository, is never committed, and is deleted once the check it was for is done (V, 2026-12-22). An export holds the
-  person's notes and profile photo, and this repository is public.
+- A real person's log or export goes only in `~/ironlog-logs` on V's laptop, outside the repository. It never goes inside
+  `~/ironlog` or any other copy of this repository, is never committed, and is deleted once the check it was for is done
+  (V, 2026-12-22). An export holds the person's notes and profile photo, and this repository is public.
 - Nothing that points to a real lifter goes in the repository either: no name, no health detail, no line of their log,
   in a test, a tracker row, a commit message or a pull request. Tests use made-up lifters with the same shape.
+- Nobody but V sees any mention of the people in V's life, even without a name, or anything very personal about V
+  (V, 2026-12-23). It holds for every file here, comments and the tracker included, and for commit messages and pull
+  requests. Say "a lifter" or "a tester", put what they said in our own words, never quoted, and leave out the loads,
+  dates and notes of a real person's log. General wording ("before friends sign up") is fine. `tests/hygiene.js`,
+  section 18, checks the files and the commit messages not yet pushed; a pull request's text is checked by whoever
+  writes it.
 
 ## Releases
 
@@ -45,6 +64,7 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   every job with, and nothing is published that its own files' run did not pass.
 - A release goes live when V approves it on its run, one tap (2026-12-21, "Yes"; NEW-390). The message that it is ready
   carries the link. A merge that changes nothing on the site asks him for nothing.
+- No pull request is opened as a draft (2026-11-07).
 - V doesn't need to try every preview. He wants releases finished, checked and merged in order.
 - Ironlog keeps its own saving and sync: compared with an off-the-shelf tool and decided by V (2026-12-22;
   docs/SYNC-CHOICE.md).
@@ -54,6 +74,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 
 - One message when a release is live or on the preview, or at once when something fails or V is needed. No updates
   job by job while GitHub runs.
+- While building, one plain line each time a step is finished or something fails, saying how many are done and what is
+  next: "2 of 6 done: All-Time Bests units, tests pass. Next: plus and minus." No commands, code or tracker numbers
+  (2026-12-23).
 - Plain words that read human. No AI jargon, no internal codes, tracker numbers or checklist labels he never set
   unless said what they are. Name releases by the app's version (2.95) and pull requests as "pull request #N", never
   by build numbers like r144.

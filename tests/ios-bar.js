@@ -1,4 +1,4 @@
-// The tab bar on iOS 26's home-screen app (r51; two iPhone users,
+// The tab bar on iOS 26's home-screen app (r51; testers' iPhones,
 // 2026-10-17: the bar rises and the page shrinks on History, Settings and
 // sometimes Plan). iOS 26 gives an installed app's page that is shorter than
 // the screen a viewport shorter by the status bar's height, so the fixed bar
@@ -6,7 +6,7 @@
 // screen's height there (its height since 2.78.1, when the document stopped
 // scrolling and the page moved into its own frame: tests/frame.js). No browser here can be an installed iOS app
 // (Chromium does not emulate display-mode, and Playwright's WebKit has no
-// home-screen mode), so the bug itself is V's friends' to confirm gone
+// home-screen mode), so the bug itself is for an iPhone that showed it to confirm gone
 // (OWNER.md, Checks on your phone). What this suite holds: the rule is on the
 // page, scoped to the installed app, on the html element, capped by the
 // screen's height and adding the status bar's inset; the browser accepts its

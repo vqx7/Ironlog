@@ -514,9 +514,9 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 14. Layout: the sheet and panel fit a small phone.
   await G.page.setViewportSize({ width: 320, height: 640 });
   await openData(G);
-  await G.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100); await G.page.click('#modal [data-act="mClose"]').catch(() => {});
+  await G.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100); await G.page.click('#modal [data-act="mCancel"]').catch(() => {});
   await G.page.keyboard.press('Escape').catch(() => {});
-  await G.ev(() => window.__ironlog.ui.modal && document.querySelector('#modal [data-act="mClose"]') && document.querySelector('#modal [data-act="mClose"]').click());
+  await G.ev(() => window.__ironlog.ui.modal && document.querySelector('#modal [data-act="mCancel"]') && document.querySelector('#modal [data-act="mCancel"]').click());
   const fit = await G.ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth);
   ok(fit, 'no sideways scrolling at 320 px');
 

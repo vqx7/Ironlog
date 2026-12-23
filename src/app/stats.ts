@@ -110,7 +110,7 @@ import {
   goalWords,
   heightTxt,
   lenD,
-  loadHead,
+  loadColWord,
   measAt,
   noLog,
   prSet,
@@ -492,9 +492,9 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
         since && b ? html`<span class="bs">Since you came back on ${when(b.from)}: ${since}</span>` : nothing
       }</summary>
     ${est ? html`<p class="small u-m0-0-6">Best estimate from ${setShort(ex, est.p)}.</p>` : nothing}
-    <table class="t"><tr><th>${ex.assist ? 'Load' : loadHead(ex)}</th><th class="r">${ex.timed ? 'Seconds' : 'Reps'}</th><th class="r">First done</th></tr>${r.front.map(
+    <table class="t"><tr><th>${loadColWord(ex)}</th><th class="r">${ex.timed ? 'Seconds' : 'Reps'}</th><th class="r">First done</th></tr>${r.front.map(
       f =>
-        html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
+        html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u, true)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
     )}</table></details>`;
     })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}${
       rows.some(r => r.ex.bw) ? html`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : nothing

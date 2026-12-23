@@ -514,19 +514,23 @@ const stored = H => H.ev(async secret => {
       return got;
     };
     /* Paired by what each button does: its action and, in a menu, the option it runs (the third button doing it pairs
-       with r65.2's third). Every button shown looks as r65.2's of its kind; a kind r65.2 never had (Make a Variation,
-       2.95) looks exactly as the button before it, itself held to r65.2's. A kind taken out since has no look left to
-       compare (New Machine or Gym, 2.95). */
+       with r65.2's third). Every button shown looks as r65.2's of its kind; a kind r65.2 never had there (Make a
+       Variation, 2.95; the account's and import's Cancel, 2.95.6) looks exactly as one r65.2 draws in one of these states,
+       in the same light or dark. A kind taken out since has no look left to compare (New Machine or Gym, 2.95). */
     const keyed = list => { const seen = {}; return list.map(x => ({ ...x, key: x.k + '#' + (seen[x.k] = (seen[x.k] || 0) + 1) })); };
     const off = []; let n = 0;
-    for (const dark of [false, true]) for (const [name, code] of STATES) {
-      const a = keyed(await read(R652, dark, code)), b = keyed(await read(FILE, dark, code));
-      n += b.length;
-      b.forEach((y, i) => {
-        const x = a.find(z => z.key === y.key);
-        if (x) { if (x.s !== y.s) off.push({ name, dark, was: x, now: y }); }
-        else if (!(i > 0 && b[i - 1].s === y.s)) off.push({ name, dark, added: y, before: b[i - 1] || null });
-      });
+    for (const dark of [false, true]) {
+      const old = [];
+      for (const [, code] of STATES) old.push(keyed(await read(R652, dark, code)));
+      const looks = new Set(old.flat().map(x => x.s));
+      for (const [i, [name, code]] of STATES.entries()) {
+        const b = keyed(await read(FILE, dark, code));
+        n += b.length;
+        for (const y of b) {
+          const x = old[i].find(z => z.key === y.key);
+          if (x ? x.s !== y.s : !looks.has(y.s)) off.push({ name, dark, was: x || null, now: y });
+        }
+      }
     }
     ok(n > 50 && !off.length, `5. all ${n} full-width buttons, light and dark, look exactly as on r65.2`, off.slice(0, 3));
   }

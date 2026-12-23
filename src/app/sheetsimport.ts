@@ -45,6 +45,7 @@ function inputStep(m: ImpInputModal): TemplateResult {
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${'Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120'}>${m.text || ''}</textarea>
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : nothing}
     <button class="btn fullw u-mt10" data-act="impRead">Read It</button>
+    <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>
     <p class="small muted hastip u-m10-0-0" data-tip=${WHAT_TIP}>What can I import?</p>`
   );
 }
@@ -60,7 +61,8 @@ function mapStep(m: ImpPreviewModal): TemplateResult {
   return frame(
     'Which column is which?',
     html`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt('date', 'Date', true)}${opt('ex', 'Exercise', true)}${opt('w', 'Weight, none if bodyweight only')}${opt('r', 'Reps', true)}${opt('sets', 'Sets')}${opt('rir', 'RIR')}${opt('name', 'Workout name')}
-      <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>`
+      <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>
+      <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
   );
 }
 
@@ -146,7 +148,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
       : nothing
   }
   <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length)}>Import ${b.sessions.length} ${b.sessions.length === 1 ? 'Session' : 'Sessions'}${b.cardio.length ? ` and ${b.cardio.length} Cardio` : ''}</button>
-  <button class="btn fullw u-mt6" data-act="impBack">Back</button>`
+  <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
   );
 }
 
