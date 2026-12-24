@@ -4,6 +4,20 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.8
+
+- One rule now says what kind of week it was, and every screen reads it, so two screens can't call one week two things.
+- A deload you set for 2 days or more counts as one everywhere once one workout is done lighter in it. Until now, one
+  begun late in a week could be followed on the Monday by "Deload due".
+- A past week stays what it was. One lift that settled at a lighter level used to take "Lighter" off a whole week, two
+  weeks later.
+- With last week's workout still open, the streak waits for it instead of dropping to 0, and says which one it is, with
+  a tap to open it.
+- A streak of 0 says why ("Lower B was missed last week."), with a tap to mark that day as a rest day.
+- "This Block vs Last" leaves out the same weeks as the weekly averages, and names each kind: lighter weeks, rest weeks
+  and weeks with a break.
+- The deload ask says what it counts: "9 weeks without a lighter one".
+
 ## 2.95.7
 
 - "Type or Dictate Sets" never writes over a set. Each one goes in the next empty row, and when none is left a row is

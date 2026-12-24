@@ -5,11 +5,24 @@
    as its first parameter (model.ts). */
 
 import type { Session, Unit } from './types';
-import type { DateIndex, DayMeta, ExPoint, ExStat, Exposure, Idx, MissedPoint, Model, Pr, Score } from './model';
+import type {
+  DateIndex,
+  DayMeta,
+  ExPoint,
+  ExStat,
+  Exposure,
+  Idx,
+  LighterWeek,
+  MissedPoint,
+  Model,
+  Pr,
+  Score
+} from './model';
 import { MK, SLOW_RECOVERY, noE1, onMachines } from './library';
 import { addDays, daysBetween, median, r1, EPS, EPS_SAME, WEEK_DAYS, PERCENT, MILLIONTHS } from './util';
 import {
   EXIn,
+  breakOnIn,
   deloadDayIn,
   activeRoutineIn,
   exInjuryIn,
@@ -64,13 +77,14 @@ import { trendScope, trendW, liftTrendIn, stallLeftOut, stallReads, stallScopesI
 import { basePlanIn, routinePlanIn } from './routines';
 import { atCapOfIn, capOfIn } from './gym';
 import { fmtDateFrom, missedTag } from './format';
+import { spanDays } from './breaks';
 import { LIMITS, isWork } from './records';
 import { hardCreditIn, isHardIn, loadOfIn, noBodyIn, prLoadIn, rirEffIn, rirEstIn, tonnageIn } from './setread';
 import { atUsualLoad, atUsualWork, idxShort } from './usual';
 import { idxPRsIn, prAdd, prBestOf, prOfSet, prSoFar } from './prs';
 
-/** The sessions and the lighter ones in a week (idxAutoLighter, idxLightWeeks). */
-type WeekCount = { n: number; l: number };
+/** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
+type WeekCount = { n: number; l: number; up: number };
 
 /* The sessions on each date, in sessCmp order, and the count per week.
    Built once per change beside the other analytics and read by every screen
@@ -124,7 +138,10 @@ export function IDXIn(M: Model): Idx {
   const lightWk = idxLightWeeks(
     sessions,
     byEx,
-    d => deloadDayIn(M, d),
+    d => {
+      const b = breakOnIn(M, d);
+      return b && b.k === 'deload' ? spanDays(b) : 0;
+    },
     d => weekStartIn(M, d)
   );
   const prs: Pr[] = [];
@@ -597,11 +614,11 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
           x.tag = x.deload ? 'deload' : 'light';
           x.deload = false;
           x.light = false;
-          (wkAuto[k] || (wkAuto[k] = { n: 0, l: 0 })).n++;
+          (wkAuto[k] || (wkAuto[k] = { n: 0, l: 0, up: 0 })).n++;
           prev.push(x);
           continue;
         }
-        const o = wkAuto[k] || (wkAuto[k] = { n: 0, l: 0 });
+        const o = wkAuto[k] || (wkAuto[k] = { n: 0, l: 0, up: 0 });
         o.n++;
         if (ref.length >= 2) {
           const mL = Math.max(...ref.map(q => q.topL)),
@@ -639,7 +656,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
               for (const q of inRun) {
                 q.auto = false;
                 q.keep = true;
-                wkAuto[weekOf(q.date)].l--;
+                wkAuto[weekOf(q.date)].up++;
               }
               // What follows in their ranges is read against them now.
               removeWhere(prev, q => inRun.some(m => sameRR(q.rr, m.rr)));
@@ -653,6 +670,15 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
         prev.push(x);
       }
     }
+  /* A past week stays the week it was: one lift settling at a new, lighter level two weeks later says
+     nothing about the week it began in, whose other lifts went back up. So the lift counts again for itself, and its
+     week still counts it as done lighter (`wkLight`), unless most of the lifts read lighter that week stayed there: then
+     the lifter moved down, and it was a week of training at the new level. */
+  for (const o of Object.values(wkAuto)) {
+    if (o.up * 2 > o.l) o.l -= o.up;
+    else o.up = 0;
+  }
+  for (const xs of Object.values(byEx)) for (const x of xs) if (x.keep && !wkAuto[weekOf(x.date)].up) x.wkLight = true;
   /* In a lighter week, a lift that was also lighter, by less than the
      thresholds above, is read as lighter too (a deload of 8%, say). A lift
      done at its usual load that week is not (a pushdown at its normal 50 x
@@ -691,55 +717,63 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
    a week under target). Per week: its sessions, those lighter, and
    the run of deload sessions done lighter at its end, a deload session
    being one tagged deload or any on a deload day (a blank or
-   Freestyle session there is not tagged). Sessions in date order, as
+   Freestyle session there is not tagged), and whether one was done lighter
+   in a deload of 2 days or more the lifter set (begun on a Friday, with one
+   workout left in the week, it was a full week to the averages and
+   Today asked for another on the Monday). A deload of one day is a Lighter
+   Day, which leaves its week as it is. Sessions in date order, as
    sortedSessionsIn gives them. */
-/** Each week's sessions, lighter sessions and closing run of lighter deload sessions, and whether a session was lighter. */
-export function lighterTally(
+/** Each week's sessions, lighter sessions (and the last one's date), closing run of lighter deload sessions, and whether one was in a deload of 2 days or more (`deloadDays`: how many days the deload holding a date has, 0 for none). */
+function lighterTally(
   sessions: readonly Session[],
   byEx: Partial<Record<string, Exposure[]>>,
-  deloadOn: (d: string) => boolean,
+  deloadDays: (d: string) => number,
   weekOf: (d: string) => string
-): { weeks: Record<string, { all: number; light: number; tail: number }>; lighter: (sid: string) => boolean } {
+): Record<string, { all: number; light: number; tail: number; set: boolean; last: string }> {
   const lifts: Record<string, number> = {},
     done: Record<string, number> = {};
   for (const xs of Object.values(byEx))
     for (const x of xs || []) {
       lifts[x.sid] = (lifts[x.sid] || 0) + 1;
-      if (lighter(x) || (x.tag != null && x.short === 'sets')) done[x.sid] = (done[x.sid] || 0) + 1;
+      if (lighter(x) || x.wkLight || (x.tag != null && x.short === 'sets')) done[x.sid] = (done[x.sid] || 0) + 1;
     }
   const lit = (sid: string): boolean => (done[sid] || 0) > 0 && (done[sid] || 0) * 2 >= (lifts[sid] || 0);
-  const weeks: Record<string, { all: number; light: number; tail: number }> = {};
+  const weeks: ReturnType<typeof lighterTally> = {};
   for (const x of sessions) {
     const k = weekOf(x.date);
-    const w = weeks[k] || (weeks[k] = { all: 0, light: 0, tail: 0 });
+    const w = weeks[k] || (weeks[k] = { all: 0, light: 0, tail: 0, set: false, last: '' });
     w.all++;
     if (lit(x.id)) {
+      const days = deloadDays(x.date);
       w.light++;
-      w.tail = x.deload || deloadOn(x.date) ? w.tail + 1 : 0;
+      w.last = x.date;
+      w.tail = x.deload || days > 0 ? w.tail + 1 : 0;
+      if (days > 1) w.set = true;
     } else w.tail = 0;
   }
-  return { weeks, lighter: lit };
+  return weeks;
 }
 
 /* Step 3: lighter weeks. Weekly volume averages skip them: a deload
    halves the sets on purpose, and averaging it in read as below target for a
    month after every deload. A week is lighter when more than half its
-   sessions were, or its last two or more were deload sessions done lighter
-   (lighterTally), the reading the coach holds a deload back by, so the
+   sessions were, its last two or more were deload sessions done lighter, or
+   one was, in a deload of 2 days or more the lifter set (lighterTally), the reading the coach holds a deload back by, so the
    averages leave out a deload begun mid-week and keep a week of deload
    sessions done at full for every lift (read by its labels, four weeks of
    "add sets" followed a deload tapped on a Thursday, for a lifter doing every
    planned set). */
+/** The lighter weeks, by their first day (above). */
 function idxLightWeeks(
   sessions: readonly Session[],
   byEx: Record<string, Exposure[]>,
-  deloadOn: (d: string) => boolean,
+  deloadDays: (d: string) => number,
   weekOf: (d: string) => string
-): Record<string, boolean> {
-  const lightWk: Record<string, boolean> = {};
-  const T = lighterTally(sessions, byEx, deloadOn, weekOf).weeks;
-  for (const k in T) if (T[k].light * 2 > T[k].all || T[k].tail >= 2) lightWk[k] = true;
-  return lightWk;
+): Partial<Record<string, LighterWeek>> {
+  const out: Partial<Record<string, LighterWeek>> = {};
+  for (const [k, w] of Object.entries(lighterTally(sessions, byEx, deloadDays, weekOf)))
+    if (w.light * 2 > w.all || w.tail >= 2 || w.set) out[k] = { light: w.light, set: w.set, last: w.last };
+  return out;
 }
 
 /* The stretch the stall test read in each of a lift's ranges (stallScopesIn):

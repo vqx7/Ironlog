@@ -89,6 +89,7 @@ import {
   weekStart,
   weekStats,
   weekStreak,
+  streakWhy,
   shownEx
 } from './live';
 import { acct, awayFrom, cloud, state, ui } from './store';
@@ -659,7 +660,7 @@ function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; ki
       'k-deload',
       DELOAD_ICON,
       'Deload due',
-      `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} straight weeks of training`,
+      `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} weeks without a lighter one`,
       html`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
       'deloadAskNo'
     );
@@ -862,7 +863,9 @@ const sunArt = (): Part => (state.settings.style === 'sunset' ? markup(SUN_ART) 
 function resumeCard(d: NonNullable<typeof state.draft>): TemplateResult {
   const done = d.ex.reduce((a, b) => a + b.sets.filter(s => s.done && !s.warm).length, 0);
   const kind = d.editingId ? 'Editing a Saved Session' : d.past ? 'Past Workout' : 'Workout in Progress';
-  return html`<section class="hero" id="resumeCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${kind}</p><h2>${d.dayName}</h2>
+  // One left open from an earlier day names it.
+  const day = d.date === today() ? '' : ` · ${fmtDate(d.date)}`;
+  return html`<section class="hero" id="resumeCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${kind}${day}</p><h2>${d.dayName}</h2>
 <p class="muted small u-m0">${done} ${done === 1 ? 'set' : 'sets'} done · saved as you go</p></div></div>
 <button class="btn primary fullw big" data-act="wkResume">Resume</button></section>`;
 }
@@ -873,13 +876,20 @@ function resumeCard(d: NonNullable<typeof state.draft>): TemplateResult {
    latest, and the streak. */
 function homeTiles(): TemplateResult {
   const sk = weekStreak();
+  const why = streakWhy();
   const pr = recent4w().prs;
   const nPR = liftsWithPR(pr);
   const last = pr[0];
   const ago = last ? daysBetween(last.date, today()) : null;
   return html`<div class="tiles">
-<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? 'No streak yet' : sk.weeks + ' week streak'}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${
-    freeMode() ? 'Weeks trained in a row' : sk.done ? 'This week done' : `Weeks with ${sk.need}+ sessions`
+<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? 'No streak yet' : sk.weeks + ' week streak' + (why ? `. ${why.text}` : '')}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${
+    why
+      ? why.text
+      : freeMode()
+        ? 'Weeks trained in a row'
+        : sk.done
+          ? 'This week done'
+          : `Weeks with ${sk.need}+ sessions`
   }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
 <button class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${nPR} ${liftWord(nPR)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(nPR)}</div><div class="tl">${liftWord(nPR)} with a PR, ${RECENT_WEEKS}\u00a0wk</div><div class="ts">${
     last

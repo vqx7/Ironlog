@@ -73,6 +73,8 @@ export interface Exposure {
   rated: number;
   auto?: boolean;
   keep?: boolean;
+  /** Read since as the lift's new level (`keep`), though its week was a lighter one: its week still counts it as done lighter. */
+  wkLight?: true;
   short?: 'sets' | 'reading';
   tag?: 'deload' | 'light';
   tv?: number | null;
@@ -233,6 +235,13 @@ export interface DayMeta {
   novel: boolean;
 }
 
+/** A lighter week (analytics.ts idxLightWeeks): its lighter sessions, whether one was in a deload of 2 days or more the lifter set, and the date of the last. */
+export interface LighterWeek {
+  light: number;
+  set: boolean;
+  last: string;
+}
+
 /** Everything IDX() builds once per change. Three values are added after it is
     built, by the readers that need them: rack steps (`_rack`, rackStep), the
     routine each past week was trained on (`weekRid`, weekRoutine) and the
@@ -249,7 +258,8 @@ export interface Idx {
   dayMus: Partial<Record<string, Record<string, number>>>;
   dayMeta: Partial<Record<string, Record<string, DayMeta>>>;
   anchor: string;
-  lightWk: Partial<Record<string, boolean>>;
+  /** The lighter weeks, by their first day; read by weeks.ts alone, which gives each week its kind (weekReadIn). */
+  lightWk: Partial<Record<string, LighterWeek>>;
   rirCov: { logged: number; total: number };
   _rack?: Record<string, number | null>;
   weekRid?: Record<string, string | null>;
@@ -349,6 +359,16 @@ export interface Efforts {
   first: Map<string, { date: string; v: number } | null>;
 }
 
+/** What a week was: marked all rest; lighter; eased by a workout let go or a rest day on a day it planned one; nothing
+    trained; or a week of training as any other, one with a workout missed included (weeks.ts weekReadIn). */
+type WeekKind = 'rest' | 'lighter' | 'eased' | 'empty' | 'ordinary';
+/** A week as every reader of it gets it: its kind, the word under it on the charts, and its last lighter session's date. */
+export interface WeekRead {
+  kind: WeekKind;
+  word: 'Deload' | 'Lighter' | 'Rest' | 'Skipped' | null;
+  last: string | null;
+}
+
 /** The values built from the log once per change, under their first names,
     each null (or undefined) until first read and again after invalidate. */
 interface Caches {
@@ -362,6 +382,8 @@ interface Caches {
   _plates: Map<string, readonly number[]> | null;
   /** Each lift's logged loads and the unit each was entered in (analytics.ts loadUnitIn), by lift. */
   _units: Map<string, Map<number, Unit | null>> | null;
+  /** What each week read so far was (weeks.ts weekReadIn), on the date it was read, since the week under way is read as it stands. */
+  _weeks: { on: string; at: Map<string, WeekRead> } | null;
   /** Each lift's sessions with working sets and the machine each is on (liftKeysIn), by lift. */
   _keys: Map<string, LiftKey[]> | null;
 }
@@ -388,6 +410,7 @@ export function freshCaches(): Caches {
     _pace: null,
     _plates: null,
     _units: null,
+    _weeks: null,
     _keys: null
   };
 }

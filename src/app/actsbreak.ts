@@ -27,16 +27,16 @@ function sheet(): (BreakSheet & { kind: 'brk' }) | null {
 
 /* A new rest starts tomorrow once today has a session (today's work stands); a deload starts today, so a session already
    done today is read as one. A span is a week unless the deload ask opened it for a week anyway. */
-/** Opens Take a Break on a kind, starting where that kind starts by default, for a week. */
-function openBreak(k: BreakSheet['k'] = 'deload'): void {
+/** Opens Take a Break on a kind, starting where that kind starts by default, for a week; or on the one past day `on`. */
+function openBreak(k: BreakSheet['k'] = 'deload', on?: string): void {
   const t = today();
-  const from = k === 'rest' && state.sessions.some(x => x.date === t) ? addDays(t, 1) : t;
+  const from = on || (k === 'rest' && state.sessions.some(x => x.date === t) ? addDays(t, 1) : t);
   openModal({
     kind: 'brk',
     k,
     from,
-    to: addDays(from, WEEK_DAYS - 1),
-    wk: weekStart(t),
+    to: on || addDays(from, WEEK_DAYS - 1),
+    wk: weekStart(on || t),
     area: 'j_shoulder',
     len: 0,
     note: ''
@@ -66,7 +66,7 @@ function startFor(k: BreakSheet['k'], from: string): string {
 export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   brkOpen(t) {
     const k = t.dataset.k;
-    openBreak(k === 'rest' || k === 'injury' ? k : 'deload');
+    openBreak(k === 'rest' || k === 'injury' ? k : 'deload', t.dataset.d);
   },
   brkKind(t) {
     const m = sheet();

@@ -303,7 +303,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     const done = [...fullWeeks('2026-10-19', 7), [MON, 0, 140, 8], ['2026-12-08', 1, 140, 8]];
     const P = await lifter({ sessions: done });
     const ban = await ev(P, () => (document.querySelector('#view .hero .kban.k-deload') || {}).innerText || '');
-    ok(/Deload due/.test(ban) && /7 straight weeks of training/.test(ban), '9. after seven straight weeks of training the card asks about a deload', ban);
+    ok(/Deload due/.test(ban) && /7 weeks without a lighter one/.test(ban), '9. after seven straight weeks of training the card asks about a deload', ban);
     await P.page.click('#view .kban [data-act="brkOpen"]'); await wait(150);
     ok(await ev(P, () => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'brk' && m.k === 'deload'; }), '9. Plan opens Take a Break on a deload');
     await ev(P, () => window.__ironlog.ACT.mClose());

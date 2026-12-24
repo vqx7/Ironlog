@@ -280,6 +280,18 @@ week that much less (`weekNeedIn`), so a week all rest neither joins nor breaks 
 averages pass it; a session on a deload day is a deload, marked before or after it was saved; a workout let go with
 **Skip It** is not owed that week; a lift's chart draws its deload and lighter sessions off the line and one held for
 an injury on it, ringed in red.
+One reading says what kind of week it was (V, 2026-12-22, NEW-396; `weekReadIn`, weeks.ts), in this order: **rest**, all
+seven days marked as rest; **lighter**, more than half its sessions done lighter, two or more deload sessions done lighter
+at its end, or one done lighter in a deload of 2 days or more the lifter set (NEW-400; one Lighter Day by itself leaves
+its week as it is); **eased**, a workout skipped, or a rest day where one was planned; **empty**, nothing trained;
+**ordinary**, the rest, a missed workout included. The weekly averages, This Block vs Last, the word under a week on the
+charts, Consistency's last lighter week, the deload ask and the coach's deload advice all read it, and none tests a week
+itself. The averages and the block leave out rest, lighter and eased weeks and say so (NEW-399), and average the lighter
+and eased ones when there is no other. A past week stays what it was: a lift that settles at a new, lighter level counts
+again for itself, and its week changes only if most of the lifts lighter that week stayed there (NEW-398). Whether a week
+met its plan is asked in one place too (`weekDoneIn`), by the streak and adherence: last week waits, neither met nor
+short, while a workout of it is open and finishing it is all it lacks, until this week ends (NEW-397). A streak of 0
+says what the week that ended it lacked, with a tap to mark the day of a missed workout as rest (NEW-416).
 A PR is a set stronger than every earlier one, this session's earlier sets included, the same PR on every screen
 and said at the gym as the list counts it (prs.ts `prOfSet`, one rule for the row, its message and the list; V,
 2026-11-17, decision 1); a heavier set that is not one is Heaviest yet (r58): 102.5 x 8 after 100 x 10 at the same
@@ -288,9 +300,9 @@ exercise any record still names (a routine, a session, the workout open or set a
 from the library, never removed, and a lift the log does not hold counts to no muscle. A muscle has a weekly target by default only when lifters train it directly for size
 (`TARGETED`); any other is tracked only until the lifter gives it one, which then counts everywhere (`hasTargetIn`, r58).
 
-**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269.
+**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08, 2026-12-22; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269, NEW-396, NEW-397, NEW-398, NEW-399, NEW-400, NEW-416.
 
-**Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
+**Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week-kinds.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
 
 ## V. V's rulings on screen
 
@@ -299,7 +311,7 @@ Today's card has two buttons under its start, each with a dropdown triangle: **C
 length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
 and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
 colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
-then the deload ask after `DELOAD_ASK_WEEKS` straight weeks (V, 2026-12-07, NEW-283). Stats answers first (V,
+then the deload ask after `DELOAD_ASK_WEEKS` weeks without a lighter one (V, 2026-12-07, NEW-283). Stats answers first (V,
 2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
 4 weeks, a lift counted once: `liftsWithPR`, as Today's tile counts them), then the coach's one change unless it is
 about one lift, which its card and its workout say; then a
