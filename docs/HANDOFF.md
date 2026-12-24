@@ -18,8 +18,11 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   build r149), which ends Stack 1.
 - **2.95.6 is under way** on the branch `r150` (build r150): the unit in All-Time Bests (NEW-407), minus and plus after
   "+ Drop" or "+ Set" (NEW-420), and the ✕ that threw typed text away (NEW-421).
-  2.95.7 is folded into it (V, 2026-12-23). It is one commit on `main`. V says yes before it is pushed, then, once its
-  run is green, whether its preview looks right; it is merged only after that.
+  Pull request #164, its run green on 67c1007c. V tried the preview and it looks fine; he said not to merge yet.
+- **2.95.7 is built** on the branch `r151` (build r151), stacked on r150, its pull request based on r150: where a typed
+  set goes (NEW-434), a calibration set's help on an assisted machine (NEW-436), what a tracker row names (NEW-433), why
+  two suites stop on the standalone build (NEW-435, not a problem), and GitHub's shards shared out by time. Not merged
+  without V's word.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
@@ -61,19 +64,22 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.95.6, to live. Then what V answered on 2026-12-22, 19:52; each is a release of its own and stores nothing new
+1. 2.95.6, then 2.95.7, to live. Then what V answered on 2026-12-22, 19:52; each is a release of its own and stores nothing new
    (`private/week-and-machine-plan.md`):
-   - **2.95.8: go, on conditions.** The one rule for a week (NEW-396), once 2.95.6 is live. It merges only when the whole
+   - **2.95.8: go, on conditions.** The one rule for a week (NEW-396), stacked on 2.95.7. It merges only when the whole
      `npm test` passes, the engine suite run to its end and no check loosened, and V has first seen the list of every
      number that changes: its screen, before, after and why the new one is right, on made-up lifters.
-   - The next release after 2.95.6 (V, 2026-12-23): first, "Type Sets" writing over a set already done, its cause and all
-     that shares it (NEW-434); then why `r55` and `personas` stop partway on the standalone build (NEW-435); and the
-     check on what a tracker row points to (NEW-433), tests only. The one-page plan for it and for the week rule is
-     `private/next-release-plan.md` (2026-12-23), waiting for V's word; nothing of it is built.
    - **2.95.9: not a go.** Yes to the idea of the gray reps as today's target (NEW-413). Build nothing: V first sees a
      picture at phone size, today beside the new one, and how a set checked without looking can't log reps nobody did.
-2. The documents about saving from V's project, into `private/archive/`, before 2.96 (NEW-431). The export is on hold on
-   V's word. A narrower way is proposed, and he has not said yes to it.
+   - V tried 2.95.6 on its preview on 2026-12-23: it looks fine. He will try the later ones together, once 2.97, 2.98 and
+     possibly 2.99 are in, and **nothing merges until he says so** (V, 2026-12-23). Each preview holds every release under
+     it. Remind him when they are in. This stops at rule 5's limits (two open, green for three days), and the daily check
+     will email him; he was told, with the choice of letting the small fixes go live first.
+   - While 2.96 is built, work that touches no code can go beside it: the new workout screen drawn for 3.1 and shown to V
+     (he said it "could be a good idea"), the evidence behind the math, the ready-made routines against their sources.
+2. Nine documents about saving from V's project, into `private/archive/`, before 2.96 (NEW-431). V said yes to copying
+   them by hand, 2026-12-23; the list is in `private/master-plan.md`, 2.96. The export stays on hold. The tenth
+   there, on which version an account asks for, he had kept on the list himself. Check that they are there, and read each for anything private, before the notes are sent.
 3. 2.96, one way of saving. It waits on step 2, a backup file from each phone, two read-only queries (OWNER.md) and V's
    go. It keeps what reads an old account (NEW-394). Before its recheck, 16 rows need their script built again, each row
    saying on which builds, and RC60-6 a new case. RC62-3 needs a fix of its own: it fails with the rows too (2026-12-23).
@@ -88,7 +94,7 @@ the session started from an old copy.
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
 - His go for 2.95.9, once he has seen its picture and how it avoids logging reps nobody did (NEW-413).
-- His yes or no to the narrower way of bringing the documents about saving here (NEW-431).
+- The nine documents about saving copied into `private/archive/` (NEW-431).
 - A backup file exported from each phone, two read-only queries, and his go for 2.96 (OWNER.md).
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
@@ -117,7 +123,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
   any more; for a change to something most suites use, it still finds which ones the change touches.
 - 2.95.6 (2026-12-23): the full `npm test` was stopped on V's word before the standalone build's part ended. Ten suites
   failed in it, on taps of a question's old Cancel, two on what the release changed on purpose, one on comments. Nine
-  were corrected and pass alone; `session` was corrected by reading and not run again, so GitHub's run is its first.
+  were corrected and pass alone; `session` was corrected by reading and not run again, so GitHub's run was its first,
+  and it failed there on a check of L-62. A suite corrected is run before the push, or named to V as not run.
 - A test that taps "Cancel" uses `mCancel`; `mClose` is the ✕, Close and Done, which keep a sheet with typing (2.95.6).
 - Three suites check nothing on the laptop and still print PASS, with "note skipped" under them: `sql-two` and `backup`
   (no Postgres server here) and `supabase-real` (no test project's settings here). Only GitHub's run checks them, in its

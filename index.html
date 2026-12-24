@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.23-r150">
+<meta name="app-build" content="2026.12.23-r151">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2511,8 +2511,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.6";
-  var APP_VERSION = "2026.12.23-r150";
+  var DISPLAY_VERSION = "2.95.7";
+  var APP_VERSION = "2026.12.23-r151";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -8822,6 +8822,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const last = b2.sets.reduce((k2, x2, i5) => x2.done ? i5 : k2, -1);
     const below = b2.sets.findIndex((x2, i5) => i5 > last && want(x2));
     return below >= 0 ? below : b2.sets.findIndex((x2) => !x2.done && want(x2));
+  }
+  var freeRow = (s3) => !s3.warm && !s3.drop && !s3.done && s3.r == null;
+  function newSetAt(b2) {
+    const i5 = nextSet(b2, freeRow);
+    return i5 >= 0 ? i5 : b2.sets.length;
+  }
+  function rowForNew(b2) {
+    const at2 = newSetAt(b2), free = b2.sets[at2];
+    if (free) return { at: at2, row: free, added: false };
+    const row = newRow();
+    b2.sets.push(row);
+    return { at: at2, row, added: true };
   }
   function sessProgress(d3) {
     let n3 = 0, k2 = 0;
@@ -20642,9 +20654,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     cardioLogged: fixed("tap", "Cardio logged", "Log Cardio saved"),
     setsFilledDone: valued(
       "tap",
-      (v3) => `${count2(v3.n, "set")} filled and marked done`,
-      { n: 3 },
-      "Fill and tick the sets left",
+      (v3) => `${count2(v3.n, "set")} ${v3.added === v3.n ? "added" : "filled"} and marked done${v3.added && v3.added < v3.n ? `, ${v3.added} of them added` : ""}`,
+      { n: 3, added: 1 },
+      "sets typed for a lift",
       { undo: true }
     ),
     // ---- The picker: adding, swapping and making exercises.
@@ -24801,6 +24813,11 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return "";
   }
   var loadIn = (ex, w2) => w2 == null ? "" : fmtWOf(ex, ex && ex.assist ? -w2 : w2);
+  function loadOut(ex, given) {
+    if (given == null) return null;
+    const w2 = ex.assist ? -Math.min(Math.abs(given), -LOAD_MIN) : Math.min(Math.max(given, 0), LOAD_MAX);
+    return w2 === 0 ? 0 : w2;
+  }
   var STEP_SECONDS = 5;
   function stepTo(b2, si, dir, date) {
     return stepLoad(EX(b2.exId), b2.plan, effW(b2, si, date) ?? 0, dir);
@@ -25652,28 +25669,26 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       defU
     );
   }
+  function newSetLoad(b2, date) {
+    const at2 = newSetAt(b2);
+    const to = at2 < b2.sets.length ? b2 : { ...b2, sets: [...b2.sets, newRow()] };
+    return { w: effW(to, at2, date), u: effU(to, at2, date) };
+  }
   function fillSets(bi, list) {
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
-    if (!d3 || !b2) return 0;
-    if (EX(b2.exId).assist) {
-      for (const p3 of list) if (p3.w > 0) p3.w = -p3.w;
-    }
-    let far = -1;
+    if (!d3 || !b2) return { n: 0, added: 0 };
+    const ex = EX(b2.exId);
+    let far = -1, added = 0;
     const ticked = [];
     act(
       () => {
-        let si = nextSet(b2, notWarm);
-        if (si < 0) si = b2.sets.length;
         for (const p3 of list) {
-          if (si >= b2.sets.length) b2.sets.push(newRow());
-          const x2 = b2.sets[si];
-          if (!x2) break;
-          setLoad(x2, p3.w, p3.u ?? (p3.w ? unitOnGrid(p3.w) : null));
+          const { at: si, row: x2, added: isNew } = rowForNew(b2);
+          if (isNew) added++;
+          setLoad(x2, loadOut(ex, p3.w), p3.u ?? (p3.w ? unitOnGrid(p3.w) : null));
           x2.r = p3.r;
           x2.rir = p3.rir;
-          x2.warm = false;
-          x2.drop = false;
           x2.done = !oddLoad(b2, si, d3.date) && !oddReps(b2, x2);
           if (x2.done) {
             noteAsked(d3, b2, si);
@@ -25681,7 +25696,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
             ticked.push(x2);
           }
           if (!x2.done && far < 0) far = si;
-          si++;
         }
       },
       // Many rows filled and ticked at once: Undo takes them all back (docs/RULES.md U).
@@ -25692,7 +25706,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       rerenderKeepScroll();
       setDone(bi, far, true);
     }
-    return list.length;
+    return { n: list.length, added };
   }
 
   // src/app/settings.ts
@@ -31368,9 +31382,9 @@ ${onList()}</div>`;
         () => {
           if (t4.dataset.f === "w") {
             const bx = d3.ex[bi];
-            const as = !!bx && !!EX(bx.exId).assist;
-            const kg2 = n3 == null ? null : as ? -Math.min(fromDOf(bx && EX(bx.exId), Math.abs(n3)) ?? 0, -LOAD_MIN) : Math.min(fromDOf(bx && EX(bx.exId), Math.max(n3, 0)) ?? 0, LOAD_MAX);
-            setLoad(s3, kg2 === 0 ? 0 : kg2, bx ? liftU(EX(bx.exId)) : null);
+            const ex = bx && EX(bx.exId);
+            const kg2 = loadOut(ex || {}, n3 == null ? null : fromDOf(ex, n3));
+            setLoad(s3, kg2, ex ? liftU(ex) : null);
             carried.delete(s3);
             if (kg2 == null) own2.delete(s3);
             else own2.add(s3);
@@ -36162,13 +36176,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const bi = Number(t4.dataset.b);
       const d3 = state.draft;
       const b2 = d3 && d3.ex[bi];
-      if (!b2) return;
-      const nx = b2.sets[nextSet(b2, notWarm)];
-      const w2 = nx && nx.w != null ? nx.w : b2.sets.filter((x2) => !x2.warm && +(x2.w ?? 0) > 0).map((x2) => +(x2.w ?? 0)).pop();
+      if (!d3 || !b2) return;
+      const { w: w2 } = newSetLoad(b2, d3.date);
       openModal({
         kind: "cal",
         b: bi,
-        w: w2 != null ? fmtWOf(EX(b2.exId), w2) : "",
+        w: loadIn(EX(b2.exId), w2),
         at: "",
         pred: b2.plan && isNum(+b2.plan.rir) ? Math.min(CAL_PRED_MOST, Math.round(+b2.plan.rir)) : 1,
         total: ""
@@ -36195,25 +36208,15 @@ ${JSON.stringify(ctx3, null, 1)}`;
         renderModal();
       };
       if (!ex.bw && !(w2 != null && w2 > 0)) return no("Enter the load.");
+      if (ex.assist && w2 == null) return no("Enter the help.");
       if (!(at2 >= 1)) return no("Enter the rep you would normally have stopped at.");
       if (!(tot >= at2)) return no("Total reps to failure should be at least the rep you would have stopped at.");
       if (tot > CAL_MOST) return no("That is more than 100 reps. Check the number.");
-      const set = {
-        w: null,
-        r: tot,
-        rir: 0,
-        warm: false,
-        drop: false,
-        done: true,
-        cal: { at: at2, pred }
-      };
-      setLoad(set, kg(ex, Math.max(0, w2 || 0)), liftU(ex));
       act(
         () => {
-          let si = nextSet(b2, (x2) => notWarm(x2) && x2.r == null);
-          if (si < 0) si = nextSet(b2, notWarm);
-          if (si >= 0) b2.sets[si] = set;
-          else b2.sets.push(set);
+          const { row } = rowForNew(b2);
+          setLoad(row, loadOut(ex, kg(ex, w2 || 0)), liftU(ex));
+          Object.assign(row, { r: tot, rir: 0, done: true, cal: { at: at2, pred } });
         },
         { inProgress: true }
       );
@@ -36420,17 +36423,16 @@ ${JSON.stringify(ctx3, null, 1)}`;
         renderModal();
         return;
       }
-      const fi = nextSet(b2, notWarm);
-      const defW = fi >= 0 ? effW(b2, fi, d3.date) : null;
-      const got = parseSets(txt, EX(b2.exId), defW, null, rirScale() === "rpe", fi >= 0 ? effU(b2, fi, d3.date) : null);
+      const to = newSetLoad(b2, d3.date);
+      const got = parseSets(txt, EX(b2.exId), to.w, null, rirScale() === "rpe", to.u);
       if (got) {
         m3.dirty = false;
-        const n3 = fillSets(m3.b, got);
+        const filled = fillSets(m3.b, got);
         const now3 = ui.modal;
         if (!(now3 && now3.kind === "confirm")) {
           closeModal();
           rerenderKeepScroll();
-          sayWith("setsFilledDone", { n: n3 });
+          sayWith("setsFilledDone", filled);
         }
         return;
       }
@@ -38630,7 +38632,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
     <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
-    <div class="grid2"><label class="field">Load (${ex.bw ? "+" + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m3.w != null ? String(m3.w) : ""}></label>
+    <div class="grid2"><label class="field">${ex.assist ? "Assist" : "Load"} (${ex.bw && !ex.assist ? "+" + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m3.w != null ? String(m3.w) : ""}></label>
     <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m3.at || ""}></label>
     <label class="field">Reps Left, Your Call<select id="calPred">${CAL_CALLS.map((v3) => b`<option value=${String(v3)} ?selected=${Number(m3.pred) === v3}>${v3}</option>`)}</select></label>
     <label class="field">Reps to Failure<input type="text" inputmode="numeric" id="calTot" value=${m3.total || ""}></label></div>

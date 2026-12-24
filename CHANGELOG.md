@@ -4,6 +4,17 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.7
+
+- "Type or Dictate Sets" never writes over a set. Each one goes in the next empty row, and when none is left a row is
+  added; the message says how many. A set you skipped, one you typed and didn't check, and a drop set still to do all
+  stay as they are. Reps typed alone work with every row done too, at the last set's weight.
+- "Calibration Set" follows the same rule, and opens on the weight its row shows.
+- On an assisted machine, "Calibration Set" asks for the help ("Assist") and saves it as help. Until now it saved it as
+  weight added.
+- For the project: a tracker row must name something that can be opened from this repository, and GitHub's tests are shared
+  out by how long each takes, so the longest part should take about 26 minutes instead of 37. Every test still runs.
+
 ## 2.95.6
 
 - What you type in a sheet is no longer lost to its ✕. The ✕, a tap outside, Back, Escape and "Update" all keep a sheet

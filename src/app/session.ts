@@ -107,6 +107,23 @@ export function nextSet(b: Pick<DraftBlock, 'sets'>, want: (s: DraftSet) => bool
   const below = b.sets.findIndex((x, i) => i > last && want(x));
   return below >= 0 ? below : b.sets.findIndex(x => !x.done && want(x));
 }
+/** Whether a row can take a new set: one of the lift's own sets, not done, with no reps typed. A drop set waiting is not. */
+const freeRow = (s: DraftSet): boolean => !s.warm && !s.drop && !s.done && s.r == null;
+/** The place a new set of a lift goes: the next free row, else one past the last, where a row is added. Everything that
+    puts a set in for the lifter asks this for each set, so nothing done, typed or planned is written over. */
+export function newSetAt(b: Pick<DraftBlock, 'sets'>): number {
+  const i = nextSet(b, freeRow);
+  return i >= 0 ? i : b.sets.length;
+}
+/** The row a new set of a lift goes in (newSetAt), added when none is free. Called inside a change given to act. */
+export function rowForNew(b: Pick<DraftBlock, 'sets'>): { at: number; row: DraftSet; added: boolean } {
+  const at = newSetAt(b),
+    free = b.sets[at];
+  if (free) return { at, row: free, added: false };
+  const row = newRow();
+  b.sets.push(row);
+  return { at, row, added: true };
+}
 
 /** Sets other than warm-ups ticked out of all of them, and the share in percent. */
 export function sessProgress(d: { ex: DraftBlock[] }): { n: number; k: number; pct: number } {

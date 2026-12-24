@@ -332,9 +332,10 @@ const TABLE = {
   cardioLogged: fixed('tap', 'Cardio logged', 'Log Cardio saved'),
   setsFilledDone: valued(
     'tap',
-    (v: { n: number }) => `${count(v.n, 'set')} filled and marked done`,
-    { n: 3 },
-    'Fill and tick the sets left',
+    (v: { n: number; added: number }) =>
+      `${count(v.n, 'set')} ${v.added === v.n ? 'added' : 'filled'} and marked done${v.added && v.added < v.n ? `, ${v.added} of them added` : ''}`,
+    { n: 3, added: 1 },
+    'sets typed for a lift',
     { undo: true }
   ),
 

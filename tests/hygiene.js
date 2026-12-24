@@ -81,6 +81,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const newRelease = files.filter(f => /^r\d/.test(f) && !RELEASE_NAMED.has(f));
   ok(newRelease.length === 0, 'no new suite is named for a release: a new check goes in the suite of the feature it checks', newRelease);
   ok([...RELEASE_NAMED].every(f => files.includes(f)), 'when a release-named suite moves into feature suites, its name leaves that list, so the list only shrinks', [...RELEASE_NAMED].filter(f => !files.includes(f)));
+  // 2.95.7: on GitHub each run is in exactly one shard, a suite with no time kept yet included, and the longest shard is near its even share.
+  const { share } = require('./shards');
+  const namesOf = k => (run.match(new RegExp(`const ${k}=\\[([^\\]]*)\\]`)) || ['', ''])[1].match(/[^',]+/g) || [];
+  const runs = [...namesOf('suites').map(s => ({ s, env: {} })), ...namesOf('distSuites').map(s => ({ s, env: { IRONLOG_FILE: 'dist/index.html' } })), { s: 'a-new-suite', env: {} }];
+  for (const browser of ['chromium', 'webkit']) {
+    const { shards, load } = share(runs, 8, browser), dealt = shards.flat(), even = load.reduce((a, b) => a + b, 0) / 8;
+    ok(runs.length > 200 && dealt.length === runs.length && runs.every(x => dealt.includes(x)) && Math.max(...load) <= even * 1.15, `every run is in exactly one of GitHub's eight shards, the longest near an even share (${browser}: ${Math.round(Math.max(...load) / 60)} min of ${Math.round(even / 60)})`, { runs: runs.length, dealt: dealt.length, load });
+  }
   const missing = [...listed].filter(n => !files.includes(n));
   ok(missing.length === 0, 'every suite run.js names exists', missing);
   // r44: the suite table moved to tests/SUITES.md; it keeps a row for every suite.
@@ -1629,6 +1637,45 @@ const MSGS = (() => {
   const caught = ["V's fri~end, 2026-01-01", "(V's\n   // fri~end: a note)", "a fri~end's phone", 'the tall fri~end', "V's fri~ends", "his bro~thers", 'a girl~friend', "V's wi~fe", 'your co~usin', 'my mo~m', 'a user v~ia V', 'a lifter V pas~sed on', 'the people he as~ked'].filter(t => !named(t.replace('~', '')).length);
   const wrong = ['before friends sign up', 'V and a few friends', 'as a gym friend would', 'new-user friendliness', "every row, friends' included", 'a partner exercise in a superset', 'a tester on Android', 'the font family'].filter(t => named(t).length);
   ok(!caught.length && !wrong.length, 'and the check catches such wording, broken over two lines too, and lets general wording through', { caught, wrong });
+}
+
+// 19. A tracker row can be followed (V, 2026-12-23): what PENDING.md's open table names is here to be opened, so a fault can
+// be shown again once the chat that found it is gone. A row fails when it names a file git doesn't track, or a place only
+// that chat had. What the rows named before the rule is listed in tests/tracker-refs.json, row by row, and only shrinks:
+// a new mention fails in an old row too, and one gone leaves the list. A row added since, while it is open, says how to
+// show its fault: a script in tests/repro, or a part headed "Steps:"; whether the steps are enough stays a reader's
+// judgment. One of V's private files is named private/<file>, looked for only where that folder is.
+{
+  const FIRST_WITH_STEPS = 436, REFS_MOST = 270;
+  const NAMED = /(?<![\w/.-])(?:tests|src|scripts|docs|baselines|supabase|claude|private|\.github|\.claude)\/[\w./-]*\.\w+|\/(?:home\/claude|tmp)\b[\w./-]*|\bscratchpad\b|\bin the (?:session|project)\b/g;
+  const rowsOf = t => { const at = t.indexOf('\n## Open'), to = t.indexOf('\n## ', at + 5); return t.slice(at, to < 0 ? undefined : to).split('\n').filter(l => /^\| /.test(l) && !/^\| ID \|/.test(l)).map(l => ({ id: l.split(' | ')[0].slice(2).trim(), status: (l.split(' | ')[2] || '').trim(), text: l })); };
+  // The mentions of a row that lead nowhere, each once.
+  const lost = (r, has) => [...new Set([...r.text.matchAll(NAMED)].map(m => m[0].replace(/[./]+$/, '')))].filter(m => !has(m)).sort();
+  const unshown = r => { const n = +((r.id.match(/^NEW-(\d+)$/) || [])[1] || 0); return n >= FIRST_WITH_STEPS && /^(?:OPEN|NEW)\b/.test(r.status) && !/tests\/repro\/[\w-]+\.js|\bSteps:/.test(r.text); };
+  const judge = (rows, has, old) => {
+    const bad = [];
+    for (const r of rows) { const l = lost(r, has), o = old[r.id] || []; for (const m of l) if (!o.includes(m)) bad.push(`${r.id}: ${m} can't be opened from here`); for (const m of o) if (!l.includes(m)) bad.push(`${r.id}: ${m} is gone from the row: take it off the list`); if (unshown(r)) bad.push(`${r.id}: no script in tests/repro and no "Steps:"`); }
+    for (const id of Object.keys(old)) if (!rows.some(r => r.id === id)) bad.push(`${id}: the row is gone: take it off the list`);
+    return bad;
+  };
+  const ls = require('child_process').spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (ls.status === 0) {
+    const files = new Set(ls.stdout.split('\n')), notes = fs.existsSync(path.join(ROOT, 'private'));
+    const has = m => files.has(m) || (m.startsWith('private/') && (!notes || fs.existsSync(path.join(ROOT, m))));
+    const rows = rowsOf(fs.readFileSync(path.join(ROOT, 'PENDING.md'), 'utf8')), old = JSON.parse(fs.readFileSync(path.join(__dirname, 'tracker-refs.json'), 'utf8'));
+    if (process.env.TRACKER_REFS) console.log(JSON.stringify(Object.fromEntries(rows.map(r => [r.id, lost(r, has)]).filter(x => x[1].length))));
+    const bad = judge(rows, has, old), count = Object.values(old).flat().length;
+    ok(rows.length > 300 && !bad.length, `what a tracker row names can be opened from this repository, or was named before the rule (${rows.length} rows)`, bad.slice(0, 20));
+    ok(count <= REFS_MOST, `and the list of those only shrinks (${count})`, count);
+  }
+  const made = (id, status, text) => ({ id, status, text: `| ${id} | x | ${status} | ${text} |` }), yes = m => m === 'tests/week.js' || m === 'tests/repro/a.js';
+  const says = (r, old = {}) => judge([r], yes, old).length;
+  ok(says(made('NEW-9', 'FIXED', '`tests/week.js` section 2')) === 0 && says(made('NEW-9', 'FIXED', '`tests/nope.js`')) === 1 && says(made('NEW-9', 'OPEN', 'shown by /tmp/x/probe.js')) === 1 && says(made('NEW-9', 'OPEN', 'its script is in the session')) === 1 && says(made('NEW-9', 'OPEN', 'claude/ironlog-a.md')) === 1,
+    'and the check catches a file that is not here, and a place only a chat had, in a made-up row');
+  ok(says(made('NEW-9', 'OPEN', '`tests/nope.js`'), { 'NEW-9': ['tests/nope.js'] }) === 0 && says(made('NEW-9', 'OPEN', 'nothing named'), { 'NEW-9': ['tests/nope.js'] }) === 1 && says(made('NEW-9', 'OPEN', 'nothing named'), { 'NEW-8': ['tests/nope.js'] }) === 1,
+    'and lets one named before the rule stand, until it is gone from its row');
+  ok(says(made('NEW-900', 'OPEN', 'it goes wrong')) === 1 && says(made('NEW-900', 'OPEN', 'Steps: tap Finish')) === 0 && says(made('NEW-900', 'OPEN', '`node tests/repro/a.js`')) === 0 && says(made('NEW-900', 'DECISION PENDING', 'which one?')) === 0,
+    'and asks a new open row for its script or its steps');
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

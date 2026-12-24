@@ -267,7 +267,7 @@ export function calibrationSheet(m: {
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
     <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
-    <div class="grid2"><label class="field">Load (${ex.bw ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
+    <div class="grid2"><label class="field">${ex.assist ? 'Assist' : 'Load'} (${ex.bw && !ex.assist ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
     <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>
     <label class="field">Reps Left, Your Call<select id="calPred">${CAL_CALLS.map(v => html`<option value=${String(v)} ?selected=${Number(m.pred) === v}>${v}</option>`)}</select></label>
     <label class="field">Reps to Failure<input type="text" inputmode="numeric" id="calTot" value=${m.total || ''}></label></div>

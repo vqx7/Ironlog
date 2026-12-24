@@ -348,6 +348,13 @@ do next (`nextSet`): the first not done below the last one done, else the first 
 the scroll to the next set, a superset's next lift, Type Sets and a calibration set all ask it, so a skipped set or
 warm-up is gone back to only when nothing below it is left.
 
+One rule says which row a new set goes in (V, 2026-12-23, NEW-434): the next one free (`newSetAt`), a set of the lift's
+own, not a warm-up or a drop set, not done, with no reps typed; with none free, a row added at the end. Type Sets and a
+calibration set ask it for each set (`rowForNew`), so nothing done, typed or planned is written over; the message says
+how many were added; and reps typed alone, and the calibration sheet, take the load that row shows (`newSetLoad`). A load
+a lifter gives, in a set's field or either sheet, is stored by one function (`loadOut`): the help on an assisted lift
+below 0, any other load never under 0 (NEW-436).
+
 What is typed in a sheet goes only by its **Cancel** (V, 2026-12-23, NEW-421). The ✕, a tap outside, Escape, Back, the
 update bar and a tap inside that opens another sheet all ask `sheetHeld`: with something typed there, or in a sheet kept
 under it, the sheet stays and says "Save or cancel first." Cancel goes back to the sheet it was opened from, as that was
@@ -355,9 +362,9 @@ left. Every kind of sheet says whether it holds typing (`typed` in `screens.ts`)
 lets go in every state it can change to, signed out partway included: Cancel, or Done or OK once nothing in it waits
 (V, 2026-12-23).
 
-**Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07, 2026-12-23; releases 2.77.1, 2.95.6; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142, NEW-407, NEW-420, NEW-421.
+**Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07, 2026-12-23; releases 2.77.1, 2.95.6, 2.95.7; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142, NEW-407, NEW-420, NEW-421, NEW-434, NEW-436.
 
-**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`, `tests/bests.js` B-16, `tests/r84.js` sections 4 and 5, `tests/r73.js` section 9.
+**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`, `tests/bests.js` B-16, `tests/r84.js` sections 4 and 5, `tests/r73.js` section 9, `tests/typed-sets.js`.
 
 ## C. Copy
 
