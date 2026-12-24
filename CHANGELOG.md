@@ -9,7 +9,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - The rows of an exercise now add up to its target. The gray reps are still last time's, and still what the checkmark
   saves; "+1" beside one of them marks the set to get the extra rep on. It is saved only when you tap plus or type it.
 - When the app raises your next sets, the target says so ("Today: 43+ reps over 4 sets, now 200 lb") and every rep
-  counts toward it. Until now sets at the raised weight counted for nothing, and the recap left the lift out of
+  counts toward it. Until now sets at the raised weight counted for nothing, and the recap could leave the lift out of
   "Targets beaten".
 - "Keep 190 lb" now takes every set still to come back to 190. Until now, once you had done one set at the weight the app
   moved you to, the rest stayed there.

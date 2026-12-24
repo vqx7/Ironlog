@@ -73,8 +73,7 @@ the session started from an old copy.
      (he said it "could be a good idea"), the evidence behind the math, the ready-made routines against their sources.
 2. 2.96, one way of saving: V's go, 2026-12-24. The plan is one page, `private/2.96-plan.md`: 2.96 changes what happens,
    2.96.1 only deletes what nothing calls any more. The nine documents are in `private/archive/`. His two read-only
-   queries, run that day: the accounts in use are on rows; eight are still on documents, last written November 25. What
-   reads an old account stays (NEW-394).
+   queries were run that day: what reads an old account stays (NEW-394).
 3. Before 2.96's recheck, 16 rows need their script built again, each row saying on which builds, and RC60-6 a new case.
    RC62-3 needs a fix of its own: it fails with the rows too (2026-12-23). Before it goes live, ask V for a fresh backup
    file from each phone.
