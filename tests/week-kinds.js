@@ -155,6 +155,13 @@ const BREAKS = [
     ok(/Last lighter week: 3 weeks ago/.test(r.lighter) && r.a8.light === 1, '3. one lift that stayed light two weeks leaves the lighter week as it was', { lighter: r.lighter, a8: r.a8 });
     ok(await ev(P, () => { const x = window.__ironlog.IDX().byEx.legPress; return x.slice(-3).every(q => !q.auto); }), '3. and that lift reads at its new level, as before');
     await P.ctx.close();
+    /* Half the week's lifts light, and the hack squat 5% down with them, so read as lighter too. The leg press then stays
+       light: the day before it has done so for two weeks and that day, the hack squat reads the same, and so does its trend. */
+    const half = lt([...LIFTS[0], 'legPress', 'legExt', 'incBench', 'latPulldown']);
+    const mild = [...full('2026-10-05', 6), ...week('2026-11-16', 1, 3, { ...half, hackSquat: 0.95 }), ...week('2026-11-23', 1, 3, lt(['legPress'])), ...week('2026-11-30', 1, 3, lt(['legPress']))];
+    const hack = async (upTo, clock) => { const H = await lifter({ clock, sessions: mild.filter(w => w.date <= upTo) }); const x = await ev(H, () => { const x = window.__ironlog.IDX().byEx.hackSquat.find(q => q.date === '2026-11-20'); return { lighter: !!x.auto, press: window.__ironlog.IDX().byEx.legPress.find(q => q.date === '2026-11-17').keep === true }; }); await H.ctx.close(); return x; };
+    const before = await hack('2026-11-30', '2026-11-30'), then = await hack('2026-12-01', '2026-12-01');
+    ok(before.lighter && !before.press && then.press && then.lighter, '3. a lift done a little lighter in that week stays out of its trend when the other settles, as it was the day before', { before, then });
     const Q = await lifter({ clock: '2026-12-07', sessions: after(every) }); const q = await said(Q);
     ok(q.a8.light === 0 && !/weeks ago/.test(q.lighter), '3. every one of them staying light makes it an ordinary week: the lifter moved down', { lighter: q.lighter, a8: q.a8 });
     await Q.ctx.close();
