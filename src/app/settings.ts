@@ -1049,9 +1049,9 @@ export function viewSettings(): TemplateResult {
       html`<div class="card stack">${profSettings()}</div>
 `
     ),
-    /* Measurements and Appearance (from an Android user via V: "Split general settings into measurements v
-       appearance"): what was one General section, its key kept for Measurements so a saved order and fold stay
-       with the units, and Appearance new beside it (orderKeys slots a new key after the one before it in code). */
+    /* Measurements and Appearance (a tester's idea): what was one General section, its key kept for Measurements so a saved
+       order and fold stay with the units, and Appearance new beside it (orderKeys slots a new key after the one
+       before it in code). */
     G('general', 'Measurements', `${s.unit === 'kg' ? 'kg, cm' : 'lb, in'}`, measurementsBody(s)),
     G('look', 'Appearance', `${s.theme === 'system' ? 'device theme' : s.theme} · ${lookWord(s)}`, appearanceBody(s)),
     G(

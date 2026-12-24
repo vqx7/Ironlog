@@ -105,7 +105,7 @@ export function fbSheet(m: FeedbackModal): TemplateResult {
   const head = (t: string) => html`<div class="sheet-h"><h3 id="fbH">${t}</h3>${closeX()}</div>`;
   const u = acct.user;
   if (m.sent)
-    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(m.copied ? 'Copied' : 'Sent')}<p class="u-m0">${m.copied ? 'Paste it in a message to the app owner.' : u ? `Thanks. Any reply goes to ${u.email}.` : 'Thanks.'}</p><button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
+    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(m.copied ? 'Copied' : 'Sent')}<p class="u-m0">${m.copied ? 'Paste it in a message to the app owner.' : u ? `Thanks. Any reply goes to ${u.email}.` : 'Thanks.'}</p><button type="button" class="btn primary fullw u-mt14" data-act="mCancel">Done</button></div>`;
   const F = FB();
   const cat = FB_TITLE[m.cat] ? m.cat : 'bug';
   const kinds = html`<div class="fbkind" role="group" aria-label="Kind">${FB_CATS.map(([k, l]) => html`<button type="button" class=${cat === k ? 'on' : ''} data-act="fbCat" data-v=${k} aria-pressed=${String(cat === k)}>${l}</button>`)}</div>`;
@@ -113,7 +113,7 @@ export function fbSheet(m: FeedbackModal): TemplateResult {
   if (F && !u)
     return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || '')}
     <p class="u-m0-0n12">Sign in to send a report, so a reply can reach you.</p>
-    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button></div>
+    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div>
     <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
   // The count is the span's text, set whole (reportInput sets it as each letter is typed), so no part of it is lit-html's to keep.
   const n = String(m.msg || '').length;
@@ -128,7 +128,8 @@ export function fbSheet(m: FeedbackModal): TemplateResult {
   <div><p class="small muted u-m0-0-6">Screenshot, optional. One image, up to ${FB_IMG_MB} MB.</p><div class="row">${shot}</div></div>
   <p class="small muted u-m0">${u ? `Replies go to ${u.email}. ` : ''}Device details are added, never your workouts. ${tipButton(FB_WHAT, 'What is attached')}</p>
   ${m.err ? html`<p class="small u-cred_m0" role="alert">${m.err}</p>` : nothing}
-  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m.busy}>${m.busy ? 'Sending' : F ? 'Send' : 'Copy Report'}</button></div></div>`;
+  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m.busy}>${m.busy ? 'Sending' : F ? 'Send' : 'Copy Report'}</button>
+  <button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** The characters of a report's time shown in the inbox: its date and its time to the minute. */
@@ -228,7 +229,12 @@ export function acctSheet(m: AccountModal): TemplateResult {
               ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I Have Confirmed</button><div class="row">${link('signup', 'Use a Different Email')}</div>`
               : m.mode === 'where'
                 ? html`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>`
-                : html`<p class="u-m0">${marked(m.msg || '')}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
+                : html`<p class="u-m0">${marked(m.msg || '')}</p><button type="button" class="btn primary fullw" data-act="mCancel">OK</button>`;
+  // The pages with a field, whose text only Cancel lets go of; the message page's OK goes back as Cancel does, and Where do you use Ironlog? is answered or closed.
+  const cancel =
+    m.mode === 'sent' || m.mode === 'where'
+      ? nothing
+      : html`<button type="button" class="btn fullw" data-act="mCancel">Cancel</button>`;
   const title = T[m.mode] || 'Account';
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m.mode)}<form class="stack" id="acctForm" novalidate>${b}</form></div>`;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m.mode)}<form class="stack" id="acctForm" novalidate>${b}${cancel}</form></div>`;
 }

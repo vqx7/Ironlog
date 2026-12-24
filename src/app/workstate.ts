@@ -31,7 +31,7 @@ interface WorkState {
   stripAt: StripAt | null;
   /** The lift you last ticked, typed in or stepped: minus and plus show on it while it has a set left (liftsOn). */
   onLift: BlkRef | null;
-  /** The set you are on: the one you last typed in, touched, stepped or unticked, which minus and plus change; null after a tick of yours, when they change the first set not ticked (stepAt). */
+  /** The set you last typed in, touched, stepped or unticked; null after a tick of yours. Read through heldAt alone, which says whether you are still on it. */
   onSet: SetRef | null;
   /* A block done this visit folds a moment after its last tick (FOLD_MS.tick,
      or FOLD_MS.effort once its effort is picked), not on the tick: the lifter
@@ -206,34 +206,45 @@ export function blkIdx(r: BlkRef | null | undefined): number {
   return k && k.exId === r.b.exId ? r.i : -1;
 }
 
+/* The set you are on, held between draws: by its row id, which keeps it when rows are added above (a warm-up goes in at
+   the top), else by its place, for a session started before rows had ids; with the lift's rows as they stood, by the
+   same key, and which were ticked. The hold ends by itself once the lift has moved on (heldAt), so nothing that adds a
+   row or logs a set has to know of it. */
+/** The set you are on, by its key, and which of its lift's rows were ticked as it was held. */
+interface SetRef {
+  b: BlkRef | null;
+  key: string | number;
+  rows: ReadonlyMap<string | number, boolean>;
+}
+// A row's key: its id, else its place.
+const rowKey = (s: DraftSet, i: number): string | number => (typeof s.rid === 'string' ? s.rid : i);
+
+/** Set si of block bi as the set you are on, to be held, or null when there is none. */
+export function setRef(bi: number, si: number): SetRef | null {
+  const b = state.draft && state.draft.ex[bi];
+  const s = b && b.sets[si];
+  return b && s
+    ? { b: blkRef(bi), key: rowKey(s, si), rows: new Map(b.sets.map((x, i) => [rowKey(x, i), !!x.done])) }
+    : null;
+}
+
+/** Where the set you are on (W.onSet) is in block bi, or -1: in another lift, gone, or left behind, a row added to the lift since or, the set itself done, another one ticked. */
+export function heldAt(bi: number): number {
+  const r = W.onSet;
+  const b = state.draft && state.draft.ex[bi];
+  if (!r || !b || blkIdx(r.b) !== bi) return -1;
+  const at = b.sets.findIndex((x, i) => rowKey(x, i) === r.key);
+  const done = at >= 0 && !!b.sets[at].done;
+  const movedOn = b.sets.some((x, i) => {
+    const was = r.rows.get(rowKey(x, i));
+    return was === undefined || (done && i !== at && !!x.done && !was);
+  });
+  return movedOn ? -1 : at;
+}
+
 /* Null when the row is gone. A field still focused when its row goes (− Set,
    Swap, Undo, another phone's change) fires its pending change for a set that
    is no longer there. */
-/* A set held between draws: by its row id, which keeps it when rows are added above (a warm-up goes in at
-   the top), else by its place, for a session started before rows had ids. */
-/** A set of a held block, by its row id and its place. */
-interface SetRef {
-  b: BlkRef | null;
-  rid: string | null;
-  s: number;
-}
-
-/** Set si of block bi held so a redraw finds it again, or null. */
-export function setRef(bi: number, si: number): SetRef | null {
-  const d = state.draft;
-  const s = d && d.ex[bi] && d.ex[bi].sets[si];
-  return s ? { b: blkRef(bi), rid: typeof s.rid === 'string' ? s.rid : null, s: si } : null;
-}
-
-/** Where a held set is now in block bi, or -1 when it is not in that block. */
-export function setIdx(r: SetRef | null | undefined, bi: number): number {
-  const d = state.draft;
-  const b = d && d.ex[bi];
-  if (!r || !b || blkIdx(r.b) !== bi) return -1;
-  if (r.rid) return b.sets.findIndex(x => x.rid === r.rid);
-  return r.s < b.sets.length ? r.s : -1;
-}
-
 /** The set a field or button stands for, by its data-b and data-s, or null. */
 export function draftSet(t: Tap): DraftSet | null {
   const b = state.draft && state.draft.ex[Number(t.dataset.b)];

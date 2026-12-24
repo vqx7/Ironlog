@@ -50,7 +50,7 @@ export function routineNewSheet(): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>New Routine</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="rNewName" maxlength=${LIMITS.name} placeholder="e.g. Upper focus, 6 days"></label>
     <p class="small muted">Three empty training days. Tap <b>Make Active</b> to use it.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /* The recap's one-time line on reps in reserve, in the direction the phone is set when the workout was finished: it can

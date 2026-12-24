@@ -2,13 +2,13 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-22. Live: version 2.95.5 (pull request #162, live 09:21 PT), with 2.95.4 (#161, live 09:18 PT) before it. Next: the move to the laptop ("Now", 1 to 3). Claude merges each release once its own run is green.
+Last updated: 2026-12-23. Live: version 2.95.5 (pull request #162, live 2026-12-22, 09:21 PT). The move to the laptop is done. Next: 2.95.6, which waits for your yes before it goes to GitHub, and for your word on its preview before it is merged.
 
 ## Now
 
-1. **Suspend the Claude app on GitHub** (NEW-395; your go 2026-12-22, 11:46; 1 minute). Only when Claude on your laptop says so. GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**. Your laptop doesn't use that app; the claude.ai chats then can't change Ironlog. The same page's **Unsuspend** undoes it. Tell the build chat, which tries a push that GitHub must refuse.
-2. **A second copy of your private notes** (NEW-430; about 5 minutes, once the laptop is proved). (a) `github.com/new`: Repository name `ironlog-notes`, Visibility **Private**, nothing else turned on, **Create repository**. (b) Your photo > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > the laptop's token > **Edit** > **Repository access**: keep **Only select repositories** and `Ironlog`, add `ironlog-notes` > **Update**. The token itself doesn't change. (c) Tell Claude on the laptop "the notes repository is ready".
-3. **Your project's other documents and chats** (NEW-431; about 10 minutes, before 2.96). On the laptop: claude.ai > **Settings** > **Privacy** > **Export data**. The link comes by email, works for 24 hours and may work once. The file holds your whole account, so it never goes inside Ironlog's folder: tell Claude on the laptop when you have it, and it takes only this project's part with a script, then you delete the file.
+1. **Done 2026-12-23: the Claude app on GitHub is suspended** (NEW-395). GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). Leave it suspended: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** has the **Unsuspend** that would undo it.
+2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
+3. **Your project's other documents** (NEW-431): nothing to do now. The export is on hold on your word (2026-12-22). A narrower way is proposed, for before 2.96, and waits for your yes or no.
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
 5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
@@ -246,7 +246,7 @@ No browser here has an iPhone's keyboard, pickers, notifications or share sheet.
 - 2.93 (live since 2026-12-21; not asked for before it merged): the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
 - The release after your steps: the preview at its new address, installed and signed in with a test account.
 - 2.96: a day of normal use, then Settings, **More**, **Diagnostics**, **Copy Diagnostics**, pasted back.
-- Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on your friend's iPhone.
+- Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on the iPhone that showed them out of place.
 
 ## Reference: the problem-report function
 

@@ -2145,7 +2145,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       P.ev(() => { window.__ironlog.cloudInit(); }); await wait(700);
       m = await P.modal();
       ok(m && m.kind === 'confirm' && /another account/.test(m.title), 'and the next sign-in asks again', m);
-      await P.page.click('#modal [data-act="mClose"]'); await wait(500);
+      await P.page.click('#modal [data-act="mCancel"]'); await wait(500);
       ok(!(await P.cloudState()).on && (await P.cloudState()).acct === 'acctA' && !cloud.store.has('data/users/acctB/core') && (await P.ev(() => window.__ironlog.state.sessions.length)) === 1, 'Cancel: nothing synced, the notes still name A, the log untouched', { state: await P.cloudState(), keys: [...cloud.store.keys()] });
       // Add it: a first link, the merge as it is.
       P.ev(() => { window.__ironlog.cloudInit(); }); await wait(700);

@@ -1,6 +1,6 @@
 // r47: why a target is what it is, in the engine's own words (V, 2026-10-15:
 // progressive overload should be easy, customizable, and accurate, and the
-// lifters he asked wanted the suggestion's reasoning traceable).
+// suggestion's reasoning traceable).
 //
 // The engine always worked out a sentence for each suggestion and wrote it to
 // b.hint. Until r47 the lifter saw it only when there was no target at all,

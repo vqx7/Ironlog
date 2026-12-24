@@ -129,7 +129,7 @@ Addresses waiting for their phase: none
 
 3. **An error handled in a module is logged, or carries a comment.** Every `catch` block in `src/app/`, and every handler given to a promise (`.catch(fn)`, `["catch"](fn)`, the second function of `.then`), ends in a throw (its own last statement, so not a throw that only sometimes runs or one in a nested function), logs the error (a statement of its own calling `log`, the error log in `storage.ts`, since r56, when `log` moved: not one in a nested function or that only sometimes runs) or holds a comment of its own (not one inside a function nested in it), read from the syntax tree, saying why the error is expected and what the fallback is; a handler must be written in place, so it can be read (one reached through `.call` or `.bind` is not read, and `cq`'s second handler is written out for it), and a `finally` may not return, break or continue, which would drop an error in flight. Whether the comment says why is review's to judge. Until r56 a module could not log, and the rule was a throw or a comment.
 4. **Nothing builds up as the screens redraw** (`tests/cleanup.js`): through eight rounds of every tab, a session, a sheet and the 3D body, the live charts equal the charts on screen, the live drag lists equal the lists on screen after the first round and the last, intervals do not accumulate, the 3D body settles (ready or failed, never left loading) and makes one WebGL context.
-5. **The tab bar on iOS 26's home-screen app** (two iPhone users, 2026-10-17: the bar rises and the page shrinks just tapping through the tabs, on History, Settings and sometimes Plan): the installed app holds every page to at least the screen's height, so iOS 26's shorter viewport for a page shorter than the screen should not begin (src/02-style.css; `tests/ios-bar.js` holds the rule's text, scope and value; the page is r50's plus exactly that rule at its anchor, `tests/moved.js`). Heights measured in the third review, in Chromium at 390 px wide: Plan about 780 px; Today 860 to 920; Stats about 890 empty and 1,050 with sessions; History 450 to 530 with an empty log, about 800 at three sessions, 1,340 at ten and 2,500 at 44; Settings 1,047. iPhone screens are 844 to 956 points tall. So with a real log, Plan is shorter than every current iPhone and Today than the larger ones, while History and Settings are taller. The reading that fits the users' report is a short viewport begun on Plan (the tab before Stats, History and Settings) that carries over; it is a reading, not a proof. Once r51 was live, the two users confirmed the bar stays on the bottom edge (V, 2026-10-17 20:48), which no browser here could show.
+5. **The tab bar on iOS 26's home-screen app** (testers' iPhones, 2026-10-17: the bar rises and the page shrinks just tapping through the tabs, on History, Settings and sometimes Plan): the installed app holds every page to at least the screen's height, so iOS 26's shorter viewport for a page shorter than the screen should not begin (src/02-style.css; `tests/ios-bar.js` holds the rule's text, scope and value; the page is r50's plus exactly that rule at its anchor, `tests/moved.js`). Heights measured in the third review, in Chromium at 390 px wide: Plan about 780 px; Today 860 to 920; Stats about 890 empty and 1,050 with sessions; History 450 to 530 with an empty log, about 800 at three sessions, 1,340 at ten and 2,500 at 44; Settings 1,047. iPhone screens are 844 to 956 points tall. So with a real log, Plan is shorter than every current iPhone and Today than the larger ones, while History and Settings are taller. The reading that fits the report is a short viewport begun on Plan (the tab before Stats, History and Settings) that carries over; it is a reading, not a proof. Once r51 was live, the testers confirmed the bar stays on the bottom edge (V, 2026-10-17 20:48), which no browser here could show.
 
 An independent review of these checks found holes in each, every one shown passing a planted violation: the catch check read comments by text (a `//` in a pattern passed), "no `any`" read only the written word (it first measured 34 parameters and calls typed any; the check as finally written finds 84 values on 25 lines of that code), a generic helper or a definite `!` slipped past the cast count, `Record<string, unknown>` was not an open type, the address check read a fixed list of scripts and https only and missed weights, partial versions and the test fixtures, the build's fonts guard had narrowed to `<link>` tags (an `@import` passed), and a list placeholder could be filled anywhere. A second review, of those fixes, found more: the address check still passed the fixture lines it replaced (escaped, lower case or numbers), the type check missed destructured bindings, an `await`, hand-typed callback parameters, type predicates, overloads and a type alias for a type parameter, the page check held the added text but not where it sat (moved into a comment, it dropped a rule and still matched), the list placeholder passed in a string or a comment inside its brackets, the catch rule missed a named handler, `.then`'s second function, `["catch"]`, a conditional throw and a return in `finally`, and the stated cause of the tab bar did not fit Settings. A third review, of those fixes, found the type checks still blind to any inside a type argument (20 such values) and to a type parameter inside an object, a function, `keyof` or a conditional, a constructor overload passing, a break in `finally`, a comment in a nested function counting for its catch, config's hosts written without a scheme, CSS escapes beyond a backslash in the build's fonts guard, a list placeholder as a property key or in a template, doc sentences claiming more than the checks do, and History measured shorter than the screen only for an almost empty log, which undid the account of the tab bar. Each is closed as written above, the GitHub address in the Inbox's ticket test that the stricter check found is listed with its phase, and every probe was replayed to a failure; what remains beyond a check is said in each item.
 
@@ -166,7 +166,7 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-127 modules, 61,919 lines of TypeScript.
+127 modules, 61,995 lines of TypeScript.
 
 | Layer | Module | Lines | Exports | What it is for (its opening comment) |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 1 | `breaks.ts` | 121 | 12 | Breaks (V, 2026-12-06 and 12-07: "one clear button that comprehensively takes care of the rest"). |
 | 1 | `formulas.ts` | 598 | 76 | The numbers the engine and the analytics share. |
 | 1 | `gym.ts` | 448 | 20 | Your gym. |
-| 1 | `layout.ts` | 209 | 24 | Which sections each tab has, in what order, and the choices that shape the screens. |
+| 1 | `layout.ts` | 189 | 23 | Which sections each tab has, in what order, and the choices that shape the screens. |
 | 1 | `library.ts` | 955 | 58 | The reference data about exercises and the body. |
 | 1 | `machines.ts` | 168 | 12 | A machine, cable or Smith lift's exercise in a session names the machine it was done on by a key (`mc`, read by machineKeys). |
 | 1 | `md5.ts` | 81 | 1 | MD5 of a text, as the account's rows keep one of each copy (SUPABASE.md, Part 8: the `sum` column, which the database works out itself). |
@@ -201,13 +201,13 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 2 | `pick.ts` | 952 | 15 | Pick for me, Limited equipment, Swap's closest matches and Short on time, as functions of the model. |
 | 2 | `plans.ts` | 192 | 3 | The plan a lift is done at, read with the analytics, and Finish's offer to change the routine (from routines.ts: under the analytics, it could read a lift's own sessions only from the records, by their labels, so a session the analytics read as done lighter, or short of its usual, set a lift's plan there). |
 | 2 | `prs.ts` | 371 | 10 | What a PR is called and the rep bands estimates are judged in, and the PR scorer. |
-| 2 | `session.ts` | 597 | 34 | A session in progress. |
+| 2 | `session.ts` | 610 | 36 | A session in progress. |
 | 2 | `setread.ts` | 417 | 19 | Reading a set. |
 | 2 | `time.ts` | 116 | 4 | How long a session takes. |
 | 2 | `trend.ts` | 227 | 9 | The sessions a lift's trend reads, and its two ends, shared by the trend itself and by the screens that say its change, so the two cannot disagree. |
 | 2 | `usual.ts` | 234 | 5 | A lift's usual (V's one rule). |
 | 2 | `volume.ts` | 27 | 4 | Weekly sets against a muscle's target, judged one way everywhere a flag is decided. |
-| 2 | `weeks.ts` | 918 | 30 | The week as the screens count it. |
+| 2 | `weeks.ts` | 917 | 30 | The week as the screens count it. |
 | 3 | `act.ts` | 666 | 7 | The one way to change the log (ARCHITECTURE.md). |
 | 3 | `chunks.ts` | 184 | 16 | How the log splits into sync documents. |
 | 3 | `edits.ts` | 175 | 9 | What changed on this phone, and when. |
@@ -234,24 +234,24 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 3 | `rowsync.ts` | 2096 | 10 | The account's rows decide its log (the second phase). |
 | 3 | `save.ts` | 161 | 9 | The save of the log on this phone. |
 | 3 | `storage.ts` | 1275 | 65 | The save on this device. |
-| 3 | `store.ts` | 440 | 23 | The app's shared state, owned here. |
+| 3 | `store.ts` | 441 | 23 | The app's shared state, owned here. |
 | 3 | `sync.ts` | 2665 | 24 | Saving the log, and the account's copy of it. |
 | 3 | `syncnotes.ts` | 364 | 19 | The sync notes on this phone. |
 | 3 | `targets.ts` | 99 | 2 | The weekly set targets fitted to a routine on a first run (V: "targets that can actually be met"). |
 | 3 | `timing.ts` | 18 | 3 | How long the app takes on the lifter's own phone (V's ok of 2026-12-20 to the timing line, kept back until then). |
 | 3 | `twoplaces.ts` | 201 | 6 | One workout in two places. |
-| 4 | `account.ts` | 800 | 8 | The account flow. |
-| 4 | `actsapp.ts` | 632 | 4 | The app's own taps. |
+| 4 | `account.ts` | 803 | 8 | The account flow. |
+| 4 | `actsapp.ts` | 646 | 4 | The app's own taps. |
 | 4 | `actsbreak.ts` | 266 | 2 | Take a Break's taps. |
-| 4 | `actslift.ts` | 672 | 1 | A lift's sheets inside a session and the log's smaller entries. |
-| 4 | `actspick.ts` | 874 | 3 | The exercise picker's choice and the exercise editor. |
+| 4 | `actslift.ts` | 678 | 1 | A lift's sheets inside a session and the log's smaller entries. |
+| 4 | `actspick.ts` | 863 | 3 | The exercise picker's choice and the exercise editor. |
 | 4 | `actsroutine.ts` | 220 | 1 | Routines' taps. |
 | 4 | `actsstart.ts` | 713 | 1 | Starting a session, and the ways to one. |
 | 4 | `bwnudge.ts` | 109 | 7 | Bodyweight, asked for where it matters. |
 | 4 | `calendar.ts` | 138 | 6 | The month calendar. |
 | 4 | `captcha.ts` | 129 | 4 | The sign-up bot check (V: "stop bots signing up"). |
 | 4 | `demo.ts` | 377 | 2 | Demo data (V, of an earlier demo: it "feels shitty and demotivates users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?"). |
-| 4 | `display.ts` | 1084 | 70 | Words and numbers more than one screen shows, imported by every screen that shows them, so each is said one way. |
+| 4 | `display.ts` | 1075 | 69 | Words and numbers more than one screen shows, imported by every screen that shows them, so each is said one way. |
 | 4 | `effort.ts` | 52 | 6 | The effort scale the lifter enters and reads effort in, with the Guide that names its ranges. |
 | 4 | `env.ts` | 76 | 4 | Where this copy of the app runs. |
 | 4 | `events.ts` | 400 | 3 | The page's listeners and its actions by data-act. |
@@ -261,22 +261,22 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `guide.ts` | 261 | 1 | The Guide. |
 | 4 | `history.ts` | 429 | 3 | History. |
 | 4 | `icons.ts` | 75 | 19 | The logo and the small icons drawn in markup. |
-| 4 | `importflow.ts` | 1100 | 7 | Importing workouts (V's ask of 2026-09-28). |
+| 4 | `importflow.ts` | 1123 | 7 | Importing workouts (V's ask of 2026-09-28). |
 | 4 | `map.ts` | 937 | 12 | The muscle map. |
 | 4 | `marks.ts` | 44 | 3 | The names of buttons and screens inside the app's own words are bold, so "Tap **Finish**" reads as the button and not as a word (V, 2026-11-25: bold, over quotes). |
 | 4 | `notepics.ts` | 166 | 5 | Pictures on a workout's notes. |
 | 4 | `outside.ts` | 51 | 2 | A library loaded at run time from an address. |
-| 4 | `page.ts` | 532 | 15 | The page. |
+| 4 | `page.ts` | 567 | 19 | The page. |
 | 4 | `plan.ts` | 1098 | 14 | Plan. |
-| 4 | `report.ts` | 498 | 7 | Problem reports. |
-| 4 | `screens.ts` | 400 | 4 | The page's draw. |
+| 4 | `report.ts` | 499 | 7 | Problem reports. |
+| 4 | `screens.ts` | 404 | 4 | The page's draw. |
 | 4 | `settings.ts` | 1763 | 12 | Settings. |
 | 4 | `sheets.ts` | 31 | 2 | The page's sheet layer. |
-| 4 | `sheetsaccount.ts` | 234 | 5 | The account's sheets. |
+| 4 | `sheetsaccount.ts` | 240 | 5 | The account's sheets. |
 | 4 | `sheetsapp.ts` | 158 | 4 | The app's own sheets. |
-| 4 | `sheetsbreak.ts` | 197 | 4 | Take a Break (V, 2026-12-06 and 12-07). |
+| 4 | `sheetsbreak.ts` | 198 | 4 | Take a Break (V, 2026-12-06 and 12-07). |
 | 4 | `sheetsexercise.ts` | 236 | 5 | The sheets of an exercise in the library. |
-| 4 | `sheetsimport.ts` | 157 | 1 | The import sheet. |
+| 4 | `sheetsimport.ts` | 159 | 1 | The import sheet. |
 | 4 | `sheetslift.ts` | 277 | 11 | The sheets of one lift. |
 | 4 | `sheetsmisc.ts` | 54 | 5 | The sheets that ask one thing. |
 | 4 | `sheetspicker.ts` | 256 | 5 | The sheets that choose. |
@@ -286,15 +286,15 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `tips.ts` | 219 | 2 | The tips. |
 | 4 | `toast.ts` | 345 | 10 | The toast. |
 | 4 | `today.ts` | 1500 | 12 | Today. |
-| 4 | `update.ts` | 74 | 3 | The update bar (standalone app only). |
+| 4 | `update.ts` | 70 | 3 | The update bar (standalone app only). |
 | 4 | `view.ts` | 510 | 30 | How the screens draw (ARCHITECTURE.md). |
 | 4 | `week.ts` | 633 | 6 | The week. |
 | 4 | `workdrag.ts` | 156 | 2 | An exercise of the session dragged by its handle (from workout.ts). |
 | 4 | `workfields.ts` | 548 | 4 | The session screen's fields. |
 | 4 | `workfinish.ts` | 731 | 2 | Finish and save (from workout.ts). |
 | 4 | `workout.ts` | 656 | 8 | The session screen (ARCHITECTURE.md). |
-| 4 | `worksets.ts` | 1749 | 62 | The session in progress, set by set (from workout.ts). |
-| 4 | `workstate.ts` | 255 | 26 | The session screen's state between draws (from workout.ts). |
+| 4 | `worksets.ts` | 1750 | 62 | The session in progress, set by set (from workout.ts). |
+| 4 | `workstate.ts` | 266 | 26 | The session screen's state between draws (from workout.ts). |
 | 4 | `worktaps.ts` | 987 | 1 | The session screen's taps. |
 | 5 | `main.ts` | 1097 | 0 | The page's start. |
 

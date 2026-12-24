@@ -14,7 +14,7 @@ import { log } from './storage';
 import { state, ui } from './store';
 import { act } from './act';
 import { closeX } from './sheetsmisc';
-import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, sheetHeld } from './page';
 import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import { itemName } from './live';
@@ -135,7 +135,7 @@ export function picSheet(m: { id: string; at: At; ro?: boolean | undefined }): T
 export const PIC_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   picOpen(t) {
     const id = t.dataset.id;
-    if (!id) return;
+    if (!id || sheetHeld()) return;
     openModal({ kind: 'pic', id, at: atOf(t.dataset.at), ...(t.dataset.at === 'h' ? { ro: true } : {}) });
   },
   picRemove(t) {

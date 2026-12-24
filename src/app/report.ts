@@ -33,7 +33,7 @@ import { forgetDevice } from './rowsgate';
 import { switchBack } from './rowsswitch';
 import { rowsNumbers } from './rowsync';
 import { isStandalone } from './env';
-import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, sheetHeld } from './page';
 import { say, sayWith } from './toast';
 import { ML, EQL } from './library';
 import type { Tap } from './workstate';
@@ -265,7 +265,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   exSuggest() {
     const m = ui.modal;
     const e = m && m.kind === 'exEdit' ? state.exercises.find(x => x.id === m.e.id) : null;
-    if (!e) return;
+    if (!e || sheetHeld()) return;
     const sec = (e.secondary || []).map(k => ML[k]).filter(Boolean);
     const msg =
       `Add to the library: ${e.name}. Main muscle: ${ML[e.primary] || e.primary}${sec.length ? `; also ${andList(sec)}` : ''}. Equipment: ${EQL[e.equip] || e.equip}${e.perSide ? ', one side at a time' : ''}${e.bw ? ', bodyweight' : ''}${e.timed ? ', timed' : ''}.${e.note ? ` Note: ${e.note}` : ''}`.slice(
@@ -293,6 +293,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     m.sent = true;
     m.copied = true;
+    m.dirty = false;
     renderModal();
   },
   fbCat(t) {
@@ -451,12 +452,11 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   }
 };
 
-/** The report's text typed: kept on the sheet, marked as typed (a tap outside keeps it), and counted. True when it was the report's field. */
+/** The report's text typed: kept on the sheet, and counted. True when it was the report's field. */
 export function reportInput(t: EventTarget | null): boolean {
   const m = reportOpen();
   if (!m || !(t instanceof HTMLTextAreaElement) || t.dataset.fbind !== 'msg') return false;
   m.msg = t.value;
-  m.dirty = true;
   const c = document.getElementById('fbCount');
   if (c) c.textContent = `${t.value.length} / ${FB_MAX}`;
   return true;
@@ -479,7 +479,8 @@ export function reportChange(t: EventTarget | null): boolean {
   }
   fbShrink(f0).then(
     d => {
-      if (ui.modal !== m) return;
+      // A report sent while its picture was being read takes nothing more, so nothing in it waits to be sent.
+      if (ui.modal !== m || m.sent) return;
       if (!d) {
         say('pictureTooLarge');
         return;

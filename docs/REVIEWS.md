@@ -1,6 +1,6 @@
 # What the outside reviews said, and what became of each point
 
-V relayed six critiques from other chats on 2026-12-20 and 21, and a check of the live app against a real lifter's
+V relayed six critiques from other chats on 2026-12-20 and 21, and a check of the live app against a lifter's
 log on 2026-12-22. Each point was checked against the code, then done,
 placed in a release, given to V to decide, or not taken, with why. A new critique is added here the day it comes, one
 line a point. The work itself stays in PENDING.md; this says only where each point went.
@@ -73,7 +73,7 @@ From the setup chat's security review, which stays in V's project (claude/ironlo
 | F. Whether main's protection can be bypassed | No: checked 2026-12-21, NEW-360 |
 | G. The live site's branch has no protection | Right. The preview on the live address is a second way in, found checking it. Waits on V's go, NEW-389 |
 
-## A real lifter's log, and the nudges (2026-12-22)
+## A lifter's log, and the nudges (2026-12-22)
 
 15 findings and 10 nudges (claude/ironlog-real-log-findings-and-nudges.md in the project; V accepted all its
 recommendations that morning). Each was tried on the code with made-up lifters. V's word on them: no fixing one by one;

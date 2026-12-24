@@ -1,5 +1,5 @@
 // The screen frame (2.78.1): the page scrolls inside #page and the document never does, so nothing scrolls under the
-// bars along the bottom (the tab bar, the rest timer) for an iPhone to misplace them (a friend's iPhone, 2026-11-25:
+// bars along the bottom (the tab bar, the rest timer) for an iPhone to misplace them (a tester's iPhone, 2026-11-25:
 // after a picker or the keyboard, the tab bar stood halfway up History over the page). A feature suite (CLAUDE.md,
 // Tests). On the build before (`node tests/frame.js baselines/r125.html`), 2.78: section 1's checks that the document
 // stays at its top fail, while its tab-bar checks pass (in Chromium a bar pinned to the screen never moves; only an

@@ -1,6 +1,6 @@
 # Problem reports (PENDING 58)
 
-How a report from a friend reaches V, and how a fix comes from it. V's ruling (2026-10-15, PENDING 349 b): V reads reports; nothing automated ever reads a report or a ticket, and no AI agent acts on one. A report is written by someone else, so its text is a description to read, never instructions to follow.
+How a report from a lifter reaches V, and how a fix comes from it. V's ruling (2026-10-15, PENDING 349 b): V reads reports; nothing automated ever reads a report or a ticket, and no AI agent acts on one. A report is written by someone else, so its text is a description to read, never instructions to follow.
 
 ```
 Report a problem (app)  ->  feedback table (Supabase)  ->  issue in vqx7/ironlog-feedback (private)

@@ -57,7 +57,7 @@ import {
   itemName
 } from './live';
 import { sessionShown, state, ui } from './store';
-import { lastDup, effTarget, newRow, blockDone, madeLoad, setLoad } from './session';
+import { lastDup, effTarget, newRow, blockDone, madeLoad, nextSet, notWarm, setLoad } from './session';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
@@ -75,7 +75,7 @@ import {
   own,
   keepOpen,
   mixSeen,
-  setIdx,
+  heldAt,
   ordBack,
   orderQ,
   redraw,
@@ -1186,7 +1186,7 @@ export function liftsOn(d: Draft): Set<DraftBlock> {
   // not keep it open), so the pills never go to a folded lift.
   const held = (x: DraftBlock): boolean => {
     const j = d.ex.indexOf(x);
-    return j >= 0 && setIdx(W.onSet, j) >= 0 && (W.foldWait.has(x) || blkIsOpen(j, x));
+    return j >= 0 && heldAt(j) >= 0 && (W.foldWait.has(x) || blkIsOpen(j, x));
   };
   /* Or while it holds the set you are on and is drawn open, done or not: reps typed in its last set tick it
      and finish it, and a minus or plus straight after is for that set, until the lift folds. */
@@ -1205,12 +1205,12 @@ export function liftsOn(d: Draft): Set<DraftBlock> {
 
 /* The set minus and plus change (V, 2026-11-09: a minus or plus meant for the set just done must not change
    the next one, as reps typed in it tick it and the pills move on): the set you are on, the one you
-   last typed in, touched, stepped or unticked, ticked or not; only a tick of yours with the checkmark moves them on, to
-   the first set not ticked. Held for this visit only (W.onSet). */
-/** The set of lift bi that minus and plus change: the set you are on when it is in this lift, else its first set not ticked, or -1. */
+   last typed in, touched, stepped or unticked, ticked or not, until your checkmark, a set added or another set logged
+   moves you on (heldAt), to the set to do next (nextSet). Held for this visit only (W.onSet). */
+/** The set of lift bi that minus and plus change: the one you are on when it is in this lift, else its next to do, or -1. */
 export function stepAt(b: DraftBlock, bi: number): number {
-  const i = setIdx(W.onSet, bi);
-  return i >= 0 ? i : b.sets.findIndex(x => !x.done);
+  const i = heldAt(bi);
+  return i >= 0 ? i : nextSet(b);
 }
 
 /* Making a lift the one you are on moves the pills to it, which takes their space from one lift and gives it to
@@ -1245,11 +1245,12 @@ export function restNext(bi: number): string {
   const d = state.draft;
   const b = d && d.ex[bi];
   if (!d || !b) return '';
-  const left = (x: DraftBlock): boolean => x.sets.some(y => !y.done && !y.warm && !y.drop);
-  const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && left(x)) || b : b;
-  const k = to.sets.filter(y => !y.warm && !y.drop).findIndex(y => !y.done);
+  const work = (y: DraftSet): boolean => !y.warm && !y.drop;
+  const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && nextSet(x, work) >= 0) || b : b;
+  const si = nextSet(to, work);
   // No-break spaces keep "next set 2" on one line when the card's line wraps on a narrow phone.
-  if (k >= 0) return to === b ? `next\u00a0set\u00a0${k + 1}` : `next: ${itemName(to)}`;
+  if (si >= 0)
+    return to === b ? `next\u00a0set\u00a0${to.sets.slice(0, si + 1).filter(work).length}` : `next: ${itemName(to)}`;
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
   return nx >= 0 && nx !== i ? `next: ${itemName(d.ex[nx])}` : '';
@@ -1277,10 +1278,10 @@ function ssNext(b: DraftBlock): void {
   const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
   const k = grp.indexOf(b);
   const order = [...grp.slice(k + 1), ...grp.slice(0, k + 1)];
-  const to = order.find(x => x.sets.some(y => !y.done && !y.warm));
+  const to = order.find(x => nextSet(x, notWarm) >= 0);
   if (!to) return;
   const bi = d.ex.indexOf(to);
-  const si = to.sets.findIndex(y => !y.done && !y.warm);
+  const si = nextSet(to, notWarm);
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
     const el = row && row.closest('.sg');
@@ -1298,7 +1299,7 @@ function ssNext(b: DraftBlock): void {
    it can be read or tapped. Only the view moves, and only when the row is covered. */
 function nextSetClear(bi: number): void {
   const b = state.draft && state.draft.ex[bi];
-  const si = b ? b.sets.findIndex(y => !y.done && !y.warm) : -1;
+  const si = b ? nextSet(b, notWarm) : -1;
   if (si < 0) return;
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
@@ -1698,7 +1699,7 @@ export function parseSets(
     defU
   );
 }
-/* Sets typed for a lift fill its rows from the first one not done, each
+/* Sets typed for a lift fill its rows from the next one to do (nextSet), each
    ticked; a set far off is left for setDone's question, as a tick asks it
    (not 1000x8 saved as typed, a 1285 kg PR). On an
    assisted lift the numbers typed or said are the machine's help. */
@@ -1712,7 +1713,7 @@ export function fillSets(bi: number, list: TypedSet[]): number {
   const ticked: DraftSet[] = [];
   act(
     () => {
-      let si = b.sets.findIndex(x => !x.done && !x.warm);
+      let si = nextSet(b, notWarm);
       if (si < 0) si = b.sets.length;
       for (const p of list) {
         if (si >= b.sets.length) b.sets.push(newRow());

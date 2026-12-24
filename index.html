@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.21-r149">
+<meta name="app-build" content="2026.12.23-r150">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -341,7 +341,7 @@ body.modal-open #page{overflow-y:hidden}
    types, and a text box shown to copy, stay selectable: the root's rule and the body's above carry the rest, and
    this one gives typing its selection back. */
 input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-/* iOS 26's home-screen app (r51; two iPhone users, 2026-10-17: the tab bar
+/* iOS 26's home-screen app (r51; testers' iPhones, 2026-10-17: the tab bar
    rises and the page shrinks when tapping through the tabs, on History,
    Settings and sometimes Plan). With viewport-fit=cover and the translucent
    status bar, iOS 26 gives a page shorter than the screen a viewport shorter
@@ -2511,8 +2511,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.5";
-  var APP_VERSION = "2026.12.21-r149";
+  var DISPLAY_VERSION = "2.95.6";
+  var APP_VERSION = "2026.12.23-r150";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -4542,24 +4542,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
     return order;
   }
-  var FORM_SHEETS = /* @__PURE__ */ new Set([
-    "imp",
-    "feedback",
-    "account",
-    "exEdit",
-    "brk",
-    "cardio",
-    "quick",
-    "note",
-    "text",
-    "routineNew",
-    "inc",
-    "max",
-    "load",
-    "reps",
-    "cal",
-    "walk"
-  ]);
   var ACCENTS = [
     ["ember", "Ember"],
     ["blue", "Blue"],
@@ -5829,6 +5811,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return "b" in m3 && typeof m3.b === "number" ? m3.b : null;
   }
   function placeTo(m3, j3) {
+    if (m3.back && placeOf(m3.back) === placeOf(m3)) placeTo(m3.back, j3);
     if (m3.kind === "note") m3.bi = j3;
     else if (m3.kind === "pic") m3.at = j3;
     else if ("b" in m3 && typeof m3.b === "number") m3.b = j3;
@@ -8758,9 +8741,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const exps = all ? liftReadIn(M3, id) : [];
     const i5 = Math.max(0, exps.map((x2) => !!x2.lbr).lastIndexOf(true));
     if (!i5) return null;
-    const back2 = exps.slice(i5);
-    const r4 = recordsOfIn(M3, EXIn(M3, id), back2);
-    return { from: back2[0].date, est: r4.est, heavy: r4.heavy, first: back2.length === 1 };
+    const back = exps.slice(i5);
+    const r4 = recordsOfIn(M3, EXIn(M3, id), back);
+    return { from: back[0].date, est: r4.est, heavy: r4.heavy, first: back.length === 1 };
   }
   function recordsOfIn(M3, ex, exps) {
     let est = null, heavy = null;
@@ -8833,6 +8816,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function blockDone(b2) {
     const w2 = b2.sets.filter((x2) => !x2.warm);
     return w2.length > 0 && w2.every((x2) => x2.done);
+  }
+  var notWarm = (s3) => !s3.warm;
+  function nextSet(b2, want = () => true) {
+    const last = b2.sets.reduce((k2, x2, i5) => x2.done ? i5 : k2, -1);
+    const below = b2.sets.findIndex((x2, i5) => i5 > last && want(x2));
+    return below >= 0 ? below : b2.sets.findIndex((x2) => !x2.done && want(x2));
   }
   function sessProgress(d3) {
     let n3 = 0, k2 = 0;
@@ -9551,8 +9540,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     opts = opts || {};
     const ex = EXIn(M3, exId);
     const off2 = !(opts.deload || opts.light) && !ex.timed ? backDaysIn(M3, exId, plan, opts) : 0;
-    const back2 = off2 > BACK_DAYS;
-    if (!(opts.deload || opts.light || back2) || ex.timed) {
+    const back = off2 > BACK_DAYS;
+    if (!(opts.deload || opts.light || back) || ex.timed) {
       const core = suggestCoreIn(M3, exId, plan, opts);
       return core.same ? core : snapUnitIn(M3, ex, plan, core);
     }
@@ -9591,12 +9580,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           w: lw,
           text: `${base.last} Injury flagged (${injLabel(base.inj)}): stay at or below ${lbl(lw)}, keep ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, stop on pain.`,
           lastR: lw < base.w - EPS ? Array(n3).fill(+plan.repMin) : base.lastR,
-          ...back2 ? { back: Math.round(off2 / WEEK_DAYS) } : {}
+          ...back ? { back: Math.round(off2 / WEEK_DAYS) } : {}
         },
         true
       );
     }
-    if (back2)
+    if (back)
       return snapUnitIn(
         M3,
         ex,
@@ -11933,29 +11922,29 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!(incOfIn(M3, ex, p3, s3.w) > 0) || bwNoLoadIn(M3, ex, b2)) return null;
     if (ex.bw && !(bwRefLoadIn(M3, ex) > 0)) return null;
     const sc = effScaleOf(M3.s.settings);
-    const back2 = backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS;
+    const back = backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS;
     const tgt = +p3.rir || 0, lo = +p3.repMin, hi = +p3.repMax, r4 = +(s3.r ?? 0);
     const q = s3.rir == null || s3.rir === "" ? null : +s3.rir;
     const at2 = M3.s.draft && M3.s.draft.ex.includes(b2) ? M3.s.draft : M3.today();
-    const qe = q != null ? q : back2 ? BACK_RIR : rirEstIn(M3, s3, ex, at2);
+    const qe = q != null ? q : back ? BACK_RIR : rirEstIn(M3, s3, ex, at2);
     const bw = bwRefLoadIn(M3, ex), Lt = s3.w + bw;
     const expR = b2.tgt && b2.tgt.kind === "load" && +(b2.tgt.repMin ?? 0) > 0 ? +(b2.tgt.repMin ?? 0) : lastR != null ? lastR : lo;
     const offLight = q != null && q >= tgt + CLEARLY_OFF && r4 >= lo || r4 >= hi + CLEARLY_OFF;
-    const light = offLight || back2 && r4 >= lo, heavy = r4 <= Math.min(lo, expR) - CLEARLY_OFF && (q == null || q <= tgt);
+    const light = offLight || back && r4 >= lo, heavy = r4 <= Math.min(lo, expR) - CLEARLY_OFF && (q == null || q <= tgt);
     if (!(Lt > 0) || !(light || heavy)) return null;
     const est = fitE(Lt, r4, qe == null ? 0 : Math.min(qe, E1_MAX_RIR));
     if (!est) return null;
-    const pre = back2 ? suggestCoreIn(M3, b2.exId, p3, {}) : null;
+    const pre = back ? suggestCoreIn(M3, b2.exId, p3, {}) : null;
     const preTop = pre && pre.top != null && pre.top > 0 ? pre.top : null;
-    const resUp = back2 ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR)) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
-    const resDown = back2 ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
+    const resUp = back ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR)) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
+    const resDown = back ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
     const n3 = b2.sets.slice(0, si + 1).filter((x2) => !x2.warm && !x2.drop).length;
     const easy = () => sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, q ?? 0)}, against a target of RPE ${effAt(sc, tgt)}` : `set ${n3} had ${effAt(sc, q ?? 0)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, tgt)}`;
     let nw = null;
     if (light) {
-      const byEst = e1inv(est, back2 ? lo + resUp : Math.round((lo + hi) / 2) + resUp) - bw;
-      const done = back2 ? preTop : stretchTopIn(M3, b2.exId, p3);
-      const lim = back2 && done != null ? done : Math.max(done ?? -Infinity, Lt * jumpCap(ex, Lt, false) - bw);
+      const byEst = e1inv(est, back ? lo + resUp : Math.round((lo + hi) / 2) + resUp) - bw;
+      const done = back ? preTop : stretchTopIn(M3, b2.exId, p3);
+      const lim = back && done != null ? done : Math.max(done ?? -Infinity, Lt * jumpCap(ex, Lt, false) - bw);
       const want = Math.min(byEst, lim);
       const cap = capOfIn(M3, ex, p3);
       nw = heavierLoadIn(M3, ex, p3, s3.w, cap != null ? Math.min(want, cap) : want, true);
@@ -11977,7 +11966,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     if (light && q != null && q >= tgt + CLEARLY_OFF && r4 < hi) {
       const f3 = rtfAt(est, Lt);
-      const er = f3 == null ? null : Math.min(hi, Math.floor(f3 - (back2 ? resUp : Math.min(tgt, E1_MAX_RIR)) + EPS));
+      const er = f3 == null ? null : Math.min(hi, Math.floor(f3 - (back ? resUp : Math.min(tgt, E1_MAX_RIR)) + EPS));
       if (er != null && er > r4)
         return {
           at: si,
@@ -12795,8 +12784,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     tx.objectStore("meta").put(text ?? "", "moved");
     tx.objectStore("meta").put(Date.now(), "movedAt");
     if (!await ended(tx)) return false;
-    const back2 = await readDocs(db);
-    const same = back2.docs.size === Object.keys(docs).length && [...back2.docs].every(([id, e5]) => e5.t === docs[id]);
+    const back = await readDocs(db);
+    const same = back.docs.size === Object.keys(docs).length && [...back.docs].every(([id, e5]) => e5.t === docs[id]);
     if (!same) log("storage", new Error("the log moved into the database did not read back the same"));
     return same;
   }
@@ -15850,7 +15839,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function answers(N2, W2, sent2, ans, sd) {
     let again3 = false;
     const kept2 = /* @__PURE__ */ new Map();
-    const back2 = [];
+    const back = [];
     const overs = [];
     const lost = [];
     const mine2 = mineNow2();
@@ -15888,7 +15877,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         );
         const t4 = d3.v === "join" ? joinSession(prev, baseFor2(W2, g2.id), theirsLater, stat) : takenOf(prev);
         if (t4) {
-          back2.push(t4);
+          back.push(t4);
           overs.push([g2.k, X.t]);
           again3 = true;
         }
@@ -15900,8 +15889,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     }
     undoKeeps(lost);
-    if (back2.length) {
-      setState(withTaken(state, back2, null));
+    if (back.length) {
+      setState(withTaken(state, back, null));
       for (const [k2, over] of overs) keptOver(k2, 0, over);
       saveMeta();
       if (writeTakenIn()) seenAsIs();
@@ -17879,16 +17868,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const before2 = chunksOf(state);
     const draftWas = state.draft;
-    const back2 = backLog(
+    const back = backLog(
       assemble(parts),
       (doc, rk) => times[doc]?.[rk] || at2[doc] || 0,
       (doc) => writer[doc] || "docs"
     );
-    let next2 = back2.log;
-    if (canon(draftWas ?? null) !== canon(back2.agreed ?? null)) {
+    let next2 = back.log;
+    if (canon(draftWas ?? null) !== canon(back.agreed ?? null)) {
       next2 = normalize({ ...next2, draft: draftWas });
       const D2 = meta["draft"];
-      meta["draft"] = { h: "", at: D2 ? D2.at : 0, b: baseOf("draft", { draft: back2.agreed }) };
+      meta["draft"] = { h: "", at: D2 ? D2.at : 0, b: baseOf("draft", { draft: back.agreed }) };
     }
     const after3 = chunksOf(next2);
     for (const id of /* @__PURE__ */ new Set([...Object.keys(before2), ...Object.keys(parts), ...Object.keys(after3)]))
@@ -17899,7 +17888,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     writers = writersOf(snap.docs);
     saveMeta();
     if (writeTakenIn()) seenAsIs();
-    if (back2.clashes) conflictNote({ conflicts: back2.clashes });
+    if (back.clashes) conflictNote({ conflicts: back.clashes });
     fx.rerenderKeepScroll();
     cq(cloudPull);
     return true;
@@ -18034,14 +18023,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...state.sessions.map((x2) => recordKey("sessions", x2.id)),
       ...state.cardio.map((x2) => recordKey("cardio", x2.id))
     ]);
-    const back2 = [...before2.entries()].filter(([k2, h3]) => {
+    const back = [...before2.entries()].filter(([k2, h3]) => {
       if (now3.has(k2)) return false;
       const kind = h3.list === "sessions" ? "session" : "cardio";
       const of = (t4) => t4.kind === kind && t4.id.startsWith(h3.x.id + "-dup") && !!t4.clash;
       return (back0.has(k2) || state.trash.some(of)) && !state.trash.some((t4) => t4.kind === kind && t4.id === h3.x.id);
     });
-    if (!back2.length) return;
-    const put = (list) => back2.filter(([, h3]) => h3.list === list).map(([, h3]) => h3.x);
+    if (!back.length) return;
+    const put = (list) => back.filter(([, h3]) => h3.list === list).map(([, h3]) => h3.x);
     setState(
       normalize({
         ...state,
@@ -18049,11 +18038,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         cardio: [...state.cardio, ...put("cardio")]
       })
     );
-    for (const [k2, h3] of back2) {
+    for (const [k2, h3] of back) {
       const t4 = knownTime(h3.t);
       if (t4 !== void 0) (cloud.recAt[h3.doc] = cloud.recAt[h3.doc] || {})[k2] = t4;
     }
-    log("sync-kept", { back: back2.map(([k2]) => k2) });
+    log("sync-kept", { back: back.map(([k2]) => k2) });
   }
   function putBackSince(held7, agreedTrash2, thereTrash) {
     const ids = new Set(agreedTrash2), there = new Set(thereTrash);
@@ -18190,7 +18179,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     trackEdits();
     const local2 = chunksOf(state);
     const held7 = heldNow();
-    const back2 = putBackSince(held7, agreedTrash(), remote["core"] ? trashIds(remote["core"].data) : []);
+    const back = putBackSince(held7, agreedTrash(), remote["core"] ? trashIds(remote["core"].data) : []);
     const first = !Object.keys(cloud.meta).length;
     const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
     let draftMerged = false, draftRemoteWins = false;
@@ -18228,7 +18217,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       rowsRemoved(before2);
       undoKeeps(stat.lost);
       putCopiesAside(aside);
-      keepLastCopies(held7, back2);
+      keepLastCopies(held7, back);
       absorbLegacy(leg);
       if (draftMerged) {
         const remoteDraft = remote.draft ? draftOf(rec(remote.draft.data)) : null;
@@ -18648,7 +18637,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const other = otherTabTimes();
     trackEdits();
     const held7 = heldNow();
-    const back2 = putBackSince(
+    const back = putBackSince(
       held7,
       base ? base.trash.map((t4) => t4.id) : [],
       incoming.trash.map((t4) => t4.id)
@@ -18683,7 +18672,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (changedSince(dr0, agreed)) kept2 = keepLost2(dr0, state.draft, agreed, true, true);
       if (changedSince(incoming.draft, agreed)) keepLost2(incoming.draft, state.draft, agreed, true, true);
     }
-    keepLastCopies(held7, back2);
+    keepLastCopies(held7, back);
     from.take();
     notesCatchUp();
     clearTimer(saveT);
@@ -19263,12 +19252,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var lenFrom = (v3) => appU() === "lb" ? v3 * IN : v3;
   var lenD = (cm) => cm == null ? "" : String(r1(appU() === "lb" ? cm / IN : cm));
   var fmtBig = (kg2) => Math.round(toDApp(kg2) ?? 0).toLocaleString();
-  function loadHead(ex) {
-    const m3 = loadMode(ex), unit = liftU(ex).toUpperCase();
-    if (ex && ex.assist) return `Help ${unit}`;
-    if (m3 === "bw") return `+${unit}`;
-    return unit + (m3 === "each" ? " each" : m3 === "side" ? "/side" : m3 === "stack" ? " stack" : "");
-  }
   var LOAD_LONG = {
     each: "Weight of one dumbbell.",
     side: "Plates on one side.",
@@ -19339,11 +19322,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const d28 = addDays(today(), -(RECENT_DAYS - 1)), d56 = addDays(today(), -(2 * RECENT_DAYS - 1));
     const ss = sortedSessions();
     const first = ss[0];
-    const back2 = !!first && first.date <= d56;
+    const back = !!first && first.date <= d56;
     const in28 = (d3) => d3 >= d28, in56 = (d3) => d3 >= d56 && d3 < d28;
     const P2 = IDX().prs.filter((p3) => p3.big);
     return {
-      back: back2,
+      back,
       sess: ss.filter((x2) => in28(x2.date)).length,
       prs: P2.filter((p3) => in28(p3.date)),
       prsP: liftsWithPR(P2.filter((p3) => in56(p3.date)))
@@ -19824,12 +19807,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var closeX = () => b`<button class="ib" aria-label="Close" data-act="mClose">✕</button>`;
   function confirmSheet(m3) {
     const alt = m3.alt;
-    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3></div>${m3.body.split("\n\n").map((p3) => b`<p>${marked(p3)}</p>`)}<div class="row u-mt12"><button class=${"btn " + (m3.danger ? "danger" : "primary")} data-act="mOk">${m3.okLabel}</button>${alt && !alt.quiet ? b`<button class="btn" data-act="mAlt">${alt.label}</button>` : ""}${alt && alt.only ? "" : b`<button class="btn" data-act="mClose">Cancel</button>`}</div>${alt && alt.quiet ? b`<button class="linkbtn alt-quiet" data-act="mAlt">${alt.label}</button>` : ""}</div>`;
+    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3></div>${m3.body.split("\n\n").map((p3) => b`<p>${marked(p3)}</p>`)}<div class="row u-mt12"><button class=${"btn " + (m3.danger ? "danger" : "primary")} data-act="mOk">${m3.okLabel}</button>${alt && !alt.quiet ? b`<button class="btn" data-act="mAlt">${alt.label}</button>` : ""}${alt && alt.only ? "" : b`<button class="btn" data-act="mCancel">Cancel</button>`}</div>${alt && alt.quiet ? b`<button class="linkbtn alt-quiet" data-act="mAlt">${alt.label}</button>` : ""}</div>`;
   }
   function textSheet(m3) {
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3>${closeX()}</div>
     <p class="small muted">${marked(m3.help)}</p><textarea id="mText" aria-label=${m3.title || "Text"} class="u-minh220_fs13" ?readonly=${!!m3.readonly}>${m3.text || ""}</textarea>
-    <div class="row u-mt10">${m3.readonly ? b`<button class="btn primary" data-act="copyText">Copy</button>` : b`<button class="btn primary" data-act="importText">Import</button>`}<button class="btn" data-act="mClose">Close</button></div></div>`;
+    <div class="row u-mt10">${m3.readonly ? b`<button class="btn primary" data-act="copyText">Copy</button>` : b`<button class="btn primary" data-act="importText">Import</button>`}${m3.readonly ? b`<button class="btn" data-act="mClose">Close</button>` : b`<button class="btn" data-act="mCancel">Cancel</button>`}</div></div>`;
   }
   function dayPickSheet(m3) {
     const ss = sessionsOn(m3.date);
@@ -19845,7 +19828,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     <label class="field u-mt8">Distance (${distU()})<input type="text" inputmode="decimal" id="cDist" placeholder="optional"></label>
     <label class="field u-mt8">Note<input type="text" id="cNote" maxlength=${LIMITS.cardioNote} placeholder="e.g. 3.2 mph, 12% incline"></label>
     <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the session. Cardio never counts as a lifting session or toward your streak.">Logged on its own.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="cardioSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="cardioSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
 
   // src/app/icons.ts
@@ -22135,12 +22118,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function pageBack() {
     if (ui.modal) {
-      if (ui.modal.dirty) {
-        modalPush();
-        say("saveOrCancel");
-        return;
-      }
-      closeModal();
+      if (!leaveSheet()) modalPush();
       return;
     }
     const st = histState();
@@ -22266,6 +22244,36 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       } catch (e5) {
       }
   }
+  function sheetTyped(field2) {
+    const m3 = ui.modal;
+    if (!m3 || !sheets || !kindOf3(sheets, m3).typed || !field2.closest("#modal")) return;
+    if (field2 instanceof HTMLInputElement && field2.type === "file") return;
+    m3.dirty = true;
+  }
+  function sheetHeld() {
+    let m3 = ui.modal;
+    while (m3 && !m3.dirty) m3 = m3.back;
+    if (m3) say("saveOrCancel");
+    return !!m3;
+  }
+  function leaveSheet() {
+    if (sheetHeld()) return false;
+    closeModal();
+    return true;
+  }
+  function sheetBack() {
+    const m3 = ui.modal;
+    if (!m3 || !m3.back) {
+      closeModal();
+      return;
+    }
+    sheetClosed(m3);
+    openModal(m3.back);
+  }
+  function sheetClosed(m3) {
+    const k2 = sheets ? kindOf3(sheets, m3) : null;
+    if (k2 && k2.closed) k2.closed(m3);
+  }
   function closeModal() {
     const was = ui.modal;
     ui.modal = null;
@@ -22277,10 +22285,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     }
     document.body.classList.remove("modal-open");
     lastDrawn = null;
-    if (was && sheets) {
-      const k2 = kindOf3(sheets, was);
-      if (k2.closed) k2.closed(was);
-    }
+    if (was) sheetClosed(was);
     if (drawnBeforeToday()) rerenderKeepScroll();
     const r4 = modalReturn;
     modalReturn = null;
@@ -22291,7 +22296,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       }
   }
   function confirmBox(title, body, okLabel, fn, danger, alt, onClose) {
-    openModal({ kind: "confirm", title, body, okLabel, fn, danger: !!danger || void 0, alt, onClose });
+    const back = ui.modal && ui.modal.dirty ? ui.modal : void 0;
+    openModal({ kind: "confirm", title, body, okLabel, fn, danger: !!danger || void 0, alt, onClose, back });
   }
   function ask(title, body, ok, alt) {
     return new Promise(
@@ -22405,7 +22411,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips, and push-ups count"} your bodyweight, plus any weight you add on a belt or vest; you type only what you add. Without a bodyweight, they count only the added load.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwSheetVal", { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap("bwSheetVal")}</div>
     <p class="small muted">Optional. ${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}. ` : ""}Saved as ${on}.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m3.date || A}>Save</button><button class="btn" data-act="mClose">Not Now</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m3.date || A}>Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function bwSettings() {
     const last = latestBw();
@@ -23200,7 +23206,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var PIC_ACTS = {
     picOpen(t4) {
       const id = t4.dataset.id;
-      if (!id) return;
+      if (!id || sheetHeld()) return;
       openModal({ kind: "pic", id, at: atOf(t4.dataset.at), ...t4.dataset.at === "h" ? { ro: true } : {} });
     },
     picRemove(t4) {
@@ -24601,17 +24607,23 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const k2 = d3.ex[r4.i];
     return k2 && k2.exId === r4.b.exId ? r4.i : -1;
   }
+  var rowKey = (s3, i5) => typeof s3.rid === "string" ? s3.rid : i5;
   function setRef(bi, si) {
-    const d3 = state.draft;
-    const s3 = d3 && d3.ex[bi] && d3.ex[bi].sets[si];
-    return s3 ? { b: blkRef(bi), rid: typeof s3.rid === "string" ? s3.rid : null, s: si } : null;
+    const b2 = state.draft && state.draft.ex[bi];
+    const s3 = b2 && b2.sets[si];
+    return b2 && s3 ? { b: blkRef(bi), key: rowKey(s3, si), rows: new Map(b2.sets.map((x2, i5) => [rowKey(x2, i5), !!x2.done])) } : null;
   }
-  function setIdx(r4, bi) {
-    const d3 = state.draft;
-    const b2 = d3 && d3.ex[bi];
+  function heldAt(bi) {
+    const r4 = W.onSet;
+    const b2 = state.draft && state.draft.ex[bi];
     if (!r4 || !b2 || blkIdx(r4.b) !== bi) return -1;
-    if (r4.rid) return b2.sets.findIndex((x2) => x2.rid === r4.rid);
-    return r4.s < b2.sets.length ? r4.s : -1;
+    const at2 = b2.sets.findIndex((x2, i5) => rowKey(x2, i5) === r4.key);
+    const done = at2 >= 0 && !!b2.sets[at2].done;
+    const movedOn = b2.sets.some((x2, i5) => {
+      const was = r4.rows.get(rowKey(x2, i5));
+      return was === void 0 || done && i5 !== at2 && !!x2.done && !was;
+    });
+    return movedOn ? -1 : at2;
   }
   function draftSet(t4) {
     const b2 = state.draft && state.draft.ex[Number(t4.dataset.b)];
@@ -25299,7 +25311,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function liftsOn(d3) {
     const held7 = (x2) => {
       const j3 = d3.ex.indexOf(x2);
-      return j3 >= 0 && setIdx(W.onSet, j3) >= 0 && (W.foldWait.has(x2) || blkIsOpen(j3, x2));
+      return j3 >= 0 && heldAt(j3) >= 0 && (W.foldWait.has(x2) || blkIsOpen(j3, x2));
     };
     const left = (x2) => (!blockDone(x2) || held7(x2)) && !blkIsShut(d3.ex.indexOf(x2), x2);
     const i5 = blkIdx(W.onLift);
@@ -25311,8 +25323,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return new Set(ss ? d3.ex.filter((x2) => x2.plan && x2.plan.ss === ss && left(x2)) : [b2]);
   }
   function stepAt(b2, bi) {
-    const i5 = setIdx(W.onSet, bi);
-    return i5 >= 0 ? i5 : b2.sets.findIndex((x2) => !x2.done);
+    const i5 = heldAt(bi);
+    return i5 >= 0 ? i5 : nextSet(b2);
   }
   function onLiftDraw(bi, draw2) {
     const d3 = state.draft;
@@ -25333,10 +25345,11 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
     if (!d3 || !b2) return "";
-    const left = (x2) => x2.sets.some((y2) => !y2.done && !y2.warm && !y2.drop);
-    const to = b2.plan.ss ? d3.ex.find((x2) => x2.plan && x2.plan.ss === b2.plan.ss && left(x2)) || b2 : b2;
-    const k2 = to.sets.filter((y2) => !y2.warm && !y2.drop).findIndex((y2) => !y2.done);
-    if (k2 >= 0) return to === b2 ? `next set ${k2 + 1}` : `next: ${itemName(to)}`;
+    const work = (y2) => !y2.warm && !y2.drop;
+    const to = b2.plan.ss ? d3.ex.find((x2) => x2.plan && x2.plan.ss === b2.plan.ss && nextSet(x2, work) >= 0) || b2 : b2;
+    const si = nextSet(to, work);
+    if (si >= 0)
+      return to === b2 ? `next set ${to.sets.slice(0, si + 1).filter(work).length}` : `next: ${itemName(to)}`;
     const i5 = d3.ex.indexOf(to);
     const nx = nextLift(d3, i5);
     return nx >= 0 && nx !== i5 ? `next: ${itemName(d3.ex[nx])}` : "";
@@ -25354,10 +25367,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const grp = d3.ex.filter((x2) => x2.plan && x2.plan.ss === b2.plan.ss);
     const k2 = grp.indexOf(b2);
     const order = [...grp.slice(k2 + 1), ...grp.slice(0, k2 + 1)];
-    const to = order.find((x2) => x2.sets.some((y2) => !y2.done && !y2.warm));
+    const to = order.find((x2) => nextSet(x2, notWarm) >= 0);
     if (!to) return;
     const bi = d3.ex.indexOf(to);
-    const si = to.sets.findIndex((y2) => !y2.done && !y2.warm);
+    const si = nextSet(to, notWarm);
     requestAnimationFrame(() => {
       const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
       const el = row && row.closest(".sg");
@@ -25370,7 +25383,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   function nextSetClear(bi) {
     const b2 = state.draft && state.draft.ex[bi];
-    const si = b2 ? b2.sets.findIndex((y2) => !y2.done && !y2.warm) : -1;
+    const si = b2 ? nextSet(b2, notWarm) : -1;
     if (si < 0) return;
     requestAnimationFrame(() => {
       const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
@@ -25650,7 +25663,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const ticked = [];
     act(
       () => {
-        let si = b2.sets.findIndex((x2) => !x2.done && !x2.warm);
+        let si = nextSet(b2, notWarm);
         if (si < 0) si = b2.sets.length;
         for (const p3 of list) {
           if (si >= b2.sets.length) b2.sets.push(newRow());
@@ -26346,9 +26359,9 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
         b`<div class="card stack">${profSettings()}</div>
 `
       ),
-      /* Measurements and Appearance (from an Android user via V: "Split general settings into measurements v
-         appearance"): what was one General section, its key kept for Measurements so a saved order and fold stay
-         with the units, and Appearance new beside it (orderKeys slots a new key after the one before it in code). */
+      /* Measurements and Appearance (a tester's idea): what was one General section, its key kept for Measurements so a saved
+         order and fold stay with the units, and Appearance new beside it (orderKeys slots a new key after the one
+         before it in code). */
       G("general", "Measurements", `${s3.unit === "kg" ? "kg, cm" : "lb, in"}`, measurementsBody(s3)),
       G("look", "Appearance", `${s3.theme === "system" ? "device theme" : s3.theme} · ${lookWord(s3)}`, appearanceBody(s3)),
       G(
@@ -28069,8 +28082,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         const since = b2 && older ? line(b2.est && isCompound(ex) ? b2.est : null, b2.heavy) : "";
         return b`<details class="bx" data-ex=${ex.id}><summary><span class="bn">${ex.name}</span><span class="bs">${since ? `All time: ${top}` : top}</span>${since && b2 ? b`<span class="bs">Since you came back on ${when(b2.from)}: ${since}</span>` : A}</summary>
     ${est ? b`<p class="small u-m0-0-6">Best estimate from ${setShort(ex, est.p)}.</p>` : A}
-    <table class="t"><tr><th>${ex.assist ? "Load" : loadHead(ex)}</th><th class="r">${ex.timed ? "Seconds" : "Reps"}</th><th class="r">First done</th></tr>${r4.front.map(
-          (f3) => b`<tr><td class="num">${listLabel(ex, f3.p.w, f3.p.u)}</td><td class="r num">${f3.p.r}</td><td class="r">${when(f3.date)}</td></tr>`
+    <table class="t"><tr><th>${loadColWord(ex)}</th><th class="r">${ex.timed ? "Seconds" : "Reps"}</th><th class="r">First done</th></tr>${r4.front.map(
+          (f3) => b`<tr><td class="num">${listLabel(ex, f3.p.w, f3.p.u, true)}</td><td class="r num">${f3.p.r}</td><td class="r">${when(f3.date)}</td></tr>`
         )}</table></details>`;
       })}</div>${rows2.length > shown3.length ? b`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows2.length} Lifts</button>` : A}${rows2.some((r4) => r4.ex.bw) ? b`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : A}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
     };
@@ -29731,10 +29744,7 @@ ${detail}`
   }
   var UPDATE_ACTS = {
     appUpdate() {
-      if (ui.modal && ui.modal.dirty) {
-        say("saveOrCancel");
-        return;
-      }
+      if (sheetHeld()) return;
       saveNow();
       upd.ready = false;
       updRender();
@@ -30040,14 +30050,14 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   }
   function cardBanner(R2, wd, offer) {
     const t4 = today();
-    const back2 = (state.injuries || []).filter((x2) => x2.ask && x2.ask <= t4).sort((a2, b2) => (a2.ask || "") < (b2.ask || "") ? -1 : 1)[0];
-    if (back2)
+    const back = (state.injuries || []).filter((x2) => x2.ask && x2.ask <= t4).sort((a2, b2) => (a2.ask || "") < (b2.ask || "") ? -1 : 1)[0];
+    if (back)
       return banner(
         "k-inj",
         INJURY_ICON,
-        injLabel(back2.m),
+        injLabel(back.m),
         "Ready to come back?",
-        b`<button class="btn sm" data-act="injClear" data-id=${back2.id}>Clear It</button>`
+        b`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
       );
     if (offer && offer.kind === "behind") {
       const own3 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
@@ -30732,6 +30742,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
 ${m3.k === "injury" ? injuryPart(m3) : spanPart(m3)}
 <p class="brk-ok"><span class="kic">${markup(TICK_ICON)}</span>Doesn't count against your stats.</p>
 <button type="button" class="btn primary fullw" data-act="brkGo">${breakGoLabel(m3)}</button>
+<button type="button" class="btn fullw u-mt6" data-act="mCancel">Cancel</button>
 ${onList()}</div>`;
   }
   function spanPart(m3) {
@@ -30779,8 +30790,8 @@ ${onList()}</div>`;
   function onList() {
     const t4 = today();
     const sp = spans().filter((s3) => s3.to >= t4);
-    const back2 = addDays(weekStart(t4), -WEEK_DAYS * CAL_BACK_WEEKS);
-    const ended2 = spans().filter((s3) => s3.to < t4 && s3.to >= back2).reverse();
+    const back = addDays(weekStart(t4), -WEEK_DAYS * CAL_BACK_WEEKS);
+    const ended2 = spans().filter((s3) => s3.to < t4 && s3.to >= back).reverse();
     const inj = state.injuries || [];
     if (!sp.length && !inj.length && !ended2.length) return A;
     const row = (s3, go, small) => {
@@ -30968,7 +30979,7 @@ ${onList()}</div>`;
     // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
     injClear(t4) {
       const id = t4.dataset.id;
-      if (!id || !(state.injuries || []).some((i5) => i5.id === id)) return;
+      if (!id || !(state.injuries || []).some((i5) => i5.id === id) || sheetHeld()) return;
       openModal({ kind: "injback", id });
     },
     injBackGo(t4) {
@@ -31840,7 +31851,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     exSuggest() {
       const m3 = ui.modal;
       const e5 = m3 && m3.kind === "exEdit" ? state.exercises.find((x2) => x2.id === m3.e.id) : null;
-      if (!e5) return;
+      if (!e5 || sheetHeld()) return;
       const sec = (e5.secondary || []).map((k2) => ML[k2]).filter(Boolean);
       const msg = `Add to the library: ${e5.name}. Main muscle: ${ML[e5.primary] || e5.primary}${sec.length ? `; also ${andList(sec)}` : ""}. Equipment: ${EQL[e5.equip] || e5.equip}${e5.perSide ? ", one side at a time" : ""}${e5.bw ? ", bodyweight" : ""}${e5.timed ? ", timed" : ""}.${e5.note ? ` Note: ${e5.note}` : ""}`.slice(
         0,
@@ -31866,6 +31877,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       }
       m3.sent = true;
       m3.copied = true;
+      m3.dirty = false;
       renderModal();
     },
     fbCat(t4) {
@@ -32017,7 +32029,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const m3 = reportOpen();
     if (!m3 || !(t4 instanceof HTMLTextAreaElement) || t4.dataset.fbind !== "msg") return false;
     m3.msg = t4.value;
-    m3.dirty = true;
     const c4 = document.getElementById("fbCount");
     if (c4) c4.textContent = `${t4.value.length} / ${FB_MAX}`;
     return true;
@@ -32038,7 +32049,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
     fbShrink(f0).then(
       (d3) => {
-        if (ui.modal !== m3) return;
+        if (ui.modal !== m3 || m3.sent) return;
         if (!d3) {
           say("pictureTooLarge");
           return;
@@ -32164,11 +32175,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const m3 = acctOpen();
     return m3 && m3.mode === "wait" ? m3 : null;
   };
-  function back() {
-    const m3 = acctOpen();
-    if (m3 && m3.back) openModal(m3.back);
-    else closeModal();
-  }
   var limited = (pr) => withTimeout(pr, NET_MS, "auth-late");
   var failed = (e5, or) => codeOf(e5) === "timeout" ? NO_ANSWER : said(e5, or);
   async function syncAndSay(id) {
@@ -32242,7 +32248,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       waitStop();
       obOutClear();
       prefDel(ACCT_LATER);
-      if (waitSheet()) back();
+      if (waitSheet()) sheetBack();
       await syncAndSay("emailConfirmed");
       acctRerender();
     } catch (e5) {
@@ -32276,7 +32282,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (ev === "SIGNED_IN" && user && wait && flight !== "code") {
         waitStop();
         if (waitSheet()) {
-          back();
+          sheetBack();
           syncAndSay("emailConfirmed");
         }
       }
@@ -32404,7 +32410,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       waitStop();
       obOutClear();
       prefDel(ACCT_LATER);
-      if (ui.modal === m3) back();
+      if (ui.modal === m3) sheetBack();
       syncAndSay("emailConfirmed");
       acctRerender();
     };
@@ -32484,7 +32490,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (next2) {
         ui.modal = { kind: "account", back: m3.back, ...next2 };
         renderModal();
-      } else back();
+      } else sheetBack();
     };
     try {
       if (m3.mode === "signin") {
@@ -32879,7 +32885,27 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
     return out.sort((x2, y2) => y2.sc - x2.sc).slice(0, MATCH.shown);
   }
-  var inputStep = (err) => openModal({ kind: "imp", step: "input", text: "", err });
+  var inputOpen = () => {
+    const m3 = ui.modal;
+    return m3 && m3.kind === "imp" && m3.step === "input" ? m3 : null;
+  };
+  function readPaste() {
+    const el = document.getElementById("impText");
+    const text = el instanceof HTMLTextAreaElement ? el.value : "";
+    const m3 = inputOpen();
+    if (m3) {
+      m3.text = text;
+      m3.err = "";
+    }
+    return text;
+  }
+  function inputStep(err) {
+    const m3 = inputOpen();
+    if (m3) {
+      m3.err = err;
+      renderModal();
+    } else openModal({ kind: "imp", step: "input", text: "", err });
+  }
   async function impStart(input) {
     try {
       let rows2 = null, text = null;
@@ -32960,9 +32986,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
       guessE.push([n3, neg && id === "new" ? { ...g2, assist: true, equip: "machine" } : g2]);
     }
     const pick2 = Object.fromEntries(pickE), guess = Object.fromEntries(guessE);
+    const from = ui.modal && ui.modal.kind === "imp" ? ui.modal : void 0;
     openModal({
       kind: "imp",
       step: "preview",
+      // The step it was read from, which Cancel goes back to, its text as pasted.
+      back: from,
       res,
       tab,
       pick: pick2,
@@ -33423,11 +33452,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       inputStep("");
     },
     impRead() {
-      const el = document.getElementById("impText");
-      const text = el instanceof HTMLTextAreaElement ? el.value : "";
-      const m3 = ui.modal;
-      if (m3 && m3.kind === "imp" && m3.step === "input") m3.text = text;
-      impStart({ text });
+      impStart({ text: readPaste() });
     },
     impUnit(t4) {
       const m3 = preview();
@@ -33435,9 +33460,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (!m3 || v3 !== "lb" && v3 !== "kg") return;
       m3.unit = v3;
       renderModal();
-    },
-    impBack() {
-      inputStep("");
     },
     impMapDone() {
       const m3 = preview();
@@ -33548,7 +33570,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
     },
     importText() {
       const el = document.getElementById("mText");
-      importData(el instanceof HTMLTextAreaElement ? el.value : "");
+      const m3 = ui.modal;
+      const text = el instanceof HTMLTextAreaElement ? el.value : "";
+      if (m3 && m3.kind === "text") m3.text = text;
+      importData(text);
     },
     pasteImport() {
       openModal({
@@ -33565,6 +33590,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     if (t4 instanceof HTMLInputElement && t4.id === "impFile" && t4.files && t4.files[0]) {
       const f3 = t4.files[0];
       t4.value = "";
+      readPaste();
       impStart({ file: f3 });
       return true;
     }
@@ -33776,10 +33802,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const known = BASE_LB[it.exId];
       const pureBw = e5.bw && !e5.assist && !(known != null && known > 0);
       const pace2 = g2 ? g2.pace || "climb" : paceOf(prog);
-      const back2 = daysBetween(date, today());
+      const back = daysBetween(date, today());
       if (!g2) {
         g2 = prog[key] = Object.assign(startOf(e5, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace: pace2 });
-      } else if (pace2 === "stall" && back2 <= PACE.stallDays || pace2 === "fall" && back2 <= PACE.fallDays) {
+      } else if (pace2 === "stall" && back <= PACE.stallDays || pace2 === "fall" && back <= PACE.fallDays) {
         if (pace2 === "fall") g2.lv = Math.max(lo, g2.lv - 1);
       } else if (pace2 === "slow" && !pureBw && ++g2.n % PACE.slowEvery !== 0) {
       } else if (pureBw) {
@@ -33867,8 +33893,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
           demo: true
         });
       }
-      const back2 = addDays(t4, -WEEK_DAYS * DEMO_WEEKS);
-      if (!realMeas.has(back2)) state.measurements.push({ id: uid(), date: back2, ...inches(MEASURE.before), demo: true });
+      const back = addDays(t4, -WEEK_DAYS * DEMO_WEEKS);
+      if (!realMeas.has(back)) state.measurements.push({ id: uid(), date: back, ...inches(MEASURE.before), demo: true });
       const yday = addDays(t4, -1);
       if (!realMeas.has(yday)) state.measurements.push({ id: uid(), date: yday, ...inches(MEASURE.after), demo: true });
     });
@@ -34375,8 +34401,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
     tStop() {
       stopTimer();
     },
+    // The ✕, Close, Done and OK: a sheet with something typed in it stays (page.ts sheetHeld).
     mClose() {
-      closeModal();
+      leaveSheet();
+    },
+    mCancel() {
+      sheetBack();
     },
     mOk() {
       const m3 = ui.modal;
@@ -35063,16 +35093,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
       openModal({ kind: "exEdit", isNew: true, e: newEx("", "chest") });
     },
     exNewFromPicker() {
-      const back2 = ui.modal;
-      if (!back2 || back2.kind !== "picker") return;
-      openModal({ kind: "exEdit", isNew: true, back: back2, e: { ...newEx((back2.q || "").trim(), back2.m || ""), incRaw: "" } });
-    },
-    // Back to the sheet this one was opened from, else closed: the exercise editor's, and an account sheet's opened from a problem report.
-    exBack() {
-      const m3 = ui.modal;
-      const back2 = m3 && (m3.kind === "exEdit" || m3.kind === "account") ? m3.back : null;
-      if (back2) openModal(back2);
-      else closeModal();
+      const back = ui.modal;
+      if (!back || back.kind !== "picker") return;
+      openModal({ kind: "exEdit", isNew: true, back, e: { ...newEx((back.q || "").trim(), back.m || ""), incRaw: "" } });
     },
     exEdit(t4) {
       ui.exBody = false;
@@ -35113,11 +35136,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
       m3.name = typedName();
       m3.with = t4.dataset.v === "with";
       renderModal();
-    },
-    varBack() {
-      const m3 = variationOpen();
-      if (m3 && m3.back) openModal(m3.back);
-      else closeModal();
     },
     varMake() {
       const m3 = variationOpen();
@@ -35164,7 +35182,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         applyPick({ kind: "picker", mode: "swapBlock", b: m3.b, title: "Swap Exercise", q: "", m: "" }, v3.id);
         return;
       }
-      closeModal();
+      sheetBack();
       rerenderKeepScroll();
       sayWith("variationMade", { lift: name });
     },
@@ -35286,18 +35304,18 @@ ${JSON.stringify(ctx3, null, 1)}`;
         { core: true }
       );
       if (!m3.isNew) refreshEx(e5.id);
-      const back2 = m3.back;
-      if (m3.isNew && back2 && back2.kind === "picker") {
-        applyPick(back2, e5.id);
+      const back = m3.back;
+      if (m3.isNew && back && back.kind === "picker") {
+        applyPick(back, e5.id);
         sayWith(
-          back2.mode === "addDay" || back2.mode === "swapBlock" ? "exCreated" : back2.mode === "addBlock" ? "exCreatedAdded" : "exCreatedSwapped",
+          back.mode === "addDay" || back.mode === "swapBlock" ? "exCreated" : back.mode === "addBlock" ? "exCreatedAdded" : "exCreatedSwapped",
           { lift: e5.name }
         );
         return;
       }
-      if (back2) {
-        back2.q = e5.name;
-        openModal(back2);
+      if (back) {
+        back.q = e5.name;
+        openModal(back);
       } else closeModal();
       rerenderKeepScroll();
       say(m3.isNew ? "exerciseCreated" : "exerciseSaved");
@@ -36020,13 +36038,16 @@ ${JSON.stringify(ctx3, null, 1)}`;
     // A machine's pencil, or Add a machine: its name to type, in the same sheet.
     machineNaming(t4) {
       const b2 = Number(t4.dataset.b);
-      if (state.draft && state.draft.ex[b2] && t4.dataset.k) openModal({ kind: "machine", b: b2, naming: t4.dataset.k });
+      if (!state.draft || !state.draft.ex[b2] || !t4.dataset.k) return;
+      const list = ui.modal && ui.modal.kind === "machine" ? ui.modal : void 0;
+      openModal({ kind: "machine", b: b2, naming: t4.dataset.k, back: list });
     },
-    // A name given on another lift, tapped: typed into the field, to add or change before saving.
+    // A name given on another lift, tapped: typed into the field, as by the keyboard, to add or change before saving.
     machineChip(t4) {
       const f3 = document.getElementById("mcName");
       if (f3 instanceof HTMLInputElement && t4.dataset.v) {
         f3.value = t4.dataset.v;
+        f3.dispatchEvent(new Event("input", { bubbles: true }));
         f3.focus();
       }
     },
@@ -36142,7 +36163,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const d3 = state.draft;
       const b2 = d3 && d3.ex[bi];
       if (!b2) return;
-      const nx = b2.sets.find((x2) => !x2.done && !x2.warm);
+      const nx = b2.sets[nextSet(b2, notWarm)];
       const w2 = nx && nx.w != null ? nx.w : b2.sets.filter((x2) => !x2.warm && +(x2.w ?? 0) > 0).map((x2) => +(x2.w ?? 0)).pop();
       openModal({
         kind: "cal",
@@ -36189,8 +36210,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
       setLoad(set, kg(ex, Math.max(0, w2 || 0)), liftU(ex));
       act(
         () => {
-          let si = b2.sets.findIndex((x2) => !x2.done && !x2.warm && x2.r == null);
-          if (si < 0) si = b2.sets.findIndex((x2) => !x2.done && !x2.warm);
+          let si = nextSet(b2, (x2) => notWarm(x2) && x2.r == null);
+          if (si < 0) si = nextSet(b2, notWarm);
           if (si >= 0) b2.sets[si] = set;
           else b2.sets.push(set);
         },
@@ -36399,10 +36420,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
         renderModal();
         return;
       }
-      const fi = b2.sets.findIndex((x2) => !x2.done && !x2.warm);
+      const fi = nextSet(b2, notWarm);
       const defW = fi >= 0 ? effW(b2, fi, d3.date) : null;
       const got = parseSets(txt, EX(b2.exId), defW, null, rirScale() === "rpe", fi >= 0 ? effU(b2, fi, d3.date) : null);
       if (got) {
+        m3.dirty = false;
         const n3 = fillSets(m3.b, got);
         const now3 = ui.modal;
         if (!(now3 && now3.kind === "confirm")) {
@@ -36587,8 +36609,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
       );
       const bi = d3.ex.indexOf(b2);
       const st = IDX().exStats[b2.exId];
-      const back2 = sinceBack(b2.exId);
-      const est = st && longBreak(st.last, d3.date) ? void 0 : back2 ? back2.est?.v : st ? st.bestAll : void 0;
+      const back = sinceBack(b2.exId);
+      const est = st && longBreak(st.last, d3.date) ? void 0 : back ? back.est?.v : st ? st.bestAll : void 0;
       const thr = isCompound(e5) ? WARM_SHARE.compound : WARM_SHARE.isolation;
       const easy = (x2) => {
         if (!(L2(x2) < top - EPS_SAME)) return false;
@@ -36701,12 +36723,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
         });
         stopTimer();
         wakeOff();
-        const back2 = unpark();
+        const back = unpark();
         ui.todayDay = null;
         pageTo(0);
         render();
         say("cardioOnlySaved");
-        if (back2) say("workoutBack");
+        if (back) say("workoutBack");
         return;
       }
       say("markOneSet");
@@ -36889,7 +36911,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     stopTimer();
     wakeOff();
     undoToastHide();
-    const back2 = unpark();
+    const back = unpark();
     const prAll = IDX().prs.filter(
       (p3) => (p3.sid ? p3.sid === sess.id : p3.date === sess.date) && ex.some((b2) => b2.exId === p3.exId)
     );
@@ -36907,10 +36929,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
     render();
     if (editing) {
       say("sessionUpdated");
-      if (back2) say("workoutBack");
+      if (back) say("workoutBack");
       return;
     }
-    if (back2) say("workoutBack");
+    if (back) say("workoutBack");
     const lines = [
       `${work} working set${work === 1 ? "" : "s"}, ${hard} ${rirHalfOn() ? "counted toward the week" : "counted as hard"}${miss ? `, and ${miss} missed` : ""}`
     ];
@@ -37838,12 +37860,7 @@ Or skip the rest.${repeats}`,
     });
   }
   function onOutside(e5) {
-    if (e5.target !== e5.currentTarget) return;
-    if (ui.modal && ui.modal.dirty) {
-      say("saveOrCancel");
-      return;
-    }
-    closeModal();
+    if (e5.target === e5.currentTarget) leaveSheet();
   }
   function onClick(e5) {
     const el = e5.target;
@@ -37888,7 +37905,7 @@ Or skip the rest.${repeats}`,
     const t4 = fieldOf(e5.target);
     if (!t4) return;
     const m3 = ui.modal;
-    if (m3 && FORM_SHEETS.has(m3.kind) && t4.closest("#modal")) m3.dirty = true;
+    sheetTyped(t4);
     if (t4.id === "incVal" && m3 && m3.kind === "inc") m3.typed = true;
     if (ui.bwKept && t4.id === ui.bwKept.id) ui.bwKept = void 0;
     if (workoutInput(t4)) return;
@@ -37918,7 +37935,7 @@ Or skip the rest.${repeats}`,
     const t4 = fieldOf(e5.target);
     if (!t4) return;
     const m3 = ui.modal;
-    if (m3 && FORM_SHEETS.has(m3.kind) && t4.closest("#modal")) m3.dirty = true;
+    sheetTyped(t4);
     if (reportChange(t4)) return;
     if (picChange(t4)) return;
     if (photoChange(t4)) return;
@@ -37987,8 +38004,7 @@ Or skip the rest.${repeats}`,
     }
     if (workoutKey(e5)) return;
     if (e5.key === "Escape" && ui.modal) {
-      if (ui.modal.dirty) say("saveOrCancel");
-      else closeModal();
+      leaveSheet();
       return;
     }
     if (e5.key !== "Tab" || !ui.modal) return;
@@ -38158,14 +38174,14 @@ Or skip the rest.${repeats}`,
     const head = (t4) => b`<div class="sheet-h"><h3 id="fbH">${t4}</h3>${closeX()}</div>`;
     const u4 = acct.user;
     if (m3.sent)
-      return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(m3.copied ? "Copied" : "Sent")}<p class="u-m0">${m3.copied ? "Paste it in a message to the app owner." : u4 ? `Thanks. Any reply goes to ${u4.email}.` : "Thanks."}</p><button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
+      return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(m3.copied ? "Copied" : "Sent")}<p class="u-m0">${m3.copied ? "Paste it in a message to the app owner." : u4 ? `Thanks. Any reply goes to ${u4.email}.` : "Thanks."}</p><button type="button" class="btn primary fullw u-mt14" data-act="mCancel">Done</button></div>`;
     const F3 = FB();
     const cat = FB_TITLE[m3.cat] ? m3.cat : "bug";
     const kinds = b`<div class="fbkind" role="group" aria-label="Kind">${FB_CATS.map(([k2, l4]) => b`<button type="button" class=${cat === k2 ? "on" : ""} data-act="fbCat" data-v=${k2} aria-pressed=${String(cat === k2)}>${l4}</button>`)}</div>`;
     if (F3 && !u4)
       return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || "")}
     <p class="u-m0-0n12">Sign in to send a report, so a reply can reach you.</p>
-    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button></div>
+    <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div>
     <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
     const n3 = String(m3.msg || "").length;
     const shot = m3.shot && FB_SHOT_RE.test(m3.shot) ? b`<div class="fbshot">\x3cimg src=${m3.shot} alt="Screenshot to send"><button type="button" class="btn sm" data-act="fbShotDel">Remove</button></div>` : b`<label class="btn sm fbpick">Add a Screenshot<input type="file" accept="image/png,image/jpeg,image/heic,image/heif,image/webp" id="fbShot" hidden></label>`;
@@ -38175,7 +38191,8 @@ Or skip the rest.${repeats}`,
   <div><p class="small muted u-m0-0-6">Screenshot, optional. One image, up to ${FB_IMG_MB} MB.</p><div class="row">${shot}</div></div>
   <p class="small muted u-m0">${u4 ? `Replies go to ${u4.email}. ` : ""}Device details are added, never your workouts. ${tipButton(FB_WHAT, "What is attached")}</p>
   ${m3.err ? b`<p class="small u-cred_m0" role="alert">${m3.err}</p>` : A}
-  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m3.busy}>${m3.busy ? "Sending" : F3 ? "Send" : "Copy Report"}</button></div></div>`;
+  <button type="button" class="btn primary fullw" data-act="fbSend" ?disabled=${!!m3.busy}>${m3.busy ? "Sending" : F3 ? "Send" : "Copy Report"}</button>
+  <button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div></div>`;
   }
   var STAMP_CHARS = 16;
   var TAG = { bug: "red", idea: "green" };
@@ -38222,9 +38239,10 @@ Or skip the rest.${repeats}`,
       wait: "Check Your Email",
       where: m3.title || "Email Confirmed"
     };
-    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check2}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password (8 or more characters)", "new-password", true)}${err}${check2}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check2}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password (8 or more characters)", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check2}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mClose">OK</button>`;
+    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check2}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password (8 or more characters)", "new-password", true)}${err}${check2}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check2}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password (8 or more characters)", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check2}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mCancel">OK</button>`;
+    const cancel = m3.mode === "sent" || m3.mode === "where" ? A : b`<button type="button" class="btn fullw" data-act="mCancel">Cancel</button>`;
     const title = T2[m3.mode] || "Account";
-    return b`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m3.mode)}<form class="stack" id="acctForm" novalidate>${b2}</form></div>`;
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m3.mode)}<form class="stack" id="acctForm" novalidate>${b2}${cancel}</form></div>`;
   }
 
   // src/app/guide.ts
@@ -38395,6 +38413,7 @@ Or skip the rest.${repeats}`,
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${"Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120"}>${m3.text || ""}</textarea>
     ${m3.err ? b`<p class="small u-cred_m8-0-0">${m3.err}</p>` : A}
     <button class="btn fullw u-mt10" data-act="impRead">Read It</button>
+    <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>
     <p class="small muted hastip u-m10-0-0" data-tip=${WHAT_TIP}>What can I import?</p>`
     );
   }
@@ -38407,7 +38426,8 @@ Or skip the rest.${repeats}`,
     return frame(
       "Which column is which?",
       b`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt("date", "Date", true)}${opt("ex", "Exercise", true)}${opt("w", "Weight, none if bodyweight only")}${opt("r", "Reps", true)}${opt("sets", "Sets")}${opt("rir", "RIR")}${opt("name", "Workout name")}
-      <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>`
+      <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>
+      <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
     );
   }
   function previewStep(m3) {
@@ -38467,7 +38487,7 @@ Or skip the rest.${repeats}`,
         )}`
       )}${b2.sessions.length > SHOWN.sessions ? b`<p class="small muted">and ${b2.sessions.length - SHOWN.sessions} more</p>` : A}</details>` : A}
   <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b2.sessions.length || b2.cardio.length)}>Import ${b2.sessions.length} ${b2.sessions.length === 1 ? "Session" : "Sessions"}${b2.cardio.length ? ` and ${b2.cardio.length} Cardio` : ""}</button>
-  <button class="btn fullw u-mt6" data-act="impBack">Back</button>`
+  <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
     );
   }
   function impSheet(m3) {
@@ -38503,7 +38523,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goalH"><div class="sheet-h"><h3 id="goalH">Goal: ${e5.name}</h3>${closeX()}</div>
     <div class="grid2"><label class="field">${e5.bw ? `Added Load (${liftU(e5)})` : `Load (${liftU(e5)}${loadNote(e5)})`}<input type="text" inputmode="decimal" id="goalW" value=${g2 ? fmtWOf(e5, loadReadOf(e5, g2.w, e5.goalU)) : ""} placeholder=${e5.bw ? "0" : ""}></label>
     <label class="field">Reps<input type="text" inputmode="numeric" id="goalR" value=${g2 ? String(g2.r) : ""}></label></div>
-    <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g2 ? b`<button class="btn danger" data-act="goalClear">Remove Goal</button>` : ""}<button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g2 ? b`<button class="btn danger" data-act="goalClear">Remove Goal</button>` : ""}<button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function incSheet(m3) {
     const e5 = EX(m3.exId);
@@ -38511,14 +38531,14 @@ Or skip the rest.${repeats}`,
     <label class="field">Step (${liftU(e5)})<input type="text" inputmode="decimal" id="incVal" value=${fmtWOf(e5, incOf(e5, m3.plan))}></label>
     <p class="small muted">The smallest jump the equipment allows.</p>
     ${e5.inc == null && gymRack(e5, m3.plan) ? b`<p class="small u-m0">Following the ${rackKind(e5) === "dumbbell" ? "dumbbells" : "kettlebells"} in <b>Settings</b>, <b>Your Gym</b>. A step saved here replaces them for this lift.</p>` : ""}
-    <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function maxSheet(m3) {
     const e5 = EX(m3.exId);
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Heaviest Available: ${e5.name}</h3>${closeX()}</div>
     <label class="field">Load (${liftU(e5)}${e5.bw ? ", Added to Bodyweight" : ""})<input type="text" inputmode="decimal" id="maxVal" value=${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) : ""} placeholder="No limit"></label>
     <p class="small muted">Top of the stack or biggest dumbbell. Blank for no limit.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   var UNIT_CHOICES = [
     ["lb", "lb"],
@@ -38570,7 +38590,7 @@ Or skip the rest.${repeats}`,
     <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? "Hammer Strength" : "Home Gym"} .value=${machineName(exId, key) || ""} enterkeyhint="next"></label>
     ${picks.length ? b`<div class="chips u-mt8">${picks.map((n3) => b`<button type="button" class="chip" data-act="machineChip" data-v=${n3}>${n3}</button>`)}</div>` : A}
     <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ""} enterkeyhint="done"></label>
-    <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b2} data-k=${key}>${adding ? "Add" : "Save"}</button><button class="btn" data-act="machineOpen" data-b=${b2}>Back</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b2} data-k=${key}>${adding ? "Add" : "Save"}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function noteSheet(m3) {
     const b2 = blockAt(m3.bi);
@@ -38582,7 +38602,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.title}</h3>${closeX()}</div>${mc}
     <p class="small muted">Shown next time. Pictures stay on this phone.</p>
     <textarea id="mNote" aria-label="Note" maxlength=${LIMITS.note} class="u-minh110" data-first>${m3.text || ""}</textarea>${picStrip(m3.bi)}
-    <div class="row u-mt10"><button class="btn primary" data-act="noteSave">Save Note</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="noteSave">Save Note</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function quickSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -38598,10 +38618,10 @@ Or skip the rest.${repeats}`,
     const ph = kg2 ? `100x5, 5, 4${tail}` : `225x5, 5, 4${tail}`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}: Type Sets</h3>${closeX()}</div>
     ${ex.timed ? b`<p class="small muted u-m0">Timed hold: the number after x is seconds, for example <b>25x45, 40</b> or <b>bw x 60, 50</b>.</p>` : ""}
-    <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ", added to bodyweight (bw or bw+25)" : ""}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${off2 ? "" : `${rp ? "rpe" : "rir"} at the end applies to every set; @ gives ${effName()} per set. `}A bare number repeats the last load. Sets fill from the first one not done and are marked done.`}>More</span></p>
+    <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ", added to bodyweight (bw or bw+25)" : ""}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${off2 ? "" : `${rp ? "rpe" : "rir"} at the end applies to every set; @ gives ${effName()} per set. `}A bare number repeats the last load. Sets fill from the next one to do and are marked done.`}>More</span></p>
     <input type="text" id="qTxt" autocomplete="off" autocapitalize="off" spellcheck="false" value=${m3.text || ""} placeholder=${ex.bw ? "bw x 10, 8, 7" : ph} enterkeyhint="done">
     ${m3.err ? b`<p class="small u-cred_m8-0-0">${m3.err}</p>` : ""}
-    <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill Sets</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill Sets</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function calibrationSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -38615,7 +38635,7 @@ Or skip the rest.${repeats}`,
     <label class="field">Reps Left, Your Call<select id="calPred">${CAL_CALLS.map((v3) => b`<option value=${String(v3)} ?selected=${Number(m3.pred) === v3}>${v3}</option>`)}</select></label>
     <label class="field">Reps to Failure<input type="text" inputmode="numeric" id="calTot" value=${m3.total || ""}></label></div>
     ${m3.err ? b`<p class="small u-cred_m8-0-0">${m3.err}</p>` : ""}
-    <div class="row u-mt10"><button class="btn primary" data-act="calSave">Save Set</button><button class="btn" data-act="mClose">Cancel</button></div>
+    <div class="row u-mt10"><button class="btn primary" data-act="calSave">Save Set</button><button class="btn" data-act="mCancel">Cancel</button></div>
     <p class="small muted u-m8-0-0">Saved as a set at 0 RIR, marked as a check.</p></div>`;
   }
 
@@ -38665,7 +38685,7 @@ Or skip the rest.${repeats}`,
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for This Lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
     <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest Available (${liftU(e5)}${e5.bw ? ", Added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e5.note || ""}</textarea></label></div></details>
-    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m3.back ? "exBack" : "mClose"}>${m3.back ? "Back" : "Cancel"}</button></div>${m3.isNew ? "" : b`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m3.isNew ? "" : howToLink(e5)}${!m3.isNew && e5.custom && !window.claude ? b`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ""}</div></div>`;
+    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m3.isNew ? "" : b`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m3.isNew ? "" : howToLink(e5)}${!m3.isNew && e5.custom && !window.claude ? b`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ""}</div></div>`;
   }
   function variationSheet(m3) {
     const o3 = EX(m3.exId);
@@ -38677,7 +38697,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.edit ? "Edit Variation" : "Make a Variation"}</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="varName" maxlength=${LIMITS.exName} autocomplete="off" .value=${m3.name} enterkeyhint="done"></label>
     ${m3.edit ? b`<p class="small u-mt10"><b>Counts With ${o3.name}</b><br><span class="muted">Same history, targets and PRs</span></p>` : b`<div class="mclist u-mt10">${choice("with", `Counts With ${o3.name}`, "Same history, targets and PRs")}${choice("own", "Separate", "Own history, targets and PRs")}</div>`}
-    <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="varBack">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function exMusSheet(m3) {
     const e5 = EX(m3.exId);
@@ -38969,7 +38989,7 @@ Or skip the rest.${repeats}`,
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k2, l4]) => b`<button class=${"chip " + (eq.has(k2) ? "on" : "")} data-act="eqToggle" data-k=${k2} aria-pressed=${String(eq.has(k2))}>${l4}</button>`)}</div>
     <div class="sheet-scroll">${sw.length ? b`<ul class="eqsw">${sw.map((x2) => b`<li>${itemName(x2.it)} → ${x2.to ? b`<b>${exName(x2.to)}</b>${x2.hard ? b`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ""}` : b`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : b`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
-    <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some((x2) => x2.to)}>Start ${day.name}</button><button class="btn" data-act="mClose">Cancel</button></div>
+    <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some((x2) => x2.to)}>Start ${day.name}</button><button class="btn" data-act="mCancel">Cancel</button></div>
     <p class="small muted u-m8-0-0">Swaps are for this session only.</p></div></div>`;
   }
   function shortSheet(m3) {
@@ -38983,7 +39003,7 @@ Or skip the rest.${repeats}`,
     ${left ? b`<p class="small muted u-m0-0-8">How long do you have? Planned: ${estMin(min5(left))}.</p>
     <div class="chips">${SHORT_CHOICES.map((v3) => b`<button class=${"chip " + (m3.mins === v3 ? "on" : "")} data-act="shortPick" data-v=${String(v3)} aria-pressed=${String(m3.mins === v3)}>${v3} min</button>`)}</div>` : ""}
     ${body}
-    <div class="row u-mt12">${trims ? b`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ""}<button class="btn" data-act="mClose">${trims ? "Cancel" : "Close"}</button></div>
+    <div class="row u-mt12">${trims ? b`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ""}${trims ? b`<button class="btn" data-act="mCancel">Cancel</button>` : b`<button class="btn" data-act="mClose">Close</button>`}</div>
     <p class="small muted hastip u-m8-0-0" data-tip="Kept longest: priority and lagging muscles, exercises already started, and at least one exercise per muscle. The rest lose sets down to 2, then drop out, later exercises first. Trimmed work does not count against trends. **Undo** is in the message after.">What Gets Cut First</p></div>`;
   }
 
@@ -39010,7 +39030,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>New Routine</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="rNewName" maxlength=${LIMITS.name} placeholder="e.g. Upper focus, 6 days"></label>
     <p class="small muted">Three empty training days. Tap <b>Make Active</b> to use it.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mClose">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="rNewSave">Create</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function recapRir(m3) {
     if (!m3.rirTip || m3.rirTip === "off" !== rirOff()) return "";
@@ -39278,31 +39298,32 @@ Or skip the rest.${repeats}`,
     );
   }
   var SHEETS = {
-    account: { draw: acctSheet, closed: acctClosed },
-    install: { draw: installSheet },
-    icon: { draw: iconSheet },
-    menu: { draw: menuSheet },
-    photo: { draw: photoSheet },
-    guide: { draw: guideSheet },
-    calendar: { draw: calSheet },
-    past: { draw: pastSheet },
-    feedback: { draw: fbSheet },
-    fbInbox: { draw: fbInboxSheet },
-    brk: { draw: breakSheet },
-    injback: { draw: injBackSheet },
-    daypick: { draw: dayPickSheet },
-    confirm: { draw: confirmSheet },
-    picker: { draw: pickerSheet },
-    exEdit: { draw: exEditSheet },
-    exhist: { draw: exHistSheet },
-    bmenu: { draw: bmenuSheet },
-    recap: { draw: recapSheet },
-    imp: { draw: impSheet },
-    templates: { draw: templatesSheet },
-    routineNew: { draw: routineNewSheet },
+    account: { draw: acctSheet, typed: true, closed: acctClosed },
+    install: { draw: installSheet, typed: false },
+    icon: { draw: iconSheet, typed: false },
+    menu: { draw: menuSheet, typed: false },
+    photo: { draw: photoSheet, typed: false },
+    guide: { draw: guideSheet, typed: false },
+    calendar: { draw: calSheet, typed: false },
+    past: { draw: pastSheet, typed: false },
+    feedback: { draw: fbSheet, typed: true },
+    fbInbox: { draw: fbInboxSheet, typed: false },
+    brk: { draw: breakSheet, typed: true },
+    injback: { draw: injBackSheet, typed: false },
+    daypick: { draw: dayPickSheet, typed: false },
+    confirm: { draw: confirmSheet, typed: false },
+    picker: { draw: pickerSheet, typed: false },
+    exEdit: { draw: exEditSheet, typed: true },
+    exhist: { draw: exHistSheet, typed: false },
+    bmenu: { draw: bmenuSheet, typed: false },
+    recap: { draw: recapSheet, typed: false },
+    imp: { draw: impSheet, typed: true },
+    templates: { draw: templatesSheet, typed: false },
+    routineNew: { draw: routineNewSheet, typed: true },
     // The 3D body goes back to Today's map, coloured by the week again, facing the way it was, a turn still running stopped first, not going on, on Today's body.
     exMus: {
       draw: exMusSheet,
+      typed: false,
       closed: () => {
         cancelAnimationFrame(B3.anim);
         B3.ex = null;
@@ -39313,18 +39334,19 @@ Or skip the rest.${repeats}`,
         if (document.getElementById("bm3d")) mount3D();
       }
     },
-    goal: { draw: goalSheet },
-    inc: { draw: incSheet },
-    cardio: { draw: cardioSheet },
-    quick: { draw: quickSheet },
-    max: { draw: maxSheet },
-    unit: { draw: unitSheet },
-    machine: { draw: machineSheet },
-    variation: { draw: variationSheet },
-    cal: { draw: calibrationSheet },
+    goal: { draw: goalSheet, typed: true },
+    inc: { draw: incSheet, typed: true },
+    cardio: { draw: cardioSheet, typed: true },
+    quick: { draw: quickSheet, typed: true },
+    max: { draw: maxSheet, typed: true },
+    unit: { draw: unitSheet, typed: false },
+    machine: { draw: machineSheet, typed: true },
+    variation: { draw: variationSheet, typed: true },
+    cal: { draw: calibrationSheet, typed: true },
     // Short on time's trial session (startShort) goes again when the sheet closes without its trim and nothing was logged: only a question was asked.
     short: {
       draw: shortSheet,
+      typed: false,
       closed: (m3) => {
         const d3 = state.draft;
         if (m3.temp && !m3.applied && d3 && d3.id === m3.temp && !d3.ex.some((b2) => b2.sets.some((x2) => x2.done))) {
@@ -39341,16 +39363,16 @@ Or skip the rest.${repeats}`,
         }
       }
     },
-    note: { draw: noteSheet },
-    pic: { draw: picSheet },
-    bw: { draw: bwSheet },
-    checkin: { draw: checkinSheet },
-    wkmenu: { draw: wkmenuSheet },
-    startAlt: { draw: startAltSheet },
-    pickToday: { draw: pickTodaySheet },
-    pickEx: { draw: pickExSheet },
-    eq: { draw: eqSheet },
-    text: { draw: textSheet }
+    note: { draw: noteSheet, typed: true },
+    pic: { draw: picSheet, typed: false },
+    bw: { draw: bwSheet, typed: true },
+    checkin: { draw: checkinSheet, typed: false },
+    wkmenu: { draw: wkmenuSheet, typed: false },
+    startAlt: { draw: startAltSheet, typed: false },
+    pickToday: { draw: pickTodaySheet, typed: false },
+    pickEx: { draw: pickExSheet, typed: false },
+    eq: { draw: eqSheet, typed: false },
+    text: { draw: textSheet, typed: true }
   };
   function afterSheet2() {
     if (document.getElementById("bm3dx")) mount3D();

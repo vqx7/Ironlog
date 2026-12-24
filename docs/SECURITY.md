@@ -161,10 +161,11 @@ Now:
   check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
   another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. V's
   steps were done on 2026-12-22: a push to `gh-pages` the same day changed nothing on the live site.
-- **Closed by the last step of the move to V's laptop (NEW-395):** a workflow changed on a branch published by naming
-  another environment, one with no rule (tried 2026-12-22 with the files already live). That takes a token that may
-  change workflows. The laptop's can't; Claude's cloud access can, so V suspends that app on GitHub (his go,
-  2026-12-22). Then only his own GitHub sign-in can, and the daily check still names any other environment.
+- **Closed on 2026-12-23 (NEW-395):** a workflow changed on a branch published by naming another environment, one with no
+  rule (tried 2026-12-22 with the files already live). That takes a token that may change workflows. The laptop's can't:
+  its push of a workflow change was refused. The Claude app could, so V suspended it on GitHub, and the build chat's
+  push was then refused with a 403 (11:09). Only V's own GitHub sign-in can now, and the daily check still names any
+  other environment.
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).

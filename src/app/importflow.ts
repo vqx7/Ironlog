@@ -41,7 +41,7 @@ import { cloudStop } from './sync';
 import { realCount } from './chunks';
 import { activeRoutine, actualAvg4, appU, EX, IDX, invalidate, saidLoad } from './live';
 import { cloud, setState, state, ui } from './store';
-import type { ImpPreviewModal, ImpTable } from './modals';
+import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
 import type { CardioEntry, Exercise, Unit } from './types';
 import type { State } from './store';
 import { act } from './act';
@@ -151,8 +151,30 @@ export function impMatch(name: unknown): { id: string; sc: number }[] {
   return out.sort((x, y) => y.sc - x.sc).slice(0, MATCH.shown);
 }
 
-/** The import sheet's first step, with what went wrong. */
-const inputStep = (err: string): void => openModal({ kind: 'imp', step: 'input', text: '', err });
+/** The import sheet's first step open, or null. */
+const inputOpen = (): ImpInputModal | null => {
+  const m = ui.modal;
+  return m && m.kind === 'imp' && m.step === 'input' ? m : null;
+};
+/** The text pasted in the first step into its sheet, as it stands: the sheet is drawn with it when an error is said there, or Cancel comes back to it. */
+function readPaste(): string {
+  const el = document.getElementById('impText');
+  const text = el instanceof HTMLTextAreaElement ? el.value : '';
+  const m = inputOpen();
+  if (m) {
+    m.text = text;
+    m.err = '';
+  }
+  return text;
+}
+/** The import sheet's first step, with what went wrong: said on the one open, its text kept, else opened. */
+function inputStep(err: string): void {
+  const m = inputOpen();
+  if (m) {
+    m.err = err;
+    renderModal();
+  } else openModal({ kind: 'imp', step: 'input', text: '', err });
+}
 
 /** Reads a file or pasted text and opens the preview (a backup restores the log instead). */
 export async function impStart(input: { file?: File | undefined; text?: string | undefined } | null): Promise<void> {
@@ -257,9 +279,12 @@ function openPreview(res: ImpRead, tab: ImpTable | null): void {
   }
   const pick = Object.fromEntries(pickE),
     guess = Object.fromEntries(guessE);
+  const from = ui.modal && ui.modal.kind === 'imp' ? ui.modal : undefined;
   openModal({
     kind: 'imp',
     step: 'preview',
+    // The step it was read from, which Cancel goes back to, its text as pasted.
+    back: from,
     res,
     tab,
     pick,
@@ -909,11 +934,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     inputStep('');
   },
   impRead() {
-    const el = document.getElementById('impText');
-    const text = el instanceof HTMLTextAreaElement ? el.value : '';
-    const m = ui.modal;
-    if (m && m.kind === 'imp' && m.step === 'input') m.text = text;
-    impStart({ text });
+    impStart({ text: readPaste() });
   },
   impUnit(t) {
     const m = preview();
@@ -921,9 +942,6 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!m || (v !== 'lb' && v !== 'kg')) return;
     m.unit = v;
     renderModal();
-  },
-  impBack() {
-    inputStep('');
   },
   impMapDone() {
     const m = preview();
@@ -1042,7 +1060,11 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   importText() {
     const el = document.getElementById('mText');
-    importData(el instanceof HTMLTextAreaElement ? el.value : '');
+    const m = ui.modal;
+    const text = el instanceof HTMLTextAreaElement ? el.value : '';
+    // Kept on the sheet, which Cancel on the question goes back to.
+    if (m && m.kind === 'text') m.text = text;
+    importData(text);
   },
   pasteImport() {
     openModal({
@@ -1061,6 +1083,7 @@ export function importChange(t: EventTarget | null): boolean {
   if (t instanceof HTMLInputElement && t.id === 'impFile' && t.files && t.files[0]) {
     const f = t.files[0];
     t.value = '';
+    readPaste();
     impStart({ file: f });
     return true;
   }

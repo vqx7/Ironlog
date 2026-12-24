@@ -372,7 +372,7 @@ const LB = 0.45359237;
     await page.goBack(); await wait(400);
     const b1 = await ev(() => ({ open: !!window.__ironlog.ui.modal, toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').innerText }));
     ok(b1.open && /Your changes are still here/.test(b1.toast), 'the cardio sheet with 35 typed, then Back: it stays open and says why (r54 closed it)', b1);
-    await ev(() => window.__ironlog.ACT.mClose()); await wait(200);
+    await ev(() => window.__ironlog.ACT.mCancel()); await wait(200);
     const b2 = await ev(() => !!window.__ironlog.ui.modal);
     ok(!b2, 'Cancel still closes it', b2);
   }

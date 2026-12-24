@@ -314,35 +314,38 @@ export function sectionsStart(): void {
 }
 
 /* ---------- the sheets ----------
-   Each sheet by its kind: its draw, and what closing it does beyond hiding
-   it. The page (page.ts) opens, closes and draws them from this table. */
+   Each sheet by its kind: its draw, whether what is typed in it waits to be
+   saved, so that only its Cancel lets go of it (page.ts sheetHeld), and what
+   closing it does beyond hiding it. The page (page.ts) opens, closes and
+   draws them from this table. */
 /** Every sheet by its kind, as the page draws and closes it. */
 export const SHEETS: Sheets = {
-  account: { draw: acctSheet, closed: acctClosed },
-  install: { draw: installSheet },
-  icon: { draw: iconSheet },
-  menu: { draw: menuSheet },
-  photo: { draw: photoSheet },
-  guide: { draw: guideSheet },
-  calendar: { draw: calSheet },
-  past: { draw: pastSheet },
-  feedback: { draw: fbSheet },
-  fbInbox: { draw: fbInboxSheet },
-  brk: { draw: breakSheet },
-  injback: { draw: injBackSheet },
-  daypick: { draw: dayPickSheet },
-  confirm: { draw: confirmSheet },
-  picker: { draw: pickerSheet },
-  exEdit: { draw: exEditSheet },
-  exhist: { draw: exHistSheet },
-  bmenu: { draw: bmenuSheet },
-  recap: { draw: recapSheet },
-  imp: { draw: impSheet },
-  templates: { draw: templatesSheet },
-  routineNew: { draw: routineNewSheet },
+  account: { draw: acctSheet, typed: true, closed: acctClosed },
+  install: { draw: installSheet, typed: false },
+  icon: { draw: iconSheet, typed: false },
+  menu: { draw: menuSheet, typed: false },
+  photo: { draw: photoSheet, typed: false },
+  guide: { draw: guideSheet, typed: false },
+  calendar: { draw: calSheet, typed: false },
+  past: { draw: pastSheet, typed: false },
+  feedback: { draw: fbSheet, typed: true },
+  fbInbox: { draw: fbInboxSheet, typed: false },
+  brk: { draw: breakSheet, typed: true },
+  injback: { draw: injBackSheet, typed: false },
+  daypick: { draw: dayPickSheet, typed: false },
+  confirm: { draw: confirmSheet, typed: false },
+  picker: { draw: pickerSheet, typed: false },
+  exEdit: { draw: exEditSheet, typed: true },
+  exhist: { draw: exHistSheet, typed: false },
+  bmenu: { draw: bmenuSheet, typed: false },
+  recap: { draw: recapSheet, typed: false },
+  imp: { draw: impSheet, typed: true },
+  templates: { draw: templatesSheet, typed: false },
+  routineNew: { draw: routineNewSheet, typed: true },
   // The 3D body goes back to Today's map, coloured by the week again, facing the way it was, a turn still running stopped first, not going on, on Today's body.
   exMus: {
     draw: exMusSheet,
+    typed: false,
     closed: () => {
       cancelAnimationFrame(B3.anim);
       B3.ex = null;
@@ -353,18 +356,19 @@ export const SHEETS: Sheets = {
       if (document.getElementById('bm3d')) mount3D();
     }
   },
-  goal: { draw: goalSheet },
-  inc: { draw: incSheet },
-  cardio: { draw: cardioSheet },
-  quick: { draw: quickSheet },
-  max: { draw: maxSheet },
-  unit: { draw: unitSheet },
-  machine: { draw: machineSheet },
-  variation: { draw: variationSheet },
-  cal: { draw: calibrationSheet },
+  goal: { draw: goalSheet, typed: true },
+  inc: { draw: incSheet, typed: true },
+  cardio: { draw: cardioSheet, typed: true },
+  quick: { draw: quickSheet, typed: true },
+  max: { draw: maxSheet, typed: true },
+  unit: { draw: unitSheet, typed: false },
+  machine: { draw: machineSheet, typed: true },
+  variation: { draw: variationSheet, typed: true },
+  cal: { draw: calibrationSheet, typed: true },
   // Short on time's trial session (startShort) goes again when the sheet closes without its trim and nothing was logged: only a question was asked.
   short: {
     draw: shortSheet,
+    typed: false,
     closed: m => {
       const d = state.draft;
       if (m.temp && !m.applied && d && d.id === m.temp && !d.ex.some(b => b.sets.some(x => x.done))) {
@@ -382,16 +386,16 @@ export const SHEETS: Sheets = {
       }
     }
   },
-  note: { draw: noteSheet },
-  pic: { draw: picSheet },
-  bw: { draw: bwSheet },
-  checkin: { draw: checkinSheet },
-  wkmenu: { draw: wkmenuSheet },
-  startAlt: { draw: startAltSheet },
-  pickToday: { draw: pickTodaySheet },
-  pickEx: { draw: pickExSheet },
-  eq: { draw: eqSheet },
-  text: { draw: textSheet }
+  note: { draw: noteSheet, typed: true },
+  pic: { draw: picSheet, typed: false },
+  bw: { draw: bwSheet, typed: true },
+  checkin: { draw: checkinSheet, typed: false },
+  wkmenu: { draw: wkmenuSheet, typed: false },
+  startAlt: { draw: startAltSheet, typed: false },
+  pickToday: { draw: pickTodaySheet, typed: false },
+  pickEx: { draw: pickExSheet, typed: false },
+  eq: { draw: eqSheet, typed: false },
+  text: { draw: textSheet, typed: true }
 };
 /** What a sheet mounts once drawn: the 3D body of an exercise's muscles, and the account sheet's bot check (when on). */
 export function afterSheet(): void {

@@ -103,7 +103,7 @@
 //  21  Sunset Coast (2.77.1): Style picked in Settings by a tap; Today's card with the sun and palms, Start in the
 //      sunset gradient with dark text, and today in the week bar once trained; the rest timer a dusk strip that turns neon pink as rest ends; the
 //      sets saved as typed; no sideways scroll at 320 px on any tab; kept after a reload; Standard again brings Ember back.
-//  22  a split squat on a plate-loaded machine at one gym and a pin machine at another (2.80, V's friend, 2026-11-29):
+//  22  a split squat on a plate-loaded machine at one gym and a pin machine at another (2.80, 2026-11-29):
 //      two weeks logged on the plate machine as the total in a Stack column; the lift's lb tapped, Plates: the column
 //      says Total and the next load is 75 (a 2.5 lb plate a side), where the stack's 10 lb step held him at 70, with
 //      nothing logged changed; Finish;
@@ -382,7 +382,7 @@ async function finish() {
     }
     {
       const H = await phone(T0); await seed(H); await H.start();
-      // V's own case (decision 1, r64): 165 x 10 rated 2 in reserve, as the return asked. 12 to failure, Epley 165 x (1 + 12/30) = 231.0;
+      // The case V decided (decision 1, r64): 165 x 10 rated 2 in reserve, as the return asked. 12 to failure, Epley 165 x (1 + 12/30) = 231.0;
       // the bottom of the range with 2 in reserve is 8 to failure: 231.0 x 29/36 = 186.1, past 185, so 185; there 37 - 36 x 185/231.0 = 8.17 to failure, less 2: 6.
       await H.type('r', 0, 0, 10); await H.effort(0, 0, 2); await H.tick(0, 0);
       const a = await H.draft(); const r1 = await H.row(0, 1);
@@ -1423,7 +1423,7 @@ async function finish() {
     await H.P.ctx.close();
   }
 
-  // ---- 22. A split squat on a plate-loaded machine and on a pin machine (2.80; V's friend, 2026-11-29).
+  // ---- 22. A split squat on a plate-loaded machine and on a pin machine (2.80, 2026-11-29).
   if (run(22)) {
     const T0 = '2026-11-30'; // a Monday
     const H = await phone(T0);
@@ -1480,7 +1480,7 @@ async function finish() {
   }
 
   // ---- 23. Breaks taken as a lifter takes them (2.83, NEW-283; V 2026-12-07: never "counted against me", and "easily
-  // optionality to carry over or skip a day"; a lifter V passed on wants a deload asked about every 4 to 6 weeks and a
+  // optionality to carry over or skip a day"; and a lifter wants a deload asked about every 4 to 6 weeks and a
   // choice when back from an injury). Mon Legs, Wed Push, Fri Pull on 5 lb steps, six straight weeks logged. Each number
   // below is worked out here from the rules, not read from the app: a deload is half the sets at about 90% in whole steps under
   // (225 lb is 200, 185 is 165, 135 is 120); a deload sets no target; three sets at the top of 5 to 8 step up 5 lb.

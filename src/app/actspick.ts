@@ -30,7 +30,7 @@ import { state, ui } from './store';
 import type { ExEdit, ExEditSheet, Modal, PickerModal } from './modals';
 import { act } from './act';
 import { curRoutineB, findItem, newItem } from './display';
-import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, sheetBack } from './page';
 import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
@@ -593,13 +593,6 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!back || back.kind !== 'picker') return;
     openModal({ kind: 'exEdit', isNew: true, back, e: { ...newEx((back.q || '').trim(), back.m || ''), incRaw: '' } });
   },
-  // Back to the sheet this one was opened from, else closed: the exercise editor's, and an account sheet's opened from a problem report.
-  exBack() {
-    const m = ui.modal;
-    const back: Modal | null | undefined = m && (m.kind === 'exEdit' || m.kind === 'account') ? m.back : null;
-    if (back) openModal(back);
-    else closeModal();
-  },
   exEdit(t) {
     ui.exBody = false;
     // The log's own exercise: a deleted one has nothing to edit.
@@ -643,11 +636,6 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     m.name = typedName();
     m.with = t.dataset.v === 'with';
     renderModal();
-  },
-  varBack() {
-    const m = variationOpen();
-    if (m && m.back) openModal(m.back);
-    else closeModal();
   },
   varMake() {
     const m = variationOpen();
@@ -697,7 +685,8 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       applyPick({ kind: 'picker', mode: 'swapBlock', b: m.b, title: 'Swap Exercise', q: '', m: '' }, v.id);
       return;
     }
-    closeModal();
+    // Made from Edit Exercise, it goes back to the edit, as that was left.
+    sheetBack();
     rerenderKeepScroll();
     sayWith('variationMade', { lift: name });
   },

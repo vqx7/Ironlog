@@ -230,7 +230,7 @@ sheet lists the machines it was done on, by the names the lifter gives them (one
 date and weight; V, 2026-11-15, NEW-168), the one in use said on its card once named, with how it is set (`machineSet`, kept with the machine and asked first in a machine lift's note sheet; 2.78.2, NEW-222); its target, PRs, bests and readings come from the machine
 it is on, the one last done on unless another is picked; its sets and volume count as one exercise. Its kg or lb
 and, on a machine or cable lift, whether it is loaded with a stack or plates are the machine's own (the full review's
-L4-5; 2.80, V's friend): the unit picked while the lift is on a machine (`machineU`) and Stack or Plates picked in its
+L4-5; 2.80): the unit picked while the lift is on a machine (`machineU`) and Stack or Plates picked in its
 lb sheet (`machineKind`) are kept for that machine as its name is, whether or not a session is on it now, and read
 wherever the machine is in use (`EXIn`, model.ts, the machine in use worked out on each read by `machineInUseIn`,
 the one rule the sessions a target comes from and the machine a session is saved on ask too),
@@ -338,9 +338,26 @@ switched either way by its name, **Reps in Reserve**, with Undo: the workout's ?
 and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
 pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 
-**Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07; releases 2.77.1; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142.
+A load column's heading never states a unit, since one column can hold two: it is one word for what the number is, the
+same in a workout and in All-Time Bests (`loadColWord`), and in All-Time Bests every row names the unit its set was
+entered in (`listLabel`; V, 2026-12-23, NEW-407).
 
-**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`.
+One rule says which set a lifter is on (V, 2026-12-23, NEW-420). The set last typed in, touched, stepped or unticked is
+held (`heldAt`) until the checkmark, a set added to the lift, or another set done once that one is; then it is the set to
+do next (`nextSet`): the first not done below the last one done, else the first not done. Minus and plus, the rest card,
+the scroll to the next set, a superset's next lift, Type Sets and a calibration set all ask it, so a skipped set or
+warm-up is gone back to only when nothing below it is left.
+
+What is typed in a sheet goes only by its **Cancel** (V, 2026-12-23, NEW-421). The ✕, a tap outside, Escape, Back, the
+update bar and a tap inside that opens another sheet all ask `sheetHeld`: with something typed there, or in a sheet kept
+under it, the sheet stays and says "Save or cancel first." Cancel goes back to the sheet it was opened from, as that was
+left. Every kind of sheet says whether it holds typing (`typed` in `screens.ts`), and one that does has the one tap that
+lets go in every state it can change to, signed out partway included: Cancel, or Done or OK once nothing in it waits
+(V, 2026-12-23).
+
+**Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07, 2026-12-23; releases 2.77.1, 2.95.6; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142, NEW-407, NEW-420, NEW-421.
+
+**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`, `tests/bests.js` B-16, `tests/r84.js` sections 4 and 5, `tests/r73.js` section 9.
 
 ## C. Copy
 

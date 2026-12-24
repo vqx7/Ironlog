@@ -36,6 +36,7 @@
 //    offers Undo, but the exceptions the rules register lists; read from the message registry since 2.94.
 // 11. One message system (2.94): every message is declared in the registry (src/app/messages.ts) and raised only
 //    through it; every message in it is raised somewhere.
+// 17 and 18. What stays out of this public repository: V's private notes, and any mention of the people in V's life.
 const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..');
 // Every script file under src/: the typed modules in src/app/ (and any script beside the page parts, which section 5 refuses).
@@ -1596,6 +1597,38 @@ const MSGS = (() => {
   ok(!copied.length, 'and none is copied into a file that is', copied);
   const set = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')), cm = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
   ok(set.autoMemoryEnabled === false && /^@private\/README\.md$/m.test(cm) && cm.includes('`private/DECISIONS.md`'), "a session reads V's notes when they are here, and Claude Code keeps no second memory");
+}
+
+// 18. Nobody in V's life is mentioned, even without a name (V, 2026-12-23; docs/STANDING.md, Real lifters' data): not in a
+// file git tracks or would add, nor in a commit message not yet on GitHub; nor is a person named by how V
+// knows them. Words are read across line breaks and comment marks. General words stay ("before friends sign up", "a few
+// friends", "a gym friend"). baselines/ holds published builds, kept as they were. A pull request's own text isn't read
+// here: whoever writes it keeps the rule.
+{
+  const WHO = "(?:V[\u2019']s|his|her|my|our|your|their)";
+  const PEOPLE = new RegExp([
+    `\\b(?:${WHO}|an?|the|one|another|same|this|that)(?: (?!gym |few )[\\w-]+){0,2} fri[e]nd\\b`, `\\b${WHO}(?: [\\w-]+)? fri[e]nds\\b`,
+    '\\b(?:girl|boy)fri[e]nds?\\b', '\\b(?:wi[f]e|husb[a]nd|spo[u]se|fianc[\u00e9e]e?|bro[t]hers?|sis[t]ers?|sib[l]ings?|cou[s]ins?|room[m]ates?|co-?wor[k]ers?)\\b',
+    `\\b${WHO} (?:mo[t]her|fa[t]her|mo[m]|da[d]|par[e]nts?|fam[i]ly|part[n]er|so[n]|daug[h]ter|un[c]le|au[n]t|neph[e]w|nie[c]e|bo[s]s)\\b`,
+    '\\bv[i]a V\\b', '\\bV pas[s]ed on\\b', '\\b(?:lifters?|users?|people|someone|testers?) (?:he|V) (?:as[k]ed|kno[w]s|kne[w])\\b'
+  ].join('|'), 'gi');
+  const flat = t => t.replace(/\s*\n[\s/*#>|]*/g, ' ');
+  const named = t => [...flat(t).matchAll(PEOPLE)].map(m => flat(t).slice(Math.max(0, m.index - 30), m.index + m[0].length + 30));
+  const git = (...a) => require('child_process').spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const ls = git('ls-files', '--cached', '--others', '--exclude-standard');
+  if (ls.status === 0) {
+    const found = ls.stdout.split('\n').filter(f => f && !f.startsWith('baselines/') && f !== 'package-lock.json' && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).isFile()).flatMap(f => {
+      const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      return t.includes('\0') ? [] : named(t).map(x => `${f}: ${x}`);
+    });
+    ok(!found.length, "no file mentions the people in V's life, even without a name: say a lifter or a tester", found);
+    const log = git('log', '--format=%h %B', 'HEAD', '--not', '--remotes');
+    ok(log.status === 0 && !named(log.stdout).length, 'nor does a commit message not yet on GitHub', named(log.stdout));
+  }
+  // Made-up wording, a ~ in each so that this file passes its own check.
+  const caught = ["V's fri~end, 2026-01-01", "(V's\n   // fri~end: a note)", "a fri~end's phone", 'the tall fri~end', "V's fri~ends", "his bro~thers", 'a girl~friend', "V's wi~fe", 'your co~usin', 'my mo~m', 'a user v~ia V', 'a lifter V pas~sed on', 'the people he as~ked'].filter(t => !named(t.replace('~', '')).length);
+  const wrong = ['before friends sign up', 'V and a few friends', 'as a gym friend would', 'new-user friendliness', "every row, friends' included", 'a partner exercise in a superset', 'a tester on Android', 'the font family'].filter(t => named(t).length);
+  ok(!caught.length && !wrong.length, 'and the check catches such wording, broken over two lines too, and lets general wording through', { caught, wrong });
 }
 
 console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);

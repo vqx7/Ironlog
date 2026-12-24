@@ -4,6 +4,21 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.6
+
+- What you type in a sheet is no longer lost to its ✕. The ✕, a tap outside, Back, Escape and "Update" all keep a sheet
+  you have typed in and say "Save or cancel first"; "Cancel" is the one tap that lets it go. Every sheet you type in now
+  has a "Cancel" ("Back" and "Not Now" became it). With nothing typed, the ✕ closes a sheet at once, as before.
+- "Cancel" on a sheet opened over another goes back to the first as you left it: an import you pasted, an exercise you
+  were editing.
+- Minus and plus change the set to do next after "+ Drop" or "+ Set", not the one you had just done. The rest timer,
+  "Type Sets" and a calibration set take the same one: the next below the last you did, and a set you skipped above it
+  only when none is left below.
+- All-Time Bests: each record names its own unit, lb or kg, and the heading says what the number is, in the workout
+  screen's words (Total, Each, Added, Assist).
+- For the project: before a push, the checks a change touches run on this computer; GitHub's full run in both browsers
+  stays the gate.
+
 ## 2.95.5
 
 - The preview has accounts of its own. Your Ironlog account isn't in it, so nothing tried there can reach a real log, and

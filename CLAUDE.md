@@ -14,7 +14,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r149, version 2.95.5, state schema v5.
+own. Build r150, version 2.95.6, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -57,8 +57,10 @@ nothing is kept in a second place.
    and in WebKit (the engine of every iPhone browser), the rows' SQL on Postgres (`sqltwo`), the account code on the
    Supabase test project (`supabase`, OWNER.md G1) and the check that no test was removed or loosened without a reason
    (`trust`, 2.92), and publishes the preview. That run is the gate: every job green on the exact head commit, read
-   from GitHub's API. Locally, before every push that changes the code: `npx tsc --noEmit -p .`, `npm run join:check` and
-   a full `npm test` (V, 2026-11-06).
+   from GitHub's API. Locally, before every push that changes the code: `npx tsc --noEmit -p .`, `npm run join:check`,
+   `node tests/hygiene.js` and every suite the change touches, on both the source and the standalone build
+   (`npm run build`, then `IRONLOG_BUILT=1 IRONLOG_FILE=dist/index.html node tests/<suite>.js`). The full `npm test` is
+   not required there (V, 2026-12-23).
 2. A change a lifter can see gets a test that fails without it, written before the fix, and run on the build before it
    (`node tests/<suite>.js baselines/rN.html`) to show that it fails there.
 3. Passing suites say behavior did not change, not that it is right. Check a number that moves against what a
@@ -214,8 +216,8 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   WebKit and, if they pass, publishes the preview to its own repository, `ironlog-preview` (one slot: the latest pull
   request wins). A merge into `main` runs them again, and a site that differs from the live one waits for V to press
   **Review deployments** > **Approve and deploy** on the run (V, 2026-12-21, NEW-390). GitHub Pages then takes it from
-  that run, through the `github-pages` environment, which lets only `main` in; no branch holds the site (NEW-389; what
-  a changed workflow on a branch could still do is NEW-395). A run waiting for him holds the next one back, so an urgent
+  that run, through the `github-pages` environment, which lets only `main` in; no branch holds the site (NEW-389), and
+  neither the laptop's token nor the claude.ai chats can change a workflow (NEW-395). A run waiting for him holds the next one back, so an urgent
   revert needs him to press **Reject** on it first. Its `live` job passes once
   ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
   Reload before) the next time they come to the foreground.

@@ -227,7 +227,7 @@ function xlsx(rows) {
     const mid = await ev(LB => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'bw2', date: '2026-09-01', kg: 180 * LB }); L.state.sessions.push({ id: 'am', date: '2026-09-16', dayIdx: 0, dayId: null, dayName: 'X', routineId: '', free: true, notes: '', ex: [{ exId: 'assistPullup', sets: [10, 10, 9].map(r => ({ w: -60 * LB, r, rir: 1, warm: false, drop: false })) }] }); L.invalidate(); return L.suggest('assistPullup', { sets: 3, repMin: 8, repMax: 12, rir: 1, inc: 5 * LB }).text; }, LB);
     ok(/take some help off\.$/.test(mid) && !/add load/.test(mid), 'assisted, mid-range: the target says to take help off, not add load', mid);
     const bh = await ev(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const t = [...d.querySelectorAll('details')].find(x => /Assisted Pull-Up/.test(x.textContent)); return t ? t.querySelector('th').textContent + ' / ' + t.querySelector('td').textContent : null; });
-    ok(/^Load \/ BW−\d+$/.test(bh || ''), 'All-Time Bests: an assisted lift is headed Load, its rows read BW−x', bh);
+    ok(/^Assist \/ BW−\d+\slb$/.test(bh || ''), 'All-Time Bests: an assisted lift is headed Assist, as in the workout, its rows read BW−x and their unit (NEW-407)', bh);
     ok(!A.errors.length, 'no console errors (second review)', A.errors);
     await A.ctx.close();
   }

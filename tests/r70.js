@@ -272,7 +272,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
          with more reps, the stronger one, past the reps an estimate reads. */
       const wr = t => { const q = /([\d.,]+)×(\d+)/.exec(t || ''); return q ? [+q[1].replace(/,/g, ''), +q[2]] : null; };
       const est = wr(fmt(b.from).replace(/^Best estimate from /, '')), me = wr(m[2]);
-      const stronger = !!est && !!me && me[0] >= est[0] && me[1] >= est[1] && (me[0] > est[0] || me[1] > est[1]) && b.recs.some(c => c[0] === String(me[0]) && c[1] === String(me[1]) && c[2] === m[3]);
+      const stronger = !!est && !!me && me[0] >= est[0] && me[1] >= est[1] && (me[0] > est[0] || me[1] > est[1]) && b.recs.some(c => c[0].replace(/\s(lb|kg)$/, '') === String(me[0]) && c[1] === String(me[1]) && c[2] === m[3]);
       const okBest = m[1] === 'Best' ? (fmt(b.from) === `Best estimate from ${m[2]}.` && new RegExp(`best est [^·]*, ${m[3]}`).test(b.s)) || stronger : b.s.includes(`heaviest ${m[2]}, ${m[3]}`);
       return { ...x, board: b, ok: okBest };
     });

@@ -79,7 +79,7 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for This Lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
     <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest Available (${liftU(e)}${e.bw ? ', Added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>
-    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act=${m.back ? 'exBack' : 'mClose'}>${m.back ? 'Back' : 'Cancel'}</button></div>${m.isNew ? '' : html`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
+    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m.isNew ? '' : html`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom && !window.claude ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
 }
 
 /* Make a Variation (item 147; V 2026-12-21: "Separate" picked when it opens, no overexplaining): a name, starting from
@@ -101,7 +101,7 @@ export function variationSheet(m: Extract<Modal, { kind: 'variation' }>): Templa
         ? html`<p class="small u-mt10"><b>Counts With ${o.name}</b><br><span class="muted">Same history, targets and PRs</span></p>`
         : html`<div class="mclist u-mt10">${choice('with', `Counts With ${o.name}`, 'Same history, targets and PRs')}${choice('own', 'Separate', 'Own history, targets and PRs')}</div>`
     }
-    <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="varBack">Cancel</button></div></div>`;
+    <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /* The 3D body is mounted by the sheet host once the sheet is drawn (its

@@ -336,7 +336,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(btn('sDel', 0)); await mOk(P); await P.tap(btn('sDel', 0));
     const m1 = await P.modal();
     ok(m1 && m1.title === 'Remove set 2?' && m1.text.includes('Barbell Bench Press: 185×6, typed, not ticked.'), 'L-9: the question names the set as the row shows it, its grey load with its reps (185×6, NEW-128)', m1);
-    await P.tap('#modal [data-act="mClose"]', 200);
+    await P.tap('#modal [data-act="mCancel"]', 200);
     await P.tap(tick(0, 1)); await P.tap(btn('sDel', 0));
     const m2 = await P.modal();
     ok(m2 && m2.title === 'Remove set 2?' && m2.text.includes('185×6, logged.'), 'L-9: with every row ticked it asks about the last: "logged"', m2);
@@ -563,7 +563,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap('#view [data-act="discard"]', 250);
     const m = await P.modal();
     ok(m && m.title === 'Discard this session?' && m.text.includes('Sets and cardio logged in this session will not be saved.'), 'L-17: one with a set logged asks first: "Discard this session?"', m);
-    await P.tap('#modal [data-act="mClose"]', 200);
+    await P.tap('#modal [data-act="mCancel"]', 200);
     ok(!!(await P.draft()), 'L-17: Cancel keeps it');
     await P.tap('#view [data-act="discard"]', 250); await mOk(P);
     ok(!(await P.draft()) && (await P.ev(() => window.__ironlog.state.sessions.length)) === 1, 'L-17: Discard drops it, and saves nothing');
@@ -1550,7 +1550,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const q2 = await P.modal();
     const r2 = (await P.draft()).ex[0].sets.map(x => [x.r, !!x.done]);
     ok(q1 && /45 reps is far past/.test(q1.text) && !q2 && r2[1][0] === 45 && r2[1][1], 'L-59: 45 reps asked about once and logged; 45 reps on the next set of the exercise is ticked with no question', { q1: q1 && q1.text, q2: q2 && q2.text, r2 });
-    if (q2) await P.tap('#modal [data-act="mClose"]', 200);
+    if (q2) await P.tap('#modal [data-act="mCancel"]', 200);
     await P.close();
     // 0 reps at a weight well under today's: logged as missed once, then not asked on the next such set.
     const Q = await lifter({ settings: { autoDone: false } });
@@ -1782,7 +1782,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         await X.ev(() => window.__ironlog.ACT.mClose()); await wait(120);
       }
       const words = ['Barbell Bench Press ✕ Total weight, bar included.', 'DB Curl ✕ Weight of one dumbbell.', 'Lat Pulldown ✕ Weight on the stack.', 'Pull-Up ✕ Weight you add. 0 for bodyweight.', 'Assisted Pull-Up (Machine) ✕ Assistance on the machine.'];
-      // A machine lift's sheet also says whether its machine is a stack or plates, which V's friend asked for (L-48, 2.80).
+      // A machine lift's sheet also says whether its machine is a stack or plates (L-48, 2.80).
       ok(said.every((t, i) => t === `${words[i]} Weights In lb kg${i === 2 ? ' Loaded With Stack Plates' : ''}`) && !/\bhelp\b|comparable/i.test(said.join(' ')),
         'L-38: each kind of lift\'s sheet says what to enter in a few words and its unit, and on a machine lift whether the machine is a stack or plates, nothing more (V, 2026-11-14 15:33; 2026-11-29): total with the bar, one dumbbell, the stack, the weight you add, the assistance; never "help" or machines compared', said);
       for (const w of [390, 320]) {
@@ -2715,7 +2715,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
      name. Every change below is made as a lifter makes it; after each, every session is on the machine it was on, but
      the one a pick moved. */
   if (run('L-47')) {
-    // L-47 (2.78.2; V's friend, 2026-11-25: several machines for one lift, the machine written into each session's
+    // L-47 (2.78.2, 2026-11-25: several machines for one lift, the machine written into each session's
     // note): a machine, cable or Smith lift's note sheet holds the machine's name and how it is set above the note,
     // kept with the machine, the note taking the typing (REV34-1: a note typed at once went into the name); the card
     // then says them under the lift's head, carried to the next session on it, and a setup typed for a machine with no
@@ -3012,8 +3012,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }
   }
 
-  /* ---------- L-48: a machine is loaded with a stack or plates, each machine its own, one tap from the workout (2.80;
-     V's friend, 2026-11-29: a plate-loaded machine read as a Stack column) ---------- */
+  /* ---------- L-48: a machine is loaded with a stack or plates, each machine its own, one tap from the workout (2.80,
+     2026-11-29: a plate-loaded machine read as a Stack column) ---------- */
   /* One lift on two machines: Cybex (last done Nov 8 at 200 x 12, 12, 12) and Hammer (60 lb), at a gym whose plates are
      listed with 2.5 lb ones (Your Gym). The lift's sheet says Loaded with, Stack or Plates, for the machine it is on: kept
      for that machine, as its kg or lb is (L-46), and read wherever that machine is in use (model.ts EXIn), never copied
@@ -3792,7 +3792,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
      machine lift has "Machine": the same sheet, the equipment it was done on listed by its last workout, its pencil to
      name it and say how it is set, and "Add Equipment". Naming the one in use keeps its numbers; adding one starts the
      lift there ("First time on Home Gym: ..."), with Undo; saved, the lift is on it next time, read from it alone; the
-     first one picked again reads its own history. "New Machine or Gym" goes (a user on 45° Hyperextension could not put
+     first one picked again reads its own history. "New Machine or Gym" goes (on 45° Hyperextension it gave no way to put
      the machine in) ---------- */
   if (run('L-61')) {
     const ok61 = okAs('L-61');
@@ -3948,7 +3948,9 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok62(m && m.kind === 'variation' && m.buttons.includes('Make Variation') && !m.buttons.includes('Make and Swap In'), 'from Edit Exercise the sheet says Make Variation', m && m.buttons);
     await P.page.fill('#varName', 'Spoto Press'); await P.tap('#modal [data-act="varMake"]', 300);
     r = await rec('Spoto Press');
-    ok62(r && r.from === 'bench' && !(await P.modal()) && /^Spoto Press made$/.test(await P.toast()) && !(await P.draft()).ex.some(b => b.exId === r.id), 'made from Edit Exercise: "Spoto Press made", in the library, nothing swapped', { r, t: await P.toast() });
+    m = await P.modal();
+    ok62(r && r.from === 'bench' && m && m.kind === 'exEdit' && /^Spoto Press made$/.test(await P.toast()) && !(await P.draft()).ex.some(b => b.exId === r.id), 'made from Edit Exercise: "Spoto Press made", in the library, nothing swapped, and back on the edit it was opened from (2.95.6)', { r, t: await P.toast(), kind: m && m.kind });
+    await P.tap('#modal [data-act="mCancel"]', 200);
     // Planned: added to the day from Plan's picker, it is the lateral raise on the plan, named by the variation.
     const lean = await rec('Side Raise Lean');
     await P.ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); L.openModal({ kind: 'picker', mode: 'addDay', day: 0, title: 'Add to Day 1', q: '', m: '' }); }); await wait(250);

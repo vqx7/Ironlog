@@ -10,7 +10,7 @@ import type { Ease } from './types';
 import { activeRoutine, cycleState, weekFrom, weekStart } from './live';
 import { state, ui } from './store';
 import { act } from './act';
-import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, openModal, render, renderModal, rerenderKeepScroll, sheetHeld } from './page';
 import { sayWith } from './toast';
 import { prefSet, DELOAD_ASK_KEY } from './storage';
 import { dayWorkout } from './routines';
@@ -199,7 +199,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
   injClear(t) {
     const id = t.dataset.id;
-    if (!id || !(state.injuries || []).some(i => i.id === id)) return;
+    if (!id || !(state.injuries || []).some(i => i.id === id) || sheetHeld()) return;
     openModal({ kind: 'injback', id });
   },
   injBackGo(t) {

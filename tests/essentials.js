@@ -95,7 +95,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await minus(); await A.page.waitForTimeout(150);
   const ask = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? document.getElementById('modal').innerText : ''; });
   ok(new RegExp('Remove set ' + n0 + '\\?').test(ask) && /typed, not ticked/.test(ask), 'with every row filled, − Set asks first and names the set', ask);
-  await ev(() => document.querySelector('#modal [data-act="mClose"]').click()); await A.page.waitForTimeout(100);
+  await ev(() => document.querySelector('#modal [data-act="mCancel"]').click()); await A.page.waitForTimeout(100);
   ok((await ev(() => window.__ironlog.state.draft.ex[0].sets.length)) === n0, 'Cancel keeps the set');
   await minus(); await A.page.waitForTimeout(150); await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await A.page.waitForTimeout(150);
   ok((await ev(() => window.__ironlog.state.draft.ex[0].sets.length)) === n0 - 1 && /Set removed/.test(await ev(() => document.getElementById('toast').innerText)) && !!(await ev(() => document.querySelector('#toast button'))), 'confirmed: removed, with an Undo');

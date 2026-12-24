@@ -329,7 +329,7 @@ body.modal-open #page{overflow-y:hidden}
    types, and a text box shown to copy, stay selectable: the root's rule and the body's above carry the rest, and
    this one gives typing its selection back. */
 input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-/* iOS 26's home-screen app (r51; two iPhone users, 2026-10-17: the tab bar
+/* iOS 26's home-screen app (r51; testers' iPhones, 2026-10-17: the tab bar
    rises and the page shrinks when tapping through the tabs, on History,
    Settings and sometimes Plan). With viewport-fit=cover and the translucent
    status bar, iOS 26 gives a page shorter than the screen a viewport shorter

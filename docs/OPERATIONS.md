@@ -13,7 +13,7 @@ date below is more than 14 days old, or when a line that is not OK names no row 
 Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
 with a recommendation), **GATE** (placed before anyone new is invited).
 
-Last checked: 2026-12-22 (2.95.5)
+Last checked: 2026-12-23 (2.95.6)
 Backup last seen: 2026-12-22
 
 | Area | What | Status | Evidence | Row |
@@ -46,16 +46,16 @@ Backup last seen: 2026-12-22
 | Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run and the ping are scheduled here, the backup in V's private repository | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
 | Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
-| Handover | V's plan, notes and decisions on the computer that does the work, with a second copy kept somewhere private | GAP | In `private/` on V's laptop since 2026-12-22, never in this repository (`tests/hygiene.js` 17); the second copy waits on two steps of his | NEW-430 |
+| Handover | V's plan, notes and decisions on the computer that does the work, with a second copy kept somewhere private | OK | In `private/` on V's laptop since 2026-12-22, never in this repository (`tests/hygiene.js` 17); its second copy is in V's private repository `ironlog-notes` since 2026-12-23, sent at the end of each session | NEW-430 |
 | Handover | One page a human engineer can start from in a day | GAP | None | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
 | Process | Nothing merges unless every job is green on the exact head commit | OK | CLAUDE.md rule 1; a ruleset on `main` requires a pull request and the `test` check, which waits on every job, and its bypass list is empty (read from GitHub and seen by V, 2026-12-21) | |
-| Process | The live site changes only through `main`, and only with V's approval | GAP | Since 2.95.4, live 2026-12-22, one job on `main` publishes, through the `github-pages` environment, and the daily check fails if any part is undone (`scripts/operations.js`). V did its steps on 2026-12-22 and a push to `gh-pages` changed nothing; a workflow naming another environment got through (NEW-395), so it is OK once the Claude app is suspended. With NEW-390 | NEW-389 |
+| Process | The live site changes only through `main`, and only with V's approval | OK | Since 2.95.4, live 2026-12-22, one job on `main` publishes, through the `github-pages` environment, and the daily check fails if any part is undone (`scripts/operations.js`). V did its steps on 2026-12-22 and a push to `gh-pages` changed nothing. A workflow naming another environment got through that day; since 2026-12-23 neither the laptop's token nor the claude.ai chats can change a workflow, each shown by a refused push (NEW-395). With NEW-390 | NEW-389 |
 | Process | No test removed or loosened without a written reason | OK | The `trust` job (`scripts/testtrust.js`) | |
 | Process | A GitHub run takes about 30 minutes, not an hour | GAP | Eight shards a browser: 41 minutes for 2.95.1's passing run, against 70 to 77; main skips its repeat on the same files, about a minute | NEW-350 |
 | Process | A release goes live within days of its run turning green | OK | V, 2026-12-21: merged as soon as its run is green (CLAUDE.md rule 5); 2.92 to 2.95.1 went live that day | |
 | Process | One handoff document for the project, replaced in place each release | OK | docs/HANDOFF.md; deleting the older ones waits on V | NEW-351 |
-| Process | Tests named by what they check, not by release | GAP | 79 suites named by release | CA-1 |
+| Process | Tests named by what they check, not by release | GAP | 70 suites named by release, a list `tests/hygiene.js` lets only shrink | CA-1 |
 | Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | OK | Compared: docs/SYNC-CHOICE.md. Ours stays (V, 2026-12-22) | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
 | Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
