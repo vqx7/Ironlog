@@ -4,18 +4,16 @@
    `act`; one to the session in progress alone leaves the caches as they are
    (inProgress). */
 
-import type { DraftSet, Exercise, MachineKind } from './types';
+import type { Exercise, MachineKind } from './types';
 import { isDate, isNum, numIn, today, uid } from './util';
 import { onMachines } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
-import { nextSet, notWarm, setLoad } from './session';
+import { rowForNew, setLoad } from './session';
 import { rirScale } from './effort';
 import {
   appU,
   draftMachine,
-  effU,
-  effW,
   EX,
   fmtWOf,
   fromDOf,
@@ -39,7 +37,18 @@ import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { carried } from './workstate';
 import type { Tap } from './workstate';
-import { appMade, blockWords, distIn, fillSets, parseSets, refreshBlock, refreshEx } from './worksets';
+import {
+  appMade,
+  blockWords,
+  distIn,
+  fillSets,
+  loadIn,
+  loadOut,
+  newSetLoad,
+  parseSets,
+  refreshBlock,
+  refreshEx
+} from './worksets';
 import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
@@ -330,19 +339,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const bi = Number(t.dataset.b);
     const d = state.draft;
     const b = d && d.ex[bi];
-    if (!b) return;
-    const nx = b.sets[nextSet(b, notWarm)];
-    const w =
-      nx && nx.w != null
-        ? nx.w
-        : b.sets
-            .filter(x => !x.warm && +(x.w ?? 0) > 0)
-            .map(x => +(x.w ?? 0))
-            .pop();
+    if (!d || !b) return;
+    const { w } = newSetLoad(b, d.date);
     openModal({
       kind: 'cal',
       b: bi,
-      w: w != null ? fmtWOf(EX(b.exId), w) : '',
+      w: loadIn(EX(b.exId), w),
       at: '',
       pred: b.plan && isNum(+b.plan.rir) ? Math.min(CAL_PRED_MOST, Math.round(+b.plan.rir)) : 1,
       total: ''
@@ -371,27 +373,16 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       renderModal();
     };
     if (!ex.bw && !(w != null && w > 0)) return no('Enter the load.');
+    if (ex.assist && w == null) return no('Enter the help.');
     if (!(at >= 1)) return no('Enter the rep you would normally have stopped at.');
     if (!(tot >= at)) return no('Total reps to failure should be at least the rep you would have stopped at.');
     if (tot > CAL_MOST) return no('That is more than 100 reps. Check the number.');
-    const set: DraftSet = {
-      w: null,
-      r: tot,
-      rir: 0,
-      warm: false,
-      drop: false,
-      done: true,
-      cal: { at, pred }
-    };
-    // Typed in the lift's unit, which the sheet asks it in, and kept with it.
-    setLoad(set, kg(ex, Math.max(0, w || 0)), liftU(ex));
     act(
       () => {
-        // The next set with no reps typed in it, so a set typed and not ticked is kept; with none, the next.
-        let si = nextSet(b, x => notWarm(x) && x.r == null);
-        if (si < 0) si = nextSet(b, notWarm);
-        if (si >= 0) b.sets[si] = set;
-        else b.sets.push(set);
+        const { row } = rowForNew(b);
+        // Typed in the lift's unit, which the sheet asks it in, and kept with it.
+        setLoad(row, loadOut(ex, kg(ex, w || 0)), liftU(ex));
+        Object.assign(row, { r: tot, rir: 0, done: true, cal: { at, pred } });
       },
       { inProgress: true }
     );
@@ -611,18 +602,18 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       renderModal();
       return;
     }
-    const fi = nextSet(b, notWarm);
-    const defW = fi >= 0 ? effW(b, fi, d.date) : null;
-    const got = parseSets(txt, EX(b.exId), defW, null, rirScale() === 'rpe', fi >= 0 ? effU(b, fi, d.date) : null);
+    // Reps typed alone take the load the row they go in shows, one to be added included.
+    const to = newSetLoad(b, d.date);
+    const got = parseSets(txt, EX(b.exId), to.w, null, rirScale() === 'rpe', to.u);
     if (got) {
       // The text is the rows' now, so a question about one of them keeps no sheet under it.
       m.dirty = false;
-      const n = fillSets(m.b, got);
+      const filled = fillSets(m.b, got);
       const now = ui.modal;
       if (!(now && now.kind === 'confirm')) {
         closeModal();
         rerenderKeepScroll();
-        sayWith('setsFilledDone', { n });
+        sayWith('setsFilledDone', filled);
       }
       return;
     }

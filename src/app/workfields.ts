@@ -6,7 +6,6 @@ import { act } from './act';
 import { CARDIOL, CWHENL } from './library';
 import { isMissed } from './formulas';
 import { today, numIn, isDate, EPS } from './util';
-import { LOAD_MAX, LOAD_MIN } from './normalize';
 
 import { log } from './storage';
 import { EX, fromDOf, liftU } from './live';
@@ -44,7 +43,8 @@ import {
   stepAt,
   doneChanged,
   notePrAtFocus,
-  onLiftDraw
+  onLiftDraw,
+  loadOut
 } from './worksets';
 import { LIMITS, within } from './records';
 
@@ -118,18 +118,10 @@ export function workoutInput(t: Field): boolean {
       () => {
         if (t.dataset.f === 'w') {
           const bx = d.ex[bi];
-          const as = !!bx && !!EX(bx.exId).assist;
-          /* fromD of a number is a number (null only for no number), so 0 never
-             stands in. Within the bounds a save keeps, in kilograms (until
-             then 660 of help and 20000 in the unit typed). */
-          const kg =
-            n == null
-              ? null
-              : as
-                ? -Math.min(fromDOf(bx && EX(bx.exId), Math.abs(n)) ?? 0, -LOAD_MIN)
-                : Math.min(fromDOf(bx && EX(bx.exId), Math.max(n, 0)) ?? 0, LOAD_MAX);
+          const ex = bx && EX(bx.exId);
+          const kg = loadOut(ex || {}, n == null ? null : fromDOf(ex, n));
           // Typed in the lift's unit, which the field shows it in (fromDOf), and kept with it.
-          setLoad(s, kg === 0 ? 0 : kg, bx ? liftU(EX(bx.exId)) : null);
+          setLoad(s, kg, ex ? liftU(ex) : null);
           carried.delete(s);
           if (kg == null) own.delete(s);
           else own.add(s);

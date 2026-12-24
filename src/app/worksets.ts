@@ -57,7 +57,19 @@ import {
   itemName
 } from './live';
 import { sessionShown, state, ui } from './store';
-import { lastDup, effTarget, newRow, blockDone, madeLoad, nextSet, notWarm, setLoad } from './session';
+import {
+  lastDup,
+  effTarget,
+  newRow,
+  newSetAt,
+  rowForNew,
+  blockDone,
+  madeLoad,
+  nextSet,
+  notWarm,
+  setLoad
+} from './session';
+import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
@@ -409,6 +421,13 @@ export function prBeat(exId: string, s: DraftSet, at: ReadDay, pr: string, befor
 /** A load as its field shows it: the help on an assisted lift, blank for none. */
 export const loadIn = (ex: ExerciseLike | null | undefined, w: number | null | undefined): string =>
   w == null ? '' : fmtWOf(ex, ex && ex.assist ? -w : w);
+/** A load a lifter gave, in kilograms, as a set keeps it: the help below 0 on an assisted lift, a load never under 0 on
+    any other, within the bounds a save keeps. Everything that takes a set's load from the lifter goes through it. */
+export function loadOut(ex: { assist?: boolean | undefined }, given: number | null): number | null {
+  if (given == null) return null;
+  const w = ex.assist ? -Math.min(Math.abs(given), -LOAD_MIN) : Math.min(Math.max(given, 0), LOAD_MAX);
+  return w === 0 ? 0 : w;
+}
 
 /** Seconds a timed hold's minus and plus step by: one second is too fine a step to tap toward a 30 to 60 s hold. */
 export const STEP_SECONDS = 5;
@@ -1699,32 +1718,34 @@ export function parseSets(
     defU
   );
 }
-/* Sets typed for a lift fill its rows from the next one to do (nextSet), each
+/** The load the row a new set of a lift goes in (newSetAt) has or shows in grey, one to be added included, with its unit. */
+export function newSetLoad(b: DraftBlock, date: string): { w: number | null; u: Unit | null } {
+  const at = newSetAt(b);
+  const to = at < b.sets.length ? b : { ...b, sets: [...b.sets, newRow()] };
+  return { w: effW(to, at, date), u: effU(to, at, date) };
+}
+/* Sets typed for a lift each go in the row a new set goes in (rowForNew),
    ticked; a set far off is left for setDone's question, as a tick asks it
    (not 1000x8 saved as typed, a 1285 kg PR). On an
    assisted lift the numbers typed or said are the machine's help. */
-/** Fills a lift's rows with typed sets, ticked unless one is far off (then asked about); how many sets were typed. */
-export function fillSets(bi: number, list: TypedSet[]): number {
+/** Puts typed sets in a lift's free rows, ticked unless one is far off (then asked about); how many were typed, and how many of them were added as new rows. */
+export function fillSets(bi: number, list: TypedSet[]): { n: number; added: number } {
   const d = state.draft;
   const b = d && d.ex[bi];
-  if (!d || !b) return 0;
-  if (EX(b.exId).assist) for (const p of list) if (p.w > 0) p.w = -p.w;
-  let far = -1;
+  if (!d || !b) return { n: 0, added: 0 };
+  const ex = EX(b.exId);
+  let far = -1,
+    added = 0;
   const ticked: DraftSet[] = [];
   act(
     () => {
-      let si = nextSet(b, notWarm);
-      if (si < 0) si = b.sets.length;
       for (const p of list) {
-        if (si >= b.sets.length) b.sets.push(newRow());
-        const x = b.sets[si];
-        if (!x) break;
+        const { at: si, row: x, added: isNew } = rowForNew(b);
+        if (isNew) added++;
         // With the unit it was typed in (parseSets), else the one the app made it in.
-        setLoad(x, p.w, p.u ?? (p.w ? unitOnGrid(p.w) : null));
+        setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null));
         x.r = p.r;
         x.rir = p.rir;
-        x.warm = false;
-        x.drop = false;
         x.done = !oddLoad(b, si, d.date) && !oddReps(b, x);
         // Ticked here by the app, it keeps what was asked of it, and is scored, as a set ticked by its button is; one
         // far off is ticked, and keeps it, when its question is answered (setDone).
@@ -1734,7 +1755,6 @@ export function fillSets(bi: number, list: TypedSet[]): number {
           ticked.push(x);
         }
         if (!x.done && far < 0) far = si;
-        si++;
       }
     },
     // Many rows filled and ticked at once: Undo takes them all back (docs/RULES.md U).
@@ -1746,5 +1766,5 @@ export function fillSets(bi: number, list: TypedSet[]): number {
     rerenderKeepScroll();
     setDone(bi, far, true);
   }
-  return list.length;
+  return { n: list.length, added };
 }
