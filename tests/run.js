@@ -6,7 +6,7 @@
 //   node tests/run.js --shard 2/8    the second eighth only (the GitHub workflow runs eight at once)
 //   IRONLOG_JOBS=2 npm test          the same as --jobs 2
 //   node tests/run.js --browser webkit   the same suites in WebKit, the engine of every iPhone browser
-const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');
+const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const {share}=require('./shards');
 fs.mkdirSync('screenshots',{recursive:true});
 const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','typed-sets','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','sql-two','backup','operations','tested','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks'];
 // The standalone build (dist/) runs the user-facing suites again.
@@ -58,13 +58,8 @@ if(!(shard[1]>=1&&shard[0]>=1&&shard[0]<=shard[1])){console.error('--shard is i/
 const all=wk
   ?[...suites.filter(s=>!WEBKIT_SKIP[s]).map(s=>({s,tag:' (WebKit)',env:{IRONLOG_BROWSER:'webkit'}})),...distSuites.filter(s=>!WEBKIT_SKIP[s]).map(s=>({s,tag:' (standalone build in WebKit)',env:{IRONLOG_BROWSER:'webkit',IRONLOG_FILE:'dist/index.html'}}))]
   :[...suites.map(s=>({s,tag:'',env:{}})),...distSuites.map(s=>({s,tag:' (standalone build)',env:{IRONLOG_FILE:'dist/index.html'}}))];
-/* A shard takes every n-th run, so the long suites spread across shards. A suite added once the shards are
-   balanced runs after every other (LAST), so each run before it keeps its shard: put before the standalone
-   build's reruns, three new suites would move every rerun to another shard, and the longest shard is within
-   minutes of its limit (.github/workflows/publish.yml). */
-const LAST=new Set(['sql-rows','sql-two','backup','operations','tested','rows','frame','wording','sql-docs','sql-errors','errlog','supabase-real','breaks']);
-const ordered=[...all.filter(x=>!LAST.has(x.s)),...all.filter(x=>LAST.has(x.s))];
-const mine=ordered.filter((_,i)=>i%shard[1]===shard[0]-1);
+// A shard takes its share by how long each run took on GitHub (tests/shards.js).
+const mine=share(all,shard[1],browserName).shards[shard[0]-1];
 
 /* Both builds once, before anything runs: scripts/build.js starts by
    deleting dist/, so a suite rebuilding it would pull it from under another.

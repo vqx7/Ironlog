@@ -18,12 +18,11 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   build r149), which ends Stack 1.
 - **2.95.6 is under way** on the branch `r150` (build r150): the unit in All-Time Bests (NEW-407), minus and plus after
   "+ Drop" or "+ Set" (NEW-420), and the ✕ that threw typed text away (NEW-421).
-  Pull request #164, pushed on V's yes (2026-12-23). Its first run failed on one check of `session` that expected the old
-  way (NEW-421), corrected in a second commit. Once its run is green, V tries the preview; it is merged only on his word.
-- **2.95.7 is built** on the branch `r151` (build r151), stacked on r150, on V's yes of 2026-12-23: where a typed set goes
-  (NEW-434), a calibration set's help on an assisted machine (NEW-436), what a tracker row names (NEW-433), and why two
-  suites stop on the standalone build (NEW-435, not a problem). Its pull request waits until V has tried 2.95.6, because
-  the preview shows only the latest one (V, 2026-12-23). It isn't merged without his word either.
+  Pull request #164, its run green on 67c1007c. V tried the preview and it looks fine; he said not to merge yet.
+- **2.95.7 is built** on the branch `r151` (build r151), stacked on r150, its pull request based on r150: where a typed
+  set goes (NEW-434), a calibration set's help on an assisted machine (NEW-436), what a tracker row names (NEW-433), why
+  two suites stop on the standalone build (NEW-435, not a problem), and GitHub's shards shared out by time. Not merged
+  without V's word.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
@@ -67,14 +66,15 @@ the session started from an old copy.
 
 1. 2.95.6, then 2.95.7, to live. Then what V answered on 2026-12-22, 19:52; each is a release of its own and stores nothing new
    (`private/week-and-machine-plan.md`):
-   - **2.95.8: go, on conditions.** The one rule for a week (NEW-396), once 2.95.7 is live. It merges only when the whole
+   - **2.95.8: go, on conditions.** The one rule for a week (NEW-396), stacked on 2.95.7. It merges only when the whole
      `npm test` passes, the engine suite run to its end and no check loosened, and V has first seen the list of every
      number that changes: its screen, before, after and why the new one is right, on made-up lifters.
-   - 2.95.7 (above): its pull request once V has tried 2.95.6.
    - **2.95.9: not a go.** Yes to the idea of the gray reps as today's target (NEW-413). Build nothing: V first sees a
      picture at phone size, today beside the new one, and how a set checked without looking can't log reps nobody did.
-   - V tries each release on its preview before it merges, in three steps or fewer, never several saved up; at 2.96 a
-     careful try with a backup from each phone first; at 2.99 and 3.5 a whole workout. Remind him (V, 2026-12-23).
+   - V tried 2.95.6 on its preview on 2026-12-23: it looks fine. He will try the later ones together, once 2.97, 2.98 and
+     possibly 2.99 are in, and **nothing merges until he says so** (V, 2026-12-23). Each preview holds every release under
+     it. Remind him when they are in. This stops at rule 5's limits (two open, green for three days), and the daily check
+     will email him; he was told, with the choice of letting the small fixes go live first.
    - While 2.96 is built, work that touches no code can go beside it: the new workout screen drawn for 3.1 and shown to V
      (he said it "could be a good idea"), the evidence behind the math, the ready-made routines against their sources.
 2. Nine documents about saving from V's project, into `private/archive/`, before 2.96 (NEW-431). V said yes to copying

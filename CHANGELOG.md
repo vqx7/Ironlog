@@ -12,7 +12,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Calibration Set" follows the same rule, and opens on the weight its row shows.
 - On an assisted machine, "Calibration Set" asks for the help ("Assist") and saves it as help. Until now it saved it as
   weight added.
-- For the project: a tracker row must name something that can be opened from this repository.
+- For the project: a tracker row must name something that can be opened from this repository, and GitHub's tests are shared
+  out by how long each takes, so the longest part should take about 26 minutes instead of 37. Every test still runs.
 
 ## 2.95.6
 

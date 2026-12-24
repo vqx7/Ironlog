@@ -81,6 +81,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const newRelease = files.filter(f => /^r\d/.test(f) && !RELEASE_NAMED.has(f));
   ok(newRelease.length === 0, 'no new suite is named for a release: a new check goes in the suite of the feature it checks', newRelease);
   ok([...RELEASE_NAMED].every(f => files.includes(f)), 'when a release-named suite moves into feature suites, its name leaves that list, so the list only shrinks', [...RELEASE_NAMED].filter(f => !files.includes(f)));
+  // 2.95.7: on GitHub each run is in exactly one shard, a suite with no time kept yet included, and the longest shard is near its even share.
+  const { share } = require('./shards');
+  const namesOf = k => (run.match(new RegExp(`const ${k}=\\[([^\\]]*)\\]`)) || ['', ''])[1].match(/[^',]+/g) || [];
+  const runs = [...namesOf('suites').map(s => ({ s, env: {} })), ...namesOf('distSuites').map(s => ({ s, env: { IRONLOG_FILE: 'dist/index.html' } })), { s: 'a-new-suite', env: {} }];
+  for (const browser of ['chromium', 'webkit']) {
+    const { shards, load } = share(runs, 8, browser), dealt = shards.flat(), even = load.reduce((a, b) => a + b, 0) / 8;
+    ok(runs.length > 200 && dealt.length === runs.length && runs.every(x => dealt.includes(x)) && Math.max(...load) <= even * 1.15, `every run is in exactly one of GitHub's eight shards, the longest near an even share (${browser}: ${Math.round(Math.max(...load) / 60)} min of ${Math.round(even / 60)})`, { runs: runs.length, dealt: dealt.length, load });
+  }
   const missing = [...listed].filter(n => !files.includes(n));
   ok(missing.length === 0, 'every suite run.js names exists', missing);
   // r44: the suite table moved to tests/SUITES.md; it keeps a row for every suite.
