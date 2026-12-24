@@ -30,7 +30,7 @@ import { trendEnds, trendScope, trendW, ENDS_PAIRED_FROM } from './trend';
 import { estInLoad, loadNote } from './loads';
 import { prName } from './prs';
 import { sessionTag, sessionWord } from './analytics';
-import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt } from './weeks';
+import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt, leftOutTxt } from './weeks';
 import { FALL_WHY, STALL_WHY, musTrend } from './coach';
 import { whyTarget } from './session';
 import { REGION_KEY, prefSet } from './storage';
@@ -68,7 +68,6 @@ import {
   easierText,
   EX,
   exName,
-  firstFullWeek,
   fmtBody,
   freeMode,
   hasTarget,
@@ -86,8 +85,8 @@ import {
   sortedSessions,
   stallWords,
   suggest,
-  weekNeed,
-  weekSessions,
+  streakWhy,
+  adherence,
   weekFrom,
   weekStart,
   weekStats,
@@ -1041,7 +1040,7 @@ const CARDIO_WEEKS = 8;
    way and the one before it, by the block length picked here, Auto ending a block at a lighter, rest or missed week
    (blocksIn). Side by side, never as a percentage. */
 /** What a block is and what its averages count, behind the block length's i. */
-const BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week. Auto ends a block at a lighter, rest, or missed week. Averages count full weeks trained and leave out lighter and rest weeks.`;
+const BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week. Auto ends a block at a lighter, rest, or missed week. Averages count full weeks trained and leave out lighter weeks, rest weeks, and weeks with a break.`;
 /** This Block vs Last: its dates, its table (a dash for a figure with nothing to read) and the block length. */
 function blockBody(): TemplateResult {
   const b = blocks();
@@ -1060,10 +1059,7 @@ function blockBody(): TemplateResult {
   const row = (label: string, a: string, c: string): TemplateResult =>
     html`<tr><th>${label}</th><td class="num">${a}</td><td class="num">${L ? c : '–'}</td></tr>`;
   const left = (x: Block): string =>
-    [
-      x.missed ? `${x.missed} week${x.missed === 1 ? '' : 's'} missed` : '',
-      x.light ? `${x.light === 1 ? 'a lighter week' : `${x.light} lighter weeks`} left out` : ''
-    ]
+    [x.missed ? `${x.missed} week${x.missed === 1 ? '' : 's'} missed` : '', leftOutTxt(x.light, x.rest, x.brk)]
       .filter(Boolean)
       .join(' and ');
   const notes = [left(b.now) ? `This block: ${left(b.now)}.` : '', L && left(L) ? `Last: ${left(L)}.` : '']
@@ -1084,25 +1080,26 @@ function blockBody(): TemplateResult {
 /* The streak first (weeks in a row with the workouts the routine plans), then the last 8 weeks of days, a day on a rest
    break dashed, each past day opening that date; adherence over the 4 full weeks before this one; This Block vs Last;
    and cardio minutes when cardio is logged. */
+/* A streak of 0, or one waiting on a workout left open, says why where it stands, with the way on a tap away: the open
+   workout, or Take a Break on the day of the workout missed, as a rest day, which gives the week back. */
+/** The reason under the streak, with its button, or nothing. */
+function whyLine(): Part {
+  const w = streakWhy();
+  if (!w) return nothing;
+  const go = w.open
+    ? html` <button class="linkbtn tall" data-act="wkResume">Open It</button>`
+    : w.day
+      ? html` <button class="linkbtn tall" data-act="brkOpen" data-k="rest" data-d=${w.day}>It Was a Rest Day</button>`
+      : nothing;
+  return html`<p class="small muted u-m0-0-8" id="skWhy">${w.text}.${go}</p>`;
+}
+
 /** Consistency: the streak, the last 8 weeks of days, adherence, the blocks and cardio. */
 function consistencySec(cur: string): TemplateResult {
   const sk = weekStreak();
   const R = activeRoutine();
   const sessDates = new Set(Object.keys(dateIndex().byDate));
-  const firstWk = firstFullWeek();
-  let done4 = 0,
-    need4 = 0,
-    wks4 = 0;
-  for (let k = 1; k <= AVG_WEEKS; k++) {
-    const ws = addDays(cur, -WEEK_DAYS * k);
-    if (!firstWk || ws < firstWk) break;
-    // What the week asked for, as the streak reads it (the routine as recorded by its sessions, less its breaks).
-    const nw = weekNeed(ws);
-    if (nw <= 0) continue;
-    wks4++;
-    done4 += Math.min(weekSessions(ws), nw);
-    need4 += nw;
-  }
+  const { weeks: wks4, done: done4, need: need4 } = adherence();
   const planned = !freeMode() && R.days.some(d => !d.rest);
   // Rounded once, so the fold and the i agree.
   const adher = wks4 && need4 > 0 ? Math.round((Math.min(done4, need4) / need4) * PERCENT) : null;
@@ -1154,7 +1151,7 @@ function consistencySec(cur: string): TemplateResult {
   const need = R && !freeMode() ? sk.need : 0;
   const streak = noLog()
     ? nothing
-    : html`<div class="sstreak"><span class="skn">${sk.weeks}</span><span class="skt">week streak<span>Best: ${sk.best} week${sk.best === 1 ? '' : 's'}.${need ? ` ${need} workout${need === 1 ? '' : 's'} a week planned.` : ''}</span></span></div>`;
+    : html`<div class="sstreak"><span class="skn">${sk.weeks}</span><span class="skt">week streak<span>Best: ${sk.best} week${sk.best === 1 ? '' : 's'}.${need ? ` ${need} workout${need === 1 ? '' : 's'} a week planned.` : ''}</span></span></div>${whyLine()}`;
   const grid = html`${rangeChips('heat', logWks, GRID_WEEKS)}<div class="heat-h">${daysFrom(weekFrom()).map(d => html`<span>${d[0]}</span>`)}</div><div class="heat">${squares}</div><p class="small muted u-m6-0-0">${span >= logWks ? 'Since your first workout.' : `Last ${span} weeks.`}${
     rests ? ' Dashed: a rest day.' : ''
   }</p>`;

@@ -15,7 +15,7 @@ import { log } from './storage';
 import {
   appU,
   bodyU,
-  breakOn,
+  weekWord,
   EX,
   hasTarget,
   IDX,
@@ -579,18 +579,7 @@ function chartDefaults(C: ChartLib, muted: string): void {
 /** The weekly hard sets of the muscle picked on Stats, with its target band. */
 /* A week a break or a lighter week holds (V, 2026-12-07: what was marked as a deload or rest "can be a different
    looking" bar, still counted): striped in its own colour and named under its date. Read as the weekly averages read
-   it: a lighter week (idxLightWeeks), a deload, rest days or a workout skipped. */
-/** The word under a week on the weekly charts: Deload, Rest, Lighter or Skipped; null for an ordinary week. */
-function breakWord(I: Idx, w: string): string | null {
-  const days = Array.from({ length: WEEK_DAYS }, (_, i) => addDays(w, i));
-  const br = days.map(d => breakOn(d));
-  if (br.some(b => b && b.k === 'rest')) return 'Rest';
-  if (br.some(b => b && b.k === 'deload')) return 'Deload';
-  if (I.lightWk[w]) return 'Lighter';
-  return (state.breaks || []).some(b => b.k === 'skip' && b.on >= w && b.on <= addDays(w, WEEK_DAYS - 1))
-    ? 'Skipped'
-    : null;
-}
+   it, from the one reading of a week (weekWord): a lighter week, a deload, a week eased by a rest day or a workout skipped. */
 /** A bar's fill striped in its colour (#rrggbb, with an alpha for a faded bar), for a week a break holds (above). */
 function stripes(col: string, alpha = ''): CanvasPattern | string {
   const r = window.devicePixelRatio || 1;
@@ -617,11 +606,10 @@ function stripes(col: string, alpha = ''): CanvasPattern | string {
 }
 /** The x labels of a weekly chart with each break week's word under its date, and which weeks those are. */
 function breakAxis(
-  I: Idx,
   win: readonly { wk: string; fut: boolean }[],
   labels: readonly string[]
 ): { labels: (string | string[])[]; off: boolean[] } {
-  const words = win.map(w => (w.fut ? null : breakWord(I, w.wk)));
+  const words = win.map(w => (w.fut ? null : weekWord(w.wk)));
   return { labels: labels.map((l, i) => (words[i] ? [l, words[i] || ''] : l)), off: words.map(Boolean) };
 }
 
@@ -673,7 +661,7 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
       }
     };
     const labels = weekAxis(win, mOpts);
-    const ax = breakAxis(I, win, labels);
+    const ax = breakAxis(win, labels);
     mkChart('chMuscle', {
       type: 'bar',
       data: {
@@ -919,7 +907,7 @@ function volumeChart(I: Idx, sFirst: string | null, { blue, green, muted, yellow
     vo.scales.x.stacked = true;
     vo.scales.y.stacked = true;
     const labels = weekAxis(win, vo);
-    const ax = breakAxis(I, win, labels);
+    const ax = breakAxis(win, labels);
     vo.plugins.tooltip = {
       filter: it => it.raw != null,
       callbacks: {

@@ -102,6 +102,10 @@ import {
   recentLighterIn,
   regionBalanceIn,
   weekNeedIn,
+  weekKindIn,
+  weekWordIn,
+  adherenceIn,
+  streakWhyIn,
   deloadDueIn,
   weekRecordedIn,
   weekRoutineIn,
@@ -327,6 +331,14 @@ export const muscleStatus = live(muscleStatusIn);
 export const recentLighter = live(recentLighterIn);
 export const regionBalance = live(regionBalanceIn);
 export const weekNeed = live(weekNeedIn);
+/** What kind of week the one starting on a date was, the one reading every screen shares (weekReadIn). */
+export const weekKind = live(weekKindIn);
+/** The word under a week on the weekly charts, or null (weekReadIn). */
+export const weekWord = live(weekWordIn);
+/** The planned sessions done and asked for over the last full weeks (adherenceIn). */
+export const adherence = live(adherenceIn);
+/** Why the streak stands at 0, or the workout it waits on, or null (streakWhyIn). */
+export const streakWhy = live(streakWhyIn);
 /** The run of straight weeks of training when Today asks about a deload, else null (deloadDueIn). */
 export const deloadDue = live(deloadDueIn);
 /** The sessions a week planned as its own sessions recorded it, or null (weekRecordedIn). */

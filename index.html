@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.23-r151">
+<meta name="app-build" content="2026.12.23-r152">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2511,8 +2511,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.7";
-  var APP_VERSION = "2026.12.23-r151";
+  var DISPLAY_VERSION = "2.95.8";
+  var APP_VERSION = "2026.12.23-r152";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -2834,6 +2834,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       _pace: null,
       _plates: null,
       _units: null,
+      _weeks: null,
       _keys: null
     };
   }
@@ -7928,7 +7929,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const lightWk = idxLightWeeks(
       sessions,
       byEx,
-      (d3) => deloadDayIn(M3, d3),
+      (d3) => {
+        const b2 = breakOnIn(M3, d3);
+        return b2 && b2.k === "deload" ? spanDays(b2) : 0;
+      },
       (d3) => weekStartIn(M3, d3)
     );
     const prs = [];
@@ -8196,11 +8200,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             x2.tag = x2.deload ? "deload" : "light";
             x2.deload = false;
             x2.light = false;
-            (wkAuto[k2] || (wkAuto[k2] = { n: 0, l: 0 })).n++;
+            (wkAuto[k2] || (wkAuto[k2] = { n: 0, l: 0, up: 0 })).n++;
             prev.push(x2);
             continue;
           }
-          const o3 = wkAuto[k2] || (wkAuto[k2] = { n: 0, l: 0 });
+          const o3 = wkAuto[k2] || (wkAuto[k2] = { n: 0, l: 0, up: 0 });
           o3.n++;
           if (ref2.length >= 2) {
             const mL = Math.max(...ref2.map((q) => q.topL)), mT = Math.max(...ref2.map((q) => q.tRaw == null ? -Infinity : q.tRaw));
@@ -8215,7 +8219,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
                 for (const q of inRun) {
                   q.auto = false;
                   q.keep = true;
-                  wkAuto[weekOf(q.date)].l--;
+                  wkAuto[weekOf(q.date)].up++;
                 }
                 removeWhere(prev, (q) => inRun.some((m3) => sameRR(q.rr, m3.rr)));
                 prev.push(...inRun);
@@ -8228,6 +8232,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           prev.push(x2);
         }
       }
+    for (const o3 of Object.values(wkAuto)) {
+      if (o3.up * 2 > o3.l) o3.l -= o3.up;
+      else o3.up = 0;
+    }
+    for (const xs of Object.values(byEx)) for (const x2 of xs) if (x2.keep && !wkAuto[weekOf(x2.date)].up) x2.wkLight = true;
     for (const id of Object.keys(byEx))
       for (const exps of machinesOf(byEx[id])) {
         const prev = [];
@@ -8249,31 +8258,34 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     return wkAuto;
   }
-  function lighterTally(sessions, byEx, deloadOn, weekOf) {
+  function lighterTally(sessions, byEx, deloadDays, weekOf) {
     const lifts = {}, done = {};
     for (const xs of Object.values(byEx))
       for (const x2 of xs || []) {
         lifts[x2.sid] = (lifts[x2.sid] || 0) + 1;
-        if (lighter(x2) || x2.tag != null && x2.short === "sets") done[x2.sid] = (done[x2.sid] || 0) + 1;
+        if (lighter(x2) || x2.wkLight || x2.tag != null && x2.short === "sets") done[x2.sid] = (done[x2.sid] || 0) + 1;
       }
     const lit = (sid) => (done[sid] || 0) > 0 && (done[sid] || 0) * 2 >= (lifts[sid] || 0);
     const weeks = {};
     for (const x2 of sessions) {
       const k2 = weekOf(x2.date);
-      const w2 = weeks[k2] || (weeks[k2] = { all: 0, light: 0, tail: 0 });
+      const w2 = weeks[k2] || (weeks[k2] = { all: 0, light: 0, tail: 0, set: false, last: "" });
       w2.all++;
       if (lit(x2.id)) {
+        const days = deloadDays(x2.date);
         w2.light++;
-        w2.tail = x2.deload || deloadOn(x2.date) ? w2.tail + 1 : 0;
+        w2.last = x2.date;
+        w2.tail = x2.deload || days > 0 ? w2.tail + 1 : 0;
+        if (days > 1) w2.set = true;
       } else w2.tail = 0;
     }
-    return { weeks, lighter: lit };
+    return weeks;
   }
-  function idxLightWeeks(sessions, byEx, deloadOn, weekOf) {
-    const lightWk = {};
-    const T2 = lighterTally(sessions, byEx, deloadOn, weekOf).weeks;
-    for (const k2 in T2) if (T2[k2].light * 2 > T2[k2].all || T2[k2].tail >= 2) lightWk[k2] = true;
-    return lightWk;
+  function idxLightWeeks(sessions, byEx, deloadDays, weekOf) {
+    const out = {};
+    for (const [k2, w2] of Object.entries(lighterTally(sessions, byEx, deloadDays, weekOf)))
+      if (w2.light * 2 > w2.all || w2.tail >= 2 || w2.set) out[k2] = { light: w2.light, set: w2.set, last: w2.last };
+    return out;
   }
   function stallSpans(M3, id) {
     const I2 = IDXIn(M3);
@@ -11035,12 +11047,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const w2 = avg._weeks, m3 = avg._missed || 0, l4 = avg._light || 0, r4 = avg._rest || 0, b2 = avg._brk || 0;
     if (!m3 && !l4 && !r4 && !b2)
       return avg._ff && w2 < avg._n ? `the ${w2} full week${w2 === 1 ? "" : "s"} after your first week${avg._back ? " back" : ""}` : `your last ${w2} full week${w2 === 1 ? "" : "s"}`;
+    const out = leftOutTxt(l4, r4, b2);
+    return `the ${w2} week${w2 === 1 ? "" : "s"} you trained of the last ${avg._span || Math.min(avg._n || AVG_WEEKS, w2 + m3)}${out ? `, ${out}` : ""}`;
+  }
+  function leftOutTxt(light, rest, brk) {
     const out = [
-      l4 ? `${l4 === 1 ? "a lighter week" : l4 + " lighter weeks"}` : "",
-      r4 ? `${r4 === 1 ? "a rest week" : r4 + " rest weeks"}` : "",
-      b2 ? `${b2 === 1 ? "a week with a break" : b2 + " weeks with a break"}` : ""
+      light ? light === 1 ? "a lighter week" : `${light} lighter weeks` : "",
+      rest ? rest === 1 ? "a rest week" : `${rest} rest weeks` : "",
+      brk ? brk === 1 ? "a week with a break" : `${brk} weeks with a break` : ""
     ].filter(Boolean);
-    return `the ${w2} week${w2 === 1 ? "" : "s"} you trained of the last ${avg._span || Math.min(avg._n || AVG_WEEKS, w2 + m3)}${out.length ? `, ${out.join(" and ")} left out` : ""}`;
+    return out.length ? `${andList(out)} left out` : "";
   }
   function avgWaitIn(M3) {
     const ago = addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS * AVG_WEEKS);
@@ -11075,24 +11091,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         continue;
       }
       span = k2;
-      if (isRestWeekIn(M3, wk)) {
+      const { kind } = weekReadIn(M3, wk);
+      if (kind === "rest") {
         extra++;
         rest++;
         continue;
       }
-      if (breakWeekIn(M3, wk) && !lightToo) {
+      if ((kind === "eased" || kind === "lighter") && !lightToo) {
         extra++;
-        brk++;
+        if (kind === "eased") brk++;
+        else light++;
         continue;
       }
       const ws = I2.weekSets[wk];
       if (!ws) {
-        if (k2 <= n3) missed++;
-        continue;
-      }
-      if (I2.lightWk[wk] && !lightToo) {
-        extra++;
-        light++;
+        if (kind === "eased") brk++;
+        else if (k2 <= n3) missed++;
         continue;
       }
       weeks++;
@@ -11112,9 +11126,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     Object.defineProperty(out, "_missed", { value: missed, enumerable: false });
     Object.defineProperty(out, "_n", { value: n3, enumerable: false });
     Object.defineProperty(out, "_span", { value: span, enumerable: false });
-    Object.defineProperty(out, "_light", { value: lightToo ? 0 : light, enumerable: false });
+    Object.defineProperty(out, "_light", { value: light, enumerable: false });
     Object.defineProperty(out, "_rest", { value: rest, enumerable: false });
-    Object.defineProperty(out, "_brk", { value: lightToo ? 0 : brk, enumerable: false });
+    Object.defineProperty(out, "_brk", { value: brk, enumerable: false });
     Object.defineProperty(out, "_ff", { value: ffHit, enumerable: false });
     Object.defineProperty(out, "_back", { value: ffHit && logBackIn(M3), enumerable: false });
     Object.defineProperty(out, "_conf", { value: conf, enumerable: false });
@@ -11253,7 +11267,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function weekNeedIn(M3, ws) {
     const P2 = weekPlanIn(M3, ws);
     if (!P2.r) return isRestWeekIn(M3, ws) ? 0 : 1;
-    return Math.max(0, P2.n - weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n));
+    const off2 = weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n);
+    return Math.max(0, P2.n - off2.rest - off2.skips);
   }
   function weekPlanSetsIn(M3, R2, ws, full, planDays) {
     if (R2.schedule === "weekly") {
@@ -11281,25 +11296,60 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function weekOffIn(M3, R2, ws, base) {
     const end = addDays(ws, SUNDAY);
-    const skips = skipsIn(M3.s.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on));
+    const skips = skipsIn(M3.s.breaks, R2.id, ws, end).filter((x2) => !restDayIn(M3, x2.on)).length;
     if (R2.schedule === "weekly") {
-      let n3 = 0;
+      let rest = 0;
       for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
         const date = addDays(ws, i5), d3 = R2.days[dayOfWeek(date)];
-        if (d3 && restDayIn(M3, date) && !d3.rest && d3.items.length) n3 += dayParts(d3).length;
+        if (d3 && restDayIn(M3, date) && !d3.rest && d3.items.length) rest += dayParts(d3).length;
       }
-      return n3 + skips.length;
+      return { rest, skips };
     }
-    return Math.round(base * restDaysOfWeekIn(M3, ws) / WEEK_DAYS) + skips.length;
+    return { rest: Math.round(base * restDaysOfWeekIn(M3, ws) / WEEK_DAYS), skips };
   }
-  function breakWeekIn(M3, ws) {
-    if (!restDaysOfWeekIn(M3, ws) && !skipsInWeekIn(M3, ws)) return false;
+  function weekEasedIn(M3, ws) {
+    const rests = restDaysOfWeekIn(M3, ws), skips = skipsInWeekIn(M3, ws);
+    if (!rests && !skips) return null;
     const P2 = weekPlanIn(M3, ws);
-    return !P2.r || weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n) > 0;
+    const off2 = P2.r ? weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n) : { rest: rests, skips };
+    return off2.rest ? "Rest" : off2.skips ? "Skipped" : null;
   }
   function skipsInWeekIn(M3, ws) {
     const end = addDays(ws, SUNDAY);
     return (M3.s.breaks || []).filter((b2) => b2.k === "skip" && b2.on >= ws && b2.on <= end).length;
+  }
+  function weekReadIn(M3, ws) {
+    const on = M3.today();
+    if (!M3.c._weeks || M3.c._weeks.on !== on) M3.c._weeks = { on, at: /* @__PURE__ */ new Map() };
+    const at2 = M3.c._weeks.at;
+    const had = at2.get(ws);
+    if (had) return had;
+    const L2 = IDXIn(M3).lightWk[ws];
+    let read;
+    if (isRestWeekIn(M3, ws)) read = { kind: "rest", word: "Rest", last: null };
+    else if (L2 && (ws < weekStartIn(M3, on) || L2.light >= 2 || L2.set)) {
+      const deload = Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(ws, i5)).some((d3) => deloadDayIn(M3, d3));
+      read = { kind: "lighter", word: deload ? "Deload" : "Lighter", last: L2.last };
+    } else {
+      const word2 = weekEasedIn(M3, ws);
+      read = { kind: word2 ? "eased" : weekSessionsIn(M3, ws) ? "ordinary" : "empty", word: word2, last: null };
+    }
+    at2.set(ws, read);
+    return read;
+  }
+  var weekKindIn = (M3, ws) => weekReadIn(M3, ws).kind;
+  var weekWordIn = (M3, ws) => weekReadIn(M3, ws).word;
+  function weekLowIn(M3, ws) {
+    const { kind } = weekReadIn(M3, ws);
+    return kind === "rest" || kind === "lighter" ? kind : weekSessionsIn(M3, ws) ? null : "off";
+  }
+  function weekDoneIn(M3, ws) {
+    const need = weekNeedIn(M3, ws), n3 = weekSessionsIn(M3, ws);
+    if (need <= 0) return "none";
+    if (n3 >= need) return "met";
+    const d3 = M3.s.draft;
+    const open = !!d3 && !d3.editingId && weekStartIn(M3, d3.date) === ws;
+    return open && n3 + 1 >= need && ws === addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS) ? "waits" : "short";
   }
   function weekRecordedIn(M3, ws) {
     const P2 = weekPlanKnownIn(M3, ws);
@@ -11318,9 +11368,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (let k2 = 1; k2 <= STREAK_WEEKS; k2++) {
       const wk = addDays(cur2, -WEEK_DAYS * k2);
       if (wk < first) break;
-      const nw = weekNeedIn(M3, wk);
-      if (nw <= 0) continue;
-      if (weekSessionsIn(M3, wk) >= nw) {
+      const was = weekDoneIn(M3, wk);
+      if (was === "none" || was === "waits") continue;
+      if (was === "met") {
         cnt++;
         best = Math.max(best, cnt);
       } else {
@@ -11332,46 +11382,91 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const weeks = run2 + (done ? 1 : 0);
     return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
   }
-  function recentLighterIn(M3, days) {
-    const from = addDays(M3.today(), -days);
-    let d3 = null;
-    const I2 = IDXIn(M3);
+  function adherenceIn(M3) {
     const cur2 = weekStartIn(M3, M3.today());
-    const { weeks: T2, lighter: lighter2 } = lighterTally(
-      sortedSessionsIn(M3),
-      I2.byEx,
-      (d4) => deloadDayIn(M3, d4),
-      (d4) => weekStartIn(M3, d4)
-    );
-    const week = (k2) => !!I2.lightWk[k2] && (k2 < cur2 || T2[k2].light >= 2);
-    for (const x2 of M3.s.sessions)
-      if (x2.date >= from && lighter2(x2.id) && week(weekStartIn(M3, x2.date)) && (!d3 || x2.date > d3)) d3 = x2.date;
-    const off2 = [];
-    const f3 = firstDate(M3.s.sessions);
-    if (f3) {
-      for (let w2 = weekStartIn(M3, f3) > weekStartIn(M3, from) ? weekStartIn(M3, f3) : weekStartIn(M3, from); w2 < cur2; w2 = addDays(w2, WEEK_DAYS))
-        if (!T2[w2]) off2.push(w2);
+    const first = firstFullWeekIn(M3);
+    const out = { weeks: 0, done: 0, need: 0 };
+    for (let k2 = 1; k2 <= AVG_WEEKS; k2++) {
+      const ws = addDays(cur2, -WEEK_DAYS * k2);
+      if (!first || ws < first) break;
+      const was = weekDoneIn(M3, ws);
+      if (was === "none" || was === "waits") continue;
+      const need = weekNeedIn(M3, ws);
+      out.weeks++;
+      out.done += Math.min(weekSessionsIn(M3, ws), need);
+      out.need += need;
     }
-    const rests = [];
-    for (let w2 = weekStartIn(M3, from); w2 <= cur2; w2 = addDays(w2, WEEK_DAYS)) if (isRestWeekIn(M3, w2)) rests.push(w2);
-    for (const w2 of [...rests, ...off2]) {
-      const e5 = addDays(w2, SUNDAY) < M3.today() ? addDays(w2, SUNDAY) : M3.today();
-      if (e5 >= from && w2 <= M3.today() && (!d3 || e5 > d3)) d3 = e5;
+    return out;
+  }
+  function weekMissedIn(M3, ws) {
+    const P2 = weekPlanIn(M3, ws);
+    const R2 = planRoutineIn(M3, P2, ws);
+    if (!P2.r || R2.id !== P2.r || R2.schedule !== "weekly" || plannedPerWeek(R2) !== P2.n) return null;
+    const end = addDays(ws, SUNDAY);
+    const key = (di, part) => `${di}:${part}`;
+    const gone2 = new Set(
+      skipsIn(M3.s.breaks, R2.id, ws, end).map(
+        (k2) => key(
+          R2.days.findIndex((d3) => d3.id === k2.day),
+          k2.part || 1
+        )
+      )
+    );
+    for (const s3 of M3.s.sessions)
+      if (s3.routineId === R2.id && !s3.free && s3.date >= ws && s3.date <= end) gone2.add(key(sessDayIdx(R2, s3), partOf(s3)));
+    const out = [];
+    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+      const date = addDays(ws, i5), di = dayOfWeek(date), d3 = R2.days[di];
+      if (!d3 || d3.rest || !d3.items.length || restDayIn(M3, date)) continue;
+      for (const part of dayParts(d3)) if (!gone2.has(key(di, part))) out.push({ name: dayWorkout(d3, part).name, date });
+    }
+    return out;
+  }
+  function streakWhyIn(M3) {
+    const last = addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS);
+    const d3 = M3.s.draft;
+    if (d3 && weekDoneIn(M3, last) === "waits")
+      return { text: `${d3.dayName || "A workout"} from ${DAYS[dayOfWeek(d3.date)]} is still open`, open: true };
+    const first = firstFullWeekIn(M3);
+    if (!first || weekStreakIn(M3).weeks > 0) return null;
+    let ws = last;
+    while (ws >= first && weekDoneIn(M3, ws) !== "short") ws = addDays(ws, -WEEK_DAYS);
+    if (ws < first) return null;
+    const when = ws === last ? "last week" : `the week of ${fmtDateFrom(ws, M3.today())}`;
+    const n3 = weekSessionsIn(M3, ws), need = weekNeedIn(M3, ws);
+    if (!n3) return { text: `Nothing logged ${when}` };
+    const out = weekMissedIn(M3, ws);
+    if (!out || !out.length) return { text: `${n3} of ${need} workouts done ${when}` };
+    const short = need - n3;
+    const what = short > 1 ? `${short} workouts were` : `${out.length === 1 ? out[0].name : "1 workout"} was`;
+    return { text: `${what} missed ${when}`, day: out[0].date };
+  }
+  function recentLighterIn(M3, days) {
+    const t4 = M3.today();
+    const from = addDays(t4, -days);
+    const cur2 = weekStartIn(M3, t4);
+    let d3 = null;
+    const at2 = (e5) => {
+      if (e5 >= from && (!d3 || e5 > d3)) d3 = e5;
+    };
+    const f3 = firstDate(M3.s.sessions);
+    for (let w2 = weekStartIn(M3, from); w2 <= cur2; w2 = addDays(w2, WEEK_DAYS)) {
+      const low = weekLowIn(M3, w2);
+      const end = addDays(w2, SUNDAY) < t4 ? addDays(w2, SUNDAY) : t4;
+      if (low === "lighter") at2(weekReadIn(M3, w2).last || "");
+      else if (low === "rest" || low === "off" && w2 < cur2 && f3 && w2 >= weekStartIn(M3, f3)) at2(end);
     }
     for (const sp of spansIn(M3))
-      if (sp.k === "deload" && sp.from <= M3.today() && !M3.s.sessions.some((x2) => x2.date >= sp.from && x2.date <= sp.to)) {
-        const e5 = sp.to < M3.today() ? sp.to : M3.today();
-        if (e5 >= from && (!d3 || e5 > d3)) d3 = e5;
-      }
+      if (sp.k === "deload" && sp.from <= t4 && !M3.s.sessions.some((x2) => x2.date >= sp.from && x2.date <= sp.to))
+        at2(sp.to < t4 ? sp.to : t4);
     return d3;
   }
-  var LIGHTER_WEEK_WORDS = "more than half its sessions done lighter, or two or more deload sessions done lighter at its end";
+  var LIGHTER_WEEK_WORDS = "more than half its sessions done lighter, two or more deload sessions done lighter at its end, or one done lighter in a deload of 2 days or more you set";
   var LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no deload suggested within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
   var LIGHTER_LOOK = { weeks: 12, trained: 4 };
   function lastLighterWeekIn(M3) {
     const f3 = firstDate(M3.s.sessions);
     if (!f3) return null;
-    const I2 = IDXIn(M3);
     const cur2 = weekStartIn(M3, M3.today());
     const ks = [];
     for (let k2 = 1; k2 <= LIGHTER_LOOK.weeks && addDays(cur2, -WEEK_DAYS * k2) >= weekStartIn(M3, f3); k2++)
@@ -11380,8 +11475,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (ks.filter(trained).length < LIGHTER_LOOK.trained) return null;
     if (ks.length >= 2 && !trained(ks[0]) && !trained(ks[1])) return null;
     for (let k2 = 0; k2 < ks.length; k2++) {
-      const w2 = ks[k2];
-      const kind = isRestWeekIn(M3, w2) ? "rest" : !trained(w2) ? "off" : I2.lightWk[w2] ? "lighter" : null;
+      const kind = weekLowIn(M3, ks[k2]);
       if (kind) return { weeks: k2 + 1, kind };
     }
     return { weeks: null };
@@ -11393,12 +11487,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (spansIn(M3).some((sp) => sp.to >= t4)) return null;
     const f3 = firstDate(M3.s.sessions);
     if (!f3) return null;
-    const I2 = IDXIn(M3);
     const cur2 = weekStartIn(M3, t4);
+    if (weekReadIn(M3, cur2).kind === "lighter") return null;
     let n3 = 0;
     for (let k2 = 1; k2 <= DUE_LOOK; k2++) {
       const w2 = addDays(cur2, -WEEK_DAYS * k2);
-      if (w2 < weekStartIn(M3, f3) || !weekSessionsIn(M3, w2) || I2.lightWk[w2] || isRestWeekIn(M3, w2)) break;
+      if (w2 < weekStartIn(M3, f3) || weekLowIn(M3, w2)) break;
       n3++;
     }
     return n3 >= DELOAD_ASK_WEEKS ? { n: n3 } : null;
@@ -11415,7 +11509,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     const doneDays = weekSessionsIn(M3, cur2);
     const full = plannedPerWeek(R2);
-    const planDays = Math.max(0, full - weekOffIn(M3, R2, cur2, full));
+    const off2 = weekOffIn(M3, R2, cur2, full);
+    const planDays = Math.max(0, full - off2.rest - off2.skips);
     const got = IDXIn(M3).weekHard[cur2] || 0;
     const tgt = weekPlanSetsIn(M3, R2, cur2, full, planDays);
     const rest = isRestWeekIn(M3, cur2);
@@ -11440,7 +11535,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const cur2 = weekStartIn(M3, M3.today());
     const first = weekStartIn(M3, f3);
     const wk = (k2) => addDays(cur2, -WEEK_DAYS * k2);
-    const ends = (w2) => w2 < cur2 && (isRestWeekIn(M3, w2) || !weekSessionsIn(M3, w2) || !!I2.lightWk[w2]);
+    const ends = (w2) => w2 < cur2 && !!weekLowIn(M3, w2);
     const pick2 = M3.s.settings.blockWeeks;
     let spans2 = null;
     if (pick2 === "auto") {
@@ -11464,26 +11559,34 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         [len - 1, 0],
         [2 * len - 1, len]
       ];
-    const block = ([fk, tk]) => {
+    const block = ([fk, tk], eased = false) => {
       const from = wk(fk) < first ? first : wk(fk);
       if (wk(tk) < first) return null;
       const to = tk === 0 ? M3.today() : addDays(wk(tk), SUNDAY);
-      let counted2 = 0, sess = 0, hard = 0, missed = 0, light = 0;
+      let counted2 = 0, sess = 0, hard = 0, missed = 0, light = 0, rest = 0, brk = 0;
       for (let w2 = from; w2 <= wk(tk); w2 = addDays(w2, WEEK_DAYS)) {
         const n3 = weekSessionsIn(M3, w2);
-        if (w2 >= cur2 || w2 < c0 || isRestWeekIn(M3, w2)) continue;
-        if (!n3) {
-          missed++;
+        if (w2 >= cur2 || w2 < c0) continue;
+        const { kind } = weekReadIn(M3, w2);
+        if (kind === "rest") {
+          rest++;
           continue;
         }
-        if (I2.lightWk[w2]) {
-          light++;
+        if (!eased && (kind === "lighter" || kind === "eased")) {
+          if (kind === "lighter") light++;
+          else brk++;
+          continue;
+        }
+        if (!n3) {
+          if (kind === "eased") brk++;
+          else missed++;
           continue;
         }
         counted2++;
         sess += n3;
         hard += I2.weekHard[w2] || 0;
       }
+      if (!counted2 && light + brk && !eased) return block([fk, tk], true);
       const prs = new Set(I2.prs.filter((p3) => p3.big && p3.date >= from && p3.date <= to).map((p3) => p3.exId)).size;
       return {
         from,
@@ -11494,7 +11597,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         hard: counted2 ? hard / counted2 : null,
         prs,
         missed,
-        light
+        light,
+        rest,
+        brk
       };
     };
     const now3 = block(spans2[0]);
@@ -12148,6 +12253,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var recentLighter = live(recentLighterIn);
   var regionBalance = live(regionBalanceIn);
   var weekNeed = live(weekNeedIn);
+  var weekKind = live(weekKindIn);
+  var weekWord = live(weekWordIn);
+  var adherence = live(adherenceIn);
+  var streakWhy = live(streakWhyIn);
   var deloadDue = live(deloadDueIn);
   var weekRecorded = live(weekRecordedIn);
   var weekRoutine = live(weekRoutineIn);
@@ -22742,14 +22851,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       log("chart", e5);
     }
   }
-  function breakWord(I2, w2) {
-    const days = Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(w2, i5));
-    const br = days.map((d3) => breakOn(d3));
-    if (br.some((b2) => b2 && b2.k === "rest")) return "Rest";
-    if (br.some((b2) => b2 && b2.k === "deload")) return "Deload";
-    if (I2.lightWk[w2]) return "Lighter";
-    return (state.breaks || []).some((b2) => b2.k === "skip" && b2.on >= w2 && b2.on <= addDays(w2, WEEK_DAYS - 1)) ? "Skipped" : null;
-  }
   function stripes(col, alpha = "") {
     const r4 = window.devicePixelRatio || 1;
     const n3 = CS.stripe * r4;
@@ -22773,8 +22874,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     p3.setTransform(new DOMMatrix().scale(1 / r4));
     return p3;
   }
-  function breakAxis(I2, win, labels) {
-    const words = win.map((w2) => w2.fut ? null : breakWord(I2, w2.wk));
+  function breakAxis(win, labels) {
+    const words = win.map((w2) => w2.fut ? null : weekWord(w2.wk));
     return { labels: labels.map((l4, i5) => words[i5] ? [l4, words[i5] || ""] : l4), off: words.map(Boolean) };
   }
   function muscleChart(I2, sFirst, { blue, green }) {
@@ -22819,7 +22920,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         }
       };
       const labels = weekAxis(win, mOpts);
-      const ax = breakAxis(I2, win, labels);
+      const ax = breakAxis(win, labels);
       mkChart("chMuscle", {
         type: "bar",
         data: {
@@ -23035,7 +23136,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       vo.scales.x.stacked = true;
       vo.scales.y.stacked = true;
       const labels = weekAxis(win, vo);
-      const ax = breakAxis(I2, win, labels);
+      const ax = breakAxis(win, labels);
       vo.plugins.tooltip = {
         filter: (it) => it.raw != null,
         callbacks: {
@@ -28429,7 +28530,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   }
   var GRID_WEEKS = 8;
   var CARDIO_WEEKS = 8;
-  var BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week. Auto ends a block at a lighter, rest, or missed week. Averages count full weeks trained and leave out lighter and rest weeks.`;
+  var BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week. Auto ends a block at a lighter, rest, or missed week. Averages count full weeks trained and leave out lighter weeks, rest weeks, and weeks with a break.`;
   function blockBody() {
     const b2 = blocks();
     const pick2 = state.settings.blockWeeks ?? BLOCK_WEEKS_DEFAULT;
@@ -28445,10 +28546,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const span = (x2) => `${fmtDate(x2.from)} to ${x2.to === today() ? "now" : fmtDate(x2.to)}`;
     const L2 = b2.last;
     const row = (label, a2, c4) => b`<tr><th>${label}</th><td class="num">${a2}</td><td class="num">${L2 ? c4 : "–"}</td></tr>`;
-    const left = (x2) => [
-      x2.missed ? `${x2.missed} week${x2.missed === 1 ? "" : "s"} missed` : "",
-      x2.light ? `${x2.light === 1 ? "a lighter week" : `${x2.light} lighter weeks`} left out` : ""
-    ].filter(Boolean).join(" and ");
+    const left = (x2) => [x2.missed ? `${x2.missed} week${x2.missed === 1 ? "" : "s"} missed` : "", leftOutTxt(x2.light, x2.rest, x2.brk)].filter(Boolean).join(" and ");
     const notes2 = [left(b2.now) ? `This block: ${left(b2.now)}.` : "", L2 && left(L2) ? `Last: ${left(L2)}.` : ""].filter(Boolean).join(" ");
     return b`<table class="blkt"><thead><tr><th></th><th>${span(b2.now)}</th><th>${L2 ? span(L2) : "Last block"}</th></tr></thead><tbody>
   ${row("Workouts a week", avg(b2.now.sess), L2 ? avg(L2.sess) : "–")}${row("Hard sets a week", avg(b2.now.hard), L2 ? avg(L2.hard) : "–")}${row(
@@ -28457,21 +28555,17 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       L2 ? String(L2.prs) : "–"
     )}${row("Average workout", mins(b2.now), L2 ? mins(L2) : "–")}</tbody></table>${L2 ? A : b`<p class="small muted u-mt6">${logBack() ? "No block before this one since your break." : "No block before this one yet."}</p>`}${notes2 ? b`<p class="small muted u-mt6">${notes2}</p>` : A}${sel}`;
   }
+  function whyLine() {
+    const w2 = streakWhy();
+    if (!w2) return A;
+    const go = w2.open ? b` <button class="linkbtn tall" data-act="wkResume">Open It</button>` : w2.day ? b` <button class="linkbtn tall" data-act="brkOpen" data-k="rest" data-d=${w2.day}>It Was a Rest Day</button>` : A;
+    return b`<p class="small muted u-m0-0-8" id="skWhy">${w2.text}.${go}</p>`;
+  }
   function consistencySec(cur2) {
     const sk = weekStreak();
     const R2 = activeRoutine();
     const sessDates = new Set(Object.keys(dateIndex().byDate));
-    const firstWk = firstFullWeek();
-    let done4 = 0, need4 = 0, wks4 = 0;
-    for (let k2 = 1; k2 <= AVG_WEEKS; k2++) {
-      const ws = addDays(cur2, -WEEK_DAYS * k2);
-      if (!firstWk || ws < firstWk) break;
-      const nw = weekNeed(ws);
-      if (nw <= 0) continue;
-      wks4++;
-      done4 += Math.min(weekSessions(ws), nw);
-      need4 += nw;
-    }
+    const { weeks: wks4, done: done4, need: need4 } = adherence();
     const planned = !freeMode() && R2.days.some((d3) => !d3.rest);
     const adher = wks4 && need4 > 0 ? Math.round(Math.min(done4, need4) / need4 * PERCENT) : null;
     const adhLine = b`<p class="small muted u-m0-0-8" id="adhLine">${freeMode() ? "Adherence: freestyle, no plan to follow" : !planned ? "Adherence: no planned days" : !wks4 || need4 <= 0 ? "Adherence: appears after your first full week" : b`Adherence, ${wks4} week${wks4 === 1 ? "" : "s"}: ${Math.round(done4)} of ${Math.round(need4)} ${tipButton(
@@ -28504,7 +28598,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       (r4) => b`<div class="mrow"><span></span><span>${k0(r4.ws)}</span><div class="band"><div class="fill in" style=${`width:${r4.min / cmx * PERCENT}%`}></div></div><span class="r num">${r4.min}<span class="muted small"> min</span></span></div>`
     )}</div>` : A;
     const need = R2 && !freeMode() ? sk.need : 0;
-    const streak = noLog() ? A : b`<div class="sstreak"><span class="skn">${sk.weeks}</span><span class="skt">week streak<span>Best: ${sk.best} week${sk.best === 1 ? "" : "s"}.${need ? ` ${need} workout${need === 1 ? "" : "s"} a week planned.` : ""}</span></span></div>`;
+    const streak = noLog() ? A : b`<div class="sstreak"><span class="skn">${sk.weeks}</span><span class="skt">week streak<span>Best: ${sk.best} week${sk.best === 1 ? "" : "s"}.${need ? ` ${need} workout${need === 1 ? "" : "s"} a week planned.` : ""}</span></span></div>${whyLine()}`;
     const grid = b`${rangeChips("heat", logWks, GRID_WEEKS)}<div class="heat-h">${daysFrom(weekFrom()).map((d3) => b`<span>${d3[0]}</span>`)}</div><div class="heat">${squares}</div><p class="small muted u-m6-0-0">${span >= logWks ? "Since your first workout." : `Last ${span} weeks.`}${rests ? " Dashed: a rest day." : ""}</p>`;
     return section({
       sk: "dash:consistency",
@@ -30083,7 +30177,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
         "k-deload",
         DELOAD_ICON,
         "Deload due",
-        `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} straight weeks of training`,
+        `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} weeks without a lighter one`,
         b`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
         "deloadAskNo"
       );
@@ -30185,18 +30279,20 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
   function resumeCard(d3) {
     const done = d3.ex.reduce((a2, b2) => a2 + b2.sets.filter((s3) => s3.done && !s3.warm).length, 0);
     const kind = d3.editingId ? "Editing a Saved Session" : d3.past ? "Past Workout" : "Workout in Progress";
-    return b`<section class="hero" id="resumeCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${kind}</p><h2>${d3.dayName}</h2>
+    const day = d3.date === today() ? "" : ` · ${fmtDate(d3.date)}`;
+    return b`<section class="hero" id="resumeCard">${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${kind}${day}</p><h2>${d3.dayName}</h2>
 <p class="muted small u-m0">${done} ${done === 1 ? "set" : "sets"} done · saved as you go</p></div></div>
 <button class="btn primary fullw big" data-act="wkResume">Resume</button></section>`;
   }
   function homeTiles() {
     const sk = weekStreak();
+    const why = streakWhy();
     const pr = recent4w().prs;
     const nPR = liftsWithPR(pr);
     const last = pr[0];
     const ago = last ? daysBetween(last.date, today()) : null;
     return b`<div class="tiles">
-<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? "No streak yet" : sk.weeks + " week streak"}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${freeMode() ? "Weeks trained in a row" : sk.done ? "This week done" : `Weeks with ${sk.need}+ sessions`}${sk.best > sk.weeks ? ` · best ${sk.best}` : ""}</div></button>
+<button class="tile" data-act="goDash" data-sec="consistency" aria-label=${`${noLog() ? "No streak yet" : sk.weeks + " week streak" + (why ? `. ${why.text}` : "")}. Open consistency`}><div class="tv">${nz(sk.weeks)}</div><div class="tl">week streak</div><div class="ts">${why ? why.text : freeMode() ? "Weeks trained in a row" : sk.done ? "This week done" : `Weeks with ${sk.need}+ sessions`}${sk.best > sk.weeks ? ` · best ${sk.best}` : ""}</div></button>
 <button class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? "No PRs yet" : `${nPR} ${liftWord(nPR)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(nPR)}</div><div class="tl">${liftWord(nPR)} with a PR, ${RECENT_WEEKS}\u00a0wk</div><div class="ts">${last ? `Latest: ${exName(last.exId)}, ${ago === 0 ? "today" : ago === 1 ? "yesterday" : ago + " days ago"}` : "None yet"}</div></button>
 </div>`;
   }
@@ -30836,15 +30932,15 @@ ${onList()}</div>`;
     const m3 = ui.modal;
     return m3 && m3.kind === "brk" ? m3 : null;
   }
-  function openBreak(k2 = "deload") {
+  function openBreak(k2 = "deload", on) {
     const t4 = today();
-    const from = k2 === "rest" && state.sessions.some((x2) => x2.date === t4) ? addDays(t4, 1) : t4;
+    const from = on || (k2 === "rest" && state.sessions.some((x2) => x2.date === t4) ? addDays(t4, 1) : t4);
     openModal({
       kind: "brk",
       k: k2,
       from,
-      to: addDays(from, WEEK_DAYS - 1),
-      wk: weekStart(t4),
+      to: on || addDays(from, WEEK_DAYS - 1),
+      wk: weekStart(on || t4),
       area: "j_shoulder",
       len: 0,
       note: ""
@@ -30866,7 +30962,7 @@ ${onList()}</div>`;
   var BREAK_ACTS = {
     brkOpen(t4) {
       const k2 = t4.dataset.k;
-      openBreak(k2 === "rest" || k2 === "injury" ? k2 : "deload");
+      openBreak(k2 === "rest" || k2 === "injury" ? k2 : "deload", t4.dataset.d);
     },
     brkKind(t4) {
       const m3 = sheet();
@@ -38329,7 +38425,7 @@ Or skip the rest.${repeats}`,
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
    <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), in whole steps down (never under the empty bar on a full-bar lift), the bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
-   <p><b>Lighter Sessions You Did Not Mark</b> (an imported deload, say) are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} sessions and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A session with half or more of its lifts done lighter, marked or read, is a lighter session, and a week with more than half its sessions lighter is left out of the weekly averages. Lighter sessions in a row against the same earlier sessions, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again. Rules of thumb.</p>
+   <p><b>Lighter Sessions You Did Not Mark</b> (an imported deload, say) are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} sessions and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A session with half or more of its lifts done lighter, marked or read, is a lighter session, and a week with more than half its sessions lighter is left out of the weekly averages. Lighter sessions in a row against the same earlier sessions, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again; the week they began in stays a lighter week, unless most of the lifts lighter that week stayed there too. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. Finish asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, after a low check-in, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>
    <p><b>An Injury</b> flagged on a muscle or a joint (knee, hip, shoulder, elbow, wrist) with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b> (the first session of each of those lifts ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}%) or <b>Pick Up Where I Left Off</b> (the targets from before).</p>
@@ -38348,10 +38444,10 @@ Or skip the rest.${repeats}`,
    <p><b>A Lift on Stats</b> says its change in what was lifted: the change in its estimated 1RM on a compound lift you load as a total (a barbell, a plate-loaded machine), the top set at each end on anything else. A number shows only when it points the same way as the trend. The percentages are behind its i. <b>Next Session</b> is the target its next workout will show; there are no predictions of where a lift will be.</p>
    <p><b>Goals</b>: on <b>Stats</b>, a lift's card under <b>Strength</b>, <b>Set a Goal</b> for a lift as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your session targets are the steps toward it. On a bodyweight lift the load is the added load.</p>
    <p><b>PRs</b>: a <b>Weight PR</b> is more weight than any earlier set of the lift (less help on an assisted one); a <b>Best Estimate</b> beats every earlier estimate of the lift; a <b>Best for Its Reps</b> beats the earlier best in the same band of reps to failure (${BAND_RANGES.join(", ")}); a <b>Rep PR</b> is more reps at a load than ever before, counted only when the set is at least ${pctOf(REP_PR_SHARE)}% as strong as your strongest before it (a rule of thumb: 40 x 10 after 95 x 5 is not a PR). A set that is more than one shows the first of these. A load in the other unit, after a change of units or gyms, is read as the earlier load it stands for when it is the nearest load over it on its own spacing (a rule of thumb: 155 lb after 70 kg, which is 154.3 lb, is not a weight PR; 157.5 lb is). PRs count on any day, a lighter day, a deload, and an exercise made lighter included, and are announced as you log the set. Only a set stronger than every earlier one (this workout's sets included) is announced and counted: a higher estimate, or, past ${E1_MAX_REPS} reps to failure where the estimate stops, more reps at a load (on a lift with no estimate, or a bodyweight lift before any weigh-in, any of them). A heavier set that is not stronger is named in the recap as heaviest yet. Counting them all made each load step a PR. On a bodyweight lift, PRs, estimates, trends, and charts are all read at your latest weigh-in for every session, so progress is more reps or more added load, never a change on the scale. Weight lifted uses each day's weigh-in, the work actually done. With no weigh-in they count only the weight you add. Estimates and trends wait for one.</p>
-   <p><b>Moving</b>: up ${GROW_PCT}% or more with a trend clearly above zero. <b>Falling</b>: down ${GROW_PCT}% or more with a trend clearly below zero, in each rep range you train it in; a lift on a heavy day and a light day falls only when it falls in both, and its line says which range is down. <b>Stalled</b>: flat or falling over the last ${STALL.sessions} sessions (by the middle of the changes between every pair of them, so one good or bad day does not decide it) in each rep range you train it in, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions); a lift on a heavy day and a light day is stalled only when it is stalled in both. With no PR in the last ${STALL.noProgress} of them, nor, in a session of that range done lighter since the third-last, a set stronger than any before it, the load no heavier than at the start of that stretch, and no more reps at that load than any session before it in the stretch, and only while you still train the lift (outside Freestyle, one taken out of your routine is no longer read) and no injury it loads is flagged (the app holds its load then). A session with sets skipped is left out, since its target repeated. Adding load and dropping reps for a while, or adding reps to later sets, as double progression does, is not a stall. A deload is suggested when ${FATIGUE_STALLS} or more main lifts (compound lifts with an estimate) stall together in a week that is not Progressing, and not within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of a lighter week (more than half its sessions done lighter, counted once it ends or from the second, or a deload begun mid-week, once its last two or more deload sessions were done lighter), a rest week, or a week with nothing trained in it, a week marked as a deload included; isolation and core lifts are listed but not counted for it.</p>
+   <p><b>Moving</b>: up ${GROW_PCT}% or more with a trend clearly above zero. <b>Falling</b>: down ${GROW_PCT}% or more with a trend clearly below zero, in each rep range you train it in; a lift on a heavy day and a light day falls only when it falls in both, and its line says which range is down. <b>Stalled</b>: flat or falling over the last ${STALL.sessions} sessions (by the middle of the changes between every pair of them, so one good or bad day does not decide it) in each rep range you train it in, or ${STALL.days / WEEK_DAYS} weeks if that covers more (at least ${STALL.min} sessions); a lift on a heavy day and a light day is stalled only when it is stalled in both. With no PR in the last ${STALL.noProgress} of them, nor, in a session of that range done lighter since the third-last, a set stronger than any before it, the load no heavier than at the start of that stretch, and no more reps at that load than any session before it in the stretch, and only while you still train the lift (outside Freestyle, one taken out of your routine is no longer read) and no injury it loads is flagged (the app holds its load then). A session with sets skipped is left out, since its target repeated. Adding load and dropping reps for a while, or adding reps to later sets, as double progression does, is not a stall. A deload is suggested when ${FATIGUE_STALLS} or more main lifts (compound lifts with an estimate) stall together in a week that is not Progressing, and not within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of a lighter week (more than half its sessions done lighter, counted once it ends or from the second, or a deload begun mid-week, once its last two or more deload sessions were done lighter, or once one was in a deload of 2 days or more you set), a rest week, or a week with nothing trained in it, a week marked as a deload included; isolation and core lifts are listed but not counted for it.</p>
    <p><b>Strength</b> on Stats shows wins and weak spots, never a count of lifts stuck: no one beats every lift every month, and most lifts hold for weeks between steps. <b>Moving Up</b> lists the lifts clearly rising. <b>By Muscle</b> names a muscle a <b>Weak Spot</b> when its lifts read a clear trend that is falling, or flat with one of them stalled; the muscles rising and holding follow, and one whose lifts read no clear trend yet is left out. A stalled lift is said on its own card and in its workout.</p>
-   <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}) or a rest week is swapped for an earlier one. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
-   <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped.</p>
+   <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). Weeks before that break are not counted as missed. A lighter week (${LIGHTER_WEEK_WORDS}), a rest week, or a week with a break is swapped for an earlier one. A break is a workout skipped with <b>Skip It</b>, or a rest day where one was planned. <b>This Block vs Last</b> leaves the same weeks out and names them; with no other week to read, both average the lighter ones. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
+   <p><b>Consistency</b>: weeks with at least as many sessions as the routine you trained that week planned (one session, when <b>Today Starts With</b> a blank session). Each session records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; sessions from before that record began read the routine as it is now. A cycle that is not a week long plans the whole number of sessions under its rate: every other day is 3.5 a week, so 3, for the streak, adherence, and This week alike. Rest weeks are skipped. A workout of last week still open makes that week wait until this one ends, when finishing it is all the week needs. At 0, the line under the streak says what was missed; marked as a rest day, the week counts again.</p>
    <p><b>Stats</b> opens with three tiles: workouts this week against your plan, the streak, and the lifts with a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many PRs it set, with the ${RECENT_WEEKS} weeks before once your log covers them. <b>Work Toward</b> lists your goals, then <b>Within Reach</b>: a lift whose last top set, done with ${numWord(REACH_REPS)} more reps or fewer at the same weight and effort, would be a PR by the rule above (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks; with none, your latest ever, since most weeks set none. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; the radar, the bars, and the muscle it names read the same weeks. The bars show the muscles with a target; tap <b>Show More</b> for the rest. <b>This Block vs Last</b> compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a lighter, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
    <p><b>Bodyweight Lifts in Totals</b>: estimates, PRs, and weight lifted count your bodyweight at your latest weigh-in: all of it on pull-ups, chin-ups, and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. The workout shows your sets as you did them.</p>
    <p><b>Bodyweight</b> trends use ${WEEK_DAYS}-day averages. <b>Waist to Height</b>: ${whtrBands(String)}.</p>`
@@ -39597,6 +39693,10 @@ Or skip the rest.${repeats}`,
       swapPlan,
       planSetsPerWeek,
       weekNeed,
+      weekKind,
+      weekWord,
+      adherence,
+      streakWhy,
       restDay,
       breakOn,
       spans,

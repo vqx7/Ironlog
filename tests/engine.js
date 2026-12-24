@@ -124,6 +124,10 @@ const EXTRA = {
   // on the days around today, each break's first and last day and the day after; each lift easing back in after an
   // injury cleared, today, a month back and a month on; and whether Today asks about a deload.
   spans: () => [[]], deloadDue: () => [[]],
+  // 2.95.8 (NEW-396): what kind of week each of the last ten was, and its word on the charts; adherence; and why the streak stands where it does.
+  weekKind: () => { const L = window.__ironlog; return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [L.weekStart(L.addDays(L.today(), -7 * k))]); },
+  weekWord: () => { const L = window.__ironlog; return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [L.weekStart(L.addDays(L.today(), -7 * k))]); },
+  adherence: () => [[]], streakWhy: () => [[]],
   // 2.84: the weekday the lifter's week starts on, and the first day of the week holding each of a few days around today
   // and each session's date (a quarter of the wide histories start their week on another day, tests/wide.js).
   weekFrom: () => [[]],
@@ -523,7 +527,19 @@ const VARIATION_SCENARIOS = [
     exercises: [...h.raw.exercises.filter(e => !['c_sep', 'c_with', 'machPress'].includes(e.id)), { ...LIB.find(e => e.id === 'bench'), id: 'c_sep', name: 'Pin Press', custom: true, from: 'bench' }, { ...LIB.find(e => e.id === 'bench'), id: 'c_with', name: 'Close Bench', custom: true, of: 'bench' }, { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', vd: 'Home' } }],
     sessions: [...h.raw.sessions, ...[[-14, 80], [-7, 82.5]].map(([n, w], i) => ({ id: 'vb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w, r: 8, rir: 2, done: true })), ...(i ? { vr: 'c_with' } : {}) }, { exId: 'machPress', rr: [8, 12], sets: [0, 1].map(() => ({ w: 60, r: 10, rir: 2, done: true })) }] }))],
-    draft: { id: 'vd', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }, { exId: 'bench', vr: 'c_with', sets: [{ w: null, r: null }] }] } } })
+    draft: { id: 'vd', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'machPress', nw: true, sets: [{ w: null, r: null }] }, { exId: 'bench', vr: 'c_with', sets: [{ w: null, r: null }] }] } } }),
+  // What a streak of 0 lacked, and a week waiting on its open workout (2.95.8, NEW-396): eight weeks on Mon and Thu, the
+  // last one short of its Thursday; of both workouts; with that Thursday open; let go with Skip It, and with a third workout let go beside the one missed; with last week all
+  // rest, so the week before is named by its date; on a turn, which names no day; and only lighter weeks since the start.
+  ...[{ miss: [3] }, { miss: [0, 3] }, { miss: [3], open: true }, { miss: [3], skip: 3 }, { miss: [3, 5], skip: 5 }, { miss: [3], back: 1 }, { miss: [3], cycle: true }, { miss: [0, 3], off: true }, { light: true }].map(c => h => {
+    const wk = k => day(monday(h.today), -7 * k), back = c.back || 0, on = c.skip === 5 ? [0, 3, 5] : [0, 3];
+    const it = exId => [{ uid: 'w' + exId, exId, sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120, ss: null }];
+    const R = { id: 'wkR', name: 'Two Days', schedule: c.cycle ? 'cycle' : 'weekly', days: [0, 1, 2, 3, 4, 5, 6].map(i => i === 0 ? { id: 'wk0', name: 'Upper', items: it('bench') } : i === 3 ? { id: 'wk3', name: 'Lower', items: it('backSquat') } : on.includes(i) ? { id: 'wk' + i, name: 'Arms', items: it('bbCurl') } : { id: 'wk' + i, name: 'Rest', rest: true, items: [] }) };
+    const at = []; for (let k = c.light ? 2 : 8; k >= 1 + back; k--) for (const i of on) if (!(k === 1 + back && (c.miss || []).includes(i))) at.push([day(wk(k), i), i, c.light && k === 1]);
+    const breaks = [...(c.skip ? [{ k: 'skip', on: day(wk(1), c.skip), r: 'wkR', day: 'wk' + c.skip, t: 1 }] : []), ...(back ? [{ k: 'rest', from: wk(1), to: day(wk(1), 6) }] : []), ...(c.off ? [0, 3].map(i => ({ k: 'rest', from: day(wk(1), i), to: day(wk(1), i) })) : []), ...(c.light ? [{ k: 'deload', from: wk(1), to: day(wk(1), 6) }] : [])];
+    return { ...h, ids: ['bench', 'backSquat', ...h.ids], raw: { ...h.raw, routines: [R], activeRoutineId: 'wkR', injuries: [], deloadWeek: null, ease: [], weekPlans: [], breaks, settings: { ...h.raw.settings, restWeeks: [], todayStart: 'plan', weekFrom: 0 },
+      sessions: at.map(([date, i, lt], n) => ({ id: 'wks' + n, date, dayIdx: i, dayId: 'wk' + i, dayName: R.days[i].name, routineId: 'wkR', notes: '', ...(lt ? { deload: true } : {}), ex: [{ exId: R.days[i].items[0].exId, rr: [6, 10], sets: Array.from({ length: lt ? 2 : 3 }, () => ({ w: lt ? 60 : 100, r: 8, rir: 2, done: true })) }] })),
+      draft: c.open ? { id: 'wkd', date: day(wk(1), 3), dayIdx: 3, dayId: 'wk3', dayName: 'Lower', routineId: 'wkR', notes: '', ex: [{ exId: 'backSquat', sets: [{ w: 100, r: 8, done: true }] }] } : null } }; })
 ];
 
 (async () => {

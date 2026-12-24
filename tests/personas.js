@@ -1498,7 +1498,7 @@ async function finish() {
     const doAll = async reps => { const d = await H.draft(); for (let b = 0; b < d.ex.length; b++) for (let s = 0; s < d.ex[b].sets.length; s++) { await H.type('r', b, s, reps[s] != null ? reps[s] : reps[reps.length - 1]); await H.tick(b, s); } return H.finish(); };
     // Monday after six straight weeks: the deload ask, its Plan, 1 Week, Start.
     let c = await hero();
-    ok(/Deload due/.test(c.ban) && /6 straight weeks of training/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks, Today asks: Deload due, 6 straight weeks of training', c);
+    ok(/Deload due/.test(c.ban) && /6 weeks without a lighter one/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks, Today asks: Deload due, 6 straight weeks of training', c);
     await page.click('#view .hero .kban [data-act="brkOpen"]'); await wait(150);
     await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
     const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());

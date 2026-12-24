@@ -444,12 +444,13 @@ export interface OpenSet {
   drop?: boolean | undefined;
 }
 
-/** A workout not yet saved as the rules read it: its id, which its saved copy keeps; its day; the saved session it is
+/** A workout not yet saved as the rules read it: its id, which its saved copy keeps; its day and that day's name; the saved session it is
     an edit of (its saved version is no earlier session of itself); and each lift's rows, with the lifts it
     marks as done at a new machine or gym (liftReadIn). */
 export interface OpenWorkout {
   id?: string | undefined;
   date: string;
+  dayName?: string | undefined;
   editingId?: string | null | undefined;
   ex: readonly { exId: string; nw?: true | undefined; mc?: string | undefined; sets: readonly OpenSet[] }[];
 }
