@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.23-r152">
+<meta name="app-build" content="2026.12.24-r153">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -753,7 +753,7 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 /* r44: a Last column (last time's set) beside the load, and the warm-up and
    drop marking on the set number instead of its own column, so the inputs
    keep the width they had at 320 px. */
-.sg{position:relative;display:grid;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;align-items:center;margin-top:6px}
+.sg{--shift:9px;--gap:4px;position:relative;display:grid;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;align-items:center;margin-top:6px}
 .sg.head{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin-top:12px}
 /* The exercise's badge, at the end of the line under its name: its unit, a quiet button like the round ones above it,
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
@@ -784,6 +784,14 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .sg .ls{font:600 12px/1.15 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);text-align:center;overflow-wrap:anywhere}
 @media (max-width:360px){.sg input::placeholder{font-size:13px;letter-spacing:-.02em}}
 .sg input{text-align:center;padding:6px 4px;font-variant-numeric:tabular-nums;font-weight:600}
+.sg input::placeholder{color:var(--muted)}
+/* The rep a target asks past last time's, beside the gray number of the set it falls on (extraRepAt): placed over the
+   reps field's own column, after its digits, so the row keeps its height. A mark, not a button. The number stays
+   centered where the field has room for both; beside a RIR column, or on a narrow phone, the two are centered together
+   (--shift, how far the number gives way). */
+.sg input.more{padding-right:calc(4px + 2*var(--shift))}
+.sg .xrep{position:absolute;grid-column:4/5;grid-row:1/2;top:50%;left:calc(50% + var(--digits)*.3em + var(--gap) - var(--shift));transform:translateY(-50%);font:700 15px/1 var(--font);font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--volt-line) 88%,var(--ink));pointer-events:none}
+@media (max-width:360px){.block .sg,.block .sg.norir{--shift:8px;--gap:2px}.sg input.more{padding-left:0;padding-right:calc(2*var(--shift))}.sg .xrep{font-size:13px;letter-spacing:-.02em}}
 .sg select{text-align:center;padding:6px 2px;min-height:44px}
 .sg select.unset{color:var(--muted)}
 .sg.done input,.sg.done select{border-color:color-mix(in srgb,var(--volt-line) 55%,transparent);background:var(--volt-soft)}
@@ -804,7 +812,7 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .stepr-b[data-d="1"]{padding-left:8px}
 .stepr-v{position:relative;z-index:1;flex:1 1 auto;margin:0 -12px;display:flex;align-items:baseline;justify-content:center;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .stepr-v b{font-size:14px;font-weight:700}
-.sg.norir{grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) 44px}
+.sg.norir{--shift:0px;--gap:6px;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) 44px}
 .sg .n.drop{color:var(--blue)}
 /* A drop set sits under its set (r66, 375): set in on a quiet band, its Last column naming it. */
 .sg.sgdrop{margin-left:14px;padding-left:6px;border-left:2px solid var(--blue);border-radius:0 var(--r-sm) var(--r-sm) 0}
@@ -2511,8 +2519,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.8";
-  var APP_VERSION = "2026.12.23-r152";
+  var DISPLAY_VERSION = "2.95.9";
+  var APP_VERSION = "2026.12.24-r153";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -2654,11 +2662,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return sortedBreaks([...list.filter((b2) => b2.id !== s3.id), s3]);
   }
   function withGaps(list, s3) {
-    const own3 = spansOfList(list);
+    const own2 = spansOfList(list);
     const out = [...list];
     let from = null;
     for (let d3 = s3.from; d3 <= addDays(s3.to, 1); d3 = addDays(d3, 1)) {
-      const free = d3 <= s3.to && !own3.some((x2) => x2.from <= d3 && x2.to >= d3);
+      const free = d3 <= s3.to && !own2.some((x2) => x2.from <= d3 && x2.to >= d3);
       if (free && from === null) from = d3;
       if (!free && from !== null) {
         out.push(spanOf(s3.k, from, addDays(d3, -1)));
@@ -2935,8 +2943,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const bs = d3.ex.filter((b2) => b2.exId === exId);
       const picked = bs.find((b2) => b2.mc)?.mc;
       if (picked) return picked;
-      const own3 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
-      if (own3) return own3.mk;
+      const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
+      if (own2) return own2.mk;
       if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
       by = d3.date;
       skip = d3.editingId || null;
@@ -2960,8 +2968,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function machineUnitIn(M3, exId, key) {
     const e5 = exStoredIn(M3, exId);
-    const own3 = e5.machineU ? e5.machineU[key] : void 0;
-    if (own3) return own3;
+    const own2 = e5.machineU ? e5.machineU[key] : void 0;
+    if (own2) return own2;
     const keys = liftKeysIn(M3).get(exId) || [];
     let last;
     for (let i5 = keys.length - 1; i5 >= 0 && !last; i5--) if (keys[i5].mk === key) last = keys[i5];
@@ -4466,9 +4474,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return (s3.ownTargets || []).includes(k2) || (profIn(M3).focus || []).includes(k2);
   }
   function oldOwnTargetsIn(M3) {
-    const s3 = M3.s.settings, own3 = s3.ownTargets || [], focus = profIn(M3).focus || [];
+    const s3 = M3.s.settings, own2 = s3.ownTargets || [], focus = profIn(M3).focus || [];
     const add = MK.filter((k2) => {
-      if (TARGETED.has(k2) || TRACK_ONLY.has(k2) || own3.includes(k2) || focus.includes(k2)) return false;
+      if (TARGETED.has(k2) || TRACK_ONLY.has(k2) || own2.includes(k2) || focus.includes(k2)) return false;
       const a2 = appBandIn(M3, k2), b2 = s3.bands[k2];
       return b2[0] !== a2[0] || b2[1] !== a2[1];
     });
@@ -5293,7 +5301,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const r4 = r0 == null ? null : isNum(r0) ? Math.round(clampN(r0, 0, LIMITS.reps, 0)) : void 0;
     return w2 === void 0 || r4 === void 0 || w2 == null && r4 == null ? null : [w2, r4];
   }
-  var KNOWN_SETF = /* @__PURE__ */ new Set(["sg", "u"]);
+  var KNOWN_SETF = /* @__PURE__ */ new Set(["sg", "nx", "ap", "u"]);
   function unitField(kg2, u4) {
     if (kg2 == null || !(Math.abs(kg2) > 0)) return {};
     const on = unitOnGrid(kg2);
@@ -5320,6 +5328,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           ...typeof x2.rid === "string" ? { rid: fixId(x2.rid) } : {},
           // What the app asked of it once ticked (391), after the id.
           ...sg ? { sg } : {},
+          // The load Keep put the sets under it at.
+          ...isNum(x2.nx) ? { nx: clampN(x2.nx, LOAD_MIN, LOAD_MAX, 0) } : {},
+          // The load the app put in it, null for one the lifter typed or emptied.
+          ...x2.ap === null ? { ap: null } : isNum(x2.ap) ? { ap: clampN(x2.ap, LOAD_MIN, LOAD_MAX, 0) } : {},
           // The unit its load was entered in, last.
           ...unitField(x2.w == null ? null : clampN(x2.w, LOAD_MIN, LOAD_MAX, 0), x2.u)
         },
@@ -7288,18 +7300,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (at2.id) out.push(at2.id);
     if (at2.editingId) out.push(at2.editingId);
     const checks = [];
-    const own3 = { date: at2.date, rated: /* @__PURE__ */ new Map(), checks };
-    for (const b2 of at2.ex || []) addRows(M3, own3, b2, at2.date, "", { demo: false, open: true });
-    return { day: at2.date, out, own: own3 };
+    const own2 = { date: at2.date, rated: /* @__PURE__ */ new Map(), checks };
+    for (const b2 of at2.ex || []) addRows(M3, own2, b2, at2.date, "", { demo: false, open: true });
+    return { day: at2.date, out, own: own2 };
   }
   var asSaved = (v3) => !v3.out.length && !v3.own;
-  function before(saved, own3, v3) {
+  function before(saved, own2, v3) {
     const from = addDays(v3.day, -LOOKBACK_DAYS);
     let got = saved.slice(bound(saved, from), bound(saved, v3.day));
     if (v3.out.length) got = got.filter((p3) => !v3.out.includes(p3.sid));
-    if (!own3.length || !v3.own || v3.own.date < from || v3.own.date >= v3.day) return got;
+    if (!own2.length || !v3.own || v3.own.date < from || v3.own.date >= v3.day) return got;
     const at2 = bound(got, addDays(v3.own.date, 1));
-    return [...got.slice(0, at2), ...own3, ...got.slice(at2)];
+    return [...got.slice(0, at2), ...own2, ...got.slice(at2)];
   }
   function calSummary(list) {
     const last = list.slice(-CAL_N);
@@ -7698,7 +7710,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
       }
     function shortOf(x2, before2, plan, saved, reached) {
-      const usual = (v3, own3) => mid(x2.tag ? v3 : [...v3, own3]);
+      const usual = (v3, own2) => mid(x2.tag ? v3 : [...v3, own2]);
       const loads = before2.map((q) => q.topW);
       const was = Math.max(...loads), usualW = usual(loads, x2.topW);
       const up = x2.topW > was + EPS_SAME;
@@ -8737,9 +8749,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const typed = Number(s3.w) || 0;
     const w2 = prSameLoad(typed, s3.u ?? null, seen);
-    const own3 = prLoadIn(M3, ex, s3, date);
+    const own2 = prLoadIn(M3, ex, s3, date);
     const st = exps.length < every.length ? statsUpToIn(M3, exId, exps) : I2.exStats[exId];
-    return { ex, exps, st, heaviest, w: w2, load: own3 + (w2 - typed), own: own3 };
+    return { ex, exps, st, heaviest, w: w2, load: own2 + (w2 - typed), own: own2 };
   }
   function allTimeBestsIn(M3, id, upTo) {
     const all = IDXIn(M3).byEx[id];
@@ -8808,17 +8820,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const basis = b2.basis ? ` The target comes from your last full session, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
     return (reason + basis).trim();
   }
-  function targetText(b2) {
+  function targetText(b2, at2) {
     const t4 = b2.tgt, e5 = effTarget(b2);
-    if (!t4 || t4 === e5 || !b2.target) return b2.target;
+    if (!t4 || !b2.target) return b2.target;
+    if (at2)
+      return e5.kind === "reps" ? `${Number(e5.total) + 1}+ reps ${overSets(Number(e5.n), t4 === e5 ? b2.plan : null)}${at2}` : `${e5.repMin}+ reps in every set${at2}`;
+    if (t4 === e5) return b2.target;
     const m3 = b2.target.match(
       /^(\d+)(s?)\+ (reps )?(?:in one set|over (?:your first )?\d+ sets|in one hold|over (?:your first )?\d+ holds)( at .*)$/
     );
     if (!m3) return b2.target;
-    const [, , s3, reps, at2] = m3;
+    const [, , s3, reps, load2] = m3;
     const hold = s3 === "s";
     const over = e5.n === 1 ? hold ? "in one hold" : "in one set" : `over ${e5.n} ${hold ? "holds" : "sets"}`;
-    return `${Number(e5.total) + 1}${s3}+ ${reps || ""}${over}${at2}`;
+    return `${Number(e5.total) + 1}${s3}+ ${reps || ""}${over}${load2}`;
   }
   function overSets(n3, plan, kind) {
     const w2 = kind === "hold" ? "hold" : "set";
@@ -8976,13 +8991,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return mc || markedNew(d3, b2.exId) ? { ...b2, ...nw, ...name } : b2;
     });
   }
-  function setLoad(x2, kg2, u4) {
+  function setLoad(x2, kg2, u4, by) {
     x2.w = kg2;
+    if (by === "me") x2.ap = null;
+    else if (kg2 != null) x2.ap = kg2;
+    else delete x2.ap;
     if (kg2 != null && Math.abs(kg2) > 0 && u4) x2.u = u4;
     else delete x2.u;
   }
   function madeLoad(x2, kg2) {
-    setLoad(x2, kg2, kg2 == null ? null : unitOnGrid(kg2));
+    setLoad(x2, kg2, kg2 == null ? null : unitOnGrid(kg2), "app");
   }
   function newRow(over) {
     return {
@@ -9315,15 +9333,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const steps = (a2, b2) => Math.abs(a2 / b2 - Math.round(a2 / b2)) < RACK_FIT;
       let ws = [], g2 = null;
       for (const x2 of xs.slice(-RACK_READ_N).reverse()) {
-        const own3 = [];
-        for (const p3 of x2.pts) if (p3.w > 0) own3.push(toDIn(M3, p3.w));
-        if (!own3.length) continue;
-        const f3 = fitD([...ws, ...own3]);
+        const own2 = [];
+        for (const p3 of x2.pts) if (p3.w > 0) own2.push(toDIn(M3, p3.w));
+        if (!own2.length) continue;
+        const f3 = fitD([...ws, ...own2]);
         if (ws.length && f3 !== g2) {
-          const h3 = fitD(own3);
+          const h3 = fitD(own2);
           if (f3 == null || g2 == null || h3 == null || !(steps(g2, h3) || steps(h3, g2))) break;
         }
-        ws = [...ws, ...own3];
+        ws = [...ws, ...own2];
         g2 = f3;
       }
       I2._rack[key] = ws.length ? fit(ws) : null;
@@ -10170,11 +10188,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return null;
     const I2 = IDXIn(M3);
     const from = addDays(T2, -KIN.days);
-    const own3 = ex.from ? EXIn(M3, ex.from) : null;
-    if (own3 && own3.id === ex.from && !own3.bw && !own3.assist && !own3.timed && !noE1(own3) && own3.equip === ex.equip && loadMode(own3) === loadMode(ex) && !!own3.perSide === !!ex.perSide) {
-      const xs = (I2.byEx[own3.id] || []).filter((x3) => x3.date <= T2 && !offTarget(x3));
+    const own2 = ex.from ? EXIn(M3, ex.from) : null;
+    if (own2 && own2.id === ex.from && !own2.bw && !own2.assist && !own2.timed && !noE1(own2) && own2.equip === ex.equip && loadMode(own2) === loadMode(ex) && !!own2.perSide === !!ex.perSide) {
+      const xs = (I2.byEx[own2.id] || []).filter((x3) => x3.date <= T2 && !offTarget(x3));
       const x2 = xs[xs.length - 1];
-      if (x2 && x2.date >= from) return { ex: own3, x: x2 };
+      if (x2 && x2.date >= from) return { ex: own2, x: x2 };
     }
     const pat = patternOf(ex);
     if (!pat) return null;
@@ -11889,7 +11907,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (i5 < 0) return b2.sw == null ? null : b2.sw;
     const x2 = b2.sets[i5];
     if (!x2) return null;
-    return b2.adj && b2.adj.at === i5 ? b2.adj.w : x2.w;
+    return b2.adj && b2.adj.at === i5 ? b2.adj.w : x2.nx ?? x2.w;
   }
   function effWIn(M3, b2, si, date) {
     const s3 = b2 && b2.sets[si];
@@ -11903,7 +11921,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (i5 < 0) return b2.sw == null ? null : unitOnGrid(b2.sw);
     const x2 = b2.sets[i5];
     if (!x2) return null;
-    return b2.adj && b2.adj.at === i5 ? unitOnGrid(b2.adj.w) : x2.u ?? null;
+    if (b2.adj && b2.adj.at === i5) return unitOnGrid(b2.adj.w);
+    return x2.nx != null ? unitOnGrid(x2.nx) : x2.u ?? null;
   }
   function effUIn(M3, b2, si, date) {
     const s3 = b2 && b2.sets[si];
@@ -12280,6 +12299,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var tapStep = live(tapStepIn);
   var oddLoad = live(oddLoadIn);
   var lightZero = live(lightZeroIn);
+  var greyFrom = live(greyFromIn);
   var greyW = live(greyWIn);
   var effW = live(effWIn);
   var greyU = live(greyUIn);
@@ -13858,14 +13878,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const L2 = layoutOf(ans["layout"]);
       heed(L2);
       if (L2 && L2.made && !N2.made) N2.made = L2.made;
-      let own3 = 0;
+      let own2 = 0;
       for (const x2 of arr(ans["rows"]) || []) {
         const X = rec(x2);
         if (!X || typeof X["kind"] !== "string" || typeof X["id"] !== "string") continue;
         const k2 = keyOf(X["kind"], X["id"]);
         const h3 = heldAfter(X, N2.rows[k2]);
         N2.rows[k2] = h3;
-        if (X["took"] === true && ansNum(X["seq"]) > N2.n) own3++;
+        if (X["took"] === true && ansNum(X["seq"]) > N2.n) own2++;
         const sentRow = part.find((r4) => r4.kind === X["kind"] && r4.id === X["id"]);
         if (X["kind"] === "device") {
           const body = X["body"] !== void 0 ? X["body"] : X["took"] === true && sentRow ? sentRow.body : void 0;
@@ -13878,7 +13898,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         }
       }
       const top = ansNum(ans["top"]);
-      if (top - N2.n === own3) N2.n = top;
+      if (top - N2.n === own2) N2.n = top;
     }
     return true;
   }
@@ -14959,7 +14979,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
     return { sessions, unnamed, own: new Set(ss.filter((q) => !there.has(q.id)).map((q) => q.id)) };
   }
-  function nameJoined(st, unnamed, own3) {
+  function nameJoined(st, unnamed, own2) {
     const rd = machineReadings(st);
     const named2 = /* @__PURE__ */ new Map();
     for (const [exId, ids] of unnamed)
@@ -14969,7 +14989,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           const r4 = ids.has(q.id) ? rd.get(`${q.id}|${exId}|${light}`) : void 0;
           if (!r4) continue;
           if (to === void 0) to = r4.key;
-          else if (own3.has(r4.key) && !own3.has(to)) {
+          else if (own2.has(r4.key) && !own2.has(to)) {
             const at2 = named2.get(q) || /* @__PURE__ */ new Map();
             for (const i5 of r4.at) at2.set(i5, to);
             named2.set(q, at2);
@@ -14998,7 +15018,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const aside = state.draft && rState.draft && rState.draft.id !== state.draft.id ? rState.draft : null;
     const kept2 = aside ? draftSession(aside) : null;
     const keptDraft = !!kept2 && ![...mine2.sessions, ...rState.sessions].some((x2) => x2.id === kept2.id);
-    const own3 = firstUnnamed(mine2.sessions, rState.sessions);
+    const own2 = firstUnnamed(mine2.sessions, rState.sessions);
     const trash = unionById(state.trash, rState.trash);
     const acct2 = (list, phone, kind, keep) => {
       const by = new Map(phone.map((x2) => [x2.id, x2]));
@@ -15012,7 +15032,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     const acctSessions = acct2(
       keptDraft && kept2 ? [...rState.sessions, kept2] : rState.sessions,
-      own3.sessions,
+      own2.sessions,
       "session",
       keptOnSession
     ), acctCardio = acct2(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine2.cardio, "cardio", (y2) => y2);
@@ -15026,34 +15046,34 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       settings: joinSettings(base, other),
       exercises: joinExercises(base.exercises, other.exercises),
       routines: base === mine2 ? unionById(phoneRoutines, rState.routines) : unionById(rState.routines, phoneRoutines),
-      sessions: unionById(acctSessions, own3.sessions),
+      sessions: unionById(acctSessions, own2.sessions),
       bodyweights: unionById(mine2.bodyweights, rState.bodyweights),
       measurements: unionById(mine2.measurements, rState.measurements),
       cardio: unionById(acctCardio, mine2.cardio),
       trash,
       draft: state.draft || rState.draft
     });
-    nameJoined(joined2, own3.unnamed, own3.own);
+    nameJoined(joined2, own2.unnamed, own2.own);
     return { joined: joined2, keptDraft };
   }
   function joinLogs(base, here) {
     const away = base.draft && here.draft && here.draft.id !== base.draft.id ? base.draft : null;
     const kept2 = away ? draftSession(away) : null;
-    const own3 = firstUnnamed(kept2 ? [...here.sessions, kept2] : here.sessions, base.sessions);
+    const own2 = firstUnnamed(kept2 ? [...here.sessions, kept2] : here.sessions, base.sessions);
     const joined2 = normalize({
       ...base,
       ...coreLists(base, here),
       settings: joinSettings(base, here),
       exercises: joinExercises(base.exercises, here.exercises),
       routines: unionById(base.routines, here.routines),
-      sessions: unionById(base.sessions, own3.sessions),
+      sessions: unionById(base.sessions, own2.sessions),
       bodyweights: unionById(base.bodyweights, here.bodyweights),
       measurements: unionById(base.measurements, here.measurements),
       cardio: unionById(base.cardio, away ? [...here.cardio, ...draftCardio(away)] : here.cardio),
       trash: unionById(arr(base.trash) || [], arr(here.trash) || []),
       draft: here.draft || base.draft
     });
-    nameJoined(joined2, own3.unnamed, own3.own);
+    nameJoined(joined2, own2.unnamed, own2.own);
     return joined2;
   }
 
@@ -18545,12 +18565,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     }
     const n3 = aside ? notesIn2({ meta: aside.meta, editAt: aside.editAt, last: aside.last }, "aside") : null;
-    const own3 = () => {
+    const own2 = () => {
       const o3 = { ...state, routines: state.routines.filter((r4) => !plainTemplate(r4) && !routineEmpty(r4)) };
       stripDemo(o3);
       return o3;
     };
-    const next2 = use ? aside ? aside.state : normalize(null) : aside ? mine2 ? joinLogs(aside.state, own3()) : aside.state : null;
+    const next2 = use ? aside ? aside.state : normalize(null) : aside ? mine2 ? joinLogs(aside.state, own2()) : aside.state : null;
     const both = !use && !!aside && mine2 && !!state.draft && !!aside.state.draft && aside.state.draft.id !== state.draft.id;
     cloud.meta = n3 && n3.meta || {};
     cloud.sent = {};
@@ -18734,7 +18754,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return null;
     }
   }
-  function mergeIn(from, own3) {
+  function mergeIn(from, own2) {
     let incoming, base = null;
     try {
       const raw = from.raw;
@@ -18742,7 +18762,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       incoming = normalize(raw);
     } catch (e5) {
       log("tabs", e5);
-      if (own3) {
+      if (own2) {
         from.take();
         saveNow();
       }
@@ -18800,7 +18820,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     saveT = null;
     invalidate();
     resyncLocalH();
-    if (own3 || canon(inIdOrder(state)) !== canon(inIdOrder(incoming))) saveNow();
+    if (own2 || canon(inIdOrder(state)) !== canon(inIdOrder(incoming))) saveNow();
     if (!ui.modal) fx.rerenderKeepScroll();
     else fx.render();
     conflictNote(stat, true);
@@ -24653,8 +24673,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     selAgain: null,
     replaceNext: null
   };
-  var carried = /* @__PURE__ */ new WeakSet();
-  var own2 = /* @__PURE__ */ new WeakSet();
   var unloaded = /* @__PURE__ */ new WeakSet();
   var adjSrc = /* @__PURE__ */ new WeakMap();
   var blkOpenObj = /* @__PURE__ */ new WeakSet();
@@ -24758,21 +24776,15 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function adjOn() {
     return state.settings.autoAdj !== false;
   }
-  function appLoad(b2, x2) {
-    return x2.w == null || appMade(b2, x2);
-  }
-  function appMade(b2, x2) {
-    if (x2.w == null || own2.has(x2)) return false;
-    return !!b2 && x2.w === b2.sw || carried.has(x2) || !!(b2 && b2.adj && Math.abs(x2.w - b2.adj.w) < EPS);
-  }
-  function rowBlank(b2, x2) {
-    return !x2.done && x2.r == null && x2.rir == null && appLoad(b2, x2);
+  var appMade = (x2) => x2.w != null && x2.w === x2.ap;
+  function rowBlank(x2) {
+    return !x2.done && x2.r == null && x2.rir == null && (x2.w == null || appMade(x2));
   }
   function shortPlan(d3, mins) {
     return trimPlan(
       d3,
       mins,
-      d3.ex.map((b2) => b2.sets.map((x2) => rowBlank(b2, x2)))
+      d3.ex.map((b2) => b2.sets.map((x2) => rowBlank(x2)))
     );
   }
   function lastRFor(b2, si) {
@@ -24845,7 +24857,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function draftEntered(d3) {
     if (!d3) return false;
     if (d3.ex.some(
-      (b2) => b2.note && b2.note.trim() || b2.pics && b2.pics.length || b2.sets.some((x2) => x2.done || +(x2.r ?? 0) > 0 || !rowBlank(b2, x2))
+      (b2) => b2.note && b2.note.trim() || b2.pics && b2.pics.length || b2.sets.some((x2) => x2.done || +(x2.r ?? 0) > 0 || !rowBlank(x2))
     ))
       return true;
     if (d3.pics && d3.pics.length || (d3.cardio || []).some((c4) => (c4.min || 0) > 0)) return true;
@@ -24862,10 +24874,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const h3 = prSoFar();
     for (const x2 of exps) if (!x2.dropOnly) prAdd(h3, x2);
     const point = (x2) => {
-      const own3 = prLoad(ex, x2, date);
+      const own2 = prLoad(ex, x2, date);
       return {
-        load: ex.bw ? own3 : loadOf(ex, x2, date),
-        pl: own3,
+        load: ex.bw ? own2 : loadOf(ex, x2, date),
+        pl: own2,
         r: +(x2.r ?? 0),
         w: Number(x2.w) || 0,
         rir: rirEff(x2, ex, at2),
@@ -24923,6 +24935,52 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function stepTo(b2, si, dir, date) {
     return stepLoad(EX(b2.exId), b2.plan, effW(b2, si, date) ?? 0, dir);
   }
+  function loadAhead(b2) {
+    const i5 = nextSet(b2, (x2) => !x2.warm && !x2.drop && !x2.done);
+    return i5 < 0 ? null : effW(b2, i5, state.draft?.date ?? today());
+  }
+  function raisedByApp(b2) {
+    if (!b2.tgt) return false;
+    const tw = Number(b2.tgt.w);
+    const over = (w2) => w2 != null && w2 > tw + EPS_SAME;
+    if (b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop && over(x2.sg?.[0]) && over(x2.w))) return true;
+    return !!b2.adj && b2.adj.up && over(b2.adj.w) && over(loadAhead(b2));
+  }
+  function repsToward(b2, t4, sets) {
+    const tw = t4.w ?? 0, loadOf2 = (x2) => +(x2.w ?? 0) || 0;
+    const did2 = sets.filter((x2) => +(x2.r ?? 0) > 0);
+    const raised = raisedByApp(b2), w0 = did2[0] ? loadOf2(did2[0]) : 0;
+    const oneUp = w0 > tw + EPS_SAME && did2.every((x2) => Math.abs(loadOf2(x2) - w0) < EPS_SAME);
+    const at2 = did2.filter((x2) => raised || oneUp ? loadOf2(x2) > tw - EPS_SAME : Math.abs(loadOf2(x2) - tw) < EPS_SAME);
+    if (!at2.length) return null;
+    const tn = t4.n ?? 0, cnt = tn > 0 ? at2.slice(0, tn) : at2, hi = +b2.plan.repMax;
+    const cap = !raised && hi > 0 && (t4.total ?? 0) < hi * (tn > 0 ? tn : cnt.length) ? hi : Infinity;
+    return {
+      n: cnt.reduce((a2, x2) => a2 + Math.min(+(x2.r ?? 0), cap), 0),
+      heavier: cnt.some((x2) => loadOf2(x2) > tw + EPS_SAME)
+    };
+  }
+  var repStep = (ex) => ex.timed ? STEP_SECONDS : 1;
+  function extraRepAt(d3, b2) {
+    const t4 = b2.tgt;
+    if (!t4 || t4.kind !== "reps" || d3.editingId || d3.past || effTarget(b2) !== t4) return -1;
+    const step2 = repStep(EX(b2.exId)), hi = +b2.plan.repMax, total = t4.total ?? 0;
+    const rows2 = b2.sets.flatMap(
+      (x2, i5) => x2.warm || x2.drop ? [] : [{ i: i5, open: !x2.done && x2.r == null, w: effW(b2, i5, d3.date), r: x2.r ?? greyR(b2, i5) }]
+    );
+    const reaches = (at2) => (repsToward(
+      b2,
+      t4,
+      rows2.map((x2) => x2.i === at2 ? { w: x2.w, r: +(x2.r ?? 0) + step2 } : x2)
+    )?.n ?? 0) > total;
+    if (reaches(-1)) return -1;
+    let best = null;
+    for (const x2 of rows2) {
+      const r4 = +(x2.r ?? 0);
+      if (x2.open && r4 > 0 && !(hi > 0 && r4 >= hi) && (!best || r4 <= best.r) && reaches(x2.i)) best = { i: x2.i, r: r4 };
+    }
+    return best ? best.i : -1;
+  }
   function blockProgress(b2) {
     const t0 = b2.tgt;
     const t4 = effTarget(b2);
@@ -24931,7 +24989,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const bw = bwRefLoad(ex);
     const done = b2.sets.filter((s3) => s3.done && !s3.warm && !s3.drop && +(s3.r ?? 0) > 0);
     if (!done.length) return { text: "", beat: false };
-    const tw = t4.w ?? 0;
+    const tw = t4.w ?? 0, raised = raisedByApp(b2);
     const heavier = done.filter((s3) => (+(s3.w ?? 0) || 0) > tw + EPS_SAME);
     let heavyBeat = false, heavyTxt = "";
     if (heavier.length && t4.prevBest != null && !ex.timed) {
@@ -24954,27 +25012,22 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         const iso2 = !isCompound(ex);
         const setW = bs ? setShort(ex, { w: +(bs.w ?? 0) || 0, r: +(bs.r ?? 0), u: bs.u }) : "";
         const yet = !!bs && !!rowPR(b2, b2.sets.indexOf(bs), state.draft || today());
-        heavyTxt = iso2 ? heavyBeat ? `Beaten by load: ${setW}${yet ? ", your best yet" : ""}` : `Heavier than target: ${setW}` : heavyBeat ? `Beaten by load: ${fmtE(ex, best)} ${liftU(ex)} estimated${wasE(ex, best, t4.prevBest) ? `, previous best ${wasE(ex, best, t4.prevBest)}` : ""}` : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t4.prevBest)}`;
+        heavyTxt = iso2 ? heavyBeat ? `Beaten by load: ${setW}${yet ? ", your best yet" : ""}` : raised ? "" : `Heavier than target: ${setW}` : heavyBeat ? `Beaten by load: ${fmtE(ex, best)} ${liftU(ex)} estimated${wasE(ex, best, t4.prevBest) ? `, previous best ${wasE(ex, best, t4.prevBest)}` : ""}` : raised ? "" : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t4.prevBest)}`;
       }
     }
     if (t4.kind === "reps") {
-      const w0 = +(done[0]?.w ?? 0) || 0;
-      const oneUp = w0 > tw + EPS_SAME && done.every((s3) => Math.abs((+(s3.w ?? 0) || 0) - w0) < EPS_SAME);
-      const atUp = oneUp ? done : done.filter((s3) => Math.abs((+(s3.w ?? 0) || 0) - tw) < EPS_SAME);
-      if (!atUp.length) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: heavyBeat };
-      const tn = t4.n ?? 0, total = t4.total ?? 0;
-      const cnt = tn > 0 ? atUp.slice(0, tn) : atUp;
-      const where = cnt.some((s3) => (+(s3.w ?? 0) || 0) > tw + EPS_SAME) ? "at that load or heavier" : "at that load";
-      const hi = +b2.plan.repMax, cap = hi > 0 && total < hi * (tn > 0 ? tn : cnt.length) ? hi : Infinity;
-      const n3 = cnt.reduce((a2, s3) => a2 + Math.min(+(s3.r ?? 0), cap), 0);
+      const got = repsToward(b2, t4, done);
+      if (!got) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: heavyBeat };
+      const tn = t4.n ?? 0, total = t4.total ?? 0, n3 = got.n;
+      const where = raised ? "" : got.heavier ? " at that load or heavier" : " at that load";
       const sx = ex.timed ? "s" : "", u4 = ex.timed ? "s" : " reps";
-      const fewer = t4 !== t0, base2 = fewer && n3 > total ? `${n3}${u4} over ${tn} set${tn === 1 ? "" : "s"}, last time ${total}${sx} over those. Fewer sets than usual: the target stays for next time` : n3 > total ? `Beaten: ${n3}${u4} ${where}, last time ${total}${sx}` : `${n3}${sx} of ${total + 1}${u4} so far ${where}`;
+      const fewer = t4 !== t0, base2 = fewer && n3 > total ? `${n3}${u4} over ${tn} set${tn === 1 ? "" : "s"}, last time ${total}${sx} over those. Fewer sets than usual: the target stays for next time` : n3 > total ? `Beaten: ${n3}${u4}${where}, last time ${total}${sx}` : `${n3}${sx} of ${total + 1}${u4} so far${where}`;
       return { text: heavyTxt ? `${base2}. ${heavyTxt}` : base2, beat: !fewer && (n3 > total || heavyBeat) };
     }
     const rows2 = b2.sets.filter((s3) => !s3.warm && !s3.drop), planned = Math.min(rows2.length, +b2.plan.sets || rows2.length);
     const rm = t4.repMin ?? 0;
     const hit = rows2.slice(0, planned).filter((s3) => s3.done && +(s3.r ?? 0) > 0 && (+(s3.w ?? 0) || 0) >= tw - EPS_SAME && +(s3.r ?? 0) >= rm).length;
-    const base = `${hit} of ${planned} sets hit ${rm}${ex.timed ? "s" : ""}+ at that load`;
+    const base = `${hit} of ${planned} sets hit ${rm}${ex.timed ? "s" : ""}+${raised ? "" : " at that load"}`;
     return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: planned > 0 && hit >= planned || heavyBeat };
   }
   function remainMin(d3) {
@@ -25084,8 +25137,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function refreshBlock(b2) {
     const d3 = state.draft;
     if (!d3 || !b2) return;
-    const old = b2.sets.find((x2) => !x2.done && !x2.warm);
-    const oldW = b2.sw !== void 0 ? b2.sw : old ? old.w : null;
     const sg = suggest(b2.exId, b2.plan, { deload: !!d3.deload, light: !!d3.light || !!b2.light, before: d3.date });
     Object.assign(b2, {
       inj: sg.inj || null,
@@ -25102,9 +25153,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       lastNote: lastNoteOf(b2.exId, d3.date),
       sw: sg.w == null ? null : sg.w
     });
-    for (const x2 of b2.sets)
-      if (!x2.done && !x2.warm && !x2.drop && x2.r == null && x2.w === oldW && !carried.has(x2) && !own2.has(x2))
-        madeLoad(x2, sg.w ?? null);
+    refill(b2);
   }
   function draftBack() {
     const d3 = state.draft;
@@ -25171,43 +25220,49 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     });
   }
   function adjSync(b2) {
-    if (!b2 || !b2.adj) return;
-    const rid = b2.adj.rid;
-    const src = adjSrc.get(b2) || (typeof rid === "string" ? b2.sets.find((x2) => x2.rid === rid) : void 0);
-    if (!src) return;
-    adjSrc.set(b2, src);
-    const i5 = b2.sets.indexOf(src);
-    if (i5 < 0 || src.warm || src.drop || !src.done) {
-      const prev = { ...b2.adj };
-      delete b2.adj;
-      adjSrc.delete(b2);
-      adjRows(b2, prev, null);
-      return;
+    if (!b2) return;
+    const adj = b2.adj;
+    const src = adj && (adjSrc.get(b2) || (typeof adj.rid === "string" ? b2.sets.find((x2) => x2.rid === adj.rid) : void 0));
+    if (adj && src) {
+      const i5 = b2.sets.indexOf(src);
+      if (i5 < 0 || src.warm || src.drop || !src.done) {
+        delete b2.adj;
+        adjSrc.delete(b2);
+      } else {
+        adjSrc.set(b2, src);
+        adj.at = i5;
+      }
     }
-    b2.adj.at = i5;
+    refill(b2);
   }
-  function adjRows(b2, prev, next2) {
-    const rows2 = (at2, f3) => b2.sets.forEach((x2, i5) => {
-      if (i5 > at2 && !x2.done && !x2.warm && !x2.drop && x2.w != null) f3(x2);
+  function oldFilled() {
+    if (!fillLoads() || !state.draft) return null;
+    const rows2 = state.draft.ex.flatMap(
+      (b2) => b2.sets.flatMap(
+        (x2) => x2.w == null || x2.ap !== void 0 || x2.done || x2.warm || x2.drop ? [] : [[x2, x2.w === b2.sw || !!b2.adj && Math.abs(x2.w - b2.adj.w) < EPS]]
+      )
+    );
+    return rows2.length ? rows2 : null;
+  }
+  function refill(b2) {
+    const date = state.draft?.date ?? today(), fill = fillLoads();
+    b2.sets.forEach((x2, i5) => {
+      if (x2.done || x2.warm || x2.drop || !(x2.w == null ? fill && x2.ap !== null : appMade(x2))) return;
+      if (fill) setLoad(x2, greyW(b2, i5, date), greyU(b2, i5, date), "app");
+      else setLoad(x2, null, null, "app");
     });
-    if (prev && (!next2 || next2.at !== prev.at || next2.w !== prev.w))
-      rows2(prev.at, (x2) => {
-        if (x2.w != null && !own2.has(x2) && Math.abs(x2.w - prev.w) < EPS) madeLoad(x2, prev.from);
-      });
-    if (next2)
-      rows2(next2.at, (x2) => {
-        if (x2.w != null && Math.abs(x2.w - next2.from) < EPS && appMade(b2, x2)) madeLoad(x2, next2.w);
-      });
   }
   function assessSet(bi, si) {
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
     const s3 = b2 && b2.sets[si];
     if (!d3 || !b2 || !s3) return;
-    const prev = b2.adj ? { ...b2.adj } : null;
-    const appL = (x2) => appLoad(b2, x2) || !!prev && x2.w != null && Math.abs(x2.w - prev.w) < EPS;
-    const rest = b2.sets.some((x2, i5) => i5 > si && !x2.done && !x2.warm && !x2.drop && appL(x2));
-    if (b2.adj && b2.adj.at >= si) {
+    if (b2.adj && b2.adj.at > si) {
+      refill(b2);
+      return;
+    }
+    const rest = b2.sets.some((x2, i5) => i5 > si && !x2.done && !x2.warm && !x2.drop && (x2.w == null || appMade(x2)));
+    if (b2.adj && b2.adj.at === si) {
       delete b2.adj;
       adjSrc.delete(b2);
     }
@@ -25219,7 +25274,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         adjSrc.set(b2, s3);
       }
     }
-    adjRows(b2, prev, b2.adj || null);
+    refill(b2);
   }
   function oddReps(b2, s3) {
     const r4 = +(s3.r ?? 0);
@@ -25237,6 +25292,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function noteAsked(d3, b2, si) {
     const s3 = b2.sets[si];
     if (!s3 || d3.editingId || d3.past) return;
+    if (s3.sg?.[0] != null && s3.w != null && Math.abs(s3.w - s3.sg[0]) < EPS && !(s3.warm || s3.drop || s3.cal)) return;
     const w2 = s3.warm || s3.drop || s3.cal ? null : b2.adj && si > b2.adj.at ? b2.adj.w : b2.sw ?? null;
     const r4 = s3.warm || s3.drop || s3.cal ? null : greyR(b2, si);
     if (w2 == null && r4 == null) delete s3.sg;
@@ -25244,10 +25300,15 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   function settleLoad(b2, si, date) {
     const s3 = b2 && b2.sets[si];
-    if (!s3 || s3.w != null) return;
+    if (s3 && s3.w == null) setLoad(s3, greyW(b2, si, date), greyU(b2, si, date), "app");
+  }
+  function freeLoad(b2, si, date) {
+    const s3 = b2.sets[si];
+    if (!s3 || s3.w == null || s3.ap === null) return;
     const g2 = greyW(b2, si, date);
-    if (g2 == null) return;
-    setLoad(s3, g2, greyU(b2, si, date));
+    if (g2 != null && Math.abs(s3.w - g2) < EPS) setLoad(s3, null, null, "app");
+    else setLoad(s3, s3.w, s3.u, "me");
+    refill(b2);
   }
   function setDone(bi, si, val, again3, then) {
     const d3 = state.draft;
@@ -25301,7 +25362,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       return;
     }
     const wasPR = rowPR(b2, si, d3);
-    const farLogged = val && fillLoads() && W.oddOk === okKey && oddLoad(b2, si, d3.date) != null;
     act(
       () => {
         if (val) {
@@ -25309,7 +25369,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
           noteAsked(d3, b2, si);
         }
         s3.done = val;
-        if (farLogged) carryLoad(b2, si, d3.date);
         assessSet(bi, si);
       },
       { inProgress: true }
@@ -25570,17 +25629,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       as: loadWords(ex)
     });
   }
-  function carryLoad(b2, si, date) {
-    const s3 = b2.sets[si];
-    if (!s3 || s3.warm || s3.drop) return;
-    if (s3.w != null && !s3.done && oddLoad(b2, si, date) != null) return;
-    for (let j3 = si + 1; j3 < b2.sets.length; j3++) {
-      const x2 = b2.sets[j3];
-      if (!x2 || x2.warm || x2.drop || x2.done || !appLoad(b2, x2)) continue;
-      setLoad(x2, greyW(b2, j3, date), greyU(b2, j3, date));
-      carried.add(x2);
-    }
-  }
   function autoFold(ref2) {
     W.foldT = null;
     if (W.blockDrag) return;
@@ -25686,7 +25734,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     );
     return true;
   }
-  var blockUntouched = (b2) => !!b2 && !b2.sets.some((x2) => x2.done) && b2.sets.every((x2) => rowBlank(b2, x2));
+  var blockUntouched = (b2) => !!b2 && !b2.sets.some((x2) => x2.done) && b2.sets.every((x2) => rowBlank(x2));
   function orderAt(b2) {
     const d3 = state.draft;
     if (!d3 || d3.editingId || d3.past || !b2 || b2.plan && b2.plan.ss) return -1;
@@ -25787,7 +25835,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         for (const p3 of list) {
           const { at: si, row: x2, added: isNew } = rowForNew(b2);
           if (isNew) added++;
-          setLoad(x2, loadOut(ex, p3.w), p3.u ?? (p3.w ? unitOnGrid(p3.w) : null));
+          setLoad(x2, loadOut(ex, p3.w), p3.u ?? (p3.w ? unitOnGrid(p3.w) : null), "me");
           x2.r = p3.r;
           x2.rir = p3.rir;
           x2.done = !oddLoad(b2, si, d3.date) && !oddReps(b2, x2);
@@ -26768,7 +26816,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
     bandsDefault() {
       const b2 = state.settings.bands;
       const fit = state.settings.bandsFit ? { ...state.settings.bandsFit } : null;
-      const own3 = state.settings.ownTargets ? [...state.settings.ownTargets] : null;
+      const own2 = state.settings.ownTargets ? [...state.settings.ownTargets] : null;
       const moved = {};
       for (const m3 of MK) {
         const d3 = defBand(m3);
@@ -26792,7 +26840,7 @@ ${rows2.hold ? b`<div class="row" id="rowsHold"><span class="small muted u-f1">$
           undo: () => {
             if (fit) state.settings.bandsFit = fit;
             else delete state.settings.bandsFit;
-            if (own3) state.settings.ownTargets = own3;
+            if (own2) state.settings.ownTargets = own2;
             for (const m3 of MK) {
               const x2 = moved[m3];
               if (x2 && b2[m3][0] === x2[1][0] && b2[m3][1] === x2[1][1]) b2[m3] = [x2[0][0], x2[0][1]];
@@ -30106,8 +30154,8 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   }
   function topLine() {
     if (updateShowing()) return A;
-    const own3 = state.sessions.some((x2) => !x2.demo);
-    for (const line of own3 ? [iconBar, acctBar, installBar, photoBar] : [installBar, iconBar, acctBar, photoBar]) {
+    const own2 = state.sessions.some((x2) => !x2.demo);
+    for (const line of own2 ? [iconBar, acctBar, installBar, photoBar] : [installBar, iconBar, acctBar, photoBar]) {
       const shown3 = line();
       if (shown3 !== A) return shown3;
     }
@@ -30168,8 +30216,8 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
         b`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
       );
     if (offer && offer.kind === "behind") {
-      const own3 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
-      return b`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? "2" : A}>Skip It</button>${own3 ? b`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own3.part === 2 ? "2" : A}>Do ${own3.day.name} Instead</button>` : A}</span></span></div>`;
+      const own2 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
+      return b`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? "2" : A}>Skip It</button>${own2 ? b`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own2.part === 2 ? "2" : A}>Do ${own2.day.name} Instead</button>` : A}</span></span></div>`;
     }
     const due = deloadDue();
     if (due && !askedOff(due.n))
@@ -30193,17 +30241,17 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   }
   function offerNote(R2, wd, o3) {
     const slots = weekSlots(R2);
-    const own3 = slots.filter((x2) => x2.di === wd);
-    const ownTodo = own3.find((x2) => !x2.doneOn);
+    const own2 = slots.filter((x2) => x2.di === wd);
+    const ownTodo = own2.find((x2) => !x2.doneOn);
     const name = (slots.find((x2) => x2.di === o3.di && x2.part === o3.part) || { day: { name: "" } }).day.name;
     if (o3.kind === "behind")
       return b`${name}, planned ${DAYS[o3.di]}, is still to do this week.${ownTodo ? b` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? "2" : A}>Do Today's ${ownTodo.day.name} Instead</button>` : A}`;
-    const last = own3.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
-    if (!own3.length) {
+    const last = own2.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
+    if (!own2.length) {
       const doneNow = state.sessions.some((x2) => x2.date === today() && x2.routineId === R2.id && sessDayIdx(R2, x2) === wd);
       return `${(R2.days[wd] || { name: "" }).name} ${doneNow ? "done today" : "skipped"}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
     }
-    const ownName = (own3[0] || { day: { name: "" } }).day.name;
+    const ownName = (own2[0] || { day: { name: "" } }).day.name;
     return `${ownName} done ${doneWhen(last)}. Next up: ${name}, planned ${DAYS[o3.di]}.`;
   }
   function secondNote(R2, wd) {
@@ -30556,11 +30604,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
        due card, data-in). A grey number in the field is what Save takes, as
        everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces it. */
     addBW(t4) {
-      const own3 = t4 && t4.dataset && t4.dataset["in"];
-      const inp = field(own3 || "bwVal");
+      const own2 = t4 && t4.dataset && t4.dataset["in"];
+      const inp = field(own2 || "bwVal");
       const text = inp ? inp.value || inp.dataset["grey"] || "" : "";
       const v3 = numIn(text);
-      const de = own3 ? null : field("bwDate");
+      const de = own2 ? null : field("bwDate");
       const at2 = t4 && t4.dataset && t4.dataset["date"];
       const date = (at2 && isDate(at2) && at2 <= today() ? at2 : null) || de && de.value || today();
       if (v3 == null || v3 <= 0) {
@@ -31187,11 +31235,20 @@ ${onList()}</div>`;
     if (!ex.perSide) return null;
     return ex.timed ? "Seconds per side: seconds for one side; do the same on the other." : "Reps per side: reps for one side; do the same on the other. One set still counts as one set.";
   }
+  var rowLoad = (b2, w2) => {
+    const ex = EX(b2.exId);
+    return `${saidLoad(ex, w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u)}${loadNote(ex)}`;
+  };
+  var raisedAt = (b2) => {
+    if (!raisedByApp(b2)) return null;
+    const w2 = Number(b2.tgt?.w), next2 = loadAhead(b2);
+    return next2 != null && next2 > w2 + EPS_SAME ? `, now ${rowLoad(b2, next2)}` : ` at ${rowLoad(b2, w2)} or heavier`;
+  };
+  var showsLoad = (b2, i5, w2) => Math.abs((effW(b2, i5, state.draft?.date ?? today()) ?? NaN) - w2) < EPS;
   function adjLine(b2, bi) {
     const a2 = b2.adj;
-    if (!a2 || !b2.sets.some((x2, i5) => i5 > a2.at && !x2.done && !x2.warm && !x2.drop)) return "";
-    const ex = EX(b2.exId);
-    const lb = (w2) => `${saidLoad(ex, w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u)}${loadNote(ex)}`;
+    if (!a2 || !b2.sets.some((x2, i5) => i5 > a2.at && !x2.done && !x2.warm && !x2.drop && showsLoad(b2, i5, a2.w))) return "";
+    const lb = (w2) => rowLoad(b2, w2);
     if (Math.abs(a2.w - a2.from) < EPS)
       return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a2.r} reps at ${lb(a2.w)}</b>, because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
     return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a2.w)}</b>, ${a2.up ? "up" : "down"} because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a2.from)}</button></p>`;
@@ -31247,7 +31304,7 @@ ${onList()}</div>`;
   }
   function readyCard(d3, low) {
     if (!low || d3.light || d3.deload || d3.editingId || d3.past) return "";
-    const open = d3.ex.some((b2) => !b2.light && !b2.sets.some((x2) => !x2.warm && !rowBlank(b2, x2)));
+    const open = d3.ex.some((b2) => !b2.light && !b2.sets.some((x2) => !x2.warm && !rowBlank(x2)));
     const left = remainMin(d3);
     if (low >= 2 && !open && d3.ex.some((b2) => b2.light))
       return b`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
@@ -31287,7 +31344,7 @@ ${onList()}</div>`;
     const k2 = lt.indexOf("×");
     return k2 < 0 ? lt : b`${lt.slice(0, k2)}<wbr>${lt.slice(k2)}`;
   }
-  function setRow(d3, b2, bi, si, ex, nr, dupB) {
+  function setRow(d3, b2, bi, si, ex, nr, dupB, extra) {
     const s3 = b2.sets[si];
     const p3 = b2.plan;
     const g2 = greyR(b2, si);
@@ -31298,7 +31355,7 @@ ${onList()}</div>`;
     const gw = s3.w == null ? greyW(b2, si, d3.date) : null;
     return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`Set ${si + 1} type: ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s3.drop ? "↳" : s3.warm ? "W" : wn}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn(ex, s3.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
-        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}`} data-f="r" data-b=${bi} data-s=${si} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>
+        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}${extra ? `, ${repStep(ex)} more reaches the target` : ""}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? "more" : A} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>${extra ? b`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : A}
         ${nr ? "" : rirButton(s3.rir, bi, si, p3.rir)}
         <button class=${"cbtn " + (s3.done ? "on" : "")} aria-label=${`Set ${si + 1} ${s3.done && isMissed(s3) ? "missed" : "done"}`} aria-pressed=${s3.done ? "true" : "false"} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s3.rir == null ? "" : String(s3.rir)) : A}`;
   }
@@ -31313,7 +31370,7 @@ ${onList()}</div>`;
     const btn = (f3, dir, off2, label, txt) => b`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f3} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off2}>${txt}</button>`;
     const lw = s3.w != null ? s3.w : effW(b2, si, d3.date);
     const step2 = fmtWOf(ex, tapStep(ex, b2.plan, lw ?? null));
-    const by = ex.timed ? String(STEP_SECONDS) : "1";
+    const by = String(repStep(ex));
     const pill = (f3, v3, unit, dn, up, less, more) => b`<span class="stepr-c"><span class="stepr-g">${btn(f3, "-1", dn, less, "−")}<span class="stepr-v" aria-hidden="true"><b>${v3} ${unit}</b></span>${btn(f3, "1", up, more, "+")}</span></span>`;
     return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${said4}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
       "w",
@@ -31355,6 +31412,8 @@ ${onList()}</div>`;
     }
     const partner = ss ? d3.ex.filter((x2) => x2 !== b2 && x2.plan.ss === p3.ss).map((x2) => itemName(x2)).join(" + ") : "";
     const why = whyTarget(b2);
+    const at2 = raisedAt(b2);
+    const extra = extraRepAt(d3, b2);
     const colWord = loadColWord(ex);
     const bl = b2.target ? bestLine(b2.exId, d3.past ? d3.date : "") : "";
     const work = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
@@ -31362,14 +31421,14 @@ ${onList()}</div>`;
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${factsLine("tp muted", [lastHead(b2, dupB), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2, at2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${factsLine("tp muted", [lastHead(b2, dupB), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       ${b2.note ? b`<p class="small bnote" id=${`bn-${bi}`}>${b2.note}</p>` : b`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
       <div class=${"sg head" + (nr ? " norir" : "")}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === "Per side" ? b`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? "hastip" : A} data-tip=${side ?? A}>${ex.timed ? ex.perSide ? "Sec/side" : "Sec" : ex.perSide ? "Reps/side" : "Reps"}</span>${nr ? "" : b`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
       b2.sets,
       (x2) => x2.rid,
-      (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB)
+      (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB, si === extra)
     )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
   var LOG_HELP_ON = "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
@@ -31480,10 +31539,7 @@ ${onList()}</div>`;
             const bx = d3.ex[bi];
             const ex = bx && EX(bx.exId);
             const kg2 = loadOut(ex || {}, n3 == null ? null : fromDOf(ex, n3));
-            setLoad(s3, kg2, ex ? liftU(ex) : null);
-            carried.delete(s3);
-            if (kg2 == null) own2.delete(s3);
-            else own2.add(s3);
+            setLoad(s3, kg2, ex ? liftU(ex) : null, "me");
           } else s3.r = n3 == null ? null : Math.min(Math.max(Math.floor(n3 + EPS), 0), LIMITS.reps);
         },
         { inProgress: true, soon: true }
@@ -31591,7 +31647,7 @@ ${onList()}</div>`;
         setDone(bi, si, true);
       }
       mixCheck(bi, si);
-      if (fillLoads()) act(() => carryLoad(d3.ex[bi], si, d3.date), { inProgress: true });
+      if (fillLoads()) act(() => refill(d3.ex[bi]), { inProgress: true });
       redraw();
       return true;
     }
@@ -35026,8 +35082,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
       return;
     }
     const orig = structuredClone(b2);
-    const done = b2.sets.filter((x2) => !rowBlank(b2, x2));
-    const left = b2.sets.filter((x2) => !x2.warm && !x2.drop && rowBlank(b2, x2)).length;
+    const done = b2.sets.filter((x2) => !rowBlank(x2));
+    const left = b2.sets.filter((x2) => !x2.warm && !x2.drop && rowBlank(x2)).length;
     const rows2 = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
     if (done.length && !left && !m3.all) {
       const nn = EX(id).name;
@@ -35695,7 +35751,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
             const gone2 = [];
             for (let i5 = b2.sets.length - 1; i5 >= 0 && n3 > 0; i5--) {
               const s3 = b2.sets[i5];
-              if (s3 && !s3.warm && rowBlank(b2, s3)) {
+              if (s3 && !s3.warm && rowBlank(s3)) {
                 gone2.unshift(...b2.sets.splice(i5, 1));
                 n3--;
               }
@@ -36114,21 +36170,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           if (fill) state.settings.loadFill = "fill";
           else delete state.settings.loadFill;
           const d3 = state.draft;
-          if (d3)
-            for (const b2 of d3.ex)
-              b2.sets.forEach((x2, i5) => {
-                if (x2.done || x2.warm || x2.drop || x2.r != null || x2.rir != null) return;
-                if (fill && x2.w == null) {
-                  const g2 = greyW(b2, i5, d3.date);
-                  if (g2 != null) {
-                    setLoad(x2, g2, greyU(b2, i5, d3.date));
-                    if (g2 !== b2.sw) carried.add(x2);
-                  }
-                } else if (!fill && appMade(b2, x2)) {
-                  setLoad(x2, null, null);
-                  carried.delete(x2);
-                }
-              });
+          for (const b2 of d3 ? d3.ex : []) refill(b2);
         },
         { core: true }
       );
@@ -36311,7 +36353,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       act(
         () => {
           const { row } = rowForNew(b2);
-          setLoad(row, loadOut(ex, kg(ex, w2 || 0)), liftU(ex));
+          setLoad(row, loadOut(ex, kg(ex, w2 || 0)), liftU(ex), "me");
           Object.assign(row, { r: tot, rir: 0, done: true, cal: { at: at2, pred } });
         },
         { inProgress: true }
@@ -36628,10 +36670,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
             act(
               () => {
                 const x2 = seen.get(s3);
-                if (x2 && x2.w != null) {
-                  setLoad(s3, x2.w, x2.u);
-                  own2.add(s3);
-                } else settleLoad(b2, si, dd.date);
+                if (x2 && x2.w != null) setLoad(s3, x2.w, x2.u, s3.ap === null ? "me" : "app");
+                else settleLoad(b2, si, dd.date);
                 noteAsked(dd, b2, si);
                 s3.done = true;
               },
@@ -36648,7 +36688,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         n3++;
         if (!x2.done && !x2.drop) short = true;
         if (x2.done) any = true;
-        else if (rowBlank(b2, x2)) left++;
+        else if (rowBlank(x2)) left++;
         else if (typedNotDone(x2)) typedWork++;
       }
     if (!any || left === 0) return false;
@@ -36720,9 +36760,15 @@ ${JSON.stringify(ctx3, null, 1)}`;
         }
         return L2(x2) < top * thr;
       };
-      const appSet = (x2, si) => b2.sw != null && Math.abs((+(x2.w ?? 0) || 0) - b2.sw) < EPS_SAME || !!b2.adj && b2.adj.up && si <= b2.adj.at;
+      const kg2 = (x2) => +(x2.w ?? 0) || 0;
+      const askedFor = (x2) => x2.sg?.[0] != null && Math.abs(kg2(x2) - x2.sg[0]) < EPS_SAME;
+      const appSet = (x2) => {
+        if (askedFor(x2) || b2.sw != null && Math.abs(kg2(x2) - b2.sw) < EPS_SAME) return true;
+        const y2 = wk[wk.indexOf(x2) + 1];
+        return !!y2 && askedFor(y2) && (b2.sw == null || Math.abs(kg2(y2) - b2.sw) > EPS_SAME) && kg2(y2) > kg2(x2) + EPS_SAME;
+      };
       b2.sets.forEach((x2, si) => {
-        if (si < firstTop && x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && (e5.bw || +(x2.w ?? 0) > 0) && !appSet(x2, si) && easy(x2))
+        if (si < firstTop && x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && (e5.bw || +(x2.w ?? 0) > 0) && !appSet(x2) && easy(x2))
           ramps.push({ bi, si, name: e5.name, txt: setShort(e5, { w: +(x2.w ?? 0) || 0, r: x2.r, u: x2.u }) });
       });
     }
@@ -36894,10 +36940,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const e5 = EX(pr.exId);
     if (pr.type === "Weight PR") {
       const top = prSet(pr.exId, pr.sid);
-      const own3 = pr.value != null && isCompound(e5) && !(top && top.v > pr.value + EPS_SAME);
+      const own2 = pr.value != null && isCompound(e5) && !(top && top.v > pr.value + EPS_SAME);
       return {
         name,
-        what: `Weight PR, ${setShort(e5, pr)}${own3 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,
+        what: `Weight PR, ${setShort(e5, pr)}${own2 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,
         was: e5.assist ? "less help than ever" : isFinite(pr.prevW ?? NaN) ? `heaviest before ${listLabel(e5, pr.prevW ?? 0, pr.prevU, !e5.bw)}` : ""
       };
     }
@@ -37077,7 +37123,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
     let i5 = -1;
     for (let k2 = b2.sets.length - 1; k2 >= 0; k2--)
-      if (rowBlank(b2, b2.sets[k2])) {
+      if (rowBlank(b2.sets[k2])) {
         i5 = k2;
         break;
       }
@@ -37107,7 +37153,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       shown3 == null && !ex.bw && !ex.timed ? `${x2.r} rep${Number(x2.r) === 1 ? "" : "s"}` : setShort(ex, { w: shown3 ?? 0, r: x2.r, u: shownU })
     ) : x2.w != null ? saidLoad(ex, x2.w, x2.u) : "";
     const at2 = i5;
-    const typed = +(x2.r ?? 0) > 0 || x2.rir != null || own2.has(x2) || !(x2.warm || x2.drop);
+    const typed = +(x2.r ?? 0) > 0 || x2.rir != null || x2.w != null && !appMade(x2) || !(x2.warm || x2.drop);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
       `${itemName(b2)}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : typed ? "typed, not ticked" : "not ticked"}. **Undo** is offered right after.`,
@@ -37289,8 +37335,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           setDone(bi, si, !was);
           if (!was || !b2) return;
           if (s3.r != null && +s3.r === greyR(b2, si)) s3.r = null;
-          const gw = greyW(b2, si, d3.date);
-          if (!fillLoads() && s3.w != null && gw != null && Math.abs(s3.w - gw) < EPS) setLoad(s3, null, null);
+          freeLoad(b2, si, d3.date);
           const o3 = ordBack.get(b2);
           if (o3 && !b2.sets.some((x2) => x2.done) && Date.now() - o3.t < REORDER_BACK_MS) {
             ordBack.delete(b2);
@@ -37339,8 +37384,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
     /* The new working set copies the last working set's load, not a drop set's
        (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
        it, or what the last set ticked asks for, as a planned row under it would
-       have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is
-       (carried), so − Set takes the row back as it came and a load typed above moves it. */
+       have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is,
+       so − Set takes the row back as it came and a load typed above moves it. */
     sAdd(t4) {
       const bi = Number(t4.dataset.b);
       const d3 = state.draft;
@@ -37353,8 +37398,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           b2.sets.push(row);
           if (ld >= 0) assessSet(bi, ld);
           if (fillLoads()) {
-            setLoad(row, effW(b2, b2.sets.length - 1, d3.date), effU(b2, b2.sets.length - 1, d3.date));
-            carried.add(row);
+            setLoad(row, effW(b2, b2.sets.length - 1, d3.date), effU(b2, b2.sets.length - 1, d3.date), "app");
           }
         },
         { inProgress: true }
@@ -37391,19 +37435,17 @@ ${JSON.stringify(ctx3, null, 1)}`;
         }
       } else {
         const was = +(s3.r ?? greyR(b2, si) ?? 0) || 0;
-        r4 = Math.min(Math.max(was + dir * (ex.timed ? STEP_SECONDS : 1), 0), LIMITS.reps);
+        r4 = Math.min(Math.max(was + dir * repStep(ex), 0), LIMITS.reps);
         if (r4 === s3.r) return;
       }
       W.onSet = setRef(bi, si);
       act(
         () => {
           if (w2 != null) {
-            setLoad(s3, w2, wu);
-            carried.delete(s3);
-            own2.add(s3);
+            setLoad(s3, w2, wu, "me");
           } else s3.r = r4;
           if (s3.done && doneChanged(bi, si, f3)) return;
-          if (f3 === "w" && fillLoads()) carryLoad(b2, si, d3.date);
+          if (f3 === "w") refill(b2);
         },
         { inProgress: true }
       );
@@ -37446,7 +37488,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
         () => {
           const row = newRow({ warm: true });
           madeLoad(row, w2);
-          carried.add(row);
           b2.sets.splice(at2, 0, row);
           adjSync(b2);
         },
@@ -37518,7 +37559,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           () => {
             for (const x2 of shown3) noteAsked(d3, b2, x2.si);
             for (const x2 of shown3) {
-              setLoad(x2.s, x2.w, x2.u);
+              setLoad(x2.s, x2.w, x2.u, x2.s.ap === null ? "me" : "app");
               x2.s.r = x2.r;
               x2.s.done = true;
               assessSet(bi, x2.si);
@@ -37578,7 +37619,6 @@ Or skip the rest.${repeats}`,
         () => {
           const row = newRow({ drop: true });
           madeLoad(row, w2);
-          carried.add(row);
           b2.sets.splice(at2 + 1, 0, row);
         },
         { inProgress: true }
@@ -37595,7 +37635,12 @@ Or skip the rest.${repeats}`,
         () => {
           delete b2.adj;
           b2.adjOff = true;
-          adjRows(b2, prev, null);
+          const date = state.draft?.date ?? today();
+          b2.sets.forEach((x2, i5) => {
+            const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
+            if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
+          });
+          refill(b2);
         },
         { inProgress: true }
       );
@@ -37765,7 +37810,7 @@ Or skip the rest.${repeats}`,
     makeLight() {
       const d3 = state.draft;
       if (!d3 || d3.light || d3.deload) return;
-      const todo = d3.ex.filter((b2) => !b2.light && !b2.sets.some((x2) => !x2.warm && !rowBlank(b2, x2)));
+      const todo = d3.ex.filter((b2) => !b2.light && !b2.sets.some((x2) => !x2.warm && !rowBlank(x2)));
       if (!todo.length) {
         say("everyStarted");
         return;
@@ -38074,9 +38119,9 @@ Or skip the rest.${repeats}`,
     if (workoutChange(t4)) return;
     const b2 = t4.dataset.bind;
     if (!b2) return;
-    const own3 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2] || BREAK_BINDS[b2];
-    if (own3) {
-      own3(t4);
+    const own2 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2] || BREAK_BINDS[b2];
+    if (own2) {
+      own2(t4);
       return;
     }
     if (b2 === "loadFill") run("loadAsk", { v: t4 instanceof HTMLInputElement && t4.checked ? "fill" : "grey" });
@@ -38379,7 +38424,7 @@ Or skip the rest.${repeats}`,
         "log",
         "Logging a Session",
         `<p><b>Grey numbers are suggestions.</b> Tick a set to log the numbers it shows, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
-   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. On a new weight, last time's reps were at the old one, so it shows the set above's reps or the bottom of the range. Lighter day or deload: the bottom of the range.</p>
+   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. On a new weight, last time's reps were at the old one, so it shows the set above's reps or the bottom of the range. Lighter day or deload: the bottom of the range. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
    <p><b>Grey Loads</b> are the set above, or today's suggested load. To have loads typed in for you: <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
@@ -38388,7 +38433,7 @@ Or skip the rest.${repeats}`,
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} sessions, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
    <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up (kept, never analysed), twice for a drop set (counts ${shareWords(DROP_CREDIT)} a set of volume, never as a PR or target). <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
    <p><b>Supersets</b>: an exercise's ⋯ menu, Superset with the next one (Finish then offers to keep it in your plan), or <b>Plan</b>'s <b>Superset with Next</b>. The rest timer waits until the partners are done, and session minutes leave out the rest between them.</p>
-   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Up: ${CLEARLY_OFF} or more reps in reserve over your target with the reps in your range, or ${CLEARLY_OFF} or more reps past the top; on a first session back after a break, any set in your range that shows more strength. Down: ${CLEARLY_OFF} or more reps under both the range and what today asked for, without reserve to spare. The new load is what that set says you can do in the middle of the range (up) or at its bottom (down), with ${numWord(FATIGUE_RIR)} more rep in reserve, in real steps, at most ${CAP}% up past the loads you have done since a break (${CAP_LIGHT}% on light isolation lifts), and at least one step when a set was rated ${RIR_CALL_TOP} or more in reserve. On a first session back they aim for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. When no heavier load fits, the same load for more reps. A blank effort reads as your usual (on a first session back, as ${BACK_RIR} in reserve). Keep stays on your load. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
+   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Up: ${CLEARLY_OFF} or more reps in reserve over your target with the reps in your range, or ${CLEARLY_OFF} or more reps past the top; on a first session back after a break, any set in your range that shows more strength. Down: ${CLEARLY_OFF} or more reps under both the range and what today asked for, without reserve to spare. The new load is what that set says you can do in the middle of the range (up) or at its bottom (down), with ${numWord(FATIGUE_RIR)} more rep in reserve, in real steps, at most ${CAP}% up past the loads you have done since a break (${CAP_LIGHT}% on light isolation lifts), and at least one step when a set was rated ${RIR_CALL_TOP} or more in reserve. On a first session back they aim for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. When no heavier load fits, the same load for more reps. A blank effort reads as your usual (on a first session back, as ${BACK_RIR} in reserve). Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
    <p><b>+ Set and − Set</b>: − Set takes an empty row first and asks before a filled one. Removing anything you entered asks first, and Undo follows.</p>
    <p><b>Muscles Worked</b>, in an exercise's ⋯ menu, shows what it trains on the body: the main muscle in your accent colour, helpers lighter (they count ${shareWords(HELPER_CREDIT)} a set). Flat or 3D, as on Today's map. The exercise editor shows the same as you pick the muscles.</p>
    <p><b>Order</b>: drag an exercise by its ⠿ to move it, or use the arrow keys on the ⠿, or Move up and Move down in its ⋯ menu. A superset split by a move becomes two single exercises. An exercise you start ahead of ones not yet touched moves up, to just after the last one you started.</p>
@@ -38439,7 +38484,7 @@ Or skip the rest.${repeats}`,
    <p><b>Your Target and the Usual Range</b>: picking a ready-made routine sets your minimums to what it plans, so Stats measures you against your plan. <b>Plan</b>, <b>Weekly Volume</b> names the muscles that plan puts under the usual range.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: one early study saw no extra growth past that (rule of thumb).</p>
-   <p><b>Three different numbers.</b> The <strong>suggested</strong> load and reps (grey in a session) are today's target, from your last full session by the rules above. The <b>Estimated 1RM</b> (best estimate) is what one all-out rep would be. It comes from a set's load and reps to failure: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and no estimate above ${E1_MAX_REPS} reps or above RIR ${E1_MAX_RIR}. It is a gauge of strength that varies ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day, never a load to try. It is shown for compound lifts only; isolation lifts show their best set.</p>
+   <p><b>Three different numbers.</b> The <strong>target</strong> at the top of a lift is what to beat today, from your last full session by the rules above; the load it asks for is grey in each row. The <b>Estimated 1RM</b> (best estimate) is what one all-out rep would be. It comes from a set's load and reps to failure: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and no estimate above ${E1_MAX_REPS} reps or above RIR ${E1_MAX_RIR}. It is a gauge of strength that varies ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% day to day, never a load to try. It is shown for compound lifts only; isolation lifts show their best set.</p>
    <p><b>Trends</b> read each session's working sets the same way, averaged, up to ${TREND_MAX_RTF} reps to failure (so high-rep work has a trend too, never shown as a 1RM). RIR is used in a trend only when it is rated on ${pctOf(RIR_TREND.share)}% or more of the lift's sets; otherwise loads and reps alone, so tapping RIR on some days and not others cannot bend it. The ${TREND_WEEKS} weeks are counted back from the lift's own last session, and a trend needs ${TREND_MIN.sessions} sessions spread over ${TREND_MIN.days / WEEK_DAYS} weeks or more (and, on a bodyweight lift, a weigh-in, since it is read at your bodyweight); it says how many weeks it covers. A muscle's trend counts a lift once it has ${MUSCLE_TREND_MIN.sessions} sessions over ${MUSCLE_TREND_MIN.days / WEEK_DAYS} weeks or more, and says the weeks too. A trend shows how many sessions it rests on and its weekly rate with the range an 80% interval allows (about +1.5% a week, likely +1.2% to +1.8%). <b>Weight Lifted</b> is load times reps; it falls when the load goes up and reps come down, so it is shown as a number, not as progress.</p>
    <p><b>A Lift on Stats</b> says its change in what was lifted: the change in its estimated 1RM on a compound lift you load as a total (a barbell, a plate-loaded machine), the top set at each end on anything else. A number shows only when it points the same way as the trend. The percentages are behind its i. <b>Next Session</b> is the target its next workout will show; there are no predictions of where a lift will be.</p>
    <p><b>Goals</b>: on <b>Stats</b>, a lift's card under <b>Strength</b>, <b>Set a Goal</b> for a lift as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your session targets are the steps toward it. On a bodyweight lift the load is the added load.</p>
@@ -39547,6 +39592,18 @@ Or skip the rest.${repeats}`,
     } catch (e5) {
       log("ownTargets", e5);
     }
+    try {
+      const rows2 = oldFilled();
+      if (rows2)
+        act(
+          () => {
+            for (const [x2, app] of rows2) x2.ap = app ? x2.w : null;
+          },
+          { inProgress: true, app: true }
+        );
+    } catch (e5) {
+      log("oldFilled", e5);
+    }
   }
   var onDate = () => state.draft ? state.draft.date : today();
   function exposeForTests() {
@@ -39682,6 +39739,7 @@ Or skip the rest.${repeats}`,
       installSheet: (m3) => markupOf(installSheet(m3)),
       siteHost,
       // A row's grey load and what it is or will be, with their units: on the date given, else the open workout's, as the screen reads it.
+      greyFrom: (b2, si, date) => greyFrom(b2, si, date ?? onDate()),
       greyW: (b2, si, date) => greyW(b2, si, date ?? onDate()),
       effW: (b2, si, date) => effW(b2, si, date ?? onDate()),
       greyU: (b2, si, date) => greyU(b2, si, date ?? onDate()),
@@ -39851,7 +39909,8 @@ Or skip the rest.${repeats}`,
       sessionMuscleSets,
       sessionCapNote: (d3) => markupOf(sessionCapNote(d3)),
       routineClutter,
-      rowBlank,
+      // Given a row's block too, as the suites call it for any build.
+      rowBlank: (_b, x2) => rowBlank(x2),
       dayReasons,
       impTextSets,
       liftTrend: (id) => markupOf(liftTrend(id)),

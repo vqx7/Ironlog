@@ -21,6 +21,7 @@ import {
   EX,
   fromDOf,
   greyU,
+  greyFrom,
   greyW,
   heavierLoad,
   liftU,
@@ -47,8 +48,6 @@ import {
   blkShut,
   blkRef,
   setRef,
-  carried,
-  own,
   draftSet,
   editFp0,
   keepOpen,
@@ -59,13 +58,14 @@ import {
 import type { Tap } from './workstate';
 import {
   noteAsked,
-  adjRows,
   adjSync,
+  refill,
   assessSet,
   prRetell,
   prSaid,
   autoFold,
-  carryLoad,
+  appMade,
+  freeLoad,
   draftEntered,
   fillLoads,
   greyR,
@@ -87,7 +87,7 @@ import {
   onLiftDraw,
   prOfBatch,
   stepTo,
-  STEP_SECONDS
+  repStep
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
@@ -126,7 +126,7 @@ function setRemove(t: Tap): void {
   }
   let i = -1;
   for (let k = b.sets.length - 1; k >= 0; k--)
-    if (rowBlank(b, b.sets[k])) {
+    if (rowBlank(b.sets[k])) {
       i = k;
       break;
     }
@@ -167,8 +167,8 @@ function setRemove(t: Tap): void {
         ? saidLoad(ex, x.w, x.u)
         : '';
   const at = i;
-  // Said to be typed only when it is known to be: after a reload, a warm-up's or a drop set's load may be the app's own.
-  const typed = +(x.r ?? 0) > 0 || x.rir != null || own.has(x) || !(x.warm || x.drop);
+  // A warm-up's or a drop set's load is typed only when the lifter put it there, not when the app gave it as it was added.
+  const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || !(x.warm || x.drop);
   confirmBox(
     `Remove ${what.toLowerCase()}?`,
     `${itemName(b)}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
@@ -367,8 +367,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         setDone(bi, si, !was);
         if (!was || !b) return;
         if (s.r != null && +s.r === greyR(b, si)) s.r = null;
-        const gw = greyW(b, si, d.date);
-        if (!fillLoads() && s.w != null && gw != null && Math.abs(s.w - gw) < EPS) setLoad(s, null, null);
+        freeLoad(b, si, d.date);
         const o = ordBack.get(b);
         if (o && !b.sets.some(x => x.done) && Date.now() - o.t < REORDER_BACK_MS) {
           ordBack.delete(b);
@@ -419,8 +418,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
      it, or what the last set ticked asks for, as a planned row under it would
-     have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is
-     (carried), so − Set takes the row back as it came and a load typed above moves it. */
+     have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is,
+     so − Set takes the row back as it came and a load typed above moves it. */
   sAdd(t) {
     const bi = Number(t.dataset.b);
     const d = state.draft;
@@ -433,8 +432,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         b.sets.push(row);
         if (ld >= 0) assessSet(bi, ld);
         if (fillLoads()) {
-          setLoad(row, effW(b, b.sets.length - 1, d.date), effU(b, b.sets.length - 1, d.date));
-          carried.add(row);
+          setLoad(row, effW(b, b.sets.length - 1, d.date), effU(b, b.sets.length - 1, d.date), 'app');
         }
       },
       { inProgress: true }
@@ -479,19 +477,17 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
     } else {
       const was = +(s.r ?? greyR(b, si) ?? 0) || 0;
-      r = Math.min(Math.max(was + dir * (ex.timed ? STEP_SECONDS : 1), 0), LIMITS.reps);
+      r = Math.min(Math.max(was + dir * repStep(ex), 0), LIMITS.reps);
       if (r === s.r) return;
     }
     W.onSet = setRef(bi, si);
     act(
       () => {
         if (w != null) {
-          setLoad(s, w, wu);
-          carried.delete(s);
-          own.add(s);
+          setLoad(s, w, wu, 'me');
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
-        if (f === 'w' && fillLoads()) carryLoad(b, si, d.date);
+        if (f === 'w') refill(b);
       },
       { inProgress: true }
     );
@@ -539,7 +535,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow({ warm: true });
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
-        carried.add(row);
         b.sets.splice(at, 0, row);
         adjSync(b);
       },
@@ -625,7 +620,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           // What each was asked as Done was tapped, before a set's adjustment changes the ones after it (391).
           for (const x of shown) noteAsked(d, b, x.si);
           for (const x of shown) {
-            setLoad(x.s, x.w, x.u);
+            setLoad(x.s, x.w, x.u, x.s.ap === null ? 'me' : 'app');
             x.s.r = x.r;
             x.s.done = true;
             assessSet(bi, x.si);
@@ -688,7 +683,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow({ drop: true });
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
-        carried.add(row);
         b.sets.splice(at + 1, 0, row);
       },
       { inProgress: true }
@@ -705,7 +699,13 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         delete b.adj;
         b.adjOff = true;
-        adjRows(b, prev, null);
+        // The sets still to come go back to the load the button names: it is put on the set done they take theirs from.
+        const date = state.draft?.date ?? today();
+        b.sets.forEach((x, i) => {
+          const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
+          if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
+        });
+        refill(b);
       },
       { inProgress: true }
     );
@@ -886,7 +886,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   makeLight() {
     const d = state.draft;
     if (!d || d.light || d.deload) return;
-    const todo = d.ex.filter(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(b, x)));
+    const todo = d.ex.filter(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(x)));
     if (!todo.length) {
       say('everyStarted');
       return;

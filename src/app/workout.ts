@@ -20,7 +20,7 @@ import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
 import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
-import { today, EPS, pctOf, shareWords, iso, addDays } from './util';
+import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
@@ -63,6 +63,8 @@ import { marked } from './marks';
 import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
+  loadAhead,
+  raisedByApp,
   blockProgress,
   calDueIdx,
   greyR,
@@ -76,7 +78,8 @@ import {
   stepAt,
   stepTo,
   restFollow,
-  STEP_SECONDS
+  extraRepAt,
+  repStep
 } from './worksets';
 import { LIMITS } from './records';
 import { PICK_DAYS } from './analytics';
@@ -162,15 +165,31 @@ function sideTip(ex: ExerciseLike): string | null {
     : 'Reps per side: reps for one side; do the same on the other. One set still counts as one set.';
 }
 
+/* A load the next sets were moved to or from, as entered, in the unit stored with the rows that hold it: the set ticked
+   holds the one it came from, the sets ahead the one they were given. The adjustment's line and the target's both say it. */
+const rowLoad = (b: DraftBlock, w: number): string => {
+  const ex = EX(b.exId);
+  return `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
+};
+
+/** Where the reps of a target count once the app has raised its sets: the load the next one is at while that is over the
+    target's, else the target's own load or heavier. Null when it raised none. */
+const raisedAt = (b: DraftBlock): string | null => {
+  if (!raisedByApp(b)) return null;
+  const w = Number(b.tgt?.w),
+    next = loadAhead(b);
+  return next != null && next > w + EPS_SAME ? `, now ${rowLoad(b, next)}` : ` at ${rowLoad(b, w)} or heavier`;
+};
+
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.
+/** Whether row i is at a load, typed or in gray. */
+const showsLoad = (b: DraftBlock, i: number, w: number): boolean =>
+  Math.abs((effW(b, i, state.draft?.date ?? today()) ?? NaN) - w) < EPS;
 function adjLine(b: DraftBlock, bi: number): Part {
   const a = b.adj;
-  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && !x.warm && !x.drop)) return '';
-  const ex = EX(b.exId);
-  // Each load as entered, in the unit stored with the rows that hold it: the set ticked holds the one it came from,
-  // the sets ahead the one they were given.
-  const lb = (w: number): string =>
-    `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
+  // Only while a set to come is at it: a load typed over it is the lifter's answer, and the sets under it follow that.
+  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && !x.warm && !x.drop && showsLoad(b, i, a.w))) return '';
+  const lb = (w: number): string => rowLoad(b, w);
   if (Math.abs(a.w - a.from) < EPS)
     return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
   return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a.w)}</b>, ${a.up ? 'up' : 'down'} because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a.from)}</button></p>`;
@@ -287,7 +306,7 @@ export function checkinSheet(): TemplateResult {
 /** What the check-in offers under it, or nothing (above). */
 export function readyCard(d: Draft, low: number): Part {
   if (!low || d.light || d.deload || d.editingId || d.past) return '';
-  const open = d.ex.some(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(b, x)));
+  const open = d.ex.some(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(x)));
   const left = remainMin(d);
   if (low >= 2 && !open && d.ex.some(b => b.light))
     return html`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
@@ -352,7 +371,8 @@ function setRow(
   si: number,
   ex: ExerciseLike,
   nr: boolean,
-  dupB: boolean
+  dupB: boolean,
+  extra: boolean
 ): TemplateResult {
   const s = b.sets[si];
   const p = b.plan;
@@ -367,7 +387,7 @@ function setRow(
      and named in the Last column, where it has no set of its own last time. */
   return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${si + 1} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
-        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}`} data-f="r" data-b=${bi} data-s=${si} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>
+        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
         ${nr ? '' : rirButton(s.rir, bi, si, p.rir)}
         <button class=${'cbtn ' + (s.done ? 'on' : '')} aria-label=${`Set ${si + 1} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir)) : nothing}`;
 }
@@ -401,7 +421,7 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
      not. */
   const lw = s.w != null ? s.w : effW(b, si, d.date);
   const step = fmtWOf(ex, tapStep(ex, b.plan, lw ?? null));
-  const by = ex.timed ? String(STEP_SECONDS) : '1';
+  const by = String(repStep(ex));
   const pill = (
     f: 'w' | 'r',
     v: string,
@@ -491,6 +511,8 @@ function blockPart(
         .join(' + ')
     : '';
   const why = whyTarget(b);
+  const at = raisedAt(b);
+  const extra = extraRepAt(d, b);
   const colWord = loadColWord(ex);
   const bl = b.target ? bestLine(b.exId, d.past ? d.date : '') : '';
   const work = b.sets.filter(x => !x.warm && !x.drop).length;
@@ -506,7 +528,7 @@ function blockPart(
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
+          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b, at)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
       }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
@@ -515,7 +537,7 @@ function blockPart(
       <div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === 'Per side' ? html`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
         b.sets,
         x => x.rid,
-        (_, si) => setRow(d, b, bi, si, ex, nr, dupB)
+        (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra)
       )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
         !ex.timed && b.sets.some(x => x.done && !x.warm && !x.drop)
           ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`

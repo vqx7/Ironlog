@@ -71,24 +71,10 @@ export type Draft = DraftLike;
 
 /* ---------- what is kept beside the session, this visit only ---------- */
 
-/* A load typed on a working set fills the empty load fields of the working
-   sets after it, so an exercise with no history (nothing to prefill from) is
-   not typed out once per set. Only blanks are filled: a prefilled target, a
-   changed row, a done set, a warm-up or a drop set is never touched. Rows it
-   filled follow a correction (100 typed as 10, then fixed) until the lifter
-   edits them; that memory is in-page only, so after a reload they are plain
-   typed rows. */
-/** The rows whose load is the app's own: carried down from a load typed above them, or given to a warm-up or a drop set as it was added (in this visit only). */
-export const carried = new WeakSet<DraftSet>();
-/* A load the lifter typed, stepped or confirmed is theirs, whatever its number: one equal to the suggestion too, so a
-   carry, Fill in or − Set never takes it for the app's. In this visit only, like carried. */
-/** The rows whose load the lifter set (in this visit only). */
-export const own = new WeakSet<DraftSet>();
-
 /* A ticked set whose load is cleared is unticked and waits for its weight:
    a load typed, or the checkmark
    tapped on its grey load, ticks it again as the same set, so the rest under
-   way is not started over. In this visit only, like carried. */
+   way is not started over. In this visit only. */
 /** The rows unticked because their load was cleared, to be ticked again as the same set. */
 export const unloaded = new WeakSet<DraftSet>();
 

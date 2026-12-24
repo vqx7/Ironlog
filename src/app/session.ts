@@ -59,22 +59,29 @@ export function whyTarget(b: TargetReason | null | undefined): string {
   return (reason + basis).trim();
 }
 
-/** The target as worded on the block, with the sets it counts brought down to today's (effTarget).
+/** The target as worded on the block, with the sets it counts brought down to today's (effTarget), and, once the app
+    has raised its sets (raisedByApp), the load its reps count at, `at`, in place of the one it was set at.
     effTarget gives back a target whenever the block has one, and with none
     the function returns before e is read, as the ! says. cleanTgt lets total
     be null, which Number reads as 0, as JavaScript would add it. */
-export function targetText(b: DraftBlock): string | undefined {
+export function targetText(b: DraftBlock, at?: string | null): string | undefined {
   const t = b.tgt,
     e = effTarget(b)!;
-  if (!t || t === e || !b.target) return b.target;
+  if (!t || !b.target) return b.target;
+  // Only a lift counted in reps is ever raised (nextSetsIn leaves a timed hold as it is).
+  if (at)
+    return e.kind === 'reps'
+      ? `${Number(e.total) + 1}+ reps ${overSets(Number(e.n), t === e ? b.plan : null)}${at}`
+      : `${e.repMin}+ reps in every set${at}`;
+  if (t === e) return b.target;
   const m = b.target.match(
     /^(\d+)(s?)\+ (reps )?(?:in one set|over (?:your first )?\d+ sets|in one hold|over (?:your first )?\d+ holds)( at .*)$/
   );
   if (!m) return b.target;
-  const [, , s, reps, at] = m;
+  const [, , s, reps, load] = m;
   const hold = s === 's';
   const over = e.n === 1 ? (hold ? 'in one hold' : 'in one set') : `over ${e.n} ${hold ? 'holds' : 'sets'}`;
-  return `${Number(e.total) + 1}${s}+ ${reps || ''}${over}${at}`;
+  return `${Number(e.total) + 1}${s}+ ${reps || ''}${over}${load}`;
 }
 
 /* "Over your first 3 sets" only when the plan has more sets than that, so
@@ -430,19 +437,18 @@ export function withNew<B extends { exId: string }>(
 /* A row's load is stored with the unit it was entered in (types.ts LoggedSet's u), so every place that puts a load in a
    row says which: typed, the field's unit; copied from another row, that row's; made by the app (a target, the next
    sets adjusted, a grey load taken), the unit it was made in (unitOnGrid). A row with no load has no unit. */
-/** Puts load `kg` (kilograms, or none) in row `x` with the unit it was entered in. */
-export function setLoad(
-  x: { w: number | null; u?: Unit | undefined },
-  kg: number | null,
-  u: Unit | null | undefined
-): void {
+/** Puts a load (kilograms, or none) in row `x`, with the unit it was entered in and whose it is: the one writer of a row's load. */
+export function setLoad(x: DraftSet, kg: number | null, u: Unit | null | undefined, by: 'me' | 'app'): void {
   x.w = kg;
+  if (by === 'me') x.ap = null;
+  else if (kg != null) x.ap = kg;
+  else delete x.ap;
   if (kg != null && Math.abs(kg) > 0 && u) x.u = u;
   else delete x.u;
 }
 /** Puts a load the app made (kilograms, or none) in row `x`, with the unit it was made in. */
-export function madeLoad(x: { w: number | null; u?: Unit | undefined }, kg: number | null): void {
-  setLoad(x, kg, kg == null ? null : unitOnGrid(kg));
+export function madeLoad(x: DraftSet, kg: number | null): void {
+  setLoad(x, kg, kg == null ? null : unitOnGrid(kg), 'app');
 }
 
 /* ---------- a session as a whole ---------- */

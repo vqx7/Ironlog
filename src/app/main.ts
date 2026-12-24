@@ -151,6 +151,7 @@ import {
   fromDBody,
   fromDOf,
   greyU,
+  greyFrom,
   greyW,
   gymOf,
   gymRack,
@@ -360,6 +361,7 @@ import {
   mixCheck,
   moveBlock,
   newBlock,
+  oldFilled,
   orderAt,
   orderRun,
   parseSets,
@@ -504,6 +506,20 @@ function oldLogFixes(): void {
   } catch (e) {
     log('ownTargets', e);
   }
+  // The loads an older build filled in the workout in progress, marked as its own or the lifter's (oldFilled, src/app/worksets.ts).
+  try {
+    const rows = oldFilled();
+    // The app's own fix, no edit (act's `app`).
+    if (rows)
+      act(
+        () => {
+          for (const [x, app] of rows) x.ap = app ? x.w : null;
+        },
+        { inProgress: true, app: true }
+      );
+  } catch (e) {
+    log('oldFilled', e);
+  }
 }
 
 /** The date of the workout open, which a row read from the suites' hook belongs to; today with none open. */
@@ -642,6 +658,7 @@ function exposeForTests(): void {
     installSheet: (m: Parameters<typeof installSheet>[0]) => markupOf(installSheet(m)),
     siteHost,
     // A row's grey load and what it is or will be, with their units: on the date given, else the open workout's, as the screen reads it.
+    greyFrom: (b: DraftBlock, si: number, date?: string) => greyFrom(b, si, date ?? onDate()),
     greyW: (b: DraftBlock, si: number, date?: string) => greyW(b, si, date ?? onDate()),
     effW: (b: DraftBlock, si: number, date?: string) => effW(b, si, date ?? onDate()),
     greyU: (b: DraftBlock, si: number, date?: string) => greyU(b, si, date ?? onDate()),
@@ -813,7 +830,8 @@ function exposeForTests(): void {
     sessionMuscleSets,
     sessionCapNote: (d: Parameters<typeof sessionCapNote>[0]) => markupOf(sessionCapNote(d)),
     routineClutter,
-    rowBlank,
+    // Given a row's block too, as the suites call it for any build.
+    rowBlank: (_b: DraftBlock, x: DraftBlock['sets'][number]) => rowBlank(x),
     dayReasons,
     impTextSets,
     liftTrend: (id: string) => markupOf(liftTrend(id)),

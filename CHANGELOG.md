@@ -4,6 +4,21 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.95.9
+
+- The rows of an exercise now add up to its target. The gray reps are still last time's, and still what the checkmark
+  saves; "+1" beside one of them marks the set to get the extra rep on. It is saved only when you tap plus or type it.
+- When the app raises your next sets, the target says so ("Today: 43+ reps over 4 sets, now 200 lb") and every rep
+  counts toward it. Until now sets at the raised weight counted for nothing, and the recap left the lift out of
+  "Targets beaten".
+- "Keep 190 lb" now takes every set still to come back to 190. Until now, once you had done one set at the weight the app
+  moved you to, the rest stayed there.
+- When the app has raised your sets twice, rating the first set again no longer takes back the second raise, and Finish no
+  longer asks whether a set the app raised was a warm-up; light first sets it used to miss are asked about.
+- With **Fill In Suggested Loads** on, the rows follow a second raise, a weight brought back down, or a set
+  you missed at a weight you typed, as they do in gray.
+- The gray numbers in a workout are easier to read.
+
 ## 2.95.8
 
 - One rule now says what kind of week it was, and every screen reads it, so two screens can't call one week two things.

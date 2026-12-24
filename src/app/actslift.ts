@@ -17,8 +17,6 @@ import {
   EX,
   fmtWOf,
   fromDOf,
-  greyU,
-  greyW,
   incOf,
   liftMachines,
   liftMax,
@@ -35,10 +33,9 @@ import { act } from './act';
 import { goalWords, machineName, machineSetup, newMachineKey, pendingMachine } from './display';
 import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
-import { carried } from './workstate';
 import type { Tap } from './workstate';
 import {
-  appMade,
+  refill,
   blockWords,
   distIn,
   fillSets,
@@ -167,22 +164,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (fill) state.settings.loadFill = 'fill';
         else delete state.settings.loadFill;
         const d = state.draft;
-        // Filled in, a row takes what it showed in grey (a load typed above it, else the suggestion), and follows a correction above like carried rows do.
-        if (d)
-          for (const b of d.ex)
-            b.sets.forEach((x, i) => {
-              if (x.done || x.warm || x.drop || x.r != null || x.rir != null) return;
-              if (fill && x.w == null) {
-                const g = greyW(b, i, d.date);
-                if (g != null) {
-                  setLoad(x, g, greyU(b, i, d.date));
-                  if (g !== b.sw) carried.add(x);
-                }
-              } else if (!fill && appMade(b, x)) {
-                setLoad(x, null, null);
-                carried.delete(x);
-              }
-            });
+        // Filled in, each row takes what it shows in gray; in gray, a load the app filled in goes back to gray (refill).
+        for (const b of d ? d.ex : []) refill(b);
       },
       { core: true }
     );
@@ -381,7 +364,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         const { row } = rowForNew(b);
         // Typed in the lift's unit, which the sheet asks it in, and kept with it.
-        setLoad(row, loadOut(ex, kg(ex, w || 0)), liftU(ex));
+        setLoad(row, loadOut(ex, kg(ex, w || 0)), liftU(ex), 'me');
         Object.assign(row, { r: tot, rir: 0, done: true, cal: { at, pred } });
       },
       { inProgress: true }
