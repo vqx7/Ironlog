@@ -30,7 +30,10 @@ import {
   oddLoad,
   saidLoad,
   toDOf,
-  itemName
+  itemName,
+  greyR,
+  lastRFor,
+  oddReps
 } from './live';
 import { state, ui } from './store';
 import { blockDone, newRow, editFp, madeLoad, setLoad } from './session';
@@ -68,10 +71,8 @@ import {
   freeLoad,
   draftEntered,
   fillLoads,
-  greyR,
   keepLiftMachine,
   takeBackMachine,
-  lastRFor,
   mixCheck,
   moveBlock,
   refreshBlock,
@@ -80,7 +81,6 @@ import {
   rirShowStrip,
   rowBlank,
   setDone,
-  oddReps,
   restNext,
   CAL_OFFER,
   doneChanged,

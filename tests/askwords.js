@@ -1,0 +1,78 @@
+// The words of what the app asks say the numbers it asks (2.97, NEW-468; askwords.ts): on many made-up logs (wide.js), for every
+// lift in them, at several rep ranges, in lb and in kg, with and without Your Gym's racks and plates, on a normal day, a lighter
+// day, a deload and a past date, each number in the sentence and in the target is read back and must be the ask's own. Until
+// 2.96 a load moved onto the lifter's equipment was swapped inside the finished sentence, digit by digit, so "12-20" could read
+// "52-20" and "3 or more in reserve" read "5 or more" (node tests/askwords.js baselines/r154.html).
+//   ASKWORDS_LOGS=200 node tests/askwords.js     more logs (default 40)
+const { open } = require('./h');
+const { wide } = require('./wide');
+const FILE = process.argv[2] || 'index.html', N = Number(process.env.ASKWORDS_LOGS || 40);
+const fails = [];
+const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 1500))); };
+
+/** In the page: every ask of a log, its words read back against its numbers; how many of each kind were read, and what was wrong. */
+const readBack = raw => {
+  const L = window.__ironlog, LB = 0.45359237, seen = {}, bad = [];
+  const st = L.normalize(JSON.parse(JSON.stringify(raw)));
+  for (const variant of ['as it is', 'the other unit', 'racks and plates']) {
+    const s = JSON.parse(JSON.stringify(st)), kg = s.settings.unit === 'kg';
+    if (variant === 'the other unit') s.settings.unit = kg ? 'lb' : 'kg';
+    if (variant === 'racks and plates') { s.settings.gym = { ...(s.settings.gym || {}), u: kg ? 'kg' : 'lb', db: kg ? { lo: 2.5, hi: 50, st: 2.5 } : { lo: 5, hi: 100, st: 5 }, plates: kg ? [20, 15, 10, 5, 2.5, 1.25] : [45, 35, 25, 10, 5] }; s.settings.rirScale = 'rpe'; }
+    L.state = L.normalize(s); L.invalidate();
+    const dates = L.state.sessions.map(x => x.date).sort(), mid = dates[Math.floor(dates.length * 0.6)];
+    for (const id of new Set(L.state.sessions.flatMap(x => x.ex.map(e => e.exId)))) {
+      const ex = L.EX(id), base = L.planFor(id);
+      for (const p of [base, { ...base, repMin: 5, repMax: 5, sets: 5 }, { ...base, repMin: 8, repMax: 12 }, { ...base, repMin: 12, repMax: 20, sets: 2 }]) for (const o of [{}, { before: mid }, { light: true }, { deload: true }]) {
+        const q = L.suggest(id, p, o), t = q.tgt, said = q.text.slice(q.last && q.text.startsWith(q.last) ? q.last.length : 0);
+        const see = (k, right, why) => { seen[k] = (seen[k] || 0) + 1; if (!right) bad.push({ lift: id, plan: `${p.sets}x${p.repMin}-${p.repMax}`, variant, o, why: `${k}: ${why}`, target: q.target, said: said.trim().slice(0, 220) }); };
+        // A load as the lift's own label says it, then the note of what it is (per dumbbell, a side).
+        const says = (text, w) => text.startsWith(L.loadLabel(ex, w) + (ex.bw ? '' : ' '));
+        if (t) {
+          const total = /^([\d.]+)(?:s)?\+ (?:reps )?(in one (?:set|hold)|over (?:your first )?(\d+) (?:sets|holds)) at (.*)$/.exec(q.target), each = /^(.*) for ([\d.]+)s?\+(?: reps)? in every set$/.exec(q.target);
+          if (t.kind === 'reps') see('a target in total', !!total && +total[1] === t.total + 1 && +(total[3] || 1) === t.n && says(total[4], q.w), `${t.total + 1} over ${t.n}`);
+          else see('a target in every set', !!each && +each[2] === t.repMin && says(each[1], q.w), `${t.repMin} in every set`);
+        } else see('no target', q.target === '', 'nothing to beat, so nothing said');
+        const span = p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`;
+        let m;
+        if ((m = /(?:below|well past) your ([\d.]+(?:-[\d.]+)?)/.exec(said))) see('the range', m[1] === span, span);
+        if ((m = / for ([\d.]+(?:-[\d.]+)?) (?:with|reps\.)/.exec(said))) see('the range to lift in', m[1] === span, span);
+        if ((m = /with (\d+) or more (?:reps )?(?:in reserve|to spare)/.exec(said))) see('the reps to spare', +m[1] === (q.back ? 2 : 3), 'a lighter day or a return');
+        if ((m = /(?:hit|reaches|reached) ([\d.]+)(?:s)?[:.,]/.exec(said))) see('the top of the range', +m[1] === +p.repMax, p.repMax);
+        // Last time's load is quoted as last time's line has it: a load the lifter never did is never said as done.
+        if (!ex.timed && q.last && (m = /^ (?:Every set|Top sets) (?:at|fell under [\d.]+ at) (?:BW)?[+−]?([\d.]+)/.exec(said))) see('the load done', (q.last + (q.basis || '')).includes(m[1]) || !!q.basis, q.last);
+      }
+    }
+  }
+  return { seen, bad };
+};
+
+(async () => {
+  const P = await open(FILE, { setup: async (ctx, page) => { await page.clock.setFixedTime(new Date('2026-10-11T12:00:00')); } });
+  const LIB = await P.page.evaluate(() => window.__ironlog.libExercises());
+  const seen = {}, bad = [];
+  for (let i = 0; i < N; i++) {
+    const h = wide(61000 + i, LIB);
+    await P.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
+    const r = await P.page.evaluate(readBack, h.raw);
+    for (const k of Object.keys(r.seen)) seen[k] = (seen[k] || 0) + r.seen[k];
+    bad.push(...r.bad.map(b => ({ log: i, ...b })));
+  }
+  for (const k of ['a target in total', 'a target in every set', 'no target', 'the range', 'the range to lift in', 'the reps to spare', 'the top of the range', 'the load done']) {
+    const off = bad.filter(b => b.why.startsWith(k + ':'));
+    ok(seen[k] > 100 && !off.length, `${k}, in the words as in the ask: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, first: off[0] });
+  }
+  /* The one it was found on: Hammer Curl, 2 sets of 12 to 20, done once at 8 lb, with dumbbells from 5 lb in fives. */
+  const one = await P.page.evaluate(() => {
+    const L = window.__ironlog, LB = 0.45359237, s = JSON.parse(JSON.stringify(L.state));
+    Object.assign(s.settings, { unit: 'lb', rirScale: undefined, gym: { u: 'lb', db: { lo: 5, hi: 100, st: 5 } } });
+    s.draft = null; s.injuries = []; s.sessions = [{ id: 'h1', date: '2026-10-05', dayName: 'Arms', notes: '', ex: [{ exId: 'hammer', rr: [12, 20], sets: [{ w: 8 * LB, r: 10, u: 'lb' }, { w: 8 * LB, r: 10, u: 'lb' }] }] }];
+    L.state = L.normalize(s); L.invalidate();
+    const q = L.suggest('hammer', { sets: 2, repMin: 12, repMax: 20, rir: 2, rest: 60, inc: 5 * LB }, {});
+    return { text: q.text, target: q.target, w: Math.round(q.w / LB) };
+  });
+  ok(one.w === 5 && /below your 12-20/.test(one.text) && /\b12\+ reps in every set/.test(one.target), 'Hammer Curl, 12 to 20, 8 lb for 10 with dumbbells in fives: "below your 12-20 range", "12+ reps in every set"', one);
+  ok(!P.errors.length, 'no page errors', P.errors.slice(0, 3));
+  await P.browser.close();
+  console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
+  process.exit(fails.length ? 1 : 0);
+})().catch(e => { console.log('FAIL crash', e); process.exit(1); });

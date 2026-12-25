@@ -288,28 +288,75 @@ export interface CalStats extends CalSummary {
   cls: { c: CalSummary; i: CalSummary };
 }
 
-/** What the load engine prescribes for one lift (suggest): the load (null
-    with none to give), the sentence saying why, and its two lines for the
-    session screen (`last`, `target`), the reps to grey in (`lastR`) and the
-    target the session is scored against (`tgt`). The rest say how it came
+/** Why a lift is asked what it is: the engine's case, with the numbers its words need that the ask does not hold already
+    (askwords.ts writes them, once the load is settled on the lift's equipment). */
+export type Why =
+  /** An area flagged as injured. */
+  | { k: 'injury' }
+  /** Nothing to start from: a lift never done, on a machine new to it (`on`, its name or kind), or after a long break (Ask's away). */
+  | { k: 'first'; on?: string }
+  /** As a first session, its load a guess from a close variation (Ask's kin); `light`, on a lighter day or a return, what it is called. */
+  | { k: 'kin'; on?: string; light?: string }
+  /** Done already the same day: the sets it was done for, as typed, and whether that day is today. */
+  | { k: 'same'; sets: string; today: boolean }
+  /** A deload, a lighter day or a lift eased back into, by its name. */
+  | { k: 'light'; name: string }
+  /** The first session after a break of Ask's back weeks. */
+  | { k: 'back' }
+  /** Back at the load from before the break, at fewer sets than planned: the fewest reps done there. */
+  | { k: 'returned'; reps: number }
+  /** On the way back to the load from before the break (`to`), by what the last sets say fits `reps` reps. */
+  | { k: 'returning'; reps: number; to: number }
+  /** Every set easier than planned: the reps in reserve they were rated, on average. */
+  | { k: 'easy'; rir: number }
+  /** Every set well past the range: the fewest reps of them. */
+  | { k: 'past'; reps: number }
+  /** Too heavy: the most reps a set reached, under the range. */
+  | { k: 'heavy'; reps: number }
+  /** No load to go up to, so reps: at the heaviest there is, on bodyweight never loaded, or a load that never changes; `unhelped`, an
+      assisted lift with no help left; `bare`, bodyweight never loaded where a load could be added (not ab work); whether every set is under the range, or past `most`, where harder reps come next. */
+  | {
+      k: 'reps only';
+      at: 'heaviest' | 'bodyweight' | 'fixed';
+      unhelped: boolean;
+      bare: boolean;
+      stage: 'under' | 'in' | 'past';
+      most: number;
+    }
+  /** The next load (`next`) is a large step from this one: reps first (Ask's buildTo). */
+  | { k: 'build'; next: number }
+  /** Every set at the top of the range: the next load; `big`, fewer reps than the range at first; `cap`, the heaviest load there is. */
+  | { k: 'up'; big: boolean; cap: number | null }
+  /** Every set under the range at a load done in it the time before. */
+  | { k: 'bad day' }
+  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top. */
+  | { k: 'beat'; over: boolean };
+
+/** What the load engine asks of one lift, as data: the load (null with none to give), the reps to gray in (`lastR`), the
+    target the session is scored against (`tgt`) and why (`why`). Its words are made from it last (Suggestion). `last` is
+    the line of last time's sets. The rest say how it came
     about: last time's working load (`top`) and sets (`prev`, `prevOff` when
     some were left out of the column), the date of the full session it came
-    from when not the last (`basis`), a note on reps getting easier, an
+    from when not the last (`basis`), a note on reps getting easier (`drift`), an
     injury, a close variation started from (`kin`), a drop below the range
     (`down`), the heaviest load available (`capped`), reps to build to before
     a large step (`buildTo`), and the weeks off for a lift back after a break. */
-export interface Suggestion {
+export interface Ask {
   w: number | null;
-  text: string;
   lastR: number[];
+  /** The load `lastR` were done at, or are asked at: reps for that load alone (rowask.ts greyRIn). */
+  lastW?: number | null | undefined;
   last: string;
-  target: string;
   tgt: Target | null;
+  why: Why;
+  /** The load was moved off the one the case gave, to the nearest the lifter can make: on their plates, their rack, or in the unit on screen. */
+  near?: 'plates' | 'rack' | 'unit' | undefined;
   top?: number | undefined;
   prev?: string[] | undefined;
   prevOff?: true | undefined;
   basis?: string | null | undefined;
-  easier?: string | null | undefined;
+  /** The reps are getting easier at this load (setread.ts), for the note under the target. */
+  drift?: Drift | null | undefined;
   inj?: string | undefined;
   kin?: string | undefined;
   down?: boolean | undefined;
@@ -320,6 +367,14 @@ export interface Suggestion {
   away?: number | undefined;
   /** Asked as done earlier the same day: the load stays as logged, never moved onto a grid. */
   same?: true | undefined;
+}
+
+/** An ask with its words (askwords.ts wordedIn), as every screen reads it: the whole sentence, and the target alone. */
+export interface Suggestion extends Ask {
+  text: string;
+  target: string;
+  /** The note under the target: harder reps to try, or reps getting easier. */
+  easier?: string | null | undefined;
   /* The engine says its own short form rather than the screen reading its words for one: matched by a
      pattern, a reworded sentence, or a bodyweight or assisted lift's, would be said in full on every lift. */
   /** A first session's paragraph shortened, said on a later lift in the same session once one has said it in full. */

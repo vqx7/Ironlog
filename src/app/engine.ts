@@ -5,15 +5,15 @@
    (model.ts). */
 
 import type { Plan } from './types';
-import type { Drift, ExPoint, Exposure, ExerciseLike, Model, Suggestion } from './model';
+import type { Ask, ExPoint, Exposure, ExerciseLike, Model, Suggestion, Why } from './model';
 import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
 import { EXIn, UIn, exInjuryIn, liftModelIn, liftUIn, newMachineNameIn } from './model';
 import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, sinceLongBreakOnIn } from './analytics';
 import { atCapOfIn, capOfIn, gymRackIn, loadFloorIn } from './gym';
-import { DEFAULT_STEP, fromDIn, loadReadIn, toDIn, otherUnitIn } from './units';
-import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
-import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS, pctOf } from './util';
+import { DEFAULT_STEP, inUnitIn, kgOfIn, loadReadIn } from './units';
+import { typedLabelIn } from './loads';
+import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS } from './util';
 import {
   BACK_DAYS,
   afterBreak,
@@ -36,9 +36,8 @@ import {
   CLEARLY_OFF,
   FATIGUE_RIR
 } from './formulas';
-import { KIN_UNI, injLabel, isCompound, loadMode, noE1, onMachines, patternOf, rackKind } from './library';
-import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, rangeWords, repSpan } from './format';
-import { overSets } from './session';
+import { KIN_UNI, isCompound, loadMode, noE1, onMachines, patternOf, rackKind } from './library';
+import { wordedIn } from './askwords';
 import {
   BIG_STEP_REPS,
   heavierLoadIn,
@@ -65,8 +64,8 @@ export const JUST_UP = { steps: 1.5, short: 3 } as const;
 export const SHORT_RUN = 4;
 /** Reps maxed where the load cannot go up (the heaviest load available, a fixed load, bodyweight alone): every set past the top by REPS_MAXED.share of it, at least REPS_MAXED.min reps, is told to make each rep harder instead. */
 const REPS_MAXED = { min: 3, share: 0.4 } as const;
-/** The slower lowering suggested then, in seconds: a lifting convention, not a number the app reads back. */
-const SLOW_LOWER_S = [3, 4] as const;
+/** A hold on a deload or a lighter day: about this share of last time's seconds (a convention; its words say "about two thirds"). */
+const LIGHT_HOLD = 2 / 3;
 /** A rep range narrower than this is a fixed-rep plan (5 x 5): the load steps up whatever the step costs. */
 export const FIXED_RANGE = 3;
 /** Reps built before a large step: up to BUILD_PAST.share of the top of the range past it, at least BUILD_PAST.min. */
@@ -127,9 +126,6 @@ interface SuggestCtx {
   lastR: number[];
   lastS: string;
   basis: string | null;
-  lbl: (w: number) => string;
-  was: (w: number) => string;
-  upTo: (nw: number) => string;
   prevBest: number | null;
   tgtRir: number;
   early: boolean;
@@ -178,28 +174,6 @@ export function backDaysIn(M: Model, exId: string, plan: Plan, opts: SuggestOpts
   return 0;
 }
 
-/* Words about last time's load. A load already lifted is quoted as it was typed (typedLabelIn): "Every set at 225 lb",
-   never the 102.1 kg it converts to. The way up from it is the step added when it was typed in the unit on screen; from
-   a load typed in the other unit it is the load to go to, since a difference across units is a conversion no plate
-   makes ("add 5.4 kg" to 225 lb). */
-/** The words for last time's load (`was`) and for the way up from it (`upTo`), for one lift's suggestion. */
-function pastWordsIn(
-  M: Model,
-  ex: ExerciseLike,
-  top: number,
-  lbl: (w: number) => string
-): { was: (w: number) => string; upTo: (nw: number) => string } {
-  // In the unit it was entered in, as stored with its set (unitOfIn).
-  const other = otherUnitIn(M, unitOfIn(M, ex, top));
-  return {
-    was: w => {
-      const u = unitOfIn(M, ex, w);
-      return otherUnitIn(M, u) ? `${typedLabelIn(M, ex, w, u)}${loadNote(ex)}` : lbl(w);
-    },
-    upTo: nw => (other ? `go to ${lbl(nw)}` : `add ${fmtWIn(M, nw - top)} ${UIn(M)}`)
-  };
-}
-
 /* A close variation's rack spacing is borrowed for a lift with no sessions of its own (its dumbbells are likely the
    same rack) only when both are in one unit: a spacing read in lb (5 lb) is no step of kg's dumbbells, so a lift in the
    other unit from its variation starts on its own equipment's steps, as it would with every lift in its unit. */
@@ -208,55 +182,58 @@ function kinRackStepIn(M: Model, ex: ExerciseLike, kin: ExerciseLike): number | 
   return rackKind(ex) && rackKind(kin) && liftUIn(M, kin) === UIn(M) ? rackStepIn(M, kin) : null;
 }
 
-/* What to lift next for one exercise on a plan: the normal prescription
-   (suggestCore), or a lighter day, a deload, or a lift back after a break
-   worked out from it (above). A close variation's start, a lighter one, is
-   given only when it set a load, as the ! after base.w say; once the base has
-   a load (the test below), it is read as one. toD and fromD of a number are
-   numbers, as the other ! say. */
+/** What to lift next for one exercise on a plan, in words and numbers. */
 export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Suggestion {
   M = liftModelIn(M, EXIn(M, exId));
+  return wordedIn(M, EXIn(M, exId), plan, askIn(M, exId, plan, opts));
+}
+
+/* What to lift next for one exercise on a plan: the normal prescription
+   (coreAskIn), or a lighter day, a deload, or a lift back after a break
+   worked out from it (above). A close variation's start, a lighter one, is
+   given only when it set a load. */
+/** What suggestIn words: the ask, on a load the lifter can make. */
+function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Ask {
   opts = opts || {};
   const ex = EXIn(M, exId);
   const off = !(opts.deload || opts.light) && !ex.timed ? backDaysIn(M, exId, plan, opts) : 0;
   const back = off > BACK_DAYS;
   if (!(opts.deload || opts.light || back) || ex.timed) {
-    const core = suggestCoreIn(M, exId, plan, opts);
+    const core = coreAskIn(M, exId, plan, opts);
     // The load lifted earlier today is asked as it was, in the unit it was logged in (not 60 kg read as 135 lb).
     return core.same ? core : snapUnitIn(M, ex, plan, core);
   }
-  const base = suggestCoreIn(M, exId, plan, { ...opts, deload: false, light: false });
+  const base = coreAskIn(M, exId, plan, { ...opts, deload: false, light: false });
   /* A close variation's first session on a Lighter day or deload: 90% of the start, like any lighter day; back after a
      long break, said as the time away, as its first session is. */
-  if (base.kin && base.w! > 0) {
+  if (base.kin && base.w != null && base.w > 0) {
     const ks = !gymRackIn(M, ex, plan) ? kinRackStepIn(M, ex, EXIn(M, base.kin)) : null;
     const lw = ks
-      ? fromDIn(M, Math.floor(toDIn(M, base.w! * LIGHT_SHARE)! / toDIn(M, ks)! + EPS) * toDIn(M, ks)!)!
-      : lighterLoadIn(M, ex, plan, base.w!, base.w! * LIGHT_SHARE);
+      ? kgOfIn(M, Math.floor(inUnitIn(M, base.w * LIGHT_SHARE) / inUnitIn(M, ks) + EPS) * inUnitIn(M, ks))
+      : lighterLoadIn(M, ex, plan, base.w, base.w * LIGHT_SHARE);
     return {
       ...base,
       w: lw,
       lastR: Array<number>(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-      text: `${base.away ? `Back after ${awayWords(base.away)}. ` : ''}A guess from ${EXIn(M, base.kin).name}, ${lightWord(opts)}: about ${loadLabelIn(M, ex, lw)} ${UIn(M)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`
+      lastW: lw,
+      why: { k: 'kin', light: lightWord(opts) }
     };
   }
   if (!base.last || base.w == null) return base;
   // Never above last time's working load either: after 25 lb x 12 the normal day may ask 30, and a deload at 25 is not lighter.
-  const word = opts.deload || opts.light ? lightWord(opts) : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
   const step = incOfIn(M, ex, plan);
   const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
   const bl = bwRefLoadIn(M, ex);
-  const lbl = (w: number): string => `${loadLabelIn(M, ex, w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
   /* Assisted: LIGHT_SHARE of the lifted load means more help, rounded up to the
      machine's step so it never lands back on the full load; with no weigh-in
      to read the lifted load from, the help goes up by the share the load
      would go down (2 - LIGHT_SHARE times it). */
-  const hs = step > 0 ? toDIn(M, step)! : DEFAULT_STEP[UIn(M)];
+  const hs = step > 0 ? inUnitIn(M, step) : DEFAULT_STEP[UIn(M)];
   const dw = ex.assist
-    ? -fromDIn(
+    ? -kgOfIn(
         M,
-        Math.ceil(toDIn(M, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE))! / hs - EPS) * hs
-      )!
+        Math.ceil(inUnitIn(M, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
+      )
     : ex.bw
       ? (w0 + bl) * LIGHT_SHARE - bl > 0
         ? lighterLoadIn(M, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl)
@@ -280,34 +257,12 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       {
         ...base,
         w: lw,
-        text: `${base.last} Injury flagged (${injLabel(base.inj)}): stay at or below ${lbl(lw)}, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, stop on pain.`,
-        lastR: lw < base.w - EPS ? Array<number>(n).fill(+plan.repMin) : base.lastR,
+        ...(lw < base.w - EPS ? { lastR: Array<number>(n).fill(+plan.repMin), lastW: lw } : {}),
         ...(back ? { back: Math.round(off / WEEK_DAYS) } : {})
       },
       true
     );
   }
-  if (back)
-    return snapUnitIn(
-      M,
-      ex,
-      plan,
-      {
-        top: base.top,
-        prev: base.prev,
-        prevOff: base.prevOff,
-        w,
-        text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), BACK_RIR)}. Next time picks up from here.`,
-        lastR: Array<number>(n).fill(+plan.repMin),
-        basis: base.basis,
-        last: base.last,
-        target: '',
-        tgt: null,
-        easier: null,
-        back: Math.round(off / WEEK_DAYS)
-      },
-      true
-    );
   return snapUnitIn(
     M,
     ex,
@@ -317,13 +272,13 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
       prev: base.prev,
       prevOff: base.prevOff,
       w,
-      text: `${base.last} ${word}: about ${lbl(w)} for ${repSpan(plan.repMin, plan.repMax, '-')} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`,
+      why: opts.deload || opts.light ? { k: 'light', name: lightWord(opts) } : { k: 'back' },
       lastR: Array<number>(n).fill(+plan.repMin),
+      lastW: w,
       basis: base.basis,
       last: base.last,
-      target: '',
       tgt: null,
-      easier: null
+      ...(back ? { back: Math.round(off / WEEK_DAYS) } : {})
     },
     true
   );
@@ -382,7 +337,7 @@ function oneADay(xs: Exposure[] | undefined, repMin: number): Exposure[] | undef
    can still type more). The next day reads the day's sessions as one (oneADay). Only for a session asked for on
    its date (opts.before: one being started or logged, and Today's card for the session Start would begin); a
    lift's next session elsewhere (Stats) is a later day, so the day's best sets it there. */
-function sgSameDayIn(M: Model, C: SuggestCtx): Suggestion | null {
+function sgSameDayIn(M: Model, C: SuggestCtx): Ask | null {
   const { ex, last, T, top, planPts, lastR, lastS, basis, opts, plan } = C;
   if (!opts.before || last.date !== T || !(planPts.length > 0)) return null;
   /* Earlier that day in another rep range (a heavy morning, a light evening), or in one not on record (an import):
@@ -392,26 +347,27 @@ function sgSameDayIn(M: Model, C: SuggestCtx): Suggestion | null {
   return {
     top,
     w: top,
-    text: `${T === M.today() ? 'Earlier today' : 'Earlier that day'}: ${sets}. The same again: no step up within one day.`,
+    why: { k: 'same', sets, today: T === M.today() },
     lastR,
     basis,
     last: lastS,
-    target: '',
     tgt: null,
-    easier: null,
     same: true
   };
 }
 
-/* The load engine's prescription for one lift, in its cases, each below and
-   tried in order. A lift with
-   sessions has them under its id in IDX (byEx); with none, every and all are
-   absent, and the test for exps below returns first, so past it both are
-   there, and seen with them, as the ! after them say. seen reads all before
-   that test only when inRR holds, which needs a full session, so all is
-   there then too. */
+/** The normal ask of one lift, whatever the day, in words and numbers. */
 export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Suggestion {
   M = liftModelIn(M, EXIn(M, exId));
+  return wordedIn(M, EXIn(M, exId), plan, coreAskIn(M, exId, plan, opts));
+}
+
+/* The load engine's prescription for one lift, in its cases, each below and
+   tried in order. A lift with
+   sessions has them under its id in IDX (byEx); with none, every, all, seen
+   and exps are absent, and the first of the cases answers. */
+/** What suggestCoreIn words: the ask of the first case that fits. */
+function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Ask {
   opts = opts || {};
   /* opts.before: the date of a past session being logged. Only what was
      logged up to that date counts, so a workout entered after later ones
@@ -457,7 +413,7 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
         : [],
       want[0]
     ) ?? [];
-  const seen = oneADay(inRR ? all!.filter(x => sameRR(x.rr, want)) : all, want[0]);
+  const seen = oneADay(inRR && all ? all.filter(x => sameRR(x.rr, want)) : all, want[0]);
   /* Ab work on bodyweight with no load ever added (a hanging leg raise, a
      crunch) progresses by reps, then harder reps (from the third
      review: a leg raise at 15 reps was told "BW+2.5 for 10+"). Once a load
@@ -470,11 +426,10 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
      would pass for one never loaded). */
   const noAdd = !!ex.bw && !ex.assist && !(all || []).some(x => x.pts.some(p => p.w > EPS_SAME));
   if (ex.timed) return suggestTimedIn(M, ex, plan, exps, opts, injM, seen, noAdd, away);
-  if (!exps || !exps.length) return sgFirstIn(M, ex, plan, T, injM, away);
+  if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M, ex, plan, T, injM, away);
   const last = exps[exps.length - 1],
     ws = last.pts;
-  const stx: Partial<LiftBests> =
-    all!.length < every!.length ? statsUpToIn(M, exId, all!) : IDXIn(M).exStats[exId] || {};
+  const stx: Partial<LiftBests> = all.length < every.length ? statsUpToIn(M, exId, all) : IDXIn(M).exStats[exId] || {};
   const top = workLoad(ws, +plan.repMin);
   const step = incOfIn(M, ex, plan, top);
   const abW = ['abs', 'obliques'].includes(ex.primary);
@@ -498,8 +453,6 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
   const lastR = L0.lastR,
     lastS = L0.line,
     basis = L0.basis;
-  const lbl = (w: number): string => `${loadLabelIn(M, ex, w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
-  const { was, upTo } = pastWordsIn(M, ex, top, lbl);
   const prevBest = stx.best == null ? null : stx.best;
   /* Injured area: no target to chase, load capped at last time, and a reminder
      to stop short. No target is set, so nothing in this session reads as
@@ -510,13 +463,12 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
       prev: L0.prev,
       prevOff: L0.prevOff,
       w: top,
-      text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(top)}, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, stop on pain.`,
+      why: { k: 'injury' },
       lastR,
+      lastW: L0.lastW,
       basis,
       last: lastS,
-      target: '',
       tgt: null,
-      easier: null,
       inj: injM
     };
   /* A lighter day is a one-day deload: lighter loads, 3 or more in
@@ -539,7 +491,7 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
      is read from that mark), whatever their rep range (counted in the plan's
      range only, a bench with 11 sessions whose range changed would be allowed
      25%, 200 to 240, where 10% gives 220). */
-  const xs = all || [];
+  const xs = all;
   let since = xs.length - 1;
   while (since > 0 && !brokeAfterIn(M, exId, xs[since - 1], xs[since].date)) since--;
   const early = xs.length - since <= EARLY_SESSIONS;
@@ -555,11 +507,11 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
     plan,
     opts,
     T,
-    all: all!,
-    every: every!,
+    all,
+    every,
     exps,
     done,
-    seen: seen!,
+    seen,
     inRR,
     injM,
     last,
@@ -578,9 +530,6 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
     lastR,
     lastS,
     basis,
-    lbl,
-    was,
-    upTo,
     prevBest,
     tgtRir,
     early,
@@ -596,8 +545,8 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
     sgNoStep(C) ||
     sgTopOfRangeIn(M, C) ||
     sgBadDay(C) ||
-    sgRepsIn(M, C);
-  return res && res.last ? { ...res, prev: L0.prev, prevOff: L0.prevOff } : res;
+    sgReps(C);
+  return res && res.last ? { ...res, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : res;
 }
 
 /* The way back after a break (V's decision 1 of 2026-10-27). The first session back
@@ -619,8 +568,8 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
    185. No study gives a per-session rate of return for trained
    lifters, so the climb is a convention (docs/EVIDENCE.md, Back after a
    break, Loads going up). */
-function sgAfterReturnIn(M: Model, C: SuggestCtx): Suggestion | null {
-  const { ex, plan, all, exps, last, top, cap, planPts, lastR, lastS, basis, lbl, prevBest, tgtRir } = C;
+function sgAfterReturnIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, all, exps, last, top, cap, planPts, lastR, lastS, basis, prevBest, tgtRir } = C;
   if (C.injM || C.noAdd || ex.assist || noE1(ex) || !(top > 0)) return null;
   // The first session after the lift's latest break up to its last full session (all is read since a New machine or gym).
   const i = all.indexOf(last);
@@ -652,13 +601,11 @@ function sgAfterReturnIn(M: Model, C: SuggestCtx): Suggestion | null {
     return {
       top,
       w: top,
-      text: `${lastS} Back at your load from before the break: ${lbl(top)} for ${fewest}+ reps in every set next.`,
+      why: { k: 'returned', reps: fewest },
       lastR,
       basis,
       last: lastS,
-      target: `${lbl(top)} for ${fewest}+ reps in every set`,
-      tgt: { kind: 'load', w: top, repMin: fewest, prevBest },
-      easier: null
+      tgt: { kind: 'load', w: top, repMin: fewest, prevBest }
     };
   }
   if (triedAt(last, top).some(p => p.missed || p.r < +plan.repMin)) return null;
@@ -686,97 +633,43 @@ function sgAfterReturnIn(M: Model, C: SuggestCtx): Suggestion | null {
   return {
     top,
     w: nw,
-    text: `${lastS} Back from the break: those sets say ${lbl(nw)} fits your usual ${preR} reps, so ${lbl(nw)} next${nw < preTop - EPS_SAME && lbl(nw) !== lbl(preTop) ? `, on the way back to ${lbl(preTop)}` : ''}. Aim for ${plan.repMin}+ reps in every set.`,
+    why: { k: 'returning', reps: preR, to: preTop },
     lastR,
     basis,
     last: lastS,
-    target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-    tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest },
-    easier: null
+    tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest }
   };
 }
 
 /* No history yet: an injury note, a start from a close variation, or the first-time line. */
-function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: string | null, away: number): Suggestion {
+function sgFirstIn(M: Model, ex: ExerciseLike, plan: Plan, T: string, injM: string | null, away: number): Ask {
   /* An assisted lift's help is the lifter's to set the first time (the text
      says so): with none shown, a set ticked untyped is one Finish asks about,
      where a help of 0 shown saved it at full bodyweight, and the next
      session, with help typed, read as lighter. Bodyweight alone is a bodyweight lift's start. */
   const w0 = ex.bw && !ex.assist ? 0 : null;
-  if (injM)
-    return {
-      w: w0,
-      text: `Injury flagged (${injLabel(injM)}). Start light, keep ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}, and stop on pain.`,
-      lastR: [],
-      last: '',
-      target: '',
-      tgt: null,
-      inj: injM
-    };
-  /* A first session: the reps and the reps to spare, in one short line a new lifter can act on (V, 2026-11-14: no "a
-     load you could lift about 14 times", which read as 14 reps, and no explaining). The next session's load comes from
-     this one, by up to 25% in the first sessions (jumpCap), so a load picked light is fine. */
-  const rr = +plan.rir || 0;
-  const reps = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? '' : 's'}`;
-  const spare = rr >= 1 ? `about ${rr} to spare` : 'to the last good rep';
+  const none = { lastR: [], last: '', tgt: null };
+  if (injM) return { w: w0, why: { k: 'injury' }, ...none, inj: injM };
   const kin = !ex.bw ? kinStartIn(M, ex, plan, T) : null;
   /* Back after a long break, it is said as the time away, not as new; on a machine or equipment new to a lift done
      before, as the first time on it, by the name given it (390 C: no load from another machine compares; item
      171). The words after it are a first session's, since that is how it starts. The time away is kept on the
-     suggestion for the screens (away). */
+     ask for the screens (away). */
   const d = M.s.draft;
   const newMachine =
     !away && !!d && d.ex.some(b => b.exId === ex.id && b.nw) && (IDXIn(M).byEx[ex.id] || []).some(x => x.date <= T);
-  const newName = newMachine ? newMachineNameIn(M, ex.id) : null;
-  const lead = away
-    ? `Back after ${awayWords(away)}`
-    : newMachine
-      ? `First time on ${newName || (onMachines(ex) ? 'a new machine' : 'new equipment')}`
-      : 'First time';
+  const on = newMachine
+    ? { on: newMachineNameIn(M, ex.id) || (onMachines(ex) ? 'a new machine' : 'new equipment') }
+    : {};
   const was = away ? { away } : {};
-  if (kin)
-    return {
-      ...was,
-      w: kin.w,
-      text: `${lead === 'First time' ? '' : `${lead}. `}A guess from ${kin.ex.name}: about ${loadLabelIn(M, ex, kin.w)} ${UIn(M)}${loadNote(ex)} for ${reps}, ${spare}.`,
-      lastR: [],
-      last: '',
-      target: '',
-      tgt: null,
-      kin: kin.ex.id
-    };
-  const text = ex.assist
-    ? `${lead}: set the help for ${reps}, ${spare}.`
-    : ex.bw
-      ? `${lead}: bodyweight only, ${reps}, ${spare}.`
-      : `${lead}: pick a load for ${reps}, ${spare}.`;
-  // The line is short enough to say on every exercise; a later one says it again (hintOnce).
-  const again = text;
-  return { ...was, w: w0, text, again, lastR: [], last: '', target: '', tgt: null };
+  if (kin) return { ...was, w: kin.w, why: { k: 'kin', ...on }, ...none, kin: kin.ex.id };
+  return { ...was, w: w0, why: { k: 'first', ...on }, ...none };
 }
 
 /* Every top set 2 or more over the target reserve: the load from the estimate.
    Every top set has a RIR here (the test below), as the ! say. */
-function sgEasyIn(M: Model, C: SuggestCtx): Suggestion | null {
-  const {
-    ex,
-    plan,
-    top,
-    step,
-    noAdd,
-    atCap,
-    capW,
-    topPts,
-    planPts,
-    lastR,
-    lastS,
-    basis,
-    lbl,
-    was,
-    prevBest,
-    tgtRir,
-    early
-  } = C;
+function sgEasyIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, top, step, noAdd, atCap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, early } = C;
   /* A bodyweight lift with no weigh-in has no total load for the estimate to
      read (BW+5 x 10 is not a 5 kg lift), so its load is
      never set from one. */
@@ -816,18 +709,14 @@ function sgEasyIn(M: Model, C: SuggestCtx): Suggestion | null {
         /* The reserve said is that of the sets the rule read, the plan's (a set past them, at 0 in reserve, would make 4 read 3).
            Each has an RIR: the test above holds every one to a number. */
         const rr = r1(planPts.reduce((a, p) => a + p.rir!, 0) / planPts.length);
-        // In the lifter's effort scale (RPE lifters are not told RIR).
-        const sc = effScaleOf(M.s.settings);
         return {
           top,
           w: nw,
-          text: `${lastS} ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === 'rpe' ? 'RPE ' : ''}${effAt(sc, tgtRir)}, so that was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, '-')} reps.`,
+          why: { k: 'easy', rir: rr },
           lastR,
           basis,
           last: lastS,
-          target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-          tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest },
-          easier: null
+          tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest }
         };
       }
     }
@@ -836,8 +725,8 @@ function sgEasyIn(M: Model, C: SuggestCtx): Suggestion | null {
 }
 
 /* Every top set 2 or more reps over the top of the range. */
-function sgPastRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
-  const { ex, plan, top, step, noAdd, atCap, capW, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir, early } = C;
+function sgPastRangeIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, top, step, noAdd, atCap, capW, topPts, lastR, lastS, basis, prevBest, tgtRir, early } = C;
   /* Well past the range: every top set at least 2 reps over repMax, which is
      what happens when the range is moved down (12s, then a 4 to 6 plan). One
      step a session would take weeks to reach a load that fits, so the same
@@ -873,13 +762,11 @@ function sgPastRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
         return {
           top,
           w: nw,
-          text: `${lastS} Every set at ${was(top)} reached ${minR}+ reps, well past your ${rangeWords(plan)}. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, '-')} reps.`,
+          why: { k: 'past', reps: minR },
           lastR,
           basis,
           last: lastS,
-          target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-          tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest },
-          easier: null
+          tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest }
         };
       }
     }
@@ -888,8 +775,8 @@ function sgPastRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
 }
 
 /* Every top set under the range: drop to a load that fits it. */
-function sgBelowRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
-  const { ex, plan, last, done, inRR, top, step, noAdd, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir } = C;
+function sgBelowRangeIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, last, done, inRR, top, step, noAdd, topPts, lastR, lastS, basis, prevBest, tgtRir } = C;
   /* Below the rep range. Every top set fell short of repMin, either by 2 or
      more reps, or by any amount two sessions running at the same load. Adding
      one rep a week from there never reaches the range, so drop the load to
@@ -945,13 +832,11 @@ function sgBelowRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
           return {
             top,
             w: nw,
-            text: `${lastS} Top sets at ${was(top)} stopped at ${bestR} rep${bestR === 1 ? '' : 's'}, below your ${rangeWords(plan)}. Drop to ${lbl(nw)} and build back up.`,
+            why: { k: 'heavy', reps: bestR },
             lastR,
             basis,
             last: lastS,
-            target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
             tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest },
-            easier: null,
             down: true
           };
         }
@@ -961,9 +846,18 @@ function sgBelowRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
   return null;
 }
 
+/* A lift with no load to go up to, by where its sets stand: under the range, in it, or so far past it (REPS_MAXED) that
+   harder reps come next. */
+type RepsOnly = Extract<Why, { k: 'reps only' }>;
+const repsOnly = (plan: Plan, pts: readonly ExPoint[], how: Pick<RepsOnly, 'at' | 'unhelped' | 'bare'>): RepsOnly => {
+  const most = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
+  const stage = pts.every(p => p.r >= most) ? 'past' : pts.every(p => p.r < +plan.repMin) ? 'under' : 'in';
+  return { k: 'reps only', ...how, stage, most };
+};
+
 /* At the heaviest load available, a fixed load, or bodyweight never loaded: reps. */
-function sgNoStep(C: SuggestCtx): Suggestion | null {
-  const { plan, top, step, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, lbl, prevBest, tp } = C;
+function sgNoStep(C: SuggestCtx): Ask | null {
+  const { plan, top, step, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, prevBest, tp } = C;
   /* At the heaviest load available: keep adding reps past the top of the range.
      Once every set reaches about 40% past it, the next step is harder reps
      rather than more load. A load step of 0 means the load never changes (a
@@ -971,35 +865,25 @@ function sgNoStep(C: SuggestCtx): Suggestion | null {
   /* The rep target counts as many sets as the plan has: five sets of
      history under a three-set plan read "26+ reps over your first 5 sets". */
   if (atCap || !(step > 0) || noAdd) {
-    const where = atCap ? 'the heaviest load available' : noAdd ? 'your bodyweight' : 'a fixed load (load step 0)';
-    // An assisted lift at no help: the unassisted lift with added load is what comes after the reps.
-    const at = noHelp ? 'with no help' : `at ${where}`,
-      lead = noHelp ? 'With no help left' : `That is ${where}`;
-    const below = topPts.every(p => p.r < +plan.repMin);
-    const total = tp.reduce((a, p) => a + p.r, 0);
-    const nT = tp.length;
-    const over = overSets(nT, plan);
-    const ext = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
-    const maxed = topPts.every(p => p.r >= ext);
-    const tip = maxed
-      ? noAdd && !abW
-        ? ` Every set reached ${ext}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.`
-        : ` Every set reached ${ext}+ ${at}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.`
-      : below
-        ? ` ${lead}, so build the reps up to ${plan.repMin} or more.`
-        : ` ${lead}, so keep adding reps past ${plan.repMax}${noHelp ? '; the lift without the machine, with load added, comes after' : ''}.`;
     return {
       top,
       w: top,
-      text: `${lastS} Beat ${total} reps ${over} at ${lbl(top)}.${tip}`,
+      why: repsOnly(plan, topPts, {
+        at: atCap ? 'heaviest' : noAdd ? 'bodyweight' : 'fixed',
+        unhelped: noHelp,
+        bare: noAdd && !abW
+      }),
       lastR,
       basis,
       last: lastS,
-      target: `${total + 1}+ reps ${over} at ${lbl(top)}${noHelp ? '' : atCap ? ', the heaviest available' : ''}`,
-      tgt: { kind: 'reps', w: top, total, n: nT, rs: tp.map(p => p.r), prevBest },
-      easier: maxed
-        ? `Past ${ext} reps ${noHelp ? 'with no help' : atCap ? 'at the heaviest load' : 'at this load'}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`
-        : null,
+      tgt: {
+        kind: 'reps',
+        w: top,
+        total: tp.reduce((a, p) => a + p.r, 0),
+        n: tp.length,
+        rs: tp.map(p => p.r),
+        prevBest
+      },
       capped: atCap
     };
   }
@@ -1010,8 +894,8 @@ function sgNoStep(C: SuggestCtx): Suggestion | null {
    With an estimate, reps to failure at the last load are read too: a null
    there (no estimate) reads as 0 in the subtraction, which the casts let
    TypeScript accept. */
-function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
-  const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, lbl, was, upTo, prevBest, tgtRir, tp } = C;
+function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, tp } = C;
   if (planPts.every(p => p.r >= plan.repMax)) {
     const n0 = capW(top + progStepIn(M, ex, plan, top + bwRefLoadIn(M, ex), top));
     // On the step in the unit on screen before it is worded (unitGridIn), so the reps aimed for are those of the load shown.
@@ -1021,13 +905,11 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
       return {
         top,
         w: aw,
-        text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${aw === 0 ? 'try it without help' : otherUnitIn(M, unitOfIn(M, ex, top)) ? upTo(aw) : `take ${fmtWIn(M, aw - top)} ${UIn(M)} of help off`} and aim for ${plan.repMin}+ reps.`,
+        why: { k: 'up', big: false, cap: null },
         lastR,
         basis,
         last: lastS,
-        target: `${lbl(aw)} for ${plan.repMin}+ reps in every set`,
-        tgt: { kind: 'load', w: aw, repMin: +plan.repMin, prevBest },
-        easier: null
+        tgt: { kind: 'load', w: aw, repMin: +plan.repMin, prevBest }
       };
     }
     /* A step that is large for the load (5 lb on a 35 lb dumbbell is 14%)
@@ -1080,19 +962,21 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
       const Z = Math.min(ext2, Math.ceil((rtfAt(need, top + bwT) as number) - q - EPS));
       const minR = Math.min(...topPts.map(p => p.r));
       if (Z > minR) {
-        const total = tp.reduce((a, p) => a + p.r, 0);
-        const nT = tp.length;
-        const over = overSets(nT, plan);
         return {
           top,
           w: top,
-          text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M, unitOfIn(M, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M, nw - top)} ${UIn(M)}, is large`} for this load, so build every set to ${Z} here first.`,
+          why: { k: 'build', next: nw },
           lastR,
           basis,
           last: lastS,
-          target: `${total + 1}+ reps ${over} at ${lbl(top)}, building to ${Z} each`,
-          tgt: { kind: 'reps', w: top, total, n: nT, rs: tp.map(p => p.r), prevBest },
-          easier: null,
+          tgt: {
+            kind: 'reps',
+            w: top,
+            total: tp.reduce((a, p) => a + p.r, 0),
+            n: tp.length,
+            rs: tp.map(p => p.r),
+            prevBest
+          },
           buildTo: Z
         };
       }
@@ -1100,21 +984,19 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Suggestion | null {
     return {
       top,
       w: nw,
-      text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ', which is the heaviest available,' : ''} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ''}.`,
+      why: { k: 'up', big, cap },
       lastR,
       basis,
       last: lastS,
-      target: `${lbl(nw)} for ${aim}+ reps in every set`,
-      tgt: { kind: 'load', w: nw, repMin: aim, prevBest },
-      easier: null
+      tgt: { kind: 'load', w: nw, repMin: aim, prevBest }
     };
   }
   return null;
 }
 
 /* A bad day under the range at a load done in it before: the bottom of the range again. */
-function sgBadDay(C: SuggestCtx): Suggestion | null {
-  const { plan, last, done, top, topPts, lastR, lastS, basis, lbl, was, prevBest } = C;
+function sgBadDay(C: SuggestCtx): Ask | null {
+  const { plan, last, done, top, topPts, lastR, lastS, basis, prevBest } = C;
   /* A bad day at a load already done in the range (not "19+ reps" with 5,
      5, 4, 4 in grey after 7, 7, 6, 6 then 5, 5, 4, 4): every set
      under the range, the session before at this load in it. The target is
@@ -1129,21 +1011,19 @@ function sgBadDay(C: SuggestCtx): Suggestion | null {
       return {
         top,
         w: top,
-        text: `${lastS} Every set fell under ${plan.repMin} at ${was(top)}, where you did ${plan.repMin}+ the time before. Stay at ${lbl(top)} and get back to ${plan.repMin}+ in every set.`,
+        why: { k: 'bad day' },
         lastR,
         basis,
         last: lastS,
-        target: `${lbl(top)} for ${plan.repMin}+ reps in every set`,
-        tgt: { kind: 'load', w: top, repMin: +plan.repMin, prevBest },
-        easier: null
+        tgt: { kind: 'load', w: top, repMin: +plan.repMin, prevBest }
       };
   }
   return null;
 }
 
 /* Otherwise: beat last time's reps at the same load. */
-function sgRepsIn(M: Model, C: SuggestCtx): Suggestion {
-  const { ex, plan, stx, top, lastR, lastS, basis, lbl, prevBest, tp } = C;
+function sgReps(C: SuggestCtx): Ask {
+  const { plan, stx, top, lastR, lastS, basis, prevBest, tp } = C;
   /* The rep target covers the same number of sets as last time, so an extra
      set can never count as progress on its own. A set past the top counts
      as the top (a convention; else 70 x 11, 11, 9 and 10 on 6 to 10 asks
@@ -1152,20 +1032,15 @@ function sgRepsIn(M: Model, C: SuggestCtx): Suggestion {
      top is what moves the load, so reps past it make up for no short set. */
   const hi = +plan.repMax;
   const tc = tp.map(p => ({ ...p, r: Math.min(p.r, hi) }));
-  const total = tc.reduce((a, p) => a + p.r, 0);
-  const nT = tc.length;
-  const over = overSets(nT, plan);
-  const topped = tp.some(p => p.r > hi) ? ` (a set past ${hi} counts as ${hi})` : '';
   return {
     top,
     w: top,
-    text: `${lastS} Beat ${total} reps ${over} at ${lbl(top)}${topped}. When every set at that load reaches ${plan.repMax}, ${ex.assist ? 'take some help off' : 'add load'}.`,
+    why: { k: 'beat', over: tp.some(p => p.r > hi) },
     lastR,
     basis,
     last: lastS,
-    target: `${total + 1}+ reps ${over} at ${lbl(top)}`,
-    tgt: { kind: 'reps', w: top, total, n: nT, rs: tc.map(p => p.r), prevBest },
-    easier: stx.easier ? easierTextIn(M, ex, stx.easier) : null
+    tgt: { kind: 'reps', w: top, total: tc.reduce((a, p) => a + p.r, 0), n: tc.length, rs: tc.map(p => p.r), prevBest },
+    drift: stx.easier || null
   };
 }
 
@@ -1266,9 +1141,9 @@ function kinStartIn(M: Model, ex: ExerciseLike, plan: Plan, T: string): { ex: Ex
     w = c[c.length - 1];
   } else {
     const rs = kinRackStepIn(M, ex, k.ex);
-    const st = toDIn(M, rs || loadGridIn(M, ex, plan))!;
+    const st = inUnitIn(M, rs || loadGridIn(M, ex, plan));
     if (!(st > 0)) return null;
-    w = fromDIn(M, Math.floor(toDIn(M, want)! / st + EPS) * st)!;
+    w = kgOfIn(M, Math.floor(inUnitIn(M, want) / st + EPS) * st);
   }
   /* Never under the empty bar (not a bench borrowed from an incline
      bench at the bar opening at 15 kg on a 20 kg bar): the
@@ -1291,30 +1166,13 @@ function suggestTimedIn(
   all: Exposure[] | null | undefined,
   noAdd: boolean,
   away: number
-): Suggestion {
+): Ask {
   opts = opts || {};
-  const side = ex.perSide ? ' per side' : '';
   if (!exps || !exps.length) {
-    if (injM)
-      return {
-        w: ex.bw ? 0 : null,
-        text: `Injury flagged (${injLabel(injM)}). Keep holds short and easy, and stop on pain.`,
-        lastR: [],
-        last: '',
-        target: '',
-        tgt: null,
-        inj: injM
-      };
+    const none = { w: ex.bw ? 0 : null, lastR: [], last: '', tgt: null };
+    if (injM) return { ...none, why: { k: 'injury' }, inj: injM };
     // Back after a long break, a hold starts fresh as any lift does, said as the time away.
-    return {
-      ...(away ? { away } : {}),
-      w: ex.bw ? 0 : null,
-      text: `${away ? `Back after ${awayWords(away)}.` : 'No history yet.'} Hold for ${repSpan(plan.repMin, plan.repMax, '-')} seconds${side} each set.`,
-      lastR: [],
-      last: '',
-      target: '',
-      tgt: null
-    };
+    return { ...(away ? { away } : {}), ...none, why: { k: 'first' } };
   }
   const last = exps[exps.length - 1],
     ws = last.pts;
@@ -1323,52 +1181,30 @@ function suggestTimedIn(
   /* The load held, read on the equipment of the lift's unit as any lift's is (P-42): 50 lb a hand held, the lift in
      kg, is 22.5 kg, never 22.7; typed in the lift's unit it is as typed. Last time is still quoted as typed. */
   const at = loadReadIn(M, top, unitOfIn(M, ex, top));
-  const lbl = (w: number): string => `${loadLabelIn(M, ex, w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
-  const { was, upTo } = pastWordsIn(M, ex, top, lbl);
-  const L0 = lastOf(all, last, p => `${typedLabelIn(M, ex, p.w, p.u)} for ${p.r}s`, M.today());
-  const lastR = L0.lastR,
-    lastS = L0.line,
-    basis = L0.basis;
-  if (injM)
-    return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
-      w: at,
-      text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(at)}, keep it easy, and stop on pain.`,
-      lastR,
-      basis,
-      last: lastS,
-      target: '',
-      tgt: null,
-      easier: null,
-      inj: injM
-    };
+  const held = (p: ExPoint): string => `${typedLabelIn(M, ex, p.w, p.u)} for ${p.r}s`;
+  const L0 = lastOf(all, last, held, M.today());
+  // What every case of a hold done before says of last time, and the load it was held at.
+  const was = {
+    top,
+    prev: L0.prev,
+    prevOff: L0.prevOff,
+    w: at,
+    lastR: L0.lastR,
+    lastW: Math.abs(L0.lastW - top) < EPS_SAME ? at : L0.lastW,
+    basis: L0.basis,
+    last: L0.line,
+    tgt: null
+  };
+  const shorter = (share: number): number[] => L0.lastR.map(r => Math.max(1, Math.round(r * share)));
+  if (injM) return { ...was, why: { k: 'injury' }, inj: injM };
+  // Held about LIGHT_HOLD as long, as its words say, so the gray seconds are that too.
   if (opts.deload || opts.light)
-    return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
-      w: at,
-      text: `${lastS} ${lightWord(opts)}: same load, hold about two thirds as long, and stop well before shaking.`,
-      lastR,
-      basis,
-      last: lastS,
-      target: '',
-      tgt: null,
-      easier: null
-    };
+    return { ...was, why: { k: 'light', name: lightWord(opts) }, lastR: shorter(LIGHT_HOLD) };
   // Held again the same day: what it held earlier today, as any lift is (sgSameDayIn).
   if (opts.before && last.date === opts.before && last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))
     return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
-      w: at,
-      text: `${opts.before === M.today() ? 'Earlier today' : 'Earlier that day'}: ${ws.map(p => `${typedLabelIn(M, ex, p.w, p.u)} for ${p.r}s`).join(', ')}. The same again: no step up within one day.`,
-      lastR,
-      basis,
-      last: lastS,
-      target: '',
-      tgt: null,
-      easier: null,
+      ...was,
+      why: { k: 'same', sets: ws.map(held).join(', '), today: opts.before === M.today() },
       same: true
     };
   /* Back after a break, as any lift is (not a plank seven weeks off asked
@@ -1378,16 +1214,9 @@ function suggestTimedIn(
   const off = backDaysIn(M, ex.id, plan, opts);
   if (off > BACK_DAYS)
     return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
-      w: at,
-      text: `${lastS} Back after ${Math.round(off / WEEK_DAYS)} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. Next time picks up from here.`,
-      lastR: lastR.map(r => Math.max(1, Math.round(r * LIGHT_SHARE))),
-      basis,
-      last: lastS,
-      target: '',
-      tgt: null,
-      easier: null,
+      ...was,
+      why: { k: 'back' },
+      lastR: shorter(LIGHT_SHARE),
       back: Math.round(off / WEEK_DAYS)
     };
   const step = incOfIn(M, ex, plan, at);
@@ -1398,48 +1227,23 @@ function suggestTimedIn(
   if (step > 0 && !noAdd && topPts.every(p => p.r >= plan.repMax) && !atCapOfIn(M, ex, plan, at, cap)) {
     const nw = cap != null ? Math.min(at + step, cap) : at + step;
     return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
+      ...was,
       w: nw,
-      text: `${lastS} Every hold at ${was(top)} reached ${plan.repMax}s: ${upTo(nw)}${ex.bw ? ' (a plate or a vest)' : ''} and aim for ${plan.repMin}s+.`,
-      lastR,
-      basis,
-      last: lastS,
-      target: `${lbl(nw)} for ${plan.repMin}s+ in every set`,
-      tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest: null },
-      easier: null
+      why: { k: 'up', big: false, cap },
+      tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest: null }
     };
   }
-  const total = topPts.reduce((a, p) => a + p.r, 0);
-  const nT = topPts.length;
-  const over = overSets(nT, plan, 'hold');
   // As the reps on bodyweight read (sgNoStep): build to the range, past its top, then a harder hold once well past it.
-  const ext = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
-  const then = !noAdd
-    ? ` When every hold reaches ${plan.repMax}s, add load.`
-    : topPts.every(p => p.r >= ext)
-      ? ` Every hold reached ${ext}s+ on bodyweight alone. Add a little load (a plate or a vest) by typing it, or make each hold harder with a harder version.`
-      : topPts.every(p => p.r < +plan.repMin)
-        ? ` That is your bodyweight, so build the holds up to ${plan.repMin}s or more.`
-        : ` That is your bodyweight, so keep adding time past ${plan.repMax}s.`;
   return {
-    prev: L0.prev,
-    prevOff: L0.prevOff,
-    w: at,
-    text: `${lastS} Beat ${total}s ${over} at ${lbl(at)}.${then}`,
-    lastR,
-    basis,
-    last: lastS,
-    target: `${total + 1}s+ ${over} at ${lbl(at)}`,
-    tgt: { kind: 'reps', w: at, total, n: nT, rs: topPts.map(p => p.r), prevBest: null },
-    easier: null
+    ...was,
+    why: noAdd ? repsOnly(plan, topPts, { at: 'bodyweight', unhelped: false, bare: true }) : { k: 'beat', over: false },
+    tgt: {
+      kind: 'reps',
+      w: at,
+      total: topPts.reduce((a, p) => a + p.r, 0),
+      n: topPts.length,
+      rs: topPts.map(p => p.r),
+      prevBest: null
+    }
   };
-}
-
-/** The note that a lift is getting easier at a load (RIR climbing at the same reps), for the session. */
-export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift): string {
-  M = liftModelIn(M, ex);
-  // In the lifter's effort scale.
-  const sc = effScaleOf(M.s.settings);
-  return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps. Room to add load today.`;
 }

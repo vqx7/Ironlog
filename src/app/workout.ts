@@ -25,7 +25,21 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, effW, EX, fmtWOf, greyW, liftU, saidLoad, tapStep, itemName, shownEx } from './live';
+import {
+  bodyU,
+  draftMachine,
+  effW,
+  EX,
+  fmtWOf,
+  greyW,
+  liftU,
+  saidLoad,
+  tapStep,
+  itemName,
+  shownEx,
+  greyR,
+  lastRFor
+} from './live';
 import { sessionShown, state } from './store';
 import {
   RIR_OPTS,
@@ -67,8 +81,6 @@ import {
   raisedByApp,
   blockProgress,
   calDueIdx,
-  greyR,
-  lastRFor,
   leftMin,
   loadIn,
   remainMin,

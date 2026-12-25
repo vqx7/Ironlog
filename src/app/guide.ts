@@ -73,12 +73,12 @@ import { UNDO_DAYS } from './storage';
 import { AUTH, FB } from './providers';
 import { halfLbl } from './effort';
 import { whtrBands } from './stats';
-import { CAL_OFFER, ODD_REPS, ODD_REPS_TIMES } from './worksets';
+import { CAL_OFFER } from './worksets';
 import { html } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { markup } from './view';
 import { BIG_STEP_REPS } from './loadsteps';
-import { ODD_ADDED_BEST, ODD_ADDED_BW, ODD_BEST, ODD_SESSION } from './oddloads';
+import { ODD_ADDED_BEST, ODD_ADDED_BW, ODD_BEST, ODD_REPS, ODD_REPS_TIMES, ODD_SESSION } from './oddloads';
 import { USUAL_SHARE } from './usual';
 
 /* The muscles the Guide names, read from the tables that decide them, not typed in, so a muscle added to a table is
@@ -144,7 +144,7 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
       'log',
       'Logging a Session',
       `<p><b>Grey numbers are suggestions.</b> Tick a set to log the numbers it shows, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
-   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. On a new weight, last time's reps were at the old one, so it shows the set above's reps or the bottom of the range. Lighter day or deload: the bottom of the range. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
+   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. At another weight, last time's reps no longer fit: it shows the set above's reps at that weight, or what your estimate says you can do with it. A plan of one number (5 x 5) shows that number. Lighter day or deload: the bottom of the range; a hold, about two thirds of last time. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
    <p><b>Grey Loads</b> are the set above, or today's suggested load. To have loads typed in for you: <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>

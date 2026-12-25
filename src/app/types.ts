@@ -452,7 +452,13 @@ export interface OpenWorkout {
   date: string;
   dayName?: string | undefined;
   editingId?: string | null | undefined;
-  ex: readonly { exId: string; nw?: true | undefined; mc?: string | undefined; sets: readonly OpenSet[] }[];
+  ex: readonly {
+    exId: string;
+    nw?: true | undefined;
+    mc?: string | undefined;
+    light?: boolean | undefined;
+    sets: readonly OpenSet[];
+  }[];
 }
 
 /** One set as the analytics read it (a point in IDX's byEx): the load as typed,
@@ -571,6 +577,8 @@ export interface DraftBlock {
   hintAgain?: string | undefined;
   /** Last time's reps per working set, the grey reps. */
   lastR?: (number | null)[] | undefined;
+  /** The load those reps are for (Ask's lastW); absent in a workout an older build began. */
+  lastW?: number | undefined;
   /** The easier way the suggestion offers, when it offers one. */
   easier?: string | null | undefined;
   /** The date of the full session the target came from, when the last was not one. */

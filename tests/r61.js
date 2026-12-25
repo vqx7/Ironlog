@@ -313,14 +313,14 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     });
     ok(named.drafts.every(d => d === null), '4. a workout in progress saved as false, 0 or an empty string reads as none (r60 kept it as it came)', named.drafts);
     ok(named.items > 0 && named.ss && named.active && named.stable, '4. a log with no routine gets the starter read as any routine is: every item with its superset field, the routine in use, the same when read again (r60 gave it unread, its items without the field)', named);
-    // The workout in progress is cleaned in place, as every build since r56 cleans it: the log holds the very object it was given, its fields in their order.
+    // The workout in progress is read, never written (2.97, NEW-467): cleaned in place, as r56 to 2.96 did, every save gave the workout on screen other exercises and sets, so an open question answered to the old ones.
     const kept = await B.page.evaluate(() => {
       const L = window.__ironlog;
-      const d = { zz: 1, date: '2026-10-20', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8 }] }], dayName: 'Upper A' };
+      const d = { zz: 1, date: '2026-10-20', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8 }] }], dayName: 'Upper A' }, was = JSON.stringify(d), ex = d.ex, set = d.ex[0].sets[0];
       const out = L.normalize({ ...L.normalize(null), draft: d });
-      return { same: out.draft === d, keys: Object.keys(out.draft).slice(0, 4) };
+      return { untouched: JSON.stringify(d) === was && d.ex === ex && d.ex[0].sets[0] === set, keys: Object.keys(out.draft).slice(0, 4), set: [out.draft.ex[0].sets[0].w, out.draft.ex[0].sets[0].r] };
     });
-    ok(kept.same && kept.keys.join() === 'zz,date,ex,dayName', '4. the workout in progress comes back as the object given, cleaned in place, its own fields first in their order', kept);
+    ok(kept.untouched && kept.keys.join() === 'zz,date,ex,dayName' && kept.set.join() === '60,8', '4. the workout in progress given is read and never written, and comes back with its own fields first in their order', kept);
     ok(!B.errors.length, '4. no page errors', B.errors);
     await B.ctx.close();
   }

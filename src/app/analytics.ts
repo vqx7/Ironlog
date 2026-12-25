@@ -1266,7 +1266,14 @@ export function lastOf(
   fmt: (p: ExPoint) => string,
   now: string,
   repMin?: number
-): { line: string; prev: string[]; prevOff: true | undefined; lastR: number[]; basis: string | null } {
+): {
+  line: string;
+  prev: string[];
+  prevOff: true | undefined;
+  lastR: number[];
+  lastW: number;
+  basis: string | null;
+} {
   const rec = all && all.length ? all[all.length - 1] : base;
   const kind = sessionWord(rec);
   // Every set in the order done, a missed one in its place.
@@ -1287,8 +1294,9 @@ export function lastOf(
   /* Grey reps are last time's reps at the working load only: a top
      single before them is not a row to repeat, and in a pyramid the reps
      done at a lighter load are not reps due at this one (225 x 7, 205 x 8,
-     185 x 10 asked 225 x 10). Rows past them take the set above, or the
-     bottom of the range (greyR). */
+     185 x 10 asked 225 x 10). That load goes with them (lastW), since they
+     are reps for it alone. Rows past them take the set above, or the
+     bottom of the range (rowask.ts greyRIn). */
   const wl = workLoad(repsFrom.pts, repMin || 0);
   const wp = atLoad(repsFrom.pts, wl);
   /* One bad set is not next time's plan (not (3)(6)(6) in grey after squat
@@ -1309,6 +1317,7 @@ export function lastOf(
     prev: shown.map(fmt).slice(0, LIMITS.sets),
     prevOff: shown.length < rec.pts.length || miss.length > 0 || undefined,
     lastR: (wp.length ? wp : repsFrom.pts).map(p => fl(p.r)),
+    lastW: wl,
     basis: rec !== base ? base.date : null
   };
 }

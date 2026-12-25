@@ -124,9 +124,11 @@ import {
   stalledIdsIn,
   verdictIn
 } from './coach';
-import { daysOffIn, easierTextIn, suggestCoreIn, suggestIn } from './engine';
+import { easierTextIn } from './askwords';
+import { daysOffIn, suggestCoreIn, suggestIn } from './engine';
 import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
-import { oddLoadIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
 import {
   bwAtIn,
@@ -365,6 +367,10 @@ export const stepLoad = live(stepLoadIn);
 /** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
 export const tapStep = live(tapStepIn);
 export const oddLoad = live(oddLoadIn);
+export const oddReps = live(oddRepsIn);
+export const greyR = live(greyRIn);
+export const asked = live(askedIn);
+export const lastRFor = live(lastRForIn);
 export const lightZero = live(lightZeroIn);
 /** A row's grey load, and what its load is or will be, with their units, on the workout's date. */
 export const greyFrom = live(greyFromIn);

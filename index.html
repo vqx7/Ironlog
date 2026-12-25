@@ -5340,7 +5340,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     if (plan.repMax < plan.repMin) plan.repMax = plan.repMin;
     const adj = rec(b2.adj);
-    const adjW = adj ? Number(adj.w) : NaN, adjFrom = adj ? Number(adj.from) : NaN, sw = Number(b2.sw);
+    const adjW = adj ? Number(adj.w) : NaN, adjFrom = adj ? Number(adj.from) : NaN, sw = Number(b2.sw), lastW = Number(b2.lastW);
     const prev = arr(b2.prev), lastR = arr(b2.lastR), keepRR = arr(b2.keepRR), ln = rec(b2.lastNote);
     return [
       keepExtra(
@@ -5365,6 +5365,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             const n3 = numOr(v3, NaN);
             return isNum(n3) && n3 >= 0 ? Math.min(n3, LIMITS.reps) : null;
           }) : [],
+          // The load they are for; absent in older drafts.
+          lastW: b2.lastW == null || !isNum(lastW) ? void 0 : clampN(b2.lastW, LOAD_MIN, LOAD_MAX, 0),
           swappedFrom: typeof b2.swappedFrom === "string" ? fixId(b2.swappedFrom) : null,
           cut: b2.cut === true ? true : void 0,
           // Added on a lighter day or in a deload, the sets before they were halved, for Finish's offer to the routine; absent otherwise.
@@ -8568,6 +8570,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       prev: shown3.map(fmt).slice(0, LIMITS.sets),
       prevOff: shown3.length < rec2.pts.length || miss.length > 0 || void 0,
       lastR: (wp.length ? wp : repsFrom.pts).map((p3) => fl(p3.r)),
+      lastW: wl,
       basis: rec2 !== base ? base.date : null
     };
   }
@@ -8747,15 +8750,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     M3 = liftModelIn(M3, ex);
     return u4 != null && u4 !== UIn(M3) ? typedLabelIn(M3, ex, kg2, u4) : `${loadLabelIn(M3, ex, kg2)}${ex.bw ? "" : " " + UIn(M3)}`;
   }
-  function swapWIn(M3, ex, res, nw) {
-    M3 = liftModelIn(M3, ex);
-    const a2 = loadLabelIn(M3, ex, res.w), b2 = loadLabelIn(M3, ex, nw);
-    const fix = (t4) => t4 ? t4.split(a2).join(b2) : t4;
-    const out = { ...res, w: nw, target: fix(res.target) };
-    out.text = res.last && res.text.startsWith(res.last) ? res.last + fix(res.text.slice(res.last.length)) : fix(res.text);
-    if (res.tgt && res.tgt.w != null) out.tgt = { ...res.tgt, w: nw };
-    return out;
-  }
   function roundLoadIn(M3, kg2, down) {
     const step2 = DEFAULT_STEP[UIn(M3)];
     const d3 = toDIn(M3, kg2);
@@ -8846,6 +8840,440 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       front: front.map((f3) => ({ p: f3.p, date: f3.date, sid: f3.sid })),
       last
     };
+  }
+
+  // src/app/loadsteps.ts
+  var PLATE_TOL_MIN = 1e-3;
+  var OFF_STEP = 0.02;
+  var BIG_STEP_REPS = 1.5;
+  var RACK_FIT = 0.01;
+  function unitOfIn(M3, ex, w2) {
+    const u4 = ex.id ? loadUnitIn(M3, ex.id, w2) : void 0;
+    return u4 === void 0 ? unitOnGrid(w2) : u4;
+  }
+  var otherIn = (M3, ex, w2) => otherUnitIn(M3, unitOfIn(M3, ex, w2));
+  var hereIn = (M3, ex, w2) => w2 === 0 || unitOfIn(M3, ex, w2) === UIn(M3);
+  var RACK_READ_N = 12;
+  function snapUnitIn(M3, ex, plan, res, down) {
+    M3 = liftModelIn(M3, ex);
+    const plates = res && res.w != null && !ex.timed && !!plateGridIn(M3, ex, plan);
+    const out = plates ? plateSnap(M3, ex, plan, res, down) : gridSnap(M3, ex, plan, unitSnap(M3, ex, plan, res, down));
+    if (!down || res.top == null || res.w == null || out.w == null || out.w <= Math.max(res.top, loadFloorIn(M3, ex)) + EPS)
+      return out;
+    return Math.abs(res.w - res.top) < EPS ? res : onLoad(res, res.top);
+  }
+  function plateSnap(M3, ex, plan, res, down) {
+    const w2 = res.w, top = res.top;
+    if (w2 == null) return res;
+    const Ls = loadsForIn(M3, ex, plan, top ?? null), t4 = rackTolIn(M3);
+    const dn = Ls.floor(w2) ?? w2;
+    if (Math.abs(dn - w2) <= t4) return Math.abs(dn - w2) < EPS ? res : onLoad(res, dn);
+    const cap = capOfIn(M3, ex, plan, top), up = top != null ? Ls.above(top) : null, upOk = up != null && (cap == null || up <= cap + t4);
+    const nw = !down && top != null && w2 > top + t4 ? dn > top + t4 ? dn : upOk ? up : dn : dn;
+    return moveIn(M3, ex, plan, res, nw, "plates");
+  }
+  function unitSnap(M3, ex, plan, res, down) {
+    if (!res || res.w == null || res.top == null || ex.timed) return res;
+    if (gymRackIn(M3, ex, plan)) return rackSnapIn(M3, ex, plan, res);
+    const nw = unitGridIn(M3, ex, plan, res.top, res.w, down);
+    if (nw == null || Math.abs(nw - res.w) < EPS) return res;
+    return moveIn(M3, ex, plan, res, nw, "unit");
+  }
+  function loadGridIn(M3, ex, plan) {
+    M3 = liftModelIn(M3, ex);
+    return stepOfIn(M3, ex, plan, void 0, false);
+  }
+  function unitGridIn(M3, ex, plan, top, w2, down, whole) {
+    M3 = liftModelIn(M3, ex);
+    if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
+    const sl = inUnitIn(M3, incOfIn(M3, ex, plan));
+    if (!(sl > 0)) return null;
+    const st = inUnitIn(M3, loadGridIn(M3, ex, plan));
+    if (!onStep(st, TYPED_STEP)) return null;
+    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
+    const at2 = (k2) => o3 + k2 * st;
+    const off = (v3) => {
+      const k2 = (inUnitIn(M3, v3) - o3) / st;
+      return Math.abs(k2 - Math.round(k2)) > OFF_STEP;
+    };
+    if (!off(top) || !off(w2) || hereIn(M3, ex, top)) return null;
+    const x2 = inUnitIn(M3, w2);
+    const lo = at2(Math.floor((x2 - o3) / st + EPS));
+    const loaded = !ex.bw && !ex.assist;
+    const fl = Math.max(o3, loaded ? st : 0);
+    let d3 = down ? lo : at2(Math.round((x2 - o3) / st));
+    if (!down && loaded && d3 < x2 * LIGHTER_LOAD - EPS) d3 = lo + st;
+    if (!ex.assist && d3 < fl - EPS) d3 = at2(Math.ceil((fl - o3) / st - EPS));
+    const bwK = bwRefLoadIn(M3, ex);
+    const tp = inUnitIn(M3, top);
+    if (!down && !ex.assist && !(ex.bw && !(bwK > 0)) && d3 > tp + EPS) {
+      const tot = top + bwK;
+      const most = Math.max(x2, inUnitIn(M3, tot * jumpCap(ex, tot) - bwK));
+      const under = at2(Math.floor((most - o3) / st + EPS));
+      if (d3 > most + EPS && under > tp + EPS && !(whole && under < tp + sl - EPS)) d3 = under;
+    }
+    const cp = capOfIn(M3, ex, plan, top);
+    return cp != null && kgOfIn(M3, d3) > cp + EPS ? null : kgOfIn(M3, d3);
+  }
+  var onLoad = (res, w2) => ({
+    ...res,
+    w: w2,
+    ...res.w != null && res.lastW != null && Math.abs(res.lastW - res.w) < EPS_SAME ? { lastW: w2 } : {},
+    tgt: res.tgt && res.tgt.w != null ? { ...res.tgt, w: w2 } : res.tgt
+  });
+  function moveIn(M3, ex, plan, res, nw, near) {
+    if (res.w == null || Math.abs(nw - res.w) < EPS) return res;
+    const out = onLoad(res, nw), t4 = res.tgt;
+    if (!t4 || t4.kind !== "reps") return out;
+    const at2 = t4.w ?? res.w, rs = t4.rs || [], up = nw > at2 + EPS;
+    const why = res.why.k === "reps only" ? { ...res.why, at: "fixed" } : { k: "beat", over: false };
+    const anew = { near, why, buildTo: void 0 };
+    if (up && !smallMoveIn(M3, ex, at2, nw, rs))
+      return { ...out, ...anew, tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest: t4.prevBest } };
+    const a2 = repsAtIn(M3, ex, plan, at2, nw, rs);
+    if (!a2 || a2.same) return up ? { ...out, near } : out;
+    const fl = repFloor(
+      a2.rs.map((r4) => ({ r: r4 })),
+      plan.repMin
+    );
+    const top = +plan.repMax, even = evenRepsIn(M3, ex, plan, at2, nw);
+    const gray = (r4, i5) => {
+      const n3 = a2.rs[i5];
+      if (n3 != null && n3 < top) return fl(n3);
+      return Math.max(1, Math.min(Math.floor((even(r4) ?? r4) + EPS), Math.max(top, r4)));
+    };
+    return { ...out, ...anew, lastR: res.lastR.map(gray), lastW: nw, tgt: { ...t4, w: nw, total: a2.total, rs: a2.rs } };
+  }
+  function smallMoveIn(M3, ex, w2, nw, rs) {
+    const bwK = bwRefLoadIn(M3, ex);
+    if (noE1(ex) || ex.bw && !(bwK > 0) || !rs.length) return false;
+    const r4 = Math.max(...rs);
+    if (!(r4 > 0) || !(w2 + bwK > 0)) return false;
+    const at2 = rtfAt(e1At(w2 + bwK, r4), nw + bwK);
+    return at2 != null && r4 - at2 < BIG_STEP_REPS;
+  }
+  function evenRepsIn(M3, ex, plan, at2, nw) {
+    const bwK = bwRefLoadIn(M3, ex);
+    const q = Math.min(Math.max(0, isNum(+plan.rir) ? +plan.rir : 0), E1_MAX_RIR);
+    return (r4) => {
+      const f3 = rtfAt(e1At(at2 + bwK, r4 + q), nw + bwK);
+      return f3 == null ? null : Math.max(0, f3 - q);
+    };
+  }
+  function repsAtIn(M3, ex, plan, at2, nw, rs) {
+    const bwK = bwRefLoadIn(M3, ex);
+    if (noE1(ex) || ex.bw && !(bwK > 0) || !rs.length || !(at2 + bwK > 0) || !(nw + bwK > 0)) return null;
+    const top = +plan.repMax, even = evenRepsIn(M3, ex, plan, at2, nw);
+    const eq = [];
+    for (const r4 of rs) {
+      const f3 = even(r4);
+      if (f3 == null) return null;
+      eq.push(Math.min(top, f3));
+    }
+    const last = rs.reduce((s3, r4) => s3 + r4, 0), sum = eq.reduce((s3, r4) => s3 + r4, 0);
+    if (eq.every((x2, i5) => Math.abs(x2 - Math.min(top, rs[i5])) < 1)) return { same: true, total: last, rs: [...rs] };
+    const total = Math.min(Math.floor(sum + EPS), top * rs.length - 1);
+    const per = eq.map((x2) => Math.floor(x2 + EPS));
+    const part = (i5) => eq[i5] - per[i5];
+    const order = eq.map((_2, i5) => i5);
+    let have = per.reduce((s3, r4) => s3 + r4, 0);
+    for (const i5 of [...order].sort((x2, y2) => part(y2) - part(x2) || x2 - y2)) {
+      if (have >= total) break;
+      if (per[i5] < top) {
+        per[i5]++;
+        have++;
+      }
+    }
+    for (const i5 of [...order].sort((x2, y2) => part(x2) - part(y2) || y2 - x2)) {
+      if (have <= total) break;
+      if (per[i5] > 0) {
+        per[i5]--;
+        have--;
+      }
+    }
+    return { same: false, total, rs: per };
+  }
+  function incOfIn(M3, ex, plan, at2) {
+    M3 = liftModelIn(M3, ex);
+    return stepOfIn(M3, ex, plan, at2, true);
+  }
+  function stepOfIn(M3, ex, plan, at2, byEquip) {
+    const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
+    const v3 = ex && ex.inc != null ? stepReadIn(M3, ex.inc, ex.incU) : stepReadIn(M3, pinc, planStepUnit(pinc));
+    if (ex && ex.inc == null && Math.abs(v3 - unitStepIn(M3)) < EPS_SAME) {
+      const L2 = gymRackIn(M3, ex, plan);
+      if (L2) {
+        const up = at2 != null && at2 > 0 ? loadsForIn(M3, ex, plan, at2).above(at2) : null;
+        return up == null ? rackGapIn(M3, L2, at2) : up - (at2 ?? 0);
+      }
+      const gr = rackGridIn(M3, ex, plan, at2);
+      if (gr) {
+        if (at2 != null && at2 > 0 && offGrid(M3, ex, plan, at2)) {
+          const up = loadsForIn(M3, ex, plan, at2).above(at2);
+          return up == null ? gr : up - at2;
+        }
+        return gr;
+      }
+      if (plateGridIn(M3, ex, plan) && at2 != null && at2 > 0) {
+        const Ls = loadsForIn(M3, ex, plan, at2);
+        if (!Ls.has(at2)) return (Ls.above(at2) ?? at2) - at2;
+      }
+      const gs = gymStepIn(M3, ex);
+      if (gs) return gs;
+      const es = byEquip ? equipStepIn(M3, ex) : null;
+      if (es) return es;
+    }
+    return v3;
+  }
+  function equipStepIn(M3, ex) {
+    if (!ex || ex.bw || ex.timed) return null;
+    const m3 = loadMode(ex);
+    const kind = m3 === "stack" ? "stack" : m3 === "each" ? "each" : m3 === "total" && (ex.equip === "barbell" || ex.equip === "smith") ? "bar" : null;
+    if (!kind) return null;
+    const u4 = UIn(M3);
+    return u4 === "kg" ? EQUIP_STEP[kind].kg : EQUIP_STEP[kind].lb * LB;
+  }
+  function rackSnapIn(M3, ex, plan, res) {
+    return listSnapIn(M3, ex, plan, res);
+  }
+  function listSnapIn(M3, ex, plan, res) {
+    const w2 = res.w, top = res.top;
+    if (w2 == null || ex.timed) return res;
+    const Ls = loadsForIn(M3, ex, plan, top ?? null);
+    if (Ls.kind !== "rack" && Ls.kind !== "grid") return res;
+    if (Ls.has(w2)) return res;
+    const again2 = top != null && Math.abs(w2 - top) < EPS_SAME;
+    if (again2 && !otherIn(M3, ex, w2)) return res;
+    const f3 = Ls.floor(w2);
+    let nw;
+    if (again2) {
+      const u4 = f3 != null ? Ls.above(f3) : Ls.first;
+      nw = f3 == null ? u4 : u4 == null ? f3 : u4 - w2 < w2 - f3 ? u4 : f3;
+    } else if (top != null && w2 > top) {
+      const u4 = Ls.above(top);
+      nw = f3 != null && u4 != null && f3 >= u4 - EPS_SAME ? f3 : u4;
+    } else nw = f3 ?? Ls.first;
+    return nw == null || Math.abs(nw - w2) < EPS ? res : moveIn(M3, ex, plan, res, nw, Ls.kind === "rack" ? "rack" : "unit");
+  }
+  function rackStepIn(M3, ex, at2) {
+    M3 = liftModelIn(M3, ex);
+    const I2 = IDXIn(M3);
+    I2._rack = I2._rack || {};
+    const xs = liftReadIn(M3, ex.id);
+    const key = UIn(M3) + ex.id + "|" + (xs.length ? xs[0].sid : "");
+    const kind = rackKind(ex);
+    if (!kind) return null;
+    const all = RACK[kind][UIn(M3)];
+    const pref = kind === "dumbbell" ? EQUIP_STEP.each[UIn(M3)] : null;
+    const fits = (ws, g2) => ws.every((w2) => Math.abs(w2 / g2 - Math.round(w2 / g2)) < RACK_FIT);
+    const fitD = (ws) => all.find((g2) => fits(ws, g2)) ?? null;
+    const fit = (ws) => {
+      const g2 = pref != null && all.includes(pref) && fits(ws, pref) ? pref : fitD(ws);
+      return g2 != null ? fromDIn(M3, g2) : null;
+    };
+    if (I2._rack[key] === void 0) {
+      const steps = (a2, b2) => Math.abs(a2 / b2 - Math.round(a2 / b2)) < RACK_FIT;
+      let ws = [], g2 = null;
+      for (const x2 of xs.slice(-RACK_READ_N).reverse()) {
+        const own2 = [];
+        for (const p3 of x2.pts) if (p3.w > 0) own2.push(toDIn(M3, p3.w));
+        if (!own2.length) continue;
+        const f3 = fitD([...ws, ...own2]);
+        if (ws.length && f3 !== g2) {
+          const h3 = fitD(own2);
+          if (f3 == null || g2 == null || h3 == null || !(steps(g2, h3) || steps(h3, g2))) break;
+        }
+        ws = [...ws, ...own2];
+        g2 = f3;
+      }
+      I2._rack[key] = ws.length ? fit(ws) : null;
+    }
+    const logged2 = xs.some((x2) => x2.pts.some((p3) => p3.w > 0));
+    const d3 = logged2 || at2 == null || !(at2 > 0) ? null : toDIn(M3, at2);
+    if (d3 != null) return fit([d3]);
+    if (!logged2) return fromDIn(M3, pref != null && all.includes(pref) ? pref : all[0] ?? 0) || null;
+    return I2._rack[key];
+  }
+  function rackGridIn(M3, ex, plan, at2) {
+    if (!ex || ex.assist || ex.inc != null || !rackKind(ex) || gymRackIn(M3, ex, plan)) return null;
+    const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
+    if (Math.abs(stepReadIn(M3, pinc, planStepUnit(pinc)) - unitStepIn(M3)) > EPS_SAME) return null;
+    return rackStepIn(M3, ex, at2) || (UIn(M3) === "lb" && rackKind(ex) === "dumbbell" ? RACK.dumbbell.lb[0] * LB : null);
+  }
+  var gridD = (M3, g2) => Math.round(inUnitIn(M3, g2) * MILLIONTHS) / MILLIONTHS;
+  function gridStep(M3, g2, at2, dir) {
+    const gd = gridD(M3, g2), ad = inUnitIn(M3, at2), t4 = inUnitIn(M3, rackTolIn(M3));
+    return kgOfIn(M3, (dir > 0 ? Math.floor((ad + t4) / gd) + 1 : Math.ceil((ad - t4) / gd) - 1) * gd);
+  }
+  function gridFloor(M3, g2, w2, tol) {
+    const gd = gridD(M3, g2);
+    return kgOfIn(M3, Math.floor((inUnitIn(M3, w2) + inUnitIn(M3, tol)) / gd) * gd);
+  }
+  function offGrid(M3, ex, plan, at2) {
+    M3 = liftModelIn(M3, ex);
+    const g2 = rackGridIn(M3, ex, plan, at2);
+    if (g2 == null) return null;
+    const gd = gridD(M3, g2), ad = inUnitIn(M3, at2);
+    return Math.abs(ad - Math.round(ad / gd) * gd) > inUnitIn(M3, rackTolIn(M3)) ? g2 : null;
+  }
+  function gridSnap(M3, ex, plan, res) {
+    return listSnapIn(M3, ex, plan, res);
+  }
+  function progStepIn(M3, ex, plan, loadKg, at2) {
+    M3 = liftModelIn(M3, ex);
+    if (at2 != null) {
+      const Ls = loadsForIn(M3, ex, plan, at2);
+      if (Ls.kind === "rack" || Ls.kind === "grid") {
+        const up = Ls.above(at2);
+        const L2 = gymRackIn(M3, ex, plan);
+        if (up == null) return L2 ? rackGapIn(M3, L2, at2) : 0;
+        const c4 = Ls.floor(at2 + jumpPct(ex, plan) * Math.max(0, loadKg), EPS_SAME);
+        return Math.max(up, c4 ?? up) - at2;
+      }
+    }
+    const inc = incOfIn(M3, ex, plan, at2);
+    if (!(inc > 0)) return inc;
+    const pct = jumpPct(ex, plan);
+    return inc * Math.max(1, Math.floor(pct * Math.max(0, loadKg) / inc + EPS));
+  }
+  function loadsForIn(M3, ex, plan, at2, inHand = false) {
+    const L2 = gymRackIn(M3, ex, plan);
+    if (L2) {
+      const tl = rackTolIn(M3), tf = rackTolIn(M3, L2, at2);
+      const conv = at2 != null && otherIn(M3, ex, at2) && !L2.some((x2) => Math.abs(x2 - at2) < EPS_SAME), jump = jumpPct(ex, plan);
+      const next2 = (w2) => L2.find((x2) => x2 > w2 + tl) ?? null;
+      return {
+        kind: "rack",
+        first: L2[0] ?? null,
+        below: (w2) => [...L2].reverse().find((x2) => x2 < w2 - (at2 != null && Math.abs(w2 - at2) < EPS_SAME ? tf : tl)) ?? null,
+        floor: (w2, tol = tl) => [...L2].reverse().find((x2) => x2 <= w2 + tol) ?? null,
+        above: (w2) => {
+          if (!(at2 != null && Math.abs(w2 - at2) < EPS_SAME)) return next2(w2);
+          if (!conv) return L2.find((x2) => x2 > w2 + tf) ?? null;
+          const u4 = next2(w2);
+          return u4 != null && u4 - w2 < jump * w2 ? next2(u4) : u4;
+        },
+        has: (w2) => L2.some((x2) => Math.abs(x2 - w2) < EPS_SAME)
+      };
+    }
+    const og = rackGridIn(M3, ex, plan, at2);
+    if (og) {
+      const t4 = rackTolIn(M3), first = gridStep(M3, og, 0, 1);
+      const jump = jumpPct(ex, plan);
+      return {
+        kind: "grid",
+        first,
+        below: (w2) => {
+          const d3 = gridStep(M3, og, w2, -1);
+          return d3 < first - EPS_SAME ? null : d3;
+        },
+        floor: (w2, tol = t4) => {
+          const c4 = gridFloor(M3, og, w2, tol);
+          return c4 < first - EPS_SAME ? null : c4;
+        },
+        above: (w2) => {
+          const u4 = gridStep(M3, og, w2, 1);
+          return !hereIn(M3, ex, w2) && u4 - w2 < jump * w2 ? gridStep(M3, og, u4, 1) : u4;
+        },
+        has: (w2) => Math.abs(gridFloor(M3, og, w2, t4) - w2) <= t4
+      };
+    }
+    const G = plateGridIn(M3, ex, plan);
+    if (G) {
+      const t4 = rackTolIn(M3), P2 = G.loads, tf = Math.max(t4, PLATE_TOL_MIN);
+      const fl = (w2) => P2[Math.max(0, loadsFloorAt(P2, w2 + tf))] ?? G.bar;
+      return {
+        kind: "plates",
+        first: G.bar,
+        below: (w2) => {
+          if (w2 <= G.bar + t4) return null;
+          const k3 = loadsFloorAt(P2, w2);
+          const lo = P2[k3], hi = P2[k3 + 1];
+          const near = lo == null ? 0 : hi != null && hi - w2 <= w2 - lo + 2 * tf ? k3 + 1 : k3;
+          return P2[Math.max(0, near - 1)] ?? null;
+        },
+        floor: (w2) => fl(w2),
+        above: (w2) => P2[loadsFloorAt(P2, w2 + t4 + EPS_SAME) + 1] ?? null,
+        has: (w2) => Math.abs(fl(w2) - w2) <= t4
+      };
+    }
+    if (at2 == null)
+      return { kind: "step", first: null, below: () => null, floor: () => null, above: () => null, has: () => false };
+    const step2 = incOfIn(M3, ex, plan, at2);
+    const anchor = inHand ? unitAnchorIn(M3, ex, at2, step2) : null;
+    const from = anchor ?? at2;
+    const tk = anchor == null || !(step2 > 0) ? EPS_SAME : Math.max(EPS_SAME, rackTolIn(M3) / step2);
+    const k2 = (w2) => (w2 - from) / step2;
+    return {
+      kind: "step",
+      first: null,
+      below: (w2) => step2 > 0 ? from + (Math.ceil(k2(w2) - tk) - 1) * step2 : null,
+      floor: (w2) => step2 > 0 ? from + Math.floor(k2(w2) + tk) * step2 : null,
+      above: (w2) => step2 > 0 ? from + (Math.floor(k2(w2) + tk) + 1) * step2 : null,
+      has: (w2) => step2 > 0 && Math.abs(k2(w2) - Math.round(k2(w2))) < tk
+    };
+  }
+  function unitAnchorIn(M3, ex, at2, step2) {
+    const su = inUnitIn(M3, step2);
+    if (ex.timed || !otherIn(M3, ex, at2) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
+    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
+    return kgOfIn(M3, o3 + Math.round((inUnitIn(M3, at2) - o3) / su) * su);
+  }
+  function lighterLoadIn(M3, ex, plan, from, to, inHand = false) {
+    M3 = liftModelIn(M3, ex);
+    const Ls = loadsForIn(M3, ex, plan, from, inHand);
+    if (Ls.kind !== "step") {
+      const dn2 = Ls.below(from);
+      if (dn2 == null) return Math.max(0, from);
+      const c4 = Ls.floor(to);
+      return c4 == null ? Ls.first ?? dn2 : Math.min(dn2, c4);
+    }
+    const once = !inHand && otherIn(M3, ex, from) ? unitFloorIn(M3, ex, plan, Math.min(to, from)) : null;
+    if (once != null) return once < from - EPS_SAME ? once : Math.max(0, from);
+    const dn = Ls.below(from);
+    let w2;
+    if (dn != null) w2 = Math.min(dn, Ls.floor(to) ?? dn);
+    else w2 = roundLoadIn(M3, to, true);
+    const floor = loadFloorIn(M3, ex);
+    if (w2 < floor - EPS_SAME) w2 = Math.min(floor, from);
+    const gr = rackGridIn(M3, ex, plan, from);
+    if (gr && w2 < gridStep(M3, gr, 0, 1) - EPS_SAME) w2 = Math.min(gridStep(M3, gr, 0, 1), from);
+    return Math.max(0, w2);
+  }
+  function unitFloorIn(M3, ex, plan, w2) {
+    if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
+    const st = inUnitIn(M3, loadGridIn(M3, ex, plan));
+    if (!(st > 0) || !onStep(st, TYPED_STEP)) return null;
+    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
+    const fl = Math.max(o3, !ex.bw && !ex.assist ? st : 0);
+    const d3 = o3 + Math.floor((inUnitIn(M3, w2) - o3) / st + EPS) * st;
+    return kgOfIn(M3, Math.max(d3, fl));
+  }
+  function heavierLoadIn(M3, ex, plan, from, to, inHand = false) {
+    M3 = liftModelIn(M3, ex);
+    const Ls = loadsForIn(M3, ex, plan, from, inHand);
+    const up = Ls.above(from), c4 = Ls.floor(to);
+    return up != null && c4 != null && c4 >= up - EPS_SAME ? c4 : null;
+  }
+  function tapStepIn(M3, ex, plan, at2) {
+    M3 = liftModelIn(M3, ex);
+    if (at2 == null || !(at2 > 0)) return incOfIn(M3, ex, plan);
+    const Ls = loadsForIn(M3, ex, plan, at2, true);
+    const g2 = Ls.floor(at2) ?? Ls.first ?? at2;
+    const up = Ls.above(g2);
+    if (up != null) return up - g2;
+    const dn = Ls.below(g2);
+    return dn != null ? g2 - dn : incOfIn(M3, ex, plan, at2);
+  }
+  function stepLoadIn(M3, ex, plan, from, dir) {
+    M3 = liftModelIn(M3, ex);
+    if (dir > 0) {
+      const up = loadsForIn(M3, ex, plan, from, true).above(from);
+      const cap = capOfIn(M3, ex, plan, from);
+      return up != null && (cap == null || up <= cap + rackTolIn(M3)) ? up : null;
+    }
+    const w2 = lighterLoadIn(M3, ex, plan, from, from - EPS_SAME, true);
+    return w2 < from - EPS_SAME ? w2 : null;
   }
 
   // src/app/session.ts
@@ -9149,439 +9577,131 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out.trim();
   }
 
-  // src/app/loadsteps.ts
-  var PLATE_TOL_MIN = 1e-3;
-  var OFF_STEP = 0.02;
-  var BIG_STEP_REPS = 1.5;
-  var RACK_FIT = 0.01;
-  function unitOfIn(M3, ex, w2) {
-    const u4 = ex.id ? loadUnitIn(M3, ex.id, w2) : void 0;
-    return u4 === void 0 ? unitOnGrid(w2) : u4;
+  // src/app/askwords.ts
+  var SLOW_LOWER_S = [3, 4];
+  function targetIn(plan, ex, a2, at2) {
+    const t4 = a2.tgt;
+    if (!t4) return "";
+    const s3 = ex.timed ? "s" : "", reps = ex.timed ? "" : " reps";
+    if (t4.kind === "load") return `${at2} for ${t4.repMin}${s3}+${reps} in every set`;
+    const more = a2.why.k === "build" ? `, building to ${a2.buildTo} each` : a2.why.k === "reps only" && a2.why.at === "heaviest" && !a2.why.unhelped && !ex.timed ? ", the heaviest available" : "";
+    return `${Number(t4.total) + 1}${s3}+${reps} ${overSets(Number(t4.n), plan, ex.timed ? "hold" : "set")} at ${at2}${more}`;
   }
-  var otherIn = (M3, ex, w2) => otherUnitIn(M3, unitOfIn(M3, ex, w2));
-  var hereIn = (M3, ex, w2) => w2 === 0 || unitOfIn(M3, ex, w2) === UIn(M3);
-  var RACK_READ_N = 12;
-  function snapUnitIn(M3, ex, plan, res, down) {
-    M3 = liftModelIn(M3, ex);
-    const plates = res && res.w != null && !ex.timed && !!plateGridIn(M3, ex, plan);
-    const out = plates ? plateSnap(M3, ex, plan, res, down) : gridSnap(M3, ex, plan, unitSnap(M3, ex, plan, res, down));
-    if (!down || res.top == null || res.w == null || out.w == null || out.w <= Math.max(res.top, loadFloorIn(M3, ex)) + EPS)
-      return out;
-    return Math.abs(res.w - res.top) < EPS ? res : swapWIn(M3, ex, res, res.top);
-  }
-  function plateSnap(M3, ex, plan, res, down) {
-    const w2 = res.w, top = res.top;
-    if (w2 == null) return res;
-    const Ls = loadsForIn(M3, ex, plan, top ?? null), t4 = rackTolIn(M3);
-    const dn = Ls.floor(w2) ?? w2;
-    if (Math.abs(dn - w2) <= t4) return Math.abs(dn - w2) < EPS ? res : swapWIn(M3, ex, res, dn);
-    const cap = capOfIn(M3, ex, plan, top), up = top != null ? Ls.above(top) : null, upOk = up != null && (cap == null || up <= cap + t4);
-    const nw = !down && top != null && w2 > top + t4 ? dn > top + t4 ? dn : upOk ? up : dn : dn;
-    return moveIn(M3, ex, plan, res, nw, "the nearest load your plates make");
-  }
-  function unitSnap(M3, ex, plan, res, down) {
-    if (!res || res.w == null || res.top == null || ex.timed) return res;
-    if (gymRackIn(M3, ex, plan)) return rackSnapIn(M3, ex, plan, res);
-    const nw = unitGridIn(M3, ex, plan, res.top, res.w, down);
-    if (nw == null || Math.abs(nw - res.w) < EPS) return res;
-    return moveIn(M3, ex, plan, res, nw, `the nearest load in ${UIn(M3)}`);
-  }
-  function loadGridIn(M3, ex, plan) {
-    M3 = liftModelIn(M3, ex);
-    return stepOfIn(M3, ex, plan, void 0, false);
-  }
-  function unitGridIn(M3, ex, plan, top, w2, down, whole) {
-    M3 = liftModelIn(M3, ex);
-    if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
-    const sl = inUnitIn(M3, incOfIn(M3, ex, plan));
-    if (!(sl > 0)) return null;
-    const st = inUnitIn(M3, loadGridIn(M3, ex, plan));
-    if (!onStep(st, TYPED_STEP)) return null;
-    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
-    const at2 = (k2) => o3 + k2 * st;
-    const off = (v3) => {
-      const k2 = (inUnitIn(M3, v3) - o3) / st;
-      return Math.abs(k2 - Math.round(k2)) > OFF_STEP;
-    };
-    if (!off(top) || !off(w2) || hereIn(M3, ex, top)) return null;
-    const x2 = inUnitIn(M3, w2);
-    const lo = at2(Math.floor((x2 - o3) / st + EPS));
-    const loaded = !ex.bw && !ex.assist;
-    const fl = Math.max(o3, loaded ? st : 0);
-    let d3 = down ? lo : at2(Math.round((x2 - o3) / st));
-    if (!down && loaded && d3 < x2 * LIGHTER_LOAD - EPS) d3 = lo + st;
-    if (!ex.assist && d3 < fl - EPS) d3 = at2(Math.ceil((fl - o3) / st - EPS));
-    const bwK = bwRefLoadIn(M3, ex);
-    const tp = inUnitIn(M3, top);
-    if (!down && !ex.assist && !(ex.bw && !(bwK > 0)) && d3 > tp + EPS) {
-      const tot = top + bwK;
-      const most = Math.max(x2, inUnitIn(M3, tot * jumpCap(ex, tot) - bwK));
-      const under = at2(Math.floor((most - o3) / st + EPS));
-      if (d3 > most + EPS && under > tp + EPS && !(whole && under < tp + sl - EPS)) d3 = under;
+  function whyIn(M3, ex, plan, a2, target2) {
+    const y2 = a2.why, w2 = a2.w ?? 0, top = a2.top ?? w2, t4 = a2.tgt;
+    const lbl = (kg2) => `${loadLabelIn(M3, ex, kg2)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
+    const at2 = lbl(w2);
+    if (a2.near && t4) {
+      const near = {
+        plates: "the nearest load your plates make",
+        rack: "the nearest weight on your rack",
+        unit: `the nearest load in ${UIn(M3)}`
+      }[a2.near];
+      return `${at2} is ${near} to what you did: aim for ${t4.kind === "load" ? `${t4.repMin}+ reps in every set` : target2}.`;
     }
-    const cp = capOfIn(M3, ex, plan, top);
-    return cp != null && kgOfIn(M3, d3) > cp + EPS ? null : kgOfIn(M3, d3);
-  }
-  function moveIn(M3, ex, plan, res, nw, why) {
-    if (res.w == null || Math.abs(nw - res.w) < EPS) return res;
-    const out = swapWIn(M3, ex, res, nw);
-    const t4 = res.tgt;
-    if (t4 && t4.kind === "reps") {
-      const lbl = `${loadLabelIn(M3, ex, nw)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-      const said4 = (target3) => `${res.last ? res.last + " " : ""}${lbl} is ${why} to what you did: aim for ${target3}.`;
-      const at2 = t4.w ?? res.w, rs = t4.rs || [], up = nw > at2 + EPS;
-      if (up && !smallMoveIn(M3, ex, at2, nw, rs))
-        return {
-          ...out,
-          text: said4(`${plan.repMin}+ reps in every set`),
-          target: `${lbl} for ${plan.repMin}+ reps in every set`,
-          tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest: t4.prevBest }
-        };
-      const a2 = repsAtIn(M3, ex, plan, at2, nw, rs);
-      const over2 = / (in one set|over (?:your first )?\d+ sets) at /.exec(out.target)?.[1];
-      if (!a2 || a2.same || !over2) return up ? { ...out, text: said4(out.target) } : out;
-      const target2 = `${a2.total + 1}+ reps ${over2} at ${lbl}`;
-      const moved = { ...out, text: said4(target2), target: target2, tgt: { ...t4, w: nw, total: a2.total, rs: a2.rs } };
-      delete moved.buildTo;
-      return moved;
-    }
-    if (res.top == null) return out;
-    const was = fmtWIn(M3, res.w - res.top), now3 = fmtWIn(M3, nw - res.top);
-    const say2 = (t5) => t5.replace(`add ${was} ${UIn(M3)}`, `add ${now3} ${UIn(M3)}`).replace(`take ${was} ${UIn(M3)} of help off`, `take ${now3} ${UIn(M3)} of help off`);
-    out.text = out.last && out.text.startsWith(out.last) ? out.last + say2(out.text.slice(out.last.length)) : say2(out.text);
-    return out;
-  }
-  function smallMoveIn(M3, ex, w2, nw, rs) {
-    const bwK = bwRefLoadIn(M3, ex);
-    if (noE1(ex) || ex.bw && !(bwK > 0) || !rs.length) return false;
-    const r4 = Math.max(...rs);
-    if (!(r4 > 0) || !(w2 + bwK > 0)) return false;
-    const at2 = rtfAt(e1At(w2 + bwK, r4), nw + bwK);
-    return at2 != null && r4 - at2 < BIG_STEP_REPS;
-  }
-  function repsAtIn(M3, ex, plan, at2, nw, rs) {
-    const bwK = bwRefLoadIn(M3, ex);
-    if (noE1(ex) || ex.bw && !(bwK > 0) || !rs.length || !(at2 + bwK > 0) || !(nw + bwK > 0)) return null;
-    const q = Math.min(Math.max(0, isNum(+plan.rir) ? +plan.rir : 0), E1_MAX_RIR);
-    const top = +plan.repMax;
-    const eq = [];
-    for (const r4 of rs) {
-      const f3 = rtfAt(e1At(at2 + bwK, r4 + q), nw + bwK);
-      if (f3 == null) return null;
-      eq.push(Math.min(top, Math.max(0, f3 - q)));
-    }
-    const last = rs.reduce((s3, r4) => s3 + r4, 0), sum = eq.reduce((s3, r4) => s3 + r4, 0);
-    if (eq.every((x2, i5) => Math.abs(x2 - Math.min(top, rs[i5])) < 1)) return { same: true, total: last, rs: [...rs] };
-    const total = Math.min(Math.floor(sum + EPS), top * rs.length - 1);
-    const per = eq.map((x2) => Math.floor(x2 + EPS));
-    const part = (i5) => eq[i5] - per[i5];
-    const order = eq.map((_2, i5) => i5);
-    let have = per.reduce((s3, r4) => s3 + r4, 0);
-    for (const i5 of [...order].sort((x2, y2) => part(y2) - part(x2) || x2 - y2)) {
-      if (have >= total) break;
-      if (per[i5] < top) {
-        per[i5]++;
-        have++;
+    const u4 = unitOfIn(M3, ex, top), other = otherUnitIn(M3, u4);
+    const was = other ? `${typedLabelIn(M3, ex, top, u4)}${loadNote(ex)}` : lbl(top);
+    const up = other ? `go to ${at2}` : `add ${fmtWIn(M3, w2 - top)} ${UIn(M3)}`;
+    const span = repSpan(plan.repMin, plan.repMax, "-");
+    const sc = effScaleOf(M3.s.settings);
+    const rr = +plan.rir || 0;
+    const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? "" : "s"}, ${rr >= 1 ? `about ${rr} to spare` : "to the last good rep"}`;
+    switch (y2.k) {
+      case "injury": {
+        const flag = `Injury flagged (${injLabel(a2.inj ?? "")})`;
+        if (ex.timed)
+          return a2.last ? `${flag}: stay at or below ${at2}, keep it easy, and stop on pain.` : `${flag}. Keep holds short and easy, and stop on pain.`;
+        const eff = effLeast(sc, LIGHT_RIR);
+        return a2.last ? `${flag}: stay at or below ${at2}, keep ${eff}, stop on pain.` : `${flag}. Start light, keep ${eff}, and stop on pain.`;
+      }
+      case "first": {
+        if (ex.timed)
+          return `${a2.away ? `Back after ${awayWords(a2.away)}.` : "No history yet."} Hold for ${span} seconds${ex.perSide ? " per side" : ""} each set.`;
+        const lead = a2.away ? `Back after ${awayWords(a2.away)}` : y2.on ? `First time on ${y2.on}` : "First time";
+        return `${lead}: ${ex.assist ? "set the help for" : ex.bw ? "bodyweight only," : "pick a load for"} ${first}.`;
+      }
+      case "kin": {
+        const lead = a2.away ? `Back after ${awayWords(a2.away)}. ` : y2.on ? `First time on ${y2.on}. ` : "";
+        const from = EXIn(M3, a2.kin ?? "").name;
+        return y2.light ? `${lead}A guess from ${from}, ${y2.light}: about ${at2} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.` : `${lead}A guess from ${from}: about ${at2} for ${first}.`;
+      }
+      case "same":
+        return `${y2.today ? "Earlier today" : "Earlier that day"}: ${y2.sets}. The same again: no step up within one day.`;
+      case "light":
+        return ex.timed ? `${y2.name}: same load, hold about two thirds as long, and stop well before shaking.` : `${y2.name}: about ${at2} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
+      case "back":
+        return ex.timed ? `Back after ${a2.back} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. Next time picks up from here.` : `Back after ${a2.back} weeks: about ${at2} for ${span} with ${effLeast(sc, BACK_RIR)}. Next time picks up from here.`;
+      case "returned":
+        return `Back at your load from before the break: ${at2} for ${y2.reps}+ reps in every set next.`;
+      case "returning":
+        return `Back from the break: those sets say ${at2} fits your usual ${y2.reps} reps, so ${at2} next${w2 < y2.to - EPS_SAME && at2 !== lbl(y2.to) ? `, on the way back to ${lbl(y2.to)}` : ""}. Aim for ${t4?.repMin}+ reps in every set.`;
+      case "easy": {
+        const rpe = sc === "rpe" ? "RPE " : "";
+        return `${rpe || "RIR "}${effAt(sc, y2.rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light. Try ${at2} for ${span} reps.`;
+      }
+      case "past":
+        return `Every set at ${was} reached ${y2.reps}+ reps, well past your ${rangeWords(plan)}. Try ${at2} for ${span} reps.`;
+      case "heavy":
+        return `Top sets at ${was} stopped at ${y2.reps} rep${y2.reps === 1 ? "" : "s"}, below your ${rangeWords(plan)}. Drop to ${at2} and build back up.`;
+      case "bad day":
+        return `Every set fell under ${plan.repMin} at ${was}, where you did ${plan.repMin}+ the time before. Stay at ${at2} and get back to ${plan.repMin}+ in every set.`;
+      case "build":
+        return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y2.next)}, is a large step` : `The next step, ${fmtWIn(M3, y2.next - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${a2.buildTo} here first.`;
+      case "up": {
+        if (ex.timed)
+          return `Every hold at ${was} reached ${plan.repMax}s: ${up}${ex.bw ? " (a plate or a vest)" : ""} and aim for ${plan.repMin}s+.`;
+        const go = !ex.assist ? up : w2 === 0 ? "try it without help" : other ? up : `take ${fmtWIn(M3, w2 - top)} ${UIn(M3)} of help off`;
+        const most = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", which is the heaviest available," : "";
+        return `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t4?.repMin}+ reps${y2.big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ""}.`;
+      }
+      case "beat": {
+        const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, ex.timed ? "hold" : "set")} at ${at2}`;
+        return ex.timed ? `${beat}. When every hold reaches ${plan.repMax}s, add load.` : `${beat}${y2.over ? ` (a set past ${plan.repMax} counts as ${plan.repMax})` : ""}. When every set at that load reaches ${plan.repMax}, ${ex.assist ? "take some help off" : "add load"}.`;
+      }
+      case "reps only": {
+        const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, ex.timed ? "hold" : "set")} at ${at2}.`;
+        if (ex.timed)
+          return y2.stage === "past" ? `${beat} Every hold reached ${y2.most}s+ on bodyweight alone. Add a little load (a plate or a vest) by typing it, or make each hold harder with a harder version.` : y2.stage === "under" ? `${beat} That is your bodyweight, so build the holds up to ${plan.repMin}s or more.` : `${beat} That is your bodyweight, so keep adding time past ${plan.repMax}s.`;
+        const where = {
+          heaviest: "the heaviest load available",
+          bodyweight: "your bodyweight",
+          fixed: "a fixed load (load step 0)"
+        }[y2.at];
+        const lead = y2.unhelped ? "With no help left" : `That is ${where}`;
+        if (y2.stage === "past")
+          return y2.bare ? `${beat} Every set reached ${y2.most}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.` : `${beat} Every set reached ${y2.most}+ ${y2.unhelped ? "with no help" : `at ${where}`}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.`;
+        return y2.stage === "under" ? `${beat} ${lead}, so build the reps up to ${plan.repMin} or more.` : `${beat} ${lead}, so keep adding reps past ${plan.repMax}${y2.unhelped ? "; the lift without the machine, with load added, comes after" : ""}.`;
       }
     }
-    for (const i5 of [...order].sort((x2, y2) => part(x2) - part(y2) || y2 - x2)) {
-      if (have <= total) break;
-      if (per[i5] > 0) {
-        per[i5]--;
-        have--;
-      }
-    }
-    return { same: false, total, rs: per };
   }
-  function incOfIn(M3, ex, plan, at2) {
+  function easierTextIn(M3, ex, e5) {
     M3 = liftModelIn(M3, ex);
-    return stepOfIn(M3, ex, plan, at2, true);
+    const sc = effScaleOf(M3.s.settings);
+    return `Getting easier at ${saidLoadIn(M3, ex, e5.w, e5.u)}: ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, e5.from)} → ${effAt(sc, e5.to)} at the same reps. Room to add load today.`;
   }
-  function stepOfIn(M3, ex, plan, at2, byEquip) {
-    const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
-    const v3 = ex && ex.inc != null ? stepReadIn(M3, ex.inc, ex.incU) : stepReadIn(M3, pinc, planStepUnit(pinc));
-    if (ex && ex.inc == null && Math.abs(v3 - unitStepIn(M3)) < EPS_SAME) {
-      const L2 = gymRackIn(M3, ex, plan);
-      if (L2) {
-        const up = at2 != null && at2 > 0 ? loadsForIn(M3, ex, plan, at2).above(at2) : null;
-        return up == null ? rackGapIn(M3, L2, at2) : up - (at2 ?? 0);
-      }
-      const gr = rackGridIn(M3, ex, plan, at2);
-      if (gr) {
-        if (at2 != null && at2 > 0 && offGrid(M3, ex, plan, at2)) {
-          const up = loadsForIn(M3, ex, plan, at2).above(at2);
-          return up == null ? gr : up - at2;
-        }
-        return gr;
-      }
-      if (plateGridIn(M3, ex, plan) && at2 != null && at2 > 0) {
-        const Ls = loadsForIn(M3, ex, plan, at2);
-        if (!Ls.has(at2)) return (Ls.above(at2) ?? at2) - at2;
-      }
-      const gs = gymStepIn(M3, ex);
-      if (gs) return gs;
-      const es = byEquip ? equipStepIn(M3, ex) : null;
-      if (es) return es;
-    }
-    return v3;
-  }
-  function equipStepIn(M3, ex) {
-    if (!ex || ex.bw || ex.timed) return null;
-    const m3 = loadMode(ex);
-    const kind = m3 === "stack" ? "stack" : m3 === "each" ? "each" : m3 === "total" && (ex.equip === "barbell" || ex.equip === "smith") ? "bar" : null;
-    if (!kind) return null;
-    const u4 = UIn(M3);
-    return u4 === "kg" ? EQUIP_STEP[kind].kg : EQUIP_STEP[kind].lb * LB;
-  }
-  function rackSnapIn(M3, ex, plan, res) {
-    return listSnapIn(M3, ex, plan, res);
-  }
-  function listSnapIn(M3, ex, plan, res) {
-    const w2 = res.w, top = res.top;
-    if (w2 == null || ex.timed) return res;
-    const Ls = loadsForIn(M3, ex, plan, top ?? null);
-    if (Ls.kind !== "rack" && Ls.kind !== "grid") return res;
-    if (Ls.has(w2)) return res;
-    const again2 = top != null && Math.abs(w2 - top) < EPS_SAME;
-    if (again2 && !otherIn(M3, ex, w2)) return res;
-    const f3 = Ls.floor(w2);
-    let nw;
-    if (again2) {
-      const u4 = f3 != null ? Ls.above(f3) : Ls.first;
-      nw = f3 == null ? u4 : u4 == null ? f3 : u4 - w2 < w2 - f3 ? u4 : f3;
-    } else if (top != null && w2 > top) {
-      const u4 = Ls.above(top);
-      nw = f3 != null && u4 != null && f3 >= u4 - EPS_SAME ? f3 : u4;
-    } else nw = f3 ?? Ls.first;
-    const why = Ls.kind === "rack" ? "the nearest weight on your rack" : `the nearest load in ${UIn(M3)}`;
-    return nw == null || Math.abs(nw - w2) < EPS ? res : moveIn(M3, ex, plan, res, nw, why);
-  }
-  function rackStepIn(M3, ex, at2) {
+  function wordedIn(M3, ex, plan, a2) {
     M3 = liftModelIn(M3, ex);
-    const I2 = IDXIn(M3);
-    I2._rack = I2._rack || {};
-    const xs = liftReadIn(M3, ex.id);
-    const key = UIn(M3) + ex.id + "|" + (xs.length ? xs[0].sid : "");
-    const kind = rackKind(ex);
-    if (!kind) return null;
-    const all = RACK[kind][UIn(M3)];
-    const pref = kind === "dumbbell" ? EQUIP_STEP.each[UIn(M3)] : null;
-    const fits = (ws, g2) => ws.every((w2) => Math.abs(w2 / g2 - Math.round(w2 / g2)) < RACK_FIT);
-    const fitD = (ws) => all.find((g2) => fits(ws, g2)) ?? null;
-    const fit = (ws) => {
-      const g2 = pref != null && all.includes(pref) && fits(ws, pref) ? pref : fitD(ws);
-      return g2 != null ? fromDIn(M3, g2) : null;
-    };
-    if (I2._rack[key] === void 0) {
-      const steps = (a2, b2) => Math.abs(a2 / b2 - Math.round(a2 / b2)) < RACK_FIT;
-      let ws = [], g2 = null;
-      for (const x2 of xs.slice(-RACK_READ_N).reverse()) {
-        const own2 = [];
-        for (const p3 of x2.pts) if (p3.w > 0) own2.push(toDIn(M3, p3.w));
-        if (!own2.length) continue;
-        const f3 = fitD([...ws, ...own2]);
-        if (ws.length && f3 !== g2) {
-          const h3 = fitD(own2);
-          if (f3 == null || g2 == null || h3 == null || !(steps(g2, h3) || steps(h3, g2))) break;
-        }
-        ws = [...ws, ...own2];
-        g2 = f3;
-      }
-      I2._rack[key] = ws.length ? fit(ws) : null;
-    }
-    const logged2 = xs.some((x2) => x2.pts.some((p3) => p3.w > 0));
-    const d3 = logged2 || at2 == null || !(at2 > 0) ? null : toDIn(M3, at2);
-    if (d3 != null) return fit([d3]);
-    if (!logged2) return fromDIn(M3, pref != null && all.includes(pref) ? pref : all[0] ?? 0) || null;
-    return I2._rack[key];
-  }
-  function rackGridIn(M3, ex, plan, at2) {
-    if (!ex || ex.assist || ex.inc != null || !rackKind(ex) || gymRackIn(M3, ex, plan)) return null;
-    const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
-    if (Math.abs(stepReadIn(M3, pinc, planStepUnit(pinc)) - unitStepIn(M3)) > EPS_SAME) return null;
-    return rackStepIn(M3, ex, at2) || (UIn(M3) === "lb" && rackKind(ex) === "dumbbell" ? RACK.dumbbell.lb[0] * LB : null);
-  }
-  var gridD = (M3, g2) => Math.round(inUnitIn(M3, g2) * MILLIONTHS) / MILLIONTHS;
-  function gridStep(M3, g2, at2, dir) {
-    const gd = gridD(M3, g2), ad = inUnitIn(M3, at2), t4 = inUnitIn(M3, rackTolIn(M3));
-    return kgOfIn(M3, (dir > 0 ? Math.floor((ad + t4) / gd) + 1 : Math.ceil((ad - t4) / gd) - 1) * gd);
-  }
-  function gridFloor(M3, g2, w2, tol) {
-    const gd = gridD(M3, g2);
-    return kgOfIn(M3, Math.floor((inUnitIn(M3, w2) + inUnitIn(M3, tol)) / gd) * gd);
-  }
-  function offGrid(M3, ex, plan, at2) {
-    M3 = liftModelIn(M3, ex);
-    const g2 = rackGridIn(M3, ex, plan, at2);
-    if (g2 == null) return null;
-    const gd = gridD(M3, g2), ad = inUnitIn(M3, at2);
-    return Math.abs(ad - Math.round(ad / gd) * gd) > inUnitIn(M3, rackTolIn(M3)) ? g2 : null;
-  }
-  function gridSnap(M3, ex, plan, res) {
-    return listSnapIn(M3, ex, plan, res);
-  }
-  function progStepIn(M3, ex, plan, loadKg, at2) {
-    M3 = liftModelIn(M3, ex);
-    if (at2 != null) {
-      const Ls = loadsForIn(M3, ex, plan, at2);
-      if (Ls.kind === "rack" || Ls.kind === "grid") {
-        const up = Ls.above(at2);
-        const L2 = gymRackIn(M3, ex, plan);
-        if (up == null) return L2 ? rackGapIn(M3, L2, at2) : 0;
-        const c4 = Ls.floor(at2 + jumpPct(ex, plan) * Math.max(0, loadKg), EPS_SAME);
-        return Math.max(up, c4 ?? up) - at2;
-      }
-    }
-    const inc = incOfIn(M3, ex, plan, at2);
-    if (!(inc > 0)) return inc;
-    const pct = jumpPct(ex, plan);
-    return inc * Math.max(1, Math.floor(pct * Math.max(0, loadKg) / inc + EPS));
-  }
-  function loadsForIn(M3, ex, plan, at2, inHand = false) {
-    const L2 = gymRackIn(M3, ex, plan);
-    if (L2) {
-      const tl = rackTolIn(M3), tf = rackTolIn(M3, L2, at2);
-      const conv = at2 != null && otherIn(M3, ex, at2) && !L2.some((x2) => Math.abs(x2 - at2) < EPS_SAME), jump = jumpPct(ex, plan);
-      const next2 = (w2) => L2.find((x2) => x2 > w2 + tl) ?? null;
-      return {
-        kind: "rack",
-        first: L2[0] ?? null,
-        below: (w2) => [...L2].reverse().find((x2) => x2 < w2 - (at2 != null && Math.abs(w2 - at2) < EPS_SAME ? tf : tl)) ?? null,
-        floor: (w2, tol = tl) => [...L2].reverse().find((x2) => x2 <= w2 + tol) ?? null,
-        above: (w2) => {
-          if (!(at2 != null && Math.abs(w2 - at2) < EPS_SAME)) return next2(w2);
-          if (!conv) return L2.find((x2) => x2 > w2 + tf) ?? null;
-          const u4 = next2(w2);
-          return u4 != null && u4 - w2 < jump * w2 ? next2(u4) : u4;
-        },
-        has: (w2) => L2.some((x2) => Math.abs(x2 - w2) < EPS_SAME)
-      };
-    }
-    const og = rackGridIn(M3, ex, plan, at2);
-    if (og) {
-      const t4 = rackTolIn(M3), first = gridStep(M3, og, 0, 1);
-      const jump = jumpPct(ex, plan);
-      return {
-        kind: "grid",
-        first,
-        below: (w2) => {
-          const d3 = gridStep(M3, og, w2, -1);
-          return d3 < first - EPS_SAME ? null : d3;
-        },
-        floor: (w2, tol = t4) => {
-          const c4 = gridFloor(M3, og, w2, tol);
-          return c4 < first - EPS_SAME ? null : c4;
-        },
-        above: (w2) => {
-          const u4 = gridStep(M3, og, w2, 1);
-          return !hereIn(M3, ex, w2) && u4 - w2 < jump * w2 ? gridStep(M3, og, u4, 1) : u4;
-        },
-        has: (w2) => Math.abs(gridFloor(M3, og, w2, t4) - w2) <= t4
-      };
-    }
-    const G = plateGridIn(M3, ex, plan);
-    if (G) {
-      const t4 = rackTolIn(M3), P2 = G.loads, tf = Math.max(t4, PLATE_TOL_MIN);
-      const fl = (w2) => P2[Math.max(0, loadsFloorAt(P2, w2 + tf))] ?? G.bar;
-      return {
-        kind: "plates",
-        first: G.bar,
-        below: (w2) => {
-          if (w2 <= G.bar + t4) return null;
-          const k3 = loadsFloorAt(P2, w2);
-          const lo = P2[k3], hi = P2[k3 + 1];
-          const near = lo == null ? 0 : hi != null && hi - w2 <= w2 - lo + 2 * tf ? k3 + 1 : k3;
-          return P2[Math.max(0, near - 1)] ?? null;
-        },
-        floor: (w2) => fl(w2),
-        above: (w2) => P2[loadsFloorAt(P2, w2 + t4 + EPS_SAME) + 1] ?? null,
-        has: (w2) => Math.abs(fl(w2) - w2) <= t4
-      };
-    }
-    if (at2 == null)
-      return { kind: "step", first: null, below: () => null, floor: () => null, above: () => null, has: () => false };
-    const step2 = incOfIn(M3, ex, plan, at2);
-    const anchor = inHand ? unitAnchorIn(M3, ex, at2, step2) : null;
-    const from = anchor ?? at2;
-    const tk = anchor == null || !(step2 > 0) ? EPS_SAME : Math.max(EPS_SAME, rackTolIn(M3) / step2);
-    const k2 = (w2) => (w2 - from) / step2;
+    const y2 = a2.why;
+    const at2 = a2.w == null ? "" : `${loadLabelIn(M3, ex, a2.w)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
+    const target2 = targetIn(plan, ex, a2, at2);
+    const why = whyIn(M3, ex, plan, a2, target2);
+    const text = a2.last && y2.k !== "same" ? `${a2.last} ${why}` : why;
+    const harder = y2.k === "reps only" && y2.stage === "past" && !ex.timed ? `Past ${y2.most} reps ${y2.unhelped ? "with no help" : y2.at === "heaviest" ? "at the heaviest load" : "at this load"}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.` : null;
     return {
-      kind: "step",
-      first: null,
-      below: (w2) => step2 > 0 ? from + (Math.ceil(k2(w2) - tk) - 1) * step2 : null,
-      floor: (w2) => step2 > 0 ? from + Math.floor(k2(w2) + tk) * step2 : null,
-      above: (w2) => step2 > 0 ? from + (Math.floor(k2(w2) + tk) + 1) * step2 : null,
-      has: (w2) => step2 > 0 && Math.abs(k2(w2) - Math.round(k2(w2))) < tk
+      ...a2,
+      text,
+      target: target2,
+      easier: harder ?? (a2.drift ? easierTextIn(M3, ex, a2.drift) : null),
+      // The line is short enough to say on every exercise; a later one says it again (hintOnce).
+      ...y2.k === "first" && !ex.timed ? { again: text } : {}
     };
-  }
-  function unitAnchorIn(M3, ex, at2, step2) {
-    const su = inUnitIn(M3, step2);
-    if (ex.timed || !otherIn(M3, ex, at2) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
-    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
-    return kgOfIn(M3, o3 + Math.round((inUnitIn(M3, at2) - o3) / su) * su);
-  }
-  function lighterLoadIn(M3, ex, plan, from, to, inHand = false) {
-    M3 = liftModelIn(M3, ex);
-    const Ls = loadsForIn(M3, ex, plan, from, inHand);
-    if (Ls.kind !== "step") {
-      const dn2 = Ls.below(from);
-      if (dn2 == null) return Math.max(0, from);
-      const c4 = Ls.floor(to);
-      return c4 == null ? Ls.first ?? dn2 : Math.min(dn2, c4);
-    }
-    const once = !inHand && otherIn(M3, ex, from) ? unitFloorIn(M3, ex, plan, Math.min(to, from)) : null;
-    if (once != null) return once < from - EPS_SAME ? once : Math.max(0, from);
-    const dn = Ls.below(from);
-    let w2;
-    if (dn != null) w2 = Math.min(dn, Ls.floor(to) ?? dn);
-    else w2 = roundLoadIn(M3, to, true);
-    const floor = loadFloorIn(M3, ex);
-    if (w2 < floor - EPS_SAME) w2 = Math.min(floor, from);
-    const gr = rackGridIn(M3, ex, plan, from);
-    if (gr && w2 < gridStep(M3, gr, 0, 1) - EPS_SAME) w2 = Math.min(gridStep(M3, gr, 0, 1), from);
-    return Math.max(0, w2);
-  }
-  function unitFloorIn(M3, ex, plan, w2) {
-    if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
-    const st = inUnitIn(M3, loadGridIn(M3, ex, plan));
-    if (!(st > 0) || !onStep(st, TYPED_STEP)) return null;
-    const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
-    const fl = Math.max(o3, !ex.bw && !ex.assist ? st : 0);
-    const d3 = o3 + Math.floor((inUnitIn(M3, w2) - o3) / st + EPS) * st;
-    return kgOfIn(M3, Math.max(d3, fl));
-  }
-  function heavierLoadIn(M3, ex, plan, from, to, inHand = false) {
-    M3 = liftModelIn(M3, ex);
-    const Ls = loadsForIn(M3, ex, plan, from, inHand);
-    const up = Ls.above(from), c4 = Ls.floor(to);
-    return up != null && c4 != null && c4 >= up - EPS_SAME ? c4 : null;
-  }
-  function tapStepIn(M3, ex, plan, at2) {
-    M3 = liftModelIn(M3, ex);
-    if (at2 == null || !(at2 > 0)) return incOfIn(M3, ex, plan);
-    const Ls = loadsForIn(M3, ex, plan, at2, true);
-    const g2 = Ls.floor(at2) ?? Ls.first ?? at2;
-    const up = Ls.above(g2);
-    if (up != null) return up - g2;
-    const dn = Ls.below(g2);
-    return dn != null ? g2 - dn : incOfIn(M3, ex, plan, at2);
-  }
-  function stepLoadIn(M3, ex, plan, from, dir) {
-    M3 = liftModelIn(M3, ex);
-    if (dir > 0) {
-      const up = loadsForIn(M3, ex, plan, from, true).above(from);
-      const cap = capOfIn(M3, ex, plan, from);
-      return up != null && (cap == null || up <= cap + rackTolIn(M3)) ? up : null;
-    }
-    const w2 = lighterLoadIn(M3, ex, plan, from, from - EPS_SAME, true);
-    return w2 < from - EPS_SAME ? w2 : null;
   }
 
   // src/app/engine.ts
   var JUST_UP = { steps: 1.5, short: 3 };
   var SHORT_RUN = 4;
   var REPS_MAXED = { min: 3, share: 0.4 };
-  var SLOW_LOWER_S = [3, 4];
+  var LIGHT_HOLD = 2 / 3;
   var FIXED_RANGE = 3;
   var BUILD_PAST = { min: 2, share: 0.25 };
   var KIN = { days: 120, compound: 0.8, isolation: 0.9 };
@@ -9607,50 +9727,42 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (brokeAfterIn(M3, exId, xs[i5 - 1], xs[i5].date)) return liftOffIn(M3, exId, xs[i5].mk, xs[i5 - 1].date, xs[i5].date);
     return 0;
   }
-  function pastWordsIn(M3, ex, top, lbl) {
-    const other = otherUnitIn(M3, unitOfIn(M3, ex, top));
-    return {
-      was: (w2) => {
-        const u4 = unitOfIn(M3, ex, w2);
-        return otherUnitIn(M3, u4) ? `${typedLabelIn(M3, ex, w2, u4)}${loadNote(ex)}` : lbl(w2);
-      },
-      upTo: (nw) => other ? `go to ${lbl(nw)}` : `add ${fmtWIn(M3, nw - top)} ${UIn(M3)}`
-    };
-  }
   function kinRackStepIn(M3, ex, kin) {
     return rackKind(ex) && rackKind(kin) && liftUIn(M3, kin) === UIn(M3) ? rackStepIn(M3, kin) : null;
   }
   function suggestIn(M3, exId, plan, opts) {
     M3 = liftModelIn(M3, EXIn(M3, exId));
+    return wordedIn(M3, EXIn(M3, exId), plan, askIn(M3, exId, plan, opts));
+  }
+  function askIn(M3, exId, plan, opts) {
     opts = opts || {};
     const ex = EXIn(M3, exId);
     const off = !(opts.deload || opts.light) && !ex.timed ? backDaysIn(M3, exId, plan, opts) : 0;
     const back = off > BACK_DAYS;
     if (!(opts.deload || opts.light || back) || ex.timed) {
-      const core = suggestCoreIn(M3, exId, plan, opts);
+      const core = coreAskIn(M3, exId, plan, opts);
       return core.same ? core : snapUnitIn(M3, ex, plan, core);
     }
-    const base = suggestCoreIn(M3, exId, plan, { ...opts, deload: false, light: false });
-    if (base.kin && base.w > 0) {
+    const base = coreAskIn(M3, exId, plan, { ...opts, deload: false, light: false });
+    if (base.kin && base.w != null && base.w > 0) {
       const ks = !gymRackIn(M3, ex, plan) ? kinRackStepIn(M3, ex, EXIn(M3, base.kin)) : null;
-      const lw = ks ? fromDIn(M3, Math.floor(toDIn(M3, base.w * LIGHT_SHARE) / toDIn(M3, ks) + EPS) * toDIn(M3, ks)) : lighterLoadIn(M3, ex, plan, base.w, base.w * LIGHT_SHARE);
+      const lw = ks ? kgOfIn(M3, Math.floor(inUnitIn(M3, base.w * LIGHT_SHARE) / inUnitIn(M3, ks) + EPS) * inUnitIn(M3, ks)) : lighterLoadIn(M3, ex, plan, base.w, base.w * LIGHT_SHARE);
       return {
         ...base,
         w: lw,
         lastR: Array(Math.max(1, +plan.sets || 1)).fill(+plan.repMin),
-        text: `${base.away ? `Back after ${awayWords(base.away)}. ` : ""}A guess from ${EXIn(M3, base.kin).name}, ${lightWord(opts)}: about ${loadLabelIn(M3, ex, lw)} ${UIn(M3)}${loadNote(ex)} for ${repSpan(plan.repMin, plan.repMax, "-")} with ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`
+        lastW: lw,
+        why: { k: "kin", light: lightWord(opts) }
       };
     }
     if (!base.last || base.w == null) return base;
-    const word2 = opts.deload || opts.light ? lightWord(opts) : `Back after ${Math.round(off / WEEK_DAYS)} weeks`;
     const step2 = incOfIn(M3, ex, plan);
     const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
     const bl = bwRefLoadIn(M3, ex);
-    const lbl = (w3) => `${loadLabelIn(M3, ex, w3)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const hs = step2 > 0 ? toDIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
-    const dw = ex.assist ? -fromDIn(
+    const hs = step2 > 0 ? inUnitIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
+    const dw = ex.assist ? -kgOfIn(
       M3,
-      Math.ceil(toDIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
+      Math.ceil(inUnitIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
     ) : ex.bw ? (w0 + bl) * LIGHT_SHARE - bl > 0 ? lighterLoadIn(M3, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl) : 0 : lighterLoadIn(M3, ex, plan, w0, w0 * LIGHT_SHARE);
     const w2 = w0 > 0 || ex.assist ? dw : w0;
     const n3 = Math.max(1, (base.lastR || []).length || +plan.sets || 1);
@@ -9663,34 +9775,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         {
           ...base,
           w: lw,
-          text: `${base.last} Injury flagged (${injLabel(base.inj)}): stay at or below ${lbl(lw)}, keep ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, stop on pain.`,
-          lastR: lw < base.w - EPS ? Array(n3).fill(+plan.repMin) : base.lastR,
+          ...lw < base.w - EPS ? { lastR: Array(n3).fill(+plan.repMin), lastW: lw } : {},
           ...back ? { back: Math.round(off / WEEK_DAYS) } : {}
         },
         true
       );
     }
-    if (back)
-      return snapUnitIn(
-        M3,
-        ex,
-        plan,
-        {
-          top: base.top,
-          prev: base.prev,
-          prevOff: base.prevOff,
-          w: w2,
-          text: `${base.last} ${word2}: about ${lbl(w2)} for ${repSpan(plan.repMin, plan.repMax, "-")} with ${effLeast(effScaleOf(M3.s.settings), BACK_RIR)}. Next time picks up from here.`,
-          lastR: Array(n3).fill(+plan.repMin),
-          basis: base.basis,
-          last: base.last,
-          target: "",
-          tgt: null,
-          easier: null,
-          back: Math.round(off / WEEK_DAYS)
-        },
-        true
-      );
     return snapUnitIn(
       M3,
       ex,
@@ -9700,13 +9790,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         prev: base.prev,
         prevOff: base.prevOff,
         w: w2,
-        text: `${base.last} ${word2}: about ${lbl(w2)} for ${repSpan(plan.repMin, plan.repMax, "-")} with ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Half the usual sets, nothing to beat.`,
+        why: opts.deload || opts.light ? { k: "light", name: lightWord(opts) } : { k: "back" },
         lastR: Array(n3).fill(+plan.repMin),
+        lastW: w2,
         basis: base.basis,
         last: base.last,
-        target: "",
         tgt: null,
-        easier: null
+        ...back ? { back: Math.round(off / WEEK_DAYS) } : {}
       },
       true
     );
@@ -9748,18 +9838,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return {
       top,
       w: top,
-      text: `${T2 === M3.today() ? "Earlier today" : "Earlier that day"}: ${sets}. The same again: no step up within one day.`,
+      why: { k: "same", sets, today: T2 === M3.today() },
       lastR,
       basis,
       last: lastS,
-      target: "",
       tgt: null,
-      easier: null,
       same: true
     };
   }
   function suggestCoreIn(M3, exId, plan, opts) {
     M3 = liftModelIn(M3, EXIn(M3, exId));
+    return wordedIn(M3, EXIn(M3, exId), plan, coreAskIn(M3, exId, plan, opts));
+  }
+  function coreAskIn(M3, exId, plan, opts) {
     opts = opts || {};
     const T2 = opts.before && isDate(opts.before) ? opts.before : M3.today();
     const every = IDXIn(M3).byEx[exId];
@@ -9778,10 +9869,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       all && all.length ? fullRR.length ? all.filter((x2) => !lighter(x2) && sameRR(x2.rr, want)) : full.length ? all.filter((x2) => !lighter(x2)) : all : [],
       want[0]
     ) ?? [];
-    const seen = oneADay(inRR ? all.filter((x2) => sameRR(x2.rr, want)) : all, want[0]);
+    const seen = oneADay(inRR && all ? all.filter((x2) => sameRR(x2.rr, want)) : all, want[0]);
     const noAdd = !!ex.bw && !ex.assist && !(all || []).some((x2) => x2.pts.some((p3) => p3.w > EPS_SAME));
     if (ex.timed) return suggestTimedIn(M3, ex, plan, exps, opts, injM, seen, noAdd, away);
-    if (!exps || !exps.length) return sgFirstIn(M3, ex, plan, T2, injM, away);
+    if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M3, ex, plan, T2, injM, away);
     const last = exps[exps.length - 1], ws = last.pts;
     const stx = all.length < every.length ? statsUpToIn(M3, exId, all) : IDXIn(M3).exStats[exId] || {};
     const top = workLoad(ws, +plan.repMin);
@@ -9795,8 +9886,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
     const L0 = lastOf(seen, last, (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`, M3.today(), +plan.repMin);
     const lastR = L0.lastR, lastS = L0.line, basis = L0.basis;
-    const lbl = (w2) => `${loadLabelIn(M3, ex, w2)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const { was, upTo } = pastWordsIn(M3, ex, top, lbl);
     const prevBest = stx.best == null ? null : stx.best;
     if (injM)
       return {
@@ -9804,17 +9893,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         prev: L0.prev,
         prevOff: L0.prevOff,
         w: top,
-        text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(top)}, keep ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, stop on pain.`,
+        why: { k: "injury" },
         lastR,
+        lastW: L0.lastW,
         basis,
         last: lastS,
-        target: "",
         tgt: null,
-        easier: null,
         inj: injM
       };
     const tgtRir = +plan.rir || 0;
-    const xs = all || [];
+    const xs = all;
     let since = xs.length - 1;
     while (since > 0 && !brokeAfterIn(M3, exId, xs[since - 1], xs[since].date)) since--;
     const early = xs.length - since <= EARLY_SESSIONS;
@@ -9848,19 +9936,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       lastR,
       lastS,
       basis,
-      lbl,
-      was,
-      upTo,
       prevBest,
       tgtRir,
       early,
       tp
     };
-    const res = sgSameDayIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgEasyIn(M3, C2) || sgPastRangeIn(M3, C2) || sgBelowRangeIn(M3, C2) || sgNoStep(C2) || sgTopOfRangeIn(M3, C2) || sgBadDay(C2) || sgRepsIn(M3, C2);
-    return res && res.last ? { ...res, prev: L0.prev, prevOff: L0.prevOff } : res;
+    const res = sgSameDayIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgEasyIn(M3, C2) || sgPastRangeIn(M3, C2) || sgBelowRangeIn(M3, C2) || sgNoStep(C2) || sgTopOfRangeIn(M3, C2) || sgBadDay(C2) || sgReps(C2);
+    return res && res.last ? { ...res, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : res;
   }
   function sgAfterReturnIn(M3, C2) {
-    const { ex, plan, all, exps, last, top, cap, planPts, lastR, lastS, basis, lbl, prevBest, tgtRir } = C2;
+    const { ex, plan, all, exps, last, top, cap, planPts, lastR, lastS, basis, prevBest, tgtRir } = C2;
     if (C2.injM || C2.noAdd || ex.assist || noE1(ex) || !(top > 0)) return null;
     const i5 = all.indexOf(last);
     let j3 = i5;
@@ -9878,13 +9963,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         top,
         w: top,
-        text: `${lastS} Back at your load from before the break: ${lbl(top)} for ${fewest}+ reps in every set next.`,
+        why: { k: "returned", reps: fewest },
         lastR,
         basis,
         last: lastS,
-        target: `${lbl(top)} for ${fewest}+ reps in every set`,
-        tgt: { kind: "load", w: top, repMin: fewest, prevBest },
-        easier: null
+        tgt: { kind: "load", w: top, repMin: fewest, prevBest }
       };
     }
     if (triedAt(last, top).some((p3) => p3.missed || p3.r < +plan.repMin)) return null;
@@ -9907,71 +9990,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return {
       top,
       w: nw,
-      text: `${lastS} Back from the break: those sets say ${lbl(nw)} fits your usual ${preR} reps, so ${lbl(nw)} next${nw < preTop - EPS_SAME && lbl(nw) !== lbl(preTop) ? `, on the way back to ${lbl(preTop)}` : ""}. Aim for ${plan.repMin}+ reps in every set.`,
+      why: { k: "returning", reps: preR, to: preTop },
       lastR,
       basis,
       last: lastS,
-      target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-      tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest },
-      easier: null
+      tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
     };
   }
   function sgFirstIn(M3, ex, plan, T2, injM, away) {
     const w0 = ex.bw && !ex.assist ? 0 : null;
-    if (injM)
-      return {
-        w: w0,
-        text: `Injury flagged (${injLabel(injM)}). Start light, keep ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}, and stop on pain.`,
-        lastR: [],
-        last: "",
-        target: "",
-        tgt: null,
-        inj: injM
-      };
-    const rr = +plan.rir || 0;
-    const reps = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? "" : "s"}`;
-    const spare = rr >= 1 ? `about ${rr} to spare` : "to the last good rep";
+    const none = { lastR: [], last: "", tgt: null };
+    if (injM) return { w: w0, why: { k: "injury" }, ...none, inj: injM };
     const kin = !ex.bw ? kinStartIn(M3, ex, plan, T2) : null;
     const d3 = M3.s.draft;
     const newMachine = !away && !!d3 && d3.ex.some((b2) => b2.exId === ex.id && b2.nw) && (IDXIn(M3).byEx[ex.id] || []).some((x2) => x2.date <= T2);
-    const newName = newMachine ? newMachineNameIn(M3, ex.id) : null;
-    const lead = away ? `Back after ${awayWords(away)}` : newMachine ? `First time on ${newName || (onMachines(ex) ? "a new machine" : "new equipment")}` : "First time";
+    const on = newMachine ? { on: newMachineNameIn(M3, ex.id) || (onMachines(ex) ? "a new machine" : "new equipment") } : {};
     const was = away ? { away } : {};
-    if (kin)
-      return {
-        ...was,
-        w: kin.w,
-        text: `${lead === "First time" ? "" : `${lead}. `}A guess from ${kin.ex.name}: about ${loadLabelIn(M3, ex, kin.w)} ${UIn(M3)}${loadNote(ex)} for ${reps}, ${spare}.`,
-        lastR: [],
-        last: "",
-        target: "",
-        tgt: null,
-        kin: kin.ex.id
-      };
-    const text = ex.assist ? `${lead}: set the help for ${reps}, ${spare}.` : ex.bw ? `${lead}: bodyweight only, ${reps}, ${spare}.` : `${lead}: pick a load for ${reps}, ${spare}.`;
-    const again2 = text;
-    return { ...was, w: w0, text, again: again2, lastR: [], last: "", target: "", tgt: null };
+    if (kin) return { ...was, w: kin.w, why: { k: "kin", ...on }, ...none, kin: kin.ex.id };
+    return { ...was, w: w0, why: { k: "first", ...on }, ...none };
   }
   function sgEasyIn(M3, C2) {
-    const {
-      ex,
-      plan,
-      top,
-      step: step2,
-      noAdd,
-      atCap,
-      capW,
-      topPts,
-      planPts,
-      lastR,
-      lastS,
-      basis,
-      lbl,
-      was,
-      prevBest,
-      tgtRir,
-      early
-    } = C2;
+    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, early } = C2;
     if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && !(ex.bw && !(bwRefLoadIn(M3, ex) > 0)) && planPts.length && planPts.every((p3) => p3.rir != null && p3.rir >= tgtRir + CLEARLY_OFF && p3.r >= plan.repMin)) {
       const est = bestFit(topPts, (p3) => Math.min(p3.rir, E1_MAX_RIR))?.est ?? null;
       const bwNow = bwRefLoadIn(M3, ex);
@@ -9989,17 +10028,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (onR ? rk != null : k2 >= 1) {
           const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step2) : capW(top + k2 * step2);
           const rr = r1(planPts.reduce((a2, p3) => a2 + p3.rir, 0) / planPts.length);
-          const sc = effScaleOf(M3.s.settings);
           return {
             top,
             w: nw,
-            text: `${lastS} ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, rr)} at ${was(top)} against a target of ${sc === "rpe" ? "RPE " : ""}${effAt(sc, tgtRir)}, so that was light. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, "-")} reps.`,
+            why: { k: "easy", rir: rr },
             lastR,
             basis,
             last: lastS,
-            target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest },
-            easier: null
+            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
           };
         }
       }
@@ -10007,7 +10043,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return null;
   }
   function sgPastRangeIn(M3, C2) {
-    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir, early } = C2;
+    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, lastR, lastS, basis, prevBest, tgtRir, early } = C2;
     if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && topPts.length && topPts.every((p3) => p3.r >= +plan.repMax + CLEARLY_OFF)) {
       const est = bestFit(topPts, (p3) => p3.rq)?.est ?? null;
       const bwNow = bwRefLoadIn(M3, ex);
@@ -10027,13 +10063,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           return {
             top,
             w: nw,
-            text: `${lastS} Every set at ${was(top)} reached ${minR}+ reps, well past your ${rangeWords(plan)}. Try ${lbl(nw)} for ${repSpan(plan.repMin, plan.repMax, "-")} reps.`,
+            why: { k: "past", reps: minR },
             lastR,
             basis,
             last: lastS,
-            target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
-            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest },
-            easier: null
+            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
           };
         }
       }
@@ -10041,7 +10075,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return null;
   }
   function sgBelowRangeIn(M3, C2) {
-    const { ex, plan, last, done, inRR, top, step: step2, noAdd, topPts, lastR, lastS, basis, lbl, was, prevBest, tgtRir } = C2;
+    const { ex, plan, last, done, inRR, top, step: step2, noAdd, topPts, lastR, lastS, basis, prevBest, tgtRir } = C2;
     if (step2 > 0 && !noAdd && topPts.length && topPts.every((p3) => p3.r < +plan.repMin)) {
       const gap = +plan.repMin - Math.max(...topPts.map((p3) => p3.r));
       const at2 = done.indexOf(last);
@@ -10071,13 +10105,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             return {
               top,
               w: nw,
-              text: `${lastS} Top sets at ${was(top)} stopped at ${bestR} rep${bestR === 1 ? "" : "s"}, below your ${rangeWords(plan)}. Drop to ${lbl(nw)} and build back up.`,
+              why: { k: "heavy", reps: bestR },
               lastR,
               basis,
               last: lastS,
-              target: `${lbl(nw)} for ${plan.repMin}+ reps in every set`,
               tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest },
-              easier: null,
               down: true
             };
           }
@@ -10086,35 +10118,40 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return null;
   }
+  var repsOnly = (plan, pts, how) => {
+    const most = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
+    const stage = pts.every((p3) => p3.r >= most) ? "past" : pts.every((p3) => p3.r < +plan.repMin) ? "under" : "in";
+    return { k: "reps only", ...how, stage, most };
+  };
   function sgNoStep(C2) {
-    const { plan, top, step: step2, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, lbl, prevBest, tp } = C2;
+    const { plan, top, step: step2, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, prevBest, tp } = C2;
     if (atCap || !(step2 > 0) || noAdd) {
-      const where = atCap ? "the heaviest load available" : noAdd ? "your bodyweight" : "a fixed load (load step 0)";
-      const at2 = noHelp ? "with no help" : `at ${where}`, lead = noHelp ? "With no help left" : `That is ${where}`;
-      const below = topPts.every((p3) => p3.r < +plan.repMin);
-      const total = tp.reduce((a2, p3) => a2 + p3.r, 0);
-      const nT = tp.length;
-      const over2 = overSets(nT, plan);
-      const ext = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
-      const maxed = topPts.every((p3) => p3.r >= ext);
-      const tip = maxed ? noAdd && !abW ? ` Every set reached ${ext}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.` : ` Every set reached ${ext}+ ${at2}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.` : below ? ` ${lead}, so build the reps up to ${plan.repMin} or more.` : ` ${lead}, so keep adding reps past ${plan.repMax}${noHelp ? "; the lift without the machine, with load added, comes after" : ""}.`;
       return {
         top,
         w: top,
-        text: `${lastS} Beat ${total} reps ${over2} at ${lbl(top)}.${tip}`,
+        why: repsOnly(plan, topPts, {
+          at: atCap ? "heaviest" : noAdd ? "bodyweight" : "fixed",
+          unhelped: noHelp,
+          bare: noAdd && !abW
+        }),
         lastR,
         basis,
         last: lastS,
-        target: `${total + 1}+ reps ${over2} at ${lbl(top)}${noHelp ? "" : atCap ? ", the heaviest available" : ""}`,
-        tgt: { kind: "reps", w: top, total, n: nT, rs: tp.map((p3) => p3.r), prevBest },
-        easier: maxed ? `Past ${ext} reps ${noHelp ? "with no help" : atCap ? "at the heaviest load" : "at this load"}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.` : null,
+        tgt: {
+          kind: "reps",
+          w: top,
+          total: tp.reduce((a2, p3) => a2 + p3.r, 0),
+          n: tp.length,
+          rs: tp.map((p3) => p3.r),
+          prevBest
+        },
         capped: atCap
       };
     }
     return null;
   }
   function sgTopOfRangeIn(M3, C2) {
-    const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, lbl, was, upTo, prevBest, tgtRir, tp } = C2;
+    const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, tp } = C2;
     if (planPts.every((p3) => p3.r >= plan.repMax)) {
       const n0 = capW(top + progStepIn(M3, ex, plan, top + bwRefLoadIn(M3, ex), top));
       const nw = ex.assist ? n0 : capW(unitGridIn(M3, ex, plan, top, n0, false, true) ?? n0);
@@ -10123,13 +10160,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return {
           top,
           w: aw,
-          text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${aw === 0 ? "try it without help" : otherUnitIn(M3, unitOfIn(M3, ex, top)) ? upTo(aw) : `take ${fmtWIn(M3, aw - top)} ${UIn(M3)} of help off`} and aim for ${plan.repMin}+ reps.`,
+          why: { k: "up", big: false, cap: null },
           lastR,
           basis,
           last: lastS,
-          target: `${lbl(aw)} for ${plan.repMin}+ reps in every set`,
-          tgt: { kind: "load", w: aw, repMin: +plan.repMin, prevBest },
-          easier: null
+          tgt: { kind: "load", w: aw, repMin: +plan.repMin, prevBest }
         };
       }
       const wide = +plan.repMax - +plan.repMin >= FIXED_RANGE;
@@ -10154,19 +10189,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const Z2 = Math.min(ext2, Math.ceil(rtfAt(need, top + bwT) - q - EPS));
         const minR = Math.min(...topPts.map((p3) => p3.r));
         if (Z2 > minR) {
-          const total = tp.reduce((a2, p3) => a2 + p3.r, 0);
-          const nT = tp.length;
-          const over2 = overSets(nT, plan);
           return {
             top,
             w: top,
-            text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}. ${otherUnitIn(M3, unitOfIn(M3, ex, top)) ? `The next load up, ${lbl(nw)}, is a large step` : `The next step, ${fmtWIn(M3, nw - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${Z2} here first.`,
+            why: { k: "build", next: nw },
             lastR,
             basis,
             last: lastS,
-            target: `${total + 1}+ reps ${over2} at ${lbl(top)}, building to ${Z2} each`,
-            tgt: { kind: "reps", w: top, total, n: nT, rs: tp.map((p3) => p3.r), prevBest },
-            easier: null,
+            tgt: {
+              kind: "reps",
+              w: top,
+              total: tp.reduce((a2, p3) => a2 + p3.r, 0),
+              n: tp.length,
+              rs: tp.map((p3) => p3.r),
+              prevBest
+            },
             buildTo: Z2
           };
         }
@@ -10174,19 +10211,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         top,
         w: nw,
-        text: `${lastS} Every set at ${was(top)} hit ${plan.repMax}: ${upTo(nw)}${cap != null && nw >= cap - EPS_SAME ? ", which is the heaviest available," : ""} and aim for ${aim}+ reps${big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ""}.`,
+        why: { k: "up", big, cap },
         lastR,
         basis,
         last: lastS,
-        target: `${lbl(nw)} for ${aim}+ reps in every set`,
-        tgt: { kind: "load", w: nw, repMin: aim, prevBest },
-        easier: null
+        tgt: { kind: "load", w: nw, repMin: aim, prevBest }
       };
     }
     return null;
   }
   function sgBadDay(C2) {
-    const { plan, last, done, top, topPts, lastR, lastS, basis, lbl, was, prevBest } = C2;
+    const { plan, last, done, top, topPts, lastR, lastS, basis, prevBest } = C2;
     {
       const at2 = done.indexOf(last);
       const prv = at2 >= 1 ? done[at2 - 1] : null;
@@ -10195,35 +10230,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return {
           top,
           w: top,
-          text: `${lastS} Every set fell under ${plan.repMin} at ${was(top)}, where you did ${plan.repMin}+ the time before. Stay at ${lbl(top)} and get back to ${plan.repMin}+ in every set.`,
+          why: { k: "bad day" },
           lastR,
           basis,
           last: lastS,
-          target: `${lbl(top)} for ${plan.repMin}+ reps in every set`,
-          tgt: { kind: "load", w: top, repMin: +plan.repMin, prevBest },
-          easier: null
+          tgt: { kind: "load", w: top, repMin: +plan.repMin, prevBest }
         };
     }
     return null;
   }
-  function sgRepsIn(M3, C2) {
-    const { ex, plan, stx, top, lastR, lastS, basis, lbl, prevBest, tp } = C2;
+  function sgReps(C2) {
+    const { plan, stx, top, lastR, lastS, basis, prevBest, tp } = C2;
     const hi = +plan.repMax;
     const tc = tp.map((p3) => ({ ...p3, r: Math.min(p3.r, hi) }));
-    const total = tc.reduce((a2, p3) => a2 + p3.r, 0);
-    const nT = tc.length;
-    const over2 = overSets(nT, plan);
-    const topped = tp.some((p3) => p3.r > hi) ? ` (a set past ${hi} counts as ${hi})` : "";
     return {
       top,
       w: top,
-      text: `${lastS} Beat ${total} reps ${over2} at ${lbl(top)}${topped}. When every set at that load reaches ${plan.repMax}, ${ex.assist ? "take some help off" : "add load"}.`,
+      why: { k: "beat", over: tp.some((p3) => p3.r > hi) },
       lastR,
       basis,
       last: lastS,
-      target: `${total + 1}+ reps ${over2} at ${lbl(top)}`,
-      tgt: { kind: "reps", w: top, total, n: nT, rs: tc.map((p3) => p3.r), prevBest },
-      easier: stx.easier ? easierTextIn(M3, ex, stx.easier) : null
+      tgt: { kind: "reps", w: top, total: tc.reduce((a2, p3) => a2 + p3.r, 0), n: tc.length, rs: tc.map((p3) => p3.r), prevBest },
+      drift: stx.easier || null
     };
   }
   function kinOfIn(M3, ex, T2) {
@@ -10272,9 +10300,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       w2 = c4[c4.length - 1];
     } else {
       const rs = kinRackStepIn(M3, ex, k2.ex);
-      const st = toDIn(M3, rs || loadGridIn(M3, ex, plan));
+      const st = inUnitIn(M3, rs || loadGridIn(M3, ex, plan));
       if (!(st > 0)) return null;
-      w2 = fromDIn(M3, Math.floor(toDIn(M3, want) / st + EPS) * st);
+      w2 = kgOfIn(M3, Math.floor(inUnitIn(M3, want) / st + EPS) * st);
     }
     const floor = loadFloorIn(M3, ex);
     if (floor > 0 && w2 < floor - EPS) w2 = floor;
@@ -10283,90 +10311,44 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function suggestTimedIn(M3, ex, plan, exps, opts, injM, all, noAdd, away) {
     opts = opts || {};
-    const side = ex.perSide ? " per side" : "";
     if (!exps || !exps.length) {
-      if (injM)
-        return {
-          w: ex.bw ? 0 : null,
-          text: `Injury flagged (${injLabel(injM)}). Keep holds short and easy, and stop on pain.`,
-          lastR: [],
-          last: "",
-          target: "",
-          tgt: null,
-          inj: injM
-        };
-      return {
-        ...away ? { away } : {},
-        w: ex.bw ? 0 : null,
-        text: `${away ? `Back after ${awayWords(away)}.` : "No history yet."} Hold for ${repSpan(plan.repMin, plan.repMax, "-")} seconds${side} each set.`,
-        lastR: [],
-        last: "",
-        target: "",
-        tgt: null
-      };
+      const none = { w: ex.bw ? 0 : null, lastR: [], last: "", tgt: null };
+      if (injM) return { ...none, why: { k: "injury" }, inj: injM };
+      return { ...away ? { away } : {}, ...none, why: { k: "first" } };
     }
     const last = exps[exps.length - 1], ws = last.pts;
     const top = Math.max(...ws.map((p3) => p3.w));
     const topPts = ws.filter((p3) => Math.abs(p3.w - top) < EPS_SAME);
     const at2 = loadReadIn(M3, top, unitOfIn(M3, ex, top));
-    const lbl = (w2) => `${loadLabelIn(M3, ex, w2)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const { was, upTo } = pastWordsIn(M3, ex, top, lbl);
-    const L0 = lastOf(all, last, (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)} for ${p3.r}s`, M3.today());
-    const lastR = L0.lastR, lastS = L0.line, basis = L0.basis;
-    if (injM)
-      return {
-        prev: L0.prev,
-        prevOff: L0.prevOff,
-        w: at2,
-        text: `${lastS} Injury flagged (${injLabel(injM)}): stay at or below ${lbl(at2)}, keep it easy, and stop on pain.`,
-        lastR,
-        basis,
-        last: lastS,
-        target: "",
-        tgt: null,
-        easier: null,
-        inj: injM
-      };
+    const held6 = (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)} for ${p3.r}s`;
+    const L0 = lastOf(all, last, held6, M3.today());
+    const was = {
+      top,
+      prev: L0.prev,
+      prevOff: L0.prevOff,
+      w: at2,
+      lastR: L0.lastR,
+      lastW: Math.abs(L0.lastW - top) < EPS_SAME ? at2 : L0.lastW,
+      basis: L0.basis,
+      last: L0.line,
+      tgt: null
+    };
+    const shorter = (share) => L0.lastR.map((r4) => Math.max(1, Math.round(r4 * share)));
+    if (injM) return { ...was, why: { k: "injury" }, inj: injM };
     if (opts.deload || opts.light)
-      return {
-        prev: L0.prev,
-        prevOff: L0.prevOff,
-        w: at2,
-        text: `${lastS} ${lightWord(opts)}: same load, hold about two thirds as long, and stop well before shaking.`,
-        lastR,
-        basis,
-        last: lastS,
-        target: "",
-        tgt: null,
-        easier: null
-      };
+      return { ...was, why: { k: "light", name: lightWord(opts) }, lastR: shorter(LIGHT_HOLD) };
     if (opts.before && last.date === opts.before && last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))
       return {
-        prev: L0.prev,
-        prevOff: L0.prevOff,
-        w: at2,
-        text: `${opts.before === M3.today() ? "Earlier today" : "Earlier that day"}: ${ws.map((p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)} for ${p3.r}s`).join(", ")}. The same again: no step up within one day.`,
-        lastR,
-        basis,
-        last: lastS,
-        target: "",
-        tgt: null,
-        easier: null,
+        ...was,
+        why: { k: "same", sets: ws.map(held6).join(", "), today: opts.before === M3.today() },
         same: true
       };
     const off = backDaysIn(M3, ex.id, plan, opts);
     if (off > BACK_DAYS)
       return {
-        prev: L0.prev,
-        prevOff: L0.prevOff,
-        w: at2,
-        text: `${lastS} Back after ${Math.round(off / WEEK_DAYS)} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. Next time picks up from here.`,
-        lastR: lastR.map((r4) => Math.max(1, Math.round(r4 * LIGHT_SHARE))),
-        basis,
-        last: lastS,
-        target: "",
-        tgt: null,
-        easier: null,
+        ...was,
+        why: { k: "back" },
+        lastR: shorter(LIGHT_SHARE),
         back: Math.round(off / WEEK_DAYS)
       };
     const step2 = incOfIn(M3, ex, plan, at2);
@@ -10374,40 +10356,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (step2 > 0 && !noAdd && topPts.every((p3) => p3.r >= plan.repMax) && !atCapOfIn(M3, ex, plan, at2, cap)) {
       const nw = cap != null ? Math.min(at2 + step2, cap) : at2 + step2;
       return {
-        prev: L0.prev,
-        prevOff: L0.prevOff,
+        ...was,
         w: nw,
-        text: `${lastS} Every hold at ${was(top)} reached ${plan.repMax}s: ${upTo(nw)}${ex.bw ? " (a plate or a vest)" : ""} and aim for ${plan.repMin}s+.`,
-        lastR,
-        basis,
-        last: lastS,
-        target: `${lbl(nw)} for ${plan.repMin}s+ in every set`,
-        tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest: null },
-        easier: null
+        why: { k: "up", big: false, cap },
+        tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest: null }
       };
     }
-    const total = topPts.reduce((a2, p3) => a2 + p3.r, 0);
-    const nT = topPts.length;
-    const over2 = overSets(nT, plan, "hold");
-    const ext = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
-    const then = !noAdd ? ` When every hold reaches ${plan.repMax}s, add load.` : topPts.every((p3) => p3.r >= ext) ? ` Every hold reached ${ext}s+ on bodyweight alone. Add a little load (a plate or a vest) by typing it, or make each hold harder with a harder version.` : topPts.every((p3) => p3.r < +plan.repMin) ? ` That is your bodyweight, so build the holds up to ${plan.repMin}s or more.` : ` That is your bodyweight, so keep adding time past ${plan.repMax}s.`;
     return {
-      prev: L0.prev,
-      prevOff: L0.prevOff,
-      w: at2,
-      text: `${lastS} Beat ${total}s ${over2} at ${lbl(at2)}.${then}`,
-      lastR,
-      basis,
-      last: lastS,
-      target: `${total + 1}s+ ${over2} at ${lbl(at2)}`,
-      tgt: { kind: "reps", w: at2, total, n: nT, rs: topPts.map((p3) => p3.r), prevBest: null },
-      easier: null
+      ...was,
+      why: noAdd ? repsOnly(plan, topPts, { at: "bodyweight", unhelped: false, bare: true }) : { k: "beat", over: false },
+      tgt: {
+        kind: "reps",
+        w: at2,
+        total: topPts.reduce((a2, p3) => a2 + p3.r, 0),
+        n: topPts.length,
+        rs: topPts.map((p3) => p3.r),
+        prevBest: null
+      }
     };
-  }
-  function easierTextIn(M3, ex, e5) {
-    M3 = liftModelIn(M3, ex);
-    const sc = effScaleOf(M3.s.settings);
-    return `Getting easier at ${saidLoadIn(M3, ex, e5.w, e5.u)}: ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, e5.from)} → ${effAt(sc, e5.to)} at the same reps. Room to add load today.`;
   }
 
   // src/app/time.ts
@@ -12072,6 +12038,117 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return under;
   }
+  var ODD_REPS = 30, ODD_REPS_TIMES = 2;
+  function oddRepsIn(M3, b2, s3) {
+    const r4 = +(s3.r ?? 0);
+    if (!(r4 > ODD_REPS)) return false;
+    if (b2.sets.some((x2) => x2 !== s3 && x2.done && +(x2.r ?? 0) >= r4)) return false;
+    let best = 0;
+    for (const x2 of IDXIn(M3).byEx[b2.exId] || []) for (const p3 of x2.pts) best = Math.max(best, p3.r);
+    return r4 > ODD_REPS_TIMES * Math.max(+b2.plan.repMax || 0, best);
+  }
+
+  // src/app/rowask.ts
+  var working = (x2) => !x2.warm && !x2.drop;
+  var sameLoad = (a2, b2) => Math.abs(a2 - b2) < EPS_SAME;
+  function lastRForIn(M3, b2, si) {
+    const s3 = b2.sets[si];
+    if (!s3 || !working(s3) || !Array.isArray(b2.lastR)) return null;
+    const d3 = M3.s.draft;
+    const bi = d3 && d3.ex ? d3.ex.indexOf(b2) : -1;
+    if (d3 && bi > 0 && lastDup(d3, bi)) return null;
+    const v3 = b2.lastR[b2.sets.slice(0, si).filter(working).length];
+    return v3 != null && v3 > 0 ? v3 : null;
+  }
+  var lastLoadOf = (b2) => b2.lastW ?? (b2.tgt && b2.tgt.kind === "load" ? null : b2.tgt?.w ?? b2.sw ?? null);
+  function greyRIn(M3, b2, si) {
+    const s3 = b2 && b2.sets[si];
+    if (!b2 || !s3) return null;
+    return s3.warm || s3.drop ? warmDropRIn(M3, b2, si) : repsAtIn2(M3, b2, si, effWIn(M3, b2, si, dateOf(M3)));
+  }
+  function repsAtIn2(M3, b2, si, w2) {
+    const ex = EXIn(M3, b2.exId), date = dateOf(M3);
+    const here = (at2) => w2 == null || at2 != null && sameLoad(w2, at2);
+    const above = (from, same) => {
+      for (let i5 = si - 1; i5 >= from; i5--) {
+        const x2 = b2.sets[i5];
+        if (hasReps(M3, b2, x2) && (!same || here(effWIn(M3, b2, i5, date)))) return Number(x2.r);
+      }
+      return null;
+    };
+    const t4 = b2.tgt, toLoad = !!t4 && t4.kind === "load", lo = +b2.plan.repMin, last = lastRForIn(M3, b2, si), there = last != null && here(lastLoadOf(b2));
+    if (lo > 0 && lo === +b2.plan.repMax && (!ex.timed || t4)) return there && t4?.kind === "reps" ? Math.max(lo, last) : lo;
+    if (b2.adj && si > b2.adj.at && here(b2.adj.w)) return above(b2.adj.at + 1, true) ?? b2.adj.r;
+    const asked2 = toLoad && +(t4.repMin ?? 0) > 0 ? +(t4.repMin ?? 0) : lo > 0 ? lo : null;
+    if (toLoad && here(t4.w)) return above(0, true) ?? asked2;
+    if (there || !t4 && last != null) return last;
+    return above(0, true) ?? atLoadIn(M3, b2, si, w2, last) ?? (toLoad ? null : last) ?? above(0, false) ?? asked2;
+  }
+  var dateOf = (M3) => M3.s.draft?.date ?? M3.today();
+  var hasReps = (M3, b2, x2) => working(x2) && +(x2.r ?? 0) > 0 && (!!x2.done || !oddRepsIn(M3, b2, x2));
+  function atLoadIn(M3, b2, si, w2, last) {
+    M3 = liftModelIn(M3, EXIn(M3, b2.exId));
+    const ex = EXIn(M3, b2.exId), date = dateOf(M3);
+    if (w2 == null || ex.timed || noE1(ex)) return null;
+    const own2 = b2.sets[si];
+    if (own2 && !own2.done && own2.w != null && sameLoad(w2, own2.w) && oddLoadIn(M3, b2, si, date) != null) return null;
+    const bw = bwRefLoadIn(M3, ex);
+    if (ex.bw && !(bw > 0)) return null;
+    const at2 = M3.s.draft && M3.s.draft.ex.includes(b2) ? M3.s.draft : M3.today();
+    let from = null;
+    for (let i5 = si - 1; i5 >= 0 && !from; i5--) {
+      const x2 = b2.sets[i5], xw = hasReps(M3, b2, x2) ? effWIn(M3, b2, i5, date) : null;
+      if (xw != null && (x2.done || oddLoadIn(M3, b2, i5, date) == null)) from = { w: xw, r: Number(x2.r), rir: x2.rir };
+    }
+    const lw = lastLoadOf(b2);
+    if (!from && last != null && lw != null) from = { w: lw, r: last, rir: null };
+    if (!from) return null;
+    const q = Math.min(rirEstIn(M3, { rir: from.rir }, ex, at2) ?? 0, E1_MAX_RIR);
+    const est = fitE(from.w + bw, from.r, q);
+    const f3 = est == null ? null : rtfAt(est, w2 + bw);
+    return f3 == null ? null : Math.max(1, Math.min(Math.round(f3 - q), Math.max(+b2.plan.repMax || 0, E1_MAX_REPS, from.r)));
+  }
+  function warmDropRIn(M3, b2, si) {
+    const s3 = b2.sets[si];
+    if (!s3) return null;
+    const warm = !!s3.warm;
+    const same = (x2) => warm ? !!x2.warm : !x2.warm && !!x2.drop;
+    const k2 = b2.sets.slice(0, si).filter(same).length;
+    const d3 = M3.s.draft;
+    const bi = d3 ? d3.ex.indexOf(b2) : -1;
+    const lr = d3 && !(bi > 0 && lastDup(d3, bi)) ? lastRowRIn(M3, b2.exId, d3, same, k2) : null;
+    if (lr != null) return lr;
+    if (!warm) {
+      const x2 = si > 0 ? b2.sets[si - 1] : void 0;
+      if (!x2) return null;
+      return +(x2.r ?? 0) > 0 ? +(x2.r ?? 0) : greyRIn(M3, b2, si - 1);
+    }
+    const top = +b2.plan.repMax;
+    return top > 0 ? top : null;
+  }
+  function lastRowRIn(M3, exId, d3, same, k2) {
+    let last = null;
+    for (const x2 of M3.s.sessions)
+      if (x2.id !== d3.id && x2.date <= d3.date && x2.ex.some((e5) => e5.exId === exId) && (!last || sessCmp(last, x2) < 0))
+        last = x2;
+    if (!last) return null;
+    const rows2 = last.ex.filter((e5) => e5.exId === exId).flatMap((e5) => e5.sets.filter(same));
+    const r4 = rows2[k2] ? +(rows2[k2].r ?? 0) : 0;
+    return r4 > 0 ? r4 : null;
+  }
+  function askedLoad(b2, si) {
+    for (let i5 = si - 1; i5 >= 0; i5--) {
+      const x2 = b2.sets[i5];
+      if (!x2 || !working(x2)) continue;
+      if (b2.adj && b2.adj.at === i5) return b2.adj.w;
+      if (x2.sg?.[0] != null) return x2.sg[0];
+    }
+    return b2.sw ?? null;
+  }
+  function askedIn(M3, b2, si) {
+    const w2 = askedLoad(b2, si);
+    return [w2, repsAtIn2(M3, b2, si, w2)];
+  }
 
   // src/app/adjust.ts
   function stretchTopIn(M3, exId, plan) {
@@ -12341,6 +12418,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var stepLoad = live(stepLoadIn);
   var tapStep = live(tapStepIn);
   var oddLoad = live(oddLoadIn);
+  var oddReps = live(oddRepsIn);
+  var greyR = live(greyRIn);
+  var asked = live(askedIn);
+  var lastRFor = live(lastRForIn);
   var lightZero = live(lightZeroIn);
   var greyFrom = live(greyFromIn);
   var greyW = live(greyWIn);
@@ -15781,18 +15862,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function fetchMissing(N2, W2) {
     const mine2 = mineNow();
-    const asked = W2.asked.filter((k2) => !mine2.has(k2) && !deletedHere(k2));
+    const asked2 = W2.asked.filter((k2) => !mine2.has(k2) && !deletedHere(k2));
     let lost = 0;
     for (const k2 in N2.rows) {
       const h3 = N2.rows[k2];
       if (!h3 || placeOf2(h3) === "good" || k2 === PHOTO_KEY2 || !MIRRORED.has(k2.slice(0, k2.indexOf("/")))) continue;
-      if (mine2.has(k2) || deletedHere(k2) || asked.includes(k2)) continue;
+      if (mine2.has(k2) || deletedHere(k2) || asked2.includes(k2)) continue;
       delete N2.rows[k2];
       delete W2.out[k2];
-      asked.push(k2);
+      asked2.push(k2);
       lost++;
     }
-    W2.asked = asked;
+    W2.asked = asked2;
     const open = W2.draft ? W2.draft.copy : null;
     if (open && !state.draft && !deletedHere(DRAFT_KEY) && !finishedAs(open.id)) {
       W2.draft = null;
@@ -23934,7 +24015,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
 
   // src/app/worksets.ts
   var CAL_OFFER = { sessions: 3, weeks: 3 };
-  var ODD_REPS = 30, ODD_REPS_TIMES = 2;
   var PR_BUZZ = [30, 50, 30];
   var BAR_ROOM_PX = { edge: 8, gap: 16 };
   var MIX_RANGE = [0.6, 1.4];
@@ -23953,73 +24033,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       mins,
       d3.ex.map((b2) => b2.sets.map((x2) => rowBlank(x2)))
     );
-  }
-  function lastRFor(b2, si) {
-    const s3 = b2.sets[si];
-    if (!s3 || s3.warm || s3.drop || !Array.isArray(b2.lastR)) return null;
-    const d3 = state.draft;
-    const bi = d3 && d3.ex ? d3.ex.indexOf(b2) : -1;
-    if (d3 && bi > 0 && lastDup(d3, bi)) return null;
-    let k2 = 0;
-    for (let i5 = 0; i5 < si; i5++) {
-      const x2 = b2.sets[i5];
-      if (!x2.warm && !x2.drop) k2++;
-    }
-    const v3 = b2.lastR[k2];
-    return v3 != null && v3 > 0 ? v3 : null;
-  }
-  function greyR(b2, si) {
-    const s3 = b2 && b2.sets[si];
-    if (!b2 || !s3) return null;
-    if (s3.warm || s3.drop) return warmDropR(b2, si);
-    if (b2.adj && si > b2.adj.at) {
-      for (let i5 = si - 1; i5 > b2.adj.at; i5--) {
-        const x2 = b2.sets[i5];
-        if (!x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && (x2.done || !oddReps(b2, x2))) return +(x2.r ?? 0);
-      }
-      return b2.adj.r;
-    }
-    const loadT = !!(b2.tgt && b2.tgt.kind === "load");
-    const lr = loadT ? null : lastRFor(b2, si);
-    if (lr != null) return lr;
-    for (let i5 = si - 1; i5 >= 0; i5--) {
-      const x2 = b2.sets[i5];
-      if (!x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && (x2.done || !oddReps(b2, x2))) return +(x2.r ?? 0);
-    }
-    const m3 = +(loadT && b2.tgt && +(b2.tgt.repMin ?? 0) > 0 ? b2.tgt.repMin ?? 0 : b2.plan.repMin);
-    return m3 > 0 ? m3 : null;
-  }
-  function warmDropR(b2, si) {
-    const s3 = b2.sets[si];
-    if (!s3) return null;
-    const warm = !!s3.warm;
-    const same = (x2) => warm ? !!x2.warm : !x2.warm && !!x2.drop;
-    let k2 = 0;
-    for (let i5 = 0; i5 < si; i5++) {
-      const x2 = b2.sets[i5];
-      if (x2 && same(x2)) k2++;
-    }
-    const d3 = state.draft;
-    const bi = d3 ? d3.ex.indexOf(b2) : -1;
-    const lr = d3 && !(bi > 0 && lastDup(d3, bi)) ? lastRowR(b2.exId, d3, same, k2) : null;
-    if (lr != null) return lr;
-    if (!warm) {
-      const x2 = si > 0 ? b2.sets[si - 1] : void 0;
-      if (!x2) return null;
-      return +(x2.r ?? 0) > 0 ? +(x2.r ?? 0) : greyR(b2, si - 1);
-    }
-    const top = +b2.plan.repMax;
-    return top > 0 ? top : null;
-  }
-  function lastRowR(exId, d3, same, k2) {
-    let last = null;
-    for (const x2 of state.sessions)
-      if (x2.id !== d3.id && x2.date <= d3.date && x2.ex.some((e5) => e5.exId === exId) && (!last || sessCmp(last, x2) < 0))
-        last = x2;
-    if (!last) return null;
-    const rows2 = last.ex.filter((e5) => e5.exId === exId).flatMap((e5) => e5.sets.filter(same));
-    const r4 = rows2[k2] ? +(rows2[k2].r ?? 0) : 0;
-    return r4 > 0 ? r4 : null;
   }
   function draftEntered(d3) {
     if (!d3) return false;
@@ -24270,6 +24283,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       tgt: sg.tgt,
       easier: sg.easier || null,
       lastR: sg.lastR,
+      lastW: sg.lastW ?? void 0,
       basis: sg.basis || void 0,
       sw: sg.w == null ? null : sg.w,
       sets: Array.from({ length: +p3.sets || DEFAULT_PLAN.sets }, () => {
@@ -24316,6 +24330,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       tgt: sg.tgt,
       easier: sg.easier || null,
       lastR: sg.lastR,
+      lastW: sg.lastW ?? void 0,
       basis: sg.basis || void 0,
       lastNote: lastNoteOf(b2.exId, d3.date),
       sw: sg.w == null ? null : sg.w
@@ -24443,14 +24458,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     }
     refill(b2);
   }
-  function oddReps(b2, s3) {
-    const r4 = +(s3.r ?? 0);
-    if (!(r4 > ODD_REPS)) return false;
-    if (b2.sets.some((x2) => x2 !== s3 && x2.done && +(x2.r ?? 0) >= r4)) return false;
-    let best = 0;
-    for (const x2 of IDX().byEx[b2.exId] || []) for (const p3 of x2.pts) best = Math.max(best, p3.r);
-    return r4 > ODD_REPS_TIMES * Math.max(+b2.plan.repMax || 0, best);
-  }
   function noLoadYet(b2, si, date) {
     const s3 = b2.sets[si];
     const ex = EX(b2.exId);
@@ -24460,8 +24467,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const s3 = b2.sets[si];
     if (!s3 || d3.editingId || d3.past) return;
     if (s3.sg?.[0] != null && s3.w != null && Math.abs(s3.w - s3.sg[0]) < EPS && !(s3.warm || s3.drop || s3.cal)) return;
-    const w2 = s3.warm || s3.drop || s3.cal ? null : b2.adj && si > b2.adj.at ? b2.adj.w : b2.sw ?? null;
-    const r4 = s3.warm || s3.drop || s3.cal ? null : greyR(b2, si);
+    const [w2, r4] = s3.warm || s3.drop || s3.cal ? [null, null] : asked(b2, si);
     if (w2 == null && r4 == null) delete s3.sg;
     else s3.sg = [w2, r4];
   }
@@ -31411,11 +31417,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const el = document.querySelector("#modal [data-captcha]");
     if (!(el instanceof HTMLElement) || box2 && box2.el === el || failedFor === el) return;
     if (!loading) loading = loadScript(TURNSTILE_URL);
-    const asked = loading;
-    asked.then((loaded) => {
+    const asked2 = loading;
+    asked2.then((loaded) => {
       const ts = window.turnstile;
       if (!loaded || !ts) {
-        if (loading === asked) loading = null;
+        if (loading === asked2) loading = null;
         failedFor = el;
         return;
       }
@@ -35849,7 +35855,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         else if (typedNotDone(x2)) typedWork++;
       }
     if (!any || left === 0) return false;
-    const asked = () => {
+    const asked2 = () => {
       const dd = state.draft;
       if (dd) dd._leftAsked = true;
     };
@@ -35862,14 +35868,14 @@ ${JSON.stringify(ctx3, null, 1)}`;
         `${andList(typed.map((u4) => `${u4.name} (${u4.n} set${u4.n > 1 ? "s" : ""})`))} ${typed.length > 1 ? "have" : "has"} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : "The other set is empty and left out."}${fewer}`,
         `Mark ${total > 1 ? "Them" : "It"} Done and Save`,
         () => {
-          asked();
+          asked2();
           markAll();
         },
         false,
         {
           label: "Save Without Them",
           fn: () => {
-            asked();
+            asked2();
             saveAfterRamps();
           }
         }
@@ -35881,7 +35887,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       `Finish now and ${left === 1 ? "it is" : "they are"} left out.${fewer}`,
       "Finish Now",
       () => {
-        asked();
+        asked2();
         finish();
       },
       false,
@@ -36307,7 +36313,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
       shown3 == null && !ex.bw && !ex.timed ? `${x2.r} rep${Number(x2.r) === 1 ? "" : "s"}` : setShort(ex, { w: shown3 ?? 0, r: x2.r, u: shownU })
     ) : x2.w != null ? saidLoad(ex, x2.w, x2.u) : "";
-    const asked = [x2.done, x2.r, x2.w];
+    const asked2 = [x2.done, x2.r, x2.w];
     const typed = +(x2.r ?? 0) > 0 || x2.rir != null || x2.w != null && !appMade(x2) || !(x2.warm || x2.drop);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
@@ -36318,7 +36324,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         const bb = dd && dd.id === did2 && dd.ex.includes(b2) ? b2 : null;
         const at2 = bb ? bb.sets.indexOf(x2) : -1;
         const xx = bb && bb.exId === exId ? bb.sets[at2] : null;
-        if (!bb || !xx || xx.done !== asked[0] || xx.r !== asked[1] || xx.w !== asked[2]) {
+        if (!bb || !xx || xx.done !== asked2[0] || xx.r !== asked2[1] || xx.w !== asked2[2]) {
           say("setChanged");
           rerenderKeepScroll();
           return;
@@ -37601,7 +37607,7 @@ Or skip the rest.${repeats}`,
         "log",
         "Logging a Session",
         `<p><b>Grey numbers are suggestions.</b> Tick a set to log the numbers it shows, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
-   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. On a new weight, last time's reps were at the old one, so it shows the set above's reps or the bottom of the range. Lighter day or deload: the bottom of the range. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
+   <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. At another weight, last time's reps no longer fit: it shows the set above's reps at that weight, or what your estimate says you can do with it. A plan of one number (5 x 5) shows that number. Lighter day or deload: the bottom of the range; a hold, about two thirds of last time. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
    <p><b>Grey Loads</b> are the set above, or today's suggested load. To have loads typed in for you: <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
@@ -38922,6 +38928,7 @@ Or skip the rest.${repeats}`,
       greyU: (b2, si, date) => greyU(b2, si, date ?? onDate()),
       effU: (b2, si, date) => effU(b2, si, date ?? onDate()),
       greyR,
+      asked,
       lighterLoad,
       heavierLoad,
       incOf,
@@ -39038,6 +39045,7 @@ Or skip the rest.${repeats}`,
         pick: (x2, y2) => map3dPick(x2, y2),
         want: map3dColors()
       }),
+      hasUnsent,
       cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
       acctUser: () => acct.user,
       acctWaiting: waiting4,
@@ -39220,6 +39228,7 @@ Or skip the rest.${repeats}`,
       stallWords,
       atRangeTop,
       oddLoad,
+      oddReps,
       lightZero,
       // Names added since r63 go last, so the earlier builds' suites find theirs in their order (tests/r63.js section 4).
       templateBefore,

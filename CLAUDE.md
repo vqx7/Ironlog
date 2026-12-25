@@ -138,7 +138,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   The engine and the analytics are functions of a model (`model.ts`): each takes `M` (the log, the date the engine
   reads as today, the caches) as its first parameter and its name ends in `In` (`suggestIn`, `IDXIn`, `coachIn`).
   `live.ts` holds the one model the app runs on (`LIVE`) and the adapters through which the screens call
-  those functions by their old names (`export const suggest = live(suggestIn);`). Storage and sync are typed since
+  those functions by their old names (`export const suggest = live(suggestIn);`). What the app asks of a lift is numbers
+  with their reason (`Ask`, engine.ts), worded once, last (`askwords.ts`, 2.97); what a row shows in gray is `rowask.ts`. Storage and sync are typed since
   r56: `normalize.ts` (the log as every build reads it), `machines.ts` (the one writer of a machine's name, and how
   two copies read one the app kept), `storage.ts` (the keys, where the save stands (`device`),
   the error log (`log`), Undo's steps, a log kept aside for another account, in IndexedDB as Undo's copies are) and

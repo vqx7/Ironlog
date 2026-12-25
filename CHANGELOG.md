@@ -11,6 +11,14 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   and "Undo" after "Short on Time". Now the answer always lands on the workout you see.
 - If another phone or tab changed that exercise while the question was open, the app says so and changes nothing, where
   it used to say it was done.
+- The gray load and the gray reps of a set always belong together. After 205 x 5 and 175 x 10, the second set could show
+  205 x 10, which you never did, and one tap saved it. Type another weight and the gray reps now show what you can expect
+  at that weight.
+- A 5 x 5 plan shows 5 on every set. A plank or another hold on a deload or lighter day shows about two thirds of last
+  time, as its sentence always said.
+- With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
+  12-20 plan.
+- In "History", "Asked" names the weight the app really asked for on that set.
 
 ## 2.96
 

@@ -37,7 +37,8 @@ import {
   sinceBack,
   listLabel,
   itemName,
-  shownEx
+  shownEx,
+  oddReps
 } from './live';
 import { state, ui } from './store';
 import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
@@ -46,7 +47,7 @@ import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './d
 import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
-import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
+import { blockProgress, calDueIdx, draftPlanMin, noteAsked, rowBlank, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';

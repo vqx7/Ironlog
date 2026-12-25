@@ -3,7 +3,7 @@
    (loadMode, in library.ts). */
 
 import type { Exercise } from './types';
-import type { ExerciseLike, Model, Suggestion } from './model';
+import type { ExerciseLike, Model } from './model';
 import { loadMode, PLATE_SIDE_IDS, isCompound, noE1 } from './library';
 import { r1, EPS, HUNDREDTHS } from './util';
 import { UIn, appModelIn, appUIn, bodyIn, liftModelIn, liftUIn } from './model';
@@ -137,20 +137,6 @@ export function saidLoadIn(
   return u != null && u !== UIn(M)
     ? typedLabelIn(M, ex, kg, u)
     : `${loadLabelIn(M, ex, kg)}${ex.bw ? '' : ' ' + UIn(M)}`;
-}
-
-// Puts a new load into a suggestion, its words included.
-export function swapWIn(M: Model, ex: Pick<Exercise, 'bw' | 'unit'>, res: Suggestion, nw: number): Suggestion {
-  M = liftModelIn(M, ex);
-  // The load the words were written with; a suggestion is swapped only when it has one, as the ! says.
-  const a = loadLabelIn(M, ex, res.w!),
-    b = loadLabelIn(M, ex, nw);
-  const fix = (t: string): string => (t ? t.split(a).join(b) : t);
-  const out: Suggestion = { ...res, w: nw, target: fix(res.target) };
-  out.text =
-    res.last && res.text.startsWith(res.last) ? res.last + fix(res.text.slice(res.last.length)) : fix(res.text);
-  if (res.tgt && res.tgt.w != null) out.tgt = { ...res.tgt, w: nw };
-  return out;
 }
 
 /* Round a load to something you can actually put on a bar or pick off a rack:

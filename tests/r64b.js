@@ -77,6 +77,8 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     D.user = () => page.evaluate(() => { const u = window.__ironlog.acctUser(); return u ? u.email : null; });
     D.cloud = () => page.evaluate(() => window.__ironlog.cloudState());
     D.synced = (ms = 15000) => page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: ms }).then(() => true, () => false);
+    // Everything sent, by the app's own test: the status still reads synced for a moment after a change (hasUnsent), and a signal lost in that moment rightly makes "Sign Out" ask another question.
+    D.allSent = (ms = 15000) => page.waitForFunction(() => { const L = window.__ironlog, c = L.cloudState(); return c.on && c.status === 'synced' && !L.hasUnsent(); }, null, { timeout: ms });
     D.signIn = async (email, from) => {
       if (from) await page.click(from); else await page.evaluate(() => window.__ironlog.ACT.acctOpen({ dataset: { mode: 'signin' } }));
       await wait(200);
@@ -280,7 +282,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     fake.addUser('nosig@example.com', PW);
     const D = await device(ok);
     await D.signIn('nosig@example.com'); await D.synced();
-    await D.log('sF1'); await D.ev(() => window.__ironlog.flush()); await D.synced();
+    await D.log('sF1'); await D.ev(() => window.__ironlog.flush()); await D.allSent();
     await D.ctx.setOffline(true); D.st.offline = true;
     await D.openData();
     await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150);

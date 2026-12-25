@@ -28,7 +28,6 @@ import {
   EX,
   fmtWOf,
   fromDOf,
-  IDX,
   invalidate,
   liftRead,
   liftU,
@@ -36,6 +35,9 @@ import {
   effW,
   greyU,
   greyW,
+  asked,
+  greyR,
+  lastRFor,
   lightZero,
   loadLabel,
   liftOf,
@@ -43,6 +45,7 @@ import {
   nextSets,
   noBody,
   oddLoad,
+  oddReps,
   prFrame,
   prLoad,
   rirEff,
@@ -57,21 +60,10 @@ import {
   itemName
 } from './live';
 import { sessionShown, state, ui } from './store';
-import {
-  lastDup,
-  effTarget,
-  newRow,
-  newSetAt,
-  rowForNew,
-  blockDone,
-  madeLoad,
-  nextSet,
-  notWarm,
-  setLoad
-} from './session';
+import { effTarget, newRow, newSetAt, rowForNew, blockDone, madeLoad, nextSet, notWarm, setLoad } from './session';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
-import type { DraftBlock, DraftSet, Routine, PlanItem, Session, Target, Unit } from './types';
+import type { DraftBlock, DraftSet, Routine, PlanItem, Target, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
 import { easesBack, fmtE, setShort, rirShow, wasE } from './display';
@@ -97,9 +89,6 @@ import type { Draft } from './workstate';
 /** A remainder of plates this light, per unit of the gym's plates, is conversion dust when the app shows the other unit: not said. */
 /** The calibration set is offered once CAL_OFFER.sessions sessions have rated sets, and again CAL_OFFER.weeks weeks after the last (or after Later). */
 export const CAL_OFFER = { sessions: 3, weeks: 3 } as const;
-/** Reps past ODD_REPS, and more than ODD_REPS_TIMES the top of the range and anything logged on the lift, are asked about first: a slipped digit (a convention). */
-export const ODD_REPS = 30,
-  ODD_REPS_TIMES = 2;
 /** The pattern the phone buzzes to a PR, where it can. */
 const PR_BUZZ = [30, 50, 30];
 /** The effort strip, or the set to do next, is scrolled into view when its bottom is within BAR_ROOM_PX.edge of the bars along the bottom, leaving BAR_ROOM_PX.gap. */
@@ -108,7 +97,7 @@ const BAR_ROOM_PX = { edge: 8, gap: 16 } as const;
 const MIX_RANGE = [0.6, 1.4] as const;
 /** A ticked exercise moves up this many milliseconds after the tick, and tries again after ORDER_MS.again while something is being typed or open. */
 const ORDER_MS = { soon: 900, again: 1500 } as const;
-import { LIMITS, sessCmp } from './records';
+import { LIMITS } from './records';
 import { readSets } from './importing';
 import type { TypedSet } from './importing';
 import { say, sayWith, toastTakeBack } from './toast';
@@ -156,112 +145,6 @@ export function shortPlan(d: { ex: DraftBlock[] }, mins: number): ReturnType<typ
     mins,
     d.ex.map(b => b.sets.map(x => rowBlank(x)))
   );
-}
-
-/* Last time's reps for row si. lastR lists last session's working sets in
-   order (no warm-ups, no drop sets), so a row's number is found by counting
-   the working rows above it. Indexing by row put a warm-up added at the top
-   on last time's first set, and shifted every set below it by one. A later
-   block of the same lift: last time's reps are one merged list and the
-   split is not recorded, so none is offered; the grey reps fall back to the
-   set above or the bottom of the range, as the Last column shows dashes. */
-/** Last time's reps for working row si of a block, or null. */
-export function lastRFor(b: DraftBlock, si: number): number | null {
-  const s = b.sets[si];
-  if (!s || s.warm || s.drop || !Array.isArray(b.lastR)) return null;
-  const d = state.draft;
-  const bi = d && d.ex ? d.ex.indexOf(b) : -1;
-  if (d && bi > 0 && lastDup(d, bi)) return null;
-  let k = 0;
-  for (let i = 0; i < si; i++) {
-    const x = b.sets[i];
-    if (!x.warm && !x.drop) k++;
-  }
-  const v = b.lastR[k];
-  return v != null && v > 0 ? v : null;
-}
-
-/* The grey number in an empty reps field, which the checkmark, auto-mark and
-   the keyboard's Done take as the set's reps: last time's reps for that set;
-   with none (a new or just-swapped exercise, or more sets than last time),
-   the reps of the working set above it in this session; else the bottom of
-   the planned range. Warm-ups and drop sets have their own (warmDropR). When the target is a
-   new load (up a step, down after missing the range, or a range change),
-   last time's reps were at the old load, so a tick without typing would log
-   reps never done there. Then the grey number is the set above, else
-   the target's minimum. Under an adjusted set: reps done since at the
-   new load, else what the estimate expects there. Reps typed and not yet
-   ticked that the app would ask about (oddReps) stay in their own row, as a
-   load far off does (greyWIn), until fixed or logged as typed. */
-/** The grey reps of row si, or null. */
-export function greyR(b: DraftBlock | null | undefined, si: number): number | null {
-  const s = b && b.sets[si];
-  if (!b || !s) return null;
-  if (s.warm || s.drop) return warmDropR(b, si);
-  if (b.adj && si > b.adj.at) {
-    for (let i = si - 1; i > b.adj.at; i--) {
-      const x = b.sets[i];
-      if (!x.warm && !x.drop && +(x.r ?? 0) > 0 && (x.done || !oddReps(b, x))) return +(x.r ?? 0);
-    }
-    return b.adj.r;
-  }
-  const loadT = !!(b.tgt && b.tgt.kind === 'load');
-  const lr = loadT ? null : lastRFor(b, si);
-  if (lr != null) return lr;
-  for (let i = si - 1; i >= 0; i--) {
-    const x = b.sets[i];
-    if (!x.warm && !x.drop && +(x.r ?? 0) > 0 && (x.done || !oddReps(b, x))) return +(x.r ?? 0);
-  }
-  const m = +(loadT && b.tgt && +(b.tgt.repMin ?? 0) > 0 ? (b.tgt.repMin ?? 0) : b.plan.repMin);
-  return m > 0 ? m : null;
-}
-
-/* The grey reps of a warm-up or a drop set (V's decision 3 of 2026-10-27;
-   with none, their checkmark would ask for reps): what that row did last time, the warm-up or drop in the same place
-   among the lift's warm-ups or drops in the last session that did it. With
-   none, a drop takes the set before it (its reps, else its grey reps), and a
-   warm-up the top of the range. A lift done twice in this session has no
-   last time of its own, as its working rows have none (lastDup). */
-function warmDropR(b: DraftBlock, si: number): number | null {
-  const s = b.sets[si];
-  if (!s) return null;
-  const warm = !!s.warm;
-  const same = (x: { warm?: boolean | undefined; drop?: boolean | undefined }) =>
-    warm ? !!x.warm : !x.warm && !!x.drop;
-  let k = 0;
-  for (let i = 0; i < si; i++) {
-    const x = b.sets[i];
-    if (x && same(x)) k++;
-  }
-  const d = state.draft;
-  const bi = d ? d.ex.indexOf(b) : -1;
-  const lr = d && !(bi > 0 && lastDup(d, bi)) ? lastRowR(b.exId, d, same, k) : null;
-  if (lr != null) return lr;
-  if (!warm) {
-    const x = si > 0 ? b.sets[si - 1] : undefined;
-    if (!x) return null;
-    return +(x.r ?? 0) > 0 ? +(x.r ?? 0) : greyR(b, si - 1);
-  }
-  const top = +b.plan.repMax;
-  return top > 0 ? top : null;
-}
-
-/* The reps of row k among the rows `same` picks, in the last session before
-   this one that did the lift (its blocks of the lift in order), or null. */
-function lastRowR(
-  exId: string,
-  d: Draft,
-  same: (x: { warm?: boolean | undefined; drop?: boolean | undefined }) => boolean,
-  k: number
-): number | null {
-  let last: Session | null = null;
-  for (const x of state.sessions)
-    if (x.id !== d.id && x.date <= d.date && x.ex.some(e => e.exId === exId) && (!last || sessCmp(last, x) < 0))
-      last = x;
-  if (!last) return null;
-  const rows = last.ex.filter(e => e.exId === exId).flatMap(e => e.sets.filter(same));
-  const r = rows[k] ? +(rows[k].r ?? 0) : 0;
-  return r > 0 ? r : null;
 }
 
 /* Anything the lifter put into a session: a ticked set, typed reps or a
@@ -731,6 +614,7 @@ export function newBlock(
     tgt: sg.tgt,
     easier: sg.easier || null,
     lastR: sg.lastR,
+    lastW: sg.lastW ?? undefined,
     basis: sg.basis || undefined,
     sw: sg.w == null ? null : sg.w,
     sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => {
@@ -793,6 +677,7 @@ export function refreshBlock(b: DraftBlock): void {
     tgt: sg.tgt,
     easier: sg.easier || null,
     lastR: sg.lastR,
+    lastW: sg.lastW ?? undefined,
     basis: sg.basis || undefined,
     lastNote: lastNoteOf(b.exId, d.date),
     sw: sg.w == null ? null : sg.w
@@ -986,17 +871,6 @@ export function assessSet(bi: number, si: number): void {
 
 /* ---------- a set done ---------- */
 
-/** Whether reps are far past anything logged on the lift and its range (a typo: 105 for 10), asked about before they count (not 100 x 105 saved with a gold "Rep PR" and next time asked to beat 124 reps). */
-export function oddReps(b: DraftBlock, s: DraftSet): boolean {
-  const r = +(s.r ?? 0);
-  if (!(r > ODD_REPS)) return false;
-  // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
-  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
-  let best = 0;
-  for (const x of IDX().byEx[b.exId] || []) for (const p of x.pts) best = Math.max(best, p.r);
-  return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);
-}
-
 /* A saved set never has an empty load (the invariant; V: a barbell squat set
    with no weight must not be ticked and sit at 0 lb through the workout). A lift that takes a load has none for a row
    when nothing is typed and nothing shows in grey (a first session of the
@@ -1011,8 +885,7 @@ function noLoadYet(b: DraftBlock, si: number, date: string): boolean {
 }
 
 /* What the app asked of a set, kept with it as it is ticked (391; V 2026-11-12: kept, and shown only when asked for):
-   the load it asked of that row (an adjustment's for the rows under the set it came from, else the exercise's
-   suggestion) and its grey reps, so a later engine can read how a lifter answers what is asked. Each tick keeps what
+   the load it last asked of that row and the reps asked at that load (askedIn), whatever load was typed over it, so a later engine can read how a lifter answers what is asked. Each tick keeps what
    was asked then. A warm-up, a drop set and a RIR check are asked nothing, a workout typed in afterwards was not done
    to what was asked, and an edit keeps what was asked when the set was first ticked; so does a checkmark taken off and
    put back on a set still at the load it was asked for. */
@@ -1021,8 +894,7 @@ export function noteAsked(d: Pick<Draft, 'editingId' | 'past'>, b: DraftBlock, s
   const s = b.sets[si];
   if (!s || d.editingId || d.past) return;
   if (s.sg?.[0] != null && s.w != null && Math.abs(s.w - s.sg[0]) < EPS && !(s.warm || s.drop || s.cal)) return;
-  const w = s.warm || s.drop || s.cal ? null : b.adj && si > b.adj.at ? b.adj.w : (b.sw ?? null);
-  const r = s.warm || s.drop || s.cal ? null : greyR(b, si);
+  const [w, r] = s.warm || s.drop || s.cal ? [null, null] : asked(b, si);
   if (w == null && r == null) delete s.sg;
   else s.sg = [w, r];
 }

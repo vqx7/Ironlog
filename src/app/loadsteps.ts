@@ -4,7 +4,7 @@
    model first (model.ts). */
 
 import type { Plan } from './types';
-import type { ExerciseLike, Model, Suggestion } from './model';
+import type { Ask, ExerciseLike, Model, Why } from './model';
 
 import { UIn, liftModelIn } from './model';
 import { IDXIn, liftReadIn, loadUnitIn } from './analytics';
@@ -25,9 +25,9 @@ import {
   unitOnGrid,
   unitStepIn
 } from './units';
-import { fmtWIn, loadLabelIn, loadNote, roundLoadIn, swapWIn } from './loads';
+import { roundLoadIn } from './loads';
 import { isNum, EPS, EPS_SAME, MILLIONTHS } from './util';
-import { E1_MAX_RIR, LIGHTER_LOAD, jumpCap, jumpPct, rtfAt, e1At } from './formulas';
+import { E1_MAX_RIR, LIGHTER_LOAD, jumpCap, jumpPct, repFloor, rtfAt, e1At } from './formulas';
 import { RACK, loadMode, noE1, rackKind } from './library';
 import { bwRefLoadIn } from './setread';
 /** Plates: a load within this many kilograms of a load the plates make is that load, at the least (a thousandth of a step before). */
@@ -67,7 +67,7 @@ const RACK_READ_N = 12;
    lighter is loadable, last time's own load, which was lifted, is the one
    asked. */
 /** A suggestion put on the nearest step in the unit on screen (onto the rack where the lift has one); going down, never heavier than last time's load. */
-export function snapUnitIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, down?: boolean): Suggestion {
+export function snapUnitIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, down?: boolean): Ask {
   M = liftModelIn(M, ex);
   const plates = res && res.w != null && !ex.timed && !!plateGridIn(M, ex, plan);
   const out = plates ? plateSnap(M, ex, plan, res, down) : gridSnap(M, ex, plan, unitSnap(M, ex, plan, res, down));
@@ -81,7 +81,7 @@ export function snapUnitIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggesti
     out.w <= Math.max(res.top, loadFloorIn(M, ex)) + EPS
   )
     return out;
-  return Math.abs(res.w - res.top) < EPS ? res : swapWIn(M, ex, res, res.top);
+  return Math.abs(res.w - res.top) < EPS ? res : onLoad(res, res.top);
 }
 
 /* A suggestion off the plates' loads moves onto them, as one off a rack does
@@ -92,7 +92,7 @@ export function snapUnitIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggesti
    rounding onto the step in the unit on screen (unitSnap), which counted the
    step from 0 and so missed the bar's (100 kg read in lb as 220, off 45 +
    10n). The words and a reps target follow the load as there (moveIn). */
-function plateSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, down?: boolean): Suggestion {
+function plateSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, down?: boolean): Ask {
   const w = res.w,
     top = res.top;
   if (w == null) return res;
@@ -104,7 +104,7 @@ function plateSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, down
      load itself: kept as the number typed (52.486 kg for
      52.5), the plate line under it would come out a plate short and the next
      step be taken from it, so it would never reach the next plates. The number on screen is the same, so nothing more is said. */
-  if (Math.abs(dn - w) <= t) return Math.abs(dn - w) < EPS ? res : swapWIn(M, ex, res, dn);
+  if (Math.abs(dn - w) <= t) return Math.abs(dn - w) < EPS ? res : onLoad(res, dn);
   /* Up from last time: the heaviest load the plates make not past what was asked, else the next one above last time,
      but never past the heaviest load the lift has (capOfIn: with 102 kg the most there is, 100 kg does not step to 105
      called the heaviest available). */
@@ -112,16 +112,16 @@ function plateSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, down
     up = top != null ? Ls.above(top) : null,
     upOk = up != null && (cap == null || up <= cap + t);
   const nw = !down && top != null && w > top + t ? (dn > top + t ? dn : upOk ? up : dn) : dn;
-  return moveIn(M, ex, plan, res, nw, 'the nearest load your plates make');
+  return moveIn(M, ex, plan, res, nw, 'plates');
 }
 
 /* The snap onto the step in the unit on screen (above). */
-function unitSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, down?: boolean): Suggestion {
+function unitSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, down?: boolean): Ask {
   if (!res || res.w == null || res.top == null || ex.timed) return res;
   if (gymRackIn(M, ex, plan)) return rackSnapIn(M, ex, plan, res);
   const nw = unitGridIn(M, ex, plan, res.top, res.w, down);
   if (nw == null || Math.abs(nw - res.w) < EPS) return res;
-  return moveIn(M, ex, plan, res, nw, `the nearest load in ${UIn(M)}`);
+  return moveIn(M, ex, plan, res, nw, 'unit');
 }
 
 /* The spacing of the loads that exist for a lift, in kg: its own step, the plan's, Your gym's rack,
@@ -221,57 +221,53 @@ export function unitGridIn(
   return cp != null && kgOfIn(M, d) > cp + EPS ? null : kgOfIn(M, d);
 }
 
-/* A suggestion moved to another load (by unitSnap, plateSnap or a rack's snap): the load swapped in, a reps target
-   aimed at the new load, and the step its words name restated. `why` names what the new load is nearest to. */
-function moveIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion, nw: number, why: string): Suggestion {
+/** An ask at another load, its target's load with it, and the reps that were for the load it was. Its words are written after (askwords.ts), so none has to follow. */
+const onLoad = (res: Ask, w: number): Ask => ({
+  ...res,
+  w,
+  ...(res.w != null && res.lastW != null && Math.abs(res.lastW - res.w) < EPS_SAME ? { lastW: w } : {}),
+  tgt: res.tgt && res.tgt.w != null ? { ...res.tgt, w } : res.tgt
+});
+
+/* An ask moved to another load (by unitSnap, plateSnap or a rack's snap), a reps target aimed at the new load. `near`
+   says what the new load is nearest to, for the words. */
+function moveIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, nw: number, near: NonNullable<Ask['near']>): Ask {
   if (res.w == null || Math.abs(nw - res.w) < EPS) return res;
-  const out = swapWIn(M, ex, res, nw);
-  const t = res.tgt;
-  if (t && t.kind === 'reps') {
-    const lbl = `${loadLabelIn(M, ex, nw)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
-    // The target alone: the rest of the words were said of the load done, and swapped they would say it was done here.
-    const said = (target: string): string =>
-      `${res.last ? res.last + ' ' : ''}${lbl} is ${why} to what you did: aim for ${target}.`;
-    const at = t.w ?? res.w,
-      rs = t.rs || [],
-      up = nw > at + EPS;
-    /* A heavier load costing BIG_STEP_REPS or more by the rep formula (12.5 kg dumbbells read in lb going to 30 lb, 9%
-       heavier) is a step up: the bottom of the range in every set, as after any step. */
-    if (up && !smallMoveIn(M, ex, at, nw, rs))
-      return {
-        ...out,
-        text: said(`${plan.repMin}+ reps in every set`),
-        target: `${lbl} for ${plan.repMin}+ reps in every set`,
-        tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest: t.prevBest }
-      };
-    /* Otherwise the reps of equal effort there, plus one, as beating last time is at the same load: 24 kg x 10, 10, 9
-       read in lb is 55 lb, 3.9% heavier, where the same effort is about 25 reps, so 26+, not 30+; 26 kg read in lb is
-       55 lb, 4% lighter, about 34, so 35+, not 30+. Where no set changes by a whole rep the load is the same and last
-       time's reps stand (185 lb shown in kg as 85); with no estimate, a heavier load keeps them too and a lighter one is
-       only swapped in, as before. */
-    const a = repsAtIn(M, ex, plan, at, nw, rs);
-    const over = / (in one set|over (?:your first )?\d+ sets) at /.exec(out.target)?.[1];
-    if (!a || a.same || !over) return up ? { ...out, text: said(out.target) } : out;
-    const target = `${a.total + 1}+ reps ${over} at ${lbl}`;
-    const moved: Suggestion = { ...out, text: said(target), target, tgt: { ...t, w: nw, total: a.total, rs: a.rs } };
-    // A build to more reps before a large step was said of last time's load, so it does not carry to this one.
-    delete moved.buildTo;
-    return moved;
-  }
-  /* The step the words name moves with the load, so they add up to what is
-     shown (not "add 5 lb" to 93.7 lb beside 100 lb, nor "take 5 lb of help
-     off" beside help that moved by another amount). With no
-     load before (a first session), no step is named. */
-  if (res.top == null) return out;
-  const was = fmtWIn(M, res.w - res.top),
-    now = fmtWIn(M, nw - res.top);
-  const say = (t: string): string =>
-    t
-      .replace(`add ${was} ${UIn(M)}`, `add ${now} ${UIn(M)}`)
-      .replace(`take ${was} ${UIn(M)} of help off`, `take ${now} ${UIn(M)} of help off`);
-  out.text =
-    out.last && out.text.startsWith(out.last) ? out.last + say(out.text.slice(out.last.length)) : say(out.text);
-  return out;
+  const out = onLoad(res, nw),
+    t = res.tgt;
+  if (!t || t.kind !== 'reps') return out;
+  const at = t.w ?? res.w,
+    rs = t.rs || [],
+    up = nw > at + EPS;
+  /* A build to more reps before a large step was said of last time's load, so it does not carry to a new target; nor is the
+     new load the heaviest there is, though reps long past the range still say to make them harder. */
+  const why: Why = res.why.k === 'reps only' ? { ...res.why, at: 'fixed' } : { k: 'beat', over: false };
+  const anew = { near, why, buildTo: undefined };
+  /* A heavier load costing BIG_STEP_REPS or more by the rep formula (12.5 kg dumbbells read in lb going to 30 lb, 9%
+     heavier) is a step up: the bottom of the range in every set, as after any step. */
+  if (up && !smallMoveIn(M, ex, at, nw, rs))
+    return { ...out, ...anew, tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest: t.prevBest } };
+  /* Otherwise the reps of equal effort there, plus one, as beating last time is at the same load: 24 kg x 10, 10, 9
+     read in lb is 55 lb, 3.9% heavier, where the same effort is about 25 reps, so 26+, not 30+; 26 kg read in lb is
+     55 lb, 4% lighter, about 34, so 35+, not 30+. Where no set changes by a whole rep the load is the same and last
+     time's reps stand (185 lb shown in kg as 85); with no estimate, a heavier load keeps them too and a lighter one is
+     only swapped in, as before. */
+  const a = repsAtIn(M, ex, plan, at, nw, rs);
+  if (!a || a.same) return up ? { ...out, near } : out;
+  /* The gray reps are what the target counts, one set under the range read at the bottom of it, as last time's are
+     (repFloor); a set at the range's top or past it keeps the reps of equal effort, up to those it did. */
+  const fl = repFloor(
+    a.rs.map(r => ({ r })),
+    plan.repMin
+  );
+  const top = +plan.repMax,
+    even = evenRepsIn(M, ex, plan, at, nw);
+  const gray = (r: number, i: number): number => {
+    const n = a.rs[i];
+    if (n != null && n < top) return fl(n);
+    return Math.max(1, Math.min(Math.floor((even(r) ?? r) + EPS), Math.max(top, r)));
+  };
+  return { ...out, ...anew, lastR: res.lastR.map(gray), lastW: nw, tgt: { ...t, w: nw, total: a.total, rs: a.rs } };
 }
 
 /* Whether a load moved up from `w` to `nw` costs under BIG_STEP_REPS at the most reps a set did, by the rep formula
@@ -285,6 +281,16 @@ function smallMoveIn(M: Model, ex: ExerciseLike, w: number, nw: number, rs: read
   if (!(r > 0) || !(w + bwK > 0)) return false;
   const at = rtfAt(e1At(w + bwK, r), nw + bwK);
   return at != null && r - at < BIG_STEP_REPS;
+}
+
+/** The reps of equal effort at `nw` for reps at `at`, each set read to failure at the plan's reserve; null where the formula gives none. */
+function evenRepsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number, nw: number): (r: number) => number | null {
+  const bwK = bwRefLoadIn(M, ex);
+  const q = Math.min(Math.max(0, isNum(+plan.rir) ? +plan.rir : 0), E1_MAX_RIR);
+  return r => {
+    const f = rtfAt(e1At(at + bwK, r + q), nw + bwK);
+    return f == null ? null : Math.max(0, f - q);
+  };
 }
 
 /* The reps of equal effort at `nw` for last time's reps `rs` at `at`, by the rep formula (e1At and its inverse, each set
@@ -304,13 +310,13 @@ function repsAtIn(
 ): { same: boolean; total: number; rs: number[] } | null {
   const bwK = bwRefLoadIn(M, ex);
   if (noE1(ex) || (ex.bw && !(bwK > 0)) || !rs.length || !(at + bwK > 0) || !(nw + bwK > 0)) return null;
-  const q = Math.min(Math.max(0, isNum(+plan.rir) ? +plan.rir : 0), E1_MAX_RIR);
-  const top = +plan.repMax;
+  const top = +plan.repMax,
+    even = evenRepsIn(M, ex, plan, at, nw);
   const eq: number[] = [];
   for (const r of rs) {
-    const f = rtfAt(e1At(at + bwK, r + q), nw + bwK);
+    const f = even(r);
     if (f == null) return null;
-    eq.push(Math.min(top, Math.max(0, f - q)));
+    eq.push(Math.min(top, f));
   }
   const last = rs.reduce((s, r) => s + r, 0),
     sum = eq.reduce((s, r) => s + r, 0);
@@ -411,7 +417,7 @@ function equipStepIn(M: Model, ex: ExerciseLike | null | undefined): number | nu
    heaviest not past it. A load equal to last time's is left, since it was
    lifted. Engine steps are taken from the rack already, so this is the net
    for multi-step jumps on a rack whose spacing changes. */
-function rackSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion): Suggestion {
+function rackSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
   return listSnapIn(M, ex, plan, res);
 }
 
@@ -419,7 +425,7 @@ function rackSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion): Su
    apart: a load on the rack, or last time's load (it was lifted), is left; up from last time, the
    heaviest weight not past what was asked that is still above last time, else the next one above last time; anything
    else, the heaviest not past it, at least the lightest. */
-function listSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion): Suggestion {
+function listSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
   const w = res.w,
     top = res.top;
   if (w == null || ex.timed) return res;
@@ -441,8 +447,9 @@ function listSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion): Su
     const u = Ls.above(top);
     nw = f != null && u != null && f >= u - EPS_SAME ? f : u;
   } else nw = f ?? Ls.first;
-  const why = Ls.kind === 'rack' ? 'the nearest weight on your rack' : `the nearest load in ${UIn(M)}`;
-  return nw == null || Math.abs(nw - w) < EPS ? res : moveIn(M, ex, plan, res, nw, why);
+  return nw == null || Math.abs(nw - w) < EPS
+    ? res
+    : moveIn(M, ex, plan, res, nw, Ls.kind === 'rack' ? 'rack' : 'unit');
 }
 
 /* Dumbbells and kettlebells come in fixed weights (12 kg dumbbells do not
@@ -590,7 +597,7 @@ export function offGrid(
    that is still above last time; down, to the heaviest not past it, at
    least the lightest. A load equal to last time's is left, since it was
    lifted. */
-function gridSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Suggestion): Suggestion {
+function gridSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
   return listSnapIn(M, ex, plan, res);
 }
 

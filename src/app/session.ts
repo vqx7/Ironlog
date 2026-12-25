@@ -159,7 +159,7 @@ export function sessProgress(d: { ex: DraftBlock[] }): { n: number; k: number; p
    not recorded, so the column cannot say which set this row repeats. The
    later block shows dashes and the whole Last line instead of a wrong row.
    Keyed like sameExOnce: the lift and a lighter block. */
-export function lastDup(d: { ex: DraftBlock[] }, bi: number): boolean {
+export function lastDup(d: { ex: readonly Pick<DraftBlock, 'exId' | 'light'>[] }, bi: number): boolean {
   const b = d.ex[bi];
   return !!b && d.ex.slice(0, bi).some(x => x.exId === b.exId && !!x.light === !!b.light);
 }

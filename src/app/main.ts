@@ -185,6 +185,7 @@ import {
   nextSets,
   noBody,
   oddLoad,
+  oddReps,
   oldOwnTargets,
   pace,
   paceRatios,
@@ -256,7 +257,10 @@ import {
   weekFrom,
   weekStart,
   weekStats,
-  weekStreak
+  weekStreak,
+  greyR,
+  asked,
+  lastRFor
 } from './live';
 import { joinExercises, keepExtra, normalize, plainTemplate, starterRoutine, starterSigs } from './normalize';
 import {
@@ -285,6 +289,7 @@ import {
   cloudPull,
   cloudStop,
   cq,
+  hasUnsent,
   mergeChunk,
   saveNow,
   syncStart,
@@ -353,9 +358,7 @@ import {
   draftBack,
   draftPlanMin,
   fillSets,
-  greyR,
   lastNoteOf,
-  lastRFor,
   livePR,
   loadIn,
   mixCheck,
@@ -664,6 +667,7 @@ function exposeForTests(): void {
     greyU: (b: DraftBlock, si: number, date?: string) => greyU(b, si, date ?? onDate()),
     effU: (b: DraftBlock, si: number, date?: string) => effU(b, si, date ?? onDate()),
     greyR,
+    asked,
     lighterLoad,
     heavierLoad,
     incOf,
@@ -782,6 +786,7 @@ function exposeForTests(): void {
       pick: (x: number, y: number) => map3dPick(x, y),
       want: map3dColors()
     }),
+    hasUnsent,
     cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
     acctUser: () => acct.user,
     acctWaiting: waiting,
@@ -964,6 +969,7 @@ function exposeForTests(): void {
     stallWords,
     atRangeTop,
     oddLoad,
+    oddReps,
     lightZero,
     // Names added since r63 go last, so the earlier builds' suites find theirs in their order (tests/r63.js section 4).
     templateBefore,

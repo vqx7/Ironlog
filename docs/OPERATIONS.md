@@ -14,7 +14,7 @@ Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a re
 with a recommendation), **GATE** (placed before anyone new is invited).
 
 Last checked: 2026-12-23 (2.95.6)
-Backup last seen: 2026-12-22
+Backup last seen: 2026-12-25
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|

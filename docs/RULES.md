@@ -260,12 +260,22 @@ lifter's correction or pick; an edit in which no machine is picked keeps it one 
 of 0 reps is a missed set: kept and shown, counted toward no volume, PR, estimate or trend, read by the next target
 as a set short of the range and as 0 reps, so its session reads below its usual and the target repeats (V, 2026-11-04,
 387-B3), and sets missed never earn a step up (r56.2), and asked about first when its load is well
-under the session's working load (r55.1). A row's grey load is always one a tick takes with no question: a load or
+under the session's working load (r55.1). What the app asks of a lift is numbers with their reason (`Ask`, `Why`, model.ts), settled on loads the lifter can make
+before a word is written, and worded once, last (`wordedIn`, askwords.ts): no code edits a finished sentence or reads a
+number out of one (2.97, NEW-468; `tests/askwords.js`). A row's grey load is always one a tick takes with no question: a load or
 reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
 with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
 oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
 (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A row's
-grey reps are last time's, and what the checkmark saves; the rep a target asks past them is marked beside the grey number
+gray load and its gray reps always belong together, since one tap saves both (V, 2026-12-25; 2.97; `greyRIn`, rowask.ts;
+`tests/gray.js`): the reps are last time's for that set only at last time's load for it. At a load the app raised or
+lowered to they are the set above's there, else the target's own; at any other load, typed, the set above's at that load,
+else what the last set done says it allows at the same effort (last time's 205 x 5 and 175 x 10 never read as 205 x 10).
+A load moved only because the gym or the unit has no such one keeps last time's effort (`evenRepsIn`, loadsteps.ts). A plan
+of one number (5 x 5) shows that number, or last time's past it at the same load. A deload, a lighter day, a return and an
+injury show the reps asked at whatever load is typed; a hold on a deload or a lighter day, two thirds of last time's
+seconds, as its words say. Reps typed that the app would ask about are not copied to the rows under them (`oddRepsIn`).
+What the checkmark saves is what the row shows; the rep a target asks past it is marked beside the grey number
 of the set with the fewest, "+1" (a hold's step, "+5"), only while it reaches the target, and is saved only by plus or by
 typing, so a lifter who checks sets without looking never logs a rep nobody did (V, 2026-12-23, NEW-413; `extraRepAt`,
 worksets.ts). The mark and the count under the target add reps with one function (`repsToward`). Once the app raises the

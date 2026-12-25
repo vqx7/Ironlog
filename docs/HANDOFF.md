@@ -65,20 +65,27 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.96 after it went live: a workout logged on each of V's two phones, then "Copy Diagnostics" from each, and the
+1. 2.96 after it went live: a workout logged on V's second phone, then "Copy Diagnostics" from it, and the
    "Accounts on documents" and "App errors" queries read by V. Then "Erase Everything" and "Remove Photo" delete the old
    copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
-2. **2.97, the training release, being built on `r155`** (V, 2026-12-25: everything in one release, no 2.96.1, no small
-   releases). Its first part is built: the open workout stays the same one whatever saves or syncs, so "Done" and every
-   other answer and Undo works the first time (NEW-467). Next, in this order: each set gets its own ask with no number
-   changed; one rule for the next weight, V seeing every target that moves; then pyramids, back-off sets and percentages.
-   V answered the one page on the plan the same day: every recommendation. The review of 2.96 is in `docs/REVIEWS.md`.
+2. **2.97, the training release, being built on `r155`, draft pull request #169** (V, 2026-12-25: everything in one
+   release, no 2.96.1, no small releases). V answered the one page on the plan the same day: every recommendation.
+   - **Built, part 1:** the open workout stays the same one whatever saves or syncs, so "Done" and every other answer and
+     Undo works the first time (NEW-467). Not tried on a real phone.
+   - **Built, part 2:** the app's ask is numbers with their reason, and its words are made last (`askwords.ts`, NEW-468); a
+     row's gray load and gray reps always belong together (`rowask.ts`, `tests/gray.js`), and "Asked" names the load
+     really asked (NEW-442). No suggested load or target number moved: 122,760 asks on 120 random logs, 2.96 beside it.
+   - **Next, in this order:** one judge of "beaten", for the card, the recap and next time, with the exercise's goal saved
+     with the workout (NEW-438 too); one rule for the next weight, V seeing every target that moves; lines of sets,
+     percentages and holding the weight; what a set counts toward, in one table, and the smaller things; 26-week runs.
+     The page of rules each is built from is `private/2.97-rules.md`.
+   The review of 2.96 is in `docs/REVIEWS.md`.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
-5. The training logic as one release: 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
-   to 3.5. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
+5. The training logic is one release: 2.97 holds what was planned as 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then
+   the screens as one, 3.0: what was planned as 3.1 to 3.6. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
 6. **Remind V before each of these starts** to copy one document from his project into `private/archive/` (his yes,
    2026-12-23): 2.98, `ironlog-spec-units-gear-machines.md`; 2.99, `ironlog-387-audit-report.md`; 3.0,
    `ironlog-research-note-2.92.md`. At 3.0, ask him item 112's question too.
@@ -87,7 +94,8 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- "Copy Diagnostics" from each of his two phones, after a workout on 2.96.
+- "Copy Diagnostics" from his second phone, after a workout on 2.96. The first one's came on 2026-12-25: synced, no
+  difference found, no error kept.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).

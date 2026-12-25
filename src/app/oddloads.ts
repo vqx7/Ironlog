@@ -1,12 +1,12 @@
-/* Loads far off: a set ticked at a load far from the lift's own, under the bar, or at 0
+/* Loads and reps far off: a set ticked at a load far from the lift's own, under the bar, or at 0
    where the lift is loaded, asked about before it is logged; and the load a row of a workout shows in grey, which
    passes over a load far off. Each function that reads the log takes the model first. */
 
-import type { DraftBlock, Unit } from './types';
+import type { DraftBlock, DraftSet, Unit } from './types';
 import type { Model } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
-import { liftReadIn } from './analytics';
+import { IDXIn, liftReadIn } from './analytics';
 import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
@@ -245,4 +245,18 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
       return `${say(w)} is more than ${timesWord(ODD_ADDED_BEST)} the most added on this exercise, ${say(most)}.`;
   }
   return under;
+}
+
+/** Reps past ODD_REPS, and more than ODD_REPS_TIMES the top of the range and anything logged on the lift, are asked about first: a slipped digit (a convention). */
+export const ODD_REPS = 30,
+  ODD_REPS_TIMES = 2;
+/** Whether reps are far past anything logged on the lift and its range (a typo: 105 for 10), asked about before they count (not 100 x 105 saved with a gold "Rep PR" and next time asked to beat 124 reps). */
+export function oddRepsIn(M: Model, b: DraftBlock, s: DraftSet): boolean {
+  const r = +(s.r ?? 0);
+  if (!(r > ODD_REPS)) return false;
+  // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
+  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
+  let best = 0;
+  for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of x.pts) best = Math.max(best, p.r);
+  return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);
 }

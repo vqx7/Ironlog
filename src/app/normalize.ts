@@ -1162,7 +1162,8 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
   const adj = rec(b.adj);
   const adjW = adj ? Number(adj.w) : NaN,
     adjFrom = adj ? Number(adj.from) : NaN,
-    sw = Number(b.sw);
+    sw = Number(b.sw),
+    lastW = Number(b.lastW);
   const prev = arr(b.prev),
     lastR = arr(b.lastR),
     keepRR = arr(b.keepRR),
@@ -1196,6 +1197,8 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
             })
           : [],
+        // The load they are for; absent in older drafts.
+        lastW: b.lastW == null || !isNum(lastW) ? undefined : clampN(b.lastW, LOAD_MIN, LOAD_MAX, 0),
         swappedFrom: typeof b.swappedFrom === 'string' ? fixId(b.swappedFrom) : null,
         cut: b.cut === true ? true : undefined,
         // Added on a lighter day or in a deload, the sets before they were halved, for Finish's offer to the routine; absent otherwise.
@@ -1264,9 +1267,9 @@ const DRAFT_KNOWN: ReadonlySet<string> = new Set(['pics', 'equip', 'begunAt', 'f
    every set field directly, and a check that only confirmed that ex was a
    list let an imported backup carrying a half-written draft throw on first
    paint with no way back. What it is given is read, never written: a save reads the workout on screen this way, and
-   one cleaned in place gave that workout other exercises and sets, so a question still open answered to the old ones
-  . The fields keep the order the draft had them in, and one it lacks goes after them, as every build
-   since r56 has written it. */
+   one cleaned in place gave that workout other exercises and sets, so a question still open answered to the old
+   ones. The fields keep the order the draft had them in, and one it lacks goes after them, as every build since r56 has
+   written it. */
 /** A workout in progress, cleaned field by field (above). */
 function cleanDraft(d: Rec, date: string): DraftLike {
   const startedAt = Number(d.startedAt),

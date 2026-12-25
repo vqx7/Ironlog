@@ -227,9 +227,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="-1"]`); await P.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="-1"]`);
     r = (await P.rows(0))[0];
     ok(r.w === String(185 - BAR_STEP_LB), 'L-8: minus twice from there: 175', r);
+    // 8 reps were done at 185: at 175 the row shows what that load allows (rowask.ts).
+    const at175 = +String(r.r).replace('~', '');
+    ok(/^~/.test(r.r) && at175 > 8 && at175 <= 12, 'L-8: at a step lighter than last time\'s, more reps in grey than the 8 done there', r);
     await P.tap(`${btn('sStep', 0, 0)}[data-sf="r"][data-d="1"]`);
     r = (await P.rows(0))[0];
-    ok(r.r === '9' && !r.done, 'L-8: plus on the reps: one more than the grey 8, not ticked', r);
+    ok(r.r === String(at175 + 1) && !r.done, 'L-8: plus on the reps: one more than the grey ones, not ticked', r);
     /* Each pill says how much one tap adds or takes off, the buttons plain minus and plus (V, 2026-11-30: "− 10 +
        meaning add or subtract 10 lbs"): on the load the lift's own step, the one its ⋯ menu's Load Step shows and sets;
        on reps one. It never follows a number typed. */
