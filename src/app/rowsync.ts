@@ -825,6 +825,12 @@ function deletionsSent(N: Notes, W: Now): void {
     if (!W.out[k] && taken) delete cloud.gone[k];
   }
 }
+/** This phone's own write of `k`, timed `v`, is in the account: said by its answer, or by its row read in where the
+    answer was lost. The workout is then agreed as the copy written, and the photo no longer to be sent. */
+function landed(W: Now, k: string, v: { t: number; dev: string; a: number }, copy: () => DraftLike | null): void {
+  if (k === DRAFT_KEY) agree(W, { t: v.t, dev: v.dev, a: v.a }, copy());
+  if (k === PHOTO_KEY) photoSent(v.t, cloud.uid || '');
+}
 /** Takes the rows read in: this phone's own writes first, then each other row decided by the rule against what this
     phone changed, all of it put into the log in one change, decided against the log as it is then. */
 function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): void {
@@ -853,7 +859,7 @@ function takeRows(N: Notes, W: Now, rows: ReadonlyMap<string, Got>, sd: Said): v
       // Landed after it was superseded: the record is still sent as the log holds it now, later than that write.
       if (o.lost) continue;
       delete W.out[g.k];
-      if (g.k === DRAFT_KEY) agree(W, { t: o.t, dev: o.dev, a: o.a }, o.copy ?? null);
+      landed(W, g.k, o, () => o.copy ?? null);
       continue;
     }
     const m = mine.get(g.k);
@@ -1130,10 +1136,7 @@ function answers(N: Notes, W: Now, sent: readonly RowIn[], ans: Rec, sd: Said): 
     N.rows[g.k] = X;
     if (r && r.body !== null && X.s && sumOf(r.body) !== X.s && X.t === r.t && X.dev === r.dev && X.a === r.a)
       found(N, g.k, 'the account holds another checksum than the copy sent', sumOf(r.body), X.s);
-    if (g.k === DRAFT_KEY && r) {
-      agree(W, { t: r.t, dev: r.dev, a: r.a }, draftCopy(r.body ? parseJson(r.body) : null));
-    }
-    if (g.k === PHOTO_KEY && r) photoSent(r.t, cloud.uid || '');
+    if (r) landed(W, g.k, r, () => draftCopy(r.body ? parseJson(r.body) : null));
     const wb = g.X['was_body'];
     if (typeof wb !== 'string' || !r) continue;
     /* The account took this write over a copy this phone had not seen: the two decided by the one rule, the copy

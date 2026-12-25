@@ -14,7 +14,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - With two accounts on one phone, deleted workouts no longer come back, and a new profile photo no longer goes to the
   other account.
 - After a bad signal, saving goes back to trying quickly as soon as it has worked once.
-- A profile photo you add or remove reaches your account at once, not with the next change.
+- A profile photo you add or remove reaches your account at once, not with the next change. Added on a weak signal, it no
+  longer makes "Sign Out" say that something isn't in your account.
 - If the account is ever put back from a backup, every phone notices and they go on hearing each other.
 - "Switch Back" and the list of devices with "Forget It" are gone from Settings: there is nothing left to switch.
 - "Delete My Account" says that problem reports you sent are kept.

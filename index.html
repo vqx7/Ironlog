@@ -15788,6 +15788,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!W2.out[k2] && taken) delete cloud.gone[k2];
     }
   }
+  function landed(W2, k2, v3, copy) {
+    if (k2 === DRAFT_KEY) agree(W2, { t: v3.t, dev: v3.dev, a: v3.a }, copy());
+    if (k2 === PHOTO_KEY2) photoSent(v3.t, cloud.uid || "");
+  }
   function takeRows(N2, W2, rows2, sd) {
     if (!rows2.size) return;
     otherTab();
@@ -15808,7 +15812,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         N2.rows[g2.k] = X;
         if (o3.lost) continue;
         delete W2.out[g2.k];
-        if (g2.k === DRAFT_KEY) agree(W2, { t: o3.t, dev: o3.dev, a: o3.a }, o3.copy ?? null);
+        landed(W2, g2.k, o3, () => o3.copy ?? null);
         continue;
       }
       const m3 = mine2.get(g2.k);
@@ -16036,10 +16040,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       N2.rows[g2.k] = X;
       if (r4 && r4.body !== null && X.s && sumOf(r4.body) !== X.s && X.t === r4.t && X.dev === r4.dev && X.a === r4.a)
         found(N2, g2.k, "the account holds another checksum than the copy sent", sumOf(r4.body), X.s);
-      if (g2.k === DRAFT_KEY && r4) {
-        agree(W2, { t: r4.t, dev: r4.dev, a: r4.a }, draftCopy(r4.body ? parseJson(r4.body) : null));
-      }
-      if (g2.k === PHOTO_KEY2 && r4) photoSent(r4.t, cloud.uid || "");
+      if (r4) landed(W2, g2.k, r4, () => draftCopy(r4.body ? parseJson(r4.body) : null));
       const wb = g2.X["was_body"];
       if (typeof wb !== "string" || !r4) continue;
       const prev = replaced(g2, wb);

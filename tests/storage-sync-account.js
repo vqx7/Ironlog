@@ -1183,8 +1183,21 @@ async function from_r80b() {
     await refuse(false);
     await F.signOut(false);
     ok(photoIn('f2@example.com') === blue, '8. once the account takes it, Sign Out sends the new photo before taking it off the phone', { acctIsNew: photoIn('f2@example.com') === blue, acctIsOld: photoIn('f2@example.com') === red });
+    // Pieces of a damaged log, kept aside as the app keeps them: one where Settings shows it, one in the log's database.
     await F.signIn('f2@example.com');
     ok((await F.photo()).held === blue, '8. signed back in, the phone shows the new photo');
+    const aside = put => F.ev(put => new Promise((res, rej) => {
+      const L = window.__ironlog, q = L.logKept.db.transaction('meta', put ? 'readwrite' : 'readonly'), m = q.objectStore('meta');
+      if (put) { localStorage.setItem(L.KEY + '.unreadable', '{"sessions":[{"id"'); m.put({ t: '{"cardio":[{', n: 1, b: '' }, 'unread:s-2026-11-1'); q.oncomplete = () => res(null); }
+      else { const k = m.getAllKeys(); q.oncomplete = () => res({ shown: localStorage.getItem(L.KEY + '.unreadable'), kept: k.result.filter(x => String(x).startsWith('unread:')) }); }
+      q.onerror = () => rej(q.error);
+    }), put);
+    await aside(true);
+    const put = await aside(false);
+    await F.signOut(false);
+    const left = await aside(false);
+    ok(put.shown && put.kept.length === 1 && !left.shown && left.kept.length === 0, '8. Sign Out that removes the log removes every damaged piece of it kept aside, by the button itself', { put, left });
+    await F.signIn('f2@example.com');
     // Changed offline, then "Keep on this phone and sign out": kept, and sent when signed back in.
     await F.ctx.setOffline(true); await wait(300);
     await F.pick('#3a3');

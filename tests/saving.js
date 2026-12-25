@@ -229,6 +229,26 @@ const CASES = {
     W.bad((await held()) === null, 'the photo removed is still in the account');
     W.bad(!C.writes.some(w => /photo/.test(JSON.stringify(w))), 'the photo was written as a document');
   },
+  async 'a photo that reached the account with its answer lost is known to be there once the phone reads it, and Sign Out goes through'(W) {
+    for (const closed of [false, true]) {
+      const C = W.account(), how = closed ? 'the app closed before the answer' : 'the signal lost before the answer';
+      let P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) });
+      await W.signIn(P); await W.onRows(P); await W.round(P);
+      W.clock.t += 60000;
+      P.localStorage.setItem(P.E.KEY + '.photo', PHOTO);
+      P.localStorage.setItem(P.E.KEY + '.photoSync', JSON.stringify({ uid: 'u', et: W.clock.t, up: true }));
+      P.edit(S => { S.sessions.push(mk('s8', '2026-12-07')); });
+      P.drop = { kind: 'rows-push', when: 'after', n: 1 };
+      await W.until(P, P.flush());
+      W.bad(P.drop.n < 1, how + ': no answer was lost (the case tests nothing)');
+      W.bad((await C.rows()).some(r => r.kind === 'photo' && JSON.parse(r.body) === PHOTO), how + ': the photo is not in the account (the case tests nothing)');
+      if (closed) P = await W.opened(P);
+      await W.round(P, 3);
+      W.bad(P.E.cloud.status === 'synced' && !P.E.photoPending() && !P.E.hasUnsent(), how + ': the phone still says something is to be sent', [P.E.cloud.status, P.E.photoPending()]);
+      await W.signOut(P, true);
+      W.bad(sess(P) === '', how + ': Sign Out kept the log on the phone as not in the account', sess(P));
+    }
+  },
   async 'the move cut at any request, the app closed there, ends whole at the next opening'(W) {
     let cuts = 0;
     for (const before of [false, true]) for (const when of ['before', 'after']) for (let k = 1; k < 40; k++) {
@@ -735,6 +755,7 @@ const BROKEN = [
   ['an entry that does not read kept aside', [['logstore', "if (typeof text !== 'string' || !unreadableKeep(text)) w.objectStore('meta').put(v, UNREAD_PART + id);", '']], 'a damaged entry with no account'],
   ['what was kept aside going with the log', [['logstore', "    tx.objectStore('meta').delete(IDBKeyRange.bound(UNREAD_PART, UNREAD_PART + '\\uffff'));\n", '    void tx;\n']], 'signed out with the log removed'],
   ["the rows' notes set aside with the log", [['sync', '{ ...notesHeld(), rows: rowsKept(from, notesEpNow()) }', '{ ...notesHeld() }']], 'a log set aside for its account'],
+  ['a photo known to be in the account where its answer was lost', [['rowsync', '      landed(W, g.k, o, () => o.copy ?? null);\n', '      if (g.k !== PHOTO_KEY) landed(W, g.k, o, () => o.copy ?? null);\n']], 'a photo that reached the account with its answer lost'],
   ['the photo sent only to its owner', [['photo', "return n && n.uid !== '' && me && n.uid !== me ? null : photoOf(", 'return n && !me ? null : photoOf(']], 'a photo not yet sent']
 ];
 /** The broken copies made, taken away as the suite ends. */
