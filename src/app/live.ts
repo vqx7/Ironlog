@@ -126,7 +126,7 @@ import {
 } from './coach';
 import { daysOffIn, easierTextIn, suggestCoreIn, suggestIn } from './engine';
 import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
-import { oddLoadIn, lightZeroIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { oddLoadIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
 import {
   bwAtIn,
@@ -367,6 +367,7 @@ export const tapStep = live(tapStepIn);
 export const oddLoad = live(oddLoadIn);
 export const lightZero = live(lightZeroIn);
 /** A row's grey load, and what its load is or will be, with their units, on the workout's date. */
+export const greyFrom = live(greyFromIn);
 export const greyW = live(greyWIn);
 export const effW = live(effWIn);
 export const greyU = live(greyUIn);

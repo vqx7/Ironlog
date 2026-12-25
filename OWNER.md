@@ -2,7 +2,7 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-23. Live: version 2.95.5 (pull request #162, live 2026-12-22, 09:21 PT). The move to the laptop is done. Next: 2.95.6, which waits for your yes before it goes to GitHub, and for your word on its preview before it is merged.
+Last updated: 2026-12-24. Live: version 2.95.8 (pull request #166, merged and approved by you 2026-12-24). The move to the laptop is done. Next: 2.95.9, which waits for your word before it is merged, then 2.96: your go and the two queries are done (2026-12-24), and a fresh backup file from each phone is left, below.
 
 ## Now
 

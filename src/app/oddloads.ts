@@ -23,10 +23,10 @@ import { bwAtIn, bwLoadIn } from './setread';
    shows the last load done. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
    digit stays in its own row, and the rows under it, the step strip on them and a set added keep what they showed
    until it is fixed, or logged as typed, when it is the session's own. After a set the app adjusted from (b.adj),
-   the rows under it carry the adjusted load. */
+   the rows under it carry the adjusted load; after one the lifter tapped Keep under (nx), the load Keep named. */
 /** The row of block `b` the grey load of row `si` comes from: an index, -1 for the block's suggestion, or null for
     none (a warm-up or a drop set). */
-function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): number | null {
+export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): number | null {
   const s = b.sets[si];
   if (!s || s.warm || s.drop) return null;
   for (let i = si - 1; i >= 0; i--) {
@@ -45,7 +45,7 @@ export function greyWIn(M: Model, b: DraftBlock | null | undefined, si: number, 
   if (i < 0) return b.sw == null ? null : b.sw;
   const x = b.sets[i];
   if (!x) return null;
-  return b.adj && b.adj.at === i ? b.adj.w : x.w;
+  return b.adj && b.adj.at === i ? b.adj.w : (x.nx ?? x.w);
 }
 /** What row `si`'s load is or will be: typed, else its grey load. */
 export function effWIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): number | null {
@@ -61,7 +61,8 @@ export function greyUIn(M: Model, b: DraftBlock | null | undefined, si: number, 
   if (i < 0) return b.sw == null ? null : unitOnGrid(b.sw);
   const x = b.sets[i];
   if (!x) return null;
-  return b.adj && b.adj.at === i ? unitOnGrid(b.adj.w) : (x.u ?? null);
+  if (b.adj && b.adj.at === i) return unitOnGrid(b.adj.w);
+  return x.nx != null ? unitOnGrid(x.nx) : (x.u ?? null);
 }
 /** The unit of what a row's load is or will be (effWIn): its own when it has a load, else its grey load's. */
 export function effUIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): Unit | null {

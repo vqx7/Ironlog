@@ -71,7 +71,7 @@ import {
 } from './session';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
-import type { DraftBlock, DraftSet, Routine, PlanItem, NextSetsAdj, Session, Unit } from './types';
+import type { DraftBlock, DraftSet, Routine, PlanItem, Session, Target, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
 import { easesBack, fmtE, setShort, rirShow, wasE } from './display';
@@ -83,8 +83,6 @@ import {
   blkIsOpen,
   blkIsShut,
   blkRef,
-  carried,
-  own,
   keepOpen,
   mixSeen,
   heldAt,
@@ -139,23 +137,16 @@ export function adjOn(): boolean {
   return state.settings.autoAdj !== false;
 }
 
-/** A row's load is the app's, not the lifter's: empty (grey), the suggestion, carried down from a typed load above, or put there by the adjustment. */
-function appLoad(b: DraftBlock | null | undefined, x: DraftSet): boolean {
-  return x.w == null || appMade(b, x);
-}
-/** A row's load is one the app put there (the suggestion, carried down, or the adjustment's), never one the lifter set. */
-export function appMade(b: DraftBlock | null | undefined, x: DraftSet): boolean {
-  if (x.w == null || own.has(x)) return false;
-  return (!!b && x.w === b.sw) || carried.has(x) || !!(b && b.adj && Math.abs(x.w - b.adj.w) < EPS);
-}
+/** Whether a row's load is one the app put there (filled in, carried down, a warm-up's or a drop set's), not the lifter's: any other load is theirs, whatever its number. */
+export const appMade = (x: DraftSet): boolean => x.w != null && x.w === x.ap;
 
 /* A row that holds nothing of the lifter's: not ticked, no reps, no RIR, and
    a load that is empty or only the app's (the suggestion, or carried down).
    Everything that removes or rebuilds rows (− Set, Short on time, a swap)
    takes only these, so typed work is never dropped as a side effect. */
 /** Whether a row holds nothing of the lifter's. */
-export function rowBlank(b: DraftBlock | null | undefined, x: DraftSet): boolean {
-  return !x.done && x.r == null && x.rir == null && appLoad(b, x);
+export function rowBlank(x: DraftSet): boolean {
+  return !x.done && x.r == null && x.rir == null && (x.w == null || appMade(x));
 }
 
 /** Short on time's trim of the session in progress to so many minutes, taking only blank rows (pick.ts, trimPlanIn). */
@@ -163,7 +154,7 @@ export function shortPlan(d: { ex: DraftBlock[] }, mins: number): ReturnType<typ
   return trimPlan(
     d,
     mins,
-    d.ex.map(b => b.sets.map(x => rowBlank(b, x)))
+    d.ex.map(b => b.sets.map(x => rowBlank(x)))
   );
 }
 
@@ -286,7 +277,7 @@ export function draftEntered(d: Draft | null | undefined): boolean {
       b =>
         (b.note && b.note.trim()) ||
         (b.pics && b.pics.length) ||
-        b.sets.some(x => x.done || +(x.r ?? 0) > 0 || !rowBlank(b, x))
+        b.sets.some(x => x.done || +(x.r ?? 0) > 0 || !rowBlank(x))
     )
   )
     return true;
@@ -430,7 +421,7 @@ export function loadOut(ex: { assist?: boolean | undefined }, given: number | nu
 }
 
 /** Seconds a timed hold's minus and plus step by: one second is too fine a step to tap toward a 30 to 60 s hold. */
-export const STEP_SECONDS = 5;
+const STEP_SECONDS = 5;
 
 /** Where minus (`dir` -1) or plus (1) takes row si's load: the lift's next load that way from what the row holds or
     shows in grey, on the workout's date; null where there is none (the lightest, or the heaviest the lift has). The
@@ -441,15 +432,104 @@ export function stepTo(b: DraftBlock, si: number, dir: 1 | -1, date: string): nu
 
 /* ---------- progress, time, the calibration set ---------- */
 
+/* What the app did with a block's loads in this session is read from the rows, never from what is pending: each set keeps
+   the load it was asked for as it was ticked (sg), and a set still to come shows its load. The adjustment (adj) only says
+   why the sets to come moved: it goes once the set it came from is rated after the last one, and stays when the lifter
+   types another load over it. */
+/** The load the next set to come is at, typed or gray, or null with none left. */
+export function loadAhead(b: DraftBlock): number | null {
+  const i = nextSet(b, x => !x.warm && !x.drop && !x.done);
+  return i < 0 ? null : effW(b, i, state.draft?.date ?? today());
+}
+/** Whether the app raised a block's sets above its target's load: a set was asked for more and done at more, or the next
+    one is asked for more and still at more. Every rep at the target's load or heavier then counts toward the target. */
+export function raisedByApp(b: DraftBlock): boolean {
+  if (!b.tgt) return false;
+  const tw = Number(b.tgt.w);
+  const over = (w: number | null | undefined): boolean => w != null && w > tw + EPS_SAME;
+  if (b.sets.some(x => x.done && !x.warm && !x.drop && over(x.sg?.[0]) && over(x.w))) return true;
+  return !!b.adj && b.adj.up && over(b.adj.w) && over(loadAhead(b));
+}
+
+/* The reps a list of sets puts toward a reps target, the one count: today's score reads the sets done with it, and the
+   mark of the rep still missing (extraRepAt) reads every row as it would be logged.
+   Every set done at one load heavier than the target's counts, since a heavier set is at least as hard as the same reps
+   at the target's load, and the next target is then read at that load (else leg press 1,000 x 15, 15, 14 against 990 for
+   37+ reads "Nothing logged at 990 yet", since the estimate the heavier sets are judged by stops at 12 reps to
+   failure). With loads the lifter mixed (1,000 x 13, then 990 x 12 twice) the next target reads only the sets at the
+   target's load, so this does too, and a heavier set is judged by its estimate (counting it would say Beaten while the
+   next target repeated).
+   Once the app itself has raised the sets (raisedByApp), every rep at the target's load or heavier counts, those past
+   the top of the range too: the set that went past it is what raised them, and taking the app's own advice never makes
+   a target harder to reach (V, 2026-12-23).
+   Only the first n sets count, n being last time's set count, and reps past the top count as the top, as the target
+   counted them (not for a target set past the range on purpose). */
+/** What a list of sets puts toward a reps target: the reps, and whether any was at a heavier load; null when none of them counts. */
+function repsToward(
+  b: DraftBlock,
+  t: Target,
+  sets: readonly Pick<DraftSet, 'w' | 'r'>[]
+): { n: number; heavier: boolean } | null {
+  const tw = t.w ?? 0,
+    loadOf = (x: Pick<DraftSet, 'w'>): number => +(x.w ?? 0) || 0;
+  const did = sets.filter(x => +(x.r ?? 0) > 0);
+  const raised = raisedByApp(b),
+    w0 = did[0] ? loadOf(did[0]) : 0;
+  const oneUp = w0 > tw + EPS_SAME && did.every(x => Math.abs(loadOf(x) - w0) < EPS_SAME);
+  const at = did.filter(x => (raised || oneUp ? loadOf(x) > tw - EPS_SAME : Math.abs(loadOf(x) - tw) < EPS_SAME));
+  if (!at.length) return null;
+  const tn = t.n ?? 0,
+    cnt = tn > 0 ? at.slice(0, tn) : at,
+    hi = +b.plan.repMax;
+  const cap = !raised && hi > 0 && (t.total ?? 0) < hi * (tn > 0 ? tn : cnt.length) ? hi : Infinity;
+  return {
+    n: cnt.reduce((a, x) => a + Math.min(+(x.r ?? 0), cap), 0),
+    heavier: cnt.some(x => loadOf(x) > tw + EPS_SAME)
+  };
+}
+
+/** How much one tap on plus adds to a set's reps, or to a hold's seconds. */
+export const repStep = (ex: { timed?: boolean | undefined }): number => (ex.timed ? STEP_SECONDS : 1);
+
+/* The rep a target asks past last time's (V, 2026-12-23). The gray reps are last time's, which is what the checkmark
+   saves, so they add up to one short of the target and nothing said where the other rep goes. It is marked beside the
+   gray number of the set with the fewest reps, the last of them on a tie, and is saved only by plus or by typing: in the
+   gray number itself, a lifter who checks sets without looking would log a rep never done each week, until the load
+   went up on them. Only while one tap there reaches the target, so a set gone better takes it away and a set gone worse
+   does not ask for its reps back; never on a set at the top of the range. */
+/** The row where one more rep (or a hold's step) reaches the block's target, or -1 with none to mark. */
+export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: DraftBlock): number {
+  const t = b.tgt;
+  // Trimmed to fewer sets than the target counts, nothing is beaten (blockProgress), so nothing is asked past them.
+  if (!t || t.kind !== 'reps' || d.editingId || d.past || effTarget(b) !== t) return -1;
+  const step = repStep(EX(b.exId)),
+    hi = +b.plan.repMax,
+    total = t.total ?? 0;
+  const rows = b.sets.flatMap((x, i) =>
+    x.warm || x.drop ? [] : [{ i, open: !x.done && x.r == null, w: effW(b, i, d.date), r: x.r ?? greyR(b, i) }]
+  );
+  const reaches = (at: number): boolean =>
+    (repsToward(
+      b,
+      t,
+      rows.map(x => (x.i === at ? { w: x.w, r: +(x.r ?? 0) + step } : x))
+    )?.n ?? 0) > total;
+  if (reaches(-1)) return -1;
+  let best: { i: number; r: number } | null = null;
+  for (const x of rows) {
+    const r = +(x.r ?? 0);
+    if (x.open && r > 0 && !(hi > 0 && r >= hi) && (!best || r <= best.r) && reaches(x.i)) best = { i: x.i, r };
+  }
+  return best ? best.i : -1;
+}
+
 /* Live score for one block against its target. Only sets marked done, not
    warm-up, with reps, at or above the target load count. Reps are compared
    only at the target load; anything heavier is judged on estimated 1RM
    against your previous best, each set at the load it stands for, as PRs are
    judged (prSameLoad: the same load in the other unit beats nothing).
    Estimates in whole pounds, and on an isolation lift the set itself, never
-   a 1RM. Only the first n sets at the target load count, n being
-   last time's set count; reps past the top count as the top, as the target
-   counted them (not for a target set past the range on purpose). With
+   a 1RM. The reps that count are repsToward's. With
    fewer sets than last time, nothing is beaten: the one rule repeats the
    target. Drop sets are extra work after the working sets,
    never part of the target; nor a set past the plan's count. */
@@ -462,7 +542,8 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   const bw = bwRefLoad(ex);
   const done = b.sets.filter(s => s.done && !s.warm && !s.drop && +(s.r ?? 0) > 0);
   if (!done.length) return { text: '', beat: false };
-  const tw = t.w ?? 0;
+  const tw = t.w ?? 0,
+    raised = raisedByApp(b);
   const heavier = done.filter(s => (+(s.w ?? 0) || 0) > tw + EPS_SAME);
   let heavyBeat = false,
     heavyTxt = '';
@@ -494,32 +575,24 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
       heavyTxt = iso
         ? heavyBeat
           ? `Beaten by load: ${setW}${yet ? ', your best yet' : ''}`
-          : `Heavier than target: ${setW}`
+          : raised
+            ? ''
+            : `Heavier than target: ${setW}`
         : heavyBeat
           ? `Beaten by load: ${fmtE(ex, best)} ${liftU(ex)} estimated${wasE(ex, best, t.prevBest) ? `, previous best ${wasE(ex, best, t.prevBest)}` : ''}`
-          : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t.prevBest)}`;
+          : raised
+            ? ''
+            : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t.prevBest)}`;
     }
   }
   if (t.kind === 'reps') {
-    /* Every set done at one load heavier than the target's counts toward its
-       reps, since a heavier set is at least as hard as the same reps at the
-       target's load, and the next target is then read at that load (else leg press 1,000 x 15, 15, 14 against 990 for 37+ reads "Nothing
-       logged at 990 yet", since the estimate the heavier sets are judged by
-       stops at 12 reps to failure). With loads mixed (1,000 x 13, then 990 x
-       12 twice) the next target reads only the sets at the target's load, so
-       this line does too, and a heavier set is judged by its estimate (counting
-       it would say Beaten while the next target repeated). */
-    const w0 = +(done[0]?.w ?? 0) || 0;
-    const oneUp = w0 > tw + EPS_SAME && done.every(s => Math.abs((+(s.w ?? 0) || 0) - w0) < EPS_SAME);
-    const atUp = oneUp ? done : done.filter(s => Math.abs((+(s.w ?? 0) || 0) - tw) < EPS_SAME);
-    if (!atUp.length) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: heavyBeat };
+    const got = repsToward(b, t, done);
+    if (!got) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: heavyBeat };
     const tn = t.n ?? 0,
-      total = t.total ?? 0;
-    const cnt = tn > 0 ? atUp.slice(0, tn) : atUp;
-    const where = cnt.some(s => (+(s.w ?? 0) || 0) > tw + EPS_SAME) ? 'at that load or heavier' : 'at that load';
-    const hi = +b.plan.repMax,
-      cap = hi > 0 && total < hi * (tn > 0 ? tn : cnt.length) ? hi : Infinity;
-    const n = cnt.reduce((a, s) => a + Math.min(+(s.r ?? 0), cap), 0);
+      total = t.total ?? 0,
+      n = got.n;
+    // Raised by the app, the target's own line says the load its reps count at.
+    const where = raised ? '' : got.heavier ? ' at that load or heavier' : ' at that load';
     const sx = ex.timed ? 's' : '',
       u = ex.timed ? 's' : ' reps';
     const fewer = t !== t0,
@@ -527,8 +600,8 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
         fewer && n > total
           ? `${n}${u} over ${tn} set${tn === 1 ? '' : 's'}, last time ${total}${sx} over those. Fewer sets than usual: the target stays for next time`
           : n > total
-            ? `Beaten: ${n}${u} ${where}, last time ${total}${sx}`
-            : `${n}${sx} of ${total + 1}${u} so far ${where}`;
+            ? `Beaten: ${n}${u}${where}, last time ${total}${sx}`
+            : `${n}${sx} of ${total + 1}${u} so far${where}`;
     return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: !fewer && (n > total || heavyBeat) };
   }
   const rows = b.sets.filter(s => !s.warm && !s.drop),
@@ -537,7 +610,7 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   const hit = rows
     .slice(0, planned)
     .filter(s => s.done && +(s.r ?? 0) > 0 && (+(s.w ?? 0) || 0) >= tw - EPS_SAME && +(s.r ?? 0) >= rm).length;
-  const base = `${hit} of ${planned} sets hit ${rm}${ex.timed ? 's' : ''}+ at that load`;
+  const base = `${hit} of ${planned} sets hit ${rm}${ex.timed ? 's' : ''}+${raised ? '' : ' at that load'}`;
   return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: (planned > 0 && hit >= planned) || heavyBeat };
 }
 
@@ -708,8 +781,6 @@ export function takeBackMachine(d: { ex: DraftBlock[] }, cards: readonly DraftBl
 export function refreshBlock(b: DraftBlock): void {
   const d = state.draft;
   if (!d || !b) return;
-  const old = b.sets.find(x => !x.done && !x.warm);
-  const oldW = b.sw !== undefined ? b.sw : old ? old.w : null;
   const sg = suggest(b.exId, b.plan, { deload: !!d.deload, light: !!d.light || !!b.light, before: d.date });
   Object.assign(b, {
     inj: sg.inj || null,
@@ -726,9 +797,7 @@ export function refreshBlock(b: DraftBlock): void {
     lastNote: lastNoteOf(b.exId, d.date),
     sw: sg.w == null ? null : sg.w
   });
-  for (const x of b.sets)
-    if (!x.done && !x.warm && !x.drop && x.r == null && x.w === oldW && !carried.has(x) && !own.has(x))
-      madeLoad(x, sg.w ?? null);
+  refill(b);
 }
 
 /* A workout set aside comes back to a log that may have changed while it waited: the session edited saved, a past
@@ -824,40 +893,53 @@ export function blockWords(b: DraftBlock): void {
 
 /* ---------- the next sets adjusted (the rule is nextSetsIn's) ---------- */
 
-/** Keeps a block's adjustment on the set it came from after rows move (or drops it when that set is gone, undone or no longer a working set). Called inside a change given to act. */
+/** After a block's rows are added, removed, moved or change kind: its adjustment stays on the set it came from (or goes, when that set is gone, undone or no longer a working set), and the rows the app fills in follow. Called inside a change given to act. */
 export function adjSync(b: DraftBlock | null | undefined): void {
-  if (!b || !b.adj) return;
-  const rid = b.adj.rid;
-  const src = adjSrc.get(b) || (typeof rid === 'string' ? b.sets.find(x => x.rid === rid) : undefined);
-  if (!src) return;
-  adjSrc.set(b, src);
-  const i = b.sets.indexOf(src);
-  if (i < 0 || src.warm || src.drop || !src.done) {
-    const prev = { ...b.adj };
-    delete b.adj;
-    adjSrc.delete(b);
-    adjRows(b, prev, null);
-    return;
+  if (!b) return;
+  const adj = b.adj;
+  const src = adj && (adjSrc.get(b) || (typeof adj.rid === 'string' ? b.sets.find(x => x.rid === adj.rid) : undefined));
+  if (adj && src) {
+    const i = b.sets.indexOf(src);
+    if (i < 0 || src.warm || src.drop || !src.done) {
+      delete b.adj;
+      adjSrc.delete(b);
+    } else {
+      adjSrc.set(b, src);
+      adj.at = i;
+    }
   }
-  b.adj.at = i;
+  refill(b);
 }
 
-/* With "Fill In Suggested Loads" on, the rows hold the app's numbers rather
-   than grey ones: those still on the old load (not done, not typed) take the
-   new one, and go back when the adjustment is undone, Kept, or replaced. */
-export function adjRows(b: DraftBlock, prev: NextSetsAdj | null, next: NextSetsAdj | null): void {
-  const rows = (at: number, f: (x: DraftSet) => void): void =>
-    b.sets.forEach((x, i) => {
-      if (i > at && !x.done && !x.warm && !x.drop && x.w != null) f(x);
-    });
-  if (prev && (!next || next.at !== prev.at || next.w !== prev.w))
-    rows(prev.at, x => {
-      if (x.w != null && !own.has(x) && Math.abs(x.w - prev.w) < EPS) madeLoad(x, prev.from);
-    });
-  if (next)
-    rows(next.at, x => {
-      if (x.w != null && Math.abs(x.w - next.from) < EPS && appMade(b, x)) madeLoad(x, next.w);
-    });
+/* A workout begun on an older build doesn't say whose its loads are. Its rows still to come are read once, as the app
+   starts, as that build read them: filled in, a load that is the suggestion or the adjusted one is the app's, any other the
+   lifter's; marked either way, no later start reads them again. */
+/** The rows of the workout in progress holding a load an older build left unmarked, and whether each is the app's; null when there are none. */
+export function oldFilled(): (readonly [DraftSet, boolean])[] | null {
+  if (!fillLoads() || !state.draft) return null;
+  const rows = state.draft.ex.flatMap(b =>
+    b.sets.flatMap(x =>
+      x.w == null || x.ap !== undefined || x.done || x.warm || x.drop
+        ? []
+        : [[x, x.w === b.sw || (!!b.adj && Math.abs(x.w - b.adj.w) < EPS)] as const]
+    )
+  );
+  return rows.length ? rows : null;
+}
+
+/* The one rule of a load the app fills in: a row holds what it would show in gray (greyWIn), so whatever changes that (a
+   load typed, stepped or cleared, a set ticked, rated or corrected, Keep, a new suggestion) ends here. Only a load the
+   app put there moves (appMade), or, with "Fill In Suggested Loads" on, a row nothing was put in; the lifter's
+   never does, nor a row they emptied, which shows gray. */
+/** Gives each row still to come that the app fills in the load it shows in gray now, or none with loads shown in gray. Called inside a change given to act. */
+export function refill(b: DraftBlock): void {
+  const date = state.draft?.date ?? today(),
+    fill = fillLoads();
+  b.sets.forEach((x, i) => {
+    if (x.done || x.warm || x.drop || !(x.w == null ? fill && x.ap !== null : appMade(x))) return;
+    if (fill) setLoad(x, greyW(b, i, date), greyU(b, i, date), 'app');
+    else setLoad(x, null, null, 'app');
+  });
 }
 
 /* After a set is ticked, unticked or changed: judged again. Which rows are
@@ -870,10 +952,13 @@ export function assessSet(bi: number, si: number): void {
   const b = d && d.ex[bi];
   const s = b && b.sets[si];
   if (!d || !b || !s) return;
-  const prev = b.adj ? { ...b.adj } : null;
-  const appL = (x: DraftSet): boolean => appLoad(b, x) || (!!prev && x.w != null && Math.abs(x.w - prev.w) < EPS);
-  const rest = b.sets.some((x, i) => i > si && !x.done && !x.warm && !x.drop && appL(x));
-  if (b.adj && b.adj.at >= si) {
+  // The next sets follow the last set that moved them: one above it, rated or corrected since, leaves them as they are.
+  if (b.adj && b.adj.at > si) {
+    refill(b);
+    return;
+  }
+  const rest = b.sets.some((x, i) => i > si && !x.done && !x.warm && !x.drop && (x.w == null || appMade(x)));
+  if (b.adj && b.adj.at === si) {
     delete b.adj;
     adjSrc.delete(b);
   }
@@ -896,7 +981,7 @@ export function assessSet(bi: number, si: number): void {
       adjSrc.set(b, s);
     }
   }
-  adjRows(b, prev, b.adj || null);
+  refill(b);
 }
 
 /* ---------- a set done ---------- */
@@ -929,11 +1014,13 @@ function noLoadYet(b: DraftBlock, si: number, date: string): boolean {
    the load it asked of that row (an adjustment's for the rows under the set it came from, else the exercise's
    suggestion) and its grey reps, so a later engine can read how a lifter answers what is asked. Each tick keeps what
    was asked then. A warm-up, a drop set and a RIR check are asked nothing, a workout typed in afterwards was not done
-   to what was asked, and an edit keeps what was asked when the set was first ticked. */
+   to what was asked, and an edit keeps what was asked when the set was first ticked; so does a checkmark taken off and
+   put back on a set still at the load it was asked for. */
 /** Keeps on row si what the app asked of it, as it is ticked. */
 export function noteAsked(d: Pick<Draft, 'editingId' | 'past'>, b: DraftBlock, si: number): void {
   const s = b.sets[si];
   if (!s || d.editingId || d.past) return;
+  if (s.sg?.[0] != null && s.w != null && Math.abs(s.w - s.sg[0]) < EPS && !(s.warm || s.drop || s.cal)) return;
   const w = s.warm || s.drop || s.cal ? null : b.adj && si > b.adj.at ? b.adj.w : (b.sw ?? null);
   const r = s.warm || s.drop || s.cal ? null : greyR(b, si);
   if (w == null && r == null) delete s.sg;
@@ -942,14 +1029,23 @@ export function noteAsked(d: Pick<Draft, 'editingId' | 'past'>, b: DraftBlock, s
 
 /* A set being ticked takes its grey load, so a saved set never has an empty
    load that would be stored as 0. Called inside a change given to act. */
-/** A row about to be ticked takes the load it shows in grey. */
+/** A row about to be ticked takes the load it shows in grey, which is still the app's (freeLoad reads that on an untick). */
 export function settleLoad(b: DraftBlock | null | undefined, si: number, date: string): void {
   const s = b && b.sets[si];
-  if (!s || s.w != null) return;
-  const g = greyW(b, si, date);
-  if (g == null) return;
   // Taken as it is shown, with the unit of the row it is carried from or the one the app made it in.
-  setLoad(s, g, greyU(b, si, date));
+  if (s && s.w == null) setLoad(s, greyW(b, si, date), greyU(b, si, date), 'app');
+}
+/* A set unticked: a load the app gave that is still what the row would show goes back to the app, gray or filled in, so a
+   tick by mistake leaves nothing behind. One the lifter typed stays, and so does one the set was done at that the row
+   would no longer show: both are theirs. Called inside a change given to act. */
+/** The load of a row just unticked, given back to the app or kept as the lifter's (above). */
+export function freeLoad(b: DraftBlock, si: number, date: string): void {
+  const s = b.sets[si];
+  if (!s || s.w == null || s.ap === null) return;
+  const g = greyW(b, si, date);
+  if (g != null && Math.abs(s.w - g) < EPS) setLoad(s, null, null, 'app');
+  else setLoad(s, s.w, s.u, 'me');
+  refill(b);
 }
 
 /* One place that marks a set done or not done, so the checkmark and
@@ -1024,8 +1120,6 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     return;
   }
   const wasPR = rowPR(b, si, d);
-  // A load far off, logged as typed: filled in, the rows under it take it now, as they show it in grey (carryLoad).
-  const farLogged = val && fillLoads() && W.oddOk === okKey && oddLoad(b, si, d.date) != null;
   act(
     () => {
       if (val) {
@@ -1033,7 +1127,6 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
         noteAsked(d, b, si);
       }
       s.done = val;
-      if (farLogged) carryLoad(b, si, d.date);
       assessSet(bi, si);
     },
     { inProgress: true }
@@ -1408,23 +1501,6 @@ export function mixCheck(bi: number, si: number): void {
   });
 }
 
-/* Filled in, a row holds what it would show in grey: a load typed on a working set, changed or cleared, gives the rows
-   under it that hold the app's load (appLoad: the suggestion, a load carried down or the adjustment's) what they now
-   show in grey, so they follow it up to a row the lifter typed, whose own rows follow that row. A load the app would ask
-   about and not yet ticked stays in its own row (greyWIn), and is carried once it is logged as typed. Called inside a
-   change given to act. */
-export function carryLoad(b: DraftBlock, si: number, date: string): void {
-  const s = b.sets[si];
-  if (!s || s.warm || s.drop) return;
-  if (s.w != null && !s.done && oddLoad(b, si, date) != null) return;
-  for (let j = si + 1; j < b.sets.length; j++) {
-    const x = b.sets[j];
-    if (!x || x.warm || x.drop || x.done || !appLoad(b, x)) continue;
-    setLoad(x, greyW(b, j, date), greyU(b, j, date));
-    carried.add(x);
-  }
-}
-
 /* ---------- folds and order ---------- */
 
 /* A done exercise brings up the next one not done below it or, with none
@@ -1584,7 +1660,7 @@ export function moveBlock(a: number, b: number): boolean {
    edit from History, and never past the same lift (Last and grey reps read
    repeats of a lift by order), nor between two halves of a superset. */
 const blockUntouched = (b: DraftBlock | undefined): boolean =>
-  !!b && !b.sets.some(x => x.done) && b.sets.every(x => rowBlank(b, x));
+  !!b && !b.sets.some(x => x.done) && b.sets.every(x => rowBlank(x));
 
 /** Where a block whose first set was just ticked moves up to, or -1. */
 export function orderAt(b: DraftBlock): number {
@@ -1743,7 +1819,7 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
         const { at: si, row: x, added: isNew } = rowForNew(b);
         if (isNew) added++;
         // With the unit it was typed in (parseSets), else the one the app made it in.
-        setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null));
+        setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null), 'me');
         x.r = p.r;
         x.rir = p.rir;
         x.done = !oddLoad(b, si, d.date) && !oddReps(b, x);

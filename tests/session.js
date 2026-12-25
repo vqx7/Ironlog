@@ -4018,12 +4018,19 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const m = await P.modal();
     ok64(m && m.kind === 'confirm' && /10\slb, typed, not ticked/.test(m.text), 'a drop set whose load the lifter typed is asked about', m && m.text);
     if (m) await P.ev(() => window.__ironlog.ACT.mClose());
-    // After a reload the app no longer knows whose load it is, so it asks, and does not call typed what it only read back.
+    // Whose load it is, is kept with the row (2.95.9), so a reload changes nothing: the app's goes quietly, a typed one is asked about.
     await P.ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; b.sets = b.sets.filter(x => !x.drop); L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(700);
     await P.page.reload(); await wait(900);
     await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(250);
+    ok64((await sets()) === 's+ s+ s+' && !(await P.modal()), 'after a reload the app\'s own drop set still goes on one tap, nothing asked', { now: await sets(), modal: await P.modal() });
+    if (await P.modal()) await P.ev(() => window.__ironlog.ACT.mClose());
+    await P.ev(() => window.__ironlog.ACT.dropAdd({ dataset: { b: '0' } })); await wait(250);
+    if (await P.page.$('#view [data-act="bOpen"][data-b="0"]')) await P.tap('#view [data-act="bOpen"][data-b="0"]', 300);
+    await P.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${(await sets()).split(' ').indexOf('d')}"]`, '10'); await P.ev(() => document.activeElement && document.activeElement.blur()); await wait(700);
+    await P.page.reload(); await wait(900);
+    await P.ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await wait(250);
     const m2 = await P.modal();
-    ok64(m2 && m2.kind === 'confirm' && /\d\slb, not ticked/.test(m2.text) && !/typed/.test(m2.text), 'after a reload it asks, without saying the load was typed', m2 && m2.text);
+    ok64(m2 && m2.kind === 'confirm' && /10\slb, typed, not ticked/.test(m2.text), 'after a reload a drop set whose load the lifter typed is still asked about, as typed', m2 && m2.text);
     if (m2) await P.ev(() => window.__ironlog.ACT.mClose());
     // A drop set added and never done is a set left as Finish counts them; it leaves no lift short of its usual sets, so nothing is said of the next target.
     await P.ev(() => { const L = window.__ironlog, d = L.state.draft; d.ex.splice(1); d.ex[0].sets = d.ex[0].sets.filter(x => !x.drop); L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(300);

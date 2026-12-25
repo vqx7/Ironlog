@@ -1099,7 +1099,7 @@ function askedOf(x: Rec): Asked | null {
   return w === undefined || r === undefined || (w == null && r == null) ? null : [w, r];
 }
 /** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
-const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'u']);
+const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);
 
 /* The unit a load was entered in, kept beside it. A load of 0 (or none) has none. A number typed or made in a unit lies
    on that unit's 0.05 steps and on no other's (unitOnGrid), so its number gives its unit, and the log is saved and sent
@@ -1136,6 +1136,10 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
         ...(typeof x.rid === 'string' ? { rid: fixId(x.rid) } : {}),
         // What the app asked of it once ticked (391), after the id.
         ...(sg ? { sg } : {}),
+        // The load Keep put the sets under it at.
+        ...(isNum(x.nx) ? { nx: clampN(x.nx, LOAD_MIN, LOAD_MAX, 0) } : {}),
+        // The load the app put in it, null for one the lifter typed or emptied.
+        ...(x.ap === null ? { ap: null } : isNum(x.ap) ? { ap: clampN(x.ap, LOAD_MIN, LOAD_MAX, 0) } : {}),
         // The unit its load was entered in, last.
         ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u)
       },

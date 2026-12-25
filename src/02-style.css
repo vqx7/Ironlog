@@ -741,7 +741,7 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 /* r44: a Last column (last time's set) beside the load, and the warm-up and
    drop marking on the set number instead of its own column, so the inputs
    keep the width they had at 320 px. */
-.sg{position:relative;display:grid;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;align-items:center;margin-top:6px}
+.sg{--shift:9px;--gap:4px;position:relative;display:grid;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;align-items:center;margin-top:6px}
 .sg.head{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin-top:12px}
 /* The exercise's badge, at the end of the line under its name: its unit, a quiet button like the round ones above it,
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
@@ -772,6 +772,14 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .sg .ls{font:600 12px/1.15 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);text-align:center;overflow-wrap:anywhere}
 @media (max-width:360px){.sg input::placeholder{font-size:13px;letter-spacing:-.02em}}
 .sg input{text-align:center;padding:6px 4px;font-variant-numeric:tabular-nums;font-weight:600}
+.sg input::placeholder{color:var(--muted)}
+/* The rep a target asks past last time's, beside the gray number of the set it falls on (extraRepAt): placed over the
+   reps field's own column, after its digits, so the row keeps its height. A mark, not a button. The number stays
+   centered where the field has room for both; beside a RIR column, or on a narrow phone, the two are centered together
+   (--shift, how far the number gives way). */
+.sg input.more{padding-right:calc(4px + 2*var(--shift))}
+.sg .xrep{position:absolute;grid-column:4/5;grid-row:1/2;top:50%;left:calc(50% + var(--digits)*.3em + var(--gap) - var(--shift));transform:translateY(-50%);font:700 15px/1 var(--font);font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--volt-line) 88%,var(--ink));pointer-events:none}
+@media (max-width:360px){.block .sg,.block .sg.norir{--shift:8px;--gap:2px}.sg input.more{padding-left:0;padding-right:calc(2*var(--shift))}.sg .xrep{font-size:13px;letter-spacing:-.02em}}
 .sg select{text-align:center;padding:6px 2px;min-height:44px}
 .sg select.unset{color:var(--muted)}
 .sg.done input,.sg.done select{border-color:color-mix(in srgb,var(--volt-line) 55%,transparent);background:var(--volt-soft)}
@@ -792,7 +800,7 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .stepr-b[data-d="1"]{padding-left:8px}
 .stepr-v{position:relative;z-index:1;flex:1 1 auto;margin:0 -12px;display:flex;align-items:baseline;justify-content:center;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .stepr-v b{font-size:14px;font-weight:700}
-.sg.norir{grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) 44px}
+.sg.norir{--shift:0px;--gap:6px;grid-template-columns:24px 42px minmax(0,1.3fr) minmax(0,1fr) 44px}
 .sg .n.drop{color:var(--blue)}
 /* A drop set sits under its set (r66, 375): set in on a quiet band, its Last column naming it. */
 .sg.sgdrop{margin-left:14px;padding-left:6px;border-left:2px solid var(--blue);border-radius:0 var(--r-sm) var(--r-sm) 0}

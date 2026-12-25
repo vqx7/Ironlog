@@ -14,14 +14,16 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-- 2.92 to 2.95.6 are live (2.95.6 on 2026-12-23, pull request #164, merged by V, build r150). Stack 1 ended with 2.95.5.
-- **2.95.7 is built** on the branch `r151` (build r151), pull request #165, on `main` since 2.95.6 merged: where a typed
-  set goes (NEW-434), a calibration set's help on an assisted machine (NEW-436), what a tracker row names (NEW-433), why
-  two suites stop on the standalone build (NEW-435, not a problem), and GitHub's shards shared out by time. Not merged
-  without V's word.
-- **2.95.8 is built** on the branch `r152` (build r152), stacked on r151: one reading of what kind of week it was
-  (NEW-396 to NEW-400, NEW-416). Not merged until the whole `npm test` has passed, the engine suite run to its end, and
-  V has seen the list of every number that changes.
+- 2.92 to 2.95.8 are live, each merged and approved by V: 2.95.6 (#164) on 2026-12-23, 2.95.7 (#165) and 2.95.8 (#166,
+  build r152) on 2026-12-24. Stack 1 ended with 2.95.5.
+- **2.95.9 is built** on the branch `r153` (build r153), its pull request on `main`, on V's yes to its drawings
+  (2026-12-23): the extra rep marked beside the gray reps, and a target that follows a raise (NEW-413 to NEW-415, NEW-437).
+  The checks before the push found raised sets miscounted and typed loads moved after a reload, so two rules replaced the
+  cases: the rows say a workout's loads, and whose a load is, is kept with its row (NEW-414, NEW-439 to NEW-441;
+  docs/RULES.md, N). Merged only when he says so. NEW-438 and NEW-442 are open.
+- **The order from here** (V, 2026-12-24): 2.96, saving, alone; then one release for the training logic (2.96.1 and 2.97 to
+  3.0) and one for the screens (3.1 to 3.5). No release is added before 2.96 but for a lost log, a wrong number or a blocked
+  workout, and he is asked first. The whole app was read as one system before 2.96; its reports are in V's private notes.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
@@ -63,26 +65,21 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.95.7 to live. Then what V answered on 2026-12-22, 19:52; each is a release of its own and stores nothing new
-   (`private/week-and-machine-plan.md`):
-   - **2.95.8: go, on conditions; built (above).** It merges only when the whole
-     `npm test` passes, the engine suite run to its end and no check loosened, and V has first seen the list of every
-     number that changes: its screen, before, after and why the new one is right, on made-up lifters.
-   - **2.95.9: not a go.** Yes to the idea of the gray reps as today's target (NEW-413). Build nothing: V first sees a
-     picture at phone size, today beside the new one, and how a set checked without looking can't log reps nobody did.
+1. 2.95.9 to live, on V's word.
    - V merges when he chooses: he merged 2.95.6 himself on 2026-12-23. He will try the later ones together, once 2.97,
      2.98 and possibly 2.99 are in; remind him then. **Claude merges nothing until he says so** (V, 2026-12-23). Two open
      releases and three days green are rule 5's limits, and the daily check emails him past them; he was told.
    - While 2.96 is built, work that touches no code can go beside it: the new workout screen drawn for 3.1 and shown to V
      (he said it "could be a good idea"), the evidence behind the math, the ready-made routines against their sources.
-2. Nine documents about saving from V's project, into `private/archive/`, before 2.96 (NEW-431). V said yes to copying
-   them by hand, 2026-12-23; the list is in `private/master-plan.md`, 2.96. The export stays on hold. The tenth
-   there, on which version an account asks for, he had kept on the list himself. Check that they are there, and read each for anything private, before the notes are sent.
-3. 2.96, one way of saving. It waits on step 2, a backup file from each phone, two read-only queries (OWNER.md) and V's
-   go. It keeps what reads an old account (NEW-394). Before its recheck, 16 rows need their script built again, each row
-   saying on which builds, and RC60-6 a new case. RC62-3 needs a fix of its own: it fails with the rows too (2026-12-23).
-4. The updates left, one a release: NEW-375, and NEW-378 with the security check.
-5. 2.97, then 2.98 with machines (NEW-402).
+2. 2.96, one way of saving: V's go, 2026-12-24. The plan is one page, `private/2.96-plan.md`: 2.96 changes what happens,
+   2.96.1 only deletes what nothing calls any more. The nine documents are in `private/archive/`. His two read-only
+   queries were run that day: what reads an old account stays (NEW-394).
+3. Before 2.96's recheck, 16 rows need their script built again, each row saying on which builds, and RC60-6 a new case.
+   RC62-3 needs a fix of its own: it fails with the rows too (2026-12-23). Before it goes live, ask V for a fresh backup
+   file from each phone.
+4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
+5. The training logic as one release: 2.96.1, 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
+   to 3.5. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
 6. **Remind V before each of these starts** to copy one document from his project into `private/archive/` (his yes,
    2026-12-23): 2.98, `ironlog-spec-units-gear-machines.md`; 2.99, `ironlog-387-audit-report.md`; 3.0,
    `ironlog-research-note-2.92.md`. At 3.0, ask him item 112's question too.
@@ -91,9 +88,8 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- His go for 2.95.9, once he has seen its picture and how it avoids logging reps nobody did (NEW-413).
-- The nine documents about saving copied into `private/archive/` (NEW-431).
-- A backup file exported from each phone, two read-only queries, and his go for 2.96 (OWNER.md).
+- 2.95.9's merge, when he chooses.
+- A fresh backup file from each phone, just before 2.96 goes live.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).

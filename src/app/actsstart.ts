@@ -356,7 +356,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           const gone: DraftBlock['sets'] = [];
           for (let i = b.sets.length - 1; i >= 0 && n > 0; i--) {
             const s = b.sets[i];
-            if (s && !s.warm && rowBlank(b, s)) {
+            if (s && !s.warm && rowBlank(s)) {
               gone.unshift(...b.sets.splice(i, 1));
               n--;
             }

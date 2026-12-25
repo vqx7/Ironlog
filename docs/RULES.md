@@ -262,7 +262,23 @@ under the session's working load (r55.1). A row's grey load is always one a tick
 reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
 with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
 oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
-(`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
+(`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A row's
+grey reps are last time's, and what the checkmark saves; the rep a target asks past them is marked beside the grey number
+of the set with the fewest, "+1" (a hold's step, "+5"), only while it reaches the target, and is saved only by plus or by
+typing, so a lifter who checks sets without looking never logs a rep nobody did (V, 2026-12-23, NEW-413; `extraRepAt`,
+worksets.ts). The mark and the count under the target add reps with one function (`repsToward`). Once the app raises the
+next sets, the target names their load and every rep at its own load or heavier counts, past the top of the range too.
+One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
+the count and Finish read the rows and what each set was asked for (`sg`), never what is pending (`raisedByApp`,
+`loadAhead`, worksets.ts). So rating or correcting a set later, unticking and ticking it, or a later set bringing the load
+down takes back no rep counted at a raised load; a raise the lifter typed the old load over, and a load the lifter raised
+alone, count as before (NEW-414). Keep puts every set still to come at the load it names, until the lifter types another
+(NEW-439; `nx`, on the set done the rows take theirs from). Whose a load is, is kept with the row (`ap`, the load
+the app put there; `appMade`), so a reload, an Undo or a workout set aside changes nothing: the app moves only its own,
+to what the row would show in gray, after anything that changes that (`refill`; NEW-441), and a load the lifter
+typed, emptied or lifted is never moved. The next sets follow
+the last set that moved them, and Finish asks about ramp-ups only of sets the app neither asked for nor raised the next
+from (NEW-440). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
 else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
 plates make (r55.1). A week is the seven days from the day the lifter's week starts (Settings > Your Training, **Week
 Starts On**, Monday unset; `weekStartIn`, model.ts; 2.84, V 2026-12-08), everywhere a week is read; a fixed-weekday
@@ -302,7 +318,7 @@ from the library, never removed, and a lift the log does not hold counts to no m
 
 **Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08, 2026-12-22; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269, NEW-396, NEW-397, NEW-398, NEW-399, NEW-400, NEW-416.
 
-**Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week-kinds.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
+**Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week-kinds.js`, `tests/one-ask.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
 
 ## V. V's rulings on screen
 

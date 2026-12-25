@@ -375,8 +375,8 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   }
   const orig: DraftBlock = structuredClone(b);
   // Sets ticked or typed stay with the exercise they were done on, typed and not ticked too.
-  const done = b.sets.filter(x => !rowBlank(b, x));
-  const left = b.sets.filter(x => !x.warm && !x.drop && rowBlank(b, x)).length;
+  const done = b.sets.filter(x => !rowBlank(x));
+  const left = b.sets.filter(x => !x.warm && !x.drop && rowBlank(x)).length;
   const rows = b.sets.filter(x => !x.warm && !x.drop).length;
   // Not the new lift with one set "for the sets left", none being left.
   if (done.length && !left && !m.all) {

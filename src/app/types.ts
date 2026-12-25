@@ -492,6 +492,12 @@ export interface DraftSet {
   rid?: string | undefined;
   /** What the app asked of the set as it was ticked (LoggedSet's sg), absent until then. */
   sg?: Asked | undefined;
+  /** The load (kg) Keep put the sets under this one at, until one of them has a load of its own; never saved. */
+  nx?: number | undefined;
+  /** The load (kg) the app put in the row: filled in, carried down, or given to a warm-up or a drop set; null once the
+      lifter typed one, or emptied it. The row's load is the app's while it is still this one (appMade). Absent on a row
+      nothing was put in, and from an older build, which didn't say (oldFilled). Never saved. */
+  ap?: number | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u), absent with no load; last, as there. */
   u?: Unit | undefined;
 }

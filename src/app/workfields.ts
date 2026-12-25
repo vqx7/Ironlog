@@ -14,24 +14,11 @@ import { state, ui } from './store';
 import { drawing, fieldShown } from './view';
 import type { Field } from './view';
 
-import {
-  W,
-  blkIdx,
-  blkRef,
-  setRef,
-  carried,
-  own,
-  draftSet,
-  greyIn,
-  needHere,
-  onRedraw,
-  redraw,
-  unloaded
-} from './workstate';
+import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw, unloaded } from './workstate';
 import {
   acceptGrey,
   autoPending,
-  carryLoad,
+  refill,
   distIn,
   fillLoads,
   mixCheck,
@@ -121,10 +108,7 @@ export function workoutInput(t: Field): boolean {
           const ex = bx && EX(bx.exId);
           const kg = loadOut(ex || {}, n == null ? null : fromDOf(ex, n));
           // Typed in the lift's unit, which the field shows it in (fromDOf), and kept with it.
-          setLoad(s, kg, ex ? liftU(ex) : null);
-          carried.delete(s);
-          if (kg == null) own.delete(s);
-          else own.add(s);
+          setLoad(s, kg, ex ? liftU(ex) : null, 'me');
         } else s.r = n == null ? null : Math.min(Math.max(Math.floor(n + EPS), 0), LIMITS.reps);
       },
       { inProgress: true, soon: true }
@@ -270,7 +254,7 @@ export function workoutChange(t: Field): boolean {
       setDone(bi, si, true);
     }
     mixCheck(bi, si);
-    if (fillLoads()) act(() => carryLoad(d.ex[bi], si, d.date), { inProgress: true });
+    if (fillLoads()) act(() => refill(d.ex[bi]), { inProgress: true });
     redraw();
     return true;
   }

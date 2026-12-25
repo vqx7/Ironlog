@@ -43,7 +43,7 @@ import { state, ui } from './store';
 import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
-import { W, blkOpen, blkRef, own, redraw } from './workstate';
+import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
 import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
@@ -133,10 +133,8 @@ function markAll(shown?: Map<DraftSet, { w: number | null; u: Unit | null }>): v
           act(
             () => {
               const x = seen.get(s);
-              if (x && x.w != null) {
-                setLoad(s, x.w, x.u);
-                own.add(s);
-              } else settleLoad(b, si, dd.date);
+              if (x && x.w != null) setLoad(s, x.w, x.u, s.ap === null ? 'me' : 'app');
+              else settleLoad(b, si, dd.date);
               noteAsked(dd, b, si);
               s.done = true;
             },
@@ -162,7 +160,7 @@ function askSetsLeft(d: Draft): boolean {
       n++;
       if (!x.done && !x.drop) short = true;
       if (x.done) any = true;
-      else if (rowBlank(b, x)) left++;
+      else if (rowBlank(x)) left++;
       else if (typedNotDone(x)) typedWork++;
     }
   if (!any || left === 0) return false;
@@ -240,8 +238,15 @@ function askRamps(d: Draft): boolean {
       }
       return L(x) < top * thr;
     };
-    const appSet = (x: DraftSet, si: number): boolean =>
-      (b.sw != null && Math.abs((+(x.w ?? 0) || 0) - b.sw) < EPS_SAME) || (!!b.adj && b.adj.up && si <= b.adj.at);
+    /* One done at the load the app asked, or the one whose reps made it raise the next, is a working set. Each set keeps
+       what it was asked (sg): a load that is not the suggestion's was the app's move, up from the set done before it. */
+    const kg = (x: DraftSet): number => +(x.w ?? 0) || 0;
+    const askedFor = (x: DraftSet): boolean => x.sg?.[0] != null && Math.abs(kg(x) - x.sg[0]) < EPS_SAME;
+    const appSet = (x: DraftSet): boolean => {
+      if (askedFor(x) || (b.sw != null && Math.abs(kg(x) - b.sw) < EPS_SAME)) return true;
+      const y = wk[wk.indexOf(x) + 1];
+      return !!y && askedFor(y) && (b.sw == null || Math.abs(kg(y) - b.sw) > EPS_SAME) && kg(y) > kg(x) + EPS_SAME;
+    };
     b.sets.forEach((x, si) => {
       if (
         si < firstTop &&
@@ -250,7 +255,7 @@ function askRamps(d: Draft): boolean {
         !x.drop &&
         +(x.r ?? 0) > 0 &&
         (e.bw || +(x.w ?? 0) > 0) &&
-        !appSet(x, si) &&
+        !appSet(x) &&
         easy(x)
       )
         ramps.push({ bi, si, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
