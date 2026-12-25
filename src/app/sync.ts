@@ -798,9 +798,11 @@ async function photoSend(url: string | null, et: number, d: Rec | null, me: stri
   }
 }
 /** Settles the photo with the account now: the account's copy read, then the later change kept or sent. Run in the
-    sync's queue (cq); Sign out awaits it, so a change made here is sent before the phone lets go of it. */
+    sync's queue (cq); Sign out awaits it, so a change made here is sent before the phone lets go of it. The photo is
+    one of the account's rows, so the one sync of them sends it; a store with no rows keeps it as a document. */
 export async function photoFlush(): Promise<void> {
   if (!cloud.on || !cloud.db) return;
+  if (byRows()) return cloudFlush();
   try {
     const s = await withTimeout(ref(PHOTO_DOC).get(), SYNC_MS.net, 'photo-read');
     await photoReconcile(s.exists ? rec(s.data()) : null);
@@ -2420,7 +2422,7 @@ export function syncStart(): void {
   }
   resyncLocalH();
   ctxSet({ ep: () => notesEpNow(), stop: rowsStop });
-  rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), byDocs: () => pullAll(0) });
+  rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false) });
   // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written, that log first taken as seen.
   onOtherSave(
     o => mergeIn(o, true),

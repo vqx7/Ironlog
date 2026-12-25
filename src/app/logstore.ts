@@ -33,6 +33,7 @@ import {
   load,
   log,
   notesBack,
+  unreadableForget,
   unreadableKeep
 } from './storage';
 import { DAY_MS, uid } from './util';
@@ -366,9 +367,11 @@ function entryOf(v: unknown): Entry | null {
   return { t: e.t, n: e.n, b: typeof e.b === 'string' ? e.b : '' };
 }
 
-/* The log's documents as the database holds them, each read; one that cannot be read is kept aside in the database's
-   notes (`unread:` and its id), out of the log, as a save that could not be read was kept aside before (storage.ts
-   load), so the next save neither stops nor writes over it. */
+/** What a part of the log that could not be read is kept under in the database's notes, before its id. */
+const UNREAD_PART = 'unread:';
+/* The log's documents as the database holds them, each read; one that cannot be read is kept aside, out of the log, as
+   a save that could not be read is (storage.ts load), so the next save neither stops nor writes over it: where Settings
+   shows it, or, with no room there or one kept already, in the database's notes. */
 async function readDocs(db: IDBDatabase): Promise<{ docs: Map<string, Entry>; meta: Map<string, unknown> }> {
   const tx = db.transaction(['docs', 'meta']);
   const [raw, meta] = await Promise.all([readAll(tx, 'docs'), readAll(tx, 'meta')]);
@@ -388,14 +391,24 @@ async function readDocs(db: IDBDatabase): Promise<{ docs: Map<string, Entry>; me
   if (bad.length) {
     const w = db.transaction(['docs', 'meta'], 'readwrite');
     for (const [id, v] of bad) {
-      w.objectStore('meta').put(v, 'unread:' + id);
-      w.objectStore('docs').delete(id);
       const text = rec(v)?.['t'];
-      if (typeof text === 'string') unreadableKeep(text);
+      if (typeof text !== 'string' || !unreadableKeep(text)) w.objectStore('meta').put(v, UNREAD_PART + id);
+      w.objectStore('docs').delete(id);
     }
     await ended(w);
   }
   return { docs, meta };
+}
+/** Deletes every part of the log kept aside because it could not be read ("Forget It"), and with the log itself where the phone is told to delete it: a sign-out that removes it, Erase everything. */
+export function unreadForget(): void {
+  unreadableForget();
+  if (!kept.db) return;
+  try {
+    const tx = kept.db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').delete(IDBKeyRange.bound(UNREAD_PART, UNREAD_PART + '\uffff'));
+  } catch (e) {
+    log('storage', e);
+  }
 }
 /* The log moved from localStorage into the database, read back and compared: false when it could not be, and the log
    then stays in localStorage for this visit. Read through normalize, as the start reads a save, so a record this build

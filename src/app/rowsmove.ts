@@ -27,6 +27,7 @@ import {
   MIRRORED,
   ORDER_ROW,
   ansNum,
+  answerOf,
   keyOf,
   layoutAsk,
   layoutNow,
@@ -47,8 +48,8 @@ import {
 } from './rowsread';
 import type { Docs, Got } from './rowsread';
 
-/** How the account stands once settled: saved by its rows; needing a newer build of the app; without the tables rows are kept in (only a stand-in account is); holding rows but nothing that says how they are read; its documents not all readable; or not settled now, to be tried again. */
-type Settled = 'rows' | 'newer' | 'none' | 'lost' | 'unread' | 'later';
+/** How the account stands once settled: saved by its rows; needing a newer build of the app; holding rows but nothing that says how they are read; its documents not all readable; or not settled now, to be tried again. */
+type Settled = 'rows' | 'newer' | 'lost' | 'unread' | 'later';
 /** How many times the move is made again at once when another phone writes to the account meanwhile. */
 const MOVE_TRIES = 3;
 /** The records of a move that failed its check named in the error log: enough to find them by. */
@@ -137,7 +138,7 @@ async function move(R: CloudRows): Promise<Settled | 'moved'> {
   }
   const docs = await docsRead(true);
   let got = await pullSince(R, 0);
-  if (!docs || !got) return 'later';
+  if (!docs) return 'later';
   if (docs.unread.length) {
     log('rows-move', new Error(`documents that cannot be read: ${docs.unread.join(', ')}`));
     return 'unread';
@@ -158,9 +159,8 @@ async function move(R: CloudRows): Promise<Settled | 'moved'> {
       );
       if (!said || said === 'moved') return said || 'later';
     }
-    for (const part of writesOf(todo)) if (!(await soon(R.push(part)))) return 'later';
+    for (const part of writesOf(todo)) await answerOf(R.push(part));
     got = await pullSince(R, 0);
-    if (!got) return 'later';
     const left = toWrite(docs, got.rows);
     if (left.length) {
       const some = left.slice(0, NAMED).map(r => keyOf(r.kind, r.id));
@@ -180,9 +180,7 @@ const standing = (L: Layout | null): Settled | null =>
 /** Settles how the account is saved (above): asked, and moved to its rows where it is not saved by them yet. */
 export async function settled(R: CloudRows): Promise<Settled> {
   for (let n = 0; n < MOVE_TRIES; n++) {
-    const p = await layoutAsk(R);
-    if (!p) return 'none';
-    const as = standing(p.L);
+    const as = standing((await layoutAsk(R)).L);
     if (as) return as;
     const r = await move(R);
     if (r !== 'moved') return r;

@@ -4,7 +4,9 @@
 // rows, signed-out requests see nothing). It also serves a folder of static
 // files, so the app and its "cloud" share one origin like in production.
 //
-// start(root) -> {base, users, rows, feedback, setMinPassword(n), confirm(email), addReader(email), feedbackTables(on), feedbackKey(on), loseReplies(n), expireTokens(email?), captchaSeen, captcha(on), raceAlways(on), failOnce(path, status, body), recordsOn() (the rows' SQL, with the documents guard and the error log of Part 9), errors, errorsHang(on), errorsFail(on), log, close()}
+// start(root, {tables: false}) starts a project without the rows' SQL, until recordsOn(): a server that answers that it
+// has no such table.
+// start(root) -> {base, users, rows, feedback, setMinPassword(n), confirm(email), addReader(email), feedbackTables(on), feedbackKey(on), loseReplies(n), expireTokens(email?), captchaSeen, captcha(on), refuseWrites(on), failOnce(path, status, body), saved(preview?) (what the accounts hold, their rows read as the documents once held them), recordsOn() (the rows' SQL, with the documents guard and the error log of Part 9), errors, errorsHang(on), errorsFail(on), log, close()}
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +15,7 @@ const crypto = require('crypto');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const b64u = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 
-function start(root) {
+function start(root, { tables = true } = {}) {
   const users = new Map();      // email -> user
   const tokens = new Map();     // access token -> {uid, exp}
   const refresh = new Map();    // refresh token -> uid
@@ -21,7 +23,10 @@ function start(root) {
   const rowsLive = rows;
   const rowsPreview = new Map(); // the same for public.docs_preview (the preview build, r24)
   let pvOn = true;              // false: docs_preview is not created yet
-  let recordsDb = null;         // the tables of SUPABASE.md, Part 8, on a real Postgres engine (tests/rowsdb.js), once a suite asks for them; until then the project has none, as before their SQL is run
+  let recordsDb = null;         // the tables of SUPABASE.md, Part 8, on a real Postgres engine (tests/rowsdb.js), as every lifter's account has them; null on a project without them (tables: false)
+  const recordsOn = () => (recordsDb = recordsDb || require('./rowsdb').rowsDb());
+  if (tables) recordsOn();
+  const held = { records: new Map(), records_preview: new Map() }; // what each account holds in its rows, as last written: uid -> rows
   let minPassword = 6;          // the server's own shortest password (Supabase's default); a project can ask more
   const feedback = [];          // rows of public.feedback
   const errors = [];            // every request to the app's error log (Part 9): who, the path, its headers' asks and the row sent
@@ -37,7 +42,7 @@ function start(root) {
   let captchaOn = false; const captchaUsed = new Set();
   const log = [];
   let failOnce = null;          // {path, status, body}: the next auth request to that path answered with that error, once (2.28, 2.27-F7)
-  let raceAlways = false;       // true: every conditional write of a docs row finds it changed (2.28, 2.27-F1)
+  let refuseWrites = false;     // true: every write of an account's records fails, as while the database restarts
   let tokenLife = 3600; let deny = false; let fnDeployed = false; const gone = new Set(); const codeLife = 3600 * 1000;
   const now = () => Math.floor(Date.now() / 1000);
   const userJson = u => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email,
@@ -82,6 +87,29 @@ function start(root) {
     return new RegExp('^' + re + '$');
   }
 
+  /* What the accounts hold, as a suite reads it: one entry a document, {user_id, path, data: {json}}. An account on its
+     rows is read from them, its records put where the documents had them (a half-month of sessions, a year of weigh-ins,
+     the core), so one check reads an account the same however it is saved; one still in documents, from those. */
+  function savedAs(docs, byUser) {
+    const out = [...docs.values()].filter(r => !byUser.has(r.user_id));
+    for (const [user_id, list] of byUser) {
+      const D = {}, at = p => (D[p] = D[p] || {}), into = (p, k, x) => { (at(p)[k] = at(p)[k] || []).push(x); };
+      at('core');
+      for (const r of list) {
+        if (r.body == null || ['meta', 'device', 'frozen'].includes(r.kind)) continue;
+        const x = JSON.parse(r.body), gone = r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev, day = String((x && x.date) || '');
+        if (gone) { if (!r.gone_good) into('core', 'trash', { id: r.id, kind: r.kind, date: r.gone_day, data: x }); }
+        else if (r.kind === 'session' || r.kind === 'cardio') into(`s-${day.slice(0, 7)}-${+day.slice(8) < 16 ? 1 : 2}`, r.kind === 'session' ? 'sessions' : 'cardio', x);
+        else if (r.kind === 'bodyweight' || r.kind === 'measurement') into(`b-${day.slice(0, 4)}`, r.kind + 's', x);
+        else if (r.kind === 'draft') { if (x) at('draft').draft = x; }
+        else if (r.kind === 'photo') D.photo = x;
+        else if (r.kind === 'setting') { at('core').settings = at('core').settings || {}; at('core').settings[r.id] = x; }
+        else if (r.kind !== 'core') into('core', { routine: 'routines', exercise: 'exercises', injury: 'injuries', break: 'breaks', weekplan: 'weekPlans' }[r.kind] || r.kind, x);
+      }
+      for (const p in D) out.push({ user_id, path: `data/users/${user_id}/${p}`, data: { json: JSON.stringify(D[p]) } });
+    }
+    return out;
+  }
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', c => { body += c; });
@@ -161,6 +189,9 @@ function start(root) {
         if (!fnDeployed) return send(res, 404, { code: 'NOT_FOUND', message: 'Requested function was not found' });
         const c = caller(req); if (!c || c.expired) return send(res, 401, { error: 'Not signed in' });
         for (const [k, r] of [...rows]) if (r.user_id === c.id) rows.delete(k);
+        // The rows go with it, by the tables' cascade.
+        held.records.delete(c.id);
+        if (recordsDb) recordsDb.then(R => R.admin('delete from auth.users where id = $1', [R.uuidOf(c.id)])).catch(() => {});
         users.delete(c.email); gone.add(c.id); for (const [t, v] of [...tokens]) if (v.uid === c.id && t === (req.headers.authorization || '').replace(/^Bearer /, '')) tokens.delete(t);
         for (const [rt, id] of [...refresh]) if (id === c.id) refresh.delete(rt);
         return send(res, 200, { deleted: true });
@@ -206,7 +237,11 @@ function start(root) {
           if (c && c.expired) return send(res, 401, { code: 'PGRST303', message: 'JWT expired' });
           const b = json();
           const args = name === 'push' ? [b.p, b.only_if_top ?? null] : name === 'pull' ? [b.since, b.most] : name === 'list' ? [Number(String(u.searchParams.get('seq') || 'gt.0').replace('gt.', '')), Number(u.searchParams.get('limit') || 1000), u.searchParams.get('select') || ''] : [];
-          recordsDb.then(R => R.call(c ? c.id : null, table, name, args)).then(
+          if (deny) return send(res, 401, { code: '42501', message: 'permission denied for table ' + table });
+          if (refuseWrites && name === 'push') return send(res, 503, { code: 'PGRST002', message: 'Could not query the database for the schema cache. Retrying.' });
+          // The account is deleted, its sign-in still held by another phone: a write names a user there no longer is.
+          if (c && c.gone && name === 'push') return send(res, 409, { code: '23503', message: `insert or update on table "${table}" violates foreign key constraint "${table}_user_id_fkey"`, details: 'Key is not present in table "users".' });
+          recordsDb.then(async R => { const out = await R.call(c ? c.id : null, table, name, args); if (name === 'push' && c) held[table].set(c.id, await R.rows(c.id, table)); return out; }).then(
             out => send(res, 200, out),
             e => send(res, e.code === 'denied' ? 403 : 400, { code: e.code === 'denied' ? '42501' : 'P0001', message: String(e.message) })
           );
@@ -271,8 +306,6 @@ function start(root) {
             }
             return send(res, 200, out);
           }
-          /* A write the row's write mark no longer matches (2.28, 2.27-F1): raceAlways makes every conditional write find
-             the row changed, as a device writing first would, until it is turned off. */
           const answer = (code, list) => (/return=representation/.test(prefer) ? send(res, code, shape(list)) : send(res, code === 200 ? 204 : code));
           if (req.method === 'POST') {
             const b = json(); const arr = Array.isArray(b) ? b : [b];
@@ -283,7 +316,7 @@ function start(root) {
               const user_id = r.user_id || c.id;
               if (user_id !== c.id) return send(res, 403, { code: '42501', message: 'new row violates row-level security policy for table "docs"' });
               const k = `${user_id} ${r.path}`;
-              if (!upsert && (rows.has(k) || raceAlways)) return send(res, 409, { code: '23505', message: 'duplicate key value violates unique constraint "docs_pkey"', details: `Key (user_id, path)=(${user_id}, ${r.path}) already exists.` });
+              if (!upsert && rows.has(k)) return send(res, 409, { code: '23505', message: 'duplicate key value violates unique constraint "docs_pkey"', details: `Key (user_id, path)=(${user_id}, ${r.path}) already exists.` });
               const row = { user_id, path: r.path, data: r.data, updated_at: r.updated_at || new Date().toISOString() };
               rows.set(k, row); made.push(row);
             }
@@ -293,7 +326,7 @@ function start(root) {
             const p0 = picked(); if (p0.bad) return send(res, 400, { code: 'PGRST100', message: 'unsupported filter ' + p0.bad });
             const b = json();
             const changed = [];
-            for (const r of raceAlways ? [] : p0.list) {
+            for (const r of p0.list) {
               const row = Object.assign({}, r, b.data !== undefined ? { data: b.data } : {}, { updated_at: b.updated_at || new Date().toISOString() });
               rows.set(`${r.user_id} ${r.path}`, row); changed.push(row);
             }
@@ -329,7 +362,8 @@ function start(root) {
       previewTable(v) { pvOn = !!v; },
       /* Runs the SQL of SUPABASE.md, Part 8 (the project now has `records` and `records_preview`); answers with the
          database, whose `rows(uid)` reads an account's rows and whose `call(uid, table, name, args)` writes as it. */
-      recordsOn() { recordsDb = recordsDb || require('./rowsdb').rowsDb(); return recordsDb; },
+      recordsOn,
+      saved: preview => savedAs(preview ? rowsPreview : rowsLive, preview ? held.records_preview : held.records),
       /* The app's error log: every request to it (errors), and its requests left unanswered (hang) or failed (fail). */
       errors, errorsHang(on) { errorsHang = !!on; }, errorsFail(on) { errorsFail = !!on; },
       setMinPassword(n) { minPassword = n; },
@@ -341,7 +375,7 @@ function start(root) {
       expireTokens(email) { const u = email ? users.get(email) : null; for (const v of tokens.values()) if (!email || (u && v.uid === u.id)) v.exp = now() - 10; },
       setTokenLife(s) { tokenLife = s; },
       setDeny(v) { deny = !!v; },
-      raceAlways(v) { raceAlways = !!v; },
+      refuseWrites(v) { refuseWrites = !!v; },
       failOnce(path, status, body) { failOnce = { path, status, body }; },
       deployDelete(v) { fnDeployed = !!v; },
       captchaSeen, captcha(v) { captchaOn = !!v; },

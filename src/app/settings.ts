@@ -49,6 +49,7 @@ import { TRASH_DAYS, rec, LIMITS } from './records';
 import { EPS_SAME, iso, weekFromOf, numIn, numWord, r1, upFirst, MINUTE_S, SECOND_MS, HOUR_MIN, DAY_MIN } from './util';
 import { stripDemo } from './chunks';
 import { normalize } from './normalize';
+import { unreadForget } from './logstore';
 import {
   ENV,
   asideClear,
@@ -61,7 +62,6 @@ import {
   logBuf,
   logClear,
   undoStack,
-  unreadableForget,
   unreadableRaw,
   UNDO_DAYS
 } from './storage';
@@ -1425,7 +1425,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'It is deleted for good. Export or copy it first to keep a copy.',
       'Forget It',
       () => {
-        unreadableForget();
+        unreadForget();
         rerenderKeepScroll();
         say('forgotten');
       },
@@ -1468,6 +1468,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             setState(normalize(null));
             if (!cloud.on) cloudStop(true);
             asideClear();
+            unreadForget();
           },
           { undo: true, whole: true }
         );

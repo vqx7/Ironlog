@@ -42,8 +42,6 @@ const B36 = 36;
 /** The words of a row's line in the notes: one with a deletion mark (a word more where it keeps the checksum of a copy deleted for good), and one whose device or count of app writes is not the usual none. */
 const WORDS_MARKED = 9,
   WORDS_NAMED = 4;
-/** Why the rows are off on an account whose rows' SQL was never run: nothing is asked of it again this visit, and nothing is shown. */
-export const NO_TABLE = 'not set up';
 /** The last character a single UTF-16 unit holds. */
 const UNIT_TOP = 0xffff;
 
@@ -106,8 +104,6 @@ interface Ctx {
 let ctx: Ctx | null = null;
 /** The notes in memory, for the account and log they were read for. */
 let notes: Notes | null = null;
-/** Why the rows are off until the app is opened again; null while they are on. */
-let off: string | null = null;
 /** Whether the account's layout asks for a build newer than this one. */
 let blocked = false;
 /** Whether the account's layout, as an answer last said, gives the rows the say over the log. */
@@ -159,6 +155,16 @@ export function soon<T>(p: Promise<T>): Promise<T> {
       }, NET_MS);
     })
   ]);
+}
+/* What the account answers is a record with its last change number (`top`). Anything else, a table or function it could
+   not find just then among them, says nothing of how the account is saved or of what it holds: it is a request that
+   failed, and the sync asks again. Taken once as an account with no rows, it had the phone save the older way,
+   into documents no other phone reads any more. */
+/** The answer to a request for the account's rows (above): it throws where there is none that can be read. */
+export async function answerOf(p: Promise<unknown>): Promise<Rec> {
+  const A = rec(await soon(p));
+  if (!A || typeof A['top'] !== 'number') throw new Error('rows: the account gave no answer that can be read');
+  return A;
 }
 /** A number an answer of the account holds; 0 where it holds none. */
 export const ansNum = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -342,7 +348,6 @@ export function rowsForget(): void {
   notes = null;
   written = null;
   // What was learnt of the account before is not known of the one the notes will next describe (its layout, kept on the phone by account, is read again).
-  off = null;
   blocked = false;
   decide = false;
   layoutBody = null;
@@ -480,12 +485,6 @@ export function ctxSet(c: Ctx): void {
 }
 /** What the document sync told the rows at start; null before it did. */
 export const ctxNow = (): Ctx | null => ctx;
-/** Why the rows are off until the app is opened again; null while they are on. */
-export const offWhy = (): string | null => off;
-/** Turns the rows off until the app is opened again, for the reason given. */
-export function turnOff(why: string): void {
-  off = why;
-}
 /** Whether the account's layout, as an answer last said, asks for a build newer than this one. */
 export const blockedNow = (): boolean => blocked;
 /** Whether the account's layout, as an answer last said, gives the rows the say over the log. */
@@ -505,17 +504,13 @@ export function layoutTaken(v: unknown): void {
   heed(layoutOf(v));
 }
 /** Whether the account is saved by its rows, the one way there is: everywhere but on a store with no rows, which only a test's stand-in account is. */
-export const byRows = (): boolean => !!(cloud.db && cloud.db.rows) && off !== NO_TABLE;
+export const byRows = (): boolean => !!(cloud.db && cloud.db.rows);
 
-/** Asks the account how it is saved: its layout, as this build reads it, and its last change number; null, noted, where it has no table for rows. No answer throws, for the sync to handle as any failed request. */
-export async function layoutAsk(R: CloudRows): Promise<{ L: Layout | null; top: number } | null> {
+/** Asks the account how it is saved: its layout, as this build reads it, and its last change number. No answer throws (answerOf), for the sync to handle as any failed request. */
+export async function layoutAsk(R: CloudRows): Promise<{ L: Layout | null; top: number }> {
   asking++;
   try {
-    const p = rec(await soon(R.pull(PAST_ALL, 1)));
-    if (!p) {
-      off = NO_TABLE;
-      return null;
-    }
+    const p = await answerOf(R.pull(PAST_ALL, 1));
     const L = layoutOf(p['layout']);
     heed(L);
     return { L, top: ansNum(p['top']) };
@@ -525,14 +520,14 @@ export async function layoutAsk(R: CloudRows): Promise<{ L: Layout | null; top: 
 }
 /** Writes rows that change what the layout says, only while the account's last change is still numbered `top`: the layout as the account then has it, or 'moved' when another phone wrote to it meanwhile and nothing was written. */
 export async function layoutPut(R: CloudRows, rows: RowIn[], top: number): Promise<Layout | 'moved' | null> {
-  let A: Rec | null;
+  let A: Rec;
   try {
-    A = rec(await soon(R.push(rows, top)));
+    A = await answerOf(R.push(rows, top));
   } catch (e) {
     if (/rows_moved/.test(said(e))) return 'moved';
     throw e;
   }
-  const L = A ? layoutOf(A['layout']) : null;
+  const L = layoutOf(A['layout']);
   heed(L);
   return L;
 }

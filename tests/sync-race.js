@@ -44,14 +44,16 @@ fs.cpSync(DIST, tmp, { recursive: true });
     await page.evaluate(() => { localStorage.setItem('ironlog.v1.installLater', '1'); const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
     return { name, ctx, page, errors, ev: (f, a) => page.evaluate(f, a) };
   }
+  /** Every write of the account's records (scripts/cloud-supabase.js). */
+  const PUSH = '**/rest/v1/rpc/records_push**';
   const status = D => D.ev(() => window.__ironlog.cloudState().status);
-  /* The next write of a document whose path matches `re` reaches the server and is applied, and its answer is lost on
+  /* The next write of a record whose text matches `re` reaches the server and is applied, and its answer is lost on
      the way back, as when the connection drops just after the server saved it (the review's reproduction). */
   async function loseAnswer(D, re) {
     const st = { lost: 0 };
-    const h = async r => { const q = r.request(); const blob = q.url() + ' ' + (q.postData() || ''); if (q.method() !== 'GET' && st.lost === 0 && re.test(decodeURIComponent(blob))) { st.lost++; await r.fetch(); return r.abort('failed'); } return r.continue(); };
-    await D.ctx.route('**/rest/v1/docs**', h);
-    return { st, off: () => D.ctx.unroute('**/rest/v1/docs**', h) };
+    const h = async r => { const q = r.request(); const blob = q.url() + ' ' + (q.postData() || ''); if (q.method() === 'POST' && st.lost === 0 && re.test(decodeURIComponent(blob))) { st.lost++; await r.fetch(); return r.abort('failed'); } return r.continue(); };
+    await D.ctx.route(PUSH, h);
+    return { st, off: () => D.ctx.unroute(PUSH, h) };
   }
   const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
   async function signIn(D, email) {
@@ -65,13 +67,13 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const logOn = (D, id, date, w) => D.ev(([id, date, w]) => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id, date, dayIdx: 0, dayId: R.days[0].id, dayName: 'Chest', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w, r: 8, rir: 2 }] }] }); L.invalidate(); L.saveNow(); L.render(); }, [id, date, w]);
   const ids = D => D.ev(() => window.__ironlog.state.sessions.map(s => s.id).sort().join());
   const has = (list, id) => list.split(',').includes(id);
-  const serverIds = uid => { const out = []; for (const r of fake.rows.values()) if (r.user_id === uid && /\/s-\d/.test(r.path)) { try { for (const s of JSON.parse(r.data.json).sessions || []) out.push(s.id); } catch (e) { /* not a session document */ } } return out.sort().join(); };
-  /* Holds this device's writes to the docs table (anything but a read) until let go, so the other device can write
+  const serverIds = uid => { const out = []; for (const r of fake.saved()) if (r.user_id === uid && /\/s-\d/.test(r.path)) { try { for (const s of JSON.parse(r.data.json).sessions || []) out.push(s.id); } catch (e) { /* not a session document */ } } return out.sort().join(); };
+  /* Holds this device's writes to the account until let go, so the other device can write
      in between: the moment the review's script made, at any speed of connection. */
   async function holdWrites(D) {
     let release; const held = new Promise(r => { release = r; }); const st = { count: 0 };
-    await D.ctx.route('**/rest/v1/docs**', async r => { if (r.request().method() !== 'GET') { st.count++; await held; } return r.continue(); });
-    return { st, release: async () => { release(); await wait(50); await D.ctx.unroute('**/rest/v1/docs**'); } };
+    await D.ctx.route(PUSH, async r => { if (r.request().method() === 'POST') { st.count++; await held; } return r.continue(); });
+    return { st, release: async () => { release(); await wait(50); await D.ctx.unroute(PUSH); } };
   }
   async function round(A, B) {
     for (let i = 0; i < 2; i++) { await A.ev(() => window.__ironlog.sync()); await wait(700); await B.ev(() => window.__ironlog.sync()); await wait(700); }
@@ -122,55 +124,28 @@ fs.cpSync(DIST, tmp, { recursive: true });
     await A.ctx.close(); await B.ctx.close();
   }
 
-  // ---- 3. A row a 2.27 phone wrote (no write mark), changed by a 2.27 phone between this phone's read and write ----
-  {
-    const user = fake.addUser('three@example.com', 'correct horse 1');
-    const A = await device('A');
-    ok(await signIn(A, 'three@example.com'), '3: A signs in and syncs');
-    await logOn(A, 'o0', '2026-08-05', 100); await A.ev(() => window.__ironlog.flush()); await wait(600);
-    const key = [...fake.rows.keys()].find(k => k.startsWith(user.id + ' ') && k.endsWith('/s-2026-08-1'));
-    ok(!!key, '3: the month is in the account', [...fake.rows.keys()]);
-    // The row as a 2.27 phone writes it: no write mark.
-    const r0 = fake.rows.get(key); const d0 = Object.assign({}, r0.data); delete d0.w; fake.rows.set(key, Object.assign({}, r0, { data: d0 }));
-    const h = await holdWrites(A);
-    await logOn(A, 'oA', '2026-08-06', 110);
-    const aFlush = A.ev(() => window.__ironlog.flush()); await wait(800);
-    ok(h.st.count >= 1, '3: A read the month and its write is held', h.st);
-    // A 2.27 phone writes the month meanwhile: its session added, a new time, still no write mark.
-    const cur = fake.rows.get(key); const chunk = JSON.parse(cur.data.json);
-    chunk.sessions.push({ id: 'oOld', date: '2026-08-07', dayIdx: 0, dayName: 'Chest', notes: '', ex: [{ exId: 'bench', sets: [{ w: 90, r: 8, rir: 2 }] }] });
-    fake.rows.set(key, Object.assign({}, cur, { data: { v: 1, at: Number(cur.data.at) + 7, et: Number(cur.data.at) + 7, json: JSON.stringify(chunk) } }));
-    await h.release(); await aFlush; await wait(1200);
-    await A.ev(() => window.__ironlog.sync()); await wait(1000);
-    const a = await ids(A), s = serverIds(user.id);
-    ok(has(s, 'oOld') && has(s, 'oA') && has(s, 'o0'), '3: the account keeps the 2.27 phone\'s session and A\'s', s);
-    ok(has(a, 'oOld') && has(a, 'oA'), '3: A holds both', a);
-    ok(!A.errors.length, '3: no page errors', A.errors);
-    await A.ctx.close();
-  }
-
-  // ---- 4. Every conditional write refused for a while: not synced, nothing lost, then synced ----
+  // ---- 4. Every write refused for a while: not synced, nothing lost, then synced ----
   {
     const user = fake.addUser('four@example.com', 'correct horse 1');
     const A = await device('A');
     ok(await signIn(A, 'four@example.com'), '4: A signs in and syncs');
     await logOn(A, 'c0', '2026-07-05', 100); await A.ev(() => window.__ironlog.flush()); await wait(600);
-    fake.raceAlways(true);
+    fake.refuseWrites(true);
     await logOn(A, 'cA', '2026-07-06', 110); await A.ev(() => window.__ironlog.flush()); await wait(1500);
     const st = await status(A);
     ok(st !== 'synced', '4: while every write is refused as already changed, the phone does not say synced', st);
     ok(has(await ids(A), 'cA'), '4: the session stays on the phone', await ids(A));
     ok(!has(serverIds(user.id), 'cA'), '4: and is not in the account yet', serverIds(user.id));
-    fake.raceAlways(false);
+    fake.refuseWrites(false);
     ok(await A.page.waitForFunction(() => window.__ironlog.cloudState().status === 'synced', null, { timeout: 30000 }).then(() => true, () => false), '4: once writes go through, the phone syncs on its own and says synced');
     ok(serverIds(user.id) === 'c0,cA', '4: the account then holds both sessions', serverIds(user.id));
     ok(!A.errors.length, '4: no page errors', A.errors);
     await A.ctx.close();
   }
 
-  // ---- 5. A workout in progress too large to sync: said as that ----
+  // ---- 5. A workout in progress larger than the old saving could hold (250,000 characters): saved as any other ----
   {
-    fake.addUser('five@example.com', 'correct horse 1');
+    const user = fake.addUser('five@example.com', 'correct horse 1');
     const A = await device('A');
     ok(await signIn(A, 'five@example.com'), '5: A signs in and syncs');
     await A.ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.draft = L.normalize({ draft: { date: '2026-11-05', id: 'big', dayIdx: 0, dayName: 'Chest', routineId: R.id, notes: 'n'.repeat(260000), ex: [], cardio: [] } }).draft; L.saveNow(); });
@@ -178,7 +153,8 @@ fs.cpSync(DIST, tmp, { recursive: true });
     // Waited for, not timed: the flush ends either way (the review of 2.28 saw a fixed wait end before it under load).
     await A.page.waitForFunction(() => window.__ironlog.cloudState().status !== 'saving', null, { timeout: 20000 }).catch(() => {});
     const c = await A.ev(() => window.__ironlog.cloudState());
-    ok(c.status !== 'synced' && /Your workout is too large/.test(String(c.err)), '5: 2.27-F2: a workout in progress over the size cap is said to be the workout, not a month of sessions (2.27: "One month of sessions is too large")', { status: c.status, err: c.err });
+    const open = fake.saved().filter(r => r.user_id === user.id && /\/draft$/.test(r.path)).map(r => JSON.parse(r.data.json).draft)[0];
+    ok(c.status === 'synced' && open && open.id === 'big' && open.notes.length === 260000, '5: a workout in progress over the old saving\'s size limit is saved whole in the account (2.95.9 on a new account: "Your workout is too large")', { status: c.status, err: c.err, open: open && open.notes.length });
     await A.ctx.close();
   }
 
@@ -204,7 +180,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
     const A = await device('A');
     ok(await signIn(A, 'seven@example.com'), '7: A signs in and syncs');
     await logOn(A, 'u0', '2026-08-03', 100); await A.ev(() => window.__ironlog.flush()); await wait(700);
-    const L = await loseAnswer(A, /s-2026-08-1/);
+    const L = await loseAnswer(A, /"u1"/);
     await logOn(A, 'u1', '2026-08-04', 105); await A.ev(() => window.__ironlog.flush()); await wait(900);
     await L.off();
     ok(L.st.lost === 1 && serverIds(user.id) === 'u0,u1', '7: the write with u1 reached the account, its answer lost', { lost: L.st.lost, server: serverIds(user.id) });
@@ -225,7 +201,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
     const draft = (id, date, w) => ({ date, id, dayIdx: 0, dayName: 'Chest', notes: '', cardio: [], ex: [{ exId: 'bench', plan: { sets: 1, repMin: 6, repMax: 10 }, sets: [{ w, r: 8, rir: 2, done: true, rid: 'r' + id }] }] });
     await A.ev(d => { const L = window.__ironlog; L.state.draft = L.normalize({ draft: Object.assign(d, { routineId: L.state.routines[0].id }) }).draft; L.saveNow(); }, draft('w1', '2026-08-06', 100));
     await A.ev(() => window.__ironlog.flush()); await wait(900);
-    const L = await loseAnswer(A, /\/draft/);
+    const L = await loseAnswer(A, /"draft"/);
     await A.ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id: 'w1', date: '2026-08-06', dayIdx: 0, dayId: R.days[0].id, dayName: 'Chest', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 8, rir: 2 }] }] }); L.state.draft = null; L.invalidate(); L.saveNow(); });
     await A.ev(() => window.__ironlog.flush()); await wait(1200);
     await L.off();

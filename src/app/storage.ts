@@ -860,16 +860,19 @@ export function unreadableRaw(): string {
     return '';
   }
 }
-/** Keeps a part of the log that could not be read (logstore.ts readDocs) as such a save is, where none is kept yet: Settings says so and shows its text. */
-export function unreadableKeep(text: string): void {
+/** Keeps a part of the log that could not be read (logstore.ts readDocs) as such a save is, where none is kept yet: Settings says so and shows its text. Whether it is kept here. */
+export function unreadableKeep(text: string): boolean {
   try {
-    if (!localStorage.getItem(UNREAD_KEY)) localStorage.setItem(UNREAD_KEY, text);
+    if (!text || localStorage.getItem(UNREAD_KEY)) return false;
+    localStorage.setItem(UNREAD_KEY, text);
+    return true;
   } catch (e) {
-    // No room for a second copy: the database still holds it.
+    // No room for it here.
     log('load', e);
+    return false;
   }
 }
-/** Deletes the save kept aside (Forget it, or once a restore has read it). */
+/** Deletes the save kept aside, once a restore has read it; with every other part kept, logstore.ts unreadForget. */
 export function unreadableForget(): void {
   try {
     localStorage.removeItem(UNREAD_KEY);

@@ -4,7 +4,7 @@
 import { cloud } from './store';
 import { iso } from './util';
 import { fmtDate } from './format';
-import { LAYOUT_ROW, NO_TABLE, askBusy, blockedNow, notesNow, offWhy, rowsDecide } from './rowsnotes';
+import { LAYOUT_ROW, askBusy, blockedNow, notesNow, rowsDecide } from './rowsnotes';
 import type { Finding } from './rowsnotes';
 
 /** What a phone on a build that cannot sync its account says. */
@@ -14,7 +14,6 @@ export const ROWS_UPDATE = 'Update the app to keep saving to your account. Your 
 export function rowsDiag(): { line: string; findings: Finding[] } | null {
   if (!cloud.on || !cloud.db || !cloud.db.rows) return null;
   const notes = notesNow();
-  if (offWhy() === NO_TABLE) return null;
   if (blockedNow()) return { line: 'Saving: this account needs a newer version of the app', findings: [] };
   if (!notes || !rowsDecide()) return { line: 'Saving: not checked yet', findings: notes ? notes.find : [] };
   const L = notes.rows[LAYOUT_ROW];

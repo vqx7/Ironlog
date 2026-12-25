@@ -134,8 +134,8 @@ node ~/ironlog/scripts/restore-one.js ~/give-back/public.dump THE-UID > ~/give-b
 ```
 
 4. In File Explorer open `\\wsl.localhost`, then Ubuntu, `home`, your name, `give-back`, and open `give-back.sql` in Notepad. Copy all of it. Supabase > **SQL Editor** > New query, paste it, **Run**. It lists each record it gave back; run again, it lists none.
-5. The lifter opens the app with a signal: their log is back on each phone within a minute.
-6. Delete the `give-back` folder, the downloaded file and its copy in `tmp`: they hold everyone's data.
+5. The lifter opens the app with a signal: their log is back on each phone within a minute. They must be on 2.96 or newer first, and have opened it once.
+6. Delete the `give-back` folder, the downloaded file and its copy in `tmp`: they hold everyone's data. In Supabase's **SQL Editor**, delete the query you pasted too: it holds that lifter's log.
 
 ## Main's protection (checked 2026-12-21; nothing for you to do)
 

@@ -36,12 +36,12 @@ import {
   KIND,
   LAYOUT_ROW,
   MIRRORED,
-  NO_TABLE,
   NOW_KEY,
   nowStored,
   rowsStored,
   ansNum,
   ansText,
+  answerOf,
   ctxNow,
   found,
   blockedNow,
@@ -59,9 +59,7 @@ import {
   rowsDecideHere,
   rowsOnForget,
   sameHeld,
-  soon,
-  sumOf,
-  turnOff
+  sumOf
 } from './rowsnotes';
 import { gateHolds, gateMove, isMoved } from './gate';
 import type { Held, Notes } from './rowsnotes';
@@ -94,8 +92,6 @@ interface SyncCtx {
   status(st: CloudStatus, err?: string): void;
   fail(e: unknown): void;
   mergeStored(o: OtherSave): void;
-  /** Syncs by the documents: only on a store with no rows, which a test's stand-in account is. */
-  byDocs(): Promise<void>;
 }
 /** What the phone says when the account holds nothing this build can read (its rows lost): the account needs
     attention, and the log is kept. */
@@ -645,9 +641,8 @@ async function savedByRows(R: CloudRows, S: SyncCtx): Promise<boolean> {
   if (rowsDecideHere()) return true;
   const as = await settled(R);
   if (as === 'rows') return true;
-  if (as === 'none') await S.byDocs();
   // Said as a refusal is (the reason shown, the account needing attention) and, as any failure, tried again on the sync's own wait.
-  else if (as === 'lost' || as === 'unread')
+  if (as === 'lost' || as === 'unread')
     S.fail(Object.assign(new Error(as === 'lost' ? ROWS_LOST : ROWS_PART), { code: 'denied' }));
   // A newer build has the account: the sync has stopped and says so (heed).
   else if (as === 'later') S.fail(new Error('rows: how the account is saved is not settled yet'));
@@ -670,11 +665,7 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
     // A workout kept here and closed since is let go first, so the account's workout is decided as the one open here.
     releaseHeld(W, sd);
     let got = await pullSince(R, N.n);
-    if (got && !blockedNow() && anotherAccount(N, W, got)) got = await pullSince(R, 0);
-    if (!got) {
-      turnOff(NO_TABLE);
-      return;
-    }
+    if (!blockedNow() && anotherAccount(N, W, got)) got = await pullSince(R, 0);
     /* The account asks for a newer build: this phone has stopped and says so, and nothing read is taken or sent. */
     if (blockedNow()) return;
     if (editsPending()) trackEdits();
@@ -1072,9 +1063,9 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
     const was = new Map(part.map(r => [keyOf(r.kind, r.id), W.out[keyOf(r.kind, r.id)]]));
     for (const r of part) W.out[keyOf(r.kind, r.id)] = outOf(r, N.n);
     nowOut(W);
-    let ans: Rec | null;
+    let ans: Rec;
     try {
-      ans = rec(await soon(R.push(part)));
+      ans = await answerOf(R.push(part));
       const c = counted();
       c.pushes++;
       c.pushBytes += JSON.stringify(part).length;
@@ -1088,10 +1079,6 @@ async function sendOut(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolea
         else delete W.out[k];
       nowOut(W);
       return true;
-    }
-    if (!ans) {
-      turnOff(NO_TABLE);
-      return false;
     }
     /* The notes moved to another log while this write was on its way (the other tab signed out, or in; above otherTab):
        its answer is taken in against none of them. Taken in, the account's copy went into the log that tab emptied or
@@ -1263,23 +1250,16 @@ function copySides(): Map<string, Side> {
     the same on both, nothing. A record this phone shows nowhere that it held at the base goes to Recently deleted,
     never deleted for good; one the account holds no row of is sent. A phone with no document notes for the account
     (a first sign-in) joins its own log with the account's by a first sign-in's rules; an empty phone takes the
-    account's. False when the account has no rows table. */
+    account's. False when the pass must stop: this tab does not hold the log as stored. */
 async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean> {
   let got = await pullSince(R, 0);
-  if (!got) {
-    turnOff(NO_TABLE);
-    return false;
-  }
   // The documents, as the switch left them, read once: what the look crosses, and what this phone's crossing reads its copies against.
   const docs = await docsRead(false);
   if (!docs) return false;
   // First what reached the documents just before the switch without reaching the rows: it crosses before anything is taken from them.
   if (await oneLook(R, got.rows, docs)) got = await pullSince(R, 0);
-  if (!got) return false;
   if (editsPending()) trackEdits();
   if (!otherTab()) return false;
-  // What this phone last knew of each row (the first phase wrote them beside its documents): read by the crossing below.
-  const seen = N.rows;
   N.rows = {};
   const takes: Taken[] = [];
   let order: Record<string, string[]> | null = null;
@@ -1299,7 +1279,7 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   W.draft = null;
   if (dv) agree(W, { t: dv.t, dev: dv.dev, a: dv.a }, T);
   if (!Object.keys(cloud.meta).length) firstRead(takes, order, T, W, sd);
-  else crossBy(got.rows, takes, order, T, W, sd, docs, seen);
+  else crossBy(got.rows, takes, order, T, W, sd, docs);
   timesAsRows(N, [...got.rows.keys()]);
   if (photo) takePhoto(N, photo);
   N.n = got.top;
@@ -1344,6 +1324,7 @@ function firstRead(
     sd.held = true;
   }
   stampAll();
+  fx.say('logJoined');
 }
 /** The records this phone and the account each hold in the log where the documents' base held them in Recently
     deleted, as two different copies: both were put back, and at most one only puts back the copy deleted. */
@@ -1389,14 +1370,12 @@ function crossBy(
   T: DraftLike | null,
   W: Now,
   sd: Said,
-  docs: Docs,
-  seen: Readonly<Record<string, Held>>
+  docs: Docs
 ): void {
   const base = baseSides();
   const copy = copySides();
   // A record the base held that this phone's log lacks with no deletion of it noted is one the phone lost (fetchMissing): no change of its own.
   for (const k of [...base.keys()]) if (!copy.has(k) && !deletedHere(k)) base.delete(k);
-  const mine = mineNow();
   const deleted = deletedAs(bothBack(rows), docs);
   const theirs = new Map<string, Side>();
   for (const g of rows.values())
@@ -1432,13 +1411,9 @@ function crossBy(
     }
     const X = heldAfter(g.X, undefined);
     /* The one rule, from the documents' base. A copy only puts back the one the base held in Recently deleted where it
-       is that copy (`deleted`, read where both sides put one back); where the documents can no longer say (a Switch
-       back stopped half way wrote over them, and this phone took its documents in before it heard the rows decide),
-       where it is the copy this phone last knew of the row in Recently deleted, as the rows read a put-back
-       (putBack). A base keeps no version, so no copy is the app's own write. */
+       is that copy (`deleted`, read where both sides put one back). A base keeps no version, so no copy is the app's
+       own write. */
     const was = b && b.place === 'trash' ? deleted.get(k) : undefined;
-    const h = was === undefined ? seen[k] : undefined;
-    const known = h && placeOf(h) === 'trash' ? h : undefined;
     const d = decide({
       mine: c ? c.place : 'good',
       mineVer: { t: c ? c.t : 0, dev: me, a: 0 },
@@ -1447,10 +1422,8 @@ function crossBy(
       same: sameSide(c, r),
       mineAsAgreed: sameSide(c, b),
       theirsAsAgreed: sameSide(r, b),
-      mineBack: known ? putBack(mine.get(k), known) : was !== undefined && !!c && c.place === 'log' && c.f === was,
-      theirsBack: known
-        ? r.place === 'log' && (X.s === known.s || X.s === known.gs)
-        : was !== undefined && r.place === 'log' && r.f === was,
+      mineBack: was !== undefined && !!c && c.place === 'log' && c.f === was,
+      theirsBack: was !== undefined && r.place === 'log' && r.f === was,
       join: false
     });
     if (d.clash) sd.clashes++;
@@ -1569,10 +1542,10 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>, docs: Docs)
     }
     out.push(rowOfCopy(k, c, c.t, now));
   }
-  for (const part of writesOf(out)) if (!rec(await soon(R.push(part)))) return false;
+  for (const part of writesOf(out)) await answerOf(R.push(part));
   // The workout alone: a refused write of it (written on the rows since) is read again and crossed again next time.
-  if (draftRow && !rec(await soon(R.push([draftRow])))) return false;
-  for (const part of writesOf(moved)) if (!rec(await soon(R.push(part)))) return false;
+  if (draftRow) await answerOf(R.push([draftRow]));
+  for (const part of writesOf(moved)) await answerOf(R.push(part));
   return out.length > 0 || moved.length > 0 || !!draftRow;
 }
 /** The workout the documents hold at the look against the one frozen at the switch and the row's (3.6): the
@@ -1667,8 +1640,7 @@ async function dailyCheck(R: CloudRows, N: Notes): Promise<void> {
   if (checkedOn === day && N.chk.day === day) return;
   checkedOn = day;
   if (N.chk.day === day) return;
-  const d = rec(await soon(R.digest()));
-  if (!d) return;
+  const d = await answerOf(R.digest());
   if (ansNum(d['top']) !== N.n) return;
   const mine = notesDigest(N);
   if (ansNum(d['n']) === mine.n && ansText(d['sum']) === mine.sum) {

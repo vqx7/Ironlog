@@ -83,7 +83,7 @@ async function from_r55b() {
       };
       return D;
     }
-    const docs = (email, pre) => { const u = fake.users.get(email); return u ? [...fake.rows.values()].filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
+    const docs = (email, pre) => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
     const sessIn = email => docs(email, 's').flatMap(r => { try { return (JSON.parse(r.data.json).sessions || []).map(s => (s.demo ? 'demo' : s.id)); } catch (e) { return []; } });
     const bwIn = email => docs(email, 'b').flatMap(r => { try { return (JSON.parse(r.data.json).bodyweights || []).map(b => (b.demo ? 'demo' : b.date)); } catch (e) { return []; } });
     const mk = (id, date, name) => ({ id, date, dayIdx: 0, dayId: null, dayName: name, routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, warm: false, drop: false }] }] });
@@ -191,7 +191,7 @@ async function from_r55b() {
       await A.signIn('seven@example.com');
       const after = await A.ev(() => { const s = window.__ironlog.state; return { routines: s.routines.map(r => r.name), sessions: s.sessions.map(x => x.id) }; });
       await A.ev(() => window.__ironlog.flush()); await wait(800);
-      const core = (() => { const u = fake.users.get('seven@example.com'); const r = [...fake.rows.values()].find(x => x.user_id === u.id && /\/core$/.test(x.path)); return r ? JSON.parse(r.data.json) : null; })();
+      const core = (() => { const u = fake.users.get('seven@example.com'); const r = fake.saved().find(x => x.user_id === u.id && /\/core$/.test(x.path)); return r ? JSON.parse(r.data.json) : null; })();
       ok(after.routines.includes('My new plan') && after.sessions.includes('acc7') && core && core.routines.some(r => r.name === 'My new plan'), 'a routine built on a new phone with nothing logged, then a sign-in to an account with a log: it is kept, beside the account\'s log, and synced (r54 replaced it with the account\'s copy)', { after, account: core && core.routines.map(r => r.name) });
       await A.ctx.close();
     }
@@ -210,14 +210,17 @@ async function from_r55b() {
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       const b0 = await draftOf(B);
       await B.signIn('eight@example.com');
-      const t = await B.toastWait(/Your other phone's workout is in History/);
+      const joined = await B.toastWait(/now holds this phone's log too/), t = await B.toastWait(/A workout is open on another device/);
       await B.ev(() => window.__ironlog.flush()); await wait(1000);
-      const b1 = await draftOf(B);
-      const kept = await B.ev(id => { const s = window.__ironlog.state.sessions.find(x => x.id === id); return s ? s.ex.reduce((a, b) => a + b.sets.length, 0) : 0; }, o0 && o0.id);
       await O.ev(() => window.__ironlog.sync()); await wait(1500);
-      const oKept = await O.ev(id => { const s = window.__ironlog.state.sessions.find(x => x.id === id); return s ? s.ex.reduce((a, b) => a + b.sets.length, 0) : 0; }, o0 && o0.id);
-      ok(o0 && o0.done === 2 && b0 && b0.done === 1 && b1 && b1.id === b0.id && b1.done === 1 && kept === 2 && oKept === 2 && sessIn('eight@example.com').includes(o0.id) && t && /Your other phone's workout is in History/.test(t.text),
-        'a workout in progress on the account\'s phone (2 sets ticked) and on a new phone (1 set) at the new phone\'s first sign-in: the new phone\'s stays in progress, the other\'s 2 sets are saved in History on both phones and the account, and the toast says so (r54 lost one of the two)', { o0, b0, b1, kept, oKept, toast: t });
+      const b1 = await draftOf(B), o1 = await draftOf(O);
+      ok(o0 && o0.done === 2 && b0 && b0.done === 1 && b1 && b1.id === b0.id && b1.done === 1 && o1 && o1.id === o0.id && o1.done === 2 && joined && /now holds this phone's log too/.test(joined.text) && t && /A workout is open on another device/.test(t.text),
+        'a workout in progress on the account\'s phone (2 sets ticked) and on a new phone (1 set) at the new phone\'s first sign-in: each stays in progress on its own phone with its sets, and the new phone says one is open on another device (r54 lost one of the two)', { o0, b0, b1, o1, joined, toast: t });
+      const setsOf = (D, id) => D.ev(id => window.__ironlog.state.sessions.filter(x => x.id === id).map(s => s.ex.reduce((a, b) => a + b.sets.length, 0)).join(), id);
+      for (const D of [O, B]) { await D.ev(() => window.__ironlog.ACT.finish()); await wait(300); await answer(D); await D.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await D.ev(() => window.__ironlog.flush()); await wait(1200); }
+      await O.ev(() => window.__ironlog.sync()); await wait(1500);
+      const both = [await setsOf(O, o0.id), await setsOf(O, b0.id), await setsOf(B, o0.id), await setsOf(B, b0.id)];
+      ok(both.join('|') === '2|1|2|1' && sessIn('eight@example.com').sort().join() === ['acc8', b0.id, o0.id].sort().join(), 'each finished on its own phone: both workouts are in History once, with their 2 sets and 1 set, on both phones and in the account', { both, acc: sessIn('eight@example.com') });
       await B.ctx.close(); await O.ctx.close();
     }
 
@@ -332,16 +335,18 @@ async function from_r55b() {
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       await B.signIn('thirteen@example.com');
       await B.ev(() => window.__ironlog.flush()); await wait(1200);
-      const onB = await B.ev(([id, cid]) => { const S = window.__ironlog.state; const x = S.sessions.find(q => q.id === id); return { chk: x && x.chk ? Object.values(x.chk).join() : null, t: x ? x.t || null : null, cardio: S.cardio.filter(c => c.id === cid).map(c => c.min).join() }; }, [o0.id, o0.cardio]);
-      const accCardio = docs('thirteen@example.com', 's').flatMap(r => (JSON.parse(r.data.json).cardio || []).filter(c => c.id === o0.cardio)).length;
-      ok(onB.chk === '1,2,3' && onB.t === o0.t && onB.cardio === '20' && accCardio === 1, 'a workout in progress on the account\'s phone with a check-in and 20 minutes of cardio, kept in History at a new phone\'s first sign-in: its check-in, its start and its cardio are kept with it, on the new phone and in the account (the reviewed r55 dropped all three)', { onB, accCardio, t: o0.t });
+      const readB = () => B.ev(([id, cid]) => { const S = window.__ironlog.state; const x = S.sessions.find(q => q.id === id); return { chk: x && x.chk ? Object.values(x.chk).join() : null, t: x ? x.t || null : null, cardio: S.cardio.filter(c => c.id === cid).map(c => c.min).join() }; }, [o0.id, o0.cardio]);
       // The account's phone ticks a third set before it pulls, then syncs and finishes.
       await O.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="2"]', '225'); await O.page.click('#view [data-act="sDone"][data-b="0"][data-s="2"]'); await wait(200); await answer(O);
       await wait(2500); await O.ev(() => window.__ironlog.sync()); await wait(1500);
       const stillO = await draftOf(O);
       await O.ev(() => window.__ironlog.ACT.finish()); await wait(300); await answer(O); await O.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(300);
       const fin = await O.ev(([id, cid]) => { const S = window.__ironlog.state; return { copies: S.sessions.filter(q => q.id === id).map(q => q.ex.reduce((a, b) => a + b.sets.length, 0)).join(), cardio: S.cardio.filter(c => c.id === cid).length }; }, [o0.id, o0.cardio]);
-      ok(stillO && stillO.id === o0.id && stillO.done === 3 && fin.copies === '3' && fin.cardio === 1, 'that phone then ticks a third set before it pulls and finishes: its History holds the workout once, with its 3 sets, and its cardio once (the reviewed r55 held it twice, 2 sets and 3, until a reload)', { stillO, fin });
+      ok(stillO && stillO.id === o0.id && stillO.done === 3 && fin.copies === '3' && fin.cardio === 1, 'a new phone with a workout of its own signs in while one is in progress on the account\'s phone, which then ticks a third set before it pulls and finishes: its History holds the workout once, with its 3 sets, and its cardio once (the reviewed r55 held it twice, 2 sets and 3, until a reload)', { stillO, fin });
+      await O.ev(() => window.__ironlog.flush()); await wait(1200); await B.ev(() => window.__ironlog.sync()); await wait(1500);
+      const onB = await readB(), stillB = await draftOf(B);
+      const accCardio = docs('thirteen@example.com', 's').flatMap(r => (JSON.parse(r.data.json).cardio || []).filter(c => c.id === o0.cardio)).length;
+      ok(onB.chk === '1,2,3' && onB.t === o0.t && onB.cardio === '20' && accCardio === 1 && stillB && stillB.done === 1, 'then on the new phone and in the account it has its check-in, its start and its cardio once, and the new phone\'s own workout is still in progress (the reviewed r55 dropped all three)', { onB, accCardio, t: o0.t, stillB });
       await B.ctx.close(); await O.ctx.close();
     }
 
@@ -407,7 +412,7 @@ async function from_r55_1b() {
       };
       return D;
     }
-    const docs = (email, pre) => { const u = fake.users.get(email); return u ? [...fake.rows.values()].filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
+    const docs = (email, pre) => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
     const sessIn = email => docs(email, 's').flatMap(r => { try { return (JSON.parse(r.data.json).sessions || []).map(s => (s.demo ? 'demo' : s.id)); } catch (e) { return []; } });
 
     // ---- An account deleted on one phone, while another is still signed in to it.
@@ -417,7 +422,9 @@ async function from_r55_1b() {
       await A.signIn('del@example.com'); await B.signIn('del@example.com');
       await A.ev(() => window.__ironlog.ACT.acctDelete()); await wait(200); await A.page.click('#modal [data-act="mOk"]'); await wait(1500);
       await B.ev(() => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'w9', date: L.today(), kg: 80, demo: false }); L.saveNow(); });
-      await B.ev(() => window.__ironlog.flush()).catch(() => {}); await wait(2000);
+      await B.ev(() => window.__ironlog.flush()).catch(() => {});
+      // The account answers as one that holds nothing, then refuses the write that would begin it: heard within one retry (5 s).
+      await B.page.waitForFunction(() => !window.__ironlog.cloudState().on, null, { timeout: 12000 }).catch(() => {}); await wait(300);
       const b = await B.ev(() => { const L = window.__ironlog; const c = L.cloudState(); return { on: c.on, acct: c.acct, user: !!L.acctUser(), w: L.state.bodyweights.some(x => x.id === 'w9') }; });
       const t = await B.toast();
       ok(!b.on && !b.acct && !b.user && b.w && /no longer exists/.test(t || '') && /stays on this phone/.test(t || ''), 'the other phone, on its next sync after the account was deleted: it says the account no longer exists and its log stays on the phone, is signed out with its sync notes forgotten, and keeps the weigh-in it just logged (r55 kept saying it would sync)', { b, t });
@@ -529,7 +536,7 @@ async function from_r56_1b() {
       };
       return D;
     }
-    const docs = (email, pre) => { const u = fake.users.get(email); return u ? [...fake.rows.values()].filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
+    const docs = (email, pre) => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id && new RegExp('/' + pre + '-\\d').test(r.path)) : []; };
     const sessIn = email => docs(email, 's').flatMap(r => { try { return (JSON.parse(r.data.json).sessions || []).map(s => s.id); } catch (e) { return []; } });
     const own = id => ({ id, date: '2026-10-01', dayIdx: 0, dayId: null, dayName: 'Own', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, warm: false, drop: false }] }] });
 
@@ -649,7 +656,7 @@ async function from_r56_1b() {
       await P.page.click('#modal [data-act="mOk"]');
       await P.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).catch(() => {}); await wait(1500);
       const bench = await P.ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); return { unit: e.unit || null, inc: e.inc || null, maxLoad: e.maxLoad || null, barKg: e.barKg || null, note: e.note }; });
-      const core = (() => { const u = fake.users.get('j@example.com'); const r = [...fake.rows.values()].find(x => x.user_id === u.id && /\/core$/.test(x.path)); const e = r ? (JSON.parse(r.data.json).exercises || []).find(x => x.id === 'bench') : null; return e ? { unit: e.unit || null, inc: e.inc || null, maxLoad: e.maxLoad || null, barKg: e.barKg || null, note: e.note } : null; })();
+      const core = (() => { const u = fake.users.get('j@example.com'); const r = fake.saved().find(x => x.user_id === u.id && /\/core$/.test(x.path)); const e = r ? (JSON.parse(r.data.json).exercises || []).find(x => x.id === 'bench') : null; return e ? { unit: e.unit || null, inc: e.inc || null, maxLoad: e.maxLoad || null, barKg: e.barKg || null, note: e.note } : null; })();
       const want = JSON.stringify({ unit: 'lb', inc: 1.25, maxLoad: 140, barKg: 15, note: 'Grip at the rings' });
       ok(JSON.stringify(bench) === want && JSON.stringify(core) === want && (await P.cloud()).sessions.slice().sort().join() === 'own7,own8', 'Add it to this account, with J\'s log kept aside: bench keeps J\'s kg/lb, step, heaviest load and bar and the note set in the phone\'s log, on the phone and in J, and both sessions (L3-3)', { phone: bench, account: core, sessions: (await P.cloud()).sessions });
       await P.ctx.close();
@@ -1046,9 +1053,9 @@ async function from_r80b() {
       return D;
     }
     const uidOf = email => (fake.users.get(email) || {}).id;
-    const photoRow = email => [...fake.rows.values()].find(r => r.user_id === uidOf(email) && /\/photo$/.test(r.path)) || null;
+    const photoRow = email => fake.saved().find(r => r.user_id === uidOf(email) && /\/photo$/.test(r.path)) || null;
     const photoIn = email => { const r = photoRow(email); if (!r) return undefined; try { return JSON.parse(r.data.json); } catch (e) { return 'unreadable'; } };
-    const logPaths = email => [...fake.rows.values()].filter(r => r.user_id === uidOf(email)).map(r => r.path.split('/').pop()).sort();
+    const logPaths = email => fake.saved().filter(r => r.user_id === uidOf(email)).map(r => r.path.split('/').pop()).sort();
 
     fake.addUser('a@example.com', PW);
     fake.addUser('b@example.com', PW);
@@ -1152,10 +1159,10 @@ async function from_r80b() {
     await F.pick('#c33');
     const red = photoIn('f2@example.com');
     const refuse = async on => {
-      if (!on) return F.page.unroute('**/rest/v1/docs**');
-      await F.page.route('**/rest/v1/docs**', async r => {
+      if (!on) return F.page.unroute('**/rest/v1/rpc/records_push**');
+      await F.page.route('**/rest/v1/rpc/records_push**', async r => {
         const q = r.request(), body = q.postData() || '';
-        if (q.method() !== 'GET' && (/photo/.test(q.url()) || /\/photo"/.test(body))) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"refused"}' });
+        if (q.method() === 'POST' && /"kind":"photo"/.test(body)) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"refused"}' });
         return r.continue();
       });
     };
@@ -1229,7 +1236,8 @@ async function from_r80b() {
 async function phonesOn(src, tag) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-' + tag + '-'));
   const PW = 'correct horse 9';
-  const fake = await start(tmp);
+  // Without the rows' tables until a case has their SQL run: an account 2.95.9 saves there is one saved in documents.
+  const fake = await start(tmp, { tables: false });
   /** Puts the built app at `dir` on the server, pointed at the stand-in account, as a release does. */
   const serve = dir => {
     for (const f of fs.readdirSync(tmp)) fs.rmSync(path.join(tmp, f), { recursive: true, force: true });
@@ -1258,7 +1266,8 @@ async function phonesOn(src, tag) {
       await page.waitForFunction(() => !window.__ironlog.rowsBusy(), null, { timeout: 15000 }).catch(() => {});
       return synced;
     };
-    D.reload = async () => { await page.reload(); await ready(); await wait(1200); await D.settled(); };
+    /** `synced` false: the account cannot answer yet, so nothing is waited for. */
+    D.reload = async (synced = true) => { await page.reload(); await ready(); await wait(1200); if (synced) await D.settled(); };
     D.close = () => page.evaluate(() => { if (window.__ironlog.ui.modal) { const x = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"]'); if (x) x.click(); } });
     D.signIn = async (email, synced = true) => {
       await page.click('#saveState'); await wait(250); await page.click('#modal [data-act="acctOpen"][data-mode="signin"]'); await wait(200);
@@ -1269,7 +1278,7 @@ async function phonesOn(src, tag) {
       await D.close();
     };
     D.pull = async () => { await page.evaluate(() => window.__ironlog.sync()); await wait(800); await D.settled(); };
-    D.edit = async (f, a) => { await page.evaluate(([src, a]) => { const L = window.__ironlog, f = new Function('return ' + src)(); L.act(() => f(L.state, a, L)); L.render(); }, [String(f), a]); await wait(1800); await D.settled(); };
+    D.edit = async (f, a, synced = true) => { await page.evaluate(([src, a]) => { const L = window.__ironlog, f = new Function('return ' + src)(); L.act(() => f(L.state, a, L)); L.render(); }, [String(f), a]); await wait(1800); if (synced) await D.settled(); };
     /** Settings > "More", opened: what it says of the account, and which buttons it has. */
     D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const line = document.getElementById('rowsLine'); const more = document.querySelector('#view [data-mkey="more"]'); return { line: line ? line.textContent : null, copy: !!(more && more.querySelector('[data-act="diagCopy"]')), text: more ? more.innerText : '', all: document.getElementById('view').innerText }; });
     /** The log a lifter sees, by session: its id and note. */
@@ -1289,31 +1298,36 @@ const docsOf = (fake, U) => JSON.stringify([...fake.rows.values()].filter(r => r
 const CLEAN = /^Saving by rows since .+, 0 differences$/;
 async function one_way() {
   const ok = okAs('S-34');
-  const { fake, device, errors, end } = await phonesOn(SRC, 'rows');
+  const { fake, serve, device, errors, end } = await phonesOn(before(), 'rows');
   const asked = () => fake.log.filter(l => /\/rest\/v1\/(rpc\/)?records/.test(l));
   const U = fake.addUser('rows@example.com', 'correct horse 9'), V2 = fake.addUser('new@example.com', 'correct horse 9'), BAD = fake.addUser('part@example.com', 'correct horse 9');
 
-  // ---- A project with no rows tables (their SQL not run): the app asks once a visit, shows nothing, and syncs all the same.
+  // ---- Two accounts saved in documents, by 2.95.9 on a project whose rows tables the server cannot find.
   const A = await device();
   await put(A, [sessOf('r1', '2026-11-03', 'one'), sessOf('r2', '2026-10-20', 'two')]);
   await A.signIn('rows@example.com');
-  let more = await A.more();
-  ok(asked().length === 1 && /rpc\/records_pull/.test(asked()[0]) && more.line === null, 'a project without the rows tables: the app asks for them once, says nothing of rows, and syncs', { asked: asked(), line: more.line });
   await A.edit(S => { S.sessions.find(s => s.id === 'r1').notes = 'edited before the tables'; });
-  ok(asked().length === 1 && (await A.ev(() => window.__ironlog.cloudState().status)) === 'synced', 'and never asks again that visit, whatever is saved', asked());
-  const docs = docsOf(fake, U);
   const BADDOCS = await device(); await put(BADDOCS, [sessOf('b1', '2026-11-03', 'one'), sessOf('b2', '2026-10-20', 'two')]); await BADDOCS.signIn('part@example.com');
+  const docs = docsOf(fake, U);
+  ok(/edited before the tables/.test(docs) && (await A.ev(() => window.__ironlog.cloudState().status)) === 'synced', '(set up) the account is saved in its documents');
+
+  // ---- This build, the server still answering that it has no such table: it asks again, writes no document, and keeps what is typed on the phone.
+  serve(SRC);
+  const n0 = asked().length;
+  await A.reload(false); await A.edit(S => { S.sessions.find(s => s.id === 'r2').notes = 'typed meanwhile'; }, null, false);
+  await A.ev(() => window.__ironlog.sync()); await wait(800);
+  const off = await A.ev(() => window.__ironlog.cloudState().status);
+  ok(asked().length - n0 > 1 && off !== 'synced' && docsOf(fake, U) === docs && (await A.log()) === 'r1:edited before the tables,r2:typed meanwhile', 'the server answers that it has no such table: the app asks again, never says it is saved, writes no document, and the log stays on the phone', { asked: asked().length - n0, off, log: await A.log(), docs: docsOf(fake, U) === docs });
 
   // ---- The tables there: at the next visit the account, saved in documents until then, is moved whole, and its documents stay as they were.
   const R = await fake.recordsOn();
   const rowsOf = async (u = U) => R.rows(u.id, 'records');
   await A.reload();
-  let rows = await rowsOf();
-  more = await A.more();
+  let rows = await rowsOf(), more = await A.more();
   const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
-  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:two:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
+  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:typed meanwhile:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
   ok(docsOf(fake, U) === docs, 'and its documents stay as they were');
-  ok((await A.log()) === 'r1:edited before the tables,r2:two', 'the phone shows the same log', await A.log());
+  ok((await A.log()) === 'r1:edited before the tables,r2:typed meanwhile', 'the phone shows the same log', await A.log());
   ok(CLEAN.test(more.line) && more.copy && !/Switch Back|Forget It|clean days/i.test(more.text), 'Settings > "More" says "Saving by rows since ..., 0 differences", with "Copy Diagnostics" and no "Switch Back" or "Forget It"', more.text);
   await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]');
   await wait(300);
@@ -1326,14 +1340,14 @@ async function one_way() {
   await A.edit(S => { const s = S.sessions.find(x => x.id === 'r2'); S.trash = [{ id: s.id, kind: 'session', date: '2026-11-23', data: JSON.parse(JSON.stringify(s)) }, ...S.trash]; S.sessions = S.sessions.filter(x => x.id !== 'r2'); });
   rows = await rowsOf();
   const r2 = rows.find(r => r.kind === 'session' && r.id === 'r2');
-  ok(rowSess(rows) === 'r1:edited with the tables:log,r2:two:deleted' && r2.gone_day === '2026-11-23' && r2.gone_good === false && docsOf(fake, U) === docs, 'an edit and a delete made in the app: the edited copy in its row, the deleted session\'s row marked with its day and its copy kept, no document written', { sess: rowSess(rows), r2: r2 && [r2.gone_day, r2.gone_good] });
+  ok(rowSess(rows) === 'r1:edited with the tables:log,r2:typed meanwhile:deleted' && r2.gone_day === '2026-11-23' && r2.gone_good === false && docsOf(fake, U) === docs, 'an edit and a delete made in the app: the edited copy in its row, the deleted session\'s row marked with its day and its copy kept, no document written', { sess: rowSess(rows), r2: r2 && [r2.gone_day, r2.gone_good] });
 
   // ---- A second phone: the same log, and nothing of the account written again.
-  const before = JSON.stringify(rows);
+  const had = JSON.stringify(rows);
   const B = await device();
   await B.signIn('rows@example.com');
   rows = await rowsOf();
-  ok((await B.log()) === 'r1:edited with the tables' && JSON.stringify(rows) === before && CLEAN.test((await B.more()).line), 'a second phone signed in: the same log, no row written, its check clean', { log: await B.log(), line: (await B.more()).line, changed: rows.filter(r => !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
+  ok((await B.log()) === 'r1:edited with the tables' && JSON.stringify(rows) === had && CLEAN.test((await B.more()).line), 'a second phone signed in: the same log, no row written, its check clean', { log: await B.log(), line: (await B.more()).line, changed: rows.filter(r => !had.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
 
   // ---- A new account, on a phone with a log: on its rows from the start, with no document ever written.
   const N = await device();
@@ -1358,7 +1372,7 @@ async function one_way() {
   await wait(2500); await A.ev(() => window.__ironlog.sync()); await wait(1500);
   const st = { c: await A.ev(() => window.__ironlog.cloudState()), more: await A.more() };
   ok(st.c.status === 'offline' && st.c.err === 'Update the app to keep saving to your account. Your log stays on this phone.' && st.more.all.includes(st.c.err) && !/Saving by rows/.test(st.more.line || ''), 'an account that asks for a newer build: the app stops syncing and Settings says "Update the app to keep saving to your account. Your log stays on this phone."', { c: st.c, line: st.more.line });
-  ok(rowSess(await rowsOf()) === 'r1:edited with the tables:log,r2:two:deleted' && (await A.log()) === 'r1:typed after the account asked', 'nothing typed after that is written to the account, and it stays in the log on the phone', { rows: rowSess(await rowsOf()), log: await A.log() });
+  ok(rowSess(await rowsOf()) === 'r1:edited with the tables:log,r2:typed meanwhile:deleted' && (await A.log()) === 'r1:typed after the account asked', 'nothing typed after that is written to the account, and it stays in the log on the phone', { rows: rowSess(await rowsOf()), log: await A.log() });
   ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
   await end();
 }
@@ -1371,12 +1385,15 @@ function builtAt(at) {
   execFileSync('node', ['scripts/build.js', '--out', path.join(dir, 'built')], { cwd: dir, stdio: 'pipe' });
   return path.join(dir, 'built');
 }
+/** 2.95.9 as it was published, built once: the build whose accounts are saved in documents. */
+let beforeDir = null;
+const before = () => (beforeDir ||= builtAt('b30f55c4b23d8f5197dc610dbe8836ced615b4d4'));
+process.on('exit', () => { if (beforeDir) fs.rmSync(path.dirname(beforeDir), { recursive: true, force: true }); });
 /* A real update: two phones on 2.95.9 (build r153), their account saved in its documents, a workout open on one and a
    profile photo. The first updates and moves the account; the other goes on with 2.95.9's page open, then updates. */
 async function real_update() {
   const ok = okAs('S-35');
-  const old = builtAt('b30f55c4b23d8f5197dc610dbe8836ced615b4d4');
-  const { fake, serve, device, errors, end } = await phonesOn(old, 'update');
+  const { fake, serve, device, errors, end } = await phonesOn(before(), 'update');
   const R = await fake.recordsOn();
   const U = fake.addUser('update@example.com', 'correct horse 9');
   const rowsOf = async () => R.rows(U.id, 'records');
@@ -1410,7 +1427,6 @@ async function real_update() {
   ok((await seen(B)) === (await seen(A)) && (await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9' && (await B.ev(() => { const d = window.__ironlog.state.draft; return d && d.ex[0].sets.map(x => (x.done ? 'x' : '-')).join(''); })) === 'xx', 'both updated: one log on both, the workout open with both sets ticked', { a: await A.log(), b: await B.log() });
   ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
   await end();
-  fs.rmSync(path.dirname(old), { recursive: true, force: true });
 }
 
 (async () => {

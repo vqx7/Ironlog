@@ -14,7 +14,7 @@ import { cloud } from './store';
 import type { CloudRows, RowIn } from './store';
 import { log } from './storage';
 import { normChunk, timesIn } from './syncnotes';
-import { KIND, ansNum, ansText, heldAfter, keyOf, layoutTaken, placeOf, soon } from './rowsnotes';
+import { KIND, ansNum, ansText, answerOf, heldAfter, keyOf, layoutTaken, placeOf, soon } from './rowsnotes';
 import { bodyOf } from './rowslog';
 import type { Taken } from './rowsapply';
 
@@ -81,18 +81,17 @@ export const gotOf = (x: unknown): Got | null => {
     seq: ansNum(X['seq'])
   };
 };
-/** The rows changed since change number `n`, read in pages, the last copy of each, with the account's own last change number (lower than `n` where the account is behind what this phone read); null when the account has no rows table. */
+/** The rows changed since change number `n`, read in pages, the last copy of each, with the account's own last change number (lower than `n` where the account is behind what this phone read). */
 export async function pullSince(
   R: CloudRows,
   n: number
-): Promise<{ rows: Map<string, Got>; top: number; layout: unknown } | null> {
+): Promise<{ rows: Map<string, Got>; top: number; layout: unknown }> {
   const rows = new Map<string, Got>();
   let at = n,
     top = 0,
     layout: unknown = null;
   for (;;) {
-    const p = rec(await soon(R.pull(at, PAGE)));
-    if (!p) return null;
+    const p = await answerOf(R.pull(at, PAGE));
     const c = counted();
     c.pulls++;
     c.pullBytes += JSON.stringify(p).length;

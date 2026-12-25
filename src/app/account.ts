@@ -32,6 +32,7 @@ import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
+import { unreadForget } from './logstore';
 import { canon } from './merge';
 import { acct, cloud, setState, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
@@ -775,6 +776,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         act(
           () => {
             undoForget();
+            unreadForget();
             setState(normalize(null));
           },
           { whole: true }

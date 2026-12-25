@@ -28,6 +28,7 @@ function bundleOf(dir) {
           "export { device, load, logBuf, KEY } from './storage';",
           // A build that keeps the log in the database starts as main.ts starts it.
           has('logstore') ? "export { storageStart } from './storage'; export { openLog, logWritten, kept } from './logstore'; export { takeOlder } from './sync';" : '',
+          has('logstore') && fs.readFileSync(path.join(app, 'logstore.ts'), 'utf8').includes('export function unreadForget') ? "export { unreadForget } from './logstore';" : '',
           "export { act, undoStep, toTrash } from './act';",
           // The sign-in's start and Sign Out's last steps, for tests/repro/signlib.js's account service.
           "export { cloudInit } from './sync';",
@@ -48,6 +49,7 @@ function bundleOf(dir) {
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          has('rowsnotes') && fs.readFileSync(path.join(app, 'rowsnotes.ts'), 'utf8').includes('export const LEVEL') ? "export { LEVEL } from './rowsnotes';" : '',
           // A build with the one lock for account work (2.91): Sign Out runs under it, as account.ts runs it.
           has('gate') ? "export { accountWork } from './gate';" : '',
           // A build whose start stops where its log cannot be reached (storage.ts LOST_LINE, main.ts): the phones' start stops there too.

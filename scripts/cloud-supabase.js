@@ -412,17 +412,17 @@
       };
     }
   };
-  /* One row per record (SUPABASE.md, Part 8). Each call answers with what the account's own function returned, or
-     null when the account has no rows table yet (its SQL not run): the app then syncs by the documents alone. An
-     error the rows' own SQL raises keeps its name (rows_draft_stale and the rest), which the app reads; the name is
-     never shown. */
+  /* One row per record (SUPABASE.md, Part 8), the one way an account is saved. Each call answers with what the
+     account's own function returned. A table or function the server says it does not have (its SQL not run, or its
+     list of them being read again just then) is a request that failed like any other: the app asks again, and saves
+     nothing any other way. An error the rows' own SQL raises keeps its name (rows_draft_stale and the rest), which
+     the app reads; the name is never shown. */
   const RECORDS = 'records';
   const LISTED = 'kind,id,sum,t,dev,a,gone_saw,gone_saw_dev,gone_good,gone_day,gone_clash,seq';
-  const noRows = e => /PGRST202|PGRST205|42P01|42883/.test(String((e && e.code) || ''));
+  const noTable = e => /PGRST202|PGRST205|42P01|42883/.test(String((e && e.code) || ''));
   async function rowsCall(run) {
     const { data, error } = await authed(run);
     if (!error) return data;
-    if (noRows(error)) return null;
     const name = (String(error.message || '').match(/rows_[a-z_]+/) || [])[0];
     throw name ? Object.assign(new Error(name), { code: 'error' }) : friendly(error);
   }
@@ -431,7 +431,7 @@
     pull: (since, most) => rowsCall(() => sb.rpc(RECORDS + '_pull', { since, most })),
     digest: () => rowsCall(() => sb.rpc(RECORDS + '_digest')),
     list: (since, most) => rowsCall(() => sb.from(RECORDS).select(LISTED).gt('seq', since).order('seq').limit(most)),
-    // Whether the documents are guarded once the rows decide (SUPABASE.md, Part 9): null where its SQL was never run.
+    // Whether the documents are guarded once the rows decide (SUPABASE.md, Part 9): never true where its SQL was not run.
     guarded: () => rowsCall(() => sb.rpc('docs_guarded'))
   };
   /* The app's own error log (SUPABASE.md, Part 9): one row added, never read back (no select: nobody may read the
@@ -440,7 +440,7 @@
     async add(row) {
       const { error } = await authed(() => sb.from('app_errors').insert(row));
       if (!error) return true;
-      if (noRows(error)) return null;
+      if (noTable(error)) return null;
       throw friendly(error);
     }
   };

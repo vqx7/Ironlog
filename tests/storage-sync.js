@@ -416,6 +416,10 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await P.page.click('#unreadPanel [data-act="unreadForget"]'); await wait(150);
     await confirmOk(P);
     ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Forget It" deletes the save kept aside');
+    // Erase Everything too: what it says is deleted leaves no copy behind.
+    await P.ev(([k, d]) => localStorage.setItem(k + '.unreadable', d), [KEY, RAW]);
+    await P.ev(() => window.__ironlog.ACT.resetAll()); await wait(100); await confirmOk(P);
+    ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Erase Everything" deletes it too');
     await P.close();
 
     // No room to keep it aside: nothing is saved over it that visit, and the menu says so.
