@@ -18,7 +18,7 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 - **2.96 is built** on the branch `r154` (build r154): one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
-  V says so (NEW-394). Merged only when he says so. Its new suite is `tests/saving.js`.
+  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`.
 - **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
   3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
   one system and every file read against the plan; V gets one page with what changes and all the questions, and nothing

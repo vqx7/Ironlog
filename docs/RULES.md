@@ -181,7 +181,7 @@ added to these modules or to the SQL gets a copy with that rule broken that must
 
 **Sources:** V's rulings of 2026-12-08, 2026-12-22 and 2026-12-24; releases 2.78, 2.79, 2.83, 2.84, 2.96.
 
-**Tests:** `tests/saving.js`, `tests/rows.js`, `tests/rowsdb.js`, `tests/storage-sync-account.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`, `tests/sql-two.js`, `tests/supabase-real.js`, `tests/hygiene.js`.
+**Tests:** `tests/saving.js`, `tests/old-accounts.js`, `tests/rows.js`, `tests/rowsdb.js`, `tests/storage-sync-account.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`, `tests/sql-two.js`, `tests/supabase-real.js`, `tests/hygiene.js`.
 
 ## E. The app's error log (2.79, `errlog.ts`, SUPABASE.md Part 9)
 

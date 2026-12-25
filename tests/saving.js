@@ -636,7 +636,10 @@ async function run(dir, only = Object.keys(CASES)) {
   return out;
 }
 
-(async () => {
+/** The world, for a suite that brings accounts of its own (tests/old-accounts.js). */
+module.exports = { World, seen, layoutOf, srcOf, DOCS_ONLY, useRows: r => { R = r; } };
+
+if (require.main === module) (async () => {
   R = await rowsDb();
   if (part('cases')) for (const k of Object.keys(CASES).filter(k => k.includes(ONLY))) {
     const t0 = Date.now(), got = (await run(HERE, [k]))[k];
