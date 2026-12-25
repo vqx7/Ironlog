@@ -282,8 +282,9 @@ by one before anyone new is invited (item 123); until then the steps below err t
    say it in CHANGELOG.md.
 5. **Keep the record:** the date, what got out, who was told and when, kept in docs/ARCHIVE.md.
 
-The nightly backup (`scripts/backup.js`; not running yet, NEW-345) is what a restore starts from if data is lost rather than leaked: encrypted
-with V's passphrase, kept 30 days in his private repository `ironlog-backups`, restored and counted every night.
+The nightly backup (`scripts/backup.js`, running since 2026-12-22) is what a restore starts from if data is lost rather than leaked: encrypted
+with V's passphrase, kept 30 days in his private repository `ironlog-backups`, restored and counted every night. One
+lifter's data is given back from it by the steps in OWNER.md (`scripts/restore-one.js`), and the phones take it in.
 
 ## What only V can do
 

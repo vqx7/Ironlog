@@ -14,16 +14,16 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-- 2.92 to 2.95.8 are live, each merged and approved by V: 2.95.6 (#164) on 2026-12-23, 2.95.7 (#165) and 2.95.8 (#166,
-  build r152) on 2026-12-24. Stack 1 ended with 2.95.5.
-- **2.95.9 is built** on the branch `r153` (build r153), its pull request on `main`, on V's yes to its drawings
-  (2026-12-23): the extra rep marked beside the gray reps, and a target that follows a raise (NEW-413 to NEW-415, NEW-437).
-  The checks before the push found raised sets miscounted and typed loads moved after a reload, so two rules replaced the
-  cases: the rows say a workout's loads, and whose a load is, is kept with its row (NEW-414, NEW-439 to NEW-441;
-  docs/RULES.md, N). Merged only when he says so. NEW-438 and NEW-442 are open.
-- **The order from here** (V, 2026-12-24): 2.96, saving, alone; then one release for the training logic (2.96.1 and 2.97 to
-  3.0) and one for the screens (3.1 to 3.5). No release is added before 2.96 but for a lost log, a wrong number or a blocked
-  workout, and he is asked first. The whole app was read as one system before 2.96; its reports are in V's private notes.
+- 2.92 to 2.95.9 are live, each merged and approved by V: 2.95.9 (#167, build r153) on 2026-12-24.
+- **2.96 is built** on the branch `r154` (build r154): one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
+  words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
+  suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
+  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
+  account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
+- **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
+  3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
+  one system and every file read against the plan; V gets one page with what changes and all the questions, and nothing
+  after 2.96 is built before his answer.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
@@ -65,20 +65,15 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.95.9 to live, on V's word.
-   - V merges when he chooses: he merged 2.95.6 himself on 2026-12-23. He will try the later ones together, once 2.97,
-     2.98 and possibly 2.99 are in; remind him then. **Claude merges nothing until he says so** (V, 2026-12-23). Two open
-     releases and three days green are rule 5's limits, and the daily check emails him past them; he was told.
-   - While 2.96 is built, work that touches no code can go beside it: the new workout screen drawn for 3.1 and shown to V
-     (he said it "could be a good idea"), the evidence behind the math, the ready-made routines against their sources.
-2. 2.96, one way of saving: V's go, 2026-12-24. The plan is one page, `private/2.96-plan.md`: 2.96 changes what happens,
-   2.96.1 only deletes what nothing calls any more. The nine documents are in `private/archive/`. His two read-only
-   queries were run that day: what reads an old account stays (NEW-394).
-3. Before 2.96's recheck, 16 rows need their script built again, each row saying on which builds, and RC60-6 a new case.
-   RC62-3 needs a fix of its own: it fails with the rows too (2026-12-23). Before it goes live, ask V for a fresh backup
-   file from each phone.
+1. 2.96 to live, on V's word. V merges when he chooses; **Claude merges nothing** (V, 2026-12-23). Just before: a fresh
+   backup file from each phone. After: a workout logged on each of the two phones, then "Copy Diagnostics" from each, and
+   the "Accounts on documents" and "App errors" queries read by V.
+2. V's one page on the plan (`private/system-review/page.md`), and his answers. Then the master plan is rewritten to match.
+3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
+   alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
+   `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
-5. The training logic as one release: 2.96.1, 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
+5. The training logic as one release: 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
    to 3.5. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
 6. **Remind V before each of these starts** to copy one document from his project into `private/archive/` (his yes,
    2026-12-23): 2.98, `ironlog-spec-units-gear-machines.md`; 2.99, `ironlog-387-audit-report.md`; 3.0,
@@ -88,7 +83,7 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- 2.95.9's merge, when he chooses.
+- 2.96's merge, when he chooses.
 - A fresh backup file from each phone, just before 2.96 goes live.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
@@ -115,6 +110,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - Before a push (V, 2026-12-23): the type check, `join:check`, hygiene, and every suite the change touches, on the source
   and on the standalone build (CLAUDE.md, How work is done 1 has the commands). The full `npm test` isn't required here
   any more; for a change to something most suites use, it still finds which ones the change touches.
+- A suite run beside others here needs `IRONLOG_BUILT=1` after one `npm run build` and one preview build: without it
+  each suite builds `dist/` again and pulls it from under the others (2026-12-24).
 - 2.95.6 (2026-12-23): the full `npm test` was stopped on V's word before the standalone build's part ended. Ten suites
   failed in it, on taps of a question's old Cancel, two on what the release changed on purpose, one on comments. Nine
   were corrected and pass alone; `session` was corrected by reading and not run again, so GitHub's run was its first,

@@ -94,16 +94,33 @@ export function sentIn(v: unknown): Record<string, CloudSent> {
   }
   return out;
 }
-/** The notes as saved: each document's note checked (noteIn), each edit time a number, the last sync a number. */
-export const notesIn = (
-  m: Rec,
-  from: string
-): {
+/** The notes of one log and account, as stored: each document's note as last agreed, when each document and record was last edited here, what was deleted here and not yet sent, and the last sync. */
+interface LogNotes {
   meta: Record<string, SyncNote> | null;
   editAt: Record<string, number> | null;
   recAt: Record<string, Record<string, number>> | null;
+  gone: Record<string, number> | null;
   last: number | null;
-} => {
+}
+/** Makes `n` this tab's notes, whole, with no write in flight; none (null) for a log no account is known to hold. The one way the notes change to another log's, so no part of one log's notes is ever left beside another's. */
+export function notesPut(n: LogNotes | null): void {
+  cloud.meta = (n && n.meta) || {};
+  cloud.sent = {};
+  cloud.editAt = (n && n.editAt) || {};
+  cloud.recAt = (n && n.recAt) || {};
+  cloud.gone = (n && n.gone) || {};
+  cloud.last = n ? n.last : null;
+}
+/** This tab's notes, whole, as notesPut takes them. */
+export const notesHeld = (): LogNotes => ({
+  meta: cloud.meta,
+  editAt: cloud.editAt,
+  recAt: cloud.recAt,
+  gone: cloud.gone,
+  last: cloud.last
+});
+/** The notes as saved: each document's note checked (noteIn), each edit time a number, the last sync a number. */
+export const notesIn = (m: Rec, from: string): LogNotes => {
   const M = rec(m.meta),
     E = rec(m.editAt),
     T = rec(m.recAt);
@@ -132,7 +149,7 @@ export const notesIn = (
       if (t) recAt[k] = t;
     }
   }
-  return { meta, editAt, recAt, last: typeof m.last === 'number' ? m.last : null };
+  return { meta, editAt, recAt, gone: timesIn(m.gone), last: typeof m.last === 'number' ? m.last : null };
 };
 /* The notes on the phone describe the log on the phone, always. So they are not written while the log's own
    save is failing: a sync note saved ahead of the log made the log of the
@@ -177,12 +194,8 @@ export const epOf = (m: Rec | null): number => (m && typeof m.ep === 'number' ? 
    `ep`) or another account still replace these whole (onStorage, readStored). */
 /** Takes notes another tab stored for another log or another account (`m`, its text `text`) whole, in place of this tab's: their records, their account and their moment (above). */
 export function takeNotes(m: Rec, text: string): void {
-  const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
-  if (meta) cloud.meta = meta;
+  notesPut(notesIn(m, 'tabs'));
   cloud.sent = sentIn(m.sent);
-  if (editAt) cloud.editAt = editAt;
-  cloud.recAt = recAt || {};
-  cloud.last = last;
   // The notes' account with them: a tab that kept the account it read before acted for it on another's log.
   cloud.acct = typeof m.acct === 'string' ? m.acct : null;
   notesAt(epOf(m));
@@ -201,7 +214,7 @@ const sameNote = (a: SyncNote | undefined, b: SyncNote | undefined): boolean =>
   a === b || (!!a && !!b && a.h === b.h && a.at === b.at);
 /** Joins notes another tab wrote for the same log and account into this tab's (above): whether this tab's held something theirs did not. */
 export function joinNotes(m: Rec, text: string | null): boolean {
-  const { meta, editAt, recAt, last } = notesIn(m, 'tabs');
+  const { meta, editAt, recAt, gone, last } = notesIn(m, 'tabs');
   const seenRec = rec(parseJson(notesSeen || 'null'));
   const base: Record<string, SyncNote> = (seenRec && notesIn(seenRec, 'tabs').meta) || {};
   const theirs = meta || {};
@@ -243,6 +256,10 @@ export function joinNotes(m: Rec, text: string | null): boolean {
     }
     cloud.recAt[d] = out;
   }
+  // What either tab deleted is deleted: one of the two log's records back in it lets go of its note at the next look (edits.ts noteGone).
+  const tg = gone || {};
+  for (const k in cloud.gone) if (!(k in tg)) mine = true;
+  for (const k in tg) cloud.gone[k] = Math.max(cloud.gone[k] || 0, tg[k] || 0);
   if (cloud.last != null && (last == null || cloud.last > last)) mine = true;
   else cloud.last = last;
   const sent = sentIn(m.sent);
@@ -311,6 +328,7 @@ export function saveMeta(): boolean {
       last: cloud.last,
       editAt: cloud.editAt,
       recAt: cloud.recAt,
+      gone: Object.keys(cloud.gone).length ? cloud.gone : undefined,
       devId: cloud.devId,
       acct: cloud.acct || undefined,
       ep: notesEp || undefined

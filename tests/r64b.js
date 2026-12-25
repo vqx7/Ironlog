@@ -96,7 +96,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     D.close = () => H.settle(ctx.close(), 'a context');
     return D;
   }
-  const rows = email => { const u = fake.users.get(email); return u ? [...fake.rows.values()].filter(r => r.user_id === u.id) : []; };
+  const rows = email => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id) : []; };
   const sessIn = email => rows(email).filter(r => /\/s-\d/.test(r.path)).flatMap(r => { try { return (JSON.parse(r.data.json).sessions || []).map(s => s.id); } catch (e) { return []; } });
   const bwIn = email => rows(email).filter(r => /\/b-\d/.test(r.path)).flatMap(r => { try { return (JSON.parse(r.data.json).bodyweights || []).map(s => s.id); } catch (e) { return []; } });
   // R64B_ONLY=f7,f10 runs only the cases named (their variable names below), for a quicker rerun of one finding.
@@ -190,13 +190,13 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await X.signIn('pull@example.com'); await X.synced();
     await Y.signIn('pull@example.com'); await Y.synced();
     const hold = () => {};
-    await X.ctx.route('**/rest/v1/docs*', hold);
+    await X.ctx.route('**/rest/v1/rpc/records_*', hold);
     await X.page.reload(); await X.ready();
     // While this phone's first pull waits, the other phone logs a session.
     await Y.log('sY1'); await Y.ev(() => window.__ironlog.flush()); await Y.synced();
     ok(sessIn('pull@example.com').includes('sY1'), 'the other phone logged sY1 into the account');
     await until(async () => (await X.cloud()).status === 'offline', NET_MS + 8000);
-    await X.ctx.unroute('**/rest/v1/docs*', hold);
+    await X.ctx.unroute('**/rest/v1/rpc/records_*', hold);
     const seen = [];
     const got = await until(async () => { seen.push(await X.menu()); return X.ev(() => window.__ironlog.state.sessions.some(s => s.id === 'sY1')); }, 40000);
     // "Saved to your account" since 2.78.2 ("Synced" before): the menu's words once the account is read.

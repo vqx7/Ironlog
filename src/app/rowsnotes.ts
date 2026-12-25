@@ -4,7 +4,6 @@
    and are forgotten wherever the document sync's notes stop describing the log on this phone (rowsForget). */
 
 import { NET_MS } from './config';
-import { today } from './util';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
 import { md5 } from './md5';
@@ -32,27 +31,17 @@ export const nowStored = (): string | null => prefGet(NOW_KEY);
     week, any weekday, which a build before it drops. An account whose layout asks for more is one this
     build cannot sync, and an account this build syncs asks for its level (raiseLevel). */
 export const LEVEL = 4;
-/** How many times the level is asked for again when another phone writes in between (raiseLevel). */
-const RAISE_TRIES = 3;
 /** The characters of the account's checksum the notes keep of each copy. */
 const SUM_LEN = 12;
-/** The rows of one read, and of one write; a write also stays under WRITE_BYTES of copies. */
-const PAGE = 500,
-  WRITE_ROWS = 200,
-  WRITE_BYTES = 400000;
 /** The findings kept for Diagnostics. */
 const FIND_MAX = 20;
-/** The daily checks a device keeps and its row carries. */
-const DAYS_KEPT = 7;
 /** A change number above any the account can hold: a read from it answers with the account's last number and layout alone. */
 const PAST_ALL = Number.MAX_SAFE_INTEGER;
 /** The base a time is written in, in the notes and in a finding. */
-export const B36 = 36;
+const B36 = 36;
 /** The words of a row's line in the notes: one with a deletion mark (a word more where it keeps the checksum of a copy deleted for good), and one whose device or count of app writes is not the usual none. */
 const WORDS_MARKED = 9,
   WORDS_NAMED = 4;
-/** Why the rows are off on an account whose rows' SQL was never run: nothing is asked of it again this visit, and nothing is shown. */
-export const NO_TABLE = 'not set up';
 /** The last character a single UTF-16 unit holds. */
 const UNIT_TOP = 0xffff;
 
@@ -96,94 +85,52 @@ export interface Finding {
   mine: string;
   theirs: string;
 }
-/** One daily check, as a device's row carries it: its day, whether the account's checksum was the notes' that day,
-    and what was found that day: the differences, and of them the records the documents took out with no device
-    deleting them. Clean when the checksum matched and nothing was found. */
-export interface Day {
-  d: string;
-  ok: boolean;
-  diffs: number;
-  gone: number;
-}
-/** Another device of the account as its own row last said: the level of sync its build has, its version's name, its
-    last daily checks, and, once forgotten (Forget it), the time it was last seen then; null while it counts. */
-interface DevSeen {
-  level: number;
-  ver: string;
-  days: Day[];
-  forgot: number | null;
-}
-/** The rows' notes: whose account and which log they describe (the document notes' epoch), the id of the account's layout, the last change number read, each row as held, the records left alone since a time, the daily check, the findings, the day the device's own row was last written, and the profile photo's checksum with the edit time and length it was worked out for. Also the last daily checks (`days`), the other devices as their rows say (`devs`), and the records the document sync took out of the log, since when (`gone`): each is a difference unless a device's mark deletes it within the wait. */
+/** The rows' notes: whose account and which log they describe (the document notes' epoch), the id of the account's layout, the last change number read, each row as held, the daily check and the findings. */
 export interface Notes {
   acct: string;
   ep: number;
   made: string | null;
   n: number;
   rows: Record<string, Held>;
-  wait: Record<string, number>;
-  chk: { day: string | null; clean: number; diffs: number; removed: number };
+  chk: { day: string | null; diffs: number };
   find: Finding[];
-  devDay: string | null;
-  ph: { at: number; len: number; s: string } | null;
-  days: Day[];
-  devs: Record<string, DevSeen>;
-  gone: Record<string, number>;
 }
 
-/** What the document sync tells this module at start: its notes' epoch (which log they describe), whether it holds anything unsent, when the last whole read of the account it took in was asked for, how it is told that the account needs a newer build, and each document's last writer as that read found it (the switch's gate, rowsgate.ts). */
-export interface Ctx {
+/** What the sync tells this module at start: its notes' epoch (which log they describe), and how it is told that the account needs a newer build. */
+interface Ctx {
   ep(): number;
-  unsent(): boolean;
-  pulledAt(): number;
   stop(): void;
-  writers(): Readonly<Record<string, { dev: string; at: number }>>;
-  /** Runs `fn` as one step of the sync's queue: account work under the one lock, started again where another copy moved the gate (gate.ts). */
-  step(fn: () => Promise<unknown>): Promise<unknown>;
 }
 let ctx: Ctx | null = null;
 /** The notes in memory, for the account and log they were read for. */
 let notes: Notes | null = null;
-/** Why the rows are off until the app is opened again; null while they are on. */
-let off: string | null = null;
 /** Whether the account's layout asks for a build newer than this one. */
 let blocked = false;
-/** Whether the account's layout, as an answer last said, gives the rows the say over the log: the first phase's pass then does nothing more. */
+/** Whether the account's layout, as an answer last said, gives the rows the say over the log. */
 let decide = false;
-/** Whether the account's layout, as last read (this visit, or kept on the phone), asks that no phone switch it again: Switch back's `hold`. */
-let held = false;
 /** The account's layout as an answer last carried it, its text whole: a layout written anew keeps every field of it. */
 let layoutBody: string | null = null;
 /** The account `blocked` was last worked out for, and the layout as kept on the phone (LAYOUT_KEY) when this page last read or wrote it. */
 let layoutFor: string | null = null;
 let layoutText: string | null = null;
-/** The read of the layout under way (rowsGate), which a send of the documents waits for; null when none is. */
-let asked: Promise<boolean> | null = null;
-/** The layout reads under way (rowsGate). */
+/** The askings of the layout under way (layoutAsk). */
 let asking = 0;
 /** The notes' text as last written, so a pass that changed nothing writes nothing. */
 let written: string | null = null;
-/** Notes what an answer's layout says of this build, and tells the document sync when it must stop. */
-function heed(L: { decides: string; level: number; hold: boolean } | null): void {
-  const was = blocked;
-  blocked = needsNewer(L);
+/** Notes what an answer's layout says of this build, and tells the sync when it must stop. */
+function heed(L: Layout | null): void {
+  blocked = !!L && L.newer;
   // The rows decide here only where this build can sync by them: a layout that asks for more stops it whatever it says.
   decide = !!L && L.decides === 'rows' && !blocked;
-  held = !!L && L.hold;
   layoutFor = cloud.uid;
-  /* Kept on the phone for the account: the next time the app is opened it knows before its first request that it
-     must not sync, and does not read the documents into the log or send what it holds while the layout is asked for;
-     and that the account was switched back, so it is never switched again before an answer says otherwise. */
+  /* Kept on the phone for the account: the next time the app is opened it knows before its first request whether the
+     account is one it can sync. */
   if (cloud.uid) {
-    const text = JSON.stringify({
-      acct: cloud.uid,
-      decides: L ? L.decides : 'docs',
-      level: L ? L.level : 1,
-      ...(held ? { hold: true } : {})
-    });
+    const text = JSON.stringify({ acct: cloud.uid, decides: L ? L.decides : 'docs', level: L ? L.level : 1 });
     if (text !== layoutText && (blocked || decide || layoutText !== null)) prefSet(LAYOUT_KEY, text);
     layoutText = text;
   }
-  if (blocked && !was && ctx) ctx.stop();
+  if (blocked && ctx) ctx.stop();
 }
 
 /** An error's words. */
@@ -195,19 +142,6 @@ export const said = (e: unknown): string => {
 export const keyOf = (kind: string, id: string): string => kind + '/' + id;
 /** The layout row's key in the notes. */
 export const LAYOUT_ROW = 'meta/layout';
-/* The account keeps the later of two versions of a row, by its time and then its device (SUPABASE.md Part 8), so a
-   write timed by a phone's clock that has not reached the time the row holds (a clock behind another phone's) is not
-   taken. The app's own rows (the layout, the documents as frozen at the switch) are timed past each as this phone knows
-   it, as every time a phone writes is past every time it has seen. */
-/** A time for a write of rows `keys` past each as the notes `N` hold it, and not before now. */
-export function pastKnown(N: Notes | null, keys: readonly string[]): number {
-  let t = Date.now();
-  for (const k of keys) {
-    const h = N ? N.rows[k] : undefined;
-    if (h && h.t >= t) t = h.t + 1;
-  }
-  return t;
-}
 /** A request that gives up after the sync's wait for an answer. */
 export function soon<T>(p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -222,6 +156,16 @@ export function soon<T>(p: Promise<T>): Promise<T> {
     })
   ]);
 }
+/* What the account answers is a record with its last change number (`top`). Anything else, a table or function it could
+   not find just then among them, says nothing of how the account is saved or of what it holds: it is a request that
+   failed, and the sync asks again. Taken once as an account with no rows, it had the phone save the older way,
+   into documents no other phone reads any more. */
+/** The answer to a request for the account's rows (above): it throws where there is none that can be read. */
+export async function answerOf(p: Promise<unknown>): Promise<Rec> {
+  const A = rec(await soon(p));
+  if (!A || typeof A['top'] !== 'number') throw new Error('rows: the account gave no answer that can be read');
+  return A;
+}
 /** A number an answer of the account holds; 0 where it holds none. */
 export const ansNum = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 /** A text an answer of the account holds; '' where it holds none. */
@@ -230,7 +174,7 @@ export const ansText = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const sumOf = (body: string): string => md5(body).slice(0, SUM_LEN);
 
 /** A row as the account answers with it, as the notes keep it. */
-export function heldOf(x: Rec): Held {
+function heldOf(x: Rec): Held {
   return {
     t: ansNum(x['t']),
     dev: ansText(x['dev']),
@@ -274,7 +218,7 @@ export const sameHeld = (a: Held | undefined, b: Held): boolean =>
 const word = (dev: string): string => encodeURIComponent(dev);
 /** A row held, as one line of text: for the notes as saved, and for a finding. Most rows are a copy no device is named
     on, never written by the app and never deleted, and are kept as their time and checksum alone. */
-export function heldText(h: Held): string {
+function heldText(h: Held): string {
   if (h.saw !== null)
     return [
       h.t.toString(B36),
@@ -327,58 +271,9 @@ const fresh = (acct: string, ep: number): Notes => ({
   made: null,
   n: 0,
   rows: {},
-  wait: {},
-  chk: { day: null, clean: 0, diffs: 0, removed: 0 },
-  find: [],
-  devDay: null,
-  ph: null,
-  days: [],
-  devs: {},
-  gone: {}
+  chk: { day: null, diffs: 0 },
+  find: []
 });
-/** One daily check read back, from the notes or from a device's row; null when it is not one. */
-function dayIn(v: unknown): Day | null {
-  const D = rec(v);
-  if (!D || typeof D['d'] !== 'string') return null;
-  return { d: D['d'], ok: D['ok'] === true, diffs: ansNum(D['diffs']), gone: ansNum(D['gone']) };
-}
-/** A device's daily checks read back, the newest kept, oldest first. */
-function daysIn(v: unknown): Day[] {
-  const out: Day[] = [];
-  for (const x of arr(v) || []) {
-    const D = dayIn(x);
-    if (D) out.push(D);
-  }
-  return out.slice(-DAYS_KEPT);
-}
-/** What a device's row says of it (DevSeen), from the row's copy; null when the copy is not one. */
-function devOf(body: unknown): DevSeen | null {
-  let B: Rec | null = null;
-  try {
-    B = typeof body === 'string' ? rec(parseJson(body)) : rec(body);
-  } catch (e) {
-    // A device's row that is not JSON says nothing of it: the device reads as on an older version.
-    log('rows-notes', e);
-    return null;
-  }
-  if (!B) return null;
-  const forgot = B['forgot'];
-  return {
-    level: ansNum(B['level']) || 1,
-    ver: ansText(B['ver']),
-    days: daysIn(B['days']),
-    forgot: typeof forgot === 'number' && Number.isFinite(forgot) ? forgot : null
-  };
-}
-/** Today's check in notes `N`, made where there is none yet (not yet checked: not clean). */
-export function dayNow(N: Notes, day: string): Day {
-  const last = N.days[N.days.length - 1];
-  if (last && last.d === day) return last;
-  const D: Day = { d: day, ok: false, diffs: 0, gone: 0 };
-  N.days.push(D);
-  while (N.days.length > DAYS_KEPT) N.days.shift();
-  return D;
-}
 /** The notes as saved, when they are for this account and this log; else none. Notes for another account or an
     earlier log describe rows this phone must not act on: a record they hold that the log lacks would read as deleted. */
 function notesIn(acct: string, ep: number, text: string | null = rowsStored()): Notes | null {
@@ -401,14 +296,10 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
     if (!h) return null;
     out.rows[k] = h;
   }
-  const wait = rec(m['wait']) || {};
-  for (const k in wait) if (typeof wait[k] === 'number') out.wait[k] = ansNum(wait[k]);
   const c = rec(m['chk']) || {};
   out.chk = {
     day: typeof c['day'] === 'string' ? c['day'] : null,
-    clean: ansNum(c['clean']),
-    diffs: ansNum(c['diffs']),
-    removed: ansNum(c['removed'])
+    diffs: ansNum(c['diffs'])
   };
   for (const f of arr(m['find']) || []) {
     const F = rec(f);
@@ -421,17 +312,6 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
         theirs: ansText(F['theirs'])
       });
   }
-  out.devDay = typeof m['devDay'] === 'string' ? m['devDay'] : null;
-  const ph = rec(m['ph']);
-  if (ph && typeof ph['s'] === 'string') out.ph = { at: ansNum(ph['at']), len: ansNum(ph['len']), s: ph['s'] };
-  out.days = daysIn(m['days']);
-  const devs = rec(m['devs']) || {};
-  for (const k in devs) {
-    const D = devOf(devs[k]);
-    if (D) out.devs[k] = D;
-  }
-  const gone = rec(m['gone']) || {};
-  for (const k in gone) if (typeof gone[k] === 'number') out.gone[k] = ansNum(gone[k]);
   return out;
 }
 /** Whether held row `x` is later than `y`: by version, then by its deletion's mark (a deletion keeps the copy's version). */
@@ -468,44 +348,62 @@ export function rowsForget(): void {
   notes = null;
   written = null;
   // What was learnt of the account before is not known of the one the notes will next describe (its layout, kept on the phone by account, is read again).
-  off = null;
   blocked = false;
   decide = false;
   layoutBody = null;
   layoutFor = null;
-  asked = null;
   for (const f of forgets) f();
   // Notes storage would not forget name the log they were for, and are not read for another.
   prefDel(ROWS_KEY);
   prefDel(NOW_KEY);
 }
-/** Notes what a device's row, as an answer carries its copy, says of that device (a row with no copy: nothing). */
-function deviceSeen(N: Notes, id: string, body: unknown): void {
-  const D = body === null ? null : devOf(body);
-  if (D) N.devs[id] = D;
-  else delete N.devs[id];
+/** The rows' notes and the small key as stored, for the log of `acct` at its moment `ep`: what goes with that log wherever it is kept (a log set aside); null for each that is another log's, or none. */
+export function rowsKept(acct: string, ep: number): { rows: Rec | null; now: Rec | null } {
+  const its = (text: string | null): Rec | null => {
+    try {
+      const m = rec(parseJson(text || 'null'));
+      return m && m['acct'] === acct && m['ep'] === ep ? m : null;
+    } catch (e) {
+      // Notes that cannot be read go nowhere: the account is read again in their place.
+      log('rows-notes', e);
+      return null;
+    }
+  };
+  return { rows: its(rowsStored()), now: its(nowStored()) };
 }
-/** Notes a finding for Diagnostics, the newest kept, and counts it against today's check; this device's row is
-    written again with it, so no other device reads this one as clean today (deviceRow). `gone`: a record the
-    documents took out that no device deleted. */
-export function found(N: Notes, key: string, why: string, mine: string, theirs: string, gone = false): void {
-  const at = new Date().toISOString();
-  N.find.push({ at, key, why, mine, theirs });
+/** Puts notes `rowsKept` read back beside the log of `acct` they went with, at the moment `ep` it is in use from. */
+export function rowsPut(kept: unknown, acct: string, ep: number): void {
+  const K = rec(kept);
+  const put = (key: string, v: unknown): void => {
+    const m = rec(v);
+    if (m && m['acct'] === acct) prefSet(key, JSON.stringify({ ...m, ep }));
+  };
+  put(ROWS_KEY, K?.['rows']);
+  put(NOW_KEY, K?.['now']);
+}
+/** Notes a finding for Diagnostics, the newest kept. */
+export function found(N: Notes, key: string, why: string, mine: string, theirs: string): void {
+  N.find.push({ at: new Date().toISOString(), key, why, mine, theirs });
   while (N.find.length > FIND_MAX) N.find.shift();
   N.chk.diffs++;
-  N.chk.clean = 0;
-  const D = dayNow(N, today());
-  D.diffs++;
-  if (gone) D.gone++;
-  N.devDay = null;
 }
 
 /* ---------- the account's answers ---------- */
 
-/** The layout an answer carries: the id made when the account's rows began, which layer decides, and the level of build it asks for. */
-function layoutOf(v: unknown): { made: string | null; decides: string; level: number; hold: boolean } | null {
-  if (typeof v !== 'string') return null;
-  layoutBody = v;
+/** The layout an answer carries: the id made when the account's rows began, which layer decides, the level of build it asks for, and whether that is more than this build knows. */
+export interface Layout {
+  made: string | null;
+  decides: string;
+  level: number;
+  newer: boolean;
+}
+/** Reads the layout an answer carries (above); null where it carries none this build can read. */
+function layoutOf(v: unknown): Layout | null {
+  layoutBody = typeof v === 'string' ? v : null;
+  return layoutBody === null ? null : layoutRead(layoutBody);
+}
+/** A layout's text read (above); null where it holds none this build can read. */
+function layoutRead(v: string): Layout | null {
   let L: Rec | null = null;
   try {
     L = rec(parseJson(v));
@@ -516,124 +414,14 @@ function layoutOf(v: unknown): { made: string | null; decides: string; level: nu
   if (!L) return null;
   // What cannot be read is read as more than this build knows, never as nothing asked: the phone stops and says to update.
   const lv = L['level'];
-  return {
-    made: typeof L['made'] === 'string' ? L['made'] : null,
-    decides: L['decides'] === undefined ? 'docs' : typeof L['decides'] === 'string' ? L['decides'] : '?',
-    level: lv === undefined ? 1 : typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : Infinity,
-    hold: L['hold'] === true
-  };
+  const decides = L['decides'] === undefined ? 'docs' : typeof L['decides'] === 'string' ? L['decides'] : '?';
+  const level = lv === undefined ? 1 : typeof lv === 'number' && Number.isFinite(lv) && lv >= 1 ? lv : Infinity;
+  const newer = (decides !== 'docs' && decides !== 'rows') || level > LEVEL;
+  return { made: typeof L['made'] === 'string' ? L['made'] : null, decides, level, newer };
 }
-/** Whether a layout is one this build cannot sync by: the rows decide, or it asks for a newer build. */
-const needsNewer = (L: { decides: string; level: number } | null): boolean =>
-  !!L && ((L.decides !== 'docs' && L.decides !== 'rows') || L.level > LEVEL);
 
-/** Takes what the account's rows changed since the notes' number into the notes, each changed row of a kind this
-    build mirrors noted as waiting from now; false when the account has no rows table. A phone with no notes reads
-    the list, without the copies, so a second phone does not read the whole log to find it already there. */
-export async function takeIn(R: CloudRows, N: Notes): Promise<boolean> {
-  /** Notes one row of an answer; its change number. */
-  const note = (x: unknown): number => {
-    const X = rec(x);
-    if (!X || typeof X['kind'] !== 'string' || typeof X['id'] !== 'string') return 0;
-    const k = keyOf(X['kind'], X['id']),
-      h = heldAfter(X, N.rows[k]);
-    if (!sameHeld(N.rows[k], h)) {
-      /* Noted here, wherever a read brings a changed row in, and not by the pass that asked: a pass that ends before
-         it compares (the lifter changed something meanwhile), the workout row's second try and the daily check's
-         remake all read rows too, and the next pass must still leave those rows alone. */
-      if (MIRRORED.has(X['kind']) && k !== ORDER_ROW) N.wait[k] ??= Date.now();
-    }
-    N.rows[k] = h;
-    if (X['kind'] === 'device' && 'body' in X) deviceSeen(N, X['id'], X['body']);
-    return ansNum(X['seq']);
-  };
-  const none = (): boolean => N.n === 0 && !Object.keys(N.rows).length;
-  let p = rec(await soon(none() ? R.pull(PAST_ALL, 1) : R.pull(N.n, PAGE)));
-  if (!p) return false;
-  const L = layoutOf(p['layout']);
-  heed(L);
-  // The account restored from a copy, or its rows begun again: every row is read again.
-  if (!none() && (ansNum(p['top']) < N.n || (N.made !== null && (!L || L.made !== N.made)))) {
-    N.rows = {};
-    N.wait = {};
-    N.n = 0;
-  }
-  N.made = L ? L.made : null;
-  if (none()) {
-    let at = 0;
-    for (;;) {
-      const page: unknown[] | null = arr(await soon(R.list(at, PAGE)));
-      if (!page) return false;
-      let last = at;
-      for (const x of page) last = Math.max(last, note(x));
-      // A full page that does not move the number on is not the account's list: read no further.
-      const moved = last > at;
-      at = last;
-      if (page.length < PAGE || !moved) break;
-    }
-    N.n = at;
-    return true;
-  }
-  for (;;) {
-    const rows = arr(p['rows']) || [];
-    let last = N.n;
-    for (const x of rows) last = Math.max(last, note(x));
-    if (rows.length < PAGE || last === N.n) {
-      N.n = last;
-      break;
-    }
-    N.n = last;
-    p = rec(await soon(R.pull(N.n, PAGE)));
-    if (!p) return false;
-  }
-  return true;
-}
-/** Sends rows, in writes of WRITE_ROWS and WRITE_BYTES at most, and takes each answer into the notes: false when the account has no rows table. `sums`: the checksum already worked out for a row's copy, by key, so a long log is not read twice. */
-export async function send(R: CloudRows, N: Notes, rows: RowIn[], sums?: Map<string, string>): Promise<boolean> {
-  let at = 0;
-  while (at < rows.length) {
-    const part: RowIn[] = [];
-    let bytes = 0;
-    while (at < rows.length && part.length < WRITE_ROWS) {
-      const r = rows[at];
-      if (!r) break;
-      const size = r.body ? r.body.length : 0;
-      if (part.length && bytes + size > WRITE_BYTES) break;
-      part.push(r);
-      bytes += size;
-      at++;
-    }
-    const ans = rec(await soon(R.push(part)));
-    if (!ans) return false;
-    const L = layoutOf(ans['layout']);
-    heed(L);
-    if (L && L.made && !N.made) N.made = L.made;
-    let own = 0;
-    for (const x of arr(ans['rows']) || []) {
-      const X = rec(x);
-      if (!X || typeof X['kind'] !== 'string' || typeof X['id'] !== 'string') continue;
-      const k = keyOf(X['kind'], X['id']);
-      const h = heldAfter(X, N.rows[k]);
-      N.rows[k] = h;
-      if (X['took'] === true && ansNum(X['seq']) > N.n) own++;
-      // The account's checksum of a copy it took as sent is the checksum of the text sent, or the copy did not arrive whole.
-      const sentRow = part.find(r => r.kind === X['kind'] && r.id === X['id']);
-      if (X['kind'] === 'device') {
-        const body = X['body'] !== undefined ? X['body'] : X['took'] === true && sentRow ? sentRow.body : undefined;
-        if (body !== undefined) deviceSeen(N, X['id'], body);
-      }
-      if (X['took'] === true && X['body'] === undefined && sentRow && sentRow.body !== null && h.s) {
-        const s = sums?.get(k) ?? sumOf(sentRow.body);
-        if (s !== h.s && h.t === sentRow.t && h.dev === sentRow.dev && h.a === sentRow.a)
-          found(N, k, 'the account holds another checksum than the copy sent', s, h.s);
-      }
-    }
-    // Every change the account numbered since the notes' number is one of this write's: the notes are at its last number, and the next read starts there, not at these rows again.
-    const top = ansNum(ans['top']);
-    if (top - N.n === own) N.n = top;
-  }
-  return true;
-}
+/** The id an answer's layout gives the account's rows, made as they began; null where the answer carries none. */
+export const madeIn = (v: unknown): string | null => (typeof v === 'string' ? (layoutRead(v)?.made ?? null) : null);
 
 /** Two texts in the order of their bytes, as the account orders them: by code point, which a comparison of UTF-16 units is not for characters past U+FFFF. */
 function bytesCmp(a: string, b: string): number {
@@ -689,17 +477,6 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
   }
   return { N: notes, read };
 }
-/** Notes the records the document sync took out of the log (`keys`), in the notes as stored (another tab's pass may have written them since this tab read them): each waits for a device's mark that deletes it (rowsmirror.ts). A pass never runs beside the sync in one tab (gate.ts), so the next pass reads them with the notes. */
-export function notesRemoved(acct: string, ep: number, keys: readonly string[]): void {
-  const stored = rowsStored();
-  const N = notesIn(acct, ep, stored);
-  if (!N || !N.n) return;
-  N.chk.removed += keys.length;
-  const now = Date.now();
-  for (const k of keys) N.gone[k] ??= now;
-  notes = N;
-  notesOut(N);
-}
 /** The notes in memory; null before a pass read them for this account and log. */
 export const notesNow = (): Notes | null => notes;
 /** Starts the rows' notes with what the document sync tells the rows (Ctx). */
@@ -708,12 +485,6 @@ export function ctxSet(c: Ctx): void {
 }
 /** What the document sync told the rows at start; null before it did. */
 export const ctxNow = (): Ctx | null => ctx;
-/** Why the rows are off until the app is opened again; null while they are on. */
-export const offWhy = (): string | null => off;
-/** Turns the rows off until the app is opened again, for the reason given. */
-export function turnOff(why: string): void {
-  off = why;
-}
 /** Whether the account's layout, as an answer last said, asks for a build newer than this one. */
 export const blockedNow = (): boolean => blocked;
 /** Whether the account's layout, as an answer last said, gives the rows the say over the log. */
@@ -732,83 +503,46 @@ export function layoutNow(): Rec | null {
 export function layoutTaken(v: unknown): void {
   heed(layoutOf(v));
 }
-/** Whether a read of the layout is under way (rowsGate). */
-export const gateBusy = (): boolean => asking > 0;
+/** Whether the account is saved by its rows, the one way there is: everywhere but on a store with no rows, which only a test's stand-in account is. */
+export const byRows = (): boolean => !!(cloud.db && cloud.db.rows);
 
-/** Reads the account's layout before the documents are synced: whether the account is one this build cannot sync (its rows decide, or it asks for a newer build). A read that fails says nothing, and the sync goes on as a build that knows no rows does. */
-export function rowsGate(): Promise<boolean> {
-  const p = gate();
-  asked = p;
-  void p.finally(() => {
-    if (asked === p) asked = null;
-  });
-  return p;
-}
-async function gate(): Promise<boolean> {
-  const R = cloud.db && cloud.db.rows;
-  // Asked even while the rows are off after a failure: a build that must stop syncing must learn it whatever else failed.
-  if (!R || off === NO_TABLE) return false;
+/** Asks the account how it is saved: its layout, as this build reads it, and its last change number. No answer throws (answerOf), for the sync to handle as any failed request. */
+export async function layoutAsk(R: CloudRows): Promise<{ L: Layout | null; top: number }> {
   asking++;
   try {
-    const p = rec(await soon(R.pull(PAST_ALL, 1)));
-    if (!p) {
-      off = NO_TABLE;
-      return false;
-    }
+    const p = await answerOf(R.pull(PAST_ALL, 1));
     const L = layoutOf(p['layout']);
     heed(L);
-    if (L && !blocked && L.level < LEVEL) await raiseLevel(R, ansNum(p['top']));
-  } catch (e) {
-    log('rows-gate', e);
+    return { L, top: ansNum(p['top']) };
   } finally {
     asking--;
   }
-  return blocked;
 }
-/* An account a phone on this build syncs asks for this build's level, before any of its documents are written: a phone
-   on an older build then stops syncing and says to update (heed) rather than write the log in a way that drops what
-   this build keeps as records (LEVEL), and syncs again, its log kept, once updated. Written as one row guarded by the
-   account's last change, every field of the layout as read kept but its level; another phone's write in between is
-   read again and the level asked for again, a few times, and else at the next sync. */
-/** Asks the account to have phones on a build of this level or later, from the change number `top` it was read at. */
-async function raiseLevel(R: CloudRows, top: number): Promise<void> {
-  // Timed past the layout as the notes for this account hold it (pastKnown); asked again past one they did not hold.
-  let at = pastKnown(notes && notes.acct === cloud.uid ? notes : null, [LAYOUT_ROW]);
-  for (let i = 0; i < RAISE_TRIES; i++) {
-    const L = layoutNow();
-    if (!L) return;
-    const body = JSON.stringify({ ...L, level: LEVEL });
-    try {
-      const A = rec(
-        await soon(R.push([{ kind: 'meta', id: 'layout', body, t: at, dev: cloud.devId || '', a: 0 }], top))
-      );
-      if (!A) return;
-      const L2 = layoutOf(A['layout']);
-      heed(L2);
-      const X = rec(arr(A['rows'])?.[0]);
-      if (!X || X['took'] !== false || blocked || !L2 || L2.level >= LEVEL) return;
-      at = Math.max(Date.now(), ansNum(X['t']) + 1);
-      top = ansNum(A['top']);
-    } catch (e) {
-      // Another phone wrote a row since this one read the account: read again, and ask again from there.
-      if (!/rows_moved/.test(String(rec(e)?.['message'] || e))) throw e;
-      const p = rec(await soon(R.pull(PAST_ALL, 1)));
-      const L2 = p ? layoutOf(p['layout']) : null;
-      heed(L2);
-      if (!p || !L2 || blocked || L2.level >= LEVEL) return;
-      top = ansNum(p['top']);
-    }
+/** Writes rows that change what the layout says, only while the account's last change is still numbered `top`: the layout as the account then has it, or 'moved' when another phone wrote to it meanwhile and nothing was written. */
+export async function layoutPut(R: CloudRows, rows: RowIn[], top: number): Promise<Layout | 'moved' | null> {
+  let A: Rec;
+  try {
+    A = await answerOf(R.push(rows, top));
+  } catch (e) {
+    if (/rows_moved/.test(said(e))) return 'moved';
+    throw e;
   }
-}
-/** Asks the account for its layout now and takes it in: true where it answers that its documents decide, at a level this build syncs, false where it says otherwise, null where its answer holds no layout this build can read. A request that gets no answer throws, for the caller to handle as its sync handles any failed request. */
-export async function docsDecideNow(): Promise<boolean | null> {
-  const R = cloud.db && cloud.db.rows;
-  if (!R) return false;
-  const p = rec(await soon(R.pull(PAST_ALL, 1)));
-  const L = p ? layoutOf(p['layout']) : null;
-  if (!L) return null;
+  const L = layoutOf(A['layout']);
   heed(L);
-  return L.decides === 'docs' && !blocked;
+  return L;
+}
+/** Whether how the account is saved is being asked. */
+export const askBusy = (): boolean => asking > 0;
+/* An account this build syncs asks for this build's level: a phone on an older build then stops and says to update (heed)
+   rather than write the log in a way that drops what this build keeps as records (LEVEL), and syncs again, its log kept,
+   once updated. Every field of the layout is kept but its level. */
+/** Has the account ask for this build's level where it asks for less, from the change number `top` it was read at; a write another phone's came before is made again at the next sync. */
+export async function levelRaised(R: CloudRows, top: number, held: Held | undefined): Promise<void> {
+  const L = layoutNow();
+  if (!L || !decide || ansNum(L['level']) >= LEVEL) return;
+  const t = Math.max(Date.now(), held ? held.t + 1 : 0);
+  const body = JSON.stringify({ ...L, level: LEVEL });
+  await layoutPut(R, [{ kind: 'meta', id: 'layout', body, t, dev: cloud.devId || '', a: 0 }], top);
 }
 /** Whether the account's layout asks for a build newer than this one, as last read: this visit, or by an earlier one (kept on the phone for the account). */
 export function rowsBlocked(): boolean {
@@ -832,16 +566,7 @@ function keptRead(): void {
     // A kept layout that cannot be read is no layout: the account is asked.
     log('rows-layout', e);
   }
-  const mine = !!L && L['acct'] === cloud.uid;
-  const kept = mine ? layoutOf(layoutText) : null;
-  blocked = needsNewer(kept);
+  const kept = L && L['acct'] === cloud.uid ? layoutOf(layoutText) : null;
+  blocked = !!kept && kept.newer;
   decide = !!kept && kept.decides === 'rows' && !blocked;
-  held = !!kept && kept.hold;
 }
-/** Whether the account's layout asks that no phone switch it again (Switch back's `hold`), as last read: this visit, or by an earlier one (kept on the phone). */
-export function rowsHeld(): boolean {
-  keptRead();
-  return held;
-}
-/** The read of the layout under way, if one is: a send of the documents that follows a read of them waits for it, so a build the account asks more of sends nothing while the answer is on its way. Null when none is under way, and the send then goes on in the same stretch of work as before the rows. */
-export const rowsAsked = (): Promise<unknown> | null => asked;

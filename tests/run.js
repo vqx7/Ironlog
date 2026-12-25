@@ -8,7 +8,7 @@
 //   node tests/run.js --browser webkit   the same suites in WebKit, the engine of every iPhone browser
 const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const {share}=require('./shards');
 fs.mkdirSync('screenshots',{recursive:true});
-const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','typed-sets','week-kinds','one-ask','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','sql-two','backup','operations','tested','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks'];
+const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','typed-sets','week-kinds','one-ask','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','saving','old-accounts','sql-two','backup','operations','tested','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks'];
 // The standalone build (dist/) runs the user-facing suites again.
 // map3d is not among them: a file:// page cannot import a module, and pwa checks the 3D body in dist/ over http.
 // r39 is not either, for the same reason: most of it is the 3D body in a sheet.
@@ -41,6 +41,8 @@ const WEBKIT_SKIP={
   'sql-errors':'runs the error log\'s SQL in PGlite, no browser',
   'supabase-real':'runs the account code in Node against the test project, in its own job; no browser',
   rows:'runs the sync\'s modules in Node against the rows\' SQL in PGlite; the page\'s own check of the rows is in storage-sync-account, which runs in WebKit',
+  saving:'runs the saving modules in Node against the rows\' SQL in PGlite; a real update and a signed-in page are in storage-sync-account, which runs in WebKit',
+  'old-accounts':'has builds long published save an account in Chromium, then opens it by the saving modules in Node; which browser wrote it changes nothing read',
   perf:'times the app, and one engine\'s milliseconds on a shared runner say nothing about another\'s',
   engine:'runs the engine in Node against Chromium\'s answers; the suites that drive the page run in WebKit',
   usual:'runs the session rule\'s modules in Node, no browser',
@@ -95,6 +97,9 @@ function runOne(x){
       timesLog(`end ${x.s}${x.tag} ${Math.round((Date.now()-t)/1000)} s`);
       done({...x,out,sec:Math.round((Date.now()-t)/1000)});});});
 }
+/* What a failed suite says of itself: its failing lines, with what each was waiting for and where in the suite it stopped
+   (the lines of its stack in tests/). A click that ran out of time said only that (r64b, 2026-12-24), and named neither. */
+const failLines=(out,most)=>out.split('\n').filter(l=>!/^ok /.test(l)&&(/FAIL|Error|error/.test(l)||/ - waiting for /.test(l)||/^\s+at .*[/\\]tests[/\\]/.test(l))).slice(0,most);
 // Results print in suite order whatever order they finish in, so a log reads the same every run.
 function report(r){
   const pass=/ALL PASS|fuzz clean/.test(r.out)&&!/^FAIL/m.test(r.out);
@@ -109,7 +114,7 @@ function report(r){
      of what took it there (r61's first run, 2026-10-26; the install). */
   if(r.sec>=240)notes.push(`note ran for ${r.sec} s`);
   for(const l of notes){console.log(l);if(process.env.GITHUB_ACTIONS)console.log(`::notice title=${r.s}${r.tag}::${l.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A').slice(0,400)}`);}
-  if(!pass){bad++;failed.push(r);const lines=r.out.split('\n').filter(l=>!/^ok /.test(l)&&/FAIL|Error|error/.test(l)).slice(0,15);console.log(lines.join('\n'));
+  if(!pass){bad++;failed.push(r);const lines=failLines(r.out,24);console.log(lines.join('\n'));
     // On GitHub the job log sits behind a sign-in, but annotations can be read
     // through the API, so each failing line is also written as one.
     if(process.env.GITHUB_ACTIONS)for(const l of (lines.length?lines:[r.out.slice(-300)]))console.log(`::error title=${r.s}${r.tag}::${l.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A').slice(0,400)}`);}
@@ -128,7 +133,7 @@ async function pool(list,n){
      allowance, one entry per failed suite with all its failing lines. */
   if(process.env.GITHUB_ACTIONS&&failed.length){
     const esc=t=>t.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A');
-    const parts=failed.map(r=>{const ls=r.out.split('\n').filter(l=>!/^ok /.test(l)&&/FAIL|Error|error/.test(l)).slice(0,40).map(l=>'  '+l.slice(0,1500));return `${r.s}${r.tag}\n${(ls.length?ls:['  '+r.out.slice(-300)]).join('\n')}`;});
+    const parts=failed.map(r=>{const ls=failLines(r.out,40).map(l=>'  '+l.slice(0,1500));return `${r.s}${r.tag}\n${(ls.length?ls:['  '+r.out.slice(-300)]).join('\n')}`;});
     const chunks=[];let cur='';for(const p of parts){if(cur&&cur.length+p.length>20000){chunks.push(cur);cur='';}cur+=(cur?'\n':'')+p.slice(0,20000);}if(cur)chunks.push(cur);
     chunks.slice(0,9).forEach((c,i)=>console.log(`::warning title=Every failure in this shard (${i+1} of ${Math.min(chunks.length,9)})::${esc(c)}`));
   }

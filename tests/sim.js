@@ -28,6 +28,7 @@ function bundleOf(dir) {
           "export { device, load, logBuf, KEY } from './storage';",
           // A build that keeps the log in the database starts as main.ts starts it.
           has('logstore') ? "export { storageStart } from './storage'; export { openLog, logWritten, kept } from './logstore'; export { takeOlder } from './sync';" : '',
+          has('logstore') && fs.readFileSync(path.join(app, 'logstore.ts'), 'utf8').includes('export function unreadForget') ? "export { unreadForget } from './logstore';" : '',
           "export { act, undoStep, toTrash } from './act';",
           // The sign-in's start and Sign Out's last steps, for tests/repro/signlib.js's account service.
           "export { cloudInit } from './sync';",
@@ -40,12 +41,15 @@ function bundleOf(dir) {
           "export { canon } from './merge';",
           "export { draftSession } from './session';",
           "export { DISPLAY_VERSION } from './config';",
+          "export * as lib from './library';",
+          "export * as looks from './layout';",
           // A build with the message registry (2.94): what storage and sync say is a message's id, its words read here.
           has('messages') ? "export { wordsOf } from './messages';" : '',
           has('rows') ? "export { rowsBusy, rowsDiag, ROWS_UPDATE } from './rows';" : '',
           has('rowsswitch') ? (fs.readFileSync(path.join(app, 'rowsswitch.ts'), 'utf8').includes('export async function switchBack') ? "export { switchNow, switchBack } from './rowsswitch';" : "export { switchNow } from './rowsswitch';") : '',
           has('rowsgate') ? "export { gateNow, forgetDevice } from './rowsgate';" : '',
           has('rowsync') ? "export { rowsDecideHere } from './rowsnotes';" : '',
+          has('rowsnotes') && fs.readFileSync(path.join(app, 'rowsnotes.ts'), 'utf8').includes('export const LEVEL') ? "export { LEVEL } from './rowsnotes';" : '',
           // A build with the one lock for account work (2.91): Sign Out runs under it, as account.ts runs it.
           has('gate') ? "export { accountWork } from './gate';" : '',
           // A build whose start stops where its log cannot be reached (storage.ts LOST_LINE, main.ts): the phones' start stops there too.
@@ -70,8 +74,8 @@ function rng(seed) { let x = (seed >>> 0) || 1; return () => ((x = (Math.imul(x,
 const dropped = () => Object.assign(new Error('offline'), { code: 'unavailable' });
 
 /* The stand-in account. Documents by path, written only over the copy read, each write and each whole read noted (writes, reads). `o.rows`: { R, table,
-   name } gives the account rows, on the database `R` (rowsdb.js) as the account named `name`; { missing: true } an
-   account whose rows' SQL was never run (every call answers null, as the backend does); absent, a backend that
+   name } gives the account rows, on the database `R` (rowsdb.js) as the account named `name`; { R, name, missing: true }
+   an account whose tables the server does not find (every call answers null) until `missing` is set false; absent, a backend that
    knows no rows at all. Every request of phone `who` passes its `net`, before and after the account applies it. */
 function accountOf(o = {}) {
   const store = new Map(), writes = [], calls = [], reads = [];
@@ -182,7 +186,9 @@ function phoneOf(dir, o = {}) {
   new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
   /* The switch runs as the app runs it, inside the rows' pass, one step of account work (rows.ts gatePass): a script that
      makes it at a moment of its own makes it so too, on a build with the one lock (2.91, gate.ts). */
-  const E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
+  let E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
+  // From 2.96 an account is on its rows from its first sync and nothing switches it: a script written for the switch asks here whether it is.
+  if (!E.switchNow && mod.exports.rowsDecideHere && !fs.existsSync(path.join(dir, 'src', 'app', 'rowsswitch.ts'))) E = P.E = Object.create(mod.exports, { switchNow: { value: async () => { await P.settle(); return mod.exports.rowsDecideHere(); } } });
   // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
   E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, say: id => { P.toasts.push(E.wordsOf(id)); }, sayWith: (id, v) => { P.toasts.push(E.wordsOf(id, v)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
   P.window = window; P.localStorage = localStorage; P.document = document;
@@ -277,16 +283,19 @@ function phoneOf(dir, o = {}) {
 /** The tabs of one phone: one storage and one set of locks (phoneOf's `o.group`). */
 const tabGroup = (ls = new Map()) => ({ ls, tabs: [], locks: new Map() });
 const ROOT = path.join(__dirname, '..');
-/** The app's source at commit `sha`, unpacked once into the temporary directory, for a phone on an older build; fetched when this clone does not hold the commit. */
-function sourceAt(sha) {
+/** The repository at commit `sha` (or only `paths` of it) unpacked into `dir`; fetched when this clone does not hold the commit. */
+function unpackAt(sha, dir, ...paths) {
   const { execFileSync } = require('child_process');
-  const dir = path.join(require('os').tmpdir(), 'ironlog-src-' + sha.slice(0, 10));
-  if (fs.existsSync(path.join(dir, 'src', 'app', 'sync.ts'))) return dir;
   // GitHub's WebKit and Chromium jobs run in a container as another user than the checkout's owner, and git then refuses the repository unless told it is safe.
   const git = a => execFileSync('git', ['-c', 'safe.directory=' + ROOT, '-c', 'safe.directory=*', ...a], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
   try { git(['cat-file', '-e', sha + '^{commit}']); } catch (e) { git(['fetch', '--quiet', '--depth', '1', 'origin', sha]); }
   fs.mkdirSync(dir, { recursive: true });
-  execFileSync('tar', ['-x', '-C', dir], { input: git(['archive', sha, 'src/app']) });
+  execFileSync('tar', ['-x', '-C', dir], { input: git(['archive', sha, ...paths]) });
   return dir;
 }
-module.exports = { phoneOf, accountOf, bundleOf, rng, tabGroup, sourceAt };
+/** The app's source at commit `sha`, unpacked once into the temporary directory, for a phone on an older build. */
+function sourceAt(sha) {
+  const dir = path.join(require('os').tmpdir(), 'ironlog-src-' + sha.slice(0, 10));
+  return fs.existsSync(path.join(dir, 'src', 'app', 'sync.ts')) ? dir : unpackAt(sha, dir, 'src/app');
+}
+module.exports = { phoneOf, accountOf, bundleOf, rng, tabGroup, sourceAt, unpackAt };

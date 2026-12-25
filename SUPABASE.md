@@ -378,7 +378,7 @@ The sign-up bot check: Supabase Auth checks a Cloudflare Turnstile token on sign
 
 ## Part 8: one row per record (added in 2.78, about 3 minutes)
 
-Until 2.78 the account held the log as documents: one per half-month of sessions, one per year of weigh-ins, one for the rest. Every sync bug of 2.72 to 2.77 that lost or doubled a record came from a record changing documents, or from a delete being read from a record's absence. From 2.78 the account also holds one row per record. In 2.78 the documents still decide what the log is: the app writes the rows beside them and checks that both say the same (Settings > "More" shows a line that starts "Rows check", under "Version"; since 2.93 inside "Diagnostics" there). A later release switches each account to the rows, only once its checks are clean.
+Until 2.78 the account held the log as documents: one per half-month of sessions, one per year of weigh-ins, one for the rest. Every sync bug of 2.72 to 2.77 that lost or doubled a record came from a record changing documents, or from a delete being read from a record's absence. From 2.78 the account also holds one row per record, and since 2.96 its rows are the one way it is saved: a new account starts on them, and an account still in documents is moved to them once, from its own documents, the first time it opens the app (docs/RULES.md, R). Settings > "More" says "Saving by rows since", with the day.
 
 Nothing here changes `docs` or `docs_preview`, and the app does nothing with the new tables until they exist.
 
@@ -752,7 +752,7 @@ Deleting an account deletes its rows in both tables (`on delete cascade`). To cl
 
 ## Part 9: the documents guarded once the rows decide, and the app's own error log (added in 2.79, about 3 minutes)
 
-From 2.79 an account switches to its rows by itself, once its checks are clean (Part 8). From then on its documents are frozen: a phone on an older build can no longer save to them, and says so, keeping its log, so nothing is saved where no phone on 2.79 reads. "Switch back" (Settings > "More") is the one write that may go through. The same paste adds the app's own error log: what broke, on which build and screen, never anything of the log, a name or an email.
+Once an account's rows decide its log (Part 8), its documents are frozen: a phone on an older build can no longer save to them, and says so, keeping its log, so nothing is saved where no phone reads. "Switch back", which builds 2.79 to 2.95.9 have in Settings > "More", is the one write that may go through; an account it takes back to its documents is moved to its rows again by the next phone on 2.96. The same paste adds the app's own error log: what broke, on which build and screen, never anything of the log, a name or an email.
 
 1. The preview's first. Supabase > SQL Editor > New query. Paste this and Run:
 
@@ -883,7 +883,7 @@ revoke all on function public.app_errors_trim() from public, anon, authenticated
 create trigger app_errors_trim after insert on public.app_errors for each statement execute function public.app_errors_trim();
 ```
 
-   To check: New query, `select public.docs_guarded(), public.docs_preview_guarded();` answers `true` twice. Open the preview signed in: Settings > "More" shows the rows check line with its count of clean days.
+   To check: New query, `select public.docs_guarded(), public.docs_preview_guarded();` answers `true` twice. Open the preview signed in: Settings > "More" shows "Saving by rows since", with the day.
 
 3. The errors, when you want to read them: New query, paste this, Run, then **Save** it as "App errors":
 
@@ -893,7 +893,7 @@ from public.app_errors where at > now() - interval '7 days'
 group by version, area, message order by times desc, last desc;
 ```
 
-4. Which accounts' rows decide (read it before any revert of 2.79: never revert while any does, **Switch back** first): New query, paste this, Run, then **Save** it as "Accounts on rows":
+4. Which accounts' rows decide (read it before going back to a build before 2.79, which reads no rows: never while any account's do. 2.79 to 2.95.9 read them, so a revert of 2.96 needs nothing): New query, paste this, Run, then **Save** it as "Accounts on rows":
 
 ```sql
 select u.email, r.body::jsonb ->> 'decides' as decides, r.body::jsonb ->> 'level' as level, r.body::jsonb ->> 'hold' as held_back
@@ -915,7 +915,7 @@ group by u.email order by last_write desc;
 
 What each part does:
 - **The guard** (`docs_frozen`). A write to an account's documents is refused, with the name `docs_frozen`, while the account's layout says its rows decide, unless the write carries `back`. Another account, whose rows do not decide, writes as before. A layout that cannot be read refuses the write.
-- **The check** (`docs_guarded`). The app asks it before an account switches: an account whose project has no guard never switches.
+- **The check** (`docs_guarded`). The app asks it before an account is moved: an account whose project has no guard is not moved.
 - **The error log.** A signed-in phone may only add rows, and only the columns listed: no account can set the time, the id or another account's id, and nobody reads, changes or deletes a row through the app. At most 50 rows an account a day, the rest dropped with no error; rows older than 90 days are deleted whenever a row is added. Deleting an account deletes its rows.
 
 ## Who can see the data

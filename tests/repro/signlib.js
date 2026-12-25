@@ -117,7 +117,7 @@ async function signOut(T, remove, mid) {
     E.cloudStop(g);
     return g;
   });
-  if (gone) E.act(() => { E.undoForget(); E.setState(E.normalize(null)); }, { whole: true });
+  if (gone) E.act(() => { E.undoForget(); if (E.unreadForget) E.unreadForget(); E.setState(E.normalize(null)); }, { whole: true });
   return gone;
 }
 /** The account's sessions (documents) of user `uid`, by id, sorted. */

@@ -60,7 +60,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
     await wait(150);
   }
   const sheet = D => D.ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'account' ? { mode: m.mode, err: m.err || '', text: document.getElementById('modal').innerText.replace(/\s+/g, ' ') } : null; });
-  const rowsOf = email => { const u = fake.users.get(email); return u ? [...fake.rows.values()].filter(r => r.user_id === u.id) : []; };
+  const rowsOf = email => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id) : []; };
   const sessIn = rows => { const out = []; for (const r of rows) if (/\/s-\d/.test(r.path)) { try { for (const s of JSON.parse(r.data.json).sessions || []) out.push(s.id); } catch (e) { /* not a session chunk */ } } return out.sort(); };
 
   // ---- 0. First run (r22): its own pages. Page 1 is the account; Continue without an account leads to Set up.
@@ -226,13 +226,13 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(await synced(C), 'second person: signed in and synced');
   ok((await C.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sC1', 'second person sees only their own log');
   ok(sessIn(rowsOf('friend@example.com')).join() === 'sC1' && sessIn(rowsOf('v@example.com')).join() === 'sB1', 'the database keeps the two accounts apart');
-  // The database itself refuses cross-account reads: the stand-in applies the real table rule.
+  // The database itself refuses cross-account reads: the table's own rule, in the real SQL the stand-in runs.
   const cross = await C.ev(async ([base, key]) => {
     const t = JSON.parse(localStorage.getItem('ironlog.auth')).access_token;
-    const r = await fetch(base + '/rest/v1/docs?select=path', { headers: { apikey: key, Authorization: 'Bearer ' + t } });
-    return (await r.json()).map(x => x.path);
+    const r = await fetch(base + '/rest/v1/records?select=kind,id&seq=gt.0&limit=1000', { headers: { apikey: key, Authorization: 'Bearer ' + t } });
+    return (await r.json()).filter(x => x.kind === 'session').map(x => x.id);
   }, [fake.base, 'x']);
-  ok(cross.length > 0 && cross.every(p => p.includes(fake.users.get('friend@example.com').id)), 'a signed-in person can list only their own documents');
+  ok(cross.join() === 'sC1', 'a signed-in person can list only their own records', cross);
 
   // ---- 7. Sign out (r33, V): like any app with an account. Sign out removes the phone's copy (it is in the
   // account); keeping a copy is the quiet second choice. Either way the app opens on the first page.
@@ -414,7 +414,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   await openData(K);
   await K.page.click('#acctPanel [data-act="acctDelete"]'); await wait(100);
   await K.page.click('#modal [data-act="mOk"]'); await wait(1500);
-  ok(!fake.users.has('leaver@example.com') && [...fake.rows.values()].every(r => !/sK1/.test(JSON.stringify(r.data))), 'deployed: the account and its synced log are gone from the server');
+  ok(!fake.users.has('leaver@example.com') && fake.saved().every(r => !/sK1/.test(JSON.stringify(r.data))), 'deployed: the account and its synced log are gone from the server');
   ok(!(await K.ev(() => window.__ironlog.cloudState().on)) && !(await K.ev(() => window.__ironlog.acctUser())), 'the phone is signed out and no longer syncing');
   ok((await K.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sK1', 'the log on the phone is kept');
   ok(sessIn(rowsOf('v@example.com')).length > 0, 'other accounts are untouched');

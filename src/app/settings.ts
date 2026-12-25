@@ -49,6 +49,7 @@ import { TRASH_DAYS, rec, LIMITS } from './records';
 import { EPS_SAME, iso, weekFromOf, numIn, numWord, r1, upFirst, MINUTE_S, SECOND_MS, HOUR_MIN, DAY_MIN } from './util';
 import { stripDemo } from './chunks';
 import { normalize } from './normalize';
+import { unreadForget } from './logstore';
 import {
   ENV,
   asideClear,
@@ -61,7 +62,6 @@ import {
   logBuf,
   logClear,
   undoStack,
-  unreadableForget,
   unreadableRaw,
   UNDO_DAYS
 } from './storage';
@@ -994,15 +994,7 @@ ${said.length ? html`<p class="small muted u-m0" id="timingLine">Timing this vis
 ${
   rows
     ? html`<p class="small muted u-m0-0-6" id="rowsLine">${rows.line}</p>
-${
-  rows.hold
-    ? html`<div class="row" id="rowsHold"><span class="small muted u-f1">${rows.hold.text}</span><button class="btn sm" data-act="rowsForget" data-dev=${rows.hold.dev}>Forget It</button></div>
 `
-    : rows.back
-      ? html`<div class="row"><button class="btn sm" data-act="rowsBack">Switch Back</button></div>
-`
-      : nothing
-}`
     : nothing
 }${
     faults.length
@@ -1433,7 +1425,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'It is deleted for good. Export or copy it first to keep a copy.',
       'Forget It',
       () => {
-        unreadableForget();
+        unreadForget();
         rerenderKeepScroll();
         say('forgotten');
       },
@@ -1476,6 +1468,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             setState(normalize(null));
             if (!cloud.on) cloudStop(true);
             asideClear();
+            unreadForget();
           },
           { undo: true, whole: true }
         );

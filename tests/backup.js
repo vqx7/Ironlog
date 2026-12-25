@@ -133,6 +133,25 @@ const backup = (env, out) =>
       'nothing printed names an account or holds its data (the log of a public repository is public)'
     );
 
+    // One account given back what it lost, from the kept file, by the steps OWNER.md gives (scripts/restore-one.js).
+    const open = path.join(out, 'open');
+    fs.mkdirSync(open);
+    spawnSync(
+      'gpg',
+      ['--batch', '--quiet', '--pinentry-mode', 'loopback', '--passphrase-fd', '0', '--decrypt', '-o', path.join(open, 'b.tar'), path.join(out, files[0] || 'none')],
+      { input: 'correct horse battery staple', encoding: 'utf8' }
+    );
+    spawnSync('tar', ['-xf', path.join(open, 'b.tar'), '-C', open]);
+    const lost = psql(LIVE, `update public.records set gone_saw = t, gone_saw_dev = dev, gone_good = true, gone_t = 5, gone_dev = 'x' where id in ('s3', 's7');`);
+    const one = spawnSync('node', [path.join(__dirname, '..', 'scripts', 'restore-one.js'), path.join(open, 'public.dump'), F], { encoding: 'utf8' });
+    const back = psql(LIVE, one.stdout),
+      now = psql(LIVE, `select user_id, count(body) from public.records group by user_id order by 2;`).stdout.trim().split('\n');
+    ok(
+      lost.status === 0 && one.status === 0 && back.stdout.trim() === 'session|s3\nsession|s7' && now.join() === `${V}|23,${F}|25`,
+      'a lifter whose workouts were deleted for good is given back the two of them, and the other account is not touched',
+      [lost.stderr, one.stderr, back.stdout, back.stderr, now].map(x => String(x).slice(0, 200))
+    );
+
     // A restore that lost rows must fail, or a passing drill proves nothing.
     const broken = backup(
       { BACKUP_BREAK: 'drop-rows' },

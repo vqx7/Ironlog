@@ -88,7 +88,7 @@ older build's whole copies of the log too (2.86).
 ## G. One copy's account work at a time (2.91, `gate.ts`)
 
 every step of account work (a send or a pull of the
-documents, a rows pass, a sign-in's first read, Sign Out, Switch back) runs under one Web Lock across a phone's copies
+documents, a rows pass, a sign-in's first read, Sign Out) runs under one Web Lock across a phone's copies
 of the app (`accountWork`), a copy frozen holding it given up after `LOCK_MS`; taps never wait for it. Every step reads
 the gate mark as it begins, checks it before each request and after each answer (`gated`, inside `storeOf`, so no
 request goes round it), and commits (the sync's notes, the rows' notes and small key, the log taken in) only while it
@@ -106,7 +106,10 @@ read before the copy its note holds is still left to a later read (`heldLater`; 
 ## X. Sync across builds
 
 settings keys keep one order across builds; records keep unknown fields in the order they
-came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. `normalize` writes
+came (`keepExtra`); a new field is relied on only once every device runs a build that keeps it. **Anything new is a new
+field or a new kind of row, never a new word in a field an older build reads** (2.96): an older build reads a word it
+doesn't know as its default and sends that back, and the word is gone on every phone. `tests/saving.js` gives every word
+this build stores to the build before it. `normalize` writes
 nothing that depends on the device or the date it is read on: it also runs in the sync comparison, Undo and imports.
 A first sign-in keeps everything the phone made (sessions, weigh-ins, cardio, a workout in progress, routines, custom
 exercises, injuries, breaks, eased areas and the plans weeks ended with; every list core holds, `CORE_ARR`, joined
@@ -128,58 +131,57 @@ is the app's own too: saved and sent, read as absent wherever two copies are com
 
 **Sources:** V's rulings of 2026-12-08; releases 2.83, r55, 2.76; tracker rows RC57-3, RC58-3, RC57-2.
 
-**Tests:** `tests/seams.js`, `tests/mixed.js`, `tests/wayback.js`, `tests/storage-sync.js`, `tests/sync-race.js`, `tests/inflight.js`.
+**Tests:** `tests/saving.js`, `tests/seams.js`, `tests/mixed.js`, `tests/wayback.js`, `tests/storage-sync.js`, `tests/sync-race.js`, `tests/inflight.js`.
 
-## R. The account's rows (2.78, first phase; `rows.ts` with `rowsnotes.ts`, `rowslog.ts` and `rowsmirror.ts`, `SUPABASE.md` Part 8; the design is in the project, claude/ironlog-2.78-design.md and its second part)
+## R. One way of saving: the account's rows (2.96; `rowsmove.ts`, `rowsync.ts`, with `rowsnotes.ts`, `rowslog.ts`, `rowsread.ts`, `rowsrule.ts` and `rowsapply.ts`; `SUPABASE.md` Parts 8 and 9)
 
-the account also holds one row per record, and the documents still decide
-what the log is. The rows' modules make the rows say what the log says after each sync of the documents and never
-change the log (they never call `setState`), never write the document sync's notes, and send their requests
-outside the sync's queue; a failure turns it off until the app is opened again and is said in Settings > "More".
-What it sends is worked out from the log's content against the row it last knew, never from a note that a
-change happened. A row's time is the one the documents hold for the record. A row the account changed, or holds
-as the later copy, is left alone for a minute and a whole read of the documents before the log's copy is sent
-over it, and that is recorded; the wait is noted by the read that brings the changed row in (`takeIn`), whichever
-part of the rows asked for it. One pass runs at a time across a phone's tabs, on the notes as stored. The account joins every write itself (the trigger in Part 8): a phone never
-decides a row's version by arrival. The layout row (`meta/layout`) says which layer decides and the level of
-build it asks for: a build that does not know it stops syncing and says to update (`rowsGate`, read whatever
-else failed; kept on the phone so the next app open knows before its first request; what cannot be read in it is
-read as more than the build knows). An account a phone syncs asks for that phone's level before anything is written
-(`raiseLevel`, one write guarded by the account's last change, every other field of the layout kept, timed past the
-layout as the phone knows it, as every write of the layout is: `pastKnown`), so a phone on a
-build that would drop what a newer one keeps as records stops and says to update, its log kept, and syncs once
-updated (2.83, level 3, V 2026-12-08: "fix everything ... especially 2"; 2.84, level 4: a week's plan kept on any weekday); a new account's first layout and **Switch
-back** write this build's level. The SQL is one text in `SUPABASE.md` (the preview's is the live table's with the name changed);
-every suite reaches it through `tests/rowsdb.js`, a real Postgres engine, so no suite keeps a copy of the
-account's rules in JavaScript. A rule added to the rows' modules or to the SQL gets a copy with that rule broken that
-must fail (`tests/rows.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`).
+the account holds one row per record, and its rows are the log. The account alone says so, in its layout row
+(`meta/layout`), asked before anything of it is read or written (`settled`, rowsmove.ts). No answer, or one that can't
+be read, is asked again: nothing is written meanwhile, and the log stays on the phone. An account that holds nothing
+starts on its rows, by one write refused if another phone wrote first, and takes the phone's log as it is, less its demo
+data: its settings too, with nothing logged yet. An account still in documents, the way before, is moved once, from its own documents, whole or not at all: every document is read, each record written as its row with the
+document's own time and writer, every row read back and compared, and one last guarded write has the rows decide. The
+log on the phone takes no part; it joins after, as any phone does. A document that can't be read, a row that reads back
+different, documents the server would still take from an old phone (`docs_guarded`), or rows with nothing that says how
+they are read: the account stays as it was, the phone says so or tries again, and the error log says which, so the owner
+sees it. The documents are never written or deleted. What reads them stays until no account is on them or V says so
+(V, 2026-12-22).
 
-**Sources:** V's rulings of 2026-12-08; releases 2.78, 2.83, 2.84.
+A layout names the level of build it asks for: a build that doesn't know it stops syncing, keeps its log and says to
+update (kept on the phone, so the next app open knows before its first request; what can't be read in it is read as
+more than the build knows). An account a phone syncs asks for that phone's level before anything is written
+(`levelRaised`), so a phone on a build that would drop what a newer one keeps stops, and syncs once updated.
 
-**Tests:** `tests/rowsdb.js`, `tests/rows.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`, `tests/sql-two.js`, `tests/supabase-real.js`.
+**A deletion is noted when it is made, and only a noted one is sent.** A record that leaves the log while the app runs (a
+tap, an Undo, a limit) is noted with the save that takes it out (`cloud.gone`, edits.ts). A record the notes hold that
+the log simply lacks (a damaged entry, a lost database, an older copy) is one the phone lost: its note goes and it is
+read again from the account (`fetchMissing`). An entry that can't be read is kept aside, never thrown away.
 
-## S. Once the rows decide (2.79; `rowsync.ts`, `rowsapply.ts`, `rowsswitch.ts`, `rowsgate.ts`; the design is in the project, claude/ironlog-2.79-design.md and its second part)
+**The log, its notes and its photo have one owner and move together.** Set aside for its account, they are kept and
+brought back as one (`syncnotes.ts`, `park.ts`), and nothing is sent to an account that isn't its owner's. The notes
+describe one account: where it is behind what the phone last read (a backup put back) or was begun again (`made`), they
+are let go and the account is read from its start (`anotherAccount`).
 
-an account switches by itself at a daily check once
-every device seen in 30 days is on a build that lets the rows decide and has had its clean days (three on the live
-app, none on the preview: `CLEAN_DAYS` in config.ts); a record the documents took out with no
-device's mark deleting it is a difference (V, 2026-11-27, decision 2); **Forget it** lets a device no longer used go.
-The switch is one write guarded by the account's last change, made only where the log, the rows and the documents
-were just proven equal and the documents are guarded (SUPABASE.md Part 9): from then a document write without
-`back` is refused. A phone then syncs by the rows alone: each record by its content against the table, kept,
-taken, joined or the later edit by its own version; the account's layout is heeded at every answer. Wherever two
-copies of a record meet (a row read in, a crossing either way, the look) one rule decides, `decide` in rowsrule.ts,
-the only module that does (`tests/hygiene.js`), and a copy it keeps or joins is timed just past the copies it met, never as now; two copies in Recently deleted are ordered as the account orders them, the copy by its version and the deletion by its mark. Two different
-workouts each stay on their own phone (decision 3). **Switch back** writes the log and the photo over every document, then the
-layout back with the documents deciding, at this build's level, with `made` kept and `hold`; every other phone crosses back however it learns
-of it, once the account, asked at that moment, says so (what a tab holds of the layout can be older than the account's), reading the documents into its log with each of its own changes not yet in the rows decided against the
-documents' copy by the same rule. A write with no answer is never forgotten: one the next read does not bring is
-superseded, the record sent again as the log holds it, so a write that lands late never undoes what came after. Two tabs of
-one phone that change one session in the same moment join it set by set against the last save both shared (`tabsJoin`).
+A sync works out what this phone changed from the log's content against the rows as last agreed, never from a note that a
+change happened, a deletion apart; reads what changed in the account; and sends what is left. The account joins every
+write itself (the trigger in Part 8): a phone never decides a row's version by arrival. Wherever two copies of a record
+meet (a row read in, a write's answer, the move, a phone's crossing from the documents) one rule decides, `decide` in
+rowsrule.ts, the only module that does (`tests/hygiene.js`), and a copy it keeps or joins is timed just past the copies
+it met, never as now; two copies in Recently deleted are ordered as the account orders them, the copy by its version and
+the deletion by its mark. Two different workouts each stay on their own phone (decision 3). A write with no answer is
+never forgotten: one the next read does not bring is superseded, the record sent again as the log holds it, so a write
+that lands late never undoes what came after. Two tabs of one phone that change one session in the same moment join it
+set by set against the last save both shared (`tabsJoin`). Once a day the account's checksum is compared with the notes;
+different, the account is read again from its start, nothing deleted, and the difference is counted in Settings > "More".
 
-**Sources:** V's rulings of 2026-11-27; releases 2.79.
+The SQL is one text in `SUPABASE.md` (the preview's is the live tables' with the names changed); every suite reaches it
+through `tests/rowsdb.js`, a real Postgres engine, so no suite keeps a copy of the account's rules in JavaScript. A rule
+added to these modules or to the SQL gets a copy with that rule broken that must fail (`tests/saving.js`,
+`tests/rows.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`).
 
-**Tests:** `tests/hygiene.js`, `tests/rows.js`, `tests/storage-sync-account.js`, `tests/sql-docs.js`, `tests/supabase-real.js`.
+**Sources:** V's rulings of 2026-12-08, 2026-12-22 and 2026-12-24; releases 2.78, 2.79, 2.83, 2.84, 2.96.
+
+**Tests:** `tests/saving.js`, `tests/old-accounts.js`, `tests/rows.js`, `tests/rowsdb.js`, `tests/storage-sync-account.js`, `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-errors.js`, `tests/sql-two.js`, `tests/supabase-real.js`, `tests/hygiene.js`.
 
 ## E. The app's error log (2.79, `errlog.ts`, SUPABASE.md Part 9)
 
@@ -453,7 +455,7 @@ The exceptions, each with its reason:
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.
 - **Finish** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.
-- **Sign Out**: the log stays in the account. **Switch Back**: the saving method, removed with the old method (2.96).
+- **Sign Out**: the log stays in the account.
 - **Erase Everything** keeps Undo for the log; pictures go at once, and its question says so.
 
 `tests/hygiene.js` section 10 reads every message in the code that says something was removed, deleted, discarded,

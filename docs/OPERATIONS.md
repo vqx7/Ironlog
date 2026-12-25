@@ -38,7 +38,7 @@ Backup last seen: 2026-12-22
 | Legal and privacy | Training and health advice said to be estimates, not medical advice | OK | Settings' safety text (`settings.ts`), the Guide | |
 | Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; no full note | NEW-346 |
 | Legal and privacy | A written plan for a leak: who is told, what is done, how fast | GAP | Written in 2.95.1 (docs/SECURITY.md, "If data leaks"); OK once V has read it | NEW-347 |
-| Legal and privacy | An account can be deleted with its data | OK | `supabase/functions/delete-account`; Settings | |
+| Legal and privacy | An account can be deleted with its data | GAP | `supabase/functions/delete-account`; Settings. Problem reports already sent stay, and since 2.96 the question says so; whether they go too is for the launch gate | NEW-451 |
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |

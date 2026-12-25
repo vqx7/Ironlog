@@ -29,9 +29,8 @@ export const ORDER_ID = 'order';
 /** Each list's kind of row, by the list's name in the log. */
 const LIST_OF: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(KIND).map(([l, k]) => [k, l]));
 
-/** The order of the lists the lifter orders in log `S`, as the row `core/order` keeps it: each list's ids. */
-export function orderOf(S: State): Record<string, string[]> {
-  const R: Rec = S;
+/** The order of the lists the lifter orders in log (or core document) `R`, as the row `core/order` keeps it: each list's ids. */
+export function orderOf(R: Rec): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const l of ORDERED)
     out[l] = (arr(R[l]) || []).flatMap(x => {

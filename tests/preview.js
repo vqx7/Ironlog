@@ -41,7 +41,7 @@ const pvSite = () => new Promise(res => {
   const LIVE = fake.base + '/ironlog/', PV = own.base + '/ironlog-preview/';
   fake.addUser('v@example.com', 'pass word 1');
   const PVU = 'test@example.com'; pvCloud.addUser(PVU, 'pass word 2');
-  const rowsOf = (map, email) => { const u = (map === pvCloud.rowsPreview ? pvCloud : fake).users.get(email); return u ? [...map.values()].filter(r => r.user_id === u.id) : []; };
+  const rowsOf = (map, email) => { const pv = map === pvCloud.rowsPreview, u = (pv ? pvCloud : fake).users.get(email); return u ? (pv ? pvCloud.saved(true) : fake.saved()).filter(r => r.user_id === u.id) : []; };
   const sessIn = rows => { const out = []; for (const r of rows) if (/\/s-\d/.test(r.path)) { try { for (const s of JSON.parse(r.data.json).sessions || []) out.push(s.id); } catch (e) { /* not a session chunk */ } } return out.sort(); };
 
   // Static files: the preview's own name, icons and scope.
@@ -64,7 +64,7 @@ const pvSite = () => new Promise(res => {
   const ev = (f, a) => page.evaluate(f, a);
   const ready = () => page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
   const synced = () => page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
-  const seed = (id) => ev((id) => { const L = window.__ironlog; L.state.settings.onboarded = true; const R = L.state.routines[0]; L.state.sessions.push({ id, date: '2026-09-25', dayIdx: 0, dayId: R.days[0].id, dayName: 'Chest', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] }); L.invalidate(); L.saveNow(); L.render(); localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); }, id);
+  const seed = (id) => ev((id) => { const L = window.__ironlog; L.state.settings.onboarded = true; const R = L.state.routines[0]; L.state.sessions.push({ id, date: '2026-09-25', dayIdx: 0, dayId: R.days[0].id, dayName: 'Chest', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2 }] }] }); L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); }, id);
   const signIn = async (email = 'v@example.com', pw = 'pass word 1') => {
     await ev(() => window.__ironlog.ACT.acctOpen({ dataset: { mode: 'signin' } })); await wait(100);
     await page.fill('#modal [data-abind="email"]', email); await page.fill('#modal [data-abind="pw"]', pw);

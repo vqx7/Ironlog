@@ -93,7 +93,7 @@ export async function gated<T>(ask: () => Promise<T>): Promise<T> {
 /** Runs one step of account work: under the one lock, waited for at most LOCK_MS where another copy holds it, with
     the gate mark read as it begins. `ifFree`: where another copy holds the lock, does nothing (a pass that copy is
     already running for the same log); this copy's own steps are always waited for. Called by the sync's queue, the rows'
-    pass, a sign-in, a sign-out and Switch Back, never from inside a step. */
+    pass, a sign-in, a sign-out, never from inside a step. */
 export async function accountWork<T>(fn: () => Promise<T>, ifFree = false): Promise<T | undefined> {
   // `local` never fails (below), so the step always runs after the one before it.
   const mine = local.then(() => locked(fn, ifFree));

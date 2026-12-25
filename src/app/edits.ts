@@ -4,10 +4,12 @@
 
 import { hashStr } from './util';
 import { parseJson, rec, arr } from './records';
+import type { Rec } from './records';
 import { CORE_ARR, CORE_FIELDS, chunksOf, emptyChunk } from './chunks';
 import { recordKey, storedJson } from './merge';
 import { cloud, state } from './store';
 import { clearTimer, log } from './storage';
+import { KIND, keyOf } from './rowsnotes';
 import { saveMeta } from './syncnotes';
 
 /** How long after the taps pause the tracker looks, in milliseconds. */
@@ -58,6 +60,85 @@ function noteRecords(id: string, was: string | undefined, now: unknown, at: numb
   for (const k in after) if (before[k] !== after[k]) times[k] = at;
   for (const k in times) if (!(k in after)) delete times[k];
 }
+/* ---------- what left the log ---------- */
+
+/* A record missing from this phone and a record deleted are two things. A file that will not open, a database the
+   browser dropped, an older copy of the log or notes ahead of it all leave a log that lacks records nobody deleted, and
+   the sync once read each of them as the lifter's deletion and sent it to the account and every other phone. So a
+   deletion is noted when it happens (`cloud.gone`): a record that leaves the log while the app is running, by a tap, an
+   Undo, or a change of the app's own (Recently deleted's limit), is noted here as it goes. Only a noted one is sent; any
+   other record the notes hold and the log lacks is read again from the account (rowsync.ts fetchMissing). The note goes
+   once the account has taken the deletion, or once the record is back in the log. */
+/** The key of the workout in progress, which leaves the log when it is finished or discarded. */
+const OPEN_WORKOUT = keyOf('draft', 'draft');
+/** Adds the keys of the records document `D` holds (its lists, Recently deleted, settings and the workout in progress), as rows name them, to `out`. */
+function keysOfDoc(D: Rec, out: Set<string>): Set<string> {
+  for (const l in KIND) {
+    const kind = KIND[l];
+    if (!kind) continue;
+    for (const x of arr(D[l]) || []) {
+      const id = rec(x)?.['id'];
+      if (typeof id === 'string') out.add(keyOf(kind, id));
+    }
+  }
+  for (const x of arr(D['trash']) || []) {
+    const R = rec(x);
+    if (R && typeof R['id'] === 'string' && typeof R['kind'] === 'string') out.add(keyOf(R['kind'], R['id']));
+  }
+  for (const k in rec(D['settings']) || {}) out.add(keyOf('setting', k));
+  if (rec(D['draft'])) out.add(OPEN_WORKOUT);
+  return out;
+}
+/** Every record the log's documents `ch` hold, by the key its row has. */
+function keysHeld(ch: Record<string, Rec>): Set<string> {
+  const out = new Set<string>();
+  for (const id in ch) keysOfDoc(ch[id] || {}, out);
+  return out;
+}
+/** Notes each record a changed document held (its text as last seen, in `was`) that the log, as documents `ch`, holds nowhere now as deleted at `at`, and lets go of the note of one that is back; whether a note changed. */
+function noteGone(was: readonly string[], ch: Record<string, Rec>, at: () => number): boolean {
+  const before = new Set<string>();
+  for (const text of was) {
+    try {
+      keysOfDoc(rec(parseJson(text)) || {}, before);
+    } catch (e) {
+      // The text is this page's own writing of the log: one that does not read names no record, and none is noted.
+      log('sync-track', e);
+    }
+  }
+  // With no account there is nobody to tell: a log emptied after its account signed out says nothing of the next one's.
+  if (!cloud.acct && !cloud.uid) return false;
+  if (!before.size && !Object.keys(cloud.gone).length) return false;
+  const now = keysHeld(ch);
+  let moved = false;
+  for (const k of before)
+    if (!now.has(k) && cloud.gone[k] === undefined) {
+      cloud.gone[k] = at();
+      moved = true;
+    }
+  for (const k in cloud.gone)
+    if (now.has(k)) {
+      delete cloud.gone[k];
+      moved = true;
+    }
+  return moved;
+}
+/** How many records the log holds, wherever it holds them. */
+function recordCount(): number {
+  const S: Rec = state;
+  let n = state.trash.length + Object.keys(state.settings).length;
+  for (const l in KIND) n += (arr(S[l]) || []).length;
+  return n;
+}
+/** The records the log held when it was last taken as seen (recordCount), and whether a workout was open. */
+let seenCount = 0,
+  seenOpen = false;
+/** Takes both as they are now. */
+function countSeen(): void {
+  seenCount = recordCount();
+  seenOpen = !!state.draft;
+}
+
 /* ---------- what changed on this device ---------- */
 
 /* When each document last changed on this device. It decides conflicts, so it
@@ -89,7 +170,10 @@ export function markEdit(only?: ReadonlySet<string> | null): void {
   lookAt(only ?? null);
   if (!cloud.pendAt) cloud.pendAt = Date.now();
   clearTimer(trackT);
-  trackT = setTimeout(trackEdits, TRACK_MS);
+  /* A deletion is noted with the save that makes it, not once the taps pause: an app closed in between, or another tab
+     that reads this save, would find the record missing with no word of why, and read it back from the account. */
+  if (recordCount() < seenCount || (seenOpen && !state.draft)) trackEdits();
+  else trackT = setTimeout(trackEdits, TRACK_MS);
 }
 /** Notes which documents changed since the last look, and when (editAt). */
 export function trackEdits(): void {
@@ -105,6 +189,7 @@ export function trackEdits(): void {
     let at: number | null = null;
     const stamp = (): number => (at ??= laterThanSeen(now));
     let moved = false;
+    const was: string[] = [];
     for (const id of scope || new Set([...Object.keys(ch), ...Object.keys(cloud.localH)])) {
       // Same-device change detection: key order is stable here, so the fast hash is enough.
       const doc = ch[id] || emptyChunk(id);
@@ -114,6 +199,7 @@ export function trackEdits(): void {
         if (cloud.localH[id] !== undefined) {
           cloud.editAt[id] = stamp();
           noteRecords(id, seenText[id], doc, stamp());
+          was.push(seenText[id] ?? '{}');
           moved = true;
         } else if (seenOnce) {
           /* A document new since the log was last taken as seen (a half-month's first session, or one moved into it):
@@ -126,6 +212,8 @@ export function trackEdits(): void {
         seenText[id] = text;
       }
     }
+    if (noteGone(was, ch, stamp)) moved = true;
+    countSeen();
     if (moved) saveMeta();
   } catch (e) {
     log('sync-track', e);
@@ -143,6 +231,7 @@ export function resyncLocalH(): void {
     cloud.localH = {};
     seenText = {};
     seenOnce = true;
+    countSeen();
     for (const id in ch) {
       seenText[id] = storedJson(ch[id]);
       cloud.localH[id] = hashStr(seenText[id]);
@@ -166,10 +255,14 @@ export function resyncLocalH(): void {
 export function editsNoted(): void {
   trackEdits();
 }
-/** Takes the log as it is now as seen, no edit time moved: once a change the app made on its own is saved (act's `app`). */
+/** Takes the log as it is now as seen, no edit time moved: once a change the app made on its own is saved (act's `app`), or what the account sent is taken in. What that change took out of the log is noted as deleted (noteGone): the log it is read against is the one this page held a moment ago. */
 export function seenAsIs(): void {
   clearTimer(trackT);
   trackT = null;
   cloud.pendAt = null;
+  const before = seenText;
   resyncLocalH();
+  const was = Object.keys(before).flatMap(id => (before[id] === seenText[id] ? [] : [before[id] ?? '{}']));
+  if ((was.length || Object.keys(cloud.gone).length) && noteGone(was, chunksOf(state), () => laterThanSeen(Date.now())))
+    saveMeta();
 }

@@ -32,6 +32,7 @@ import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
+import { unreadForget } from './logstore';
 import { canon } from './merge';
 import { acct, cloud, setState, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
@@ -678,7 +679,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const del = A.deleteAccount;
     confirmBox(
       'Delete your account?',
-      'Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.',
+      'Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere. Problem reports you sent are kept.',
       'Delete Account',
       async () => {
         say('accountDeleting');
@@ -775,6 +776,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         act(
           () => {
             undoForget();
+            unreadForget();
             setState(normalize(null));
           },
           { whole: true }
