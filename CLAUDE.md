@@ -14,7 +14,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r154, version 2.96, state schema v5.
+own. Build r155, version 2.97, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their

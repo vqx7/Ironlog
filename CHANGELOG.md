@@ -4,6 +4,14 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.97
+
+- "Done" works the first time. If the app saved while its question was open, "Skip the Rest" and "Log" could say they
+  were done and change nothing, so you had to answer again. The same went for "Remove Exercise", removing a cardio entry,
+  and "Undo" after "Short on Time". Now the answer always lands on the workout you see.
+- If another phone or tab changed that exercise while the question was open, the app says so and changes nothing, where
+  it used to say it was done.
+
 ## 2.96
 
 - One way of saving. A new account starts on it, and an older one is moved to it once, the first time it opens the app:

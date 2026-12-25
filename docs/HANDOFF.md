@@ -68,9 +68,11 @@ the session started from an old copy.
 1. 2.96 after it went live: a workout logged on each of V's two phones, then "Copy Diagnostics" from each, and the
    "Accounts on documents" and "App errors" queries read by V. Then "Erase Everything" and "Remove Photo" delete the old
    copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
-2. 2.96.1, asked of V on 2026-12-25: a save swaps the open workout, so an answer or an Undo changes nothing (NEW-467, with
-   its script and both parts of the fix). Nothing of it is built. The review of 2.96 is in `docs/REVIEWS.md`.
-   V answered the one page on the plan the same day: every recommendation. The master plan is rewritten to match.
+2. **2.97, the training release, being built on `r155`** (V, 2026-12-25: everything in one release, no 2.96.1, no small
+   releases). Its first part is built: the open workout stays the same one whatever saves or syncs, so "Done" and every
+   other answer and Undo works the first time (NEW-467). Next, in this order: each set gets its own ask with no number
+   changed; one rule for the next weight, V seeing every target that moves; then pyramids, back-off sets and percentages.
+   V answered the one page on the plan the same day: every recommendation. The review of 2.96 is in `docs/REVIEWS.md`.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
@@ -86,7 +88,6 @@ the session started from an old copy.
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
 - "Copy Diagnostics" from each of his two phones, after a workout on 2.96.
-- His go for 2.96.1 (NEW-467). The training release starts with its one page of rules, now that his answers are in.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).

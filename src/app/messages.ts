@@ -1000,6 +1000,11 @@ const TABLE = {
     'That exercise changed. Nothing was removed.',
     'Remove on an exercise changed meanwhile'
   ),
+  doneChanged: fixed(
+    'tap',
+    'That exercise changed. Check its sets.',
+    "Done's question, or a set far off, answered on an exercise changed meanwhile"
+  ),
   exerciseRemoved: fixed('tap', 'Exercise removed', 'Remove from Session, or − Set on the last set', { undo: true }),
   entryChanged: fixed('tap', 'That entry changed. Nothing was removed.', 'Remove on a cardio entry changed meanwhile'),
   cardioRemoved: valued(

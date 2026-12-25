@@ -1260,14 +1260,13 @@ function equipList(v: unknown): string[] | undefined {
 const DRAFT_KNOWN: ReadonlySet<string> = new Set(['pics', 'equip', 'begunAt', 'follows']);
 
 /* The workout in progress, cleaned: called only on one whose exercises are a
-   list and whose date is a date (normalize), rebuilt field by field in place,
-   as every build since r56 has rebuilt it. The logger reads plan, lastR and
+   list and whose date is a date (normalize), rebuilt field by field. The logger reads plan, lastR and
    every set field directly, and a check that only confirmed that ex was a
    list let an imported backup carrying a half-written draft throw on first
-   paint with no way back. The fields are written in the order the in-place rebuild
-   wrote them, so a field the draft lacks is added where it always was, and
-   one it has (a field a newer build saved among them) stays where it
-   stands: the draft keeps the key order and the very object it came as. */
+   paint with no way back. What it is given is read, never written: a save reads the workout on screen this way, and
+   one cleaned in place gave that workout other exercises and sets, so a question still open answered to the old ones
+  . The fields keep the order the draft had them in, and one it lacks goes after them, as every build
+   since r56 has written it. */
 /** A workout in progress, cleaned field by field (above). */
 function cleanDraft(d: Rec, date: string): DraftLike {
   const startedAt = Number(d.startedAt),
@@ -1276,8 +1275,7 @@ function cleanDraft(d: Rec, date: string): DraftLike {
   // The workout's pictures: kept when valid, else the field goes, so a draft without any keeps its shape.
   const pics = picIds(d.pics);
   const equip = equipList(d.equip);
-  /* The fields this build knows, worked out first; then the draft is cleaned in place (its own fields keep
-     their order and the object stays the one given), but a field it does not know is kept only within a
+  /* The fields this build knows. A field it does not know is kept only within a
      record's limits (kept at any size, a damaged backup's could fill the draft past what a sync document holds). An invalid pictures field goes, not kept as unknown. */
   const out = {
     date,
@@ -1317,10 +1315,11 @@ function cleanDraft(d: Rec, date: string): DraftLike {
       .map((c, ci) => cleanDraftCardio(c, date, ci)),
     ex: (arr(d.ex) || []).flatMap(cleanDraftBlock)
   };
-  // The unknown fields kept: copied into the known ones, then every field of the draft not among them taken off it.
   extraInto(d, out, DRAFT_KNOWN);
-  for (const k of Object.keys(d)) if (!(k in out)) Reflect.deleteProperty(d, k);
-  return Object.assign(d, out);
+  // Each field in the place the draft had it, those it lacked after.
+  const places: Rec = {};
+  for (const k of Object.keys(d)) if (k in out) places[k] = undefined;
+  return Object.assign(places, out);
 }
 
 /** The lifter's exercises and the library's beside them, cleaned, renamed and migrated as normalize reads a save. */

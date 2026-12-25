@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.24-r154">
+<meta name="app-build" content="2026.12.25-r155">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2519,8 +2519,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.96";
-  var APP_VERSION = "2026.12.24-r154";
+  var DISPLAY_VERSION = "2.97";
+  var APP_VERSION = "2026.12.25-r155";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -5451,8 +5451,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ex: (arr(d3.ex) || []).flatMap(cleanDraftBlock)
     };
     extraInto(d3, out, DRAFT_KNOWN);
-    for (const k2 of Object.keys(d3)) if (!(k2 in out)) Reflect.deleteProperty(d3, k2);
-    return Object.assign(d3, out);
+    const places2 = {};
+    for (const k2 of Object.keys(d3)) if (k2 in out) places2[k2] = void 0;
+    return Object.assign(places2, out);
   }
   function cleanExercises(listed, s3, removedLib) {
     const exercises = listed.flatMap((e0) => {
@@ -5577,24 +5578,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
   }
   function dedupe(list0, kind, size, trash, one = (a2) => a2) {
-    const byId = /* @__PURE__ */ new Map(), extra = [];
+    const byId2 = /* @__PURE__ */ new Map(), extra = [];
     for (const x2 of list0) {
-      const o3 = byId.get(x2.id);
+      const o3 = byId2.get(x2.id);
       if (!o3) {
-        byId.set(x2.id, x2);
+        byId2.set(x2.id, x2);
         continue;
       }
       if (sameRecord(o3, x2)) {
-        byId.set(x2.id, one(o3, x2));
+        byId2.set(x2.id, one(o3, x2));
         continue;
       }
       const keepNew = size(x2) > size(o3) || size(x2) === size(o3) && (x2.date > o3.date || x2.date === o3.date && canon(x2) > canon(o3));
-      byId.set(x2.id, keepNew ? x2 : o3);
+      byId2.set(x2.id, keepNew ? x2 : o3);
       extra.push(keepNew ? o3 : x2);
     }
     if (!extra.length) return list0;
     for (const x2 of extra) putAside(trash, x2, kind);
-    return [...byId.values()];
+    return [...byId2.values()];
   }
   var asideId = (x2) => fixId(x2.id + "-dup" + hashStr(canon(x2)).slice(0, DUP_HASH));
   var asideOf = (t4, id) => t4.clash === true && t4.id === asideId({ ...t4.data, id });
@@ -5803,10 +5804,41 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/store.ts
   var state;
   function setState(next2) {
-    const was = state;
+    const held6 = sheetHolds();
+    const was = state ? state.draft : null;
     state = next2;
-    sheetFollows(was);
+    state.draft = sameWorkout(was, next2.draft);
+    sheetFollows(held6);
     return state;
+  }
+  function putWorkout(next2) {
+    state.draft = sameWorkout(state.draft, next2);
+  }
+  function sameWorkout(was, next2) {
+    if (!was || !next2 || was === next2 || was.id !== next2.id) return next2;
+    const cards = byId(was.ex, (b2) => b2.bid), rows2 = byId(
+      was.ex.flatMap((b2) => b2.sets),
+      (s3) => s3.rid
+    ), cardio = byId(was.cardio || [], (c4) => c4.id);
+    const ex = next2.ex.map((b2) => intoSame(cards, b2.bid, { ...b2, sets: b2.sets.map((s3) => intoSame(rows2, s3.rid, s3)) }));
+    return written(was, {
+      ...next2,
+      ex,
+      ...next2.cardio ? { cardio: next2.cardio.map((c4) => intoSame(cardio, c4.id, c4)) } : {}
+    });
+  }
+  function byId(parts, id) {
+    return new Map(parts.flatMap((x2) => typeof id(x2) === "string" ? [[id(x2), x2]] : []));
+  }
+  function intoSame(here, id, next2) {
+    const x2 = here.get(id);
+    here.delete(id);
+    return x2 ? written(x2, next2) : next2;
+  }
+  function written(x2, next2) {
+    if (x2 === next2) return x2;
+    for (const k2 of Object.keys(x2)) Reflect.deleteProperty(x2, k2);
+    return Object.assign(x2, next2);
   }
   function placeOf(m3) {
     if (m3.kind === "note") return m3.bi;
@@ -5819,18 +5851,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else if (m3.kind === "pic") m3.at = j3;
     else if ("b" in m3 && typeof m3.b === "number") m3.b = j3;
   }
-  function sheetFollows(was) {
+  function sheetHolds() {
+    const p3 = ui.modal ? placeOf(ui.modal) : null;
+    const d3 = state ? state.draft : null;
+    const b2 = d3 && p3 != null ? d3.ex[p3] : void 0;
+    if (!d3 || p3 == null || !b2) return null;
+    const nth = d3.ex.slice(0, p3).filter((x2) => x2.exId === b2.exId).length;
+    return { id: d3.id, bid: b2.bid || void 0, exId: b2.exId, at: p3, nth };
+  }
+  function sheetFollows(held6) {
     const m3 = ui.modal;
-    const p3 = m3 ? placeOf(m3) : null;
-    if (!m3 || p3 == null) return;
-    const d0 = was ? was.draft : null, d1 = state.draft;
-    const b2 = d0 ? d0.ex[p3] : void 0;
-    if (!d0 || !b2) return;
-    const at2 = d1 ? d1.ex[p3] : void 0;
-    if (d1 && d1.id === d0.id && at2 && (b2.bid ? at2.bid === b2.bid : at2 === b2 || at2.exId === b2.exId)) return;
-    const nth = d0.ex.slice(0, p3).filter((x2) => x2.exId === b2.exId).length;
-    const j3 = !d1 || d1.id !== d0.id ? -1 : b2.bid ? d1.ex.findIndex((x2) => x2.bid === b2.bid) : d1.ex.findIndex(
-      (x2, i5) => x2.exId === b2.exId && d1.ex.slice(0, i5).filter((y2) => y2.exId === b2.exId).length === nth
+    if (!m3 || !held6) return;
+    const d3 = state.draft && state.draft.id === held6.id ? state.draft : null;
+    const at2 = d3 ? d3.ex[held6.at] : void 0;
+    if (at2 && (held6.bid ? at2.bid === held6.bid : at2.exId === held6.exId)) return;
+    const j3 = !d3 ? -1 : held6.bid ? d3.ex.findIndex((x2) => x2.bid === held6.bid) : d3.ex.findIndex(
+      (x2, i5) => x2.exId === held6.exId && d3.ex.slice(0, i5).filter((y2) => y2.exId === held6.exId).length === held6.nth
     );
     if (j3 >= 0) placeTo(m3, j3);
     else fx.closeModal();
@@ -13532,7 +13568,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var layoutFor = null;
   var layoutText = null;
   var asking = 0;
-  var written = null;
+  var written2 = null;
   function heed(L2) {
     blocked = !!L2 && L2.newer;
     decide = !!L2 && L2.decides === "rows" && !blocked;
@@ -13693,11 +13729,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const text = JSON.stringify({ ...N2, rows: rows2 });
     if (text === stored2) {
-      written = text;
+      written2 = text;
       return;
     }
     if (prefSet(ROWS_KEY, text)) {
-      written = text;
+      written2 = text;
       gateMove();
     }
   }
@@ -13707,7 +13743,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function rowsForget() {
     notes = null;
-    written = null;
+    written2 = null;
     blocked = false;
     decide = false;
     layoutBody = null;
@@ -13796,9 +13832,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function notesFor(acct2, ep) {
     const stored2 = rowsStored();
     let read = false;
-    if (!notes || notes.acct !== acct2 || notes.ep !== ep || stored2 !== written) {
+    if (!notes || notes.acct !== acct2 || notes.ep !== ep || stored2 !== written2) {
       notes = notesIn(acct2, ep, stored2) || fresh(acct2, ep);
-      written = stored2;
+      written2 = stored2;
       read = true;
     }
     return { N: notes, read };
@@ -17707,7 +17743,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       use = a2 === "alt";
     }
     const before2 = {
-      state,
+      // The workout as a copy: the one open is written over by the log taken in (store.ts sameWorkout).
+      state: { ...state, draft: structuredClone(state.draft) },
       notes: notesHeld(),
       rows: from ? rowsKept(from, notesEpNow()) : null,
       acct: cloud.acct,
@@ -17737,8 +17774,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     cloud.acct = id;
     newEp();
     if (aside) rowsPut(aside.notes["rows"], id, notesEpNow());
-    const written2 = !device.boot || (!next2 || device.ok) && saveMeta();
-    if (!written2) {
+    const written3 = !device.boot || (!next2 || device.ok) && saveMeta();
+    if (!written3) {
       setState(before2.state);
       notesPut(before2.notes);
       cloud.acct = before2.acct;
@@ -17973,13 +18010,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (kept2) draftNote(dr0, kept2, "in another tab");
   }
   function inIdOrder(S4) {
-    const byId = (L2) => [...L2].sort((x2, y2) => x2.id < y2.id ? -1 : x2.id > y2.id ? 1 : 0);
+    const byId2 = (L2) => [...L2].sort((x2, y2) => x2.id < y2.id ? -1 : x2.id > y2.id ? 1 : 0);
     return {
       ...S4,
-      sessions: byId(S4.sessions),
-      cardio: byId(S4.cardio),
-      bodyweights: byId(S4.bodyweights),
-      measurements: byId(S4.measurements)
+      sessions: byId2(S4.sessions),
+      cardio: byId2(S4.cardio),
+      bodyweights: byId2(S4.bodyweights),
+      measurements: byId2(S4.measurements)
     };
   }
   function tabsJoin(base, mine2, theirs, times, stat) {
@@ -18109,9 +18146,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return c4;
   }
   function putCore(c4) {
+    const draftNow = state.draft;
     for (const k2 of CORE_KEYS)
       if (k2 in c4) state[k2] = c4[k2];
       else delete state[k2];
+    const draftWas = state.draft;
+    state.draft = draftNow;
+    putWorkout(draftWas);
   }
   function act(change, opts = {}) {
     if (opts.check && !opts.check()) return false;
@@ -18178,7 +18219,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       else {
         if (logBefore) setState(logBefore);
         if (coreWas) putCore(coreWas);
-        else state.draft = draftWas;
+        else putWorkout(draftWas);
       }
       if (seen) seenAsIs();
       if (step2 && undoStack[undoStack.length - 1] === step2) {
@@ -20558,6 +20599,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "That exercise changed. Nothing was removed.",
       "Remove on an exercise changed meanwhile"
     ),
+    doneChanged: fixed(
+      "tap",
+      "That exercise changed. Check its sets.",
+      "Done's question, or a set far off, answered on an exercise changed meanwhile"
+    ),
     exerciseRemoved: fixed("tap", "Exercise removed", "Remove from Session, or − Set on the last set", { undo: true }),
     entryChanged: fixed("tap", "That entry changed. Nothing was removed.", "Remove on a cardio entry changed meanwhile"),
     cardioRemoved: valued(
@@ -22460,16 +22506,23 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       const id = t4.dataset.id;
       const at2 = atOf(t4.dataset.at);
       if (!id) return;
+      const b2 = at2 == null || !state.draft ? null : state.draft.ex[at2] ?? null;
       confirmBox(
         "Remove this picture?",
         "It comes off this note. **Undo** brings it back.",
         "Remove",
         () => {
+          const now3 = b2 ? state.draft ? state.draft.ex.indexOf(b2) : -1 : at2;
+          if (!idsAt(now3).includes(id)) {
+            closeModal();
+            rerenderKeepScroll();
+            return;
+          }
           act(
             () => {
               setAt(
-                at2,
-                idsAt(at2).filter((x2) => x2 !== id)
+                now3,
+                idsAt(now3).filter((x2) => x2 !== id)
               );
             },
             { inProgress: true, undo: true }
@@ -24441,7 +24494,12 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       unloaded.delete(s3);
       again2 = true;
     }
-    const okKey = `${bi}:${si}:${s3.r}:${effW(b2, si, d3.date)}`;
+    const held6 = () => {
+      const at2 = state.draft ? state.draft.ex.indexOf(b2) : -1, k2 = b2.sets.indexOf(s3);
+      return at2 >= 0 && k2 >= 0 ? { bi: at2, si: k2 } : null;
+    };
+    const load2 = effW(b2, si, d3.date), reps = s3.r;
+    const okKey = `${bi}:${si}:${reps}:${load2}`;
     const far = val && W.oddOk !== okKey && !oddReps(b2, s3) ? oddLoad(b2, si, d3.date) : null;
     const lz = val && W.oddOk !== okKey && !far && lightZero(b2, si, d3.date);
     if (val && W.oddOk !== okKey && (far || oddReps(b2, s3) || lz)) {
@@ -24452,8 +24510,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         lz ? `0 ${ex.timed ? "seconds" : "reps"} at a weight well under today's working weight. Log it as missed, or go back and fix it.` : `${far || `${s3.r} ${ex.timed ? "seconds" : "reps"} is far past your ${rangeWords(b2.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
         lz ? "Log It as Missed" : "Log It",
         () => {
-          W.oddOk = okKey;
-          setDone(bi, si, true, again2);
+          const at2 = held6();
+          if (!at2) {
+            rerenderKeepScroll();
+            say("doneChanged");
+            return;
+          }
+          W.oddOk = `${at2.bi}:${at2.si}:${reps}:${load2}`;
+          setDone(at2.bi, at2.si, true, again2);
           rerenderKeepScroll();
           if (then && s3.done) then();
         },
@@ -24462,9 +24526,11 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
           label: "Fix It",
           only: true,
           fn: () => {
-            if (again2) ui.refix = { b: blkRef(bi), s: si };
+            const at2 = held6();
+            if (!at2) return;
+            if (again2) ui.refix = { b: blkRef(at2.bi), s: at2.si };
             const f3 = document.querySelector(
-              `.sg input[data-f="${fix}"][data-b="${bi}"][data-s="${si}"]`
+              `.sg input[data-f="${fix}"][data-b="${at2.bi}"][data-s="${at2.si}"]`
             );
             if (f3) {
               f3.focus();
@@ -34177,13 +34243,14 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const rows2 = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
     if (done.length && !left && !m3.all) {
       const nn = EX(id).name;
+      const placeNow = () => state.draft ? state.draft.ex.indexOf(b2) : -1;
       confirmBox(
         `Every set of ${itemName(b2)} is logged.`,
         `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
         "Move the Sets",
-        () => applyPick({ ...m3, all: "move" }, id),
+        () => applyPick({ ...m3, b: placeNow(), all: "move" }, id),
         false,
-        { label: `Add ${nn}`, fn: () => applyPick({ ...m3, all: "add" }, id) }
+        { label: `Add ${nn}`, fn: () => applyPick({ ...m3, b: placeNow(), all: "add" }, id) }
       );
       return;
     }
@@ -35859,7 +35926,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       };
       b2.sets.forEach((x2, si) => {
         if (si < firstTop && x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && (e5.bw || +(x2.w ?? 0) > 0) && !appSet(x2) && easy(x2))
-          ramps.push({ bi, si, name: e5.name, txt: setShort(e5, { w: +(x2.w ?? 0) || 0, r: x2.r, u: x2.u }) });
+          ramps.push({ bi, x: x2, name: e5.name, txt: setShort(e5, { w: +(x2.w ?? 0) || 0, r: x2.r, u: x2.u }) });
       });
     }
     if (ramps.length) {
@@ -35888,13 +35955,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
           if (!dd) return;
           act(
             () => {
-              for (const r4 of ramps) {
-                const x2 = dd.ex[r4.bi] && dd.ex[r4.bi].sets[r4.si];
-                if (x2) {
+              for (const { x: x2 } of ramps)
+                if (dd.ex.some((b2) => b2.sets.includes(x2))) {
                   x2.warm = true;
                   x2.drop = false;
                 }
-              }
             },
             { inProgress: true }
           );
@@ -36218,10 +36283,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
         break;
       }
     if (i5 >= 0) {
-      const at3 = i5;
+      const at2 = i5;
       act(
         () => {
-          b2.sets.splice(at3, 1);
+          b2.sets.splice(at2, 1);
           adjSync(b2);
         },
         { inProgress: true }
@@ -36242,7 +36307,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
       shown3 == null && !ex.bw && !ex.timed ? `${x2.r} rep${Number(x2.r) === 1 ? "" : "s"}` : setShort(ex, { w: shown3 ?? 0, r: x2.r, u: shownU })
     ) : x2.w != null ? saidLoad(ex, x2.w, x2.u) : "";
-    const at2 = i5;
+    const asked = [x2.done, x2.r, x2.w];
     const typed = +(x2.r ?? 0) > 0 || x2.rir != null || x2.w != null && !appMade(x2) || !(x2.warm || x2.drop);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
@@ -36250,9 +36315,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
       "Remove Set",
       () => {
         const dd = state.draft;
-        const bb = dd && dd.id === did2 ? dd.ex[bi] : null;
+        const bb = dd && dd.id === did2 && dd.ex.includes(b2) ? b2 : null;
+        const at2 = bb ? bb.sets.indexOf(x2) : -1;
         const xx = bb && bb.exId === exId ? bb.sets[at2] : null;
-        if (!bb || !xx || xx.done !== x2.done || xx.r !== x2.r || xx.w !== x2.w) {
+        if (!bb || !xx || xx.done !== asked[0] || xx.r !== asked[1] || xx.w !== asked[2]) {
           say("setChanged");
           rerenderKeepScroll();
           return;
@@ -36285,21 +36351,25 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const blk = d3 && d3.ex[bi];
     if (!d3 || !blk) return;
     const did2 = d3.id;
+    const loggedNow = () => blk.sets.filter((x2) => x2.done).length;
+    const typedLeft = () => blk.sets.filter((x2) => !x2.done && (+(x2.r ?? 0) > 0 || x2.rir != null)).length;
+    const logged2 = loggedNow(), typed = typedLeft();
     const go = () => {
       const dd = state.draft;
-      if (!dd || dd.id !== did2 || dd.ex[bi] !== blk) {
+      const bi2 = dd && dd.id === did2 ? dd.ex.indexOf(blk) : -1;
+      if (!dd || bi2 < 0 || loggedNow() !== logged2 || typedLeft() !== typed) {
         if (ui.modal) closeModal();
         say("exerciseChanged");
         rerenderKeepScroll();
         return;
       }
-      const prevBlk = bi > 0 ? dd.ex[bi - 1] : null;
+      const prevBlk = bi2 > 0 ? dd.ex[bi2 - 1] : null;
       let handed = [];
       let paired = () => void 0;
       act(
         () => {
           handed = keepLiftMachine(dd, [blk]);
-          keepOpen(() => dd.ex.splice(bi, 1));
+          keepOpen(() => dd.ex.splice(bi2, 1));
           paired = repairSupersets(dd);
         },
         {
@@ -36308,7 +36378,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
             const d32 = state.draft;
             if (!d32 || d32.id !== did2) return false;
             const k2 = prevBlk ? d32.ex.indexOf(prevBlk) : -1;
-            d32.ex.splice(prevBlk == null ? 0 : k2 >= 0 ? k2 + 1 : Math.min(bi, d32.ex.length), 0, blk);
+            d32.ex.splice(prevBlk == null ? 0 : k2 >= 0 ? k2 + 1 : Math.min(bi2, d32.ex.length), 0, blk);
             takeBackMachine(d32, handed);
             paired();
             return true;
@@ -36318,7 +36388,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
       rerenderKeepScroll();
       say("exerciseRemoved");
     };
-    const logged2 = blk.sets.filter((x2) => x2.done).length, typed = blk.sets.filter((x2) => !x2.done && (+(x2.r ?? 0) > 0 || x2.rir != null)).length;
     if (logged2 || typed) {
       if (ui.modal) closeModal();
       confirmBox(
@@ -36339,7 +36408,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const c4 = list && list[i5];
     if (!d3 || !list || !c4) return;
     if ((c4.min || 0) > 0 || (c4.hr || 0) > 0 || (c4.note || "").trim()) {
-      const did2 = d3.id;
+      const did2 = d3.id, min = c4.min;
       confirmBox(
         `Remove ${(CARDIOL[c4.kind || ""] || "entry").toLowerCase()}?`,
         `${c4.min ? c4.min + " min" : "An entry with your notes"}. **Undo** is offered right after.`,
@@ -36348,7 +36417,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           const dd = state.draft;
           const l22 = dd && dd.id === did2 ? dd.cardio : null;
           const j3 = l22 ? l22.indexOf(c4) : -1;
-          if (!l22 || j3 < 0) {
+          if (!l22 || j3 < 0 || c4.min !== min) {
             say("entryChanged");
             rerenderKeepScroll();
             return;
@@ -36603,22 +36672,25 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const d3 = state.draft;
       const b2 = d3 && d3.ex[bi];
       if (!d3 || !b2) return;
-      const left = b2.sets.map((s3, si) => ({ s: s3, si })).filter((x2) => !x2.s.done);
+      const leftNow = () => b2.sets.map((s3, si) => ({ s: s3, si })).filter((x2) => !x2.s.done);
+      const left = leftNow();
       if (!left.length) return;
       const ex = EX(b2.exId);
       const n3 = left.length;
-      const sets = `${n3} set${n3 === 1 ? "" : "s"}`;
+      const setsOf = (k2) => `${k2} set${k2 === 1 ? "" : "s"}`;
+      const sets = setsOf(n3);
       const repeats = left.some((x2) => !x2.s.warm && !x2.s.drop) ? " Skipped sets are fewer than usual, so the target repeats next time." : "";
       const blocked2 = left.find(
         ({ s: s3, si }) => !ex.bw && !ex.timed && s3.w == null && greyW(b2, si, d3.date) == null || !(+(s3.r ?? 0) > 0) && !isMissed(s3) && !((greyR(b2, si) ?? 0) > 0) || isMissed(s3) && !s3.warm && !s3.drop && lightZero(b2, si, d3.date) || s3.w != null && !s3.warm && !s3.drop && oddLoad(b2, si, d3.date) || oddReps(b2, s3)
       );
-      const said4 = left.map(
+      const saidOf = (rows2) => rows2.map(
         ({ s: s3, si }) => setShort(ex, {
           w: s3.w ?? greyW(b2, si, d3.date) ?? 0,
           r: isMissed(s3) || +(s3.r ?? 0) > 0 ? s3.r : Math.round(greyR(b2, si) ?? 0),
           u: s3.w != null ? s3.u ?? null : greyU(b2, si, d3.date)
         })
       );
+      const said4 = saidOf(left);
       const alike = said4.every((x2) => x2 === said4[0]) ? said4[0] : null;
       const listed = said4.join(", ");
       const ref2 = blkRef(bi);
@@ -36627,7 +36699,17 @@ ${JSON.stringify(ctx3, null, 1)}`;
         if (W.foldT) clearTimeout(W.foldT);
         W.foldT = setTimeout(() => autoFold(ref2), FOLD_MS.tick);
       };
+      const changed = () => {
+        rerenderKeepScroll();
+        say("doneChanged");
+      };
+      const placeNow = () => state.draft ? state.draft.ex.indexOf(b2) : -1;
       const skip = () => {
+        const k2 = leftNow().length;
+        if (placeNow() < 0 || !k2) {
+          changed();
+          return;
+        }
         act(
           () => {
             b2.sets = b2.sets.filter((x2) => x2.done);
@@ -36635,10 +36717,15 @@ ${JSON.stringify(ctx3, null, 1)}`;
           { inProgress: true, undo: true }
         );
         after3();
-        sayWith("setsSkipped", { sets });
+        sayWith("setsSkipped", { sets: setsOf(k2) });
       };
       const log2 = () => {
-        const shown3 = left.map(({ s: s3, si }) => ({
+        const rows2 = leftNow(), at2 = placeNow();
+        if (at2 < 0 || saidOf(rows2).join(", ") !== listed) {
+          changed();
+          return;
+        }
+        const shown3 = rows2.map(({ s: s3, si }) => ({
           s: s3,
           si,
           w: s3.w ?? greyW(b2, si, d3.date),
@@ -36652,7 +36739,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
               setLoad(x2.s, x2.w, x2.u, x2.s.ap === null ? "me" : "app");
               x2.s.r = x2.r;
               x2.s.done = true;
-              assessSet(bi, x2.si);
+              assessSet(at2, x2.si);
             }
             b2.sets = b2.sets.filter((x2) => x2.done);
           },
@@ -36661,7 +36748,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         after3();
         sayWith("setsLogged", { sets, at: alike || null });
         prOfBatch(
-          bi,
+          at2,
           shown3.map((x2) => x2.s)
         );
       };

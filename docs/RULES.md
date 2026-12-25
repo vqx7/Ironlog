@@ -469,6 +469,20 @@ Edit** over a new workout, a cardio entry deleted from History, and demo data lo
 
 **Tests:** `tests/session.js` "L-57: a cardio entry deleted from History offers Undo", `tests/session.js` "one blank set removes the exercise at once", `tests/hygiene.js` "every message that says something was removed".
 
+## S. The workout on screen (2.97, NEW-467)
+
+The workout open, its exercises, their sets and its cardio entries are each one thing for as long as they are in it. A
+question, an Undo, a fold and a wait to move up hold the one they were asked on, and a save, another tab, another phone,
+an Undo and a restore each bring the whole log again: so the copy brought is written into the workout already open, each
+part found by its id (`sameWorkout`, store.ts, inside `setState` and `putWorkout`, the only two ways the workout is
+replaced by another copy of itself). Reading a workout never writes it (`cleanDraft`, normalize.ts). An answer acts on the
+exercise and the set it was asked about, wherever they are now; where they are gone, or no longer what the question named,
+nothing is changed and the message says so. A message never says a thing was done that was not.
+
+**Sources:** V's phone, 2026-12-25 ("Done" had to be answered twice); release 2.97.
+
+**Tests:** `tests/held.js`, `tests/saving.js` (the rule `same1` of tests/simlib.js on every random history).
+
 ## W. Words (V, 2026-11-25, 2.78.2)
 
 few words, plain ones. A screen says a thing once (no row of buttons over sections of

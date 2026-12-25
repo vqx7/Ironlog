@@ -14,6 +14,8 @@
 //             tick its sets, is its date;
 //   sets    - every set ticked on any phone is in the workout's session or the open workout, once;
 //   open    - (strict) a workout started on a phone and not yet finished or discarded on any phone is still open there;
+//   same1   - the workout open on a phone, its exercises and its sets are the same ones after a save, a sync, another phone's
+//             change or an Undo as before it (2.97, NEW-467), so a question or an Undo that holds one acts on the one on screen;
 //   closed  - (strict) a workout finished on a phone is open on no phone once all have synced;
 //   rows    - where the account has rows: they say what the log says, record by record, and no row ever went back
 //             to an earlier version.
@@ -55,7 +57,7 @@ const DO = {
   // Each set with a row id of its own, as the app gives every set of a workout (session.ts), which is what two phones' copies of one workout are joined by.
   start(P, o) {
     if (P.state().draft || P.state().sessions.some(s => s.id === o.id) || P.state().trash.some(t => t.id === o.id)) return false;
-    P.edit(S => { S.draft = P.E.normalize({ draft: { id: o.id, date: o.v, dayIdx: 0, dayName: 'Day 1', routineId: '', ex: [{ exId: 'squat', sets: [11, 12, 13, 14].map((r, i) => ({ w: 100, r, rir: 2, rid: o.id + 'r' + i })) }] } }).draft; }); return true;
+    P.edit(S => { S.draft = P.E.normalize({ draft: { id: o.id, date: o.v, dayIdx: 0, dayName: 'Day 1', routineId: '', ex: [{ exId: 'squat', bid: o.id + 'b', sets: [11, 12, 13, 14].map((r, i) => ({ w: 100, r, rir: 2, rid: o.id + 'r' + i })) }] } }).draft; }); return true;
   },
   tick(P, o) { const d = P.state().draft; const s = d && d.ex[0] && d.ex[0].sets[o.i]; if (!s || s.done) return false; P.edit(S => { S.draft.ex[0].sets[o.i].done = true; }); return true; },
   redate(P, o) { const d = P.state().draft; if (!d || d.date === o.v) return false; P.edit(S => { S.draft.date = o.v; }); return true; },
@@ -357,8 +359,20 @@ async function history(o) {
   const heardAll = async () => {
     for (let i = 0; i < 8 && phones.some(Q => Q.heard.length && !Q.frozen); i++) await new Promise(q => setImmediate(q));
   };
-  /** One action of the script. */
+  /** The parts of each phone's open workout, by their ids. */
+  const partsOf = Q => { const d = Q.state().draft, m = new Map(); if (d) { m.set('workout', d); for (const b of d.ex) { if (b.bid) m.set('exercise ' + b.bid, b); for (const s of b.sets) if (s.rid) m.set('set ' + s.rid, s); } } return { id: d && d.id, m }; };
+  /** One action of the script, and what it left of each phone's open workout: a part still there is the one it was (a page opened anew aside, and a build before the rule). */
   const run = async x => {
+    const was = phones.map(Q => [Q.page, partsOf(Q)]);
+    await runs(x);
+    phones.forEach((Q, i) => {
+      const [page, a] = was[i], b = partsOf(Q);
+      if (Q.page !== page || !a.id || a.id !== b.id || dirs[i] !== (o.update || o.dirs[i])) return;
+      const other = [...a.m].find(([k, v]) => b.m.has(k) && b.m.get(k) !== v);
+      if (other && !fails.some(f => f.rule === 'same1')) fails.push({ rule: 'same1', id: a.id, said: `after ${x.op} on ${phones[x.p % phones.length].name}, the ${other[0]} open on ${Q.name} is another copy than the one it was`, round });
+    });
+  };
+  const runs = async x => {
     const P = phones[x.p % phones.length];
     if (!x.now) await heardAll();
     if (x.op === 'check') return check();

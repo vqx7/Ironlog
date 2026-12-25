@@ -1083,7 +1083,16 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     unloaded.delete(s);
     again = true;
   }
-  const okKey = `${bi}:${si}:${s.r}:${effW(b, si, d.date)}`;
+  /* The set the question is about, where it is as it is answered: another phone can move or take off its exercise
+     while the question is open, and the set now in its place is not the one asked about. */
+  const held = (): { bi: number; si: number } | null => {
+    const at = state.draft ? state.draft.ex.indexOf(b) : -1,
+      k = b.sets.indexOf(s);
+    return at >= 0 && k >= 0 ? { bi: at, si: k } : null;
+  };
+  const load = effW(b, si, d.date),
+    reps = s.r;
+  const okKey = `${bi}:${si}:${reps}:${load}`;
   const far = val && W.oddOk !== okKey && !oddReps(b, s) ? oddLoad(b, si, d.date) : null;
   const lz = val && W.oddOk !== okKey && !far && lightZero(b, si, d.date);
   if (val && W.oddOk !== okKey && (far || oddReps(b, s) || lz)) {
@@ -1096,8 +1105,15 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
         : `${far || `${s.r} ${ex.timed ? 'seconds' : 'reps'} is far past your ${rangeWords(b.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
       lz ? 'Log It as Missed' : 'Log It',
       () => {
-        W.oddOk = okKey;
-        setDone(bi, si, true, again);
+        const at = held();
+        if (!at) {
+          rerenderKeepScroll();
+          say('doneChanged');
+          return;
+        }
+        // Yes to the numbers the question named: others typed since are asked about again.
+        W.oddOk = `${at.bi}:${at.si}:${reps}:${load}`;
+        setDone(at.bi, at.si, true, again);
         rerenderKeepScroll();
         if (then && s.done) then();
       },
@@ -1106,9 +1122,11 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
         label: 'Fix It',
         only: true,
         fn: () => {
-          if (again) ui.refix = { b: blkRef(bi), s: si };
+          const at = held();
+          if (!at) return;
+          if (again) ui.refix = { b: blkRef(at.bi), s: at.si };
           const f = document.querySelector<HTMLInputElement>(
-            `.sg input[data-f="${fix}"][data-b="${bi}"][data-s="${si}"]`
+            `.sg input[data-f="${fix}"][data-b="${at.bi}"][data-s="${at.si}"]`
           );
           if (f) {
             f.focus();

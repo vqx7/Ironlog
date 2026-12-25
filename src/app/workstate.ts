@@ -168,12 +168,10 @@ export function keepOpen<T>(fn: () => T): T {
   return r;
 }
 
-/* A block in the session over time. Neither handle on its own
-   survives: a place changes whenever exercises move, and the object is
-   replaced by normalize, which runs on every sync, Undo, cross-tab write and
-   restore. The id made with the exercise survives both, so it leads, with
-   the object and then the place behind it for a session started on a build
-   before r46, which has no id. */
+/* A block in the session over time. Its place changes whenever exercises move; the block itself is the same one for as
+   long as it is in the workout, whatever saves or syncs (store.ts sameWorkout), but one taken out and put back by
+   an Undo's merge comes back as another. The id made with the exercise survives both, so it leads, with
+   the object and then the place behind it for a session started on a build before r46, which has no id. */
 /** A block of the session held so a move or a redraw finds it again, or null. */
 export function blkRef(bi: number): BlkRef | null {
   const d = state.draft;

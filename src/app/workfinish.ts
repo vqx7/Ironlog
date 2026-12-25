@@ -210,7 +210,7 @@ function askSetsLeft(d: Draft): boolean {
 
 /** Asks about done sets that look like ramp-ups (finish says which); true when it asked. */
 function askRamps(d: Draft): boolean {
-  const ramps: { bi: number; si: number; name: string; txt: string }[] = [];
+  const ramps: { bi: number; x: DraftSet; name: string; txt: string }[] = [];
   for (const b of d.ex) {
     const e = shownEx(b);
     const wk = b.sets.filter(x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0);
@@ -258,7 +258,7 @@ function askRamps(d: Draft): boolean {
         !appSet(x) &&
         easy(x)
       )
-        ramps.push({ bi, si, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
+        ramps.push({ bi, x, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
     });
   }
   if (ramps.length) {
@@ -289,13 +289,11 @@ function askRamps(d: Draft): boolean {
         if (!dd) return;
         act(
           () => {
-            for (const r of ramps) {
-              const x = dd.ex[r.bi] && dd.ex[r.bi].sets[r.si];
-              if (x) {
+            for (const { x } of ramps)
+              if (dd.ex.some(b => b.sets.includes(x))) {
                 x.warm = true;
                 x.drop = false;
               }
-            }
           },
           { inProgress: true }
         );

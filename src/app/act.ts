@@ -37,7 +37,7 @@ import { begunIn, clockStart } from './session';
 import { TRASH_DAYS, parseJson, rec } from './records';
 import type { Trashed } from './records';
 import type { State } from './store';
-import { fx, setState, state } from './store';
+import { fx, putWorkout, setState, state } from './store';
 import { addDays, today, WEEK_DAYS } from './util';
 import { planOf } from './routines';
 import { keptWeekOf } from './weeks';
@@ -111,9 +111,13 @@ function coreCopy(s: State): Rec {
 }
 /** Puts the fields copied by coreCopy back on the log, a field the copy did not hold taken off. */
 function putCore(c: Rec): void {
+  const draftNow = state.draft;
   for (const k of CORE_KEYS)
     if (k in c) state[k] = c[k];
     else delete state[k];
+  const draftWas = state.draft;
+  state.draft = draftNow;
+  putWorkout(draftWas);
 }
 
 /** Changes the log with every step a change needs, in order; false when its check refused it. Inside another change it is part of that one. */
@@ -215,7 +219,7 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
       // The dated lists as they were before a change made inside touched them, then this change's own documents.
       if (logBefore) setState(logBefore);
       if (coreWas) putCore(coreWas);
-      else state.draft = draftWas;
+      else putWorkout(draftWas);
     }
     // The log put back is the one last taken as seen, not the one with the names.
     if (seen) seenAsIs();

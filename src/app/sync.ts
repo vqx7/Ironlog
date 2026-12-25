@@ -1899,7 +1899,8 @@ async function takeAccount(id: string): Promise<boolean> {
     use = a === 'alt';
   }
   const before = {
-    state,
+    // The workout as a copy: the one open is written over by the log taken in (store.ts sameWorkout).
+    state: { ...state, draft: structuredClone(state.draft) },
     notes: notesHeld(),
     rows: from ? rowsKept(from, notesEpNow()) : null,
     acct: cloud.acct,

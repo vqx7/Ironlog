@@ -33,12 +33,56 @@ export type State = Omit<EngineState, 'settings' | 'draft'> & {
    others). */
 export let state!: State;
 
-/** Replaces the whole log and returns it, as `state = next` did; a sheet open on one of the workout's exercises stays on it (below). */
+/** Replaces the whole log and returns it, as `state = next` did; the workout open stays the same one (sameWorkout), and a sheet open on one of its exercises stays on it (sheetFollows). */
 export function setState(next: State): State {
-  const was = state;
+  const held = sheetHolds();
+  const was = state ? state.draft : null;
   state = next;
-  sheetFollows(was);
+  state.draft = sameWorkout(was, next.draft);
+  sheetFollows(held);
   return state;
+}
+/** Replaces the workout in progress alone, by the same rule: the workout open stays the same one (sameWorkout). */
+export function putWorkout(next: DraftLike | null): void {
+  state.draft = sameWorkout(state.draft, next);
+}
+/* The workout on screen, its exercises, their sets and its cardio entries are each one thing for as long as they are in
+   it. A question, an Undo, a fold and a wait to move up all hold the one they were asked on, while a
+   save, another tab, another phone, an Undo and a restore each bring the whole log again, read from text: so the copy
+   brought is written into the workout already here, each part found by its id, and whatever holds a part still holds
+   the one on screen, with what it now says. Without this an answer changed an exercise nobody saw, and said it had. A
+   part made before parts had ids is taken as it comes. */
+/** Workout `next` as the one already open, `was`, holding what `next` says; `next` itself when it is another workout. */
+function sameWorkout(was: DraftLike | null, next: DraftLike | null): DraftLike | null {
+  if (!was || !next || was === next || was.id !== next.id) return next;
+  const cards = byId(was.ex, b => b.bid),
+    rows = byId(
+      was.ex.flatMap(b => b.sets),
+      s => s.rid
+    ),
+    cardio = byId(was.cardio || [], c => c.id);
+  const ex = next.ex.map(b => intoSame(cards, b.bid, { ...b, sets: b.sets.map(s => intoSame(rows, s.rid, s)) }));
+  return written(was, {
+    ...next,
+    ex,
+    ...(next.cardio ? { cardio: next.cardio.map(c => intoSame(cardio, c.id, c)) } : {})
+  });
+}
+/** The parts of a workout by their ids. */
+function byId<T>(parts: readonly T[], id: (x: T) => unknown): Map<unknown, T> {
+  return new Map(parts.flatMap(x => (typeof id(x) === 'string' ? [[id(x), x] as const] : [])));
+}
+/** The part already here with this id, holding what `next` says; `next` where there is none, or once it is taken. */
+function intoSame<T extends object>(here: Map<unknown, T>, id: unknown, next: T): T {
+  const x = here.get(id);
+  here.delete(id);
+  return x ? written(x, next) : next;
+}
+/** Part `x` holding what `next` says and nothing else, its fields in `next`'s order. */
+function written<T extends object>(x: T, next: T): T {
+  if (x === next) return x;
+  for (const k of Object.keys(x)) Reflect.deleteProperty(x, k);
+  return Object.assign(x, next);
 }
 /* A sheet opened on one of the workout's exercises (Swap, its menu, the check-in set, an old best, quick entry, its
    note and a picture on it) holds it by its place in the list. A log replaced under it (another tab's or phone's change
@@ -59,27 +103,38 @@ function placeTo(m: Modal, j: number): void {
   else if (m.kind === 'pic') m.at = j;
   else if ('b' in m && typeof m.b === 'number') m.b = j;
 }
+/** What an open sheet holds of the workout: the workout's id, the exercise's own id, which lift it is, its place, and which of that lift's exercises it is. */
+interface SheetHold {
+  id: string;
+  bid: string | undefined;
+  exId: string;
+  at: number;
+  nth: number;
+}
+/** What the open sheet holds of the workout now, or null; read before the log is replaced. */
+function sheetHolds(): SheetHold | null {
+  const p = ui.modal ? placeOf(ui.modal) : null;
+  const d = state ? state.draft : null;
+  const b = d && p != null ? d.ex[p] : undefined;
+  if (!d || p == null || !b) return null;
+  const nth = d.ex.slice(0, p).filter(x => x.exId === b.exId).length;
+  return { id: d.id, bid: b.bid || undefined, exId: b.exId, at: p, nth };
+}
 /** Keeps an open sheet on the exercise it was opened on after the log is replaced (above). */
-function sheetFollows(was: State | undefined): void {
+function sheetFollows(held: SheetHold | null): void {
   const m = ui.modal;
-  const p = m ? placeOf(m) : null;
-  if (!m || p == null) return;
-  const d0 = was ? was.draft : null,
-    d1 = state.draft;
-  const b = d0 ? d0.ex[p] : undefined;
-  if (!d0 || !b) return;
+  if (!m || !held) return;
+  const d = state.draft && state.draft.id === held.id ? state.draft : null;
   // The same exercise at the same place: nothing moved under the sheet.
-  const at = d1 ? d1.ex[p] : undefined;
-  if (d1 && d1.id === d0.id && at && (b.bid ? at.bid === b.bid : at === b || at.exId === b.exId)) return;
-  const nth = d0.ex.slice(0, p).filter(x => x.exId === b.exId).length;
-  const j =
-    !d1 || d1.id !== d0.id
-      ? -1
-      : b.bid
-        ? d1.ex.findIndex(x => x.bid === b.bid)
-        : d1.ex.findIndex(
-            (x, i) => x.exId === b.exId && d1.ex.slice(0, i).filter(y => y.exId === b.exId).length === nth
-          );
+  const at = d ? d.ex[held.at] : undefined;
+  if (at && (held.bid ? at.bid === held.bid : at.exId === held.exId)) return;
+  const j = !d
+    ? -1
+    : held.bid
+      ? d.ex.findIndex(x => x.bid === held.bid)
+      : d.ex.findIndex(
+          (x, i) => x.exId === held.exId && d.ex.slice(0, i).filter(y => y.exId === held.exId).length === held.nth
+        );
   if (j >= 0) placeTo(m, j);
   else fx.closeModal();
 }
