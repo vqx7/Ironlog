@@ -1392,15 +1392,23 @@ async function everyPart() {
 
     /* ---------- 2. what the rows never do ---------- */
     const script = (await history({ dirs: [ROOT, ROOT], seed: 77, steps: 50 })).script;
-    const runs = {};
-    for (const [how, rows] of [['none', null], ['missing', 'missing'], ['rows', R]]) runs[how] = await history({ dirs: [ROOT, ROOT], rows, name: acct(), script, ...(how === 'rows' ? { strict: true, switched: true } : {}) });
+    const runs = {}, away = { R, name: acct(), missing: true };
+    for (const [how, rows] of [['none', null], ['missing', away], ['rows', R]]) runs[how] = await history({ dirs: [ROOT, ROOT], rows, name: acct(), script, ...(how === 'rows' ? { strict: true, switched: true } : {}) });
     const logs = r => JSON.stringify(r.phones.map(P => r.phones[0].E.canon({ ...P.state(), undo: null })));
-    const docs = r => JSON.stringify(r.C.all('u'));
     ok(said(runs.rows).length === 0 && said(runs.none).length === 0, 'one history of 50 actions on two phones, with rows and without: the lifter\'s rules hold in both', [said(runs.rows), said(runs.none)]);
     ok(runs.rows.C.writes.length === 0, 'an account on its rows: the whole history writes no document', runs.rows.C.writes.length);
-    ok(logs(runs.missing) === logs(runs.none) && docs(runs.missing) === docs(runs.none), 'the same on an account whose rows\' SQL was never run');
-    const asked = runs.missing.C.calls;
-    ok(asked.length === 2 && asked.every(c => c.name === 'pull') && runs.missing.phones.every(P => P.E.rowsDiag() === null) && runs.missing.phones.every(P => !P.rowNotes()), 'an account with no rows table is asked once by each phone, then never again this visit; Settings shows no line and the phone keeps no notes', asked.map(c => c.who + ' ' + c.name));
+    {
+      const r = runs.missing, [A, B] = r.phones, asked = r.C.calls, n = asked.length;
+      ok(r.C.writes.length === 0 && asked.every(c => c.name === 'pull') && r.phones.every(P => P.E.cloud.status !== 'synced'), 'the same history while the server does not find the tables: no document written, nothing sent, and neither phone says it is saved', [r.C.writes.length, asked.filter(c => c.name !== 'pull').length, r.phones.map(P => P.E.cloud.status)]);
+      r.clock.t += 5000; await A.pull(); await B.pull();
+      ok(asked.length > n, 'and each phone goes on asking');
+      const ids = P => P.state().sessions.map(s => s.id), before = [ids(A), ids(B)], put = P => new Set(P.state().trash.map(t => t.id)), out = [put(A), put(B)];
+      away.missing = false;
+      for (let i = 0; i < 4; i++) { r.clock.t += 60000; await A.pull(); await B.pull(); }
+      const want = [...new Set([...before[0].filter(x => !out[1].has(x)), ...before[1].filter(x => !out[0].has(x))])];
+      const kept = (await r.C.rows()).filter(x => x.kind === 'session' && x.body !== null && !(x.gone_saw !== null && x.gone_saw === x.t && x.gone_saw_dev === x.dev)).map(x => x.id).sort().join();
+      ok(want.length > 3 && kept === ids(A).slice().sort().join() && want.every(x => ids(A).includes(x) && ids(B).includes(x)) && ids(A).slice().sort().join() === ids(B).slice().sort().join() && r.phones.every(P => P.E.cloud.status === 'synced') && r.C.writes.length === 0, 'once it finds them, every session either phone logged is on both and in the account, and still no document is written', { want: want.length, A: ids(A).length, B: ids(B).length, st: r.phones.map(P => P.E.cloud.status) });
+    }
     ok(runs.none.C.calls.length === 0 && runs.none.phones.every(P => P.E.rowsDiag() === null), 'a backend that knows no rows is never asked');
     {
       const r = runs.rows, [A, B] = r.phones, from = r.C.calls.length;

@@ -18,7 +18,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 - **2.96 is built** on the branch `r154` (build r154): one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
-  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`.
+  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
+  account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
 - **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
   3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
   one system and every file read against the plan; V gets one page with what changes and all the questions, and nothing
@@ -68,8 +69,9 @@ the session started from an old copy.
    backup file from each phone. After: a workout logged on each of the two phones, then "Copy Diagnostics" from each, and
    the "Accounts on documents" and "App errors" queries read by V.
 2. V's one page on the plan (`private/system-review/page.md`), and his answers. Then the master plan is rewritten to match.
-3. The old saving's code that only the stand-in cloud runs, deleted with the training release, once the checks that use it
-   run on the rows.
+3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
+   alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
+   `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
 5. The training logic as one release: 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
    to 3.5. Each starts from one page of its rules, checked by someone who didn't write it, before any code.

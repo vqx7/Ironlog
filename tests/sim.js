@@ -74,8 +74,8 @@ function rng(seed) { let x = (seed >>> 0) || 1; return () => ((x = (Math.imul(x,
 const dropped = () => Object.assign(new Error('offline'), { code: 'unavailable' });
 
 /* The stand-in account. Documents by path, written only over the copy read, each write and each whole read noted (writes, reads). `o.rows`: { R, table,
-   name } gives the account rows, on the database `R` (rowsdb.js) as the account named `name`; { missing: true } an
-   account whose rows' SQL was never run (every call answers null, as the backend does); absent, a backend that
+   name } gives the account rows, on the database `R` (rowsdb.js) as the account named `name`; { R, name, missing: true }
+   an account whose tables the server does not find (every call answers null) until `missing` is set false; absent, a backend that
    knows no rows at all. Every request of phone `who` passes its `net`, before and after the account applies it. */
 function accountOf(o = {}) {
   const store = new Map(), writes = [], calls = [], reads = [];

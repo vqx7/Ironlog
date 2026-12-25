@@ -88,7 +88,7 @@ const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop
    actions written; o.wts, the weight of each action written ({ del: 18 }); o.notabbed, nothing two tabs did at once
    is counted apart, to see what that still covers. Answers { script, fails: [{ rule, id, said }], acts, C, phones, counts }. */
 async function history(o) {
-  const C = accountOf(o.rows === 'missing' ? { rows: { missing: true } } : o.rows ? { rows: { R: o.rows, name: o.name || 'h' } } : {});
+  const C = accountOf(o.rows && o.rows.missing ? { rows: o.rows } : o.rows ? { rows: { R: o.rows, name: o.name || 'h' } } : {});
   const clock = { t: Date.UTC(2026, 10, 22, 10) };
   const rnd = rng(o.seed || 1);
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -288,7 +288,7 @@ async function history(o) {
       if (closed[w] === 'open' && !(d && d.id === w)) fail('open', w, `workout ${w}, started on ${Q.name} and not finished or discarded, is not open there (${d ? d.id + ' is' : 'none is'})`);
     }
     // An account no phone of which knows rows holds none to read.
-    if (C.has && o.rows !== 'missing' && phones.some(Q => Q.E.rowsDiag)) {
+    if (C.has && !(o.rows && o.rows.missing) && phones.some(Q => Q.E.rowsDiag)) {
       const P = phones[0], S = P.state(), E = P.E, rows = await C.rows();
       const want = new Map();
       const KIND = { sessions: 'session', cardio: 'cardio', bodyweights: 'bodyweight', measurements: 'measurement', routines: 'routine', exercises: 'exercise', injuries: 'injury' };
