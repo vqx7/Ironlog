@@ -1393,7 +1393,7 @@ async function one_way() {
 /** The live app's own build, made from the repository at commit `at` as it was published. */
 function builtAt(at) {
   const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-built-'));
-  execFileSync('sh', ['-c', `git -C "${root}" archive ${at} | tar -x -C "${dir}"`]);
+  require('./sim').unpackAt(at, dir);
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
   execFileSync('node', ['scripts/build.js', '--out', path.join(dir, 'built')], { cwd: dir, stdio: 'pipe' });
   return path.join(dir, 'built');
