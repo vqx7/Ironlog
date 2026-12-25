@@ -97,6 +97,9 @@ function runOne(x){
       timesLog(`end ${x.s}${x.tag} ${Math.round((Date.now()-t)/1000)} s`);
       done({...x,out,sec:Math.round((Date.now()-t)/1000)});});});
 }
+/* What a failed suite says of itself: its failing lines, with what each was waiting for and where in the suite it stopped
+   (the lines of its stack in tests/). A click that ran out of time said only that (r64b, 2026-12-24), and named neither. */
+const failLines=(out,most)=>out.split('\n').filter(l=>!/^ok /.test(l)&&(/FAIL|Error|error/.test(l)||/ - waiting for /.test(l)||/^\s+at .*[/\\]tests[/\\]/.test(l))).slice(0,most);
 // Results print in suite order whatever order they finish in, so a log reads the same every run.
 function report(r){
   const pass=/ALL PASS|fuzz clean/.test(r.out)&&!/^FAIL/m.test(r.out);
@@ -111,7 +114,7 @@ function report(r){
      of what took it there (r61's first run, 2026-10-26; the install). */
   if(r.sec>=240)notes.push(`note ran for ${r.sec} s`);
   for(const l of notes){console.log(l);if(process.env.GITHUB_ACTIONS)console.log(`::notice title=${r.s}${r.tag}::${l.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A').slice(0,400)}`);}
-  if(!pass){bad++;failed.push(r);const lines=r.out.split('\n').filter(l=>!/^ok /.test(l)&&/FAIL|Error|error/.test(l)).slice(0,15);console.log(lines.join('\n'));
+  if(!pass){bad++;failed.push(r);const lines=failLines(r.out,24);console.log(lines.join('\n'));
     // On GitHub the job log sits behind a sign-in, but annotations can be read
     // through the API, so each failing line is also written as one.
     if(process.env.GITHUB_ACTIONS)for(const l of (lines.length?lines:[r.out.slice(-300)]))console.log(`::error title=${r.s}${r.tag}::${l.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A').slice(0,400)}`);}
@@ -130,7 +133,7 @@ async function pool(list,n){
      allowance, one entry per failed suite with all its failing lines. */
   if(process.env.GITHUB_ACTIONS&&failed.length){
     const esc=t=>t.replace(/%/g,'%25').replace(/\r/g,'').replace(/\n/g,'%0A');
-    const parts=failed.map(r=>{const ls=r.out.split('\n').filter(l=>!/^ok /.test(l)&&/FAIL|Error|error/.test(l)).slice(0,40).map(l=>'  '+l.slice(0,1500));return `${r.s}${r.tag}\n${(ls.length?ls:['  '+r.out.slice(-300)]).join('\n')}`;});
+    const parts=failed.map(r=>{const ls=failLines(r.out,40).map(l=>'  '+l.slice(0,1500));return `${r.s}${r.tag}\n${(ls.length?ls:['  '+r.out.slice(-300)]).join('\n')}`;});
     const chunks=[];let cur='';for(const p of parts){if(cur&&cur.length+p.length>20000){chunks.push(cur);cur='';}cur+=(cur?'\n':'')+p.slice(0,20000);}if(cur)chunks.push(cur);
     chunks.slice(0,9).forEach((c,i)=>console.log(`::warning title=Every failure in this shard (${i+1} of ${Math.min(chunks.length,9)})::${esc(c)}`));
   }
