@@ -2,7 +2,7 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-24. Live: version 2.95.8 (pull request #166, merged and approved by you 2026-12-24). The move to the laptop is done. Next: 2.95.9, which waits for your word before it is merged, then 2.96: your go and the two queries are done (2026-12-24), and a fresh backup file from each phone is left, below.
+Last updated: 2026-12-24. Live: version 2.95.9 (pull request #167, merged and approved by you 2026-12-24). The move to the laptop is done. Next: 2.96, one way of saving, which waits for your merge. Just before you merge it: a fresh backup file from each phone, below.
 
 ## Now
 
@@ -116,6 +116,26 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 ```
+
+## Give one lifter their data back (only if it is ever needed; about 10 minutes)
+
+For workouts lost from an account and gone from Recently Deleted too. It puts back only what the account no longer holds, as the backup of the night you pick held it. What the account holds now, workouts logged since included, is not changed. What the lifter deleted on purpose since that night comes back too, for them to delete again. Tried on made-up accounts by the tests (`tests/saving.js`, `tests/backup.js`), never on the live database.
+
+Do this yourself, in an Ubuntu window and not in Claude Code: the opened backup holds every lifter's log.
+
+1. Supabase > your live **ironlog** project > **Authentication** > **Users**: open the lifter and copy their **User UID**.
+2. Download **ironlog-backup** from the newest night before the loss and copy the `.tar.gpg` file into Ubuntu's `tmp` folder, as step 9 above says.
+3. In the Ubuntu window, with the User UID in place of `THE-UID`. The second line asks for your backup passphrase:
+
+```
+mkdir -p ~/give-back
+gpg --no-symkey-cache -d /tmp/ironlog-backup-*.tar.gpg | tar -x -C ~/give-back
+node ~/ironlog/scripts/restore-one.js ~/give-back/public.dump THE-UID > ~/give-back/give-back.sql
+```
+
+4. In File Explorer open `\\wsl.localhost`, then Ubuntu, `home`, your name, `give-back`, and open `give-back.sql` in Notepad. Copy all of it. Supabase > **SQL Editor** > New query, paste it, **Run**. It lists each record it gave back; run again, it lists none.
+5. The lifter opens the app with a signal: their log is back on each phone within a minute.
+6. Delete the `give-back` folder, the downloaded file and its copy in `tmp`: they hold everyone's data.
 
 ## Main's protection (checked 2026-12-21; nothing for you to do)
 

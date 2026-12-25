@@ -95,7 +95,7 @@ export function sentIn(v: unknown): Record<string, CloudSent> {
   return out;
 }
 /** The notes of one log and account, as stored: each document's note as last agreed, when each document and record was last edited here, what was deleted here and not yet sent, and the last sync. */
-export interface LogNotes {
+interface LogNotes {
   meta: Record<string, SyncNote> | null;
   editAt: Record<string, number> | null;
   recAt: Record<string, Record<string, number>> | null;

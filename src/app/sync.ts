@@ -32,7 +32,6 @@ import {
   chunkOf,
   chunksOf,
   emptyChunk,
-  hasDemo,
   isChunkId,
   legacyBody,
   PHOTO_DOC,
@@ -68,7 +67,7 @@ import {
   KEY,
   capturePost,
   undoKeeps,
-  demoRestore,
+  demoOut,
   device,
   log,
   clearTimer,
@@ -1118,8 +1117,8 @@ export async function cloudFlush(): Promise<void> {
               cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
               if (x.id === 'draft' && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
               const agreed = x.id === 'draft' && m && m.b ? m.b.draft : null;
-                        applyChunk(x.id, merged);
-                        // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
+              applyChunk(x.id, merged);
+              // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
               undoKeeps(stat.lost.splice(lostBefore));
               adopted = true;
               writeTakenIn();
@@ -1562,9 +1561,7 @@ async function pullAll(said: number): Promise<void> {
   const rids = Object.keys(remote);
   if (!rids.length) {
     // an empty account takes this device's log as it is, less its demo data, as a merge does
-    if (!Object.keys(cloud.meta).length && hasDemo(state)) {
-      stripDemo(state);
-      demoRestore();
+    if (!Object.keys(cloud.meta).length && demoOut()) {
       invalidate();
       saveNow();
       fx.render();

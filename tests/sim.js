@@ -40,6 +40,8 @@ function bundleOf(dir) {
           "export { canon } from './merge';",
           "export { draftSession } from './session';",
           "export { DISPLAY_VERSION } from './config';",
+          "export * as lib from './library';",
+          "export * as looks from './layout';",
           // A build with the message registry (2.94): what storage and sync say is a message's id, its words read here.
           has('messages') ? "export { wordsOf } from './messages';" : '',
           has('rows') ? "export { rowsBusy, rowsDiag, ROWS_UPDATE } from './rows';" : '',

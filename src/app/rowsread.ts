@@ -164,9 +164,9 @@ export const sameSide = (x: Side | undefined, y: Side | undefined): boolean => {
   return !!x && !!y && x.place === y.place && x.f === y.f;
 };
 /** A record of a document as a side of a crossing: with its copy, its key in the document's times, and its day in Recently deleted. */
-export type DocSide = Side & { x: unknown; rk: string; day: string; clash: boolean; gone?: number };
+type DocSide = Side & { x: unknown; rk: string; day: string; clash: boolean; gone?: number };
 /** A document's records as sides of a crossing (above). */
-export function docSides(id: string, D: Rec): Map<string, DocSide> {
+function docSides(id: string, D: Rec): Map<string, DocSide> {
   const out = new Map<string, DocSide>();
   for (const l of Object.keys(KIND)) {
     const kind = KIND[l];
@@ -266,7 +266,7 @@ export function baseOfDoc(sides: ReadonlyMap<string, Side>): Rec {
   return { a, s: st, f };
 }
 /** A record as the documents read at the look hold it: its side, its copy, its time and its writer. */
-export interface DocCopy extends Side {
+interface DocCopy extends Side {
   x: unknown;
   day: string;
   clash: boolean;
@@ -288,7 +288,7 @@ export interface Docs {
   photo: DocPhoto | null;
   unread: string[];
 }
-/** Weigh-ins and measurements a build before r22 wrote into core, as records of the body documents they belong in (chunks.ts legacyBody). */
+/** Weigh-ins and measurements an old build wrote into core, as records of the body documents they belong in (chunks.ts legacyBody). */
 function oldBody(core: Rec | null): Map<string, DocSide> {
   const out = new Map<string, DocSide>();
   const L = legacyBody(core);
@@ -297,7 +297,7 @@ function oldBody(core: Rec | null): Map<string, DocSide> {
   for (const id in ch) if (id.startsWith('b-')) for (const [k, c] of docSides(id, ch[id] || {})) out.set(k, c);
   return out;
 }
-/* A document "Switch Back" wrote (`back`, in a build before 2.96) holds the rows' own log of that moment. Where the rows
+/* A document "Switch Back" wrote (`back`, on an older build) holds the rows' own log of that moment. Where the rows
    decide it is no change made on the documents, and it wrote over what they held, so nothing can be read from it: it
    counts as unread, and nothing is decided deleted for its sake. Where the documents decide it is the account's log. */
 /** Reads the account's documents (above), `deciding` where they decide the account's log; null with no account open. */

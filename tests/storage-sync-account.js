@@ -1368,8 +1368,8 @@ function builtAt(at) {
   const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-built-'));
   execFileSync('sh', ['-c', `git -C "${root}" archive ${at} | tar -x -C "${dir}"`]);
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
-  execFileSync('node', ['scripts/build.js'], { cwd: dir, stdio: 'pipe' });
-  return path.join(dir, 'dist');
+  execFileSync('node', ['scripts/build.js', '--out', path.join(dir, 'built')], { cwd: dir, stdio: 'pipe' });
+  return path.join(dir, 'built');
 }
 /* A real update: two phones on 2.95.9 (build r153), their account saved in its documents, a workout open on one and a
    profile photo. The first updates and moves the account; the other goes on with 2.95.9's page open, then updates. */

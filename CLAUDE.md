@@ -14,11 +14,12 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r153, version 2.95.9, state schema v5.
+own. Build r154, version 2.96, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
-stand-in cloud.
+stand-in cloud. It has no rows, so the old saving in documents runs only there (`sync.ts`, `merge.ts`); a real account is
+saved by its rows alone (2.96), and what those suites hold moves to the rows as the old saving goes.
 
 ## Where to look
 
@@ -72,9 +73,8 @@ nothing is kept in a second place.
    "Checks changed or removed" names it with the reason (`scripts/testtrust.js`; a ceiling lowered or a floor raised
    needs none). Mutation testing (`scripts/mutate.js`, weekly) shows which rules of the core no check holds.
 5. A release may stack on the one before (its pull request on the other's branch). Each release is right the first
-   time, and Claude merges it as soon as its own run is green on its head and its preview looks right, in order, not
-   held for the stack's end (V, 2026-12-21, replacing the rule of 2026-11-07 that nothing merges until a release
-   carries something new); the stack's walkthrough still runs at its end. At most two release pull requests are open,
+   time. **V merges it himself, when he chooses; Claude merges nothing** (V, 2026-12-23), and tells him once its own run is
+   green on its head and its preview looks right. The stack's walkthrough still runs at its end. At most two release pull requests are open,
    and none stays green for more than three days without being merged or closed (`scripts/operations.js` fails the
    day's check otherwise). Main tags each release it publishes (`v2.95.1`) and `CHANGELOG.md` says what it changed.
 6. Storage and sync keep the highest bar, because a lost log cannot be rebuilt. Ironlog is built for many lifters, each
@@ -97,7 +97,7 @@ nothing is kept in a second place.
     2026-11-10, CA-5). Every session ends with the tracker, docs/HANDOFF.md and `private/DECISIONS.md` updated, so nothing
     lives only in a chat.
 11. Finishing a release that changes saving (V, 2026-11-29): a finding is fixed in it only where it is in the rows
-    (their deciding, the switch, a phone crossing over, Switch back), the release does worse than the live app on the
+    (their deciding, the move, a phone crossing over), the release does worse than the live app on the
     same actions, or one phone, or two tabs by taps a person can make, reaches it. Anything else is a known limit,
     written in PENDING.md with its reproduction. At most two rounds of fix and recheck, the recheck by someone who did
     not write the fix, once, at the end; a third round stops, and V gets one page: the fault, why two fixes failed, the
@@ -146,7 +146,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   localStorage), `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
   it that the account's rows share: `save.ts` (the save on the phone), `syncnotes.ts` (the sync notes), `edits.ts` (the
   lifter's edits noted), `twoplaces.ts` (one workout open on two phones), `firstjoin.ts` (a first sign-in's join) and
-  `gate.ts` (the one lock and gate every step of account work passes, 2.91);
+  `gate.ts` (the one lock and gate every step of account work passes, 2.91), and the account's rows, the one way it is
+  saved since 2.96 (`rowsmove.ts` settles that and moves an older account once, `rowsync.ts` syncs, `rowsrule.ts` decides);
   they reach the screens only through `fx` in `store.ts`, which `main.ts`
   fills at start (`render`, `toast`, `ask`, `confirm`, the session's effects a moved screen calls, and, for `act`, hiding a toast's Undo once a later change is made, r64), and run
   nothing on import (`storageStart()`, `syncStart()`). The screens move here from r57 (phase 5): `view.ts` (the
@@ -221,13 +222,11 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   revert needs him to press **Reject** on it first. Its `live` job passes once
   ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
   Reload before) the next time they come to the foreground.
-- `main` is protected (a pull request and the `test` check, which waits on every other job). Claude merges each
-  release through GitHub's API as soon as its own run is green (rule 5), in order. On main, a merge whose files are
+- `main` is protected (a pull request and the `test` check, which waits on every other job). V merges each
+  release, in order (rule 5). On main, a merge whose files are
   byte for byte its pull request head's, whose run passed every job, is built and published without running the
-  suites again; anything else runs every job (`scripts/tested.js`; V, 2026-12-21, NEW-271). When the next release's
-  run is green before main has published the one before, Claude merges it and stops main's older run (the laptop's token can't: it lets that run finish), so main tests
-  and publishes the newer one, whose own run held everything the older one did; nothing is published that its own
-  files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
+  suites again; anything else runs every job (`scripts/tested.js`; V, 2026-12-21, NEW-271). Nothing is
+  published that its own files' run did not pass. Check GitHub before saying whether a pull request is merged. After a merge, the next stacked
   pull request is pointed at `main`.
 - The update bot's weekly pull requests (`.github/dependabot.yml`) run every suite and publish no preview. Their
   change is made again on the next release's branch, which then carries it, and the bot's pull request is closed. Before

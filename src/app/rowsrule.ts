@@ -1,8 +1,8 @@
 /* The one rule for which copy of a record stands, wherever two copies of it meet once the rows decide: a row read in,
-   a write's answer, a phone's crossing from its documents, the look at the switch and a phone's crossing back. Each
-   caller says what it knows of the record's three copies: this side's, the other side's, and the one both last
-   agreed. The rule decides from that alone, so every path decides a record the same way, and a caller that cannot know
-   something (whether a copy only puts back an old one, where its base keeps no checksum of the copy) says no. */
+   a write's answer, the move of an account from its documents and a phone's crossing from them. Each caller says what
+   it knows of the record's three copies: this side's, the other side's, and the one both last agreed. The rule decides
+   from that alone, so every path decides a record the same way, and a caller that cannot know something (whether a copy
+   only puts back an old one, where its base keeps no checksum of the copy) says no. */
 
 /** Where a copy of a record is: in the log, in Recently deleted, or nowhere (deleted for good, or never there). */
 export type Place = 'log' | 'trash' | 'good';

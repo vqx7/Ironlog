@@ -15,6 +15,7 @@ const os = require('os');
 const L = require('./repro/signlib');
 const { sourceAt } = require('./sim');
 const { rowsDb } = require('./rowsdb');
+const { restoreSql } = require('../scripts/restore-one');
 const ROOT = path.join(__dirname, '..');
 /** 2.95.9, whose accounts were copied to rows beside their documents and switched after three days; and 2.76, which knew documents alone. */
 const BEFORE = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4', DOCS_ONLY = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
@@ -40,7 +41,7 @@ class World {
     T.AUTHK = L.AUTHK; T.accts = accts;
     const who = () => { const s = T.ls.get(L.AUTHK); if (!s) throw Object.assign(new Error('Signed out'), { code: 'revoked' }); return s; };
     const db = {
-      rows: Object.fromEntries(['push', 'pull', 'digest', 'list', 'guarded'].map(k => [k, async (...a) => raws[who()].rows[k](...a)])),
+      rows: Object.fromEntries(['push', 'pull', 'digest', 'list', 'guarded'].map(k => [k, async (...a) => (k === 'guarded' && T.unguarded ? false : raws[who()].rows[k](...a))])),
       doc: p => ({ get: async () => raws[who()].doc(p).get(), setIf: async (d, s) => raws[who()].doc(p).setIf(d, s) }),
       collection: p => ({ get: async () => raws[who()].collection(p).get() })
     };
@@ -114,6 +115,25 @@ const CASES = {
     W.bad((await acctSess(C)) === sess(P), 'the account holds', await acctSess(C));
     const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
     W.bad(seen(Q) === seen(P), 'the second phone shows another log', sess(Q));
+  },
+  async 'a new account takes the phone\'s log as it is: the settings of a lifter who has logged nothing yet too'(W) {
+    const LOGS = {
+      'set up, nothing logged': () => {},
+      'set up, a routine of their own': S => { S.routines.push({ ...S.routines[0], id: 'r9', name: 'My Own Plan' }); S.activeRoutineId = 'r9'; },
+      'set up, one weigh-in': S => { S.bodyweights.push({ id: 'b1', date: '2026-12-01', kg: 80, demo: false }); },
+      'set up, one workout': S => { S.sessions.push(mk('s1', '2026-11-16')); },
+      'set up, a workout open': S => { S.draft = openWorkout('w1'); }
+    };
+    const set = X => { const S = X.state(); return X.E.canon({ s: S.settings, r: S.routines, a: S.activeRoutineId, b: S.bodyweights, n: S.sessions.map(x => x.id), d: S.draft ? S.draft.id : null }); };
+    for (const how in LOGS) {
+      const C = W.account();
+      const P = await W.phone('P', { u: C }, { seed: S => { Object.assign(S.settings, { onboarded: true, userName: 'made up', unit: 'kg', theme: 'light', profile: { goal: 'strength' } }); LOGS[how](S); } });
+      const was = set(P);
+      await W.signIn(P); W.bad(set(P) === was, how + ': signing in changed the log', set(P).slice(0, 300));
+      const P2 = await W.reopen(P); await W.round(P2); W.bad(set(P2) === was, how + ': opened again, it changed', set(P2).slice(0, 300));
+      const Q = await W.phone('Q', { u: C }); await W.signIn(Q); await W.round(Q, P2);
+      W.bad(set(Q) === was && set(P2) === was, how + ': another phone shows', set(Q).slice(0, 300));
+    }
   },
   async 'two phones, each with a log, start one new account at the same moment'(W) {
     const C = W.account();
@@ -214,6 +234,25 @@ const CASES = {
       C.store.set(key, good); await W.round(N, 3);
       W.bad((await layoutOf(C))?.decides === 'rows' && seen(N) === was, how + ': not moved once it reads', N.E.cloud.status);
     }
+  },
+  async 'an account the server would still let old phones write in documents is not moved until it refuses them'(W) {
+    const { C, P, was } = await inDocs(W), docs = docsText(C);
+    const N = await W.phone('N', { u: C }); N.unguarded = true; await W.signIn(N); await W.round(N);
+    W.bad(!(await layoutOf(C)) && (await C.rows()).length === 0 && docsText(C) === docs, 'the account was changed', (await C.rows()).length);
+    W.bad(sess(N) === '' && N.E.cloud.status !== 'synced', 'the phone says it is saved', [sess(N), N.E.cloud.status]);
+    N.unguarded = false; await W.round(N, 3);
+    W.bad((await layoutOf(C))?.decides === 'rows' && seen(N) === was, 'not moved once it is guarded', [N.E.cloud.status, sess(N)]);
+  },
+  async 'three years of training are moved whole, in writes of 200 rows at most'(W) {
+    const day = n => new Date(Date.UTC(2023, 11, 1) + n * 86400000).toISOString().slice(0, 10), log = [];
+    for (let i = 0; i < 624; i++) log.push(['y' + i, day(Math.floor(i * 1.75))]);
+    const { C, P, was } = await inDocs(W, { work: false, seed: seedOf(log, S => { for (let i = 0; i < 1000; i++) S.bodyweights.push({ id: 'w' + i, date: day(i), kg: 78 + (i % 40) / 10, demo: false }); for (let i = 0; i < 150; i++) S.cardio.push({ id: 'c' + i, date: day(i * 7), kind: 'run', min: 20 + (i % 30), when: 'solo', demo: false }); }) });
+    await W.round(P); const docs = docsText(C), at = C.calls.length;
+    const N = await W.reopen(P, HERE); await W.round(N);
+    const push = C.calls.slice(at).filter(c => c.name === 'push');
+    W.bad((await layoutOf(C))?.decides === 'rows' && N.state().sessions.length === 624 && seen(N) === was && docsText(C) === docs, 'the account after the move', [N.E.cloud.status, N.state().sessions.length]);
+    W.bad(push.length > 8 && push.length <= 16 && push.every(c => c.n <= 200), 'the writes', push.map(c => c.n));
+    W.bad(C.calls.length - at <= 40, 'requests in all', C.calls.length - at);
   },
   async 'a row the account did not take is found before the account is moved'(W) {
     const { C, P, was } = await inDocs(W);
@@ -358,6 +397,33 @@ const CASES = {
       if (W.out.length) return;
     }
   },
+  async 'a lifter given their data back from the nightly backup has it on every phone, and what came since stays'(W) {
+    const NOTE = 'a tab\there, a \\ and\na line';
+    const C = W.account(), P = await W.phone('P', { u: C }, { seed: seedOf(DAYS, S => { weigh(S); S.sessions[0].notes = NOTE; }) }), Q = await W.phone('Q', { u: C });
+    await W.signIn(P); await W.onRows(P);
+    P.edit(S => { S.sessions = S.sessions.filter(x => x.id !== 's4'); S.draft = P.E.normalize({ draft: openWorkout('w1') }).draft; });
+    await W.signIn(Q); await W.round(P, Q);
+    const uid = R.uuidOf(C.name), then = sess(P);
+    // The night's copy, as pg_restore writes a table's rows.
+    const PUT = { '\\': '\\\\', '\t': '\\t', '\n': '\\n', '\r': '\\r' };
+    const field = v => (v === null ? '\\N' : String(v).replace(/[\\\t\n\r]/g, c => PUT[c]));
+    const cols = ['user_id', 'kind', 'id', 'body', 't', 'dev', 'a', 'gone_saw', 'gone_saw_dev', 'gone_good'];
+    const all = await R.admin(`select ${cols.join(', ')} from public.records`);
+    const dump = ['SET x = 1;', `COPY public.records (${cols.join(', ')}) FROM stdin;`, ...all.map(r => cols.map(c => field(r[c])).join('\t')), '\\.', ''].join('\n');
+    // Everything lost, for good; then a workout logged, and a record the account kept changed.
+    P.edit(S => { S.sessions = []; S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); S.trash = []; S.draft = null; }); await W.round(P, Q);
+    P.edit(S => { S.sessions.push(mk('n1', '2026-12-08')); S.bodyweights[0].kg = 98; }); await W.round(P, Q);
+    W.bad(sess(Q) === 'n1' && bodyw(Q) === 'b2:98', 'nothing was lost (the case tests nothing)', [sess(Q), bodyw(Q)]);
+    const sql = restoreSql(dump, uid), first = (await R.admin(sql)).length, again = (await R.admin(sql)).length;
+    W.bad(first === 4 && again === 0, 'the rows given back, and by a second run', [first, again]);
+    await W.round(P, Q, 3); W.clock.t += 26 * 3600e3; await W.round(P, Q, 3);
+    for (const X of [P, Q]) {
+      W.bad(then === 's1,s2,s3' && sess(X) === 'n1,s1,s2,s3' && bodyw(X) === 'b1:80,b2:98' && !X.state().draft, X.name + ' shows', [then, sess(X), bodyw(X), !!X.state().draft]);
+      W.bad((X.state().sessions.find(s => s.id === 's1') || {}).notes === NOTE, X.name + ' has the note as', (X.state().sessions.find(s => s.id === 's1') || {}).notes);
+    }
+    let said = ''; try { restoreSql(dump, R.uuidOf('nobody')); } catch (e) { said = e.message; }
+    W.bad(/nothing of that account/.test(said), 'an account the backup does not hold', said);
+  },
   async 'after a sync that failed and one that went through, the next failure waits the shortest time'(W) {
     const C = W.account();
     const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
@@ -438,6 +504,33 @@ const CASES = {
     W.bad(sess(P2) === 'late1,s1,s2,s3,s4' && sess(Q) === sess(P2), 'the phones show', [sess(P2), sess(Q)]);
   },
 
+  /* ----- a phone on the build before beside a newer one -----
+     Anything new is a new field or a new kind of row, never a new word in a field an older build reads: the older one
+     reads a word it doesn't know as its default and sends that back, and the word is gone on every phone (docs/RULES.md
+     X). Every word of this build's lists is given to the build before, which must keep it as it is. */
+  async 'the build before keeps every word this build stores, and every field it does not know'(W) {
+    const C = W.account(), O = await W.phone('O', { u: C }, { dir: sourceAt(BEFORE), seed: seedOf(DAYS) }), N = await W.phone('N', { u: C });
+    await W.signIn(O); await W.signIn(N); await W.round(O, N, 3); await W.onRows(N);
+    const { lib, looks } = N.E, base = JSON.parse(JSON.stringify(N.state()));
+    const words = [...lib.CARDIO.map(([k]) => ['cardio kind', k, S => { S.cardio.push({ id: 'x', date: '2026-12-01', kind: k, min: 20, when: 'solo' }); }, S => S.cardio.find(c => c.id === 'x').kind]),
+      ...lib.CWHEN.map(([k]) => ['cardio when', k, S => { S.cardio.push({ id: 'x', date: '2026-12-01', kind: 'run', min: 20, when: k }); }, S => S.cardio.find(c => c.id === 'x').when]),
+      ...looks.STYLES.map(([k]) => ['style', k, S => { S.settings.style = k; }, S => S.settings.style]),
+      ...lib.EQUIP.map(([k]) => ['equipment', k, S => { S.draft = { ...openWorkout('w1'), equip: [k] }; }, S => (S.draft.equip || [])[0]]),
+      ...lib.MK.map(k => ['muscle', k, S => { S.exercises.push({ ...S.exercises[0], id: 'mine1', name: 'My Own Lift', primary: k, custom: true }); }, S => S.exercises.find(e => e.id === 'mine1').primary]),
+      ...lib.MEAS.map(([k]) => ['measurement', k, S => { S.measurements.push({ id: 'x', date: '2026-12-01', v: { [k]: 50 }, demo: false }); }, S => JSON.stringify(S.measurements.find(m => m.id === 'x'))])];
+    for (const [what, k, put, get] of words) {
+      const S = JSON.parse(JSON.stringify(base)); put(S);
+      const here = get(N.E.normalize(JSON.parse(JSON.stringify(S)))), there = get(O.E.normalize(S));
+      W.bad(here !== undefined && here === there, `${what} "${k}" is read by the build before as`, [here, there]);
+      if (what !== 'measurement') W.bad(here === k, `${what} "${k}" is read here as`, here);
+    }
+    W.bad(words.length > 40, 'the lists were not read', words.length);
+    // A field the older build doesn't know, on a record it edits and in the settings, stands on every phone.
+    N.edit(S => { S.cardio.push({ id: 'c9', date: '2026-12-08', kind: 'other', when: 'solo', min: 30, demo: false, act: 'later' }); S.settings.later = 'kept'; }); await W.round(N, O, 3);
+    O.edit(S => { S.cardio.find(c => c.id === 'c9').min = 45; S.settings.userName = 'made up too'; }); await W.round(O, N, 3);
+    for (const P of [O, N]) { const S = P.state(), c = S.cardio.find(x => x.id === 'c9'); W.bad(c && c.min === 45 && c.act === 'later' && S.settings.later === 'kept' && S.settings.userName === 'made up too', P.name + ' holds', [c, S.settings.later]); }
+  },
+
   /* ----- one owner ----- */
   async 'a log set aside for its account comes back with its notes: what was deleted meanwhile stays deleted'(W) {
     const C1 = W.account(), C2 = W.account();
@@ -481,8 +574,12 @@ const CASES = {
 /* Each rule taken out in a copy of the source ([module, text, in its place]), and the case that must then fail: a rule no
    case holds is a rule the next change can break unseen. */
 const BROKEN = [
+  ['a cardio word the build before does not know', [['library', "export const CARDIO: readonly (readonly [string, string])[] = [\n", "export const CARDIO: readonly (readonly [string, string])[] = [\n  ['hike', 'Hike'],\n"]], 'the build before keeps every word'],
+  ['a look the build before does not know', [['layout', "[['sunset', 'Sunset Coast']]", "[['sunset', 'Sunset Coast'], ['event', 'Main Event']]"]], 'the build before keeps every word'],
+  ['an empty account taking the phone\'s log as it is', [['rowsync', 'if (!takes.length && !order && !T) {', 'if (!takes.length && !order && T) {']], 'a new account takes the phone\'s log as it is'],
   ['the note that a move has begun', [['rowsmove', "    if (!L) {\n      const said", "    if (Math.random() > 2) {\n      const said"]], 'the move cut at any request'],
   ['who decides, in that note', [['rowsmove', "{ made: uid(), decides: 'docs',", '{ made: uid(),']], 'a document an older phone saves in the middle'],
+  ['the documents guarded before the move', [['rowsmove', '(await soon(R.guarded())) !== true', '(await soon(R.guarded())) === null']], 'an account the server would still let'],
   ['a document that cannot be read stopping the move', [['rowsmove', 'if (docs.unread.length) {', 'if (docs.unread.length > 999) {']], 'a document that cannot be read'],
   ['the rows read back and compared', [['rowsmove', 'if (left.length) {', 'if (left.length > 999) {']], 'a row the account did not take'],
   ['rows with no layout left alone', [['rowsmove', "if (!L && got.rows.size) return 'lost';", '']], 'rows with nothing that says'],

@@ -38,7 +38,7 @@ const FIND_MAX = 20;
 /** A change number above any the account can hold: a read from it answers with the account's last number and layout alone. */
 const PAST_ALL = Number.MAX_SAFE_INTEGER;
 /** The base a time is written in, in the notes and in a finding. */
-export const B36 = 36;
+const B36 = 36;
 /** The words of a row's line in the notes: one with a deletion mark (a word more where it keeps the checksum of a copy deleted for good), and one whose device or count of app writes is not the usual none. */
 const WORDS_MARKED = 9,
   WORDS_NAMED = 4;
@@ -94,12 +94,12 @@ export interface Notes {
   made: string | null;
   n: number;
   rows: Record<string, Held>;
-  chk: { day: string | null; clean: number; diffs: number };
+  chk: { day: string | null; diffs: number };
   find: Finding[];
 }
 
 /** What the sync tells this module at start: its notes' epoch (which log they describe), and how it is told that the account needs a newer build. */
-export interface Ctx {
+interface Ctx {
   ep(): number;
   stop(): void;
 }
@@ -168,7 +168,7 @@ export const ansText = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const sumOf = (body: string): string => md5(body).slice(0, SUM_LEN);
 
 /** A row as the account answers with it, as the notes keep it. */
-export function heldOf(x: Rec): Held {
+function heldOf(x: Rec): Held {
   return {
     t: ansNum(x['t']),
     dev: ansText(x['dev']),
@@ -212,7 +212,7 @@ export const sameHeld = (a: Held | undefined, b: Held): boolean =>
 const word = (dev: string): string => encodeURIComponent(dev);
 /** A row held, as one line of text: for the notes as saved, and for a finding. Most rows are a copy no device is named
     on, never written by the app and never deleted, and are kept as their time and checksum alone. */
-export function heldText(h: Held): string {
+function heldText(h: Held): string {
   if (h.saw !== null)
     return [
       h.t.toString(B36),
@@ -265,7 +265,7 @@ const fresh = (acct: string, ep: number): Notes => ({
   made: null,
   n: 0,
   rows: {},
-  chk: { day: null, clean: 0, diffs: 0 },
+  chk: { day: null, diffs: 0 },
   find: []
 });
 /** The notes as saved, when they are for this account and this log; else none. Notes for another account or an
@@ -293,7 +293,6 @@ function notesIn(acct: string, ep: number, text: string | null = rowsStored()): 
   const c = rec(m['chk']) || {};
   out.chk = {
     day: typeof c['day'] === 'string' ? c['day'] : null,
-    clean: ansNum(c['clean']),
     diffs: ansNum(c['diffs'])
   };
   for (const f of arr(m['find']) || []) {
@@ -382,7 +381,6 @@ export function found(N: Notes, key: string, why: string, mine: string, theirs: 
   N.find.push({ at: new Date().toISOString(), key, why, mine, theirs });
   while (N.find.length > FIND_MAX) N.find.shift();
   N.chk.diffs++;
-  N.chk.clean = 0;
 }
 
 /* ---------- the account's answers ---------- */

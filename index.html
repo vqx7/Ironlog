@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.24-r153">
+<meta name="app-build" content="2026.12.24-r154">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2519,8 +2519,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.95.9";
-  var APP_VERSION = "2026.12.24-r153";
+  var DISPLAY_VERSION = "2.96";
+  var APP_VERSION = "2026.12.24-r154";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -6477,6 +6477,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       calSnooze: state.settings.calSnooze
     };
     state.settings = normalize({ ...state, settings: { ...S4, ...keep } }).settings;
+  }
+  function demoOut() {
+    if (!hasDemo(state)) return false;
+    stripDemo(state);
+    demoRestore();
+    return true;
   }
   var ASIDE_DB = ENV === "preview" ? `${STORAGE_ID}-preview-aside` : `${STORAGE_ID}-aside`;
   var asideDbP = null;
@@ -13621,7 +13627,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     made: null,
     n: 0,
     rows: {},
-    chk: { day: null, clean: 0, diffs: 0 },
+    chk: { day: null, diffs: 0 },
     find: []
   });
   function notesIn(acct2, ep, text = rowsStored()) {
@@ -13645,7 +13651,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const c4 = rec(m3["chk"]) || {};
     out.chk = {
       day: typeof c4["day"] === "string" ? c4["day"] : null,
-      clean: ansNum(c4["clean"]),
       diffs: ansNum(c4["diffs"])
     };
     for (const f3 of arr(m3["find"]) || []) {
@@ -13721,7 +13726,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     N2.find.push({ at: (/* @__PURE__ */ new Date()).toISOString(), key, why, mine: mine2, theirs });
     while (N2.find.length > FIND_MAX) N2.find.shift();
     N2.chk.diffs++;
-    N2.chk.clean = 0;
   }
   function layoutOf(v3) {
     layoutBody = typeof v3 === "string" ? v3 : null;
@@ -14409,7 +14413,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const before2 = seenText;
     resyncLocalH();
     const was = Object.keys(before2).flatMap((id) => before2[id] === seenText[id] ? [] : [before2[id] ?? "{}"]);
-    if ((was.length || Object.keys(cloud.gone).length) && noteGone(was, chunksOf(state), () => laterThanSeen(Date.now()))) saveMeta();
+    if ((was.length || Object.keys(cloud.gone).length) && noteGone(was, chunksOf(state), () => laterThanSeen(Date.now())))
+      saveMeta();
   }
 
   // src/app/twoplaces.ts
@@ -15115,13 +15120,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/rowsmove.ts
   var MOVE_TRIES = 3;
+  var NAMED = 5;
   var over = (rows2, k2, t4) => {
     const g2 = rows2.get(k2);
     return Math.max(t4, g2 ? ansNum(g2.X["t"]) + 1 : 0);
   };
   function singles(docs) {
     const d3 = docs.list.find((x2) => x2.id === "draft");
-    const out = [{ k: "draft/draft", body: canon(d3 ? d3.D["draft"] ?? null : null), t: d3 ? d3.at : 1, dev: d3 ? d3.writer : "" }];
+    const out = [
+      { k: "draft/draft", body: canon(d3 ? d3.D["draft"] ?? null : null), t: d3 ? d3.at : 1, dev: d3 ? d3.writer : "" }
+    ];
     const p3 = docs.photo;
     if (p3) out.push({ k: "photo/photo", body: JSON.stringify(p3.url), t: p3.at || 1, dev: p3.writer });
     return out;
@@ -15199,7 +15207,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const todo = toWrite(docs, got.rows);
     if (todo.length) {
       if (!L2) {
-        const said4 = await layoutPut(R2, [layoutRow({ made: uid(), decides: "docs", level: LEVEL, gen: 1, at: 0 }, laterThanSeen(Date.now()))], got.top);
+        const said4 = await layoutPut(
+          R2,
+          [layoutRow({ made: uid(), decides: "docs", level: LEVEL, gen: 1, at: 0 }, laterThanSeen(Date.now()))],
+          got.top
+        );
         if (!said4 || said4 === "moved") return said4 || "later";
       }
       for (const part of writesOf(todo)) if (!await soon(R2.push(part))) return "later";
@@ -15207,8 +15219,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!got) return "later";
       const left = toWrite(docs, got.rows);
       if (left.length) {
-        const some = left.slice(0, 5).map((r4) => keyOf(r4.kind, r4.id));
-        log("rows-move", new Error(`${left.length} records do not read back as the documents hold them: ${some.join(", ")}`));
+        const some = left.slice(0, NAMED).map((r4) => keyOf(r4.kind, r4.id));
+        log(
+          "rows-move",
+          new Error(`${left.length} records do not read back as the documents hold them: ${some.join(", ")}`)
+        );
         return "later";
       }
     }
@@ -15299,7 +15314,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }),
       held: H2 && typeof H2["id"] === "string" ? { id: H2["id"], copy: draftCopy(H2["copy"]) } : null,
       crossed: m3["crossed"] === true,
-      asked: (arr(m3["asked"]) || []).filter((k2) => typeof k2 === "string")
+      asked: (arr(m3["asked"]) || []).flatMap((k2) => typeof k2 === "string" ? [k2] : [])
     };
   }
   function nowOut(W2) {
@@ -16174,6 +16189,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return true;
   }
   function firstRead(takes, order, T2, W2, sd) {
+    if (!takes.length && !order && !T2) {
+      if (demoOut()) fx.say("demoNeverSaved");
+      stampAll();
+      return;
+    }
     const theirs = withTaken(bare(), takes, order);
     if (!madeHere(state)) {
       setState(normalize({ ...theirs, draft: draftCopy(T2) }));
@@ -16239,7 +16259,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!r4 || !g2) {
         if (b2 && c4 && sameSide(c4, b2) && !docs.copies.has(k2) && !docs.unread.length) {
           const cut2 = k2.indexOf("/");
-          deletedThere.push({ kind: k2.slice(0, cut2), id: k2.slice(cut2 + 1), place: "good", data: null, day: "", clash: false });
+          deletedThere.push({
+            kind: k2.slice(0, cut2),
+            id: k2.slice(cut2 + 1),
+            place: "good",
+            data: null,
+            day: "",
+            clash: false
+          });
         }
         continue;
       }
@@ -16270,7 +16297,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       keep.add(k2);
     }
-    setState(withTaken(state, [...takes.filter((t4) => !keep.has(keyOf(t4.kind, t4.id))), ...toTrash2, ...deletedThere], order));
+    setState(
+      withTaken(state, [...takes.filter((t4) => !keep.has(keyOf(t4.kind, t4.id))), ...toTrash2, ...deletedThere], order)
+    );
     for (const k2 of keep) {
       const c4 = copy.get(k2), r4 = theirs.get(k2);
       if (c4 && r4) keptOver(k2, c4.t, r4.t);
@@ -16427,7 +16456,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (ansNum(d3["top"]) !== N2.n) return;
     const mine2 = notesDigest(N2);
     if (ansNum(d3["n"]) === mine2.n && ansText(d3["sum"]) === mine2.sum) {
-      N2.chk.clean++;
       N2.chk.day = day;
       return;
     }
@@ -17465,9 +17493,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const remote = remoteDocs(snap.docs);
     const rids = Object.keys(remote);
     if (!rids.length) {
-      if (!Object.keys(cloud.meta).length && hasDemo(state)) {
-        stripDemo(state);
-        demoRestore();
+      if (!Object.keys(cloud.meta).length && demoOut()) {
         invalidate();
         saveNow();
         fx.render();
@@ -31897,7 +31923,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const del = A2.deleteAccount;
       confirmBox(
         "Delete your account?",
-        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere.",
+        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere. Problem reports you sent are kept.",
         "Delete Account",
         async () => {
           say("accountDeleting");

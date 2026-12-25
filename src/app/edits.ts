@@ -263,5 +263,6 @@ export function seenAsIs(): void {
   const before = seenText;
   resyncLocalH();
   const was = Object.keys(before).flatMap(id => (before[id] === seenText[id] ? [] : [before[id] ?? '{}']));
-  if ((was.length || Object.keys(cloud.gone).length) && noteGone(was, chunksOf(state), () => laterThanSeen(Date.now()))) saveMeta();
+  if ((was.length || Object.keys(cloud.gone).length) && noteGone(was, chunksOf(state), () => laterThanSeen(Date.now())))
+    saveMeta();
 }

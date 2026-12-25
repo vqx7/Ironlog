@@ -23,7 +23,18 @@ import { storedJson } from './merge';
 import { normalize } from './normalize';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
-import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log, notesBack, unreadableKeep } from './storage';
+import {
+  ENV,
+  KEY,
+  NOTES_BEFORE,
+  UNDO_DAYS,
+  device,
+  droppedSaid,
+  load,
+  log,
+  notesBack,
+  unreadableKeep
+} from './storage';
 import { DAY_MS, uid } from './util';
 import { fx } from './store';
 import type { State } from './store';

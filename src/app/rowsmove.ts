@@ -8,8 +8,9 @@
    row with the document's own time and writer, reads all the rows back, and compares each with the documents. Only when
    every one says the same does one write, refused if anything in the account changed since the rows were read
    (`only_if_top`), say that the rows decide. An account with no layout is given one that says its documents decide before
-   the first row is written, so a move cut short is told apart from rows whose layout was lost. Anything unread, different or refused leaves the account as it was, and the
-   next sync goes on from the rows already written. The documents are never written or deleted: what they hold stays. */
+   the first row is written, so a move cut short is told apart from rows whose layout was lost. Anything unread,
+   different or refused leaves the account as it was, and the next sync goes on from the rows already written. The
+   documents are never written or deleted: what they hold stays. */
 
 import { canon } from './merge';
 import { uid } from './util';
@@ -20,7 +21,18 @@ import type { Rec } from './records';
 import { laterThanSeen } from './edits';
 import { bodyOf } from './rowslog';
 import { ORDER_ID, orderOf } from './rowsapply';
-import { LAYOUT_ROW, LEVEL, MIRRORED, ORDER_ROW, ansNum, keyOf, layoutAsk, layoutNow, layoutPut, soon } from './rowsnotes';
+import {
+  LAYOUT_ROW,
+  LEVEL,
+  MIRRORED,
+  ORDER_ROW,
+  ansNum,
+  keyOf,
+  layoutAsk,
+  layoutNow,
+  layoutPut,
+  soon
+} from './rowsnotes';
 import type { Layout } from './rowsnotes';
 import {
   baseOfDoc,
@@ -36,9 +48,11 @@ import {
 import type { Docs, Got } from './rowsread';
 
 /** How the account stands once settled: saved by its rows; needing a newer build of the app; without the tables rows are kept in (only a stand-in account is); holding rows but nothing that says how they are read; its documents not all readable; or not settled now, to be tried again. */
-export type Settled = 'rows' | 'newer' | 'none' | 'lost' | 'unread' | 'later';
+type Settled = 'rows' | 'newer' | 'none' | 'lost' | 'unread' | 'later';
 /** How many times the move is made again at once when another phone writes to the account meanwhile. */
 const MOVE_TRIES = 3;
+/** The records of a move that failed its check named in the error log: enough to find them by. */
+const NAMED = 5;
 
 /** The time to write row `k` at so the account takes it over the copy it holds: `t`, or just past that copy's. */
 const over = (rows: ReadonlyMap<string, Got>, k: string, t: number): number => {
@@ -48,7 +62,9 @@ const over = (rows: ReadonlyMap<string, Got>, k: string, t: number): number => {
 /** The workout and the profile photo as the documents hold them, each a row of its own: its key, its text, its time and writer. */
 function singles(docs: Docs): { k: string; body: string; t: number; dev: string }[] {
   const d = docs.list.find(x => x.id === 'draft');
-  const out = [{ k: 'draft/draft', body: canon(d ? (d.D['draft'] ?? null) : null), t: d ? d.at : 1, dev: d ? d.writer : '' }];
+  const out = [
+    { k: 'draft/draft', body: canon(d ? (d.D['draft'] ?? null) : null), t: d ? d.at : 1, dev: d ? d.writer : '' }
+  ];
   const p = docs.photo;
   if (p) out.push({ k: 'photo/photo', body: JSON.stringify(p.url), t: p.at || 1, dev: p.writer });
   return out;
@@ -135,7 +151,11 @@ async function move(R: CloudRows): Promise<Settled | 'moved'> {
   if (todo.length) {
     // Said before a row is written: rows an unfinished move leaves are then rows of an account still in its documents, and the next sync goes on from them.
     if (!L) {
-      const said = await layoutPut(R, [layoutRow({ made: uid(), decides: 'docs', level: LEVEL, gen: 1, at: 0 }, laterThanSeen(Date.now()))], got.top);
+      const said = await layoutPut(
+        R,
+        [layoutRow({ made: uid(), decides: 'docs', level: LEVEL, gen: 1, at: 0 }, laterThanSeen(Date.now()))],
+        got.top
+      );
       if (!said || said === 'moved') return said || 'later';
     }
     for (const part of writesOf(todo)) if (!(await soon(R.push(part)))) return 'later';
@@ -143,8 +163,11 @@ async function move(R: CloudRows): Promise<Settled | 'moved'> {
     if (!got) return 'later';
     const left = toWrite(docs, got.rows);
     if (left.length) {
-      const some = left.slice(0, 5).map(r => keyOf(r.kind, r.id));
-      log('rows-move', new Error(`${left.length} records do not read back as the documents hold them: ${some.join(', ')}`));
+      const some = left.slice(0, NAMED).map(r => keyOf(r.kind, r.id));
+      log(
+        'rows-move',
+        new Error(`${left.length} records do not read back as the documents hold them: ${some.join(', ')}`)
+      );
       return 'later';
     }
   }

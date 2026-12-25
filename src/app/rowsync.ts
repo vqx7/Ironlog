@@ -2,8 +2,8 @@
    record, each with its version, which the account joins itself. A sync here looks at what this phone changed since
    its notes, worked out from the log's content against the rows as last agreed; reads what changed in the account
    since; takes back as its own the writes it sent whose answer was lost; decides each record changed on both sides
-   by one rule; puts what it takes into the log in one change; and sends what is left. The documents are read and
-   written no more, but by "Switch Back".
+   by one rule; puts what it takes into the log in one change; and sends what is left. The documents are written
+   no more, and read once, when an account they still decide is moved (settled, rowsmove.ts).
 
    It runs in the sync's own queue, as the documents' sync did, so the scheduler, its statuses and retries, offline, a
    refused sign-in and a deleted account are handled by the code that handled them (sync.ts tells it how, at start).
@@ -21,7 +21,7 @@ import type { DraftLike } from './session';
 import { normalize } from './normalize';
 import { cloud, fx, setState, state } from './store';
 import type { CloudRows, CloudStatus, RowIn } from './store';
-import { device, log, prefSet, undoKeeps } from './storage';
+import { demoOut, device, log, prefSet, undoKeeps } from './storage';
 import { photoHeld, photoNote, photoPending, photoSent, photoTake } from './photo';
 import { storedElsewhere, writeTakenIn, logOnPhone } from './save';
 import type { OtherSave } from './logstore';
@@ -206,7 +206,7 @@ function nowIn(acct: string, ep: number): Now {
     }),
     held: H && typeof H['id'] === 'string' ? { id: H['id'], copy: draftCopy(H['copy']) } : null,
     crossed: m['crossed'] === true,
-    asked: (arr(m['asked']) || []).filter((k): k is string => typeof k === 'string')
+    asked: (arr(m['asked']) || []).flatMap(k => (typeof k === 'string' ? [k] : []))
   };
 }
 /** Writes the small key, only while the log's own save succeeds, and only what changed. */
@@ -629,8 +629,7 @@ function otherTab(): boolean {
 export function rowsNumbers(): Counted & { table: number; small: number } {
   return { ...counted(), table: (rowsStored() || '').length, small: (nowStored() || '').length };
 }
-/** One sync, on the notes and the log as stored. What it found is said however it ends: done, crossing back to the
-    documents, or stopped part way. */
+/** One sync, on the notes and the log as stored. What it found is said however it ends: done, or stopped part way. */
 async function syncOnce(R: CloudRows, acct: string, ep: number): Promise<void> {
   const S = ctx;
   if (!S) return;
@@ -1313,9 +1312,11 @@ async function cross(R: CloudRows, N: Notes, W: Now, sd: Said): Promise<boolean>
   fx.render();
   return true;
 }
-/** A first read of an account on a phone that holds no notes of it: the account's log made from its rows and taken;
-    on a phone with a log of its own, joined with it by a first sign-in's rules, every record the account does not
-    hold as the same copy then the lifter's change made now. Two different workouts each stay on their own phone. */
+/** A first read of an account on a phone that holds no notes of it. An account that holds nothing takes the phone's log
+    as it is, its settings and the workout in progress included, less its demo data. Otherwise the account's log is
+    made from its rows and taken; on a phone with a log of its own, joined with it by a first sign-in's rules, every
+    record the account does not hold as the same copy then the lifter's change made now. Two different workouts each
+    stay on their own phone. */
 function firstRead(
   takes: readonly Taken[],
   order: Record<string, string[]> | null,
@@ -1323,6 +1324,11 @@ function firstRead(
   W: Now,
   sd: Said
 ): void {
+  if (!takes.length && !order && !T) {
+    if (demoOut()) fx.say('demoNeverSaved');
+    stampAll();
+    return;
+  }
   const theirs = withTaken(bare(), takes, order);
   if (!madeHere(state)) {
     setState(normalize({ ...theirs, draft: draftCopy(T) }));
@@ -1413,7 +1419,14 @@ function crossBy(
     if (!r || !g) {
       if (b && c && sameSide(c, b) && !docs.copies.has(k) && !docs.unread.length) {
         const cut = k.indexOf('/');
-        deletedThere.push({ kind: k.slice(0, cut), id: k.slice(cut + 1), place: 'good', data: null, day: '', clash: false });
+        deletedThere.push({
+          kind: k.slice(0, cut),
+          id: k.slice(cut + 1),
+          place: 'good',
+          data: null,
+          day: '',
+          clash: false
+        });
       }
       continue;
     }
@@ -1453,7 +1466,9 @@ function crossBy(
     }
     keep.add(k);
   }
-  setState(withTaken(state, [...takes.filter(t => !keep.has(keyOf(t.kind, t.id))), ...toTrash, ...deletedThere], order));
+  setState(
+    withTaken(state, [...takes.filter(t => !keep.has(keyOf(t.kind, t.id))), ...toTrash, ...deletedThere], order)
+  );
   // A copy kept here whose time is not later than the account's is sent as the later one.
   for (const k of keep) {
     const c = copy.get(k),
@@ -1604,8 +1619,8 @@ function stamp(k: string, over: number): void {
         if (keyOf(m.kind, m.id) === k && m.rk) (cloud.recAt[m.doc] ??= {})[m.rk] = at;
 }
 /** The one rule for the time of a copy the rule kept over the account's (record `k`, its time `t` here, the account's
-    copy's `over`): a copy not already the later is noted as edited just after the account's (stamp), so the send, a
-    crossing back and the next app open all read it as the later edit. */
+    copy's `over`): a copy not already the later is noted as edited just after the account's (stamp), so the send
+    and the next app open both read it as the later edit. */
 function keptOver(k: string, t: number, over: number): void {
   if (t <= over) stamp(k, over);
 }
@@ -1657,7 +1672,6 @@ async function dailyCheck(R: CloudRows, N: Notes): Promise<void> {
   if (ansNum(d['top']) !== N.n) return;
   const mine = notesDigest(N);
   if (ansNum(d['n']) === mine.n && ansText(d['sum']) === mine.sum) {
-    N.chk.clean++;
     N.chk.day = day;
     return;
   }

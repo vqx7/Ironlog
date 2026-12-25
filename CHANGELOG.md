@@ -4,6 +4,20 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.96
+
+- One way of saving. A new account starts on it, and an older one is moved to it once, the first time it opens the app:
+  every workout, weigh-in, routine, setting and the photo, checked one by one before the account is changed over. If
+  anything can't be read or doesn't match, nothing is changed and the log stays on the phone.
+- Something missing from the phone is no longer taken for something you deleted. A damaged file on the phone could
+  delete weeks of workouts from the account and every other phone; now they come back from the account by themselves.
+- With two accounts on one phone, deleted workouts no longer come back, and a new profile photo no longer goes to the
+  other account.
+- After a bad signal, saving goes back to trying quickly as soon as it has worked once.
+- If the account is ever put back from a backup, every phone notices and they go on hearing each other.
+- "Switch Back" and the list of devices with "Forget It" are gone from Settings: there is nothing left to switch.
+- "Delete My Account" says that problem reports you sent are kept.
+
 ## 2.95.9
 
 - The rows of an exercise now add up to its target. The gray reps are still last time's, and still what the checkmark

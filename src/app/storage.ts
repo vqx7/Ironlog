@@ -13,7 +13,7 @@ import { daysBetween, today, uid, DAY_MS } from './util';
 import { arr, fixId, parseJson, rec } from './records';
 import type { Rec } from './records';
 import type { LogEntry } from './types';
-import { realCount } from './chunks';
+import { hasDemo, realCount, stripDemo } from './chunks';
 import { Hx } from './merge';
 import type { Lost } from './merge';
 import { normalize } from './normalize';
@@ -925,6 +925,13 @@ export function demoRestore(): void {
   };
   state.settings = normalize({ ...state, settings: { ...S, ...keep } }).settings;
 }
+/** Takes the demo out of the log an empty account is about to take, with the settings it changed; true when there was one. */
+export function demoOut(): boolean {
+  if (!hasDemo(state)) return false;
+  stripDemo(state);
+  demoRestore();
+  return true;
+}
 
 /* ---------- a log kept aside for another account ---------- */
 
@@ -1025,11 +1032,7 @@ function indexAside(e: AsideEntry): void {
   asideIdx.push(e);
 }
 /** Keeps a log (its text, as the caller took it) and the notes given aside for the account they belong to: true once it is on the device. */
-export async function keepAside(
-  acct: string,
-  text: string,
-  notes: unknown
-): Promise<boolean> {
+export async function keepAside(acct: string, text: string, notes: unknown): Promise<boolean> {
   const id = fixId(acct),
     at = Date.now(),
     noted = JSON.stringify(notes);
