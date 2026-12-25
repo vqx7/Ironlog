@@ -47,11 +47,10 @@ import { deletedCopy, normalize, plainTemplate, putAside } from './normalize';
 import { invalidate } from './live';
 import { AUTH, codeOf } from './providers';
 import { photoHeld, photoNote, photoOf, photoPending, photoSent, photoTake } from './photo';
-import { ROWS_UPDATE, rowsRemoved, rowsSoon, rowsStart } from './rows';
+import { ROWS_UPDATE } from './rows';
 import { errlogFlush } from './errlog';
-import { rowsAsked, rowsBlocked, rowsDecideHere, rowsForget, rowsGate } from './rowsnotes';
-import { backLog, crossBackOrSync, rowSync, rowsBackDue, rowsUnsent, rowsyncStart } from './rowsync';
-import { rowsLogKeys } from './rowslog';
+import { byRows, ctxSet, rowsBlocked, rowsForget, rowsKept, rowsPut } from './rowsnotes';
+import { rowSync, rowsUnsent, rowsyncStart } from './rowsync';
 import { acct, cloud, fx, setState, state, ui } from './store';
 import type {
   Base,
@@ -94,7 +93,9 @@ import {
   notesAt,
   notesCatchUp,
   notesEpNow,
+  notesHeld,
   notesIn,
+  notesPut,
   notesRead,
   notesSeenNow,
   saveMeta,
@@ -376,18 +377,12 @@ export function setCloud(st: CloudStatus, err?: string | undefined): void {
   cloud.err = err || null;
   fx.setSaveState();
   fx.syncLine();
-  // The documents are in step with the account: the account's rows are made to say what the log says (rows.ts), and
-  // errors met before the account was known go to its error log (errlog.ts).
-  if (st === 'synced') {
-    rowsSoon();
-    errlogFlush();
-  }
+  // Errors met before the account was known go to its error log (errlog.ts).
+  if (st === 'synced') errlogFlush();
 }
 /** Stops the sync on an account whose layout asks for a newer build than this one, and says so: nothing more is read from the account or written to it. True when it stopped. */
 function rowsStop(): boolean {
   if (!rowsBlocked()) return false;
-  // Asked again at each try, never waited for: an account that goes back to a layout this build knows syncs at the try after.
-  void rowsGate();
   setCloud('offline', ROWS_UPDATE);
   return true;
 }
@@ -401,13 +396,6 @@ function cloudFail(e: unknown): void {
   if (isMoved(e)) return;
   const E = rec(e);
   const c = codeOf(e);
-  /* The account's documents refused the write: its rows decide now (SUPABASE.md, Part 9). The layout is read, and the
-     sync goes on by the rows, from which this phone crosses with what it had not yet sent. */
-  if (E && /docs_frozen/.test(String(E.message))) {
-    setCloud('saving');
-    void rowsGate().then(() => cq(cloudFlush));
-    return;
-  }
   if (c === 'revoked' || c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') {
     const was = cloud.on;
     cloud.on = false;
@@ -834,8 +822,7 @@ export function photoSyncSoon(): void {
 /** Whether anything here has not reached the account yet. */
 export function hasUnsent(): boolean {
   if (!cloud.on) return false;
-  // An account whose rows decide: what the rows' sync has not sent (rowsync.ts).
-  if (rowsDecideHere()) return rowsUnsent();
+  if (byRows()) return rowsUnsent();
   if (cloud.status !== 'synced' || photoPending()) return true;
   try {
     const ch = chunksOf(state);
@@ -988,20 +975,14 @@ export async function cloudFlush(): Promise<void> {
   const moved = notesMoved();
   if (moved === 'stop') return;
   if (moved === 'pull') return pullAll(0);
-  // An account whose rows decide is synced by its rows (rowsync.ts); its documents are never written again here.
-  if (rowsDecideHere()) return rowSync();
-  if (rowsBackDue()) return crossBackOrSync();
+  // An account is saved by its rows (rowsync.ts). What follows here writes documents, which only a store with no rows keeps.
+  if (byRows()) return rowSync();
   notesCatchUp();
   /* No pull has come through since the sync started (it failed, or got no
      answer): this one pulls first, which then sends. A retry that only sent
      would find nothing to send and say Synced, the account's own changes
      never read. */
   if (!pulled) return cloudPull();
-  // Nothing is sent while the account's layout, asked for when the read before this send began, is on its way (it answers, or is given up on within the sync's own wait for an answer).
-  const asked = rowsAsked();
-  if (asked) await asked;
-  if (rowsStop()) return;
-  if (rowsDecideHere()) return rowSync();
   /* Another tab's documents are being read from the database (save.ts storedElsewhere): the log here is behind the one
      stored, and sent now it would put this tab's older copies over that tab's changes in the account. Nothing is sent
      until they are read in; the join saves, and that save syncs (as the rows' pass, rowsync.ts otherTab). */
@@ -1137,10 +1118,8 @@ export async function cloudFlush(): Promise<void> {
               cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
               if (x.id === 'draft' && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
               const agreed = x.id === 'draft' && m && m.b ? m.b.draft : null;
-              const before = rowsLogKeys();
-              applyChunk(x.id, merged);
-              rowsRemoved(before);
-              // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
+                        applyChunk(x.id, merged);
+                        // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
               undoKeeps(stat.lost.splice(lostBefore));
               adopted = true;
               writeTakenIn();
@@ -1242,139 +1221,6 @@ export async function cloudFlush(): Promise<void> {
     log('sync-flush', e);
     cloudFail(e);
   }
-}
-/* "Switch Back" (rowsswitch.ts): the rows have decided the log since the switch, and the documents are frozen as
-   they were then (the guard, SUPABASE.md Part 9). Every document is written over with this phone's whole log, which
-   equals the rows at the account's last change, each over the copy read and marked `back`, the one mark the guard
-   lets through, each record's time sent beside it (`rt`) and the latest of them as the document's edit time (`et`),
-   so a phone on an earlier build that later decides a clash decides it by those times, not by this moment. */
-/** Writes the log over every document (above): true once every one is written; false when one changed since it was
-    read (the caller reads again and tries again). */
-async function writeBack(): Promise<boolean> {
-  const db = cloud.db;
-  if (!db || !cloud.uid) return false;
-  const snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
-  const read = new Map<string, Rec | null>();
-  for (const d of snap.docs) if (d.exists && isChunkId(d.id)) read.set(d.id, rec(d.data()));
-  const mine = chunksOf(state);
-  for (const id of new Set([...Object.keys(mine), ...read.keys()])) {
-    const json = storedJson(mine[id] || emptyChunk(id));
-    const rt = timesOut(id, parseJson(json));
-    const at = Date.now();
-    const latest = rt ? Math.max(...Object.values(rt)) : 0;
-    const doc: CloudDoc = {
-      v: 1,
-      at,
-      et: latest > 0 ? latest : cloud.editAt[id] || at,
-      w: writeMark(),
-      json,
-      ...(rt ? { rt } : {}),
-      back: true
-    };
-    if (!(await withTimeout(ref(id).setIf(doc, seenOf(read.get(id) ?? null)), SYNC_MS.net, 'sync-write'))) return false;
-    cloud.meta[id] = { h: hashStr(json), at, b: baseOf(id, parseJson(json)) };
-  }
-  // The profile photo too, as the rows hold it, with its own change time: its document still holds the one of the switch.
-  const pd = snap.docs.find(d => d.id === PHOTO_DOC && d.exists);
-  const pn = photoNote();
-  const url = photoHeld();
-  if (pd || url !== null) {
-    const et = pn ? pn.et : Date.now();
-    const doc: CloudDoc = { v: 1, at: Date.now(), et, w: writeMark(), json: JSON.stringify(url), back: true };
-    const was = pd ? rec(pd.data()) : null;
-    if (!(was && typeof was.json === 'string' && was.json === doc.json && Number(was.et) === et)) {
-      if (!(await withTimeout(ref(PHOTO_DOC).setIf(doc, seenOf(was)), SYNC_MS.net, 'photo-write'))) return false;
-      photoSent(et, cloud.uid);
-    }
-  }
-  cloud.sent = {};
-  saveMeta();
-  return true;
-}
-/* Another phone switched the account back to its documents: they now hold that phone's log, which was the rows', and
-   whatever a phone on the documents saved to them since. They become this phone's log and its agreed copies, each of
-   this phone's own changes not yet in the rows decided against the documents' copy by the one rule (`backLog`, the
-   rows' sync): a change kept keeps its time while the rest take the documents' times, so the next send writes those
-   changes alone, and an edit both sides made is said. The workout is joined by the documents' own merge, the workout
-   last agreed on the rows its base. */
-/** Crosses back (above), then pulls and sends: true once the documents are read and taken. */
-async function crossBack(): Promise<boolean> {
-  const db = cloud.db;
-  if (!db || !cloud.uid) return false;
-  let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
-  try {
-    snap = await withTimeout(db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
-  } catch (e) {
-    log('sync-pull', e);
-    cloudFail(e);
-    return false;
-  }
-  /* An edit made while the documents were read is noted now, with its time, as the pull notes one (cloudPull): the
-     crossing below decides it as this phone's change, which it is, and never takes the documents' copy over it. */
-  trackEdits();
-  const meta: Record<string, SyncNote> = {};
-  const parts: Record<string, Rec | null> = {};
-  const times: Record<string, Record<string, number> | null> = {};
-  const at: Record<string, number> = {};
-  const writer: Record<string, string> = {};
-  for (const d of snap.docs) {
-    const b = d.exists && isChunkId(d.id) ? rec(d.data()) : null;
-    if (!b || typeof b.json !== 'string') continue;
-    let data: Rec | null;
-    try {
-      data = rec(parseJson(b.json));
-    } catch (e) {
-      // A document that cannot be read: nothing is taken, and the crossing is made again at the next sync.
-      log('sync-parse', e);
-      return false;
-    }
-    parts[d.id] = data;
-    times[d.id] = timesIn(b.rt);
-    at[d.id] = Number(b.et) || Number(b.at) || 0;
-    writer[d.id] = String(b.w || '').split('.')[0] || 'docs';
-    meta[d.id] = { h: hashStr(b.json), at: Number(b.at) || 0, b: baseOf(d.id, data) };
-  }
-  const before = chunksOf(state);
-  const draftWas = state.draft;
-  const back = backLog(
-    assemble(parts),
-    (doc, rk) => times[doc]?.[rk] || at[doc] || 0,
-    doc => writer[doc] || 'docs'
-  );
-  let next = back.log;
-  if (canon(draftWas ?? null) !== canon(back.agreed ?? null)) {
-    next = normalize({ ...next, draft: draftWas });
-    const D = meta['draft'];
-    meta['draft'] = { h: '', at: D ? D.at : 0, b: baseOf('draft', { draft: back.agreed }) };
-  }
-  const after = chunksOf(next);
-  for (const id of new Set([...Object.keys(before), ...Object.keys(parts), ...Object.keys(after)]))
-    if (id !== 'draft') recordTimesAfter(id, before[id], parts[id], after[id], times[id] ?? null);
-  setState(next);
-  cloud.meta = meta;
-  cloud.sent = {};
-  writers = writersOf(snap.docs);
-  saveMeta();
-  if (writeTakenIn()) seenAsIs();
-  if (back.clashes) conflictNote({ conflicts: back.clashes });
-  fx.rerenderKeepScroll();
-  cq(cloudPull);
-  return true;
-}
-/** Each document's last writer, as the last whole read of the documents found it (its write mark names the device,
-    `writeMark`): how the switch sees a device on a build that writes no row of its own (rowsgate.ts). */
-let writers: Record<string, { dev: string; at: number }> = {};
-/** The last writer of each document read (above); a document with no write mark is left out. */
-function writersOf(docs: readonly { id: string; exists: boolean; data(): unknown }[]): typeof writers {
-  const out: typeof writers = {};
-  for (const d of docs) {
-    if (!d.exists) continue;
-    const b = rec(d.data());
-    const w = b && typeof b.w === 'string' ? b.w : '';
-    const cut = w.lastIndexOf('.');
-    if (cut > 0) out[d.id] = { dev: w.slice(0, cut), at: Number(b?.at) || 0 };
-  }
-  return out;
 }
 /** One document of the account as read: its write time, its edit time, its data and the hash of its text. */
 type Remote = { at: number; et: number; data: unknown; h: string; rt: Record<string, number> | null };
@@ -1673,25 +1519,14 @@ async function pullAll(said: number): Promise<void> {
     conflictNote({ conflicts: said });
     return;
   }
-  if (rowsDecideHere()) return rowSync();
-  if (rowsBackDue()) return crossBackOrSync();
+  if (byRows()) return rowSync();
   if (editsPending()) trackEdits();
   if (offline()) {
     conflictNote({ conflicts: said });
     setCloud('offline');
     return;
   }
-  if (rowsStop()) return;
   setCloud('connecting');
-  const began = Date.now();
-  // The account's layout is asked for beside its documents: what it says stops this sync below, or its send (cloudFlush).
-  const gate = rowsGate();
-  /* A phone that has never synced this account waits for the answer first: an account whose rows decide is read from
-     its rows, never from documents frozen at its switch. */
-  if (!Object.keys(cloud.meta).length) {
-    await gate;
-    if (rowsDecideHere()) return rowSync();
-  }
   let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
   try {
     snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
@@ -1703,15 +1538,6 @@ async function pullAll(said: number): Promise<void> {
   }
   cloud.lastPull = Date.now();
   pulled = true;
-  if (rowsStop()) {
-    conflictNote({ conflicts: said });
-    return;
-  }
-  // The account switched to its rows while its documents were read: they are left unread, and the rows' sync runs.
-  if (rowsDecideHere()) {
-    conflictNote({ conflicts: said });
-    return rowSync();
-  }
   /* A save another tab made since this one read the log is merged in first, as the rows' pass does (rowsync.ts
      otherTab): what is taken in below is written over what is stored, so a change made there and not yet heard here
      would be lost. Then what the other tab synced while this one waited for the account is read before this tab's
@@ -1726,7 +1552,6 @@ async function pullAll(said: number): Promise<void> {
   }
   if (other != null) mergeIn(other, false);
   notesCatchUp();
-  writers = writersOf(snap.docs);
   /* The profile photo, from the same listing: a document of its own, so nothing below reads it. It is settled once the
      log is taken in, since its write is a request: made before, the notes could move to another log while it was on
      its way, and the read was taken in on them after the checks above, putting the account's log back on a phone
@@ -1745,7 +1570,6 @@ async function pullAll(said: number): Promise<void> {
       fx.render();
       fx.say('demoNeverSaved');
     }
-    readBegan = began;
     await photoReconcile(photo);
     await cloudFlush();
     return;
@@ -1798,9 +1622,7 @@ async function pullAll(said: number): Promise<void> {
   if (parts) {
     restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));
     const aside = laterCopiesKept(parts, stat);
-    const before = rowsLogKeys();
     setState(assemble(parts));
-    rowsRemoved(before);
     undoKeeps(stat.lost);
     putCopiesAside(aside);
     keepLastCopies(held, back);
@@ -1850,7 +1672,6 @@ async function pullAll(said: number): Promise<void> {
     // Nothing taken in here: what a send took in before handing over is still said.
     conflictNote(stat);
   }
-  readBegan = began;
   await photoReconcile(photo);
   await cloudFlush();
 }
@@ -1940,8 +1761,6 @@ let starting: Promise<void> | null = null;
 let starts = 0;
 let firstPull = false;
 let pulled = false;
-/** When the last whole read of the account that this tab took in was asked for: a document written before then is in the log (what rows.ts waits for before it sends the log over a row). */
-let readBegan = 0;
 /** Settles once no start of the sync is under way, so the sync then reads on or off: what a sign-in says waits for it. */
 export async function cloudDecided(): Promise<void> {
   while (starting) await starting;
@@ -2012,12 +1831,7 @@ function readStored(): void {
   }
   notesAt(epOf(m));
   notesRead(text);
-  const n = notesIn(m, 'tabs');
-  cloud.meta = n.meta || {};
-  cloud.sent = {};
-  cloud.editAt = n.editAt || {};
-  cloud.recAt = n.recAt || {};
-  cloud.last = n.last;
+  notesPut(notesIn(m, 'tabs'));
   cloud.acct = now;
   setState(loadNow());
   invalidate();
@@ -2040,7 +1854,8 @@ function holdsLog(): boolean {
 }
 /** Keeps the log here aside for its account, with its notes, as it stands once written (a set ticked while the copy is written makes a second copy): 'room' when the phone has no room for it. */
 async function keepHere(from: string): Promise<'kept' | 'room' | 'busy'> {
-  const notes = { meta: cloud.meta, editAt: cloud.editAt, last: cloud.last };
+  // Every note of the log, the rows' with them: one left behind would say nothing of what this log last agreed, and a record deleted meanwhile on another phone would come back with it.
+  const notes = { ...notesHeld(), rows: rowsKept(from, notesEpNow()) };
   for (let i = 0; i < KEEP_TRIES; i++) {
     const text = storedJson(state);
     if (!(await keepAside(from, text, notes))) return 'room';
@@ -2062,11 +1877,7 @@ async function takeAccount(id: string): Promise<boolean> {
      as a continuation, a stale write from a tab signed out mid-sync could
      make an empty log read as deletions. */
   if (!from && !aside) {
-    cloud.meta = {};
-    cloud.sent = {};
-    cloud.editAt = {};
-    cloud.recAt = {};
-    cloud.last = null;
+    notesPut(null);
     // The phone's log goes into the account, and a workout set aside for an edit with it.
     parkedRetag('', id);
     return true;
@@ -2090,10 +1901,8 @@ async function takeAccount(id: string): Promise<boolean> {
   }
   const before = {
     state,
-    meta: cloud.meta,
-    editAt: cloud.editAt,
-    recAt: cloud.recAt,
-    last: cloud.last,
+    notes: notesHeld(),
+    rows: from ? rowsKept(from, notesEpNow()) : null,
     acct: cloud.acct,
     ep: notesEpNow()
   };
@@ -2106,7 +1915,6 @@ async function takeAccount(id: string): Promise<boolean> {
     }
   }
   // The log for this account and the notes it goes with: the one kept aside for it, with its own, or a first link's (none).
-  const n = aside ? notesIn({ meta: aside.meta, editAt: aside.editAt, last: aside.last }, 'aside') : null;
   /* With nothing of the lifter's here, the log kept aside comes back as it
      was; with something, what is the lifter's is joined to it, never demo
      data or a ready-made routine left as it came, which would put demo sessions
@@ -2128,12 +1936,7 @@ async function takeAccount(id: string): Promise<boolean> {
   // Two workouts in progress: the one here stays open, and the one kept aside goes to History (joinLogs), said once the switch holds.
   const both =
     !use && !!aside && mine && !!state.draft && !!aside.state.draft && aside.state.draft.id !== state.draft.id;
-  cloud.meta = (n && n.meta) || {};
-  cloud.sent = {};
-  cloud.editAt = (n && n.editAt) || {};
-  // A log kept aside keeps no record times: its records are decided by their documents' times until edited again.
-  cloud.recAt = (n && n.recAt) || {};
-  cloud.last = n ? n.last : null;
+  notesPut(aside ? notesIn(aside.notes, 'aside') : null);
   if (next) {
     setState(next);
     commit();
@@ -2142,17 +1945,15 @@ async function takeAccount(id: string): Promise<boolean> {
   }
   cloud.acct = id;
   newEp();
+  if (aside) rowsPut(aside.notes['rows'], id, notesEpNow());
   // A device whose storage failed its check at start writes nothing, so there is nothing to keep in step there.
   const written = !device.boot || ((!next || device.ok) && saveMeta());
   if (!written) {
     setState(before.state);
-    cloud.meta = before.meta;
-    cloud.sent = {};
-    cloud.editAt = before.editAt;
-    cloud.recAt = before.recAt;
-    cloud.last = before.last;
+    notesPut(before.notes);
     cloud.acct = before.acct;
     notesAt(before.ep);
+    if (from) rowsPut(before.rows, from, before.ep);
     // The log as it was, which the phone held before, and the notes that go with it.
     commit();
     saveMeta();
@@ -2255,11 +2056,7 @@ export function cloudStop(forget?: boolean): void {
   cloud.uid = null;
   if (forget) {
     cloud.acct = null;
-    cloud.meta = {};
-    cloud.sent = {};
-    cloud.editAt = {};
-    cloud.recAt = {};
-    cloud.last = null;
+    notesPut(null);
     newEp();
   }
   cloud.retry = 0;
@@ -2605,11 +2402,7 @@ export function syncStart(): void {
     const m = rec(parseJson(text || 'null'));
     notesRead(text);
     if (m) {
-      const { meta, editAt, recAt, last } = notesIn(m, 'sync-meta');
-      cloud.meta = meta || {};
-      cloud.last = last || null;
-      cloud.editAt = editAt || {};
-      cloud.recAt = recAt || {};
+      notesPut(notesIn(m, 'sync-meta'));
       cloud.devId = typeof m.devId === 'string' ? m.devId : null;
       cloud.acct = typeof m.acct === 'string' ? m.acct : null;
       cloud.sent = sentIn(m.sent);
@@ -2626,21 +2419,11 @@ export function syncStart(): void {
   if (!device.hadLocal) {
     // Writes sent from a log no longer here are not this log's: forgotten with the notes, and the rows' notes with them.
     rowsForget();
-    cloud.meta = {};
-    cloud.sent = {};
-    cloud.editAt = {};
-    cloud.recAt = {};
+    notesPut(null);
   }
   resyncLocalH();
-  rowsStart({
-    ep: () => notesEpNow(),
-    unsent: hasUnsent,
-    pulledAt: () => readBegan,
-    stop: rowsStop,
-    writers: () => writers,
-    step: fn => cq(fn)
-  });
-  rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), writeBack, crossBack });
+  ctxSet({ ep: () => notesEpNow(), stop: rowsStop });
+  rowsyncStart({ status: setCloud, fail: cloudFail, mergeStored: t => mergeIn(t, false), byDocs: () => pullAll(0) });
   // Another tab's save, joined and this tab's save made: once its documents are read from the database, and before the log taken in from the account is written, that log first taken as seen.
   onOtherSave(
     o => mergeIn(o, true),
@@ -2655,7 +2438,6 @@ export function syncStart(): void {
     if (ok) {
       savedNow();
       saveMeta();
-      rowsSoon();
     }
     if (again) saveNow();
   });

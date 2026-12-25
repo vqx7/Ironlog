@@ -698,24 +698,7 @@ const TABLE = {
     'an exercise dropped on a day from the library'
   ),
 
-  // ---- Problem reports and the rows' readout.
-  deviceForgotten: fixed(
-    'tap',
-    'That device no longer counts until it is opened again.',
-    'Forget This Device in Diagnostics'
-  ),
-  deviceNotForgotten: fixed('tap', 'Could not forget that device. Nothing was changed.', 'Forget This Device refused'),
-  switchedBack: fixed('tap', 'Switched back. Open the app on your other devices.', 'Switch Back done'),
-  notSwitchedUnsent: fixed(
-    'tap',
-    'Not switched back: a change is still saving. Try again soon.',
-    'Switch Back with a change not yet saved'
-  ),
-  notSwitched: fixed(
-    'tap',
-    'Could not switch back. Nothing was changed. Try again in a minute.',
-    'Switch Back refused'
-  ),
+  // ---- Problem reports.
   imageTooBig: valued(
     'tap',
     (v: { mb: number }) => `That image is over ${v.mb} MB. Try a screenshot instead.`,

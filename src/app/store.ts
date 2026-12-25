@@ -351,6 +351,8 @@ interface Cloud {
   /** When each record was last edited by the lifter, as far as this device knows: by document, then by the record's key
       in it (sync.ts recordKeys). */
   recAt: Record<string, Record<string, number>>;
+  /** The records deleted here that the account has not taken yet, by their rows' keys, with when (edits.ts noteGone). */
+  gone: Record<string, number>;
   localH: Record<string, string>;
   devId: string | null;
   /** The account the notes belong to, or null for notes saved before accounts existed. */
@@ -374,6 +376,7 @@ export const cloud: Cloud = {
   sent: {},
   editAt: {},
   recAt: {},
+  gone: {},
   localH: {},
   devId: null,
   acct: null,

@@ -810,7 +810,8 @@ function opened(raw: Rec | null): State {
   device.db = true;
   // The write-ahead copy is in localStorage (logstore.ts): with it blocked, nothing is written, as without a database.
   device.ok = device.boot = storageTest();
-  device.hadLocal = raw != null;
+  // With its core unreadable the settings and routines here are the app's own, made just now, so the notes do not describe this log (sync.ts syncStart): signed in, the account's are taken.
+  device.hadLocal = raw != null && raw['settings'] !== undefined;
   return normalize(raw);
 }
 /** The save on this device, read through normalize(), or a new log. */
@@ -857,6 +858,15 @@ export function unreadableRaw(): string {
   } catch (e) {
     // Storage this browser refuses: nothing kept aside can be read.
     return '';
+  }
+}
+/** Keeps a part of the log that could not be read (logstore.ts readDocs) as such a save is, where none is kept yet: Settings says so and shows its text. */
+export function unreadableKeep(text: string): void {
+  try {
+    if (!localStorage.getItem(UNREAD_KEY)) localStorage.setItem(UNREAD_KEY, text);
+  } catch (e) {
+    // No room for a second copy: the database still holds it.
+    log('load', e);
   }
 }
 /** Deletes the save kept aside (Forget it, or once a restore has read it). */
@@ -936,9 +946,8 @@ export function demoRestore(): void {
 interface Aside {
   at: number;
   state: State;
-  meta: unknown;
-  editAt: unknown;
-  last: unknown;
+  /** Its notes as they were kept with it (sync.ts keepHere). */
+  notes: Rec;
 }
 /** A log kept aside, as Your data lists it: its account, its sessions, and when it was kept. */
 interface AsideEntry {
@@ -1019,7 +1028,7 @@ function indexAside(e: AsideEntry): void {
 export async function keepAside(
   acct: string,
   text: string,
-  notes: { meta: unknown; editAt: unknown; last: unknown }
+  notes: unknown
 ): Promise<boolean> {
   const id = fixId(acct),
     at = Date.now(),
@@ -1039,7 +1048,7 @@ export async function asideOf(acct: string): Promise<Aside | null> {
   const A = hit ? hit[1] : null;
   if (!A || typeof A.state !== 'string') return null;
   const N = rec(typeof A.notes === 'string' ? parseJson(A.notes) : null) || {};
-  return { at: Number(A.at) || 0, state: normalize(parseJson(A.state)), meta: N.meta, editAt: N.editAt, last: N.last };
+  return { at: Number(A.at) || 0, state: normalize(parseJson(A.state)), notes: N };
 }
 /** Removes the log kept aside for an account, once it is the log in use and saved on the device. */
 export async function dropAside(acct: string): Promise<void> {

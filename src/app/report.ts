@@ -21,7 +21,7 @@ import { FB_CATS, FB_CTX_MAX, FB_DAY, FB_IMG_MB, FB_MAX, FB_MIN, FB_TITLE } from
 import { ENV, KEY, log, logBuf, prefGet, prefSet } from './storage';
 import type { LogEntry } from './types';
 import { arr, parseJson } from './records';
-import { cloudPull, cq, withTimeout } from './sync';
+import { withTimeout } from './sync';
 import { appU, itemName } from './live';
 import { acct, cloud, sessionShown, state, ui } from './store';
 import type { FeedbackModal, Modal } from './modals';
@@ -29,11 +29,9 @@ import { FB, codeOf, said } from './providers';
 import type { Report } from './providers';
 import { rowsDiag } from './rows';
 import { timings } from './timing';
-import { forgetDevice } from './rowsgate';
-import { switchBack } from './rowsswitch';
 import { rowsNumbers } from './rowsync';
 import { isStandalone } from './env';
-import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, sheetHeld } from './page';
+import { closeModal, openModal, renderModal, rerenderKeepScroll, sheetHeld } from './page';
 import { say, sayWith } from './toast';
 import { ML, EQL } from './library';
 import type { Tap } from './workstate';
@@ -403,30 +401,6 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         renderModal();
       }
     }
-  },
-  /** Forget it, on the line that names a device the switch waits for: that device no longer counts until it is opened again. */
-  rowsForget(t) {
-    const dev = t && t.dataset ? t.dataset.dev : undefined;
-    if (!dev) return;
-    void forgetDevice(dev).then(ok => {
-      say(ok ? 'deviceForgotten' : 'deviceNotForgotten');
-      rerenderKeepScroll();
-    });
-  },
-  /** Switch back, once the rows decide: the account goes back to its documents deciding, asked first. */
-  rowsBack() {
-    confirmBox(
-      'Switch back?',
-      'Switch back to the earlier way of saving?\n\nKeep the app open until it says done, then open it on your other devices.',
-      'Switch Back',
-      () => {
-        void switchBack().then(r => {
-          say(r === 'done' ? 'switchedBack' : r === 'unsent' ? 'notSwitchedUnsent' : 'notSwitched');
-          if (r === 'done') cq(cloudPull);
-          rerenderKeepScroll();
-        });
-      }
-    );
   },
   diagCopy() {
     const t = JSON.stringify(

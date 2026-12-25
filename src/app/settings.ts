@@ -994,15 +994,7 @@ ${said.length ? html`<p class="small muted u-m0" id="timingLine">Timing this vis
 ${
   rows
     ? html`<p class="small muted u-m0-0-6" id="rowsLine">${rows.line}</p>
-${
-  rows.hold
-    ? html`<div class="row" id="rowsHold"><span class="small muted u-f1">${rows.hold.text}</span><button class="btn sm" data-act="rowsForget" data-dev=${rows.hold.dev}>Forget It</button></div>
 `
-    : rows.back
-      ? html`<div class="row"><button class="btn sm" data-act="rowsBack">Switch Back</button></div>
-`
-      : nothing
-}`
     : nothing
 }${
     faults.length

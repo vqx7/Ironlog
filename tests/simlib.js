@@ -78,7 +78,7 @@ const DO = {
    Undo of a delete is a restore, of a restore a delete, of "Deleted for good" the entry back in Recently Deleted, so
    the rules above check it as they check those. */
 const UNDONE = { del: 'restore', restore: 'del', forgood: 'unforgood' };
-const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst', 'switchback']);
+const NET = new Set(['off', 'on', 'flush', 'pull', 'sync', 'race', 'wait', 'drop', 'check', 'freeze', 'thaw', 'switch', 'squeeze', 'midst', 'switchback', 'reopen', 'update']);
 
 /* One history. o.switched: the account's rows decide from the start (the first phone switches it); o.switchable: a
    phone may switch it during the history (the action 'switch'); o.outside: the caller writes rows of the account itself; o.dirs: the build of each phone; o.tabs: { i: j }, phone i a tab of phone j (one storage and its locks); o.rows: the rows' database (rowsdb.js) or 'missing' or null;
@@ -107,7 +107,8 @@ async function history(o) {
   });
   clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); phones.push(A);
   // o.switched: the account switched to its rows by the first phone once it synced; the others then sign in to it.
-  if (o.switched) { await A.settle(); if (!(await A.E.switchNow())) throw new Error('the account did not switch to its rows'); await A.sync(); }
+  // On a build that has one way of saving (2.96) the account is on its rows from its first sync.
+  if (o.switched) { await A.settle(); if (A.E.switchNow ? !(await A.E.switchNow()) : !A.E.rowsDecideHere()) throw new Error('the account is not on its rows'); await A.sync(); }
   for (let i = 1; i < o.dirs.length; i++) { const P = await phoneOf(o.dirs[i], { name: 'ABC'[i], clock, seed: 101 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start(); P.signIn(C); await P.sync(); phones.push(P); }
   // What the lifter did, by record: every action that changed a log, with the phone, its place in the history and the round (the stretch between two moments when every phone had synced).
   const starter = {};
@@ -134,15 +135,39 @@ async function history(o) {
      (o.update, the source of this build) the lifter updates it before the rules are read, and it syncs again from what
      it kept, what it did while stopped included. */
   const dirs = [...o.dirs], updated = [];
+  /** Phone `i`'s page opened again on what its storage holds, by the build at `dir`. */
+  const openedAgain = async (i, dir) => {
+    const P = phones[i];
+    P.frozen = new Promise(() => {}); // the page that was does nothing more
+    const U = await phoneOf(dir, { name: P.name, clock, storage: P.ls, seed: 151 + i + 7 * ++openings, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start();
+    U.off = P.off; U.signIn(C); phones[i] = U; undos[i] = [];
+    if (dirs[i] !== dir) { dirs[i] = dir; updated.push(P.name); }
+  };
+  let openings = 0;
   const updateStopped = async () => {
     if (!o.update) return;
+    // A build that knows no rows at all (2.77 and older) cannot say so: its writes are refused once the rows decide, and its lifter updates it.
+    const moved = phones.some(Q => Q.E.rowsDecideHere && Q.E.rowsDecideHere());
     for (let i = 0; i < phones.length; i++) {
       const P = phones[i];
-      if (dirs[i] === o.update || !/^Update the app/.test((P.E.cloud && P.E.cloud.err) || '')) continue;
-      const U = await phoneOf(o.update, { name: P.name, clock, storage: P.ls, seed: 151 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start();
-      U.signIn(C); phones[i] = U; dirs[i] = o.update; updated.push(P.name);
+      if (dirs[i] === o.update || !(/^Update the app/.test((P.E.cloud && P.E.cloud.err) || '') || (moved && !P.E.rowsDecideHere))) continue;
+      await openedAgain(i, o.update);
     }
   };
+  /* One entry of phone P's database left as a torn write or a bad block leaves it, chosen by number `k`: only where
+     everything the phone holds is in the account, since a change held nowhere else is lost with the entry whatever the
+     app does. */
+  const hurt = async (P, k) => {
+    const db = P.E.kept && P.E.kept.db;
+    if (!db || P.off || (P.drop && P.drop.n > 0) || !P.E.rowsDecideHere) return;
+    await P.sync();
+    if (P.E.hasUnsent() || P.E.cloud.status !== 'synced') return;
+    const ids = await new Promise(res => { const q = db.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result); });
+    if (!ids.length) return;
+    await new Promise(res => { const tx = db.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ t: '{"sessions":[{"id"', n: 5, b: '' }, ids[k % ids.length]); tx.oncomplete = res; });
+    hurts.push(ids[k % ids.length]);
+  };
+  const hurts = [];
   /** Every phone online and synced until a whole round of syncs writes nothing; false when that never came. */
   const settle = async () => {
     for (const P of phones) { P.off = false; P.drop = null; if (P.frozen) P.thaw(); }
@@ -238,7 +263,8 @@ async function history(o) {
       const Q = phones[starter[w]], d = Q.state().draft;
       if (closed[w] === 'open' && !(d && d.id === w)) fail('open', w, `workout ${w}, started on ${Q.name} and not finished or discarded, is not open there (${d ? d.id + ' is' : 'none is'})`);
     }
-    if (C.has && o.rows !== 'missing') {
+    // An account no phone of which knows rows holds none to read.
+    if (C.has && o.rows !== 'missing' && phones.some(Q => Q.E.rowsDiag)) {
       const P = phones[0], S = P.state(), E = P.E, rows = await C.rows();
       const want = new Map();
       const KIND = { sessions: 'session', cardio: 'cardio', bodyweights: 'bodyweight', measurements: 'measurement', routines: 'routine', exercises: 'exercise', injuries: 'injury' };
@@ -339,6 +365,18 @@ async function history(o) {
        closed on each phone (decision 3) are the rows' alone and are checked no more. */
     if (x.op === 'switchback') { if (P.E.switchBack && P.E.rowsDecideHere && P.E.rowsDecideHere()) { const got = await P.E.switchBack(); backs.push(got); if (got === 'done') backDone = true; } clock.t += 1500; await P.tick(); return; }
     if (x.op === 'thaw') { P.thaw(); await P.tick(); return; }
+    /* The page closed and opened again: on the same build, or updated to o.update; with x.hurt, one entry of its log
+       damaged in between (hurt). A tab of a phone with another tab open is left alone. */
+    if (x.op === 'reopen' || x.op === 'update') {
+      const i = x.p % phones.length;
+      if (P.frozen || groupOf(i)) return;
+      await P.settle();
+      // Never where the build before opens it again: it takes what a damaged entry held as deleted, the fault this build ends.
+      if (x.hurt && (x.op === 'update' || !o.update || dirs[i] === o.update)) await hurt(P, x.hurt);
+      await openedAgain(i, x.op === 'update' ? o.update : dirs[i]);
+      clock.t += 1500; await phones[i].tick(); await phones[i].sync(); switchedNow();
+      return;
+    }
     if (x.op === 'drop') { P.drop = { kind: x.kind, when: x.when, n: 1 }; return; }
     if (x.op === 'wait') { clock.t += x.ms; for (const Q of phones) await Q.tick(); return; }
     if (x.op === 'flush' || x.op === 'pull' || x.op === 'sync') { await P[x.op](); return; }
@@ -407,7 +445,7 @@ async function history(o) {
   const script = [];
   if (o.script) for (const x of o.script) await run(x);
   else {
-    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable && !o.noswitch ? [['switch', 3]] : []), ...(o.midst ? [['midst', 8]] : []), ...(o.backs ? [['switchback', 2]] : []), ['untick', 0]];
+    const W = [['note', 14], ['move', 12], ['del', 8], ['restore', 9], ['forgood', 2], ['add', 3], ['bw', 3], ['cardio', 3], ['set', 3], ['start', 5], ['tick', 12], ['redate', 4], ['finish', 6], ['discard', 1], ['off', 4], ['on', 5], ['flush', 5], ['pull', 9], ['sync', 4], ['race', 3], ['wait', 5], ['drop', 3], ['check', 3], ...(strict ? [['undo', 4], ['wnote', 3]] : []), ...(o.switchable && !o.noswitch ? [['switch', 3]] : []), ...(o.midst ? [['midst', 8]] : []), ...(o.backs ? [['switchback', 2]] : []), ...(o.reopens ? [['reopen', 5]] : []), ...(o.updates ? [['update', 3]] : []), ['untick', 0]];
     // Weights given (o.wts) write histories that dwell on one kind of action; an untick is written only where weighted.
     if (o.wts) for (const w of W) if (o.wts[w[0]] !== undefined) w[1] = o.wts[w[0]];
     const total = W.reduce((s, w) => s + w[1], 0);
@@ -445,6 +483,7 @@ async function history(o) {
         if (!fill(t)) continue;
         x.then = t; x.kind = pick(['*', '*', '*', 'list', 'set', 'rows-pull', 'rows-push']); x.when = pick(['before', 'after']);
       }
+      else if (op === 'reopen' || op === 'update') { if (rnd() < 0.6) x.hurt = 1 + Math.floor(rnd() * 40); }
       else if (op === 'race') { x.q = (p + 1 + Math.floor(rnd() * (phones.length - 1))) % phones.length; }
       else if (op === 'wait') { x.ms = pick([2000, 20000, 61000, 90000, 90000, 26 * 3600000]); }
       else if (op === 'drop') { x.kind = pick(['*', 'set', 'list', 'rows-push', 'rows-pull']); x.when = pick(['before', 'after']); }
@@ -452,12 +491,13 @@ async function history(o) {
       if (o.tabs && rnd() < 0.15) x.now = true;
       script.push(x); await run(x);
     }
-    const end = { p: 0, op: 'check' }; script.push(end); await run(end);
+    // Every phone is updated before the last look, where the history is of phones updating.
+    for (const end of [...(o.updates ? phones.map((_, p) => ({ p, op: 'update' })) : []), { p: 0, op: 'check' }]) { script.push(end); await run(end); }
   }
   // What the app logs of a dropped connection, of a write another phone won, and of a record it put back is no error.
   // A document refused once the rows decide is how a phone not yet told of the switch learns of it.
   const errors = phones.flatMap(P => P.errors().filter(e => !/offline|unavailable|no answer|raced|Another device|^sync-kept|docs_frozen/.test(e)).map(e => `${P.name}: ${e}`));
-  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, backs, updated, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
+  return { script: o.script || script, fails, known, acts, C, phones, errors, clock, run, check, versions, switchedAt, autoSwitched, backs, updated, hurts, counts: { writes: C.writes.length, calls: C.calls.length, rounds: round } };
 }
 /** The shortest script found that still fails as `still` asks of its result (a rule's name, or a test of the result): actions taken out one at a time until none can go. */
 async function shrink(o, script, still) {

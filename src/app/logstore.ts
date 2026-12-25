@@ -23,7 +23,7 @@ import { storedJson } from './merge';
 import { normalize } from './normalize';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
-import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log, notesBack } from './storage';
+import { ENV, KEY, NOTES_BEFORE, UNDO_DAYS, device, droppedSaid, load, log, notesBack, unreadableKeep } from './storage';
 import { DAY_MS, uid } from './util';
 import { fx } from './store';
 import type { State } from './store';
@@ -196,11 +196,12 @@ export function checkTouched(from: Record<string, string> | null, st: State, onl
       throw new Error(`a change named as touching ${[...only].join(', ')} changed ${missed.join(', ')}`);
     });
 }
-/** The documents joined back into one log, as stored (normalize reads it); null when there is no core, so no log. Throws on a document that cannot be read. */
+/** The documents joined back into one log, as stored (normalize reads it); null when there is none, so no log. A log whose core could not be read (readDocs) is the rest of it: the workouts that do read are never left out for the settings and routines that do not. Throws on a document that cannot be read. */
 function logOf(docs: ReadonlyMap<string, string>): Rec | null {
   const coreText = docs.get('core');
-  const core = coreText == null ? null : rec(parseJson(coreText));
-  if (!core) return null;
+  const read = coreText == null ? null : rec(parseJson(coreText));
+  if (!read && !docs.size) return null;
+  const core = read || {};
   const sessions: unknown[] = [],
     cardio: unknown[] = [],
     bodyweights: unknown[] = [],
@@ -378,6 +379,8 @@ async function readDocs(db: IDBDatabase): Promise<{ docs: Map<string, Entry>; me
     for (const [id, v] of bad) {
       w.objectStore('meta').put(v, 'unread:' + id);
       w.objectStore('docs').delete(id);
+      const text = rec(v)?.['t'];
+      if (typeof text === 'string') unreadableKeep(text);
     }
     await ended(w);
   }

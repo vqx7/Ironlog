@@ -133,7 +133,9 @@ function coreLists(first: State, second: State): Rec {
 /** A first sign-in's join of the phone's log `mine` with the account's `rState`, as `mergeFirstLink` in sync.ts makes it and a log kept aside is joined (joinLogs): the joined log, its machines named, and whether the other phone's workout in progress was saved as a session. */
 export function firstJoin(mine: State, rState: State): { joined: State; keptDraft: boolean } {
   // a routine or exercise made here is the phone's own too, never replaced by the account's
-  const base = realCount(mine) > realCount(rState) ? mine : rState,
+  /* The log with more in it has the settings, unless they were never the lifter's: a log not set up yet (the settings are
+     the app's own, on a new phone or one whose own could not be read) has none to give. */
+  const base = realCount(mine) > realCount(rState) && mine.settings.onboarded ? mine : rState,
     other = base === mine ? rState : mine;
   /* Settings come from the side with more sessions, but exercises and routines are combined by id, so a custom
      exercise or routine made on the other device is not lost and its logged sets keep their name. A routine both hold

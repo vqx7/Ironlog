@@ -182,7 +182,9 @@ function phoneOf(dir, o = {}) {
   new Function('module', 'exports', 'require', 'localStorage', 'window', 'document', 'navigator', 'setTimeout', 'clearTimeout', 'Date', 'Math', 'indexedDB', 'IDBKeyRange', bundleOf(dir))(mod, mod.exports, require, localStorage, window, document, navigator, st, ct, D, M, idb, idb && IDBKeyRange);
   /* The switch runs as the app runs it, inside the rows' pass, one step of account work (rows.ts gatePass): a script that
      makes it at a moment of its own makes it so too, on a build with the one lock (2.91, gate.ts). */
-  const E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
+  let E = (P.E = mod.exports.accountWork && mod.exports.switchNow ? Object.create(mod.exports, { switchNow: { value: () => mod.exports.accountWork(() => mod.exports.switchNow()) } }) : mod.exports);
+  // From 2.96 an account is on its rows from its first sync and nothing switches it: a script written for the switch asks here whether it is.
+  if (!E.switchNow && mod.exports.rowsDecideHere && !fs.existsSync(path.join(dir, 'src', 'app', 'rowsswitch.ts'))) E = P.E = Object.create(mod.exports, { switchNow: { value: async () => { await P.settle(); return mod.exports.rowsDecideHere(); } } });
   // A question the app asks is answered Cancel, or by `P.ask` where a script gives one.
   E.setFx({ render: noop, rerenderKeepScroll: noop, toast: m => { P.toasts.push(String(m)); }, say: id => { P.toasts.push(E.wordsOf(id)); }, sayWith: (id, v) => { P.toasts.push(E.wordsOf(id, v)); }, undoToastHide: noop, setSaveState: noop, syncLine: noop, obGate: () => false, ask: async (...a) => (P.ask ? P.ask(...a) : 'cancel'), closeModal: noop, draftBack: noop });
   P.window = window; P.localStorage = localStorage; P.document = document;

@@ -1,0 +1,533 @@
+// How the log is saved (2.96): three rules, each on whole phones (tests/sim.js) against the account's own SQL (rowsdb.js).
+//   One way of saving: an account starts on its rows, or is moved to them once from its own documents, whole or not at
+//     all, and nothing is written before the account has answered how it is saved (rowsmove.ts).
+//   A deletion is noted when it happens, and only a noted one is sent; anything else missing here is fetched back
+//     (edits.ts noteGone, rowsync.ts fetchMissing).
+//   The log, its notes and the photo have one owner and move together (syncnotes.ts notesHeld, photo.ts photoHeld).
+// Each case answers with what went wrong, nothing when right. The last part breaks each rule on purpose in a copy of
+// the source: a case must then fail, or the suite does.
+//   SAVING_PART=cases|broken|walk node tests/saving.js     one part alone
+//   SAVING_CASE=<text> node tests/saving.js                the cases, or the broken rules, whose name holds the text
+//   SAVING_SRC=<commit or dir> node tests/saving.js        the cases on another build (the one before, to see them fail)
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const L = require('./repro/signlib');
+const { sourceAt } = require('./sim');
+const { rowsDb } = require('./rowsdb');
+const ROOT = path.join(__dirname, '..');
+/** 2.95.9, whose accounts were copied to rows beside their documents and switched after three days; and 2.76, which knew documents alone. */
+const BEFORE = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4', DOCS_ONLY = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
+const srcOf = s => (!s ? ROOT : /^[0-9a-f]{40}$/.test(s) ? sourceAt(s) : s);
+const PART = process.env.SAVING_PART || '', ONLY = process.env.SAVING_CASE || '';
+const part = p => !PART || PART.split(',').includes(p);
+let R, HERE = srcOf(process.env.SAVING_SRC), fails = 0, names = 0;
+const ok = (c, what, extra) => { if (!c) fails++; console.log((c ? 'ok   ' : 'FAIL ') + what + (c || extra === undefined ? '' : '  -> ' + JSON.stringify(extra).slice(0, 900))); };
+
+/* ---------- a world: one clock, its accounts and its phones ---------- */
+
+const live = r => r.body != null && !(r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev);
+const list = a => [...a].sort().join(',');
+class World {
+  constructor() { this.clock = { t: Date.UTC(2026, 11, 8, 10) }; this.until = L.untilOf(this.clock); this.out = []; this.seed = 1; }
+  bad(c, what, more) { if (!c) this.out.push(what + (more === undefined ? '' : ': ' + (typeof more === 'string' ? more : JSON.stringify(more)).slice(0, 300))); }
+  account(o = {}) { const name = 'sv' + ++names; const C = L.accountOf({ rows: { R, name, ...o } }); C.name = name; return C; }
+  /** A phone on the build at `dir`, its requests going to the account of whoever is signed in. */
+  async phone(name, accts, { seed, ls, dir = HERE, ...o } = {}) {
+    const T = await L.phoneOf(dir, { name, clock: this.clock, seed: ++this.seed, storage: ls || new Map(), ...o }).start(seed);
+    const net = T.net;
+    const raws = Object.fromEntries(Object.entries(accts).map(([id, C]) => [id, C.dbFor(T.name, net)]));
+    T.AUTHK = L.AUTHK; T.accts = accts;
+    const who = () => { const s = T.ls.get(L.AUTHK); if (!s) throw Object.assign(new Error('Signed out'), { code: 'revoked' }); return s; };
+    const db = {
+      rows: Object.fromEntries(['push', 'pull', 'digest', 'list', 'guarded'].map(k => [k, async (...a) => raws[who()].rows[k](...a)])),
+      doc: p => ({ get: async () => raws[who()].doc(p).get(), setIf: async (d, s) => raws[who()].doc(p).setIf(d, s) }),
+      collection: p => ({ get: async () => raws[who()].collection(p).get() })
+    };
+    T.window.ironlogCloud = async () => { const s = T.ls.get(L.AUTHK); return s ? { db, userId: s } : null; };
+    return T;
+  }
+  async signIn(P, id = 'u') { await this.until(P, L.signIn(P, id)); await this.round(P); }
+  async signOut(P, remove) { await this.until(P, L.signOut(P, remove)); }
+  /** `n` syncs of each phone, a minute apart. */
+  async round(...a) { const n = typeof a[a.length - 1] === 'number' ? a.pop() : 2; for (let i = 0; i < n; i++) for (const P of a) { this.clock.t += 61000; await this.until(P, P.tick()); await this.until(P, P.sync()); } }
+  /** The phone's page closed and opened again on what its storage holds, by the build at `dir`. */
+  async reopen(P, dir = P.dir) { await this.until(P, P.settle()); return this.opened(P, dir); }
+  /** The phone's page killed as it stands, and opened again. */
+  async opened(P, dir = P.dir) {
+    P.frozen = new Promise(() => {}); // the page that was: it does nothing more
+    const Q = await this.phone(P.name, P.accts, { ls: P.ls, dir });
+    if (Q.ls.get(L.AUTHK)) { Q.starting = Q.E.cloudInit(); await this.until(Q, Q.starting); }
+    return Q;
+  }
+  /** The account on its rows: at once on this build, by the switch of the build before on an older one. */
+  async onRows(P) { await this.until(P, P.settle()); if (P.E.switchNow) { if (!P.E.rowsDecideHere() && !(await this.until(P, P.E.switchNow()))) { /* read below */ } await this.round(P); } this.bad(P.E.rowsDecideHere(), P.name + "'s account is not on its rows"); }
+  /** Entry `hit` of the phone's database left as a torn write leaves it. */
+  async damage(P, hit) {
+    await this.until(P, P.settle());
+    const db = P.E.kept.db;
+    const ids = await new Promise(res => { const q = db.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => res(q.result); });
+    const k = ids.find(x => (typeof hit === 'string' ? x === hit : hit.test(x)));
+    if (k === undefined) throw new Error('no such entry: ' + hit + ' in ' + ids.join(' '));
+    await new Promise(res => { const tx = db.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ t: '{"sessions":[{"id"', n: 5, b: '' }, k); tx.oncomplete = res; });
+    return k;
+  }
+}
+const sess = P => list(P.state().sessions.map(s => s.id));
+const bodyw = P => list(P.state().bodyweights.map(b => b.id + ':' + b.kg));
+const trash = P => list(P.state().trash.map(t => t.id));
+const layoutOf = async C => { const r = (await C.rows()).find(x => x.kind === 'meta' && x.id === 'layout'); return r ? JSON.parse(r.body) : null; };
+const acctSess = async C => list((await C.rows()).filter(r => r.kind === 'session' && live(r)).map(r => r.id));
+/** What a lifter sees of a log, as text: every list, Recently deleted, the open workout and the settings. */
+const seen = P => { const S = P.state(), by = a => [...a].sort((x, y) => (x.id < y.id ? -1 : 1)); return P.E.canon({ s: by(S.sessions), c: by(S.cardio), b: by(S.bodyweights), m: by(S.measurements || []), e: by(S.exercises), r: S.routines, t: by(S.trash).map(x => ({ id: x.id, kind: x.kind, data: x.data })), d: S.draft || null, u: S.settings.userName, u2: S.settings.restSec }); };
+const mk = L.mkSession;
+const seedOf = (ids, extra) => S => { for (const [id, d] of ids) S.sessions.push(mk(id, d)); S.settings.onboarded = true; S.settings.userName = 'made up'; if (extra) extra(S); };
+const DAYS = [['s1', '2026-11-16'], ['s2', '2026-11-03'], ['s3', '2026-10-27'], ['s4', '2026-10-20']];
+const weigh = S => { S.bodyweights.push({ id: 'b1', date: '2026-11-01', kg: 80, demo: false }, { id: 'b2', date: '2026-11-08', kg: 99, demo: false }); };
+const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
+const openWorkout = id => ({ id, date: '2026-12-08', dayIdx: 0, dayName: 'Day 1', startedAt: 1, ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }, { w: 60, r: 8, rir: 2, done: false }] }] });
+/** An account saved in documents alone, by a phone on 2.76 (`before`: on 2.95.9, its rows copied beside them): the account, that phone, and what it shows. */
+async function inDocs(W, { before = false, seed = seedOf(DAYS, S => { weigh(S); S.cardio.push({ id: 'c1', date: '2026-11-05', kind: 'run', min: 20 }); }), work = true } = {}) {
+  const C = W.account();
+  const P = await W.phone('P', { u: C }, { seed, dir: srcOf(before ? BEFORE : DOCS_ONLY) });
+  await W.signIn(P);
+  if (work) {
+    P.E.act(() => { const S = P.state(), s = S.sessions.find(x => x.id === 's4'); P.E.toTrash('session', s); S.sessions = S.sessions.filter(x => x !== s); });
+    P.edit(S => { S.draft = P.E.normalize({ draft: openWorkout('w1') }).draft; });
+    await W.round(P);
+  }
+  return { C, P, was: seen(P) };
+}
+/** The documents of an account, as text. */
+const docsText = C => JSON.stringify([...C.store.entries()].filter(([k]) => k.startsWith('data/users/')).sort());
+
+/* ---------- the cases ---------- */
+
+const CASES = {
+  /* ----- one way of saving ----- */
+  async 'a new account starts on its rows, and no document is written'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS, weigh) });
+    await W.signIn(P);
+    W.bad(P.E.rowsDecideHere(), 'the rows do not decide');
+    W.bad(C.writes.length === 0, 'documents written', C.writes.length);
+    W.bad((await acctSess(C)) === sess(P), 'the account holds', await acctSess(C));
+    const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    W.bad(seen(Q) === seen(P), 'the second phone shows another log', sess(Q));
+  },
+  async 'two phones, each with a log, start one new account at the same moment'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf([['p1', '2026-11-16']]) }), Q = await W.phone('Q', { u: C }, { seed: seedOf([['q1', '2026-11-10']]) });
+    // Q signs in inside P's first request for how the account is saved, so both read an empty account.
+    let inside = null;
+    P.hook = async (kind, when) => { if (kind === 'rows-push' && when === 'before' && !inside) { P.hook = null; inside = L.signIn(Q, 'u'); await W.until(Q, inside); await W.until(Q, Q.settle()); } };
+    await W.until(P, L.signIn(P, 'u')); await W.round(P, Q, 3);
+    W.bad(sess(P) === 'p1,q1' && sess(Q) === 'p1,q1', 'the two logs did not join', [sess(P), sess(Q)]);
+    W.bad((await acctSess(C)) === 'p1,q1', 'the account holds', await acctSess(C));
+    W.bad(C.writes.length === 0, 'documents written', C.writes.length);
+  },
+  async 'no answer to the first questions: nothing is written, and the account opens when it answers'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
+    for (const kind of ['rows-pull', '*']) for (const when of ['before', 'after']) {
+      const Q = await W.phone('Q', { u: C }, { seed: seedOf([['q-' + (kind === '*' ? 'any' : 'pull') + when, '2026-12-01']]) });
+      const rowsWere = (await C.rows()).length, docsWere = docsText(C);
+      Q.drop = { kind, when, n: 3 };
+      await W.until(Q, L.signIn(Q, 'u')); await W.until(Q, Q.settle());
+      W.bad(docsText(C) === docsWere, `${kind} ${when}: documents written`);
+      if (Q.drop.n > 0) W.bad((await C.rows()).length === rowsWere, `${kind} ${when}: rows written`);
+      W.bad(/q-/.test(sess(Q)), `${kind} ${when}: the phone's own log is gone`);
+      W.bad(Q.E.cloud.status !== 'synced' && Q.E.cloud.status !== 'paused', `${kind} ${when}: says`, Q.E.cloud.status);
+      await W.round(Q, 3);
+      W.bad(sess(Q).includes('s1') && /q-/.test(sess(Q)) && Q.E.cloud.status === 'synced', `${kind} ${when}: not in step afterwards`, [sess(Q), Q.E.cloud.status]);
+    }
+    W.bad(C.writes.filter(w => w.who === 'Q').length === 0, 'Q wrote documents');
+  },
+  async 'an account in documents is moved whole, and its documents stay as they were'(W) {
+    for (const before of [false, true]) {
+      const { C, P, was } = await inDocs(W, { before }), how = before ? 'copied beside' : 'documents alone';
+      const docs = docsText(C);
+      const N = await W.reopen(P, HERE); await W.round(N);
+      W.bad((await layoutOf(C))?.decides === 'rows', how + ': the rows do not decide');
+      W.bad(seen(N) === was, how + ': the phone that updated shows another log', [sess(N), trash(N), bodyw(N)]);
+      const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+      W.bad(seen(Q) === was, how + ': a new phone shows another log', [sess(Q), trash(Q), bodyw(Q), !!Q.state().draft]);
+      W.bad(docsText(C) === docs, how + ': the documents changed');
+      W.bad(!N.errors().length && !Q.errors().length, how + ': errors', [...N.errors(), ...Q.errors()]);
+    }
+  },
+  async 'the profile photo moves with the account'(W) {
+    const { C, P } = await inDocs(W, { before: true, work: false });
+    P.localStorage.setItem(P.E.KEY + '.photo', PHOTO);
+    P.localStorage.setItem(P.E.KEY + '.photoSync', JSON.stringify({ uid: 'u', et: W.clock.t, up: true }));
+    await W.until(P, P.E.photoFlush()); await W.round(P);
+    W.bad([...C.store.keys()].some(k => /photo/.test(k)), 'the photo is not in the documents (the case tests nothing)');
+    const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    W.bad(Q.localStorage.getItem(Q.E.KEY + '.photo') === PHOTO, 'the new phone has no photo');
+    W.bad(Q.E.rowsDecideHere(), 'the account was not moved');
+  },
+  async 'the move cut at any request, the app closed there, ends whole at the next opening'(W) {
+    let cuts = 0;
+    for (const before of [false, true]) for (const when of ['before', 'after']) for (let k = 1; k < 40; k++) {
+      const { C, P, was } = await inDocs(W, { before, seed: seedOf(DAYS, weigh) });
+      const docs = docsText(C), at = `${before ? 'copied beside' : 'documents alone'}, request ${k} cut ${when}`;
+      await W.until(P, P.settle()); P.frozen = new Promise(() => {});
+      const N = await W.phone('P', P.accts, { ls: P.ls });
+      let n = 0, cut = false;
+      N.hook = async (kind, w) => { if (w === when && ++n === k) cut = true; if (cut) throw Object.assign(new Error('offline'), { code: 'unavailable' }); };
+      N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.until(N, N.settle());
+      if (!cut) break;
+      cuts++;
+      W.bad(docsText(C) === docs, at + ': the documents changed');
+      W.bad(seen(N) === was, at + ': the phone lost something');
+      const M = await W.opened(N); await W.round(M, 3);
+      W.bad(M.E.rowsDecideHere() && M.E.cloud.status === 'synced', at + ': not moved at the next opening', [M.E.cloud.status, M.errors().slice(-2)]);
+      W.bad(seen(M) === was, at + ': the phone shows another log', sess(M));
+      const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+      W.bad(seen(Q) === was, at + ': a new phone shows another log', [sess(Q), trash(Q), bodyw(Q)]);
+      if (W.out.length) return;
+    }
+    W.bad(cuts > 12, 'the move was cut only', String(cuts));
+  },
+  async 'two phones move one account at the same moment'(W) {
+    const { C, P, was } = await inDocs(W);
+    const Q = await W.phone('Q', { u: C }); // a new phone, signing in inside each of the other's writes in turn
+    const N = await W.phone('P', P.accts, { ls: P.ls }); P.frozen = new Promise(() => {});
+    let done = false;
+    N.hook = async (kind, when) => { if (kind === 'rows-push' && when === 'before' && !done) { done = true; await W.until(Q, L.signIn(Q, 'u')); await W.until(Q, Q.settle()); } };
+    N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.round(N, Q, 3);
+    W.bad(done, 'the second phone never came in between');
+    W.bad(seen(N) === was && seen(Q) === was, 'the phones show another log', [sess(N), sess(Q)]);
+    W.bad((await layoutOf(C))?.decides === 'rows', 'the rows do not decide');
+  },
+  async 'a document that cannot be read: nothing is moved, the phone keeps its log and says so'(W) {
+    for (const [how, spoil] of [['not JSON', d => { d.json = '{"sessions":[{"id"'; }], ['no text', d => { delete d.json; }]]) {
+      const { C, P, was } = await inDocs(W);
+      const key = [...C.store.keys()].find(k => /\/s-/.test(k)), good = C.store.get(key);
+      const d = JSON.parse(good); spoil(d); C.store.set(key, JSON.stringify(d));
+      const docs = docsText(C);
+      const N = await W.reopen(P, HERE); await W.round(N);
+      W.bad((await layoutOf(C))?.decides !== 'rows', how + ': the account was moved without it');
+      W.bad(docsText(C) === docs, how + ': the documents changed');
+      W.bad(seen(N) === was, how + ': the phone lost something', sess(N));
+      W.bad(/could not be read/.test(String(N.E.cloud.err || '')), how + ': the phone says', [N.E.cloud.status, N.E.cloud.err]);
+      C.store.set(key, good); await W.round(N, 3);
+      W.bad((await layoutOf(C))?.decides === 'rows' && seen(N) === was, how + ': not moved once it reads', N.E.cloud.status);
+    }
+  },
+  async 'a row the account did not take is found before the account is moved'(W) {
+    const { C, P, was } = await inDocs(W);
+    await W.until(P, P.settle()); P.frozen = new Promise(() => {});
+    // One row of the first write lost on the way, as no server should: the write answered, the row not there.
+    const dbFor = C.dbFor; let lost = 0;
+    C.dbFor = (who, net) => { const db = dbFor(who, net), push = db.rows.push; return { ...db, rows: { ...db.rows, push: (rows, top) => push(!lost && rows.some(r => r.kind === 'session') ? (lost++, rows.filter(r => r !== rows.find(x => x.kind === 'session'))) : rows, top) } }; };
+    const N = await W.phone('P', P.accts, { ls: P.ls });
+    N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.until(N, N.settle());
+    W.bad(lost === 1, 'no row was lost (the case tests nothing)');
+    W.bad((await layoutOf(C))?.decides !== 'rows', 'the account was moved without it');
+    await W.round(N, 3); const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    W.bad((await layoutOf(C))?.decides === 'rows' && seen(Q) === was && seen(N) === was, 'not whole after the next syncs', [sess(N), sess(Q)]);
+  },
+  async 'weigh-ins an old build kept in the core document are moved with it'(W) {
+    const { C, P } = await inDocs(W, { work: false });
+    const key = [...C.store.keys()].find(k => /\/core$/.test(k)), d = JSON.parse(C.store.get(key)), core = JSON.parse(d.json);
+    core.bodyweights = [{ id: 'old1', date: '2025-03-01', kg: 77 }]; d.json = JSON.stringify(core); C.store.set(key, JSON.stringify(d));
+    P.frozen = new Promise(() => {});
+    const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    W.bad(bodyw(Q) === 'b1:80,b2:99,old1:77', 'a new phone shows', bodyw(Q));
+    W.bad((await layoutOf(C))?.decides === 'rows', 'the account was not moved');
+  },
+  async 'a record deleted from the documents since its row was copied stays deleted'(W) {
+    const { C, P } = await inDocs(W, { before: true, work: false });
+    // An older phone that knows no rows deletes them: the documents say so, the rows do not.
+    const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O);
+    O.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's3'); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); }); await W.round(O, 1);
+    W.bad((await acctSess(C)).includes('s3'), 'the rows no longer hold it (the case tests nothing)');
+    P.frozen = new Promise(() => {});
+    const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    W.bad(sess(Q) === 's1,s2,s4' && bodyw(Q) === 'b2:99', 'a new phone shows', [sess(Q), bodyw(Q)]);
+  },
+  async 'a phone that was away during the move keeps what it did, and brings nothing deleted back'(W) {
+    const { C, P } = await inDocs(W, { work: false });
+    const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O);
+    // O goes offline and works; P deletes for good, then updates and moves the account; O updates and comes back.
+    O.off = true;
+    O.edit(S => { S.sessions.push(mk('o1', '2026-12-07')); S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's2'); S.draft = O.E.normalize({ draft: openWorkout('w9') }).draft; });
+    P.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's3'); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); }); await W.round(P, 1);
+    const N = await W.reopen(P, HERE); await W.round(N);
+    W.bad(N.E.rowsDecideHere(), 'the account was not moved');
+    O.off = false; await W.until(O, O.tick());
+    const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
+    for (const X of [O2, N]) {
+      W.bad(!sess(X).includes('s3') && !bodyw(X).includes('b1'), X.name + ' shows what was deleted for good', [sess(X), bodyw(X)]);
+      W.bad(sess(X).includes('o1') && X.state().sessions.find(s => s.id === 's1').notes === 'typed on O', X.name + ' lacks what was done on O', sess(X));
+      W.bad(!!X.state().draft && X.state().draft.id === 'w9', X.name + ' has not the open workout');
+    }
+    W.bad(sess(O2) === sess(N), 'the phones differ', [sess(O2), sess(N)]);
+  },
+  async 'a phone still on the build before reads and writes the moved account'(W) {
+    const { C, P } = await inDocs(W, { before: true });
+    const O = await W.phone('O', { u: C }, { dir: srcOf(BEFORE) }); await W.signIn(O);
+    const N = await W.reopen(P, HERE); await W.round(N);
+    W.bad(N.E.rowsDecideHere(), 'the account was not moved');
+    N.edit(S => { S.sessions.push(mk('n1', '2026-12-08')); }); await W.round(N, O, 2);
+    O.edit(S => { S.sessions.push(mk('o1', '2026-12-08')); S.sessions = S.sessions.filter(s => s.id !== 's3'); }); await W.round(O, N, 2);
+    W.bad(sess(O) === sess(N) && sess(N) === 'n1,o1,s1,s2', 'the phones show', [sess(O), sess(N)]);
+    W.bad(O.E.cloud.status === 'synced', 'the older phone says', O.E.cloud.status);
+  },
+  async 'an account the build before switched back is moved again, with what was done on both phones'(W) {
+    const C = W.account();
+    const O = await W.phone('O', { u: C }, { seed: seedOf(DAYS, weigh), dir: srcOf(BEFORE) }); await W.signIn(O);
+    if (!O.E.rowsDecideHere() && !(await W.until(O, O.E.switchNow()))) { /* read by the next line */ }
+    await W.round(O); W.bad(O.E.rowsDecideHere(), 'the account was not on its rows');
+    const N = await W.phone('N', { u: C }); await W.signIn(N);
+    N.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's4'); }); await W.round(N, O);
+    let back = null; await W.until(O, (async () => { back = await O.E.switchBack(); })());
+    W.bad(back === 'done', 'the older phone did not switch back (the case tests nothing)', String(back));
+    N.off = true; N.edit(S => { S.sessions.push(mk('n1', '2026-12-08')); }); N.off = false;
+    O.edit(S => { S.sessions.push(mk('o1', '2026-12-08')); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); });
+    await W.round(O, N, 4);
+    W.bad((await layoutOf(C))?.decides === 'rows', 'the account was not moved again');
+    for (const X of [O, N]) W.bad(sess(X) === 'n1,o1,s1,s2,s3' && bodyw(X) === 'b2:99', X.name + ' shows', [sess(X), bodyw(X), X.E.cloud.status]);
+  },
+  async 'a document an older phone saves in the middle of the move reaches the rows'(W) {
+    // After each request of the move in turn: the account's documents may still be written until the last one.
+    let tried = 0;
+    for (let k = 1; k < 20; k++) {
+      const { C, P } = await inDocs(W, { work: false });
+      const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O);
+      await W.until(P, P.settle()); P.frozen = new Promise(() => {});
+      const N = await W.phone('P', P.accts, { ls: P.ls });
+      let n = 0, done = false;
+      N.hook = async (kind, when) => { if (when !== 'after' || ++n !== k) return; N.hook = null; if ((await layoutOf(C))?.decides === 'rows') return; done = true; N.hook = null; O.edit(S => { S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's3'); S.sessions.push(mk('o1', '2026-12-08')); }); await W.until(O, O.flush()); };
+      N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.until(N, N.settle());
+      if (!done) break;
+      tried++;
+      await W.round(N, 2); const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
+      for (const X of [N, O2]) W.bad(sess(X) === 'o1,s1,s2,s4' && X.state().sessions.find(s => s.id === 's1').notes === 'typed on O', `after request ${k}: ${X.name} shows`, [sess(X), X.E.cloud.status]);
+      if (W.out.length) return;
+    }
+    W.bad(tried > 4, 'the move was met only', String(tried));
+  },
+  async 'rows with nothing that says how they are read are never written over'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P); P.frozen = new Promise(() => {});
+    await R.admin(`delete from public.records where user_id = $1 and kind = 'meta' and id = 'layout'`, [R.uuidOf(C.name)]);
+    const were = JSON.stringify(await C.rows());
+    const Q = await W.phone('Q', { u: C }, { seed: seedOf([['q1', '2026-12-01']]) }); await W.signIn(Q);
+    W.bad(JSON.stringify(await C.rows()) === were && C.writes.filter(w => w.who === 'Q').length === 0, 'something was written over them');
+    W.bad(sess(Q) === 'q1', 'the phone shows', sess(Q));
+    W.bad(/nothing this app can read/.test(String(Q.E.cloud.err || '')), 'the phone says', [Q.E.cloud.status, Q.E.cloud.err]);
+  },
+  async 'after a sync that failed and one that went through, the next failure waits the shortest time'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
+    for (let k = 0; k < 4; k++) {
+      P.drop = { kind: '*', when: 'before', n: 1 }; P.edit(S => { S.sessions[0].notes = 'a' + k; }); await W.until(P, P.flush());
+      const bad = P.E.cloud.retry; P.drop = null; P.edit(S => { S.sessions[0].notes = 'b' + k; }); await W.until(P, P.flush());
+      W.bad(P.E.cloud.status === 'synced' && bad === 1 && P.E.cloud.retry === 0, `failure ${k + 1}: the wait is`, [bad, P.E.cloud.retry, P.E.cloud.status]);
+    }
+  },
+
+  /* ----- a deletion is noted when it happens ----- */
+  async 'a damaged entry of the phone\'s log comes back from the account, whichever it is'(W) {
+    for (const hit of [/^s-/, /^b-/, 'core', 'draft']) {
+      const C = W.account();
+      const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS, S => { weigh(S); S.cardio.push({ id: 'c1', date: '2026-11-05', kind: 'run', min: 20 }); S.routines[0].name = 'My Own Plan'; S.exercises.push({ ...S.exercises[0], id: 'mine1', name: 'My Own Lift' }); }) });
+      await W.signIn(P); await W.onRows(P);
+      P.edit(S => { S.draft = P.E.normalize({ draft: openWorkout('w1') }).draft; }); await W.round(P);
+      const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+      const was = seen(Q); W.bad(was === seen(P), hit + ': the phones were not in step');
+      let k; try { k = await W.damage(P, hit); } catch (e) { W.bad(false, String(e.message)); continue; }
+      const P2 = await W.reopen(P); await W.round(P2, Q, 3);
+      W.bad(seen(P2) === was, `${k} damaged: the phone shows another log`, [sess(P2), bodyw(P2), trash(P2), P2.state().routines.map(r => r.name).join('/'), !!P2.state().draft]);
+      W.bad(seen(Q) === was, `${k} damaged: the other phone lost`, [sess(Q), bodyw(Q), trash(Q), Q.state().routines.map(r => r.name).join('/'), !!Q.state().draft]);
+    }
+  },
+  async 'a damaged entry with no account: everything else opens, and the entry is kept aside'(W) {
+    for (const hit of [/^s-/, 'core']) {
+      const P = await W.phone('P', {}, { seed: seedOf(DAYS, weigh) });
+      const k = await W.damage(P, hit), P2 = await W.reopen(P);
+      const left = P2.state().sessions.length;
+      W.bad(k === 'core' ? sess(P2) === sess(P) && bodyw(P2) === bodyw(P) : left > 0 && bodyw(P2) === bodyw(P), k + ' damaged: the phone shows', [sess(P2), bodyw(P2)]);
+      W.bad(P2.localStorage.getItem(P2.E.KEY + '.corrupt') !== null || [...P2.ls.keys()].some(x => /corrupt|unread|bad/.test(x)), k + ' damaged: nothing kept aside', [...P2.ls.keys()]);
+    }
+  },
+  async 'every way a lifter deletes something reaches the other phone and stays deleted'(W) {
+    const WAYS = {
+      'to Recently deleted': [P => P.E.act(() => { const S = P.state(), s = S.sessions.find(x => x.id === 's1'); P.E.toTrash('session', s); S.sessions = S.sessions.filter(x => x !== s); }), X => !sess(X).includes('s1') && trash(X) === 's1'],
+      'to Recently deleted, then for good': [async P => { WAYS['to Recently deleted'][0](P); await W.round(P, 1); P.edit(S => { S.trash = []; }); }, X => !sess(X).includes('s1') && trash(X) === ''],
+      'a weigh-in': [P => P.edit(S => { S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); }), X => bodyw(X) === 'b2:99'],
+      'an exercise of their own': [P => P.edit(S => { S.exercises = S.exercises.filter(e => e.id !== 'mine1'); }), X => !X.state().exercises.some(e => e.id === 'mine1')],
+      'a cardio entry, the log replaced whole': [P => P.E.act(() => P.E.setState(P.E.normalize({ ...P.state(), cardio: [] })), { whole: true }), X => X.state().cardio.length === 0],
+      'Undo of a session added': [async P => { P.E.act(() => { P.state().sessions.push(mk('u1', '2026-12-07')); }, { undo: true }); await W.round(P, 1); P.E.undoStep(); }, X => !sess(X).includes('u1')],
+      'the workout discarded': [P => P.edit(S => { S.draft = null; }), X => !X.state().draft],
+      'a session moved to another month, then deleted for good': [async P => { P.edit(S => { S.sessions.find(s => s.id === 's1').date = '2026-09-02'; }); await W.round(P, 1); P.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's1'); }); }, X => sess(X) === 's2,s3,s4']
+    };
+    for (const how of ['open', 'killed', 'offline', 'tab']) for (const [name, [go, right]] of Object.entries(WAYS)) {
+      const C = W.account(), G = how === 'tab' ? L.tabGroup() : null;
+      const P = await W.phone('P', { u: C }, { group: G || undefined, seed: seedOf(DAYS, S => { weigh(S); S.cardio.push({ id: 'c1', date: '2026-11-05', kind: 'run', min: 20 }); S.exercises.push({ ...S.exercises[0], id: 'mine1', name: 'My Own Lift' }); S.draft = openWorkout('w1'); }) });
+      await W.signIn(P); await W.onRows(P);
+      const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+      W.bad(seen(P) === seen(Q), 'the phones were not in step');
+      let X = P;
+      if (how === 'offline' || how === 'killed') P.off = !/then for good|Undo|another month/.test(name);
+      if (how === 'tab') { const T = await W.phone('P2', { u: C }, { group: G }); T.starting = T.E.cloudInit(); await W.until(T, T.starting); await go(T); T.off = true; await W.until(T, T.settle()); await L.turns(5); }
+      else await go(P);
+      if (how === 'killed') { await W.until(P, P.E.logWritten ? P.E.logWritten() : Promise.resolve()); X = await W.opened(P); }
+      X.off = false;
+      await W.round(X, Q, 3);
+      for (const Z of [X, Q]) W.bad(right(Z), `${name} (${how}): ${Z.name} shows`, [sess(Z), trash(Z), bodyw(Z), !!Z.state().draft]);
+      if (W.out.length > 6) return;
+    }
+  },
+  async 'the notes ahead of the log: a phone whose log fell back an hour deletes nothing'(W) {
+    const C = W.account();
+    const P = await W.phone('P', { u: C }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
+    // The log as it was, kept; an hour's work agreed with the account; then the database gone back to the copy.
+    const keep = P.E.normalize(JSON.parse(JSON.stringify(P.state())));
+    P.edit(S => { S.sessions.push(mk('late1', '2026-12-08')); }); await W.round(P);
+    const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
+    const db = P.E.kept.db; await W.until(P, P.settle());
+    const ch = P.E.chunksOf(keep);
+    let back = 0;
+    await new Promise(res => { const tx = db.transaction('docs', 'readwrite'), o = tx.objectStore('docs'); const all = o.getAllKeys(); all.onsuccess = () => { for (const k of all.result) if (/^s-/.test(k) && !(k in ch)) { o.delete(k); back++; } }; tx.oncomplete = res; });
+    P.ls.delete(P.E.KEY + '.wal'); // the copy written ahead would bring it back by itself
+    const P2 = await W.reopen(P);
+    W.bad(back === 1, 'the log did not fall back (the case tests nothing)');
+    await W.round(P2, Q, 3);
+    W.bad(sess(P2) === 'late1,s1,s2,s3,s4' && sess(Q) === sess(P2), 'the phones show', [sess(P2), sess(Q)]);
+  },
+
+  /* ----- one owner ----- */
+  async 'a log set aside for its account comes back with its notes: what was deleted meanwhile stays deleted'(W) {
+    const C1 = W.account(), C2 = W.account();
+    const P = await W.phone('P', { u: C1, v: C2 }, { seed: seedOf(DAYS, weigh) }); await W.signIn(P); await W.onRows(P);
+    const V = await W.phone('V', { v: C2 }, { seed: seedOf([['v1', '2026-11-10']]) }); await W.signIn(V, 'v'); await W.onRows(V);
+    const Q = await W.phone('Q', { u: C1 }); await W.signIn(Q);
+    // A session made once the rows decide: no document ever held it.
+    Q.edit(S => { S.sessions.push(mk('s9', '2026-12-05')); S.bodyweights.push({ id: 'b9', date: '2026-12-05', kg: 90, demo: false }); }); await W.round(Q, P);
+    W.bad(sess(P).includes('s9'), 'P never had the new session');
+    await W.signOut(P, false); P.ask = async () => 'alt'; await W.signIn(P, 'v');
+    W.bad(sess(P) === 'v1', 'P in the second account shows', sess(P));
+    Q.edit(S => { S.bodyweights = S.bodyweights.filter(b => b.id !== 'b9'); S.sessions = S.sessions.filter(x => x.id !== 's9' && x.id !== 's2'); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); S.bodyweights.find(b => b.id === 'b2').kg = 81; }); await W.round(Q, 3);
+    await W.signOut(P, true); await W.signIn(P); await W.round(P, Q, 3);
+    for (const X of [P, Q]) W.bad(sess(X) === 's1,s3,s4' && bodyw(X) === 'b2:81', X.name + ' shows', [sess(X), bodyw(X)]);
+    W.bad((await acctSess(C2)) === 'v1', 'the second account holds', await acctSess(C2));
+  },
+  async 'a deletion not yet sent when its log is set aside is sent when it comes back, and never to the other account'(W) {
+    const C1 = W.account(), C2 = W.account();
+    const P = await W.phone('P', { u: C1, v: C2 }, { seed: seedOf(DAYS, weigh) }); await W.signIn(P); await W.onRows(P);
+    // The other account holds records of the same ids, as a backup file opened on two accounts leaves them.
+    const V = await W.phone('V', { v: C2 }, { seed: seedOf(DAYS, weigh) }); await W.signIn(V, 'v'); await W.onRows(V);
+    const Q = await W.phone('Q', { u: C1 }); await W.signIn(Q);
+    P.off = true; P.edit(S => { S.sessions = S.sessions.filter(x => x.id !== 's2'); }); await W.until(P, P.tick());
+    await W.signOut(P, false); P.off = false; P.ask = async () => 'alt'; await W.signIn(P, 'v'); await W.round(P, V, 2);
+    W.bad((await acctSess(C2)) === 's1,s2,s3,s4', 'the other account lost', await acctSess(C2));
+    await W.signOut(P, true); await W.signIn(P); await W.round(P, Q, 3);
+    for (const X of [P, Q]) W.bad(sess(X) === 's1,s3,s4', X.name + ' shows', sess(X));
+  },
+  async 'a photo not yet sent never reaches another account'(W) {
+    const C1 = W.account(), C2 = W.account();
+    const P = await W.phone('P', { u: C1, v: C2 }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
+    const V = await W.phone('V', { v: C2 }, { seed: seedOf([['v1', '2026-11-10']]) }); await W.signIn(V, 'v'); await W.onRows(V);
+    P.off = true; W.clock.t += 5000;
+    P.localStorage.setItem(P.E.KEY + '.photo', PHOTO);
+    P.localStorage.setItem(P.E.KEY + '.photoSync', JSON.stringify({ uid: 'u', et: W.clock.t, up: true }));
+    await W.signOut(P, false); P.off = false; P.ask = async () => 'alt'; await W.signIn(P, 'v'); await W.round(P, V, 2);
+    W.bad(!(await C2.rows()).some(r => r.kind === 'photo' && r.body && r.body.includes('QUJD')), 'the other account holds the photo');
+    W.bad(V.localStorage.getItem(V.E.KEY + '.photo') !== PHOTO, "the other account's phone shows it");
+  }
+};
+/* Each rule taken out in a copy of the source ([module, text, in its place]), and the case that must then fail: a rule no
+   case holds is a rule the next change can break unseen. */
+const BROKEN = [
+  ['the note that a move has begun', [['rowsmove', "    if (!L) {\n      const said", "    if (Math.random() > 2) {\n      const said"]], 'the move cut at any request'],
+  ['who decides, in that note', [['rowsmove', "{ made: uid(), decides: 'docs',", '{ made: uid(),']], 'a document an older phone saves in the middle'],
+  ['a document that cannot be read stopping the move', [['rowsmove', 'if (docs.unread.length) {', 'if (docs.unread.length > 999) {']], 'a document that cannot be read'],
+  ['the rows read back and compared', [['rowsmove', 'if (left.length) {', 'if (left.length > 999) {']], 'a row the account did not take'],
+  ['rows with no layout left alone', [['rowsmove', "if (!L && got.rows.size) return 'lost';", '']], 'rows with nothing that says'],
+  ['a row no document holds taken out', [['rowsmove', "if (s && s.place === 'log' && !docs.copies.has(g.k))", "if (s && s.place === 'good')"]], 'a record deleted from the documents'],
+  ['weigh-ins in an old core read', [['rowsread', "if (d.id === 'core') for (const [k, c] of oldBody(", "if (d.id === 'none') for (const [k, c] of oldBody("]], 'weigh-ins an old build kept'],
+  ['a document saved during the move looked at', [['rowsync', 'if (await oneLook(R, got.rows, docs)) got', 'if (docs.unread.length > 999) got']], 'a document an older phone saves in the middle'],
+  ['what was deleted before the move, on a phone that was away', [['rowsync', '!docs.copies.has(k) && !docs.unread.length) {', '!docs.copies.has(k) && docs.unread.length > 999) {']], 'a phone that was away during the move'],
+  ['the wait begun again after a good sync', [['rowsync', '  cloud.retry = 0;\n', '']], 'after a sync that failed'],
+  ['what is missing fetched back', [['rowsync', '  fetchMissing(N, W);\n', '']], 'a damaged entry of the phone'],
+  ['a missing record told from a deleted one', [['rowsync', 'cloud.gone[k] !== undefined', 'cloud.gone[k] !== null']], 'the notes ahead of the log'],
+  ['a deletion noted', [['edits', '      cloud.gone[k] = at();\n', '']], 'every way a lifter deletes'],
+  ['the notes of deletions saved', [['syncnotes', 'gone: Object.keys(cloud.gone).length ? cloud.gone : undefined', 'gone: undefined']], 'every way a lifter deletes'],
+  ['the rest of a log read when its core does not', [['logstore', 'if (!read && !docs.size) return null;', 'if (!read) return null;']], 'a damaged entry with no account'],
+  ['an entry that does not read kept aside', [['logstore', "if (typeof text === 'string') unreadableKeep(text);", '']], 'a damaged entry with no account'],
+  ["the rows' notes set aside with the log", [['sync', '{ ...notesHeld(), rows: rowsKept(from, notesEpNow()) }', '{ ...notesHeld() }']], 'a log set aside for its account'],
+  ['the photo sent only to its owner', [['photo', "return n && n.uid !== '' && me && n.uid !== me ? null : photoOf(", 'return n && !me ? null : photoOf(']], 'a photo not yet sent']
+];
+/** The broken copies made, taken away as the suite ends. */
+const copies = [];
+process.on('exit', () => { for (const d of copies) fs.rmSync(d, { recursive: true, force: true }); });
+/** A copy of the source with `pairs` ([module, text, in its place]) replaced; a text no longer there fails the suite. */
+function brokenCopy(pairs) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-saving-'));
+  fs.cpSync(path.join(ROOT, 'src', 'app'), path.join(dir, 'src', 'app'), { recursive: true });
+  for (const [m, a, b] of pairs) {
+    const f = path.join(dir, 'src', 'app', m + '.ts'), t = fs.readFileSync(f, 'utf8');
+    if (t.split(a).length !== 2) throw new Error(`${m}.ts holds the text of a broken copy ${t.split(a).length - 1} times: ${a.slice(0, 60)}`);
+    fs.writeFileSync(f, t.replace(a, () => b));
+  }
+  copies.push(dir);
+  return dir;
+}
+/** The histories: phones on this build; two tabs and a phone; accounts of 2.95.9 and of 2.76, each phone updating when it comes to it. */
+const WALKS = {
+  'two phones': () => ({ dirs: [HERE, HERE], switched: true, reopens: true }),
+  'two tabs and a phone': () => ({ dirs: [HERE, HERE, HERE], tabs: { 1: 0 }, switched: true, reopens: true }),
+  'from 2.95.9': () => ({ dirs: [srcOf(BEFORE), srcOf(BEFORE)], update: HERE, switchable: true, noswitch: true, updates: true, reopens: true }),
+  'from 2.76': () => ({ dirs: [srcOf(DOCS_ONLY), HERE], update: HERE, switchable: true, noswitch: true, updates: true, reopens: true })
+};
+/** Runs the cases on the source at `dir`: what went wrong, by case. */
+async function run(dir, only = Object.keys(CASES)) {
+  const was = HERE; HERE = dir;
+  const out = {};
+  for (const k of only) {
+    const W = new World();
+    try { await CASES[k](W); } catch (e) { W.out.push('stopped: ' + String((e && e.stack) || e).split('\n').slice(0, 3).join(' | ')); }
+    out[k] = W.out;
+  }
+  HERE = was;
+  return out;
+}
+
+(async () => {
+  R = await rowsDb();
+  if (part('cases')) for (const k of Object.keys(CASES).filter(k => k.includes(ONLY))) {
+    const t0 = Date.now(), got = (await run(HERE, [k]))[k];
+    ok(!got.length, k, got.slice(0, 5));
+    if (process.env.SAVING_TIME) console.log('     ' + (Date.now() - t0) + ' ms');
+  }
+  if (part('broken')) for (const [name, pairs, held] of BROKEN.filter(b => b[0].includes(ONLY))) {
+    const cases = Object.keys(CASES).filter(k => k.startsWith(held));
+    if (cases.length !== 1) { ok(false, `${name}: the case that holds it`, held); continue; }
+    try { const got = (await run(brokenCopy(pairs), cases))[cases[0]]; ok(got.length > 0, `with "${name}" taken out, a case fails`, held); } catch (e) { ok(false, `${name}: broken copy`, String(e.message)); }
+  }
+  /* Whole histories (simlib.js, whose rules say what a lifter's log must hold): the page closed and opened again, one
+     entry of the log damaged in between, and phones updating from a build before, in any order with everything else. */
+  if (part('walk')) {
+    const { history, told } = require('./simlib');
+    const from = Number(process.env.SAVING_FROM || 1), n = Number(process.env.SAVING_SEEDS || 14), cfgs = WALKS;
+    for (const [name, o] of Object.entries(cfgs)) {
+      if (process.env.SAVING_WALK && !process.env.SAVING_WALK.split(',').includes(name)) continue;
+      const bad = []; let hurts = 0, moved = 0;
+      for (let seed = from; seed < from + n; seed++) {
+        let r;
+        try { r = await history({ ...o(), rows: R, name: 'walk-' + name + ++names, seed, steps: 60, strict: true, midst: seed % 2 === 0 }); } catch (e) { bad.push(`seed ${seed} stopped: ${String((e && e.stack) || e).split('\n').slice(0, 3).join(' | ')}`); continue; }
+        hurts += r.hurts.length; if (r.switchedAt >= 0) moved++;
+        const said = [...r.fails.map(f => f.rule + ': ' + f.said), ...r.errors.filter(e => !(r.hurts.length && /^\w+: (load|rows-missing): /.test(e)))]; // what the app logs of the damage itself
+        if (said.length) { bad.push(`seed ${seed}: ${said.slice(0, 2).join(' | ')}`); if (process.env.SAVING_TELL) console.log(`seed ${seed}: ${told(r.script)}`); }
+      }
+      ok(!bad.length && hurts > 0, `${name}: ${n} histories of 60 actions, ${hurts} entries damaged, hold every rule of a lifter's log`, bad.slice(0, 6));
+      ok(moved === n, `${name}: every account ends on its rows`, moved);
+    }
+  }
+  await R.close();
+  console.log(fails ? `${fails} FAILED` : 'ALL PASS');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.log('FAIL crash', e); process.exit(1); });

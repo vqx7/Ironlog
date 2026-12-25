@@ -54,9 +54,15 @@ export function photoOf(v: unknown): string | null {
   return typeof v === 'string' && PHOTO_SHAPE.test(v) ? v : null;
 }
 
-/** The photo the phone holds, signed in or not: what the sync sends and compares. */
+/* The photo is its account's, and is read here alone: a copy noted for another account (kept by "Keep on This Phone and
+   Sign Out" with a change that account had not taken, or left by a sign-out stopped half way) is no photo of the account
+   signed in now, so it is neither shown nor sent there. It stays with its note until its own account signs in again, or
+   the account here has a photo. */
+/** The photo the phone holds for the account signed in, or for the one it was last changed in while none is (above): what the sync sends and compares. */
 export function photoHeld(): string | null {
-  return photoOf(prefGet(PHOTO_KEY));
+  const n = photoNote(),
+    me = cloud.uid || (acct.user && acct.user.id);
+  return n && n.uid !== '' && me && n.uid !== me ? null : photoOf(prefGet(PHOTO_KEY));
 }
 
 /** Whether the photo at `url` is a square at a side an older build kept it at (OLD_EDGES), so that picked again it
