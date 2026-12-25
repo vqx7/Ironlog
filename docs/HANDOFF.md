@@ -22,8 +22,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
 - **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
   3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
-  one system and every file read against the plan; V gets one page with what changes and all the questions, and nothing
-  after 2.96 is built before his answer.
+  one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
+  every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
@@ -68,7 +68,9 @@ the session started from an old copy.
 1. 2.96 after it went live: a workout logged on each of V's two phones, then "Copy Diagnostics" from each, and the
    "Accounts on documents" and "App errors" queries read by V. Then "Erase Everything" and "Remove Photo" delete the old
    copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
-2. V's one page on the plan (`private/system-review/page.md`), and his answers. Then the master plan is rewritten to match.
+2. 2.96.1, asked of V on 2026-12-25: a save swaps the open workout, so an answer or an Undo changes nothing (NEW-467, with
+   its script and both parts of the fix). Nothing of it is built. The review of 2.96 is in `docs/REVIEWS.md`.
+   V answered the one page on the plan the same day: every recommendation. The master plan is rewritten to match.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
@@ -84,7 +86,7 @@ the session started from an old copy.
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
 - "Copy Diagnostics" from each of his two phones, after a workout on 2.96.
-- His answers to the one page on the plan. Nothing after 2.96 is built before them.
+- His go for 2.96.1 (NEW-467). The training release starts with its one page of rules, now that his answers are in.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
