@@ -7,6 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const H = require('./h');
 const { start, quietHibp } = require('./fake-supabase');
 const { NET_MS } = require('../scripts/config');
@@ -1221,17 +1222,22 @@ async function from_r80b() {
     await fake.close();
 }
 
-/* ---------- S-34: one row per record, first phase: the built app, its own account code (scripts/cloud-supabase.js)
-   and the SQL of SUPABASE.md, Part 8, on a real Postgres engine behind the stand-in server. tests/rows.js checks the
-   rules on whole histories in Node; here the page is the one a phone opens. ---------- */
-async function rows_first_phase() {
-  const ok = okAs('S-34');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-rows-'));
-  fs.cpSync(SRC, tmp, { recursive: true });
+/* ---------- S-34 and S-35: one way of saving (2.96), on the built app, its own account code (scripts/cloud-supabase.js)
+   and the SQL of SUPABASE.md, Parts 8 and 9, on a real Postgres engine behind the stand-in server. tests/saving.js and
+   tests/rows.js check the rules on whole histories in Node; here the page is the one a phone opens. ---------- */
+/** The stand-in server serving the built app at `SRC`, with phones to open on it. */
+async function phonesOn(src, tag) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-' + tag + '-'));
   const PW = 'correct horse 9';
   const fake = await start(tmp);
-  const ip = path.join(tmp, 'index.html');
-  fs.writeFileSync(ip, H.cspFix(fs.readFileSync(ip, 'utf8').replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
+  /** Puts the built app at `dir` on the server, pointed at the stand-in account, as a release does. */
+  const serve = dir => {
+    for (const f of fs.readdirSync(tmp)) fs.rmSync(path.join(tmp, f), { recursive: true, force: true });
+    fs.cpSync(dir, tmp, { recursive: true });
+    const ip = path.join(tmp, 'index.html');
+    fs.writeFileSync(ip, H.cspFix(fs.readFileSync(ip, 'utf8').replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
+  };
+  serve(src);
   const APP = fake.base + '/ironlog/';
   const browser = await H.engine.launch();
   const errors = [];
@@ -1245,7 +1251,7 @@ async function rows_first_phase() {
     await page.goto(APP); await ready();
     await page.evaluate(() => { localStorage.setItem('ironlog.v1.installLater', '1'); localStorage.setItem('ironlog.v1.tipWake', '1'); const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); });
     const D = { ctx, page, ev: (f, a) => page.evaluate(f, a) };
-    /** Synced, and the rows' own pass, which runs after the sync, ended. */
+    /** Synced, and the sync's own pass over the rows ended. */
     D.settled = async () => {
       const synced = await page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
       await wait(300);
@@ -1253,172 +1259,162 @@ async function rows_first_phase() {
       return synced;
     };
     D.reload = async () => { await page.reload(); await ready(); await wait(1200); await D.settled(); };
-    D.signIn = async email => {
+    D.close = () => page.evaluate(() => { if (window.__ironlog.ui.modal) { const x = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"]'); if (x) x.click(); } });
+    D.signIn = async (email, synced = true) => {
       await page.click('#saveState'); await wait(250); await page.click('#modal [data-act="acctOpen"][data-mode="signin"]'); await wait(200);
       await page.fill('#modal [data-abind="email"]', email); await page.fill('#modal [data-abind="pw"]', PW);
       await page.click('#modal [data-act="acctSubmit"]');
       await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 });
-      await D.settled(); await wait(1500); await D.settled();
-      await page.evaluate(() => { if (window.__ironlog.ui.modal) { const x = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"]'); if (x) x.click(); } });
+      if (synced) { await D.settled(); await wait(1500); await D.settled(); } else await wait(3000);
+      await D.close();
     };
     D.pull = async () => { await page.evaluate(() => window.__ironlog.sync()); await wait(800); await D.settled(); };
-    /** What Settings > "More" shows of the rows, and what "Copy diagnostics" holds. */
-    D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const line = document.getElementById('rowsLine'); const more = document.querySelector('#view [data-mkey="more"]'); return { line: line ? line.textContent : null, copy: !!(more && more.querySelector('[data-act="diagCopy"]')) }; });
+    D.edit = async (f, a) => { await page.evaluate(([src, a]) => { const L = window.__ironlog, f = new Function('return ' + src)(); L.act(() => f(L.state, a, L)); L.render(); }, [String(f), a]); await wait(1800); await D.settled(); };
+    /** Settings > "More", opened: what it says of the account, and which buttons it has. */
+    D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const line = document.getElementById('rowsLine'); const more = document.querySelector('#view [data-mkey="more"]'); return { line: line ? line.textContent : null, copy: !!(more && more.querySelector('[data-act="diagCopy"]')), text: more ? more.innerText : '', all: document.getElementById('view').innerText }; });
+    /** The log a lifter sees, by session: its id and note. */
+    D.log = () => page.evaluate(() => window.__ironlog.state.sessions.map(s => s.id + ':' + s.notes).sort().join());
     return D;
   }
-  const mk = (id, date, note) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Day', routineId: '', free: true, notes: note, ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, warm: false, drop: false }] }] });
+  return { fake, serve, device, errors, end: async () => { await browser.close(); await fake.close(); fs.rmSync(tmp, { recursive: true, force: true }); } };
+}
+const sessOf = (id, date, note) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Day', routineId: '', free: true, notes: note, ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, warm: false, drop: false }] }] });
+const put = (D, list) => D.ev(s => { const L = window.__ironlog; L.state.sessions = s; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); }, list);
+const liveRow = r => r.body !== null && !(r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev);
+/** The sessions the rows hold: each id, its note, and whether it is in the log. */
+const rowSess = rows => rows.filter(r => r.kind === 'session').map(r => r.id + ':' + JSON.parse(r.body).notes + ':' + (liveRow(r) ? 'log' : 'deleted')).sort().join();
+const layoutRow = rows => { const L = rows.find(r => r.kind === 'meta' && r.id === 'layout'); return L ? JSON.parse(L.body) : null; };
+/** The documents of user `U`, as text. */
+const docsOf = (fake, U) => JSON.stringify([...fake.rows.values()].filter(r => r.user_id === U.id).map(r => [r.path, r.data]).sort());
+const CLEAN = /^Saving by rows since .+, 0 differences$/;
+async function one_way() {
+  const ok = okAs('S-34');
+  const { fake, device, errors, end } = await phonesOn(SRC, 'rows');
   const asked = () => fake.log.filter(l => /\/rest\/v1\/(rpc\/)?records/.test(l));
-  const U = fake.addUser('rows@example.com', PW);
+  const U = fake.addUser('rows@example.com', 'correct horse 9'), V2 = fake.addUser('new@example.com', 'correct horse 9'), BAD = fake.addUser('part@example.com', 'correct horse 9');
 
-  // ---- The project has no rows tables yet (their SQL not run): the app asks once a visit, shows nothing, syncs as before.
+  // ---- A project with no rows tables (their SQL not run): the app asks once a visit, shows nothing, and syncs all the same.
   const A = await device();
-  await A.ev(s => { const L = window.__ironlog; L.state.sessions = s; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); }, [mk('r1', '2026-11-03', 'one'), mk('r2', '2026-10-20', 'two')]);
+  await put(A, [sessOf('r1', '2026-11-03', 'one'), sessOf('r2', '2026-10-20', 'two')]);
   await A.signIn('rows@example.com');
   let more = await A.more();
-  ok(asked().length === 1 && /rpc\/records_pull/.test(asked()[0]) && more.line === null, 'a project without the rows tables: the app asks for the layout once, shows no "Rows check" line, and syncs', { asked: asked(), more });
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'edited before the tables'; }); });
-  await wait(2500); await A.settled();
+  ok(asked().length === 1 && /rpc\/records_pull/.test(asked()[0]) && more.line === null, 'a project without the rows tables: the app asks for them once, says nothing of rows, and syncs', { asked: asked(), line: more.line });
+  await A.edit(S => { S.sessions.find(s => s.id === 'r1').notes = 'edited before the tables'; });
   ok(asked().length === 1 && (await A.ev(() => window.__ironlog.cloudState().status)) === 'synced', 'and never asks again that visit, whatever is saved', asked());
+  const docs = docsOf(fake, U);
+  const BADDOCS = await device(); await put(BADDOCS, [sessOf('b1', '2026-11-03', 'one'), sessOf('b2', '2026-10-20', 'two')]); await BADDOCS.signIn('part@example.com');
 
-  // ---- The SQL run: at the next visit the log goes into the rows, and Settings > "More" says how the check stands.
+  // ---- The tables there: at the next visit the account, saved in documents until then, is moved whole, and its documents stay as they were.
   const R = await fake.recordsOn();
+  const rowsOf = async (u = U) => R.rows(u.id, 'records');
   await A.reload();
-  const rowsOf = async () => R.rows(U.id, 'records');
-  const live = r => r.body !== null && !(r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev);
   let rows = await rowsOf();
-  const sess = () => rows.filter(r => r.kind === 'session').map(r => r.id + ':' + JSON.parse(r.body).notes + ':' + (live(r) ? 'log' : 'deleted')).sort();
   more = await A.more();
-  ok(JSON.stringify(sess()) === JSON.stringify(['r1:edited before the tables:log', 'r2:two:log']) && rows.some(r => r.kind === 'meta' && r.id === 'layout') && rows.filter(r => r.kind === 'device').length === 1, 'with the tables: each session of the log is a row, with the layout and this phone\'s own row', { sess: sess(), kinds: [...new Set(rows.map(r => r.kind))] });
-  ok(more.line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete' && more.copy, 'Settings > "More" shows "Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete" and "Copy Diagnostics" under it', more);
-  await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]', { force: true }).catch(async () => { await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]'); });
+  const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
+  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:two:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
+  ok(docsOf(fake, U) === docs, 'and its documents stay as they were');
+  ok((await A.log()) === 'r1:edited before the tables,r2:two', 'the phone shows the same log', await A.log());
+  ok(CLEAN.test(more.line) && more.copy && !/Switch Back|Forget It|clean days/i.test(more.text), 'Settings > "More" says "Saving by rows since ..., 0 differences", with "Copy Diagnostics" and no "Switch Back" or "Forget It"', more.text);
+  await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]');
   await wait(300);
   const sheet = await A.ev(() => { const t = document.querySelector('#modal textarea'); return t ? t.value : ''; });
-  ok(/"rows": \{\s+"line": "Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete"/.test(sheet), 'the "Diagnostics" sheet holds the same line', sheet.slice(0, 300));
-  await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) { const x = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"]'); if (x) x.click(); } L.ui.tab = 'today'; L.render(); });
+  ok(/"rows": \{\s+"line": "Saving by rows since [^"]+, 0 differences"/.test(sheet), 'the "Diagnostics" sheet holds the same line', sheet.slice(0, 300));
+  await A.close(); await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
 
-  // ---- An edit and a delete made in the app reach the rows; the log and the documents are what they would be without rows.
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'edited with the tables'; }); });
-  await wait(2500); await A.settled();
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { const s = L.state.sessions.find(x => x.id === 'r2'); L.state.trash = [{ id: s.id, kind: 'session', date: '2026-11-23', data: JSON.parse(JSON.stringify(s)) }, ...L.state.trash]; L.state.sessions = L.state.sessions.filter(x => x.id !== 'r2'); }); });
-  await wait(2500); await A.settled();
+  // ---- An edit and a delete made in the app reach the rows, and no document.
+  await A.edit(S => { S.sessions.find(s => s.id === 'r1').notes = 'edited with the tables'; });
+  await A.edit(S => { const s = S.sessions.find(x => x.id === 'r2'); S.trash = [{ id: s.id, kind: 'session', date: '2026-11-23', data: JSON.parse(JSON.stringify(s)) }, ...S.trash]; S.sessions = S.sessions.filter(x => x.id !== 'r2'); });
   rows = await rowsOf();
   const r2 = rows.find(r => r.kind === 'session' && r.id === 'r2');
-  ok(JSON.stringify(sess()) === JSON.stringify(['r1:edited with the tables:log', 'r2:two:deleted']) && r2.gone_day === '2026-11-23' && r2.gone_good === false, 'an edit and a delete made in the app: the edited copy in its row, the deleted session\'s row marked with its day and its copy kept', { sess: sess(), r2: r2 && [r2.gone_day, r2.gone_good] });
+  ok(rowSess(rows) === 'r1:edited with the tables:log,r2:two:deleted' && r2.gone_day === '2026-11-23' && r2.gone_good === false && docsOf(fake, U) === docs, 'an edit and a delete made in the app: the edited copy in its row, the deleted session\'s row marked with its day and its copy kept, no document written', { sess: rowSess(rows), r2: r2 && [r2.gone_day, r2.gone_good] });
 
-  // ---- A second phone: the same log, and of the rows only its own device row added.
-  const before = JSON.stringify(rows.filter(r => r.kind !== 'device'));
+  // ---- A second phone: the same log, and nothing of the account written again.
+  const before = JSON.stringify(rows);
   const B = await device();
   await B.signIn('rows@example.com');
   rows = await rowsOf();
-  const bLog = await B.ev(() => window.__ironlog.state.sessions.map(s => s.id + ':' + s.notes).join());
-  ok(bLog === 'r1:edited with the tables' && JSON.stringify(rows.filter(r => r.kind !== 'device')) === before && rows.filter(r => r.kind === 'device').length === 2 && (await B.more()).line === 'Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete', 'a second phone signed in: the same log, no row of the log written again, its own device row added, its check clean', { bLog, devices: rows.filter(r => r.kind === 'device').length, line: (await B.more()).line, wait: await B.ev(() => JSON.parse((localStorage.getItem('ironlog.v1.rownotes') ?? localStorage.getItem('ironlog.v1.rows')) || '{}').wait), changed: rows.filter(r => r.kind !== 'device' && !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
+  ok((await B.log()) === 'r1:edited with the tables' && JSON.stringify(rows) === before && CLEAN.test((await B.more()).line), 'a second phone signed in: the same log, no row written, its check clean', { log: await B.log(), line: (await B.more()).line, changed: rows.filter(r => !before.includes(JSON.stringify(r))).map(r => r.kind + '/' + r.id) });
 
-  // ---- The account's layout asks for a build newer than this one: this build stops syncing and says to update; the log stays.
-  const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
-  const layout = JSON.parse(rows.find(r => r.kind === 'meta' && r.id === 'layout').body);
-  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, decides: 'rows', level: LEVEL + 1 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
-  const docsBefore = JSON.stringify([...fake.rows.values()].filter(r => r.user_id === U.id).map(r => r.data.json));
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'typed after the switch'; }); });
-  await wait(2500); await A.pull(); await A.pull();
-  const st = await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); return { c: L.cloudState(), shown: document.getElementById('view').innerText.includes('Update the app to keep saving to your account. Your log stays on this phone.'), note: L.state.sessions.find(s => s.id === 'r1').notes, line: (document.getElementById('rowsLine') || {}).textContent }; });
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'typed later still'; }); });
-  await wait(2500); await A.pull();
-  const docsAfter = [...fake.rows.values()].filter(r => r.user_id === U.id).map(r => r.data.json).join();
-  ok(st.c.status === 'offline' && st.c.err === 'Update the app to keep saving to your account. Your log stays on this phone.' && st.shown && st.line === 'Rows check: this account needs a newer version of the app', 'an account whose layout asks for a newer build: the app stops syncing and Settings says "Update the app to keep saving to your account. Your log stays on this phone."', st);
-  ok(!docsAfter.includes('typed later still') && (await A.ev(() => window.__ironlog.state.sessions.find(s => s.id === 'r1').notes)) === 'typed later still', 'nothing typed after that is written to the account, and it stays in the log on the phone', { docsBefore: docsBefore.length });
+  // ---- A new account, on a phone with a log: on its rows from the start, with no document ever written.
+  const N = await device();
+  await put(N, [sessOf('n1', '2026-11-03', 'mine')]);
+  await N.signIn('new@example.com');
+  ok(rowSess(await rowsOf(V2)) === 'n1:mine:log' && layoutRow(await rowsOf(V2)).decides === 'rows' && docsOf(fake, V2) === '[]', 'a new account is on its rows from the start, and no document is written for it', { sess: rowSess(await rowsOf(V2)), docs: docsOf(fake, V2).slice(0, 200) });
+
+  // ---- A document of an account that cannot be read: nothing is moved or written, the phone keeps its log and says so, and the app's error log tells the owner.
+  for (const r of fake.rows.values()) if (r.user_id === BAD.id && /\/s-2026-10/.test(r.path)) r.data = { ...r.data, json: '{"sessions":[{"id":"b2"' };
+  const badDocs = docsOf(fake, BAD);
+  const Q = await device(); await put(Q, [sessOf('q1', '2026-11-20', 'typed here')]);
+  await Q.signIn('part@example.com', false);
+  const q = await Q.more();
+  const told = fake.errors.filter(e => e.row && e.row.area === 'rows-move');
+  ok(docsOf(fake, BAD) === badDocs && (await rowsOf(BAD)).length === 0 && /q1:typed here/.test(await Q.log()) && /Part of your account could not be read\. Nothing in it was changed, and your log stays on this phone\./.test(q.all), 'a document that cannot be read: nothing of the account changes, the phone keeps its log and says so in Settings', { rows: (await rowsOf(BAD)).length, log: await Q.log(), said: q.all.match(/[^\n]*account[^\n]*/g) });
+  ok(told.length >= 1 && /documents that cannot be read: s-2026-10/.test(told[0].row.message), 'and the app\'s error log says which document, so the owner sees it', fake.errors.map(e => e.row).slice(0, 3));
+
+  // ---- The account asks for a build newer than this one: this build stops syncing and says to update; the log stays.
+  const layout = layoutRow(rows);
+  await R.call(U.id, 'records', 'push', [[{ kind: 'meta', id: 'layout', body: JSON.stringify({ ...layout, level: LEVEL + 1 }), t: Date.now() + 1000, dev: 'dev-new', a: 0 }]]);
+  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'r1').notes = 'typed after the account asked'; }); });
+  await wait(2500); await A.ev(() => window.__ironlog.sync()); await wait(1500);
+  const st = { c: await A.ev(() => window.__ironlog.cloudState()), more: await A.more() };
+  ok(st.c.status === 'offline' && st.c.err === 'Update the app to keep saving to your account. Your log stays on this phone.' && st.more.all.includes(st.c.err) && !/Saving by rows/.test(st.more.line || ''), 'an account that asks for a newer build: the app stops syncing and Settings says "Update the app to keep saving to your account. Your log stays on this phone."', { c: st.c, line: st.more.line });
+  ok(rowSess(await rowsOf()) === 'r1:edited with the tables:log,r2:two:deleted' && (await A.log()) === 'r1:typed after the account asked', 'nothing typed after that is written to the account, and it stays in the log on the phone', { rows: rowSess(await rowsOf()), log: await A.log() });
   ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
-  await browser.close();
-  await fake.close();
+  await end();
 }
 
-/* ---------- S-35: the switch to the rows by itself, on the built app, and Switch back (2.79). The live build, one
-   phone, the SQL of SUPABASE.md Parts 8 and 9 behind the stand-in server: Settings > "More" counts the clean days, the
-   account switches by itself at the third, its documents are then refused, a change is saved as its row, a second
-   phone signs in to it, and Switch back by taps puts the documents back with everything in them. ---------- */
-async function rows_switch() {
+/** The live app's own build, made from the repository at commit `at` as it was published. */
+function builtAt(at) {
+  const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-built-'));
+  execFileSync('sh', ['-c', `git -C "${root}" archive ${at} | tar -x -C "${dir}"`]);
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  execFileSync('node', ['scripts/build.js'], { cwd: dir, stdio: 'pipe' });
+  return path.join(dir, 'dist');
+}
+/* A real update: two phones on 2.95.9 (build r153), their account saved in its documents, a workout open on one and a
+   profile photo. The first updates and moves the account; the other goes on with 2.95.9's page open, then updates. */
+async function real_update() {
   const ok = okAs('S-35');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-switch-'));
-  fs.cpSync(SRC, tmp, { recursive: true });
-  const PW = 'correct horse 9';
-  const fake = await start(tmp);
-  const ip = path.join(tmp, 'index.html');
-  fs.writeFileSync(ip, H.cspFix(fs.readFileSync(ip, 'utf8').replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
-  const APP = fake.base + '/ironlog/';
+  const old = builtAt('b30f55c4b23d8f5197dc610dbe8836ced615b4d4');
+  const { fake, serve, device, errors, end } = await phonesOn(old, 'update');
   const R = await fake.recordsOn();
-  const browser = await H.engine.launch();
-  const errors = [];
-  const DAY = 24 * 3600000;
-  let now = Date.now();
-  async function device() {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
-    await quietHibp(ctx);
-    const page = await ctx.newPage();
-    // The phone's clock, moved on a day at a time between visits: the daily check counts days by it.
-    await page.clock.setSystemTime(now);
-    page.on('pageerror', e => errors.push('page error: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 4\d\d/.test(m.text())) errors.push('console: ' + m.text()); });
-    const ready = () => page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
-    await page.goto(APP); await ready();
-    await page.evaluate(() => { localStorage.setItem('ironlog.v1.installLater', '1'); localStorage.setItem('ironlog.v1.tipWake', '1'); const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); });
-    const D = { ctx, page, ev: (f, a) => page.evaluate(f, a) };
-    D.settled = async () => {
-      const synced = await page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
-      await wait(300);
-      await page.waitForFunction(() => !window.__ironlog.rowsBusy(), null, { timeout: 15000 }).catch(() => {});
-      return synced;
-    };
-    D.signIn = async email => {
-      await page.click('#saveState'); await wait(250); await page.click('#modal [data-act="acctOpen"][data-mode="signin"]'); await wait(200);
-      await page.fill('#modal [data-abind="email"]', email); await page.fill('#modal [data-abind="pw"]', PW);
-      await page.click('#modal [data-act="acctSubmit"]');
-      await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 });
-      await D.settled(); await wait(1500); await D.settled();
-      await page.evaluate(() => { if (window.__ironlog.ui.modal) { const x = document.querySelector('#modal [data-act="mClose"], #modal .sheet-h [aria-label="Close"]'); if (x) x.click(); } });
-    };
-    /** The next day: the clock a day on, the app opened again. */
-    D.nextDay = async () => { now += DAY; await page.clock.setSystemTime(now); await page.reload(); await ready(); await wait(1200); await D.settled(); await wait(800); await D.settled(); };
-    D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const line = document.getElementById('rowsLine'); return { line: line ? line.textContent : null, back: !!document.querySelector('#view [data-act="rowsBack"]') }; });
-    return D;
-  }
-  const mk = (id, date, note) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Day', routineId: '', free: true, notes: note, ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, warm: false, drop: false }] }] });
-  const U = fake.addUser('switch@example.com', PW);
-  const layout = async () => { const L = (await R.rows(U.id, 'records')).find(r => r.kind === 'meta' && r.id === 'layout'); return L ? JSON.parse(L.body) : null; };
-  const docNote = id => { for (const [k, r] of fake.rows) if (k.startsWith(U.id + ' ')) { try { const j = JSON.parse(r.data.json); const x = (j.sessions || []).find(z => z.id === id); if (x) return x.notes; } catch (e) { /* a document that is not a log */ } } return null; };
-
+  const U = fake.addUser('update@example.com', 'correct horse 9');
+  const rowsOf = async () => R.rows(U.id, 'records');
   const A = await device();
-  const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
-  await A.ev(s => { const L = window.__ironlog; L.state.sessions = s; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render(); }, [mk('q1', '2026-11-03', 'one'), mk('q2', '2026-10-20', 'two')]);
-  await A.signIn('switch@example.com');
-  const days = [(await A.more()).line];
-  await A.nextDay(); days.push((await A.more()).line);
-  ok(/^Rows check: 1 of 3 clean days, 0 differences, 0 removed with no delete/.test(days[0]) && /^Rows check: 2 of 3 clean days/.test(days[1]) && (await layout()).decides === 'docs', 'Settings > "More" counts the clean days toward the switch, and the account does not switch before the third', days);
-  await A.nextDay();
-  const L3 = await layout(), m3 = await A.more();
-  ok(L3.decides === 'rows' && L3.level === LEVEL && /^Saving by rows since /.test(m3.line) && m3.back, 'on the third clean day the account switches by itself, and Settings says so with **Switch back**', { L3, m3 });
-  await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q1').notes = 'edited once the rows decide'; }); });
-  await wait(1500); await A.settled();
-  const row = (await R.rows(U.id, 'records')).find(r => r.kind === 'session' && r.id === 'q1');
-  ok(row && JSON.parse(row.body).notes === 'edited once the rows decide' && docNote('q1') === 'one', 'a change is then saved as its row, and the documents stay as they were at the switch', { row: row && row.body, doc: docNote('q1') });
-  const B = await device();
-  await B.signIn('switch@example.com');
-  ok((await B.ev(() => window.__ironlog.state.sessions.find(s => s.id === 'q1').notes)) === 'edited once the rows decide', 'a second phone signed in takes the log from the rows', await B.ev(() => (window.__ironlog.state.sessions.find(s => s.id === 'q1') || {}).notes));
-  await A.page.click('#view [data-act="rowsBack"]'); await wait(300);
-  await A.page.click('#modal [data-act="mOk"]');
-  await A.page.waitForFunction(() => (document.querySelector('#toast') || {}).textContent && /Switched back/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 }).catch(() => {});
-  await A.settled();
-  const Lb = await layout();
-  ok(Lb.decides === 'docs' && Lb.level === LEVEL && Lb.hold === true && Lb.made === L3.made && docNote('q1') === 'edited once the rows decide', 'Switch back by taps: the documents hold the log again, the layout says the documents decide, at this build\'s level (no phone on a build that drops its records writes them), with hold and the same made', { Lb, doc: docNote('q1') });
-  await B.ev(() => window.__ironlog.sync()); await wait(1500); await B.settled();
-  await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q2').notes = 'typed on B after Switch back'; }); });
-  await wait(2000); await B.settled();
-  ok(docNote('q2') === 'typed on B after Switch back' && !(await B.ev(() => /^Saving by rows/.test((document.getElementById('rowsLine') || {}).textContent || ''))), 'the other phone crosses back and saves to the documents again', docNote('q2'));
+  await put(A, [sessOf('u1', '2026-11-03', 'one'), sessOf('u2', '2026-10-20', 'two'), sessOf('u3', '2026-10-06', 'three')]);
+  await A.signIn('update@example.com');
+  await A.edit(S => { S.bodyweights.push({ id: 'w1', date: '2026-11-03', kg: 80, demo: false }); S.settings.userName = 'made up'; });
+  await A.edit((S, a, L) => { S.draft = L.normalize({ draft: { id: 'k1', date: '2026-11-24', dayIdx: 0, dayName: 'Day 1', startedAt: Date.now() - 600000, ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 2, done: true }, { w: 100, r: 5, rir: 2, done: false }] }] } }).draft; });
+  await A.page.click('#saveState'); await wait(300);
+  const png = await A.ev(() => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 300; const x = cv.getContext('2d'); x.fillStyle = '#c33'; x.fillRect(0, 0, 300, 300); return cv.toDataURL('image/png').split(',')[1]; });
+  await A.page.setInputFiles('#modal input[data-photo]', { name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await wait(2000); await A.close(); await A.settled();
+  const B = await device(); await B.signIn('update@example.com');
+  ok(layoutRow(await rowsOf()).decides === 'docs' && (await B.log()) === 'u1:one,u2:two,u3:three', '(set up) on 2.95.9 the account is saved in its documents, on two phones', { layout: layoutRow(await rowsOf()), b: await B.log() });
+  const seen = D => D.ev(() => { const L = window.__ironlog, S = L.state; const by = a => [...a].sort((x, y) => (x.id < y.id ? -1 : 1)); return L.canon ? L.canon({ s: by(S.sessions), b: S.bodyweights, d: S.draft, u: S.settings, r: S.routines, p: localStorage.getItem('ironlog.v1.photo') }) : JSON.stringify([by(S.sessions).map(s => [s.id, s.notes, s.date, s.ex]), S.bodyweights, S.draft && [S.draft.id, S.draft.ex], S.settings.userName, S.routines.map(r => r.id), localStorage.getItem('ironlog.v1.photo')]); });
+  const was = await seen(A), docs = docsOf(fake, U);
+
+  serve(SRC);
+  await A.reload();
+  const more = await A.more();
+  ok((await seen(A)) === was, 'updated: the same sessions, weigh-in, settings, photo and open workout, its set still ticked', { was: was.slice(0, 300), now: (await seen(A)).slice(0, 300) });
+  ok(layoutRow(await rowsOf()).decides === 'rows' && docsOf(fake, U) === docs && CLEAN.test(more.line), 'the account is on its rows, its documents as they were', { layout: layoutRow(await rowsOf()), line: more.line });
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+  await A.edit(S => { S.sessions.find(s => s.id === 'u1').notes = 'typed on the new app'; S.draft.ex[0].sets[1].done = true; });
+  await A.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 'u3'); });
+  await B.pull(); await B.pull();
+  ok((await B.log()) === 'u1:typed on the new app,u2:two', 'the other phone, still on 2.95.9, takes what the updated one did', await B.log());
+  await B.edit(S => { S.sessions.find(s => s.id === 'u2').notes = 'typed on 2.95.9'; }); await B.pull();
+  await A.pull(); await A.pull();
+  ok((await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9', 'and the updated one takes what it did', await A.log());
+  await B.reload(); await B.pull(); await A.pull();
+  ok((await seen(B)) === (await seen(A)) && (await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9' && (await B.ev(() => { const d = window.__ironlog.state.draft; return d && d.ex[0].sets.map(x => (x.done ? 'x' : '-')).join(''); })) === 'xx', 'both updated: one log on both, the workout open with both sets ticked', { a: await A.log(), b: await B.log() });
   ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
-  await browser.close();
-  await fake.close();
+  await end();
+  fs.rmSync(path.dirname(old), { recursive: true, force: true });
 }
 
 (async () => {
-  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', rows_first_phase], ['switch', rows_switch]]) {
+  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', one_way], ['switch', real_update]]) {
     if (ONLY && !ONLY.includes(name)) continue;
     await f();
   }

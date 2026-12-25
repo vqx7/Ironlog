@@ -94,22 +94,31 @@ async function history(o) {
   const pick = a => a[Math.floor(rnd() * a.length)];
   const skews = o.skews || [0, 0, 0];
   const phones = [];
+  /** A phone as a script holds it: whichever page of it is open now (openedAgain opens it anew). */
+  const heldOpen = (i, P) => {
+    const box = { P };
+    return new Proxy({}, {
+      get: (_, k) => (k === 'page' ? box.P : k === 'reopenedAs' ? U => { box.P = U; } : k === 'switch' ? () => onRows(i) : box.P[k]),
+      set: (_, k, v) => { box.P[k] = v; return true; }
+    });
+  };
   // The tabs of one phone share its storage (o.tabs).
   const groups = {};
   for (const j of Object.values(o.tabs || {})) groups[j] = groups[j] || tabGroup();
   const groupOf = i => groups[i] || (o.tabs && o.tabs[i] !== undefined ? groups[o.tabs[i]] : undefined);
   // The first phone's log, read as the app reads any log (normalize), before it ever signs in.
-  const A = await phoneOf(o.dirs[0], { name: 'A', clock, seed: 101, skew: skews[0], group: groupOf(0), env: o.env, noDb: o.noDb }).start(S => {
+  const dirs = o.dirs.map(d => o.from || d), updated = [];
+  const A = await phoneOf(dirs[0], { name: 'A', clock, seed: 101, skew: skews[0], group: groupOf(0), env: o.env, noDb: o.noDb }).start(S => {
     S.sessions.push(mkSession('s1', '2026-11-16'), mkSession('s2', '2026-11-03'), mkSession('s3', '2026-10-27'), mkSession('s4', '2026-10-20'));
     S.bodyweights.push({ id: 'w1', date: '2026-11-01', kg: 80, demo: false });
     S.cardio.push({ id: 'c1', date: '2026-11-04', kind: 'run', min: 20, hr: null, when: 'solo', note: 'start', demo: false });
     S.settings.userName = 'start'; S.settings.onboarded = true;
   });
-  clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); phones.push(A);
+  clock.t += 2000; await A.tick(); A.signIn(C); await A.sync(); phones.push(heldOpen(0, A));
   // o.switched: the account switched to its rows by the first phone once it synced; the others then sign in to it.
   // On a build that has one way of saving (2.96) the account is on its rows from its first sync.
   if (o.switched) { await A.settle(); if (A.E.switchNow ? !(await A.E.switchNow()) : !A.E.rowsDecideHere()) throw new Error('the account is not on its rows'); await A.sync(); }
-  for (let i = 1; i < o.dirs.length; i++) { const P = await phoneOf(o.dirs[i], { name: 'ABC'[i], clock, seed: 101 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start(); P.signIn(C); await P.sync(); phones.push(P); }
+  for (let i = 1; i < o.dirs.length; i++) { const P = await phoneOf(dirs[i], { name: 'ABC'[i], clock, seed: 101 + i, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start(); P.signIn(C); await P.sync(); phones.push(heldOpen(i, P)); }
   // What the lifter did, by record: every action that changed a log, with the phone, its place in the history and the round (the stretch between two moments when every phone had synced).
   const starter = {};
   /* Two tabs of one phone hold one log, so one workout at a time: a second workout started in the other tab, or one
@@ -134,14 +143,29 @@ async function history(o) {
   /* A phone on a build the account asks more of says to update and stops (raiseLevel, 2.83): in a mixed fleet
      (o.update, the source of this build) the lifter updates it before the rules are read, and it syncs again from what
      it kept, what it did while stopped included. */
-  const dirs = [...o.dirs], updated = [];
+  /** Phone `i`'s page closed: it does nothing more, and hears no other tab. */
+  const closed1 = i => { const P = phones[i].page, G = groupOf(i); P.frozen = new Promise(() => {}); if (G) G.tabs = G.tabs.filter(T => T !== P); };
   /** Phone `i`'s page opened again on what its storage holds, by the build at `dir`. */
   const openedAgain = async (i, dir) => {
-    const P = phones[i];
-    P.frozen = new Promise(() => {}); // the page that was does nothing more
+    const P = phones[i].page;
+    closed1(i);
     const U = await phoneOf(dir, { name: P.name, clock, storage: P.ls, seed: 151 + i + 7 * ++openings, skew: skews[i], group: groupOf(i), env: o.env, noDb: o.noDb }).start();
-    U.off = P.off; U.signIn(C); phones[i] = U; undos[i] = [];
+    U.off = P.off; U.signIn(C); phones[i].reopenedAs(U); undos[i] = [];
     if (dirs[i] !== dir) { dirs[i] = dir; updated.push(P.name); }
+  };
+  /* The account put on its rows by phone `i`. With o.from (the build before, whose accounts may still be in documents):
+     every phone is updated to its own build of o.dirs, as each lifter's phones are once a release is out, and phone `i`
+     syncs, which moves the account; a phone with no signal crosses when it is back. Answers whether the rows decide. */
+  const onRows = async i => {
+    if (o.from && switchSeq < 0) {
+      for (const Q of phones) await Q.settle();
+      for (let j = 0; j < phones.length; j++) if (dirs[j] !== o.dirs[j]) closed1(j);
+      for (let j = 0; j < phones.length; j++) if (dirs[j] !== o.dirs[j]) await openedAgain(j, o.dirs[j]);
+      await phones[i].sync();
+      switchedNow();
+    }
+    await phones[i].settle();
+    return !!phones[i].E.rowsDecideHere && phones[i].E.rowsDecideHere();
   };
   let openings = 0;
   const updateStopped = async () => {
@@ -359,7 +383,7 @@ async function history(o) {
       return;
     }
     // The account switched to its rows by this phone, where it may (its log in step with the account): every other phone learns of it and crosses.
-    if (x.op === 'switch') { if (switchSeq < 0 && P.E.switchNow && (await P.E.switchNow())) { switchedAt = round; switchSeq = seq; } clock.t += 1500; await P.tick(); return; }
+    if (x.op === 'switch') { if (o.from) await onRows(x.p % phones.length); else if (switchSeq < 0 && P.E.switchNow && (await P.E.switchNow())) { switchedAt = round; switchSeq = seq; } clock.t += 1500; await P.tick(); return; }
     /* **Switch back** from this phone (rowsswitch.ts), where the rows decide: what it answered is kept (backs). Once it is
        done the documents decide again, which hold one open workout an account, so the rules of a workout open or
        closed on each phone (decision 3) are the rows' alone and are checked no more. */

@@ -81,14 +81,14 @@ export const gotOf = (x: unknown): Got | null => {
     seq: ansNum(X['seq'])
   };
 };
-/** The rows changed since change number `n`, read in pages, the last copy of each; null when the account has no rows table. */
+/** The rows changed since change number `n`, read in pages, the last copy of each, with the account's own last change number (lower than `n` where the account is behind what this phone read); null when the account has no rows table. */
 export async function pullSince(
   R: CloudRows,
   n: number
 ): Promise<{ rows: Map<string, Got>; top: number; layout: unknown } | null> {
   const rows = new Map<string, Got>();
   let at = n,
-    top = n,
+    top = 0,
     layout: unknown = null;
   for (;;) {
     const p = rec(await soon(R.pull(at, PAGE)));
@@ -112,7 +112,7 @@ export async function pullSince(
     at = last;
     if (page.length < PAGE || !moved) break;
   }
-  return { rows, top: Math.max(top, at), layout };
+  return { rows, top, layout };
 }
 /** The record a row gives the log: where it is, its copy, and its day in Recently deleted. */
 export function takenOf(g: Got): Taken | null {

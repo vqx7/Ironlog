@@ -396,8 +396,11 @@ export interface Layout {
 }
 /** Reads the layout an answer carries (above); null where it carries none this build can read. */
 function layoutOf(v: unknown): Layout | null {
-  if (typeof v !== 'string') return null;
-  layoutBody = v;
+  layoutBody = typeof v === 'string' ? v : null;
+  return layoutBody === null ? null : layoutRead(layoutBody);
+}
+/** A layout's text read (above); null where it holds none this build can read. */
+function layoutRead(v: string): Layout | null {
   let L: Rec | null = null;
   try {
     L = rec(parseJson(v));
@@ -413,6 +416,9 @@ function layoutOf(v: unknown): Layout | null {
   const newer = (decides !== 'docs' && decides !== 'rows') || level > LEVEL;
   return { made: typeof L['made'] === 'string' ? L['made'] : null, decides, level, newer };
 }
+
+/** The id an answer's layout gives the account's rows, made as they began; null where the answer carries none. */
+export const madeIn = (v: unknown): string | null => (typeof v === 'string' ? (layoutRead(v)?.made ?? null) : null);
 
 /** Two texts in the order of their bytes, as the account orders them: by code point, which a comparison of UTF-16 units is not for characters past U+FFFF. */
 function bytesCmp(a: string, b: string): number {

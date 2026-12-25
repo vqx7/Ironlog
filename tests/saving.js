@@ -248,22 +248,30 @@ const CASES = {
     W.bad(sess(Q) === 's1,s2,s4' && bodyw(Q) === 'b2:99', 'a new phone shows', [sess(Q), bodyw(Q)]);
   },
   async 'a phone that was away during the move keeps what it did, and brings nothing deleted back'(W) {
-    const { C, P } = await inDocs(W, { work: false });
-    const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O);
-    // O goes offline and works; P deletes for good, then updates and moves the account; O updates and comes back.
-    O.off = true;
-    O.edit(S => { S.sessions.push(mk('o1', '2026-12-07')); S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's2'); S.draft = O.E.normalize({ draft: openWorkout('w9') }).draft; });
-    P.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's3'); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); }); await W.round(P, 1);
-    const N = await W.reopen(P, HERE); await W.round(N);
-    W.bad(N.E.rowsDecideHere(), 'the account was not moved');
-    O.off = false; await W.until(O, O.tick());
-    const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
-    for (const X of [O2, N]) {
-      W.bad(!sess(X).includes('s3') && !bodyw(X).includes('b1'), X.name + ' shows what was deleted for good', [sess(X), bodyw(X)]);
-      W.bad(sess(X).includes('o1') && X.state().sessions.find(s => s.id === 's1').notes === 'typed on O', X.name + ' lacks what was done on O', sess(X));
-      W.bad(!!X.state().draft && X.state().draft.id === 'w9', X.name + ' has not the open workout');
+    // `first`: O comes online on its old build before it updates; else it updates first.
+    for (const first of [false, true]) {
+      const { C, P } = await inDocs(W, { work: false });
+      const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O);
+      // O goes offline and works; P deletes for good, then updates and moves the account; O updates and comes back.
+      O.off = true;
+      O.edit(S => { S.sessions.push(mk('o1', '2026-12-07')); S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's2'); S.draft = O.E.normalize({ draft: openWorkout('w9') }).draft; });
+      P.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 's3'); S.bodyweights = S.bodyweights.filter(b => b.id !== 'b1'); S.sessions.push(mk('p9', '2026-12-06')); }); await W.round(P, 1);
+      const N = await W.reopen(P, HERE); await W.round(N);
+      W.bad(N.E.rowsDecideHere(), 'the account was not moved');
+      // On its old build O takes p9 in from the documents, which no longer take its writes. N then deletes p9, and O updates.
+      O.off = false;
+      if (first) { await W.until(O, O.tick()); await W.round(O, 2); }
+      if (first) W.bad(sess(O).includes('p9'), 'O never read the documents (the case tests nothing of p9)', sess(O));
+      N.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 'p9'); }); await W.round(N);
+      const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
+      for (const X of [O2, N]) {
+        W.bad(!sess(X).includes('s3') && !sess(X).includes('p9') && !bodyw(X).includes('b1'), X.name + ' shows what was deleted for good', [sess(X), bodyw(X)]);
+        W.bad(sess(X).includes('o1') && X.state().sessions.find(s => s.id === 's1').notes === 'typed on O', X.name + ' lacks what was done on O', sess(X));
+        W.bad(!!X.state().draft && X.state().draft.id === 'w9', X.name + ' has not the open workout');
+      }
+      W.bad(sess(O2) === sess(N), 'the phones differ', [sess(O2), sess(N)]);
+      if (W.out.length) return;
     }
-    W.bad(sess(O2) === sess(N), 'the phones differ', [sess(O2), sess(N)]);
   },
   async 'a phone still on the build before reads and writes the moved account'(W) {
     const { C, P } = await inDocs(W, { before: true });
@@ -299,12 +307,15 @@ const CASES = {
       await W.until(P, P.settle()); P.frozen = new Promise(() => {});
       const N = await W.phone('P', P.accts, { ls: P.ls });
       let n = 0, done = false;
-      N.hook = async (kind, when) => { if (when !== 'after' || ++n !== k) return; N.hook = null; if ((await layoutOf(C))?.decides === 'rows') return; done = true; N.hook = null; O.edit(S => { S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's3'); S.sessions.push(mk('o1', '2026-12-08')); }); await W.until(O, O.flush()); };
+      N.hook = async (kind, when) => { if (when !== 'after' || ++n !== k) return; N.hook = null; if ((await layoutOf(C))?.decides === 'rows') return; done = true; N.hook = null; O.edit(S => { S.sessions.find(s => s.id === 's1').notes = 'typed on O'; S.sessions = S.sessions.filter(s => s.id !== 's3'); S.sessions.push(mk('o1', '2026-12-08')); S.draft = O.E.normalize({ draft: openWorkout('w1') }).draft; }); await W.until(O, O.flush()); };
       N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.until(N, N.settle());
       if (!done) break;
       tried++;
-      await W.round(N, 2); const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
+      await W.round(N, 2);
+      W.bad(!!N.state().draft && N.state().draft.id === 'w1', `after request ${k}: the workout begun on O did not reach N before O updated`);
+      const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
       for (const X of [N, O2]) W.bad(sess(X) === 'o1,s1,s2,s4' && X.state().sessions.find(s => s.id === 's1').notes === 'typed on O', `after request ${k}: ${X.name} shows`, [sess(X), X.E.cloud.status]);
+      W.bad(!!N.state().draft && N.state().draft.id === 'w1', `after request ${k}: the workout begun on O is not open on ${N.name}`);
       if (W.out.length) return;
     }
     W.bad(tried > 4, 'the move was met only', String(tried));
@@ -318,6 +329,34 @@ const CASES = {
     W.bad(JSON.stringify(await C.rows()) === were && C.writes.filter(w => w.who === 'Q').length === 0, 'something was written over them');
     W.bad(sess(Q) === 'q1', 'the phone shows', sess(Q));
     W.bad(/nothing this app can read/.test(String(Q.E.cloud.err || '')), 'the phone says', [Q.E.cloud.status, Q.E.cloud.err]);
+  },
+  /* The database put back to an earlier day (a backup restored): the account is behind the phones. Neither may go on as
+     if the account still held what they last read: what was done since is on the phones, and goes back from them. */
+  async 'an account put back to an earlier day: what the phones did since is kept, and both go on hearing each other'(W) {
+    for (const whole of [false, true]) {
+      const tag = whole ? 'every row gone: ' : 'the rows of an earlier day: ';
+      const C = W.account(), id = R.uuidOf(C.name);
+      const A = await W.phone('A', { u: C }, { seed: seedOf(DAYS, weigh) }); await W.signIn(A); await W.onRows(A);
+      const B = await W.phone('B', { u: C }); await W.signIn(B); await W.round(A, B);
+      await R.admin(`create table public.earlier as select * from public.records where user_id = $1`, [id]);
+      A.edit(S => { S.sessions.find(s => s.id === 's1').notes = 'typed since'; S.sessions.push(mk('n1', '2026-12-08')); }); await W.round(A, B);
+      for (let i = 0; i < 6; i++) { B.edit(S => { S.sessions.find(s => s.id === 's2').notes = 'typed on B ' + i; }); await W.round(B, A, 1); }
+      B.edit(S => { S.bodyweights.push({ id: 'b3', date: '2026-12-08', kg: 81, demo: false }); }); await W.round(B, A);
+      await R.admin(`delete from public.records where user_id = $1`, [id]);
+      const cols = 'user_id, kind, id, body, t, dev, a, gone_saw, gone_saw_dev, gone_good, gone_t, gone_dev, gone_day, gone_clash, seq';
+      if (!whole) await R.admin(`insert into public.records (${cols}) select ${cols} from public.earlier`);
+      await R.admin(`drop table public.earlier`);
+      C.versions && C.versions.clear();
+      await W.round(A, B);
+      A.edit(S => { S.sessions.find(s => s.id === 's3').notes = 'typed after'; }); await W.round(A, B);
+      B.edit(S => { S.sessions.push(mk('n2', '2026-12-08')); }); await W.round(B, A);
+      const D = await W.phone('D', { u: C }); await W.signIn(D); await W.round(D);
+      W.bad((await layoutOf(C))?.decides === 'rows' && seen(D) === seen(A), tag + 'a phone signed in afterwards does not show the log', [sess(D), D.E.cloud.status, D.E.cloud.err]);
+      const notes = X => ['s1', 's2', 's3'].map(k => (X.state().sessions.find(s => s.id === k) || {}).notes).join('|');
+      for (const X of [A, B]) W.bad(sess(X) === 'n1,n2,s1,s2,s3,s4' && notes(X) === 'typed since|typed on B 5|typed after' && bodyw(X) === 'b1:80,b2:99,b3:81', tag + X.name + ' shows', [sess(X), notes(X), bodyw(X), X.E.cloud.status, X.E.cloud.err]);
+      W.bad((await acctSess(C)) === 'n1,n2,s1,s2,s3,s4', tag + 'the account holds', await acctSess(C));
+      if (W.out.length) return;
+    }
   },
   async 'after a sync that failed and one that went through, the next failure waits the shortest time'(W) {
     const C = W.account();
@@ -451,6 +490,10 @@ const BROKEN = [
   ['weigh-ins in an old core read', [['rowsread', "if (d.id === 'core') for (const [k, c] of oldBody(", "if (d.id === 'none') for (const [k, c] of oldBody("]], 'weigh-ins an old build kept'],
   ['a document saved during the move looked at', [['rowsync', 'if (await oneLook(R, got.rows, docs)) got', 'if (docs.unread.length > 999) got']], 'a document an older phone saves in the middle'],
   ['what was deleted before the move, on a phone that was away', [['rowsync', '!docs.copies.has(k) && !docs.unread.length) {', '!docs.copies.has(k) && docs.unread.length > 999) {']], 'a phone that was away during the move'],
+  ['a record the documents did not change left as its row', [['rowsrule', '  if (x.theirsAsAgreed) return KEEP;\n', '']], 'a document an older phone saves in the middle'],
+  ['the workout looked at too', [['rowsync', "if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);", '']], 'a document an older phone saves in the middle'],
+  ['the account told from the one the notes describe', [['rowsync', '  if (same) return false;', '  if (same || made !== null || got.top < N.n) return false;']], 'an account put back to an earlier day'],
+  ['an answer that names no layout read as none', [['rowsnotes', "layoutBody = typeof v === 'string' ? v : null", "layoutBody = typeof v === 'string' ? v : layoutBody"]], 'an account put back to an earlier day'],
   ['the wait begun again after a good sync', [['rowsync', '  cloud.retry = 0;\n', '']], 'after a sync that failed'],
   ['what is missing fetched back', [['rowsync', '  fetchMissing(N, W);\n', '']], 'a damaged entry of the phone'],
   ['a missing record told from a deleted one', [['rowsync', 'cloud.gone[k] !== undefined', 'cloud.gone[k] !== null']], 'the notes ahead of the log'],

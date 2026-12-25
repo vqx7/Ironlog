@@ -3156,23 +3156,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
   }
   function canon(x2) {
-    return canonOf(x2, false);
-  }
-  function canonOf(x2, moments) {
     if (x2 === void 0) return "null";
     if (x2 === null || typeof x2 !== "object") return JSON.stringify(x2);
     const list = arr(x2);
-    if (list) return "[" + list.map((y2) => canonOf(y2, moments)).join(",") + "]";
+    if (list) return "[" + list.map(canon).join(",") + "]";
     const f3 = rec(x2) || {};
-    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2) && (moments || !deletedAt(f3, k2))).sort().map((k2) => JSON.stringify(k2) + ":" + canonOf(savedAs(f3, k2) ?? f3[k2], moments)).join(",") + "}";
+    return "{" + Object.keys(f3).filter((k2) => f3[k2] !== void 0 && !givenUnit(f3, k2) && !deletedAt(f3, k2)).sort().map((k2) => JSON.stringify(k2) + ":" + canon(savedAs(f3, k2) ?? f3[k2])).join(",") + "}";
   }
   var Hx = (x2) => hashStr(canon(unkept(x2)));
-  function namesBase(bh, x2, h3 = Hx(x2)) {
-    if (bh === void 0) return false;
-    if (bh === h3) return true;
-    const R2 = rec(x2);
-    return !!R2 && deletedAt(R2, "at") && typeof R2.at === "number" && bh === hashStr(canonOf(unkept(x2), true));
-  }
   var sameRecord = (a2, b2) => canon(unkept(a2)) === canon(unkept(b2));
   function oneCopy(a2, b2) {
     return canon(a2) <= canon(b2) ? keptOn(a2, b2) : keptOn(b2, a2);
@@ -3202,15 +3193,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       if (!a2 || !b2) {
         const p3 = a2 || b2, ph = a2 ? ah : rh;
-        if (known && namesBase(bh, p3, ph)) continue;
+        if (known && bh === ph) continue;
         out.push(p3);
         continue;
       }
-      if (namesBase(bh, a2, ah)) {
+      if (bh === ah) {
         out.push(keptOn(b2, a2));
         continue;
       }
-      if (namesBase(bh, b2, rh)) {
+      if (bh === rh) {
         out.push(keptOn(a2, b2));
         continue;
       }
@@ -13733,8 +13724,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     N2.chk.clean = 0;
   }
   function layoutOf(v3) {
-    if (typeof v3 !== "string") return null;
-    layoutBody = v3;
+    layoutBody = typeof v3 === "string" ? v3 : null;
+    return layoutBody === null ? null : layoutRead(layoutBody);
+  }
+  function layoutRead(v3) {
     let L2 = null;
     try {
       L2 = rec(parseJson(v3));
@@ -13748,6 +13741,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const newer = decides !== "docs" && decides !== "rows" || level > LEVEL;
     return { made: typeof L2["made"] === "string" ? L2["made"] : null, decides, level, newer };
   }
+  var madeIn = (v3) => typeof v3 === "string" ? layoutRead(v3)?.made ?? null : null;
   function bytesCmp(a2, b2) {
     if (a2 === b2) return 0;
     const n3 = Math.min(a2.length, b2.length);
@@ -14873,7 +14867,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   async function pullSince(R2, n3) {
     const rows2 = /* @__PURE__ */ new Map();
-    let at2 = n3, top = n3, layout = null;
+    let at2 = n3, top = 0, layout = null;
     for (; ; ) {
       const p3 = rec(await soon(R2.pull(at2, PAGE)));
       if (!p3) return null;
@@ -14895,7 +14889,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       at2 = last;
       if (page.length < PAGE || !moved) break;
     }
-    return { rows: rows2, top: Math.max(top, at2), layout };
+    return { rows: rows2, top, layout };
   }
   function takenOf(g2) {
     const h3 = heldAfter(g2.X, void 0);
@@ -15651,7 +15645,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     fetchMissing(N2, W2);
     for (let round = 0; round < DRAFT_TRIES; round++) {
       releaseHeld(W2, sd);
-      const got = await pullSince(R2, N2.n);
+      let got = await pullSince(R2, N2.n);
+      if (got && !blockedNow() && anotherAccount(N2, W2, got)) got = await pullSince(R2, 0);
       if (!got) {
         turnOff(NO_TABLE);
         return;
@@ -15760,6 +15755,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!lost) return;
     log("rows-missing", { records: lost });
     N2.n = W2.n = 0;
+  }
+  function anotherAccount(N2, W2, got) {
+    const made = madeIn(got.layout);
+    const same = got.top >= N2.n && (N2.made === null || made === null || made === N2.made);
+    if (made !== null) N2.made = made;
+    if (same) return false;
+    log("rows-another", { read: N2.n, holds: got.top });
+    N2.rows = {};
+    N2.n = W2.n = 0;
+    W2.out = {};
+    W2.draft = null;
+    W2.asked = [];
+    return true;
   }
   function deletionsSent(N2, W2) {
     for (const k2 in cloud.gone) {
@@ -16089,9 +16097,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const entries = new Map(state.trash.map((e5) => [e5.id, e5]));
     for (const id in tr) {
       const e5 = entries.get(id);
-      const f3 = e5 && namesBase(tr[id], e5) ? fp(e5) : tr[id] || "";
       for (const k2 of e5 ? [e5.kind] : TRASH_KINDS)
-        if (!out.has(keyOf(k2, id))) out.set(keyOf(k2, id), { place: "trash", f: f3, t: 0 });
+        if (!out.has(keyOf(k2, id))) out.set(keyOf(k2, id), { place: "trash", f: tr[id] || "", t: 0 });
     }
     return out;
   }
@@ -16211,7 +16218,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
-  var asDocs = (c4, d3, unread) => d3 ? sameSide(c4, d3) : !unread && (!c4 || c4.place === "good");
   function crossBy(rows2, takes, order, T2, W2, sd, docs, seen) {
     const base = baseSides();
     const copy = copySides();
@@ -16247,7 +16253,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         theirs: r4.place,
         theirsVer: { t: X.t, dev: X.dev, a: X.a },
         same: sameSide(c4, r4),
-        mineAsAgreed: sameSide(c4, b2) || asDocs(c4, docs.copies.get(k2), docs.unread.length > 0),
+        mineAsAgreed: sameSide(c4, b2),
         theirsAsAgreed: sameSide(r4, b2),
         mineBack: known ? putBack(mine2.get(k2), known) : was !== void 0 && !!c4 && c4.place === "log" && c4.f === was,
         theirsBack: known ? r4.place === "log" && (X.s === known.s || X.s === known.gs) : was !== void 0 && r4.place === "log" && r4.f === was,

@@ -13,7 +13,7 @@
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
 import { chunksOf, stripDemo } from './chunks';
-import { Hx, canon, mergeSession, mergeWorkout, namesBase, storedJson } from './merge';
+import { Hx, canon, mergeSession, mergeWorkout, storedJson } from './merge';
 import type { Lost } from './merge';
 import { hashStr, today } from './util';
 import { draftSession } from './session';
@@ -50,6 +50,7 @@ import {
   heldLater,
   layoutTaken,
   levelRaised,
+  madeIn,
   notesDigest,
   notesFor,
   notesOut,
@@ -669,7 +670,8 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
   for (let round = 0; round < DRAFT_TRIES; round++) {
     // A workout kept here and closed since is let go first, so the account's workout is decided as the one open here.
     releaseHeld(W, sd);
-    const got = await pullSince(R, N.n);
+    let got = await pullSince(R, N.n);
+    if (got && !blockedNow() && anotherAccount(N, W, got)) got = await pullSince(R, 0);
     if (!got) {
       turnOff(NO_TABLE);
       return;
@@ -807,6 +809,23 @@ function fetchMissing(N: Notes, W: Now): void {
   if (!lost) return;
   log('rows-missing', { records: lost });
   N.n = W.n = 0;
+}
+/** Whether the account is no longer the one the notes describe: behind what this phone last read of it (a backup put
+    back), or begun again since. The notes are then let go, and the account is read from its start as after the daily
+    check finds them wrong: each record is joined by its time, what the account lacks is sent from here, and nothing is
+    read as deleted. */
+function anotherAccount(N: Notes, W: Now, got: { top: number; layout: unknown }): boolean {
+  const made = madeIn(got.layout);
+  const same = got.top >= N.n && (N.made === null || made === null || made === N.made);
+  if (made !== null) N.made = made;
+  if (same) return false;
+  log('rows-another', { read: N.n, holds: got.top });
+  N.rows = {};
+  N.n = W.n = 0;
+  W.out = {};
+  W.draft = null;
+  W.asked = [];
+  return true;
 }
 /** Lets go of the note of each deletion the account now holds, or never held the record of (edits.ts noteGone). */
 function deletionsSent(N: Notes, W: Now): void {
@@ -1207,10 +1226,8 @@ function baseSides(): Map<string, Side> {
   const entries = new Map(state.trash.map(e => [e.id, e]));
   for (const id in tr) {
     const e = entries.get(id);
-    // A base an earlier build saved of this phone's own entry, unchanged since, reads as the entry's (merge.ts namesBase).
-    const f = e && namesBase(tr[id], e) ? fp(e) : tr[id] || '';
     for (const k of e ? [e.kind] : TRASH_KINDS)
-      if (!out.has(keyOf(k, id))) out.set(keyOf(k, id), { place: 'trash', f, t: 0 });
+      if (!out.has(keyOf(k, id))) out.set(keyOf(k, id), { place: 'trash', f: tr[id] || '', t: 0 });
   }
   return out;
 }
@@ -1358,11 +1375,6 @@ function deletedAs(keys: ReadonlySet<string>, docs: Docs): Map<string, string> {
   }
   return out;
 }
-/** Whether this phone's copy `c` is the one the documents hold (`d`; none where they hold the record nowhere, which only
-    counts while every document was read): a copy taken in from them by a read whose write the switch refused, so never
-    agreed in this phone's base, and no change of this phone's. */
-const asDocs = (c: Side | undefined, d: Side | undefined, unread: boolean): boolean =>
-  d ? sameSide(c, d) : !unread && (!c || c.place === 'good');
 /** The crossing of a phone that synced the account by its documents (above). */
 function crossBy(
   rows: ReadonlyMap<string, Got>,
@@ -1420,7 +1432,7 @@ function crossBy(
       theirs: r.place,
       theirsVer: { t: X.t, dev: X.dev, a: X.a },
       same: sameSide(c, r),
-      mineAsAgreed: sameSide(c, b) || asDocs(c, docs.copies.get(k), docs.unread.length > 0),
+      mineAsAgreed: sameSide(c, b),
       theirsAsAgreed: sameSide(r, b),
       mineBack: known ? putBack(mine.get(k), known) : was !== undefined && !!c && c.place === 'log' && c.f === was,
       theirsBack: known
