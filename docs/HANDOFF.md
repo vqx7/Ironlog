@@ -65,8 +65,8 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.96 after it went live: a workout logged on V's second phone, then "Copy Diagnostics" from it, and the
-   "Accounts on documents" and "App errors" queries read by V. Then "Erase Everything" and "Remove Photo" delete the old
+1. 2.96 after it went live: "Copy Diagnostics" from one of V's phones came on 2026-12-25 (synced, no difference found, no
+   error kept); the other he takes as fine, not checked. The "Accounts on documents" and "App errors" queries are read by V. Then "Erase Everything" and "Remove Photo" delete the old
    copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
 2. **2.97, the training release, being built on `r155`, draft pull request #169** (V, 2026-12-25: everything in one
    release, no 2.96.1, no small releases). V answered the one page on the plan the same day: every recommendation.
@@ -94,8 +94,6 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- "Copy Diagnostics" from his second phone, after a workout on 2.96. The first one's came on 2026-12-25: synced, no
-  difference found, no error kept.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
