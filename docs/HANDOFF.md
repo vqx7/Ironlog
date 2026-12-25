@@ -14,11 +14,11 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-- 2.92 to 2.95.9 are live, each merged and approved by V: 2.95.9 (#167, build r153) on 2026-12-24.
-- **2.96 is built** on the branch `r154` (build r154): one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
+- 2.92 to 2.96 are live, each merged and approved by V: 2.96 (#168, build r154) on 2026-12-24.
+- **2.96** is one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
-  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
+  V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
 - **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
   3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
@@ -65,9 +65,9 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.96 to live, on V's word. V merges when he chooses; **Claude merges nothing** (V, 2026-12-23). Just before: a fresh
-   backup file from each phone. After: a workout logged on each of the two phones, then "Copy Diagnostics" from each, and
-   the "Accounts on documents" and "App errors" queries read by V.
+1. 2.96 after it went live: a workout logged on each of V's two phones, then "Copy Diagnostics" from each, and the
+   "Accounts on documents" and "App errors" queries read by V. Then "Erase Everything" and "Remove Photo" delete the old
+   copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
 2. V's one page on the plan (`private/system-review/page.md`), and his answers. Then the master plan is rewritten to match.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
@@ -83,8 +83,8 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- 2.96's merge, when he chooses.
-- A fresh backup file from each phone, just before 2.96 goes live.
+- "Copy Diagnostics" from each of his two phones, after a workout on 2.96.
+- His answers to the one page on the plan. Nothing after 2.96 is built before them.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
