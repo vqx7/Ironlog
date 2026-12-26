@@ -75,7 +75,8 @@ import {
   sessionMuscleSets,
   shownEx,
   holds,
-  pushes
+  pushes,
+  priority
 } from './live';
 import { state, ui } from './store';
 import { curRoutineB, effTgt, findItem, libFiltered, nameTaken, newItem, rirShow, routineClutter } from './display';
@@ -194,8 +195,14 @@ export function volumeRows(
     : nothing;
   // Stats leaves out a muscle with no target and nothing logged: a row of 0 for a muscle no one aims at says nothing.
   // The others with no target wait behind a button: the muscles with a target are the answer, the rest detail.
-  const tracked = fold ? MK.filter(m => st[m].st === 'track' && (sets[m] || 0) > 0) : [];
-  const shown = fold ? MK.filter(m => st[m].st !== 'track' || (fold.all && tracked.includes(m))) : MK;
+  const tracked = fold ? MK.filter(m => st[m].st === 'track' && (sets[m] || 0) > 0 && !priority().includes(m)) : [];
+  // There, the muscles the lifter said matter most come first.
+  const pri = fold ? priority() : [];
+  const shown = fold
+    ? [...pri, ...MK.filter(m => !pri.includes(m))].filter(
+        m => st[m].st !== 'track' || pri.includes(m) || (fold.all && tracked.includes(m))
+      )
+    : MK;
   const rows = html`${shown.map(m => {
     const v = sets[m] || 0;
     const [lo, hi] = bands[m];

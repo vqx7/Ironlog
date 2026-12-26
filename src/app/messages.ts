@@ -760,27 +760,27 @@ const TABLE = {
     'tap',
     (v: { most: string }) => `${v.most} at most. Tap one to take it off.`,
     { most: 'Three' },
-    'a focus muscle added to a full list'
+    'a third weekly target raised'
   ),
   ownTargetKept: valued(
     'tap',
     (v: { muscle: string }) => `Your own ${v.muscle} target stays. **Default Targets** puts the app's back.`,
     { muscle: 'Chest' },
-    'a focus muscle chosen whose target was typed, nothing else moved',
+    'a weekly target raised that was typed, nothing else moved',
     { ms: STAY_MS.eight }
   ),
   ownTargetKeptUndo: valued(
     'tap',
     (v: { muscle: string }) => `Your own ${v.muscle} target stays. **Default Targets** puts the app's back.`,
     { muscle: 'Chest' },
-    'a focus muscle chosen whose target was typed, others moved',
+    'a weekly target raised that was typed, others moved',
     { undo: true, ms: STAY_MS.eight }
   ),
   targetsMoved: valued(
     'tap',
     (v: { n: number }) => `Weekly targets moved for ${count(v.n, 'muscle')}. Typed ones stay.`,
     { n: 2 },
-    'a focus muscle chosen',
+    'a weekly target raised or put back',
     { undo: true }
   ),
   routineUpdated: valued(

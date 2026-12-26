@@ -54,7 +54,7 @@ import {
 } from './units';
 import { defPlanIn, planCreditIn, planSetsPerWeekIn, plannedSetsIn, profPlanIn, profRuleIn } from './routines';
 import { planForIn, routineUpdatesIn } from './plans';
-import { appBandIn, defBandIn, fitFloorsIn, hasTargetIn, oldOwnTargetsIn, refitIn } from './profile';
+import { appBandIn, defBandIn, fitFloorsIn, hasTargetIn, oldOwnTargetsIn, priorityIn, refitIn } from './profile';
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
@@ -120,6 +120,7 @@ import {
   fatigueStallsIn,
   liftsMovingIn,
   moversIn,
+  shortMusclesIn,
   stalledIdsIn,
   stuckNextIn,
   verdictIn
@@ -250,6 +251,7 @@ export const profRule = live(profRuleIn);
 export const routineUpdates = live(routineUpdatesIn);
 export const appBand = live(appBandIn);
 export const hasTarget = live(hasTargetIn);
+export const priority = live(priorityIn);
 export const defBand = live(defBandIn);
 export const fitFloors = live(fitFloorsIn);
 export const refit = live(refitIn);
@@ -355,6 +357,7 @@ export const weekStreak = live(weekStreakIn);
 export const weeksAvg = live(weeksAvgIn);
 export const stuckNext = live(stuckNextIn);
 export const coach = live(coachIn);
+export const shortMuscles = live(shortMusclesIn);
 export const dropOnlyLift = live(dropOnlyLiftIn);
 export const fatigueStalls = live(fatigueStallsIn);
 export const fatigueCall = live(fatigueCallIn);

@@ -75,24 +75,29 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(same(await ev(() => window.__ironlog.state.settings.profile), { days: 4 }), 'a second tap on the goal clears it');
 
   // ---------- 4. Focus muscles: only the app's own targets move ----------
+  // Since 2.97 a focus is a priority muscle with "Raise Weekly Targets": picked first where it isn't, then raised or put back.
+  const raise = async m => {
+    if (!(await ev(m => window.__ironlog.priority().includes(m), m))) await P.page.click(`[data-mkey="profile"] [data-act="prio"][data-m="${m}"]`);
+    await P.page.click(`[data-mkey="profile"] [data-act="prioRaise"][data-m="${m}"]`);
+  };
   await ev(() => { const L = window.__ironlog; L.state.settings.bands.biceps = [12, 18]; L.saveNow(); L.render(); });
   const bands = () => ev(() => JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)));
   const want = (f, typed) => { const o = {}; for (const m in BANDS) o[m] = typed && typed[m] ? typed[m] : focusBand(m, f); return o; };
   const diff = (got, exp) => Object.keys(BANDS).filter(m => !same(got[m], exp[m])).map(m => [m, got[m], exp[m]]);
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
+  await raise('chest');
   let b = await bands(); let toastTxt = await ev(() => document.getElementById('toast').innerText);
   ok(!diff(b, want(['chest'], { biceps: [12, 18] })).length && b.chest[0] === 13 && b.chest[1] === 26 && b.lats[0] === 4, 'chest as focus: 13 to 26 (30% up), the other major muscles at a third of their minimum, a typed target and tracked-only muscles unchanged', diff(b, want(['chest'], { biceps: [12, 18] })));
   ok(/Weekly targets moved for 18 muscles\. Typed ones stay\./.test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved, that typed ones stay, with Undo', toastTxt);
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="quads"]');
+  await raise('quads');
   b = await bands();
   ok(!diff(b, want(['chest', 'quads'], { biceps: [12, 18] })).length, 'quads added as a second focus', diff(b, want(['chest', 'quads'], { biceps: [12, 18] })));
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="lats"]');
+  await raise('lats');
   const third = await ev(() => ({ f: window.__ironlog.state.settings.profile.focus, t: document.getElementById('toast').innerText }));
   ok(same(third.f, ['chest', 'quads']) && /Two at most/.test(third.t), 'a third focus is refused and says why', third);
   // A target typed while focused stays when the focus comes off.
   await ev(() => { const L = window.__ironlog; L.state.settings.bands.glutes = [9, 15]; L.saveNow(); });
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="quads"]');
+  await raise('chest');
+  await raise('quads');
   b = await bands();
   ok(!diff(b, want([], { biceps: [12, 18], glutes: [9, 15] })).length, 'with no focus left, the app\'s targets are the defaults again and both typed ones stay', diff(b, want([], { biceps: [12, 18], glutes: [9, 15] })));
   await ev(() => window.__ironlog.ACT.undo()); await wait(100);
@@ -100,9 +105,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(same(un.f, ['quads']) && same(un.q, [13, 26]), 'Undo brings the last focus and its target back', un);
   await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); L.render(); });
   // From the r44 review: a target typed back to the plain default while a focus is on was typed, and stays.
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
+  await raise('chest');
   await ev(() => { const L = window.__ironlog; L.state.settings.bands.lats = [10, 20]; L.saveNow(); });
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="quads"]');
+  await raise('quads');
   b = await bands();
   ok(same(b.lats, [10, 20]) && same(b.quads, [13, 26]) && same(b.hamstrings, [4, 20]), 'a target typed back to the usual numbers while a focus is on stays typed', [b.lats, b.quads]);
   // Undo is exact even with a target typed in between (no snapshot of its own), typed through the real field.
@@ -149,9 +154,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // Typed back to the app's own number, a target is the app's again (no list of typed targets to get stuck in).
   await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); L.render(); });
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
+  await raise('chest');
   await ev(() => { const L = window.__ironlog; L.state.settings.bands.lats = [7, 20]; L.saveNow(); L.state.settings.bands.lats = [4, 20]; L.saveNow(); });
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
+  await raise('chest');
   ok(same((await bands()).lats, [10, 20]), 'a target typed back to the app\'s number moves with the focus again', (await bands()).lats);
   // Targets fitted before r44 recorded the floors count as typed and stay (the safe side), and Default targets brings everything back.
   const old = await ev(() => { const L = window.__ironlog; const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id;
@@ -173,7 +178,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // From the review of the recorded floors:
   // a focus whose own target was typed says so instead of nothing.
   await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.state.settings.bands.chest = [6, 20]; L.saveNow(); L.ui.tab = 'settings'; L.render(); });
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="focus"][data-v="chest"]');
+  await raise('chest');
   const kt = await ev(() => ({ c: window.__ironlog.state.settings.bands.chest, t: document.getElementById('toast').innerText }));
   ok(same(kt.c, [6, 20]) && /Your own Chest target stays\. Default Targets puts the app's back\./.test(kt.t) && /Undo/.test(kt.t), 'a focus on a typed target leaves it and says why, with Undo for the rest', kt);
   // Undo of Default targets is exact with a target typed in between.

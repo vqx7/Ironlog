@@ -84,7 +84,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   }, [name, tab, sel, undo, prep || '']);
   const cases = [
     ['accent', 'settings', '[data-act="accent"][data-v="volt"]', 0],
-    ['prio', 'settings', '[data-act="prio"][data-m="glutes"]', 0],
+    ['prio', 'settings', '[data-act="prio"][data-m="glutes"]', 1],
     ['hideToggle', 'settings', '[data-act="hideToggle"][data-k="dash:body"]', 0],
     ['layoutAll', 'settings', '[data-act="layoutAll"]', 0, "L.state.settings.hidden=['dash:body'];"],
     ['layoutDefault', 'settings', '[data-act="layoutDefault"]', 1, "L.state.settings.hidden=[];"],
@@ -248,7 +248,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       L.state.settings.secOrder.settings = ['general', 'profile', 'rir', 'timer', 'rir', 'gym', 'rir', 'layout', 'prio', 'bands', 'data', 'help', 'more'];
       L.saveNow(); L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('#view > [data-mkey]')].map(e => e.dataset.mkey); });
     // Appearance (2.34, tests/r80.js section 3) is new, so it takes its place after General, as orderKeys places a new key.
-    ok(dom.join() === 'general,look,profile,rir,timer,gym,layout,prio,bands,data,help,more', '5b. a saved order with a section twice shows it once, at its first place', dom);
+    ok(dom.join() === 'general,look,profile,rir,timer,gym,layout,bands,data,help,more', '5b. a saved order with a section twice shows it once, at its first place', dom);
     await Q.page.context().close();
   }
   // 5c. A number typed out of range and confirmed with Enter shows the number saved, at once and after

@@ -38,8 +38,7 @@ import { IDXIn, PICK_DAYS } from './analytics';
 import { daysOffIn } from './engine';
 import { planForIn } from './plans';
 import { paceIn } from './time';
-import { hasTargetIn } from './profile';
-import { STR_NEAR, STR_REST } from './profile';
+import { hasTargetIn, priorityIn, STR_NEAR, STR_REST } from './profile';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
 import {
   HELPER_CREDIT,
@@ -363,7 +362,7 @@ export function rankDaysIn(M: Model): {
   const t = M.today();
   const I = IDXIn(M);
   const inj = injuredSetIn(M);
-  const pri = new Set<string>(M.s.settings.priorities);
+  const pri = new Set<string>(priorityIn(M));
   const lag = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
   const deload = deloadTodayIn(M);
   const f = deload ? LIGHTER_SET_SHARE : 1;
@@ -555,8 +554,7 @@ export function rankExercisesIn(
     Partial<Pick<DraftLike, 'id' | 'editingId'>>
 ): (ExPick & { plan: Plan; full: number })[] {
   const I = IDXIn(M);
-  // Focus muscles in the profile count as priorities here.
-  const pri = new Set<string>([...M.s.settings.priorities, ...(profIn(M).focus || [])]);
+  const pri = new Set<string>(priorityIn(M));
   const lag = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
   const sess = sessionMusclesIn(M, d);
   const inS = new Set(d.ex.map(b => b.exId));
@@ -675,8 +673,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
         ? 'Trains a two-joint muscle at a long length, which beat the shorter-length version in trials.'
         : 'Puts a two-joint muscle at a long length (a mechanical case, not trial-tested).'
     );
-  if (M.s.settings.priorities.some(p => p === x.m)) out.push('One of your priority muscles.');
-  else if ((profIn(M).focus || []).some(f => f === x.m)) out.push('One of your focus muscles.');
+  if (priorityIn(M).some(p => p === x.m)) out.push('One of your priority muscles.');
   if (x.sp)
     out.push(
       x.sp === 'stalled'
@@ -877,7 +874,7 @@ export function trimPlanIn(
   mins: number,
   blank: readonly (readonly boolean[])[]
 ): { bl: TrimRow[]; changes: string[]; est: number; over: boolean } {
-  const pri = new Set<string>(M.s.settings.priorities);
+  const pri = new Set<string>(priorityIn(M));
   const lag = new Set(
     IDXIn(M)
       .scores.filter(x => x.label === 'lagging')

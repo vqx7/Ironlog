@@ -158,7 +158,6 @@ export const HIDEABLE: readonly (readonly [string, string, string])[] = [
   ['history', 'trash', 'Recently Deleted'],
   ['settings', 'timer', 'Rest Timer and Logging'],
   ['settings', 'rir', 'Effort (RIR)'],
-  ['settings', 'prio', 'Priority Muscles'],
   ['settings', 'bands', 'Weekly Set Targets'],
   ['settings', 'more', 'More']
 ];

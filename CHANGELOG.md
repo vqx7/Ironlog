@@ -49,6 +49,9 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   then stops asking for more and "Today" stops asking about a deload.
 - "Fill In Suggested Loads" is gone from "Settings". Every weight the app suggests shows in gray, and checking the set off logs
   it, so what you typed is never mixed up with what it suggested. A workout already open keeps its weights.
+- "Focus Muscles" and "Priority Muscles" are one list, "Priority Muscles", in "Settings" under "Your Training". Your picks from
+  both are kept. "Short on Time" keeps their sets longest, "Pick for Me" favors them, and "Coach" and "Stats" name them first.
+  No weekly target changes: "Raise Weekly Targets" is its own tap, for up to two of them.
 - In "Plan", a day with one exercise says "1 exercise", and the fields of an open exercise line up.
 - Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
   checkmark does.

@@ -4430,6 +4430,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     ["adv", "Over 3"]
   ];
   var PROF_DAYS = [2, 3, 4, 5, 6];
+  function priorityIn(M3) {
+    const f3 = profIn(M3).focus || [];
+    return MK.filter((m3) => M3.s.settings.priorities.includes(m3) || f3.includes(m3));
+  }
   var FOCUS_MAX = 2;
   var FOCUS_UP = 1.3, MAINT_SHARE = 1 / 3;
   function profClean(p3) {
@@ -4453,7 +4457,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var S = PROFILE_PLAN.strength, B = PROFILE_PLAN.both, F = PROFILE_PLAN.first;
   var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
   var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
-  var PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
+  var PRIORITY_TIP = "The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favours them, and **Coach** and **Stats** name them first.";
+  var RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; tap it again to put them back.`;
   function defBandIn(M3, m3, p3) {
     const b2 = BANDS[m3];
     const f3 = (p3 || profIn(M3)).focus || [];
@@ -4604,7 +4609,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     ["history", "trash", "Recently Deleted"],
     ["settings", "timer", "Rest Timer and Logging"],
     ["settings", "rir", "Effort (RIR)"],
-    ["settings", "prio", "Priority Muscles"],
     ["settings", "bands", "Weekly Set Targets"],
     ["settings", "more", "More"]
   ];
@@ -10992,7 +10996,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const t4 = M3.today();
     const I2 = IDXIn(M3);
     const inj = injuredSetIn(M3);
-    const pri = new Set(M3.s.settings.priorities);
+    const pri = new Set(priorityIn(M3));
     const lag = new Set(I2.scores.filter((x2) => x2.label === "lagging").map((x2) => x2.m));
     const deload = deloadTodayIn(M3);
     const f3 = deload ? LIGHTER_SET_SHARE : 1;
@@ -11116,7 +11120,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function rankExercisesIn(M3, d3) {
     const I2 = IDXIn(M3);
-    const pri = /* @__PURE__ */ new Set([...M3.s.settings.priorities, ...profIn(M3).focus || []]);
+    const pri = new Set(priorityIn(M3));
     const lag = new Set(I2.scores.filter((x2) => x2.label === "lagging").map((x2) => x2.m));
     const sess = sessionMusclesIn(M3, d3);
     const inS = new Set(d3.ex.map((b2) => b2.exId));
@@ -11211,8 +11215,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       out.push(
         LONG_TRIAL.has(x2.e.id) ? "Trains a two-joint muscle at a long length, which beat the shorter-length version in trials." : "Puts a two-joint muscle at a long length (a mechanical case, not trial-tested)."
       );
-    if (M3.s.settings.priorities.some((p3) => p3 === x2.m)) out.push("One of your priority muscles.");
-    else if ((profIn(M3).focus || []).some((f3) => f3 === x2.m)) out.push("One of your focus muscles.");
+    if (priorityIn(M3).some((p3) => p3 === x2.m)) out.push("One of your priority muscles.");
     if (x2.sp)
       out.push(
         x2.sp === "stalled" ? `Strength focus: stalled lately, and ${STR_REST} days or more since last done.` : `Strength focus: within ${Math.round((1 - STR_NEAR) * PERCENT)}% of your best, and ${STR_REST} days or more since last done.`
@@ -11314,7 +11317,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return Math.round(Math.max(0, s3 - lastRest) * paceIn(M3) / MINUTE_S);
   }
   function trimPlanIn(M3, d3, mins, blank) {
-    const pri = new Set(M3.s.settings.priorities);
+    const pri = new Set(priorityIn(M3));
     const lag = new Set(
       IDXIn(M3).scores.filter((x2) => x2.label === "lagging").map((x2) => x2.m)
     );
@@ -12085,7 +12088,39 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
     return null;
   }
-  function shortfallLineIn(M3, R2, avg, under, liftFor) {
+  function liftForIn(M3, m3) {
+    const { byEx } = IDXIn(M3);
+    const here = (id2) => M3.s.exercises.some((e5) => e5.id === id2 && !e5.archived);
+    const hurts = (id2) => !!exInjuryIn(M3, EXIn(M3, id2));
+    const usable = (id2) => here(id2) && !hurts(id2);
+    const done = (id2) => (byEx[id2] || []).length > 0;
+    const forM = (id2) => {
+      const e5 = EXIn(M3, id2);
+      return !!e5 && e5.primary === m3;
+    };
+    const inR = [];
+    for (const d3 of activeRoutineIn(M3).days)
+      for (const it of d3.items) if (forM(it.exId) && !inR.includes(it.exId)) inR.push(it.exId);
+    const last = (id2) => (byEx[id2] || []).reduce((d3, x2) => x2.date > d3 ? x2.date : d3, "");
+    const logged2 = Object.keys(byEx).filter((id2) => forM(id2) && here(id2)).sort((x2, y2) => last(y2).localeCompare(last(x2)));
+    const id = inR.filter(usable).find(done) || logged2.filter(usable)[0] || inR.filter(usable)[0] || null;
+    return { id, blocked: !id && [...inR, ...logged2].some(hurts) };
+  }
+  function shortMusclesIn(M3, avg) {
+    const st = muscleStatusIn(M3, avg);
+    const inj = injuredSetIn(M3);
+    const pri = priorityIn(M3);
+    const lag = new Set(IDXIn(M3).scores.flatMap((x2) => x2.label === "lagging" ? [x2.m] : []));
+    return MK.filter((m3) => !inj.has(m3) && st[m3].st === "under" && !liftForIn(M3, m3).blocked).map((m3) => ({
+      m: m3,
+      got: avg[m3] || 0,
+      lo: M3.s.settings.bands[m3][0],
+      hi: M3.s.settings.bands[m3][1],
+      pri: pri.includes(m3) ? 1 : 0,
+      lag: lag.has(m3) ? 1 : 0
+    })).sort((a2, b2) => b2.pri - a2.pri || b2.lag - a2.lag || b2.lo - b2.got - (a2.lo - a2.got) || a2.got / a2.lo - b2.got / b2.lo);
+  }
+  function shortfallLineIn(M3, R2, avg, under) {
     const per = plannedPerWeek(R2);
     if (under.length && !freeModeIn(M3) && per > 0 && Math.round(avg._sess) < per)
       return {
@@ -12097,7 +12132,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (under.length) {
       const u4 = under[0];
       const gap = Math.max(1, Math.ceil(u4.lo - u4.got));
-      const exId = liftFor(u4.m).id;
+      const exId = liftForIn(M3, u4.m).id;
       const planned = plannedSetsIn(M3, R2)[u4.m] || 0;
       const rpe = effScaleOf(M3.s.settings) === "rpe";
       const hard = rpe ? "RPE 7 or harder" : "3 or fewer reps in reserve", easy = rpe ? "at RPE 6 or easier" : "with 4 or more in reserve";
@@ -12183,7 +12218,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
     const inj = injuredSetIn(M3);
     const avg = actualAvg4In(M3);
-    const bands = M3.s.settings.bands;
     if (avg && avg._missed >= MISSED_WEEKS_SAID) {
       const w2 = avg._weeks, n3 = Math.min(AVG_WEEKS, w2 + avg._missed);
       return {
@@ -12195,30 +12229,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const mst = avg ? muscleStatusIn(M3, avg) : null;
     if (avg && mst) {
-      const lagSet = new Set(I2.scores.filter((x2) => x2.label === "lagging").map((x2) => x2.m));
-      const usable = (id) => M3.s.exercises.some((e5) => e5.id === id && !e5.archived) && !exInjuryIn(M3, EXIn(M3, id));
-      const liftFor = (m3) => {
-        const done = (id2) => (I2.byEx[id2] || []).length > 0;
-        const forM = (id2) => {
-          const e5 = EXIn(M3, id2);
-          return !!e5 && e5.primary === m3;
-        };
-        const inR = [];
-        for (const d3 of R2.days) for (const it of d3.items) if (forM(it.exId) && !inR.includes(it.exId)) inR.push(it.exId);
-        const logged2 = Object.keys(I2.byEx).filter((id2) => forM(id2) && M3.s.exercises.some((e5) => e5.id === id2 && !e5.archived)).sort((x2, y2) => I2.byEx[y2][I2.byEx[y2].length - 1].date.localeCompare(I2.byEx[x2][I2.byEx[x2].length - 1].date));
-        const id = inR.filter(usable).find(done) || logged2.filter(usable)[0] || inR.filter(usable)[0] || null;
-        const blocked2 = !id && [...inR, ...logged2].some((x2) => !!exInjuryIn(M3, EXIn(M3, x2)));
-        return { id, blocked: blocked2 };
-      };
-      const under = MK.filter((m3) => !inj.has(m3) && mst[m3].st === "under" && !liftFor(m3).blocked).map((m3) => ({
-        m: m3,
-        got: avg[m3] || 0,
-        lo: bands[m3][0],
-        hi: bands[m3][1],
-        pri: M3.s.settings.priorities.includes(m3) ? 1 : 0,
-        lag: lagSet.has(m3) ? 1 : 0
-      })).sort((a2, b2) => b2.pri - a2.pri || b2.lag - a2.lag || b2.lo - b2.got - (a2.lo - a2.got) || a2.got / a2.lo - b2.got / b2.lo);
-      const line = shortfallLineIn(M3, R2, avg, under, liftFor);
+      const under = shortMusclesIn(M3, avg);
+      const line = shortfallLineIn(M3, R2, avg, under);
       if (line) return line;
     }
     const stuck = stalled.filter((id) => !verdictIn(M3).falling.includes(id));
@@ -12690,6 +12702,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var routineUpdates = live(routineUpdatesIn);
   var appBand = live(appBandIn);
   var hasTarget = live(hasTargetIn);
+  var priority = live(priorityIn);
   var defBand = live(defBandIn);
   var fitFloors = live(fitFloorsIn);
   var refit = live(refitIn);
@@ -12783,6 +12796,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var weeksAvg = live(weeksAvgIn);
   var stuckNext = live(stuckNextIn);
   var coach = live(coachIn);
+  var shortMuscles = live(shortMusclesIn);
   var dropOnlyLift = live(dropOnlyLiftIn);
   var fatigueStalls = live(fatigueStallsIn);
   var fatigueCall = live(fatigueCallIn);
@@ -20823,27 +20837,27 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "tap",
       (v3) => `${v3.most} at most. Tap one to take it off.`,
       { most: "Three" },
-      "a focus muscle added to a full list"
+      "a third weekly target raised"
     ),
     ownTargetKept: valued(
       "tap",
       (v3) => `Your own ${v3.muscle} target stays. **Default Targets** puts the app's back.`,
       { muscle: "Chest" },
-      "a focus muscle chosen whose target was typed, nothing else moved",
+      "a weekly target raised that was typed, nothing else moved",
       { ms: STAY_MS.eight }
     ),
     ownTargetKeptUndo: valued(
       "tap",
       (v3) => `Your own ${v3.muscle} target stays. **Default Targets** puts the app's back.`,
       { muscle: "Chest" },
-      "a focus muscle chosen whose target was typed, others moved",
+      "a weekly target raised that was typed, others moved",
       { undo: true, ms: STAY_MS.eight }
     ),
     targetsMoved: valued(
       "tap",
       (v3) => `Weekly targets moved for ${count(v3.n, "muscle")}. Typed ones stay.`,
       { n: 2 },
-      "a focus muscle chosen",
+      "a weekly target raised or put back",
       { undo: true }
     ),
     routineUpdated: valued(
@@ -25561,15 +25575,29 @@ ${profChips(
     const goal = p3.goal ? PROF_GOALS.find((g2) => g2[0] === p3.goal) : void 0;
     if (goal) a2.push(goal[1]);
     if (p3.days) a2.push(`${p3.days} days`);
-    if (p3.focus) a2.push(p3.focus.map((m3) => ML[m3]).join(", "));
+    if (priority().length)
+      a2.push(
+        priority().map((m3) => ML[m3]).join(", ")
+      );
     if (state.settings.timeBudget) a2.push(`${state.settings.timeBudget} min`);
     if (weekFrom()) a2.push(`week starts ${WEEKDAYS[weekFrom()]}`);
     if (!pushes()) a2.push("weights held");
     return a2.join(" · ") || "not set";
   }
+  function priorityPart() {
+    const pri = priority();
+    const f3 = prof().focus || [];
+    const can = MUSCLES.filter(([k2]) => pri.includes(k2) && !TRACK_ONLY.has(k2));
+    const chips = (list, on, action) => list.map(
+      ([k2, l4]) => b`<button class=${on.includes(k2) ? "chip on" : "chip"} data-act=${action} data-m=${k2} aria-pressed=${String(on.includes(k2))}>${l4}</button>`
+    );
+    return b`<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PRIORITY_TIP}>Priority Muscles</span></p>
+<div class="chips" role="group" aria-label="Priority muscles">${chips(MUSCLES, pri, "prio")}</div>
+${can.length ? b`<p class="small muted u-m0-0-6_fw600 u-mt8"><span class="hastip" data-tip=${RAISE_TIP}>Raise Weekly Targets</span> <span class="muted u-fw400">${f3.length} of ${FOCUS_MAX}</span></p>
+<div class="chips" role="group" aria-label="Raise weekly targets">${chips(can, f3, "prioRaise")}</div>` : A}`;
+  }
   function profSettings() {
     const s3 = state.settings;
-    const f3 = prof().focus || [];
     const R2 = activeRoutine();
     const ap = profApplyList(R2);
     return b`${profFields()} <label class="field">${labelTip(
@@ -25590,10 +25618,7 @@ ${profChips(
       "Push Me to Progress",
       "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
     )}</label>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f3.length} of ${FOCUS_MAX}</span></p>
-<div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k2]) => !TRACK_ONLY.has(k2)).map(
-      ([k2, l4]) => b`<button class=${f3.includes(k2) ? "chip on" : "chip"} data-act="profSet" data-k="focus" data-v=${k2} aria-pressed=${String(f3.includes(k2))}>${l4}</button>`
-    )}</div>
+${priorityPart()}
 </div>
 ${ap.length ? b`<div class="panel row spread" id="profApply">
 <p class="small u-m0_f1n1n180"><b>${ap.length} exercise${ap.length === 1 ? "" : "s"}</b> in ${R2.name} differ from your profile.</p>
@@ -26024,17 +26049,10 @@ ${styleNow(s3) ? A : b`<div>
 </div>
 `;
   }
-  function priorityBody(s3) {
-    return b`${howText("prio", "Each shows as **Your Priority** under **Muscles** in **Stats**, and **Pick for Me** favours it.")}
-<div class="card chips">${MUSCLES.map(
-      ([k2, l4]) => b`<button class=${s3.priorities.includes(k2) ? "chip on" : "chip"} data-act="prio" data-m=${k2}>${l4}</button>`
-    )}</div>
-`;
-  }
   function bandsBody(s3) {
     return b`${howText(
       "bands",
-      "Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or as a focus in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all."
+      "Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or by raising it in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all."
     )}
 <div class="card">
 <table class="t">
@@ -26047,7 +26065,7 @@ ${styleNow(s3) ? A : b`<div>
 ${MUSCLES.map(
       ([k2, l4]) => (
         /* A muscle with no target offers one; one the lifter gave a
-           target (not by default and not a focus, which Your training sets) can go
+           target (not by default and not raised, which Your Training does) can go
            back to tracked only. */
         !hasTarget(k2) ? b`<tr>
 <td>${l4}</td>
@@ -26159,13 +26177,6 @@ ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
         b`<div class="card stack">${layoutSettings()}</div>
 `
       ),
-      G(
-        "prio",
-        "Priority Muscles",
-        s3.priorities.length ? s3.priorities.map((m3) => ML[m3]).join(", ") : "none",
-        priorityBody(s3),
-        "prio"
-      ),
       G("bands", "Weekly Set Targets", "", bandsBody(s3), "bands"),
       G(
         "data",
@@ -26189,6 +26200,39 @@ ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
     const v3 = document.getElementById("view");
     if (v3 && ui.tab === "settings" && document.getElementById("syncInfo")) drawScreen(v3, viewSettings());
   }
+  function setPriority(pri, focus, up) {
+    const s3 = state.settings;
+    const old = prof();
+    const was = { pri: s3.priorities.slice(), profile: s3.profile };
+    const np = profClean({ ...old, focus: [...focus] });
+    let moved = {};
+    act(
+      () => {
+        s3.priorities = MK.filter((m3) => pri.includes(m3));
+        if (np) s3.profile = np;
+        else delete s3.profile;
+        moved = profMoveBands(old, np || {});
+      },
+      {
+        core: true,
+        undo: () => {
+          state.settings.priorities = was.pri;
+          if (was.profile) state.settings.profile = was.profile;
+          else delete state.settings.profile;
+          const b2 = state.settings.bands;
+          for (const m3 of MK) {
+            const x2 = moved[m3];
+            if (x2 && b2[m3][0] === x2[1][0] && b2[m3][1] === x2[1][1]) b2[m3] = [x2[0][0], x2[0][1]];
+          }
+          return true;
+        }
+      }
+    );
+    rerenderKeepScroll();
+    const n3 = Object.keys(moved).length;
+    if (up && !moved[up]) sayWith(n3 > 0 ? "ownTargetKeptUndo" : "ownTargetKept", { muscle: ML[up] });
+    else if (n3) sayWith("targetsMoved", { n: n3 });
+  }
   var SETTINGS_ACTS = {
     accent(t4) {
       const v3 = t4.dataset.v;
@@ -26207,14 +26251,27 @@ ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
       const k2 = t4.dataset.m;
       const m3 = MK.find((x2) => x2 === k2);
       if (!m3) return;
-      act(
-        () => {
-          const p3 = state.settings.priorities;
-          state.settings.priorities = p3.includes(m3) ? p3.filter((x2) => x2 !== m3) : [...p3, m3];
-        },
-        { core: true }
-      );
-      rerenderKeepScroll();
+      const p3 = priority();
+      const f3 = prof().focus || [];
+      if (p3.includes(m3))
+        setPriority(
+          p3.filter((x2) => x2 !== m3),
+          f3.filter((x2) => x2 !== m3)
+        );
+      else setPriority([...p3, m3], f3);
+    },
+    // A priority muscle's weekly target raised, or put back: a second yes, since it moves the other muscles' targets too.
+    prioRaise(t4) {
+      const m3 = MK.find((x2) => x2 === t4.dataset.m);
+      if (!m3 || !priority().includes(m3)) return;
+      const f3 = prof().focus || [];
+      if (f3.includes(m3))
+        setPriority(
+          priority(),
+          f3.filter((x2) => x2 !== m3)
+        );
+      else if (f3.length >= FOCUS_MAX) sayWith("focusMost", { most: upFirst(numWord(FOCUS_MAX)) });
+      else setPriority(priority(), [...f3, m3], m3);
     },
     hideToggle(t4) {
       const k2 = t4.dataset.k || "";
@@ -26337,25 +26394,12 @@ ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
       rerenderKeepScroll();
       sayWith("gymCleared", { lb: DEFAULT_STEP.lb, kg: DEFAULT_STEP.kg });
     },
-    /* Your training: a tap on a choice sets it, a tap on the one set
-       clears it. Focus moves only the app's own weekly targets, with Undo. */
+    // Your training: a tap on a choice sets it, a tap on the one set clears it.
     profSet(t4) {
       const k2 = t4.dataset.k;
       const raw = t4.dataset.v || "";
-      const old = prof();
-      const p3 = { ...old, focus: (old.focus || []).slice() };
-      const focus = p3.focus || [];
-      if (k2 === "focus") {
-        const i5 = focus.indexOf(raw);
-        if (i5 >= 0) focus.splice(i5, 1);
-        else {
-          if (focus.length >= FOCUS_MAX) {
-            sayWith("focusMost", { most: upFirst(numWord(FOCUS_MAX)) });
-            return;
-          }
-          focus.push(raw);
-        }
-      } else if (k2 === "goal" || k2 === "exp") {
+      const p3 = { ...prof() };
+      if (k2 === "goal" || k2 === "exp") {
         if (p3[k2] === raw) delete p3[k2];
         else p3[k2] = raw;
       } else if (k2 === "days") {
@@ -26363,35 +26407,22 @@ ${rows2 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows2.line}</p>
         else p3.days = +raw;
       } else return;
       const np = profClean({ ...p3 });
-      const cur2 = state.settings.profile;
-      const was = cur2 ? { ...cur2, ...cur2.focus ? { focus: cur2.focus.slice() } : {} } : null;
-      let moved = {};
+      const was = state.settings.profile;
       act(
         () => {
           if (np) state.settings.profile = np;
           else delete state.settings.profile;
-          if (k2 === "focus") moved = profMoveBands(old, np || {});
         },
         {
           core: true,
           undo: () => {
             if (was) state.settings.profile = was;
             else delete state.settings.profile;
-            const b2 = state.settings.bands;
-            for (const m3 of MK) {
-              const x2 = moved[m3];
-              if (x2 && b2[m3][0] === x2[1][0] && b2[m3][1] === x2[1][1]) b2[m3] = [x2[0][0], x2[0][1]];
-            }
             return true;
           }
         }
       );
       rerenderKeepScroll();
-      const n3 = Object.keys(moved).length;
-      const fm = MK.find((m3) => m3 === raw);
-      const kept2 = k2 === "focus" && !!np && (np.focus || []).includes(raw) && !!fm && !moved[fm];
-      if (kept2) sayWith(n3 > 0 ? "ownTargetKeptUndo" : "ownTargetKept", { muscle: ML[raw] });
-      else if (n3) sayWith("targetsMoved", { n: n3 });
     },
     profApply() {
       const R2 = activeRoutine();
@@ -26865,8 +26896,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       in: "green"
     };
     const head = hasConf ? b`<div class="legend"><span><i class="u-bgink_op55"></i>RIR logged</span><span><i class="u-bggreen_op34"></i>assumed hard (RIR blank)</span></div>` : A;
-    const tracked = fold ? MK.filter((m3) => st[m3].st === "track" && (sets[m3] || 0) > 0) : [];
-    const shown3 = fold ? MK.filter((m3) => st[m3].st !== "track" || fold.all && tracked.includes(m3)) : MK;
+    const tracked = fold ? MK.filter((m3) => st[m3].st === "track" && (sets[m3] || 0) > 0 && !priority().includes(m3)) : [];
+    const pri = fold ? priority() : [];
+    const shown3 = fold ? [...pri, ...MK.filter((m3) => !pri.includes(m3))].filter(
+      (m3) => st[m3].st !== "track" || pri.includes(m3) || fold.all && tracked.includes(m3)
+    ) : MK;
     const rows2 = b`${shown3.map((m3) => {
       const v3 = sets[m3] || 0;
       const [lo, hi] = bands[m3];
@@ -28174,9 +28208,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       ([k2, l4]) => b`<button class=${n3 === k2 ? "chip on" : "chip"} data-act="regionWk" data-v=${String(k2)} aria-pressed=${String(n3 === k2)}>${l4}</button>`
     )}</div></div>`;
     const radar = rs.empty ? b`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}` : b`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? b`<p class="small muted u-tc">This week so far.</p>` : rs.old ? b`<p class="small muted u-tc">Nothing logged in the last ${n3} weeks: showing ${rs.label}.</p>` : A}`;
-    const st = avg ? muscleStatus(avg) : null;
-    const ms = Object.keys(st || {});
-    const short = st ? ms.filter((m3) => !inj.has(m3) && st[m3] && st[m3].st === "under").map((m3) => ({ m: m3, gap: bandOf(m3)[0] - (avg ? avg[m3] || 0 : 0) })).sort((a2, b2) => b2.gap - a2.gap)[0] : void 0;
+    const short = avg ? shortMuscles(avg).sort((a2, b2) => b2.pri - a2.pri || b2.lo - b2.got - (a2.lo - a2.got))[0] : void 0;
+    const gap = short ? short.lo - short.got : 0;
     const onT = avg ? onTarget(avg) : null;
     const w2 = avgWait();
     const bars = avg ? b`<p class="small muted u-m0-0-6" id="avgLine">Hard sets a week, ${avg._weeks}-week average ${tipButton(
@@ -28186,7 +28219,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       all: !!(ui.dashMore && ui.dashMore["tracked"]),
       more: (k2) => moreButton("tracked", `Show ${k2} More`)
     })}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
-    const action = short ? b`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? "" : "s"} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>` : A;
+    const action = short ? b`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(gap)} set${r1(gap) === 1 ? "" : "s"} a week short of ${short.lo}. Add ${Math.ceil(gap)} a week.</span></p>` : A;
     const hurt = [...inj].map(injLabel);
     const paused = hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A;
     const hasTape = state.measurements.length > 0;
@@ -38115,7 +38148,7 @@ Or skip the rest.${repeats}`,
         "stats",
         "Volume and Stats",
         `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? " (with RIR off, every working set)" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With Settings, Count ${halfLbl()} as half a set on, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
-   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or name it a focus (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, read to one decimal, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum.</p>
+   <p><b>Weekly Targets</b> are per muscle in <b>Settings</b>, <b>Weekly Set Targets</b>. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for major muscles is typical, not a ceiling. The muscles lifters train directly for size (${TARGETED_SAID}) have a target to start, since the dose-response studies measure such muscles. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b> in <b>Weekly Set Targets</b> or raise it in <b>Your Training</b> (any but ${NO_FOCUS_SAID}); then it counts everywhere a target counts. A target starting at 0 is met with no sets. A muscle is below target when its weekly average, read to one decimal, is under the minimum. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle under its minimum only because fewer of the days that train it fell in the weeks averaged reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done and the plan reaches the target over the whole cycle. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its minimum, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first. The one thing to do under them is the muscle furthest under its minimum, a priority muscle first.</p>
    <p><b>Your Target and the Usual Range</b>: picking a ready-made routine sets your minimums to what it plans, so Stats measures you against your plan. <b>Plan</b>, <b>Weekly Volume</b> names the muscles that plan puts under the usual range.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: one early study saw no extra growth past that (rule of thumb).</p>
@@ -38137,7 +38170,7 @@ Or skip the rest.${repeats}`,
         "Plan and Your Own Exercises",
         `<p>A routine has days, and each exercise has sets, a rep range, a target RIR, rest, and a load step. The <b>Target RIR</b> is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2. A <b>Numbered Cycle</b> runs Day 1, 2, 3 in order, so a missed day waits; <b>Fixed Weekdays</b> pin each day to a weekday.</p>
    <p><b>Your Own Exercise</b>: <b>Plan</b>, <b>Exercise Library</b>, <b>New Exercise</b>, or <b>+ New Exercise</b> when adding one. Set the primary and helper muscles, the equipment, what the number you type means (per dumbbell, total, per side, or stack), bodyweight or assisted, one side at a time, timed, Movement (compound or isolation), the load step, and the heaviest load available. Every number above uses them.</p>
-   <p><b>Your Training</b> (Settings, and the routine picker on a first run) is optional. Strength starts new barbell, Smith, and machine compounds at ${S3.repMin} to ${S3.repMax} reps, ${S3.rir} in reserve, ${S3.rest / MINUTE_S} minutes' rest: heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1. Both starts them at ${B4.repMin} to ${B4.repMax}; that and the ${B4.rir} in reserve are rules of thumb. Under 1 year, whatever the goal, new exercises start at ${F2.repMin} to ${F2.repMax} reps; compounds stop ${F2.rirCompound} reps short and isolation lifts ${F2.rirIsolation}, a rule of thumb. Size keeps the defaults. Your routine changes only when you tap Apply, which raises rest but never turns a timer of 0 on; under 1 year it raises reps in reserve and keeps your ranges. <b>Focus Muscles</b>, up to ${numWord(FOCUS_MAX)}, get weekly targets about ${pctOf(FOCUS_UP - 1)}% higher and the others drop to maintenance, ${shareWords(MAINT_SHARE)} of the usual minimum; ${pctOf(FOCUS_UP - 1)}% is a rule of thumb, and targets you typed stay. With Strength, <b>Pick for Me</b> favours a heavy compound that is stalled or within ${pctOf(1 - STR_NEAR)}% of your best, rested, and not done for ${STR_REST} days (both numbers rules of thumb). <b>Days a Week</b> marks the ready-made routines that fit; every other day fits 3 or 4.</p>
+   <p><b>Your Training</b> (Settings, and the routine picker on a first run) is optional. Strength starts new barbell, Smith, and machine compounds at ${S3.repMin} to ${S3.repMax} reps, ${S3.rir} in reserve, ${S3.rest / MINUTE_S} minutes' rest: heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1. Both starts them at ${B4.repMin} to ${B4.repMax}; that and the ${B4.rir} in reserve are rules of thumb. Under 1 year, whatever the goal, new exercises start at ${F2.repMin} to ${F2.repMax} reps; compounds stop ${F2.rirCompound} reps short and isolation lifts ${F2.rirIsolation}, a rule of thumb. Size keeps the defaults. Your routine changes only when you tap Apply, which raises rest but never turns a timer of 0 on; under 1 year it raises reps in reserve and keeps your ranges. <b>Priority Muscles</b> are kept longest by <b>Short on Time</b>, favoured by <b>Pick for Me</b>, and named first by <b>Coach</b> and <b>Stats</b>; no target moves. <b>Raise Weekly Targets</b>, for up to ${numWord(FOCUS_MAX)} of them, sets theirs about ${pctOf(FOCUS_UP - 1)}% higher and drops the others to maintenance, ${shareWords(MAINT_SHARE)} of the usual minimum; ${pctOf(FOCUS_UP - 1)}% is a rule of thumb, and targets you typed stay. With Strength, <b>Pick for Me</b> favours a heavy compound that is stalled or within ${pctOf(1 - STR_NEAR)}% of your best, rested, and not done for ${STR_REST} days (both numbers rules of thumb). <b>Days a Week</b> marks the ready-made routines that fit; every other day fits 3 or 4.</p>
    <p>Drag ⠿ to reorder exercises or move them between days, and to reorder days.</p>`
       ],
       [
@@ -38145,7 +38178,7 @@ Or skip the rest.${repeats}`,
         "Sections",
         `<p>Tap a section's title to fold or open it. Drag its ⠿ to move it; the order is kept. Each time the app opens, every section starts folded, except Sessions on <b>History</b>.</p>
    <p><b>More Sections</b>: when a tab has sections hidden, its bottom lists them; tap one to add it. The menu at the top right has Show, hide, or reorder sections. Settings, Layout shows or hides any section (nothing stops being tracked), and <b>Default Layout</b> goes back to how a new install starts.</p>
-   <p><b>Your Settings</b>: <b>Settings</b> has <b>Your Training</b> (goal, days, minutes, and focus), your gym's weights, the rest timer, auto-mark, RIR, units, theme, style, and accent, weekly set targets, and priority muscles. Appearance's Style is Standard or Sunset Coast, a neon night by the sea in Dark and a beach morning in Light; it brings its own colours, so the accent waits until Standard is back.</p>
+   <p><b>Your Settings</b>: <b>Settings</b> has <b>Your Training</b> (goal, days, minutes, and priority muscles), your gym's weights, the rest timer, auto-mark, RIR, units, theme, style, and accent, and weekly set targets. Appearance's Style is Standard or Sunset Coast, a neon night by the sea in Dark and a beach morning in Light; it brings its own colours, so the accent waits until Standard is back.</p>
    <p><b>kg or lb on One Lift</b>: when a lift's equipment is marked in the other unit, tap the lb or kg under its name in a workout and pick its unit. The lift keeps that unit and is on that unit's own weights, whatever the unit in <b>Settings</b> or <b>Your Gym</b>'s. Its loads, targets, steps, and charts follow it; a load already typed keeps the unit it was typed in. The unit beside a weigh-in field does the same for your scale. Totals that add lifts together stay in the unit in <b>Settings</b>, and every set shows as it was typed, in the unit it was typed in.</p>`
       ],
       [
@@ -39444,6 +39477,7 @@ Or skip the rest.${repeats}`,
       sessionMuscles,
       TRACK_ONLY,
       hasTarget,
+      priority,
       cloud,
       Hx,
       mergeChunk,

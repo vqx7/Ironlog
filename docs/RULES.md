@@ -312,6 +312,13 @@ taken down from is not stalled (`to`, kept with what was asked), and a stalled l
 its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same lines in seconds, a tenth of the
 time for a rep. The spacing of a stack's plates is read from the loads logged on it where they are closer than the usual step
 (NEW-422), as a rack's is, once two workouts stand on a place between them (NEW-480).
+**The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;
+`tests/priority.js`). "Priority Muscles", in Settings under Your Training: every muscle, any number. It decides what is kept
+and said first: "Short on Time" cuts their sets last, "Pick for Me" ranks their days and lifts higher, the coach and the one
+thing Stats' Muscles says to do name them first when they are below target (`shortMusclesIn`),
+and their bars come first there. It moves no weekly target. "Raise Weekly Targets", for two of them at most, is a tap of its
+own (`FOCUS_UP`, `MAINT_SHARE`): theirs about 30% up, the other major muscles' at maintenance, a typed one never moved. Taken
+off the list, a muscle's raised target goes back too. A focus muscle or a priority from an older build is in the list.
 **A lift stays at its weight when the lifter says so** (item 148; V's yes of 2026-12-26 to the plan; 2.97; `holdsIn`, model.ts;
 `tests/hold-weight.js`). One rule, set on a lift ("Hold the Weight", in a workout's "Load Step" and Plan's "Load"; the lift's
 own, so on every day and routine) or for every lift ("Push Me to Progress" off, Settings, Your Training; on for everyone until

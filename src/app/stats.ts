@@ -94,7 +94,8 @@ import {
   weekStreak,
   withinReach,
   holds,
-  pushes
+  pushes,
+  shortMuscles
 } from './live';
 import { raisesLoad } from './engine';
 import type { Suggestion } from './model';
@@ -955,7 +956,8 @@ function recordsSec(I: Idx): TemplateResult {
 /* ---------- Muscles: whether each gets enough ---------- */
 
 /* The radar by region and a bar a muscle, both the 4-week average of hard sets a week against the targets, then one
-   thing to do: the muscle furthest under its target. A muscle with no target and nothing logged is left out. One
+   thing to do: the muscle furthest under its target, a priority one first. A priority muscle's bar comes before the
+   others'. A muscle with no target and nothing logged is left out. One
    muscle week by week, and the tape, fold beneath. */
 /** Muscles: the radar, the bars, the one action and the folds, and the line beside its title. */
 function musclesSec(I: Idx): TemplateResult {
@@ -971,14 +973,9 @@ function musclesSec(I: Idx): TemplateResult {
   const radar = rs.empty
     ? html`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
     : html`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? html`<p class="small muted u-tc">This week so far.</p>` : rs.old ? html`<p class="small muted u-tc">Nothing logged in the last ${n} weeks: showing ${rs.label}.</p>` : nothing}`;
-  const st = avg ? muscleStatus(avg) : null;
-  const ms = Object.keys(st || {});
-  const short = st
-    ? ms
-        .filter(m => !inj.has(m) && st[m] && st[m].st === 'under')
-        .map(m => ({ m, gap: bandOf(m)[0] - (avg ? avg[m] || 0 : 0) }))
-        .sort((a, b) => b.gap - a.gap)[0]
-    : undefined;
+  // Of the muscles the coach reads as below target, a priority one first, then the furthest under.
+  const short = avg ? shortMuscles(avg).sort((a, b) => b.pri - a.pri || b.lo - b.got - (a.lo - a.got))[0] : undefined;
+  const gap = short ? short.lo - short.got : 0;
   const onT = avg ? onTarget(avg) : null;
   const w = avgWait();
   /* An average says its number and how many weeks it is of; which weeks, and any left out, are a tap away (V, 2026-12-19,
@@ -993,7 +990,7 @@ function musclesSec(I: Idx): TemplateResult {
       })}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
   const action = short
-    ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? '' : 's'} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>`
+    ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(gap)} set${r1(gap) === 1 ? '' : 's'} a week short of ${short.lo}. Add ${Math.ceil(gap)} a week.</span></p>`
     : nothing;
   // An area flagged injured asks for no sets: said once here, so a bar under its target reads as paused, not missed.
   const hurt = [...inj].map(injLabel);

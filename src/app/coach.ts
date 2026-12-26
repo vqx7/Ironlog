@@ -3,6 +3,7 @@
    trend in words, the size check's sites, and the check-in against how
    sessions went (readiness). */
 
+import type { MuscleKey } from './types';
 import type { ExPoint, ExerciseLike, Exposure, Model, Score } from './model';
 import {
   EXIn,
@@ -30,6 +31,7 @@ import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
 import { belowMin } from './volume';
 import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
+import { priorityIn } from './profile';
 import { saidLoadIn } from './loads';
 import { isWork } from './records';
 import { askForIn, raisesLoad } from './engine';
@@ -225,15 +227,61 @@ function quietWeekIn(M: Model): CoachLine | null {
 }
 
 /** A muscle below target as the coach ranks it: its average, its target, and whether it is a priority or lagging. */
-type Under = { m: string; got: number; lo: number; hi: number; pri: number; lag: number };
+type Under = { m: MuscleKey; got: number; lo: number; hi: number; pri: number; lag: number };
+
+/* The lift named for a muscle: one the lifter actually does, one in the routine that has been logged first, then any
+   logged lift for the muscle, then the routine's. Never one the lifter deleted or one that loads a flagged injury, a
+   joint or a helper muscle as well as the muscle itself (not back squats with the knee flagged). A muscle whose every
+   lift the lifter has loads an injury is not pushed at all (`blocked`). */
+/** The lift the coach names for a muscle, or none, and whether every lift it has for it loads an injury. */
+function liftForIn(M: Model, m: string): { id: string | null; blocked: boolean } {
+  const { byEx } = IDXIn(M);
+  const here = (id: string): boolean => M.s.exercises.some(e => e.id === id && !e.archived);
+  const hurts = (id: string): boolean => !!exInjuryIn(M, EXIn(M, id));
+  const usable = (id: string): boolean => here(id) && !hurts(id);
+  const done = (id: string): boolean => (byEx[id] || []).length > 0;
+  const forM = (id: string): boolean => {
+    const e = EXIn(M, id);
+    return !!e && e.primary === m;
+  };
+  const inR: string[] = [];
+  for (const d of activeRoutineIn(M).days)
+    for (const it of d.items) if (forM(it.exId) && !inR.includes(it.exId)) inR.push(it.exId);
+  const last = (id: string): string => (byEx[id] || []).reduce((d, x) => (x.date > d ? x.date : d), '');
+  const logged = Object.keys(byEx)
+    .filter(id => forM(id) && here(id))
+    .sort((x, y) => last(y).localeCompare(last(x)));
+  const id = inR.filter(usable).find(done) || logged.filter(usable)[0] || inR.filter(usable)[0] || null;
+  return { id, blocked: !id && [...inR, ...logged].some(hurts) };
+}
+
+/* The lifter's priority muscles first, then the lagging ones, then the largest shortfall in sets. Sorting by the
+   fraction of target put a small muscle at 0 of 2 sets ahead of a major one at 5 of 10, which is backwards for a
+   hypertrophy-first plan; the fraction still breaks ties. */
+/** The muscles below target in an average's weeks, in the coach's order; an injured one, or one whose every lift loads an injury, left out. */
+export function shortMusclesIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4In>>): Under[] {
+  const st = muscleStatusIn(M, avg);
+  const inj = injuredSetIn(M);
+  const pri = priorityIn(M);
+  const lag = new Set(IDXIn(M).scores.flatMap(x => (x.label === 'lagging' ? [x.m] : [])));
+  return MK.filter(m => !inj.has(m) && st[m].st === 'under' && !liftForIn(M, m).blocked)
+    .map(m => ({
+      m,
+      got: avg[m] || 0,
+      lo: M.s.settings.bands[m][0],
+      hi: M.s.settings.bands[m][1],
+      pri: pri.includes(m) ? 1 : 0,
+      lag: lag.has(m) ? 1 : 0
+    }))
+    .sort((a, b) => b.pri - a.pri || b.lag - a.lag || b.lo - b.got - (a.lo - a.got) || a.got / a.lo - b.got / b.lo);
+}
 
 /** The coach on a muscle below target (coachIn): sessions missed against the plan first, then a plan that reaches the target done short of hard, then sets to add, the largest shortfall first; null when none is below. */
 function shortfallLineIn(
   M: Model,
   R: ReturnType<typeof activeRoutineIn>,
   avg: NonNullable<ReturnType<typeof actualAvg4In>>,
-  under: readonly Under[],
-  liftFor: (m: string) => { id: string | null; blocked: boolean }
+  under: readonly Under[]
 ): CoachLine | null {
   const per = plannedPerWeek(R);
   if (under.length && !freeModeIn(M) && per > 0 && Math.round(avg._sess) < per)
@@ -246,7 +294,7 @@ function shortfallLineIn(
   if (under.length) {
     const u = under[0];
     const gap = Math.max(1, Math.ceil(u.lo - u.got));
-    const exId = liftFor(u.m).id;
+    const exId = liftForIn(M, u.m).id;
     /* The plan already reaches the target (a lifter doing every planned
        set is not told for weeks to add sets). The shortfall is then sets skipped, or ended 4 or more in
        reserve, as a lift's first sessions are while its load is found, so
@@ -374,7 +422,6 @@ export function coachIn(M: Model): CoachLine {
     };
   const inj = injuredSetIn(M);
   const avg = actualAvg4In(M);
-  const bands = M.s.settings.bands;
   /* MISSED_WEEKS_SAID or more of the last AVG_WEEKS weeks with no training: the averages are
      per week trained, so they can look fine while most weeks are missed.
      Turning up comes before any set count. */
@@ -391,51 +438,13 @@ export function coachIn(M: Model): CoachLine {
   // Each muscle's status as every screen reads it (muscleStatusIn), so a muscle on plan is not below target here either.
   const mst = avg ? muscleStatusIn(M, avg) : null;
   if (avg && mst) {
-    const lagSet = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
-    /* Largest shortfall in sets first. Sorting by the fraction of target put
-       a small muscle at 0 of 2 sets ahead of a major one at 5 of 10, which is
-       backwards for a hypertrophy-first plan. The fraction still breaks ties. */
-    /* The lift the coach names for a muscle: one the lifter actually does,
-       one in the routine that has been logged first, then any logged
-       lift for the muscle, then the routine's. Never one the lifter deleted
-       or one that loads a flagged injury, a joint or a helper muscle
-       as well as the muscle itself (not back squats with the knee
-       flagged). A muscle whose every lift the lifter
-       has loads an injury is not pushed at all. */
-    const usable = (id: string): boolean =>
-      M.s.exercises.some(e => e.id === id && !e.archived) && !exInjuryIn(M, EXIn(M, id));
-    const liftFor = (m: string): { id: string | null; blocked: boolean } => {
-      const done = (id: string): boolean => (I.byEx[id] || []).length > 0;
-      const forM = (id: string): boolean => {
-        const e = EXIn(M, id);
-        return !!e && e.primary === m;
-      };
-      const inR: string[] = [];
-      for (const d of R.days) for (const it of d.items) if (forM(it.exId) && !inR.includes(it.exId)) inR.push(it.exId);
-      // The ids come from byEx's own keys, so each is there, as the ! say.
-      const logged = Object.keys(I.byEx)
-        .filter(id => forM(id) && M.s.exercises.some(e => e.id === id && !e.archived))
-        .sort((x, y) => I.byEx[y]![I.byEx[y]!.length - 1].date.localeCompare(I.byEx[x]![I.byEx[x]!.length - 1].date));
-      const id = inR.filter(usable).find(done) || logged.filter(usable)[0] || inR.filter(usable)[0] || null;
-      const blocked = !id && [...inR, ...logged].some(x => !!exInjuryIn(M, EXIn(M, x)));
-      return { id, blocked };
-    };
-    const under = MK.filter(m => !inj.has(m) && mst[m].st === 'under' && !liftFor(m).blocked)
-      .map(m => ({
-        m,
-        got: avg[m] || 0,
-        lo: bands[m][0],
-        hi: bands[m][1],
-        pri: M.s.settings.priorities.includes(m) ? 1 : 0,
-        lag: lagSet.has(m) ? 1 : 0
-      }))
-      .sort((a, b) => b.pri - a.pri || b.lag - a.lag || b.lo - b.got - (a.lo - a.got) || a.got / a.lo - b.got / b.lo);
+    const under = shortMusclesIn(M, avg);
     /* Sessions made against planned come before any set count, as weeks
        trained do above: at 2 of 4 planned sessions a week, every set done
        hard, the lifter is not told to do every planned set, the reason "how
        the sets are done". Rounded to a whole session, over the
        weeks the average reads; not in Freestyle mode, which plans none. */
-    const line = shortfallLineIn(M, R, avg, under, liftFor);
+    const line = shortfallLineIn(M, R, avg, under);
     if (line) return line;
   }
   /* A lift stuck at the top of its range has not run out of progress; the

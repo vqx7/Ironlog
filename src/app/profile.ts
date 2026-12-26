@@ -32,10 +32,19 @@ export const PROF_EXP: readonly (readonly [string, string])[] = [
 /** The training days a week a profile can name. */
 export const PROF_DAYS: readonly number[] = [2, 3, 4, 5, 6];
 
-/** The most focus muscles a profile can name. */
+/* The muscles that matter most to the lifter are one list: Focus and Priority Muscles were one wish kept twice, and
+   each screen read one of them. It says what is kept and said first and moves no target; a weekly target is raised
+   only for the ones the lifter also asks it of, kept as the profile's focus. */
+/** The lifter's priority muscles, in muscle order: the ones picked, and any whose target is raised. */
+export function priorityIn(M: Model): MuscleKey[] {
+  const f = profIn(M).focus || [];
+  return MK.filter(m => M.s.settings.priorities.includes(m) || f.includes(m));
+}
+
+/** The most priority muscles whose weekly targets can be raised. */
 export const FOCUS_MAX = 2;
 
-/* Focus muscles: weekly targets about 30% higher, the other major
+/* A raised muscle: weekly targets about 30% higher, the other major
    muscles at maintenance, a third of the usual minimum. More weekly sets
    grow a muscle more (Pelland 2025, the dose-response meta-regression the
    targets rest on); 30% is a convention, not a measured dose. Size and
@@ -86,14 +95,18 @@ const S = PROFILE_PLAN.strength,
   F = PROFILE_PLAN.first;
 
 /* The tips beside the profile's Goal and Years lifting (in Settings and in
-   the routine picker on a first run) and Focus muscles (in Settings). */
+   the routine picker on a first run) and Priority Muscles (in Settings). */
 /** Goal's tip, effort in reps to spare while reps in reserve is off. */
 export const profGoalTip = (spare: boolean): string =>
   `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? 'to spare' : 'in reserve'}, rules of thumb. Strength favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
 /** Years lifting's tip, effort in reps to spare while reps in reserve is off. */
 export const profExpTip = (spare: boolean): string =>
   `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? 'the reps to spare' : 'reps in reserve'} to that and keeps your ranges.`;
-export const PROF_FOCUS_TIP = `Up to ${numWord(FOCUS_MAX)}. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; removing a focus puts them back. **Pick for Me** favours them.`;
+/** Priority Muscles' tip. */
+export const PRIORITY_TIP =
+  'The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favours them, and **Coach** and **Stats** name them first.';
+/** Raise Weekly Targets' tip. */
+export const RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the other major muscles drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum (studies kept size and strength on a third of the volume; sources in the **Guide**). Targets you typed stay put; tap it again to put them back.`;
 
 /* ---------- The app's own weekly targets ---------- */
 

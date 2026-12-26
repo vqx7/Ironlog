@@ -35,10 +35,11 @@ import {
 } from './layout';
 import {
   FOCUS_MAX,
+  PRIORITY_TIP,
+  RAISE_TIP,
   PROF_DAYS,
   PROF_EXP,
   profExpTip,
-  PROF_FOCUS_TIP,
   PROF_GOALS,
   profGoalTip,
   profClean
@@ -87,7 +88,8 @@ import {
   profRule,
   typedBoundApp,
   weekFrom,
-  pushes
+  pushes,
+  priority
 } from './live';
 import { acct, cloud, setState, state, ui } from './store';
 import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
@@ -239,15 +241,42 @@ function profSub(): string {
   const goal = p.goal ? PROF_GOALS.find(g => g[0] === p.goal) : undefined;
   if (goal) a.push(goal[1]);
   if (p.days) a.push(`${p.days} days`);
-  if (p.focus) a.push(p.focus.map(m => ML[m]).join(', '));
+  if (priority().length)
+    a.push(
+      priority()
+        .map(m => ML[m])
+        .join(', ')
+    );
   if (state.settings.timeBudget) a.push(`${state.settings.timeBudget} min`);
   if (weekFrom()) a.push(`week starts ${WEEKDAYS[weekFrom()]}`);
   if (!pushes()) a.push('weights held');
   return a.join(' · ') || 'not set';
 }
+/** Priority Muscles: a chip for each muscle, then, for the ones picked, whether its weekly target is raised. */
+function priorityPart(): TemplateResult {
+  const pri = priority();
+  const f = prof().focus || [];
+  const can = MUSCLES.filter(([k]) => pri.includes(k) && !TRACK_ONLY.has(k));
+  const chips = (
+    list: readonly (readonly [MuscleKey, string])[],
+    on: readonly string[],
+    action: string
+  ): TemplateResult[] =>
+    list.map(
+      ([k, l]) =>
+        html`<button class=${on.includes(k) ? 'chip on' : 'chip'} data-act=${action} data-m=${k} aria-pressed=${String(on.includes(k))}>${l}</button>`
+    );
+  return html`<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PRIORITY_TIP}>Priority Muscles</span></p>
+<div class="chips" role="group" aria-label="Priority muscles">${chips(MUSCLES, pri, 'prio')}</div>
+${
+  can.length
+    ? html`<p class="small muted u-m0-0-6_fw600 u-mt8"><span class="hastip" data-tip=${RAISE_TIP}>Raise Weekly Targets</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
+<div class="chips" role="group" aria-label="Raise weekly targets">${chips(can, f, 'prioRaise')}</div>`
+    : nothing
+}`;
+}
 function profSettings(): TemplateResult {
   const s = state.settings;
-  const f = prof().focus || [];
   const R = activeRoutine();
   const ap = profApplyList(R);
   return html`${profFields()} <label class="field">${labelTip(
@@ -268,11 +297,7 @@ function profSettings(): TemplateResult {
     'Push Me to Progress',
     "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
   )}</label>
-<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
-<div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k]) => !TRACK_ONLY.has(k)).map(
-    ([k, l]) =>
-      html`<button class=${f.includes(k) ? 'chip on' : 'chip'} data-act="profSet" data-k="focus" data-v=${k} aria-pressed=${String(f.includes(k))}>${l}</button>`
-  )}</div>
+${priorityPart()}
 </div>
 ${
   ap.length
@@ -883,21 +908,11 @@ function timerBody(s: Settings): TemplateResult {
 `;
 }
 
-/** Priority muscles: a chip for each muscle. */
-function priorityBody(s: Settings): TemplateResult {
-  return html`${howText('prio', 'Each shows as **Your Priority** under **Muscles** in **Stats**, and **Pick for Me** favours it.')}
-<div class="card chips">${MUSCLES.map(
-    ([k, l]) =>
-      html`<button class=${s.priorities.includes(k) ? 'chip on' : 'chip'} data-act="prio" data-m=${k}>${l}</button>`
-  )}</div>
-`;
-}
-
 /** Weekly set targets: each muscle's minimum and maximum, or tracked only, and Default targets. */
 function bandsBody(s: Settings): TemplateResult {
   return html`${howText(
     'bands',
-    'Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or as a focus in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all.'
+    'Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or by raising it in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all.'
   )}
 <div class="card">
 <table class="t">
@@ -909,7 +924,7 @@ function bandsBody(s: Settings): TemplateResult {
 </tr>
 ${MUSCLES.map(([k, l]) =>
   /* A muscle with no target offers one; one the lifter gave a
-     target (not by default and not a focus, which Your training sets) can go
+     target (not by default and not raised, which Your Training does) can go
      back to tracked only. */
   !hasTarget(k)
     ? html`<tr>
@@ -1073,13 +1088,6 @@ export function viewSettings(): TemplateResult {
       html`<div class="card stack">${layoutSettings()}</div>
 `
     ),
-    G(
-      'prio',
-      'Priority Muscles',
-      s.priorities.length ? s.priorities.map(m => ML[m]).join(', ') : 'none',
-      priorityBody(s),
-      'prio'
-    ),
     G('bands', 'Weekly Set Targets', '', bandsBody(s), 'bands'),
     G(
       'data',
@@ -1108,6 +1116,45 @@ export function settingsSyncLine(): void {
 
 /* ---------- what Settings does ---------- */
 
+/* The one way the priority muscles change. The raised ones move the app's own weekly targets, never a typed one, and
+   Undo puts back each target this moved that still reads what it was moved to (a merge would lose them when a target
+   is typed in between). */
+/** Sets the priority muscles and the ones among them whose weekly target is raised (`up`, the one just raised), and says what moved. */
+function setPriority(pri: readonly MuscleKey[], focus: readonly string[], up?: MuscleKey): void {
+  const s = state.settings;
+  const old = prof();
+  const was = { pri: s.priorities.slice(), profile: s.profile };
+  const np = profClean({ ...old, focus: [...focus] });
+  let moved: ReturnType<typeof profMoveBands> = {};
+  act(
+    () => {
+      s.priorities = MK.filter(m => pri.includes(m));
+      if (np) s.profile = np;
+      else delete s.profile;
+      moved = profMoveBands(old, np || {});
+    },
+    {
+      core: true,
+      undo: (): boolean => {
+        state.settings.priorities = was.pri;
+        if (was.profile) state.settings.profile = was.profile;
+        else delete state.settings.profile;
+        const b = state.settings.bands;
+        for (const m of MK) {
+          const x = moved[m];
+          if (x && b[m][0] === x[1][0] && b[m][1] === x[1][1]) b[m] = [x[0][0], x[0][1]];
+        }
+        return true;
+      }
+    }
+  );
+  rerenderKeepScroll();
+  const n = Object.keys(moved).length;
+  // A raised muscle whose own target was typed keeps it; said, rather than nothing.
+  if (up && !moved[up]) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[up] });
+  else if (n) sayWith('targetsMoved', { n });
+}
+
 /** The element a tap came from, as the page's dispatch hands it (data-act). */
 type Tap = { dataset: DOMStringMap };
 
@@ -1133,14 +1180,27 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const k = t.dataset.m;
     const m = MK.find(x => x === k);
     if (!m) return;
-    act(
-      () => {
-        const p = state.settings.priorities;
-        state.settings.priorities = p.includes(m) ? p.filter(x => x !== m) : [...p, m];
-      },
-      { core: true }
-    );
-    rerenderKeepScroll();
+    const p = priority();
+    const f = prof().focus || [];
+    if (p.includes(m))
+      setPriority(
+        p.filter(x => x !== m),
+        f.filter(x => x !== m)
+      );
+    else setPriority([...p, m], f);
+  },
+  // A priority muscle's weekly target raised, or put back: a second yes, since it moves the other muscles' targets too.
+  prioRaise(t) {
+    const m = MK.find(x => x === t.dataset.m);
+    if (!m || !priority().includes(m)) return;
+    const f = prof().focus || [];
+    if (f.includes(m))
+      setPriority(
+        priority(),
+        f.filter(x => x !== m)
+      );
+    else if (f.length >= FOCUS_MAX) sayWith('focusMost', { most: upFirst(numWord(FOCUS_MAX)) });
+    else setPriority(priority(), [...f, m], m);
   },
   hideToggle(t) {
     const k = t.dataset.k || '';
@@ -1264,25 +1324,12 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
     sayWith('gymCleared', { lb: DEFAULT_STEP.lb, kg: DEFAULT_STEP.kg });
   },
-  /* Your training: a tap on a choice sets it, a tap on the one set
-     clears it. Focus moves only the app's own weekly targets, with Undo. */
+  // Your training: a tap on a choice sets it, a tap on the one set clears it.
   profSet(t) {
     const k = t.dataset.k;
     const raw = t.dataset.v || '';
-    const old = prof();
-    const p: Profile = { ...old, focus: (old.focus || []).slice() };
-    const focus = p.focus || [];
-    if (k === 'focus') {
-      const i = focus.indexOf(raw);
-      if (i >= 0) focus.splice(i, 1);
-      else {
-        if (focus.length >= FOCUS_MAX) {
-          sayWith('focusMost', { most: upFirst(numWord(FOCUS_MAX)) });
-          return;
-        }
-        focus.push(raw);
-      }
-    } else if (k === 'goal' || k === 'exp') {
+    const p: Profile = { ...prof() };
+    if (k === 'goal' || k === 'exp') {
       if (p[k] === raw) delete p[k];
       else p[k] = raw;
     } else if (k === 'days') {
@@ -1290,39 +1337,22 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       else p.days = +raw;
     } else return;
     const np = profClean({ ...p });
-    const cur = state.settings.profile;
-    const was: Profile | null = cur ? { ...cur, ...(cur.focus ? { focus: cur.focus.slice() } : {}) } : null;
-    let moved: ReturnType<typeof profMoveBands> = {};
-    /* Undo puts the profile back and each target this moved that still reads
-       what it was moved to (a merge would lose them when a target is typed
-       in between). */
+    const was = state.settings.profile;
     act(
       () => {
         if (np) state.settings.profile = np;
         else delete state.settings.profile;
-        if (k === 'focus') moved = profMoveBands(old, np || {});
       },
       {
         core: true,
         undo: (): boolean => {
           if (was) state.settings.profile = was;
           else delete state.settings.profile;
-          const b = state.settings.bands;
-          for (const m of MK) {
-            const x = moved[m];
-            if (x && b[m][0] === x[1][0] && b[m][1] === x[1][1]) b[m] = [x[0][0], x[0][1]];
-          }
           return true;
         }
       }
     );
     rerenderKeepScroll();
-    const n = Object.keys(moved).length;
-    // A focus whose own target was typed does nothing to it; say so rather than nothing.
-    const fm = MK.find(m => m === raw);
-    const kept = k === 'focus' && !!np && (np.focus || []).includes(raw) && !!fm && !moved[fm];
-    if (kept) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[raw] });
-    else if (n) sayWith('targetsMoved', { n });
   },
   profApply() {
     const R = activeRoutine();
