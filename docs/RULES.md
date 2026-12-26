@@ -301,8 +301,12 @@ once by 3 or more at a load just stepped up to and never done before, down to th
 range, never under the heaviest one done in the range since that break unless reps were missed there after it (`doneUnder`);
 one number of reps missed three workouts in a row at one load, about 10% off and back by the usual steps; else the same load.
 When a load is too heavy, and its numbers, are Claude's, on V's yes to one rule for the next load. "About 10% off" is the
-load the lifter can make nearest it, and none where staying is as near: a 10 lb dumbbell stays 10 while a set still makes the
-reps, and once none has in three workouts the load is too heavy (`nearestLowerIn`, `noneReached`; NEW-481). A lift that takes
+load the lifter can make nearest it, the lighter of two as near, and none where staying is nearer: a 10 lb dumbbell stays 10
+while a set still makes the reps, and once none has in three workouts the load is too heavy (`nearestTo`, `noneReached`;
+NEW-481). **A lighter day, a deload, a first session back and "Back Off" take their tenth off by the same rule** (2.97;
+NEW-497): 225 goes to 205 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and
+the day is lighter by half the sets and 3 or more reps in reserve; the line then says "same weight, half the sets", and never
+a percentage beside a weight. A first session back never goes past the load from before the break in its next sets either. A lift that takes
 a load is never asked for 0: under a stack's first pin, or one step of anything else, the load stays (`lighterLoadIn`; NEW-496). One bad day at a load done before is not too heavy. Leaving early is not failing: a workout with sets left out counts
 toward none of these, and a set in the range done in one shows the load can be done. A lift on its way back to the load it was
 taken down from is not stalled (`to`, kept with what was asked), and a stalled lift on a rep range is offered the same 10% on

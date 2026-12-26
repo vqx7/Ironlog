@@ -661,17 +661,19 @@ export function lowerToIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, 
   return Math.max(w, Math.min(loadFloorIn(M, ex), from));
 }
 
-/* About so much off: the load nearest `want` under `from`, for a lift going back to build up again. Where staying is as
-   near as the nearest lighter load is (15 lb dumbbells, 5 lb apart: 10% off is 13.5, and 10 is a third off), there is
-   none, and the lift stays. A tie between two lighter loads goes to the lighter. */
-/** The load nearest `want` under `from` (kg), or null where `from` itself is as near. */
-export function nearestLowerIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, want: number): number | null {
+/* About so much off, one rule for a lighter day, a deload, a first session back, "Back Off" and a lift stuck on its reps:
+   the load nearest `want` among the ones the lift has, `from` itself where that is nearest. 10 lb dumbbells, 5 apart,
+   stay 10, since 5 is half off; 225 lb goes to 205. Of two as near, the one on the lift's usual steps (205, not 200, on
+   a bar going up 10), else the lighter (25 lb dumbbells to 20). */
+/** The lift's load nearest `want` at or under `from` (kg); `from` itself where nothing lighter is as near. */
+export function nearestTo(M: Model, ex: ExerciseLike, plan: Plan, from: number, want: number): number {
   M = liftModelIn(M, ex);
-  if (!(want < from - EPS_SAME)) return null;
+  if (!(want < from - EPS_SAME)) return from;
+  const step = incOfIn(M, ex, plan, from);
   let lo: number, up: number;
   if (ex.assist && from <= 0) {
     // More help on an assisted lift has no list of its own: whole steps from the help it has.
-    const step = incOfIn(M, ex, plan, from);
+    if (!(step > 0)) return from;
     lo = from - Math.ceil((from - want) / step - EPS_SAME) * step;
     up = lo + step;
   } else {
@@ -679,9 +681,15 @@ export function nearestLowerIn(M: Model, ex: ExerciseLike, plan: Plan, from: num
     const g = hereIn(M, ex, from) ? barHalfIn(M, ex, plan) : null;
     up = g ? lo + g : (loadsForIn(M, ex, plan, from).above(lo) ?? from);
   }
-  const w = Math.abs(up - want) < Math.abs(want - lo) - EPS_SAME ? up : lo;
-  const none = ex.assist ? false : ex.bw ? w < 0 : w <= 0;
-  return w >= from - EPS_SAME || none || from - want <= want - w + EPS_SAME ? null : w;
+  const usual = (w: number): boolean =>
+    w < from && step > 0 && Math.abs((from - w) / step - Math.round((from - w) / step)) < EPS;
+  const least = ex.assist ? -Infinity : ex.bw ? 0 : EPS_SAME;
+  return [from, Math.min(up, from), lo]
+    .filter(w => w >= least && w <= from)
+    .reduce((a, b) => {
+      const nearer = Math.abs(a - want) - Math.abs(b - want);
+      return nearer > EPS_SAME || (nearer > -EPS_SAME && (usual(b) || !usual(a))) ? b : a;
+    });
 }
 
 /* When every set reaches the top of the range, the load goes up by whole

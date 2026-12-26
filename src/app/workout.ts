@@ -206,7 +206,7 @@ function askedNow(b: DraftBlock): string {
 function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
   const sg = backOffAsk(d, b);
   if (sg?.w == null) return '';
-  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('About 10% off, a rule of thumb, then build back up.', 'Why back off')}`;
+  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
 }
 
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.

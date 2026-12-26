@@ -11,7 +11,7 @@ import type { LiftBests } from './bests';
 import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
 import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, sinceLongBreakOnIn } from './analytics';
 import { atCapOfIn, capOfIn, gymRackIn, loadFloorIn } from './gym';
-import { DEFAULT_STEP, inUnitIn, kgOfIn, loadReadIn } from './units';
+import { inUnitIn, kgOfIn, loadReadIn } from './units';
 import { typedLabelIn } from './loads';
 import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS } from './util';
 import {
@@ -49,7 +49,7 @@ import {
   halfUpIn,
   loadGridIn,
   lowerToIn,
-  nearestLowerIn,
+  nearestTo,
   offGrid,
   progStepIn,
   rackStepIn,
@@ -232,26 +232,15 @@ export function askForIn<P extends Plan>(
     before it says a lift is due more load, so none says it beside a target at the same load. */
 export const raisesLoad = (a: Ask): boolean => a.w != null && a.top != null && a.w > a.top + EPS_SAME;
 
-/** The load of a lighter day, a deload or a first session back on a lift whose working load is `w0`: LIGHT_SHARE of what is lifted, as a load the lifter can make. */
+/** The load of a lighter day, a deload or a first session back on a lift whose working load is `w0`: the lift's load
+    nearest LIGHT_SHARE of what is lifted (nearestTo), the same one where that is nearest, its fewer sets and reps to
+    spare making it easier. With no weigh-in to read an assisted lift from, its help goes up by the share a load goes down. */
 function easedLoadIn(M: Model, ex: ExerciseLike, plan: Plan, w0: number): number {
-  const step = incOfIn(M, ex, plan);
   const bl = bwRefLoadIn(M, ex);
-  /* Assisted: LIGHT_SHARE of the lifted load means more help, rounded up to the
-     machine's step so it never lands back on the full load; with no weigh-in
-     to read the lifted load from, the help goes up by the share the load
-     would go down (2 - LIGHT_SHARE times it). */
-  const hs = step > 0 ? inUnitIn(M, step) : DEFAULT_STEP[UIn(M)];
-  const dw = ex.assist
-    ? -kgOfIn(
-        M,
-        Math.ceil(inUnitIn(M, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
-      )
-    : ex.bw
-      ? (w0 + bl) * LIGHT_SHARE - bl > 0
-        ? lighterLoadIn(M, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl)
-        : 0
-      : lighterLoadIn(M, ex, plan, w0, w0 * LIGHT_SHARE);
-  return w0 > 0 || ex.assist ? dw : w0;
+  if (!(w0 > 0 || ex.assist)) return w0;
+  const want = ex.assist && !(bl > 0) ? w0 * (2 - LIGHT_SHARE) : (w0 + bl) * LIGHT_SHARE - bl;
+  // Added load whose share is under bodyweight alone comes off whole.
+  return ex.bw && !ex.assist && want <= 0 ? 0 : nearestTo(M, ex, plan, w0, want);
 }
 
 /* What to lift next for one exercise on a plan: the normal prescription
@@ -275,8 +264,9 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
   if (base.kin && base.w != null && base.w > 0) {
     const ks = !gymRackIn(M, ex, plan) ? kinRackStepIn(M, ex, EXIn(M, base.kin)) : null;
     const lw = ks
-      ? kgOfIn(M, Math.floor(inUnitIn(M, base.w * LIGHT_SHARE) / inUnitIn(M, ks) + EPS) * inUnitIn(M, ks))
-      : lighterLoadIn(M, ex, plan, base.w, base.w * LIGHT_SHARE);
+      ? // The variation's rack: the dumbbell nearest it, the lighter of two as near, never under the first.
+        kgOfIn(M, Math.max(1, Math.round(inUnitIn(M, base.w * LIGHT_SHARE) / inUnitIn(M, ks) - EPS)) * inUnitIn(M, ks))
+      : easedLoadIn(M, ex, plan, base.w);
     return {
       ...base,
       w: lw,
@@ -946,14 +936,14 @@ function sgBackOffIn(M: Model, C: SuggestCtx, usual: Ask): Ask | null {
   return IDXIn(M).exStats[exId]?.stalled ? backOffFrom(M, C, top, 'back off') : null;
 }
 
-/** About 10% off load `w`, to build back to it; null where the lift has no load near it (nearestLowerIn). */
+/** About 10% off load `w`, to build back to it; null where the lift has no lighter load as near it (nearestTo). */
 function backOffFrom(M: Model, C: SuggestCtx, w: number, k: 'stuck' | 'back off'): Ask | null {
   const { ex, plan, lastR, lastS, basis, prevBest } = C;
   const bw = bwRefLoadIn(M, ex),
     to = (w + bw) * BACK_OFF - bw;
   if (ex.bw && !ex.assist && !(w > EPS_SAME)) return null;
-  const nw = nearestLowerIn(M, ex, plan, w, to);
-  if (nw == null) return null;
+  const nw = nearestTo(M, ex, plan, w, to);
+  if (!(nw < w - EPS_SAME)) return null;
   return {
     top: w,
     w: nw,
@@ -1399,8 +1389,8 @@ function suggestTimedIn(
     };
     const heavy = tooHeavy(tries, lo, true) ? lower(a.w - step) : null;
     if (heavy != null) return { ...goTo(heavy, { k: 'heavy', reps: a.best }), top: a.w, down: true };
-    const off = stuckRun(tries, plan) ? nearestLowerIn(M, ex, plan, a.w, a.w * BACK_OFF) : null;
-    if (off != null) return { ...goTo(off, { k: 'stuck' }, { to: a.w }), top: a.w, down: true };
+    const off = stuckRun(tries, plan) ? nearestTo(M, ex, plan, a.w, a.w * BACK_OFF) : a.w;
+    if (off < a.w - EPS_SAME) return { ...goTo(off, { k: 'stuck' }, { to: a.w }), top: a.w, down: true };
     const less = stuckRun(tries, plan) && noneReached(tries) ? lower(a.w - step) : null;
     if (less != null) return { ...goTo(less, { k: 'heavy', reps: a.best }), top: a.w, down: true };
   }

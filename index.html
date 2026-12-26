@@ -9263,12 +9263,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const w2 = from - Math.max(1, Math.ceil((from - to) / g2 - EPS)) * g2;
     return Math.max(w2, Math.min(loadFloorIn(M3, ex), from));
   }
-  function nearestLowerIn(M3, ex, plan, from, want) {
+  function nearestTo(M3, ex, plan, from, want) {
     M3 = liftModelIn(M3, ex);
-    if (!(want < from - EPS_SAME)) return null;
+    if (!(want < from - EPS_SAME)) return from;
+    const step2 = incOfIn(M3, ex, plan, from);
     let lo, up;
     if (ex.assist && from <= 0) {
-      const step2 = incOfIn(M3, ex, plan, from);
+      if (!(step2 > 0)) return from;
       lo = from - Math.ceil((from - want) / step2 - EPS_SAME) * step2;
       up = lo + step2;
     } else {
@@ -9276,9 +9277,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const g2 = hereIn(M3, ex, from) ? barHalfIn(M3, ex, plan) : null;
       up = g2 ? lo + g2 : loadsForIn(M3, ex, plan, from).above(lo) ?? from;
     }
-    const w2 = Math.abs(up - want) < Math.abs(want - lo) - EPS_SAME ? up : lo;
-    const none = ex.assist ? false : ex.bw ? w2 < 0 : w2 <= 0;
-    return w2 >= from - EPS_SAME || none || from - want <= want - w2 + EPS_SAME ? null : w2;
+    const usual = (w2) => w2 < from && step2 > 0 && Math.abs((from - w2) / step2 - Math.round((from - w2) / step2)) < EPS;
+    const least = ex.assist ? -Infinity : ex.bw ? 0 : EPS_SAME;
+    return [from, Math.min(up, from), lo].filter((w2) => w2 >= least && w2 <= from).reduce((a2, b2) => {
+      const nearer = Math.abs(a2 - want) - Math.abs(b2 - want);
+      return nearer > EPS_SAME || nearer > -EPS_SAME && (usual(b2) || !usual(a2)) ? b2 : a2;
+    });
   }
   function progStepIn(M3, ex, plan, loadKg, at2) {
     M3 = liftModelIn(M3, ex);
@@ -9773,6 +9777,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const was = other ? `${typedLabelIn(M3, ex, top, u4)}${loadNote(ex)}` : lbl(top);
     const up = other ? `go to ${at2}` : `add ${fmtWIn(M3, w2 - top)} ${UIn(M3)}`;
     const span = repSpan(plan.repMin, plan.repMax, "-");
+    const again2 = Math.abs(w2 - top) < EPS_SAME && w2 !== 0;
     const sc = effScaleOf(M3.s.settings);
     const rr = +plan.rir || 0;
     const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? "" : "s"}, ${rr >= 1 ? `about ${rr} to spare` : "to the last good rep"}`;
@@ -9800,9 +9805,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "held":
         return y2.all ? ALL_HELD : "Held at last time's weight, so nothing asks for more.";
       case "light":
-        return ex.timed ? `${y2.name}: same load, hold about two thirds as long, and stop well before shaking.` : `${y2.name}: about ${at2} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
-      case "back":
-        return ex.timed ? `Back after ${a2.back} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. Next time picks up from here.` : `Back after ${a2.back} weeks: about ${at2} for ${span} with ${effLeast(sc, BACK_RIR)}. Next time picks up from here.`;
+        return ex.timed ? `${y2.name}: same load, hold about two thirds as long, and stop well before shaking.` : again2 ? `${y2.name}: same weight, half the sets. ${at2}, each set with ${effLeast(sc, LIGHT_RIR)}. Nothing to beat.` : `${y2.name}: about ${at2} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
+      case "back": {
+        const next2 = holdsIn(M3, ex.id) ? `Next time, back to ${was}.` : "Next time picks up from here.";
+        return ex.timed ? `Back after ${a2.back} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. ${next2}` : `Back after ${a2.back} weeks: ${again2 ? "the same" : "about"} ${at2} for ${span} with ${effLeast(sc, BACK_RIR)}. ${next2}`;
+      }
       case "returned":
         return `Back at your load from before the break: ${at2} for ${y2.reps}+ reps in every set next.`;
       case "returning":
@@ -9820,9 +9827,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "bad day":
         return ex.timed ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at2} and get back to ${plan.repMin}s+ in every hold.` : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at2} and get back to ${plan.repMin}+ in every set.`;
       case "stuck":
-        return ex.timed ? `Holds missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at2} for ${plan.repMin}s+, then build back up.` : `Reps missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at2} for ${plan.repMin}+ in every set, then build back up.`;
+        return ex.timed ? `Holds missed at ${was} three workouts in a row. Down to ${at2} for ${plan.repMin}s+, a rule of thumb, then build back up.` : `Reps missed at ${was} three workouts in a row. Down to ${at2} for ${plan.repMin}+ in every set, a rule of thumb, then build back up.`;
       case "back off":
-        return `Stalled at ${was}. About 10% off, a rule of thumb: ${at2} for ${t4?.repMin}${ex.timed ? "s" : ""}+ in every set, then build back up.`;
+        return `Stalled at ${was}. Down to ${at2} for ${t4?.repMin}${ex.timed ? "s" : ""}+ in every set, a rule of thumb, then build back up.`;
       case "build":
         return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y2.next)}, is a large step` : `The next step, ${fmtWIn(M3, y2.next - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${a2.buildTo} here first.`;
       case "up": {
@@ -9994,14 +10001,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var raisesLoad = (a2) => a2.w != null && a2.top != null && a2.w > a2.top + EPS_SAME;
   function easedLoadIn(M3, ex, plan, w0) {
-    const step2 = incOfIn(M3, ex, plan);
     const bl = bwRefLoadIn(M3, ex);
-    const hs = step2 > 0 ? inUnitIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
-    const dw = ex.assist ? -kgOfIn(
-      M3,
-      Math.ceil(inUnitIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
-    ) : ex.bw ? (w0 + bl) * LIGHT_SHARE - bl > 0 ? lighterLoadIn(M3, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl) : 0 : lighterLoadIn(M3, ex, plan, w0, w0 * LIGHT_SHARE);
-    return w0 > 0 || ex.assist ? dw : w0;
+    if (!(w0 > 0 || ex.assist)) return w0;
+    const want = ex.assist && !(bl > 0) ? w0 * (2 - LIGHT_SHARE) : (w0 + bl) * LIGHT_SHARE - bl;
+    return ex.bw && !ex.assist && want <= 0 ? 0 : nearestTo(M3, ex, plan, w0, want);
   }
   function askIn(M3, exId, plan, opts) {
     opts = opts || {};
@@ -10015,7 +10018,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const base = coreAskIn(M3, exId, plan, { ...opts, deload: false, light: false, backOff: false });
     if (base.kin && base.w != null && base.w > 0) {
       const ks = !gymRackIn(M3, ex, plan) ? kinRackStepIn(M3, ex, EXIn(M3, base.kin)) : null;
-      const lw = ks ? kgOfIn(M3, Math.floor(inUnitIn(M3, base.w * LIGHT_SHARE) / inUnitIn(M3, ks) + EPS) * inUnitIn(M3, ks)) : lighterLoadIn(M3, ex, plan, base.w, base.w * LIGHT_SHARE);
+      const lw = ks ? (
+        // The variation's rack: the dumbbell nearest it, the lighter of two as near, never under the first.
+        kgOfIn(M3, Math.max(1, Math.round(inUnitIn(M3, base.w * LIGHT_SHARE) / inUnitIn(M3, ks) - EPS)) * inUnitIn(M3, ks))
+      ) : easedLoadIn(M3, ex, plan, base.w);
       return {
         ...base,
         w: lw,
@@ -10412,8 +10418,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const { ex, plan, lastR, lastS, basis, prevBest } = C2;
     const bw = bwRefLoadIn(M3, ex), to = (w2 + bw) * BACK_OFF - bw;
     if (ex.bw && !ex.assist && !(w2 > EPS_SAME)) return null;
-    const nw = nearestLowerIn(M3, ex, plan, w2, to);
-    if (nw == null) return null;
+    const nw = nearestTo(M3, ex, plan, w2, to);
+    if (!(nw < w2 - EPS_SAME)) return null;
     return {
       top: w2,
       w: nw,
@@ -10709,8 +10715,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
       const heavy = tooHeavy(tries, lo, true) ? lower(a2.w - step2) : null;
       if (heavy != null) return { ...goTo(heavy, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
-      const off2 = stuckRun(tries, plan) ? nearestLowerIn(M3, ex, plan, a2.w, a2.w * BACK_OFF) : null;
-      if (off2 != null) return { ...goTo(off2, { k: "stuck" }, { to: a2.w }), top: a2.w, down: true };
+      const off2 = stuckRun(tries, plan) ? nearestTo(M3, ex, plan, a2.w, a2.w * BACK_OFF) : a2.w;
+      if (off2 < a2.w - EPS_SAME) return { ...goTo(off2, { k: "stuck" }, { to: a2.w }), top: a2.w, down: true };
       const less = stuckRun(tries, plan) && noneReached(tries) ? lower(a2.w - step2) : null;
       if (less != null) return { ...goTo(less, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
     }
@@ -12576,7 +12582,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const cap = capOfIn(M3, ex, p3);
       nw = heavierLoadIn(M3, ex, p3, s3.w, cap != null ? Math.min(want, cap) : want, true);
       if (nw == null && q != null && q >= RIR_CALL_TOP) {
-        const one = s3.w + incOfIn(M3, ex, p3, s3.w);
+        const step2 = s3.w + incOfIn(M3, ex, p3, s3.w), one = back ? Math.min(step2, lim) : step2;
         nw = heavierLoadIn(M3, ex, p3, s3.w, cap != null ? Math.min(one, cap) : one, true);
       }
     } else {
@@ -30912,7 +30918,7 @@ ${onList()}</div>`;
   function backOffOffer(d3, b2, bi) {
     const sg = backOffAsk(d3, b2);
     if (sg?.w == null) return "";
-    return b`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, sg.w)}</button> ${tipButton("About 10% off, a rule of thumb, then build back up.", "Why back off")}`;
+    return b`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, sg.w)}</button> ${tipButton("A little lighter, then build back up. A rule of thumb.", "Why back off")}`;
   }
   var showsLoad = (b2, i5, w2) => Math.abs((effW(b2, i5, state.draft?.date ?? today()) ?? NaN) - w2) < EPS;
   function adjLine(b2, bi) {
@@ -38133,7 +38139,7 @@ Or skip the rest.${repeats}`,
    <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual, and then every set under the range at a load you've done in it before asks for the bottom of the range in every set again.</p>
    <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, as after moving the range down): the load your estimated 1RM gives for the middle of the range, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), in whole steps.</p>
    <p><b>Too Heavy</b>: down to the load your estimate says fits the bottom of the range, never under one you've done in it unless you missed reps there since. That is when every set is under the range and under what was asked ${numWord(HEAVY_RUN)} workouts in a row, or once by ${FAR_UNDER} reps or more at a load you just went up to, or it is your first time in a range, as after an import. One bad day at a load you've done in the range asks for the bottom of the range there again. A single session clearly below your usual is not read this way: it repeats the last target, and a second in a row becomes your usual.</p>
-   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), reps missed at one load ${numWord(STUCK_RUN)} workouts in a row take about ${pctOf(1 - BACK_OFF)}% off, then you build back up. On a rep range the same is offered on a stalled lift, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load it isn't called stalled. A rule of thumb. Workouts with sets left out never count toward this or <b>Too Heavy</b>.</p>
+   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), reps missed at one load ${numWord(STUCK_RUN)} workouts in a row take about ${pctOf(1 - BACK_OFF)}% off, by the nearest load you have, then you build back up. On a rep range the same is offered on a stalled lift, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load it isn't called stalled. A rule of thumb. Workouts with sets left out never count toward this or <b>Too Heavy</b>.</p>
    <p><b>Too Easy</b> (every top set logged ${CLEARLY_OFF} or more RIR above the target): the same estimate sets a heavier load, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), and at least one step when every set was rated ${RIR_CALL_TOP} or more in reserve, where the estimate is only a floor.</p>
    <p><b>The First ${EARLY_SESSIONS} Sessions</b> of a lift, counted again after a break or on a machine or equipment you add, find its load: there the most these two can add is ${CAP_EARLY}%, so a first guess well under what you can do moves up by what your reps and reps in reserve allow, not a step at a time. A set rated ${RIR_CALL_TOP} or more in reserve is read as ${E1_MAX_RIR}, so from such sets the load moves about a step a session: rate the reps left as closely as you can. For picking a load only, sets past ${E1_MAX_REPS} reps to failure are read with Epley up to ${FIT_MAX_RTF}, so a set of 25 still moves the load the right amount (never shown as a 1RM). A rule of thumb.</p>
    <p><b>The First Session of a Close Variation</b> (a hammer curl after DB curls, a front squat after back squats) starts from the related lift's last full session in the last ${KIN.days} days, when both use the same equipment, load, main muscle, and movement, with both arms or both legs at once. About ${pctOf(KIN.isolation)}% of its estimate (${pctOf(KIN.compound)}% on a compound lift), for the middle of the range with ${numWord(FATIGUE_RIR)} more rep in reserve, rounded down. Machines and cables start fresh, since two machines' numbers do not compare. The card says it as a guess from that lift.</p>
@@ -38147,7 +38153,7 @@ Or skip the rest.${repeats}`,
    <p><b>Machine</b> or <b>Equipment</b> (in an exercise's ⋯ menu during a session, or tap its name on the card; Machine on a machine, cable or Smith machine lift, Equipment on any other): what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. A machine lift's note sheet asks for the same two above the day's note. The card says them under the lift ("Machine: Hammer Strength · Seat 4"). One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. One added starts as a first time on it: add one only when the loads there don't compare (plates and dumbbells weigh the same at every gym). Each machine also keeps its own kg or lb; on a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
-   <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), in whole steps down (never under the empty bar on a full-bar lift), the bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
+   <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), by the load you have nearest it: the same load where that is nearest, as on light dumbbells, whose next pair down can be half as heavy. The bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
    <p><b>Lighter Sessions You Did Not Mark</b> (an imported deload, say) are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} sessions and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A session with half or more of its lifts done lighter, marked or read, is a lighter session, and a week with more than half its sessions lighter is left out of the weekly averages. Lighter sessions in a row against the same earlier sessions, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again; the week they began in stays a lighter week, unless most of the lifts lighter that week stayed there too. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. Finish asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, after a low check-in, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>

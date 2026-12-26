@@ -48,8 +48,9 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     ok(r.squat.n < 140 && r.squat.n >= 120, '193: squat after 140 x 4, 3, 3 and 140 x 4, 4, 3: the normal day drops (to ' + r.squat.n + ')', r.squat);
-    const lw = Math.floor(r.squat.n * 0.9 / 2.5 + 1e-9) * 2.5;
-    ok(r.squat.l === lw && r.squat.d === lw, '193: the Lighter Day and the deload are 90% of the normal day in whole steps (' + lw + '), never above it', r.squat);
+    // 90% of 130 is 117, and the nearest load on 2.5 kg steps is 117.5.
+    const lw = Math.round(r.squat.n * 0.9 / 2.5) * 2.5;
+    ok(r.squat.l === lw && r.squat.d === lw && lw < r.squat.n, '193: the Lighter Day and the deload are the load nearest 90% of the normal day (' + lw + ')', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
     ok(new RegExp('Lighter Day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
     ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);

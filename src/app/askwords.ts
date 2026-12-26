@@ -6,7 +6,7 @@
 import type { Plan } from './types';
 import type { Ask, Drift, ExerciseLike, Model, Suggestion } from './model';
 
-import { EXIn, UIn, liftModelIn } from './model';
+import { EXIn, UIn, holdsIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE } from './formulas';
 import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
 import { injLabel } from './library';
@@ -63,6 +63,8 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   const was = other ? `${typedLabelIn(M, ex, top, u)}${loadNote(ex)}` : lbl(top);
   const up = other ? `go to ${at}` : `add ${fmtWIn(M, w - top)} ${UIn(M)}`;
   const span = repSpan(plan.repMin, plan.repMax, '-');
+  // A lighter day or a way back at the load it already had: the lift has no lighter one near enough (nearestTo).
+  const again = Math.abs(w - top) < EPS_SAME && w !== 0;
   const sc = effScaleOf(M.s.settings);
   const rr = +plan.rir || 0;
   // A first session: the reps and the reps to spare, in one short line a new lifter can act on (V, 2026-11-14: no "a load you could lift about 14 times", which read as 14 reps, and no explaining).
@@ -99,11 +101,16 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'light':
       return ex.timed
         ? `${y.name}: same load, hold about two thirds as long, and stop well before shaking.`
-        : `${y.name}: about ${at} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
-    case 'back':
+        : again
+          ? `${y.name}: same weight, half the sets. ${at}, each set with ${effLeast(sc, LIGHT_RIR)}. Nothing to beat.`
+          : `${y.name}: about ${at} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
+    case 'back': {
+      // A lift held goes back to its weight next; any other builds from this session.
+      const next = holdsIn(M, ex.id) ? `Next time, back to ${was}.` : 'Next time picks up from here.';
       return ex.timed
-        ? `Back after ${a.back} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. Next time picks up from here.`
-        : `Back after ${a.back} weeks: about ${at} for ${span} with ${effLeast(sc, BACK_RIR)}. Next time picks up from here.`;
+        ? `Back after ${a.back} weeks: the same load, holds about ${pctOf(LIGHT_SHARE)}% as long, stopping before shaking. ${next}`
+        : `Back after ${a.back} weeks: ${again ? 'the same' : 'about'} ${at} for ${span} with ${effLeast(sc, BACK_RIR)}. ${next}`;
+    }
     case 'returned':
       return `Back at your load from before the break: ${at} for ${y.reps}+ reps in every set next.`;
     case 'returning':
@@ -125,10 +132,10 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
         : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
     case 'stuck':
       return ex.timed
-        ? `Holds missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at} for ${plan.repMin}s+, then build back up.`
-        : `Reps missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at} for ${plan.repMin}+ in every set, then build back up.`;
+        ? `Holds missed at ${was} three workouts in a row. Down to ${at} for ${plan.repMin}s+, a rule of thumb, then build back up.`
+        : `Reps missed at ${was} three workouts in a row. Down to ${at} for ${plan.repMin}+ in every set, a rule of thumb, then build back up.`;
     case 'back off':
-      return `Stalled at ${was}. About 10% off, a rule of thumb: ${at} for ${t?.repMin}${ex.timed ? 's' : ''}+ in every set, then build back up.`;
+      return `Stalled at ${was}. Down to ${at} for ${t?.repMin}${ex.timed ? 's' : ''}+ in every set, a rule of thumb, then build back up.`;
     case 'build':
       return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y.next)}, is a large step` : `The next step, ${fmtWIn(M, y.next - top)} ${UIn(M)}, is large`} for this load, so build every set to ${a.buildTo} here first.`;
     case 'up': {

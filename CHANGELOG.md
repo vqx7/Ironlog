@@ -39,8 +39,9 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   build back up. Before, the same weight could be asked for months.
 - A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
   called stalled while you build back up.
-- On light dumbbells "about 10% off" means the pair nearest it. Where the next pair down would take a third or a half off,
-  the weight stays while a set still makes the reps.
+- "About 10% off" means the weight you have nearest it, on a lighter day, a deload, a first workout back and "Back Off"
+  alike: 225 goes to 205, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
+  the line says "same weight, half the sets". Before, a lighter day could halve a light lift.
 - A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
 - "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
   under "Load". Nothing asks for more, the next sets don't move, and it's never called stalled. PRs still count.

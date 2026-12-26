@@ -613,14 +613,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w === 45), 'P-26 a Lighter Day after 45 x 10 x 3 on the empty bar: 45 lb, never under the bar', s);
     await P.ctx.close(); await P.browser.close();
-    /* Whole steps down from the load, to about 90%: 90% of 245 is 220.5, and three 10 lb steps down from 245 is the
-       first at or under it, 215. With Your Gym's 45 and 25 lb plates only, a lighter load they make. */
-    const lighter = (w, step) => w - Math.ceil((w - w * 0.9) / step - 1e-9) * step;
+    /* The load nearest 90% that the bar makes: 90% of 245 is 220.5, and the nearest with 2.5 lb plates is 220. With Your
+       Gym's 45 and 25 lb plates only, a lighter load they make. */
     const BENCH245 = weeks('A', [[245, 10, 2], [245, 10, 2], [245, 10, 2]]);
     P = await lifter(DAY_BENCH, BENCH245);
     await startLighter(P);
     s = await shows(P, 'bench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === lighter(245, BAR_STEP_LB)), `P-26 a Lighter Day after 245 x 10 x 3: ${lighter(245, BAR_STEP_LB)} lb, whole 10 lb steps down to about 90%`, s);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 220), 'P-26 a Lighter Day after 245 x 10 x 3: 220 lb, the load nearest 90%', s);
     await P.ctx.close(); await P.browser.close();
     const made = barLoads([45, 25]);
     P = await lifter(DAY_BENCH, BENCH245, { gym: { u: 'lb', plates: [45, 25] } });
@@ -628,12 +627,12 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w < 245 && r.w >= 45 && made.includes(r.w)), `P-26 with only 45 and 25 lb plates, a Lighter Day after 245 x 10 x 3: a lighter load the bar and those plates make (${made.filter(x => x < 245).slice(-4).join(', ')})`, s);
     await P.ctx.close(); await P.browser.close();
-    // Your gym's dumbbells in tens: curls of 40, a Lighter day at about 36 is 30, the heaviest of the rack under it.
+    // Your gym's dumbbells in tens: 90% of 40 is 36, and 40 is nearer it than 30, so curls of 40 stay, for half the sets.
     const CURLS = weeks('A', [], 3).map(([d, k]) => [d, k, [['dbCurl', [[40, 10, 2], [40, 10, 2], [40, 10, 2]]]]]);
     P = await lifter([{ id: 'A', name: 'Arms', items: [['dbCurl', 3, 6, 10, 2]] }], CURLS, { gym: { u: 'lb', db: { lo: 10, hi: 120, st: 10 } } });
     await startLighter(P);
     s = await shows(P, 'dbCurl');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 30), 'P-26 dumbbells in tens, a Lighter Day after curls of 40 x 10 x 3: 30 lb, on the rack', s);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 40) && s.rows.length === 2, 'P-26 dumbbells in tens, a Lighter Day after curls of 40 x 10 x 3: two sets at 40 lb, as 30 is a quarter off', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -1262,7 +1261,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter(DAY_BENCH, weeks('A', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]), { logUnit: 'kg' });
     await startLighter(P);
     s = await shows(P, 'bench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 195), 'P-45 a Lighter Day after 100 kg typed, the app in lb: 195 lb (never 190)', s.rows);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 200), 'P-45 a Lighter Day after 100 kg typed, the app in lb: 200 lb, the load nearest 90% of its 220 (never 190)', s.rows);
     await P.ctx.close(); await P.browser.close();
     // A guard: in its own unit a Lighter day is whole steps down, as P-36 says: 185 lb to 165.
     P = await lifter(DAY_BENCH, weeks('A', B185));

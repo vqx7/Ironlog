@@ -13,6 +13,7 @@
 //   5  A hold by the same rules, in seconds.
 //   6  26 weeks of lifters who do what is asked (NEXTLOAD_PART=1/4 runs a part): none stuck past three workouts on one
 //      number of reps (where no load is near a tenth off, none with not one set at the reps), none asked for a load their equipment hasn't, none ending under where they began.
+//   7  About a tenth off, one rule for a deload, a lighter day and a first session back: 25 loads worked out by hand.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -57,7 +58,7 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
     // 5 lb x 30 is an estimate of 10 lb: nothing for 10 lb even then.
     // A stack is taken to move 10 lb, but this log holds 20 and 25: it moves 5 (NEW-422).
     ['1. a cable raise at 25 lb x 20 on 12-20, 20 lb before it: the next is 30, so one rep more first, not five', 'cableLateral', [3, 12, 20], [[20, [18, 18, 17]], [20, [20, 20, 20]], [25, [16, 15, 15]], [25, [20, 20, 20]]], a => a.w === 25 && a.build === 21 && /next step, 5\slb/.test(a.text)],
-    ['1. its deload: 20 lb, the nearest under nine tenths, not 15', 'cableLateral', [3, 12, 20], [[20, [18, 18, 17]], [20, [20, 20, 20]], [25, [16, 15, 15]], [25, [20, 20, 20]]], a => a.w === 20, { deload: true }],
+    ['1. its deload: 20 lb, the lighter of two as near nine tenths, not 15', 'cableLateral', [3, 12, 20], [[20, [18, 18, 17]], [20, [20, 20, 20]], [25, [16, 15, 15]], [25, [20, 20, 20]]], a => a.w === 20, { deload: true }],
     ['1. at 5 lb x 30, where the next pair is still out of reach: harder reps, no step', 'dbLateral', [3, 12, 15], [[5, [15, 15, 15]], [5, [20, 20, 20]], [5, [25, 25, 25]], [5, [30, 30, 30]]], a => a.w === 5 && /slow|harder|pause/i.test(a.text)]
   ]);
   // One number to build to: whoever reaches it gets the load, not a higher number (20 lb curls on 8-12: 13, then 15 once there).
@@ -106,7 +107,7 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
     const short = w => [[w - 5, [10, 10, 10]], [w, [10, 10, 9]], [w, [10, 10, 9]], [w, [10, 10, 9]]];
     const S = [[185, [5, 5, 5, 5, 5]], [195, [5, 5, 5, 4, 4]], [195, [5, 5, 5, 4, 3]], [195, [5, 5, 4, 4, 4]]];
     await table(P, [
-      ['3. 5 x 5 at 195 with reps missed three workouts in a row: 175, about 10% off, to get back to 195', 'bench', [5, 5, 5], S, a => a.w === 175 && a.min === 5 && a.to === 195 && /three workouts in a row.*about 10% off, a rule of thumb/i.test(a.text)],
+      ['3. 5 x 5 at 195 with reps missed three workouts in a row: down to 175, a rule of thumb, to get back to 195', 'bench', [5, 5, 5], S, a => a.w === 175 && a.min === 5 && a.to === 195 && /three workouts in a row.*[Dd]own to 175\slb.*a rule of thumb/i.test(a.text)],
       ['3. a guard: two workouts in a row are not three', 'bench', [5, 5, 5], S.slice(0, 3), a => a.w === 195],
       ['3. a guard: the third left early, with a rep missed: not three', 'bench', [5, 5, 5], [...S.slice(0, 3), [195, [5, 4]]], a => a.w === 195],
       // At 180 lb, 225 lb moved: a tenth off is 202.5, 22.5 lb of it added, 20 on the lift's steps.
@@ -115,8 +116,9 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
       ['3. a 55 lb press on 3 x 10, a rep short three times: 50, not 45', 'ohp', [3, 10, 10], short(55), a => a.w === 50 && a.to === 55],
       ['3. a 65 lb press: 60, not 55', 'ohp', [3, 10, 10], short(65), a => a.w === 60 && a.to === 65],
       ['3. 30 lb dumbbell curls: 25', 'dbCurl', [3, 10, 10], short(30), a => a.w === 25 && a.to === 30],
-      // Where the next load down is as far from it as staying is, or further, there is nothing about 10% off: the reps go on being built.
-      ...[['dbLateral', 10], ['dbLateral', 15], ['dbLateral', 20], ['dbLateral', 25], ['ohCableExt', 20]].map(([id, w]) => [`3. ${id} at ${w} lb, whose next load down is a fifth off or more: it stays, to beat the 29 reps done`, id, [3, 10, 10], short(w), a => a.w === w && a.kind === 'reps' && a.total === 29]),
+      ['3. 25 lb lateral raises: 20, the lighter of two loads as near a tenth off', 'dbLateral', [3, 10, 10], short(25), a => a.w === 20 && a.to === 25],
+      // Where the next load down is further from it than staying is, there is nothing about 10% off: the reps go on being built.
+      ...[['dbLateral', 10], ['dbLateral', 15], ['dbLateral', 20], ['ohCableExt', 20]].map(([id, w]) => [`3. ${id} at ${w} lb, whose next load down is more than a fifth off: it stays, to beat the 29 reps done`, id, [3, 10, 10], short(w), a => a.w === w && a.kind === 'reps' && a.total === 29]),
       // None near it, and no set has made the reps in three workouts: the load is too heavy, however slowly the sets are getting better.
       ['3. 15 lb dumbbells on 5 x 5, not one set at 5 in three workouts, each a little better: back to 10', 'dbLateral', [5, 5, 5], [[10, [5, 5, 5, 5, 5]], [15, [3, 3, 2, 2, 1]], [15, [4, 3, 3, 2, 2]], [15, [4, 4, 3, 2, 2]]], a => a.w === 10 && a.min === 5 && /stopped at 4 reps/.test(a.text)],
       ['3. a guard: one set at 5 in the last of them, and it stays', 'dbLateral', [5, 5, 5], [[10, [5, 5, 5, 5, 5]], [15, [3, 3, 2, 2, 1]], [15, [4, 3, 3, 2, 2]], [15, [5, 4, 3, 2, 2]]], a => a.w === 15],
@@ -259,6 +261,38 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
     ok(!stuck.length, `6. ${res.length} lifters, 26 weeks: on one number of reps, none misses reps at one load more than three workouts in a row, or every set there where the next load down is a fifth off or more (${stuck.length} do)`, stuck.slice(0, 2));
     ok(!odd.length, `6. a guard: every load asked is one their equipment has (${odd.length} aren't)`, odd.slice(0, 4));
     ok(!weak.length, `6. a guard: none lifts less for the whole range at the end than at the start (${weak.length} do)`, weak.slice(0, 2));
+    await W.ctx.close(); await W.browser.close();
+  }
+  // ---- 7. About a tenth off: one rule for a deload, a lighter day, a first session back and "Back Off". Worked out by hand:
+  // nine tenths of the load, then the nearest one the lift has, the lighter of two as near, and the same load where no
+  // lighter one is as near, since 5 lb dumbbells are half of 10 and no lifter's lighter day is that.
+  if (run(7)) {
+    const HAND = {
+      lb: { dbLateral: [[5, 5], [10, 10], [15, 15], [20, 20], [25, 20], [30, 25], [55, 50], [80, 70]], latPulldown: [[10, 10], [20, 20], [40, 40], [50, 40], [60, 50], [100, 90]],
+        bench: [[45, 45], [55, 50], [65, 60], [95, 85], [135, 120], [185, 165], [225, 205], [315, 285]], pullup: [[0, 0], [10, 0], [45, 20], [90, 65]], assistPullup: [[-20, -35], [-50, -65], [-90, -100]] },
+      kg: { bench: [[20, 20], [40, 35], [60, 55], [100, 90]] }
+    };
+    const cases = Object.entries(HAND).flatMap(([u, lifts]) => Object.entries(lifts).flatMap(([id, l]) => l.map(([w, want]) => ({ u, id, w, want }))));
+    const W = await open(FILE, { clock: TODAY + 'T10:00:00', rir: 'hide' });
+    const got = await W.page.evaluate(([cases, TODAY]) => {
+      const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state)), ago = n => new Date(Date.parse(TODAY + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+      return cases.map(({ u, id, w }) => {
+        const k = u === 'kg' ? 1 : LB, at = days => {
+          const s = JSON.parse(JSON.stringify(base)); s.draft = null; s.settings.unit = u; s.settings.rirMode = 'off'; s.bodyweights = [{ id: 'bw', date: ago(3), kg: 180 * LB }];
+          s.sessions = days.map((d, i) => ({ id: 'k' + i, date: ago(d), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: [8, 12], ps: 3, sets: [9, 9, 8].map(r => ({ w: w * k, u, r, rir: null })) }] }));
+          L.state = L.normalize(s); L.invalidate();
+        }, ask = o => { const q = L.suggest(id, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90 }, o); return { w: Math.round(q.w / k * 100) / 100, text: q.text }; };
+        at([14, 7]); const light = ask({ light: true }), deload = ask({ deload: true }); at([49, 42]); const back = ask({});
+        return { light, deload, back };
+      });
+    }, [cases, TODAY]);
+    for (const [how, name] of [['light', 'a lighter day'], ['deload', 'a deload'], ['back', 'the first session after six weeks off']]) {
+      const bad = cases.map((c, i) => [c.id, c.u, c.w, got[i][how].w, c.want]).filter(([, , , g, w]) => g !== w);
+      ok(!bad.length, `7. ${name}, ${cases.length} loads worked out by hand: the load nearest nine tenths, the same one where nothing lighter is near (${bad.length} differ)`, bad);
+    }
+    // The words say the load, and that it is the same one where it is.
+    const mute = cases.map((c, i) => [c, got[i]]).filter(([c, g]) => c.w > 0 && c.w === c.want && !(/same weight, half the sets/.test(g.light.text) && /same weight, half the sets/.test(g.deload.text) && /the same \d/.test(g.back.text)));
+    ok(!mute.length, '7. where the load stays, the line says "same weight, half the sets", and after a break "the same"', mute.map(([c, g]) => [c.id, c.w, g]).slice(0, 2));
     await W.ctx.close(); await W.browser.close();
   }
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
