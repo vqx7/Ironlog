@@ -42,6 +42,11 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - On light dumbbells "about 10% off" means the pair nearest it. Where the next pair down would take a third or a half off,
   the weight stays while a set still makes the reps.
 - A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
+- "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
+  under "Load". Nothing asks for more, the next sets don't move, and it's never called stalled. PRs still count.
+- "Push Me to Progress", in "Settings" under "Your Training", does that for every lift at once when you turn it off. "Coach"
+  then stops asking for more and "Today" stops asking about a deload.
+- In "Plan", a day with one exercise says "1 exercise", and the fields of an open exercise line up.
 - Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
   checkmark does.
 - When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It

@@ -309,6 +309,15 @@ taken down from is not stalled (`to`, kept with what was asked), and a stalled l
 its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same lines in seconds, a tenth of the
 time for a rep. The spacing of a stack's plates is read from the loads logged on it where they are closer than the usual step
 (NEW-422), as a rack's is, once two workouts stand on a place between them (NEW-480).
+**A lift stays at its weight when the lifter says so** (item 148; V's yes of 2026-12-26 to the plan; 2.97; `holdsIn`, model.ts;
+`tests/hold-weight.js`). One rule, set on a lift ("Hold the Weight", in a workout's "Load Step" and Plan's "Load"; the lift's
+own, so on every day and routine) or for every lift ("Push Me to Progress" off, Settings, Your Training; on for everyone until
+turned off). A lift held is asked last time's sets at last time's load, "185 lb, same as last time", with nothing to beat and
+no "+1"; its next sets aren't moved, no RIR check is offered on it, and nothing calls it stalled, falling or a weak spot. An
+injury, a lighter day, a deload and the way back after a break come first, as on any lift. PRs, bests, trends and the streak
+count as ever. With the setting off the coach says one thing, "Every weight stays where it is.", and no deload is asked for.
+Held once a workout is under way, the sets to come go back to where the workout began. Let go, the target is what it would
+have been: nothing else is kept.
 One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
 the count and Finish read the rows and what each set was asked for (`sg`), never what is pending (`raisedByApp`,
 `loadAhead`, worksets.ts). So rating or correcting a set later, unticking and ticking it, or a later set bringing the load

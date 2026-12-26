@@ -96,6 +96,9 @@ export interface Exercise {
   /** A variation of its own (Make a Variation, Separate): the lift it was made from, whose last workout gives its first
       load as a guess. Last. */
   from?: string | undefined;
+  /** Hold the Weight: the lift is asked for last time's sets again and nothing asks it for more (model.ts holdsIn), on every
+      day and routine; absent unless set. Last, where a build before it keeps the fields it does not know. */
+  hold?: true | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */
@@ -384,6 +387,8 @@ interface EngineSettings {
   weekFrom?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
   /** Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. */
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
+  /** Push Me to Progress turned off: every lift is held (model.ts holdsIn), and the coach asks for nothing. Absent, on. */
+  push?: false | undefined;
 }
 
 /** Every setting as normalize() keeps it: the engine's, and the rest

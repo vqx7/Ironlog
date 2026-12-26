@@ -16,7 +16,9 @@ import {
   isRestWeekIn,
   sortedSessionsIn,
   unitAt,
-  weekStartIn
+  weekStartIn,
+  holdsIn,
+  pushesIn
 } from './model';
 import { IDXIn, stallWordsIn } from './analytics';
 import { trendScope, trendW } from './trend';
@@ -344,6 +346,14 @@ export function coachIn(M: Model): CoachLine {
   const R = activeRoutineIn(M);
   const quiet = quietWeekIn(M);
   if (quiet) return quiet;
+  // With every lift held nothing asks for more, and neither does the coach.
+  if (!pushesIn(M))
+    return {
+      tone: 'blue',
+      text: 'Every weight stays where it is.',
+      why: '**Push Me to Progress** is off in **Settings**, **Your Training**. Records and your streak still count.',
+      act: null
+    };
   const stalled = stalledIdsIn(M);
   /* A deload is not suggested within DELOAD_GAP_DAYS of a lighter week (not
      "6 lifts stalled, a deload week may help" three weeks after one). The
@@ -489,7 +499,7 @@ interface Verdict {
 /* One word for what the lifts being trained are doing (ExStat.current), said
    before the coach's one change, so every reading feeds one line (V,
    2026-11-14). Each such lift is in one group: falling, clearly down over its
-   trend's weeks, whether or not the stall test flags it too; stalled, by the
+   trend's weeks, whether or not the stall test flags it too, unless it is held at its weight (holdsIn); stalled, by the
    stall test; or rising, as Lifts moving reads it (moversIn). Any other lift,
    skipped, on a break, taken out of the routine, too new for a trend or inside
    day-to-day noise, is in none, is never shown and never counts (V,
@@ -500,7 +510,9 @@ interface Verdict {
    stalled lift among many rising is not the week's word. No word in a rest or deload week, which is not for
    progress, or with no lift in a group. */
 export function verdictIn(M: Model): Verdict {
-  const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) => (x && x.falling && x.current ? [id] : []));
+  const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) =>
+    x && x.falling && x.current && !holdsIn(M, id) ? [id] : []
+  );
   const stalled = stalledIdsIn(M).filter(id => !falling.includes(id));
   // A lift rising is never falling (trend.ts), so the groups do not overlap.
   const rising = moversIn(M).map(x => x.id);

@@ -27,6 +27,7 @@ import {
   activeRoutineIn,
   exInjuryIn,
   exStoredIn,
+  holdsIn,
   freeModeIn,
   FIRST_MACHINE,
   exOnIn,
@@ -1061,8 +1062,10 @@ function idxLiftIn(
       !offSince(inR[inR.length - STALL.noProgress].date).some(x => x.progress)
     );
   };
-  // Building back to a load it was taken down from, a lift is not stalled (trendScope leaves those sessions out).
-  if (!capped && current && !lastReal?.building) stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
+  /* Building back to a load it was taken down from, a lift is not stalled (trendScope leaves those sessions out); nor is
+     one held at its weight, which stays where the lifter put it. */
+  if (!capped && !holdsIn(M, id) && current && !lastReal?.building)
+    stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
   const w = trendW(sc);
   const t = liftTrendIn(M, exI, w);
   const { pct, slope, slopeSe, moving, pLo, pHi, spanW, loadUp } = t;
@@ -1202,7 +1205,8 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
     for (const m of ex.secondary) seenS[m] = (seenS[m] || 0) + 1;
     /* A lift moving by its load step can read a lower estimate than where its window began (trend.ts): its change is
        read into a muscle only when it agrees with its direction, so that dip never reads a muscle down. */
-    if (!((st.moving && st.pct > 0) || st.falling)) continue;
+    // One held at its weight goes down only because the lifter took it down: it makes no muscle a weak spot.
+    if (!((st.moving && st.pct > 0) || (st.falling && !holdsIn(M, id)))) continue;
     (byMuscle[ex.primary] || (byMuscle[ex.primary] = [])).push(st.pct);
     for (const m of ex.secondary) (bySecondary[m] || (bySecondary[m] = [])).push(st.pct);
     // The weeks a muscle's trend covers, said in its line: the longest of its lifts'.

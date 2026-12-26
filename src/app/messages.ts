@@ -7,6 +7,7 @@
    tests/wording.js reads every one, a value-taking message through its example, so no message escapes the rules. */
 
 import { APP_NAME } from './config';
+import { count } from './util';
 
 /** Whose a message is: an answer to the lifter's tap, news about the log from storage or sync, a note the app says
     once at a calm moment, or a PR just set. */
@@ -48,8 +49,6 @@ const valued = <V>(by: MsgBy, words: (v: V) => string, eg: NoInfer<V>, when: str
   eg,
   ...o
 });
-/** A count and its noun: "1 set", "2 sets". */
-const count = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`;
 
 const TABLE = {
   // ---- The account.
@@ -334,6 +333,12 @@ const TABLE = {
     (v: { lift: string; step: string }) => `Load step for ${v.lift}: ${v.step}`,
     { lift: 'Bench Press', step: '5 lb' },
     'a load step saved'
+  ),
+  weightHeld: valued(
+    'tap',
+    (v: { lift: string; on: boolean }) => `${v.lift}: ${v.on ? 'weight held' : 'weight no longer held'}`,
+    { lift: 'Bench Press', on: true },
+    'Hold the Weight ticked or unticked in Load Step'
   ),
   enterMinutes: fixed('tap', 'Enter the minutes', 'Log Cardio with no minutes'),
   cardioLogged: fixed('tap', 'Cardio logged', 'Log Cardio saved'),

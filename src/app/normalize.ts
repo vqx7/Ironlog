@@ -758,6 +758,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.rirHalf === true ? { rirHalf: true } : {}),
     // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
     ...(st.autoAdj === false ? { autoAdj: false } : {}),
+    // Push Me to Progress is on unless turned off, stored as the one above.
+    ...(st.push === false ? { push: false } : {}),
     // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
     ...(bwEvery !== undefined ? { bwEvery } : {}),
     // This block vs last's length; absent is BLOCK_WEEKS_DEFAULT, so saves without it hash as before.
@@ -822,6 +824,7 @@ export const OPTIONAL_SETTINGS = [
   'askedShow',
   'rirHalf',
   'autoAdj',
+  'push',
   'bwEvery',
   'blockWeeks',
   'todayStart',
@@ -913,7 +916,9 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     machineKind: machineKinds(e.machineKind),
     // A variation's lift (Make a Variation): the one it counts with, or the one it was made from; never itself; last.
     of: liftField(e.of, e.id),
-    from: liftField(e.from, e.id)
+    from: liftField(e.from, e.id),
+    // Hold the Weight: absent unless set, last.
+    hold: e.hold === true ? true : undefined
   });
 }
 

@@ -8,7 +8,7 @@ import type { Plan, Target } from './types';
 import type { Ask, ExPoint, Exposure, ExerciseLike, Model, Suggestion, Why } from './model';
 import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
-import { EXIn, UIn, easingIn, exInjuryIn, liftModelIn, liftUIn, newMachineNameIn } from './model';
+import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
 import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, sinceLongBreakOnIn } from './analytics';
 import { atCapOfIn, capOfIn, gymRackIn, loadFloorIn } from './gym';
 import { DEFAULT_STEP, inUnitIn, kgOfIn, loadReadIn } from './units';
@@ -232,6 +232,28 @@ export function askForIn<P extends Plan>(
     before it says a lift is due more load, so none says it beside a target at the same load. */
 export const raisesLoad = (a: Ask): boolean => a.w != null && a.top != null && a.w > a.top + EPS_SAME;
 
+/** The load of a lighter day, a deload or a first session back on a lift whose working load is `w0`: LIGHT_SHARE of what is lifted, as a load the lifter can make. */
+function easedLoadIn(M: Model, ex: ExerciseLike, plan: Plan, w0: number): number {
+  const step = incOfIn(M, ex, plan);
+  const bl = bwRefLoadIn(M, ex);
+  /* Assisted: LIGHT_SHARE of the lifted load means more help, rounded up to the
+     machine's step so it never lands back on the full load; with no weigh-in
+     to read the lifted load from, the help goes up by the share the load
+     would go down (2 - LIGHT_SHARE times it). */
+  const hs = step > 0 ? inUnitIn(M, step) : DEFAULT_STEP[UIn(M)];
+  const dw = ex.assist
+    ? -kgOfIn(
+        M,
+        Math.ceil(inUnitIn(M, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
+      )
+    : ex.bw
+      ? (w0 + bl) * LIGHT_SHARE - bl > 0
+        ? lighterLoadIn(M, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl)
+        : 0
+      : lighterLoadIn(M, ex, plan, w0, w0 * LIGHT_SHARE);
+  return w0 > 0 || ex.assist ? dw : w0;
+}
+
 /* What to lift next for one exercise on a plan: the normal prescription
    (coreAskIn), or a lighter day, a deload, or a lift back after a break
    worked out from it (above). A close variation's start, a lighter one, is
@@ -265,25 +287,7 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
   }
   if (!base.last || base.w == null) return base;
   // Never above last time's working load either: after 25 lb x 12 the normal day may ask 30, and a deload at 25 is not lighter.
-  const step = incOfIn(M, ex, plan);
-  const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
-  const bl = bwRefLoadIn(M, ex);
-  /* Assisted: LIGHT_SHARE of the lifted load means more help, rounded up to the
-     machine's step so it never lands back on the full load; with no weigh-in
-     to read the lifted load from, the help goes up by the share the load
-     would go down (2 - LIGHT_SHARE times it). */
-  const hs = step > 0 ? inUnitIn(M, step) : DEFAULT_STEP[UIn(M)];
-  const dw = ex.assist
-    ? -kgOfIn(
-        M,
-        Math.ceil(inUnitIn(M, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
-      )
-    : ex.bw
-      ? (w0 + bl) * LIGHT_SHARE - bl > 0
-        ? lighterLoadIn(M, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl)
-        : 0
-      : lighterLoadIn(M, ex, plan, w0, w0 * LIGHT_SHARE);
-  const w = w0 > 0 || ex.assist ? dw : w0;
+  const w = easedLoadIn(M, ex, plan, base.top != null ? Math.min(base.w, base.top) : base.w);
   // Grey reps at the bottom of the range: at about 90% of the load that is 3 or more in reserve for anyone in the range last time.
   const n = Math.max(1, (base.lastR || []).length || +plan.sets || 1);
   /* An injury flag keeps these rules: the lift is held at or below the
@@ -400,6 +404,41 @@ function sgSameDayIn(M: Model, C: SuggestCtx): Ask | null {
   };
 }
 
+/* The workouts a lift held at its weight (holdsIn) repeats, the last of them. Each is one the lifter did as they chose:
+   not one the app made lighter (a deload, a lighter day, easing back in), nor one held back for an injury, nor the first
+   after a break at the lighter load the app asked for then, done as asked. So a break or a light week never becomes the
+   weight it stays at, while a load the lifter goes down to by themselves is theirs, and is repeated. */
+function repeatsIn(M: Model, ex: ExerciseLike, plan: Plan, all: Exposure[]): Exposure[] {
+  const want: [number, number] = [+plan.repMin, +plan.repMax];
+  const own = all.filter(x => !x.deload && !x.light && !x.held);
+  const inRange = rangeInUse(own, want) ? own.filter(x => sameRR(x.rr, want)) : own;
+  const xs = oneADay(inRange, want[0]) ?? [];
+  const back = xs[xs.length - 1],
+    before = xs[xs.length - 2];
+  if (before && back && brokeAfterIn(M, ex.id, before, back.date)) {
+    const was = builtOn(before, want[0]),
+      w = builtOn(back, want[0]);
+    const less = easedLoadIn(M, ex, plan, was);
+    // On a hold, or a lift done at bodyweight alone, the app asked for less time or fewer reps at the same load.
+    const eased = ex.timed || (w >= less - EPS_SAME && (w < was - EPS_SAME || less >= was - EPS_SAME));
+    if (eased && !triedAt(back, w).some(p => p.missed || (!ex.timed && p.r < want[0]))) return xs.slice(0, -1);
+  }
+  return xs.length ? xs : all;
+}
+
+/* A lift held (holdsIn): those sets at that load, with nothing to beat. An injury, a lighter day and the first session
+   back after a break come first, as for any lift. */
+function sgHeldIn(M: Model, C: SuggestCtx): Ask | null {
+  const { exId, plan, last, top, lastS, basis } = C;
+  if (!holdsIn(M, exId)) return null;
+  return { top, w: top, ...heldIn(M, last, +plan.repMin), basis, last: lastS, tgt: null };
+}
+/** What every lift held is asked: the reps of the workout it repeats, and why. */
+const heldIn = (M: Model, x: Exposure, repMin?: number): { why: Why; lastR: number[] } => ({
+  why: { k: 'held', all: !pushesIn(M) },
+  lastR: lastOf([x], x, () => '', M.today(), repMin).lastR
+});
+
 /** The normal ask of one lift, whatever the day, in words and numbers. */
 export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Suggestion {
   M = liftModelIn(M, EXIn(M, exId));
@@ -441,7 +480,10 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   const want: [number, number] = [+plan.repMin, +plan.repMax];
   const inRR = rangeInUse(full, want);
   const fullRR = inRR ? full.filter(x => sameRR(x.rr, want)) : [];
-  const exps = oneADay(all && all.length ? (fullRR.length ? fullRR : full.length ? full : all) : all, want[0]);
+  const exps =
+    all && all.length && !injM && holdsIn(M, exId)
+      ? repeatsIn(M, ex, plan, all)
+      : oneADay(all && all.length ? (fullRR.length ? fullRR : full.length ? full : all) : all, want[0]);
   /* The same sessions with those short of their usual (V's one rule):
      a short session sets no target, but it was done, so a case that reads
      the session before last time's (two sessions under the range in a row,
@@ -588,6 +630,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   // The sets of the session shown as Last, for the Last column in the session: each case's result carries them.
   const usual =
     sgSameDayIn(M, C) ||
+    sgHeldIn(M, C) ||
     sgAfterReturnIn(M, C) ||
     sgEasyIn(M, C) ||
     sgPastRangeIn(M, C) ||
@@ -1329,6 +1372,7 @@ function suggestTimedIn(
       lastR: shorter(LIGHT_SHARE),
       back: Math.round(off / WEEK_DAYS)
     };
+  if (holdsIn(M, ex.id)) return { ...was, ...heldIn(M, last) };
   const step = incOfIn(M, ex, plan, at);
   const cap = capOfIn(M, ex, plan, at);
   const lo = +plan.repMin;

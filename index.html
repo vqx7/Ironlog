@@ -624,6 +624,8 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 /* Settings pairs whose choices do not fit half of a 320 px screen stack instead. */
 @media (max-width:359px){.grid2.one-narrow{grid-template-columns:minmax(0,1fr)}}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid3>.span2{grid-column:span 2}
+@media(max-width:359px){.grid3>.span2{grid-column:1/-1}}
 /* A whole row is the switch's 44 px touch target (r55, from the audit: Settings' rows were 20 px tall). */
 .check-inline{display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.35;min-height:44px}
 .check-inline input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--ink)}
@@ -693,6 +695,7 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 .imain b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.25}
 .imain span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ied{padding:8px 2px 12px 36px}
+.ied .grid3{align-items:end}
 .sortable-ghost{opacity:.35}
 .sortable-chosen{background:var(--surface-3)}
 .lib-panel{max-height:340px;overflow:auto;border-radius:var(--r-md);margin-top:10px;background:var(--surface)}
@@ -1727,6 +1730,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       list.push(x2);
     }
   }
+  var count = (n3, one, many = one + "s") => `${n3} ${n3 === 1 ? one : many}`;
 
   // src/app/library.ts
   var MUSCLES = [
@@ -3015,6 +3019,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       archived: true
     };
   }
+  var pushesIn = (M3) => M3.s.settings.push !== false;
+  var holdsIn = (M3, id) => !pushesIn(M3) || !!exStoredIn(M3, id).hold;
   var exNameIn = (M3, id) => exStoredIn(M3, id).name;
   function liftOfIn(M3, id) {
     const of = exStoredIn(M3, id).of;
@@ -5027,6 +5033,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...st.rirHalf === true ? { rirHalf: true } : {},
       // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
       ...st.autoAdj === false ? { autoAdj: false } : {},
+      // Push Me to Progress is on unless turned off, stored as the one above.
+      ...st.push === false ? { push: false } : {},
       // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
       ...bwEvery2 !== void 0 ? { bwEvery: bwEvery2 } : {},
       // This block vs last's length; absent is BLOCK_WEEKS_DEFAULT, so saves without it hash as before.
@@ -5088,6 +5096,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     "askedShow",
     "rirHalf",
     "autoAdj",
+    "push",
     "bwEvery",
     "blockWeeks",
     "todayStart",
@@ -5164,7 +5173,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       machineKind: machineKinds(e5.machineKind),
       // A variation's lift (Make a Variation): the one it counts with, or the one it was made from; never itself; last.
       of: liftField(e5.of, e5.id),
-      from: liftField(e5.from, e5.id)
+      from: liftField(e5.from, e5.id),
+      // Hold the Weight: absent unless set, last.
+      hold: e5.hold === true ? true : void 0
     });
   }
   var CUSTOM_MADE_WITH = /* @__PURE__ */ new Set(["name", "primary", "equip"]);
@@ -8521,7 +8532,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       return withE1.length < 2 && inR.length >= STALL.min && inR.slice(-STALL.noProgress).every((x2) => !x2.progress) && !offSince(inR[inR.length - STALL.noProgress].date).some((x2) => x2.progress);
     };
-    if (!capped && current && !lastReal?.building) stalled = stallScopesIn(M3, id, sc).every((q) => stalledIn(q.rr, q.inR));
+    if (!capped && !holdsIn(M3, id) && current && !lastReal?.building)
+      stalled = stallScopesIn(M3, id, sc).every((q) => stalledIn(q.rr, q.inR));
     const w2 = trendW(sc);
     const t4 = liftTrendIn(M3, exI, w2);
     const { pct, slope, slopeSe, moving, pLo, pHi, spanW, loadUp } = t4;
@@ -8596,7 +8608,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (st.wN < MUSCLE_TREND_MIN.sessions || st.wSpan < MUSCLE_TREND_MIN.days) continue;
       seenP[ex.primary] = (seenP[ex.primary] || 0) + 1;
       for (const m3 of ex.secondary) seenS[m3] = (seenS[m3] || 0) + 1;
-      if (!(st.moving && st.pct > 0 || st.falling)) continue;
+      if (!(st.moving && st.pct > 0 || st.falling && !holdsIn(M3, id))) continue;
       (byMuscle[ex.primary] || (byMuscle[ex.primary] = [])).push(st.pct);
       for (const m3 of ex.secondary) (bySecondary[m3] || (bySecondary[m3] = [])).push(st.pct);
       spanP[ex.primary] = Math.max(spanP[ex.primary] || 0, st.spanW || 0);
@@ -9735,8 +9747,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/askwords.ts
   var SLOW_LOWER_S = [3, 4];
-  function targetIn(plan, ex, a2, at2) {
+  function targetIn(M3, plan, ex, a2, at2) {
     const t4 = a2.tgt;
+    if (a2.why.k === "held")
+      return a2.basis ? `${at2}, as on ${fmtDateFrom(a2.basis, M3.today())}` : `${at2}, same as last time`;
     if (!t4) return "";
     const s3 = ex.timed ? "s" : "", reps = ex.timed ? "" : " reps";
     if (t4.kind === "load") return `${at2} for ${t4.repMin}${s3}+${reps} in every set`;
@@ -9783,6 +9797,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       case "same":
         return `${y2.today ? "Earlier today" : "Earlier that day"}: ${y2.sets}. The same again: no step up within one day.`;
+      case "held":
+        return y2.all ? ALL_HELD : "Held at last time's weight, so nothing asks for more.";
       case "light":
         return ex.timed ? `${y2.name}: same load, hold about two thirds as long, and stop well before shaking.` : `${y2.name}: about ${at2} for ${span} with ${effLeast(sc, LIGHT_RIR)}. Half the usual sets, nothing to beat.`;
       case "back":
@@ -9842,11 +9858,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const sc = effScaleOf(M3.s.settings);
     return `Getting easier at ${saidLoadIn(M3, ex, e5.w, e5.u)}: ${sc === "rpe" ? "RPE" : "RIR"} ${effAt(sc, e5.from)} → ${effAt(sc, e5.to)} at the same reps.${due ? " Room to add load." : ""}`;
   }
+  var HOLD_TELLS = "Stays at last time's weight, on every day.";
+  var ALL_HELD = "**Push Me to Progress** is off in **Settings**, so every lift stays at last time's weight.";
   function wordedIn(M3, ex, plan, a2) {
     M3 = liftModelIn(M3, ex);
     const y2 = a2.why;
     const at2 = a2.w == null ? "" : `${loadLabelIn(M3, ex, a2.w)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const target2 = targetIn(plan, ex, a2, at2);
+    const target2 = targetIn(M3, plan, ex, a2, at2);
     const why = whyIn(M3, ex, plan, a2, target2);
     const text = a2.last && y2.k !== "same" ? `${a2.last} ${why}` : why;
     const harder = y2.k === "reps only" && y2.stage === "past" && !ex.timed ? `Past ${y2.most} reps ${y2.unhelped ? "with no help" : y2.at === "heaviest" ? "at the heaviest load" : "at this load"}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.` : null;
@@ -9975,6 +9993,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return { ease, plan: p3, sg: suggestIn(M3, exId, p3, ease ? { ...opts, light: true, ease: true } : opts) };
   }
   var raisesLoad = (a2) => a2.w != null && a2.top != null && a2.w > a2.top + EPS_SAME;
+  function easedLoadIn(M3, ex, plan, w0) {
+    const step2 = incOfIn(M3, ex, plan);
+    const bl = bwRefLoadIn(M3, ex);
+    const hs = step2 > 0 ? inUnitIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
+    const dw = ex.assist ? -kgOfIn(
+      M3,
+      Math.ceil(inUnitIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
+    ) : ex.bw ? (w0 + bl) * LIGHT_SHARE - bl > 0 ? lighterLoadIn(M3, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl) : 0 : lighterLoadIn(M3, ex, plan, w0, w0 * LIGHT_SHARE);
+    return w0 > 0 || ex.assist ? dw : w0;
+  }
   function askIn(M3, exId, plan, opts) {
     opts = opts || {};
     const ex = EXIn(M3, exId);
@@ -9997,15 +10025,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
     }
     if (!base.last || base.w == null) return base;
-    const step2 = incOfIn(M3, ex, plan);
-    const w0 = base.top != null ? Math.min(base.w, base.top) : base.w;
-    const bl = bwRefLoadIn(M3, ex);
-    const hs = step2 > 0 ? inUnitIn(M3, step2) : DEFAULT_STEP[UIn(M3)];
-    const dw = ex.assist ? -kgOfIn(
-      M3,
-      Math.ceil(inUnitIn(M3, bl > 0 ? bl - (w0 + bl) * LIGHT_SHARE : -w0 * (2 - LIGHT_SHARE)) / hs - EPS) * hs
-    ) : ex.bw ? (w0 + bl) * LIGHT_SHARE - bl > 0 ? lighterLoadIn(M3, ex, plan, w0, (w0 + bl) * LIGHT_SHARE - bl) : 0 : lighterLoadIn(M3, ex, plan, w0, w0 * LIGHT_SHARE);
-    const w2 = w0 > 0 || ex.assist ? dw : w0;
+    const w2 = easedLoadIn(M3, ex, plan, base.top != null ? Math.min(base.w, base.top) : base.w);
     const n3 = Math.max(1, (base.lastR || []).length || +plan.sets || 1);
     if (base.inj) {
       const lw = Math.min(base.w, w2);
@@ -10087,6 +10107,29 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       same: true
     };
   }
+  function repeatsIn(M3, ex, plan, all) {
+    const want = [+plan.repMin, +plan.repMax];
+    const own2 = all.filter((x2) => !x2.deload && !x2.light && !x2.held);
+    const inRange = rangeInUse(own2, want) ? own2.filter((x2) => sameRR(x2.rr, want)) : own2;
+    const xs = oneADay(inRange, want[0]) ?? [];
+    const back = xs[xs.length - 1], before2 = xs[xs.length - 2];
+    if (before2 && back && brokeAfterIn(M3, ex.id, before2, back.date)) {
+      const was = builtOn(before2, want[0]), w2 = builtOn(back, want[0]);
+      const less = easedLoadIn(M3, ex, plan, was);
+      const eased = ex.timed || w2 >= less - EPS_SAME && (w2 < was - EPS_SAME || less >= was - EPS_SAME);
+      if (eased && !triedAt(back, w2).some((p3) => p3.missed || !ex.timed && p3.r < want[0])) return xs.slice(0, -1);
+    }
+    return xs.length ? xs : all;
+  }
+  function sgHeldIn(M3, C2) {
+    const { exId, plan, last, top, lastS, basis } = C2;
+    if (!holdsIn(M3, exId)) return null;
+    return { top, w: top, ...heldIn2(M3, last, +plan.repMin), basis, last: lastS, tgt: null };
+  }
+  var heldIn2 = (M3, x2, repMin) => ({
+    why: { k: "held", all: !pushesIn(M3) },
+    lastR: lastOf([x2], x2, () => "", M3.today(), repMin).lastR
+  });
   function suggestCoreIn(M3, exId, plan, opts) {
     M3 = liftModelIn(M3, EXIn(M3, exId));
     return wordedIn(M3, EXIn(M3, exId), plan, coreAskIn(M3, exId, plan, opts));
@@ -10105,7 +10148,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const want = [+plan.repMin, +plan.repMax];
     const inRR = rangeInUse(full, want);
     const fullRR = inRR ? full.filter((x2) => sameRR(x2.rr, want)) : [];
-    const exps = oneADay(all && all.length ? fullRR.length ? fullRR : full.length ? full : all : all, want[0]);
+    const exps = all && all.length && !injM && holdsIn(M3, exId) ? repeatsIn(M3, ex, plan, all) : oneADay(all && all.length ? fullRR.length ? fullRR : full.length ? full : all : all, want[0]);
     const done = oneADay(
       all && all.length ? fullRR.length ? all.filter((x2) => !lighter(x2) && sameRR(x2.rr, want)) : full.length ? all.filter((x2) => !lighter(x2)) : all : [],
       want[0]
@@ -10189,7 +10232,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       tp,
       tries
     };
-    const usual = sgSameDayIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgEasyIn(M3, C2) || sgPastRangeIn(M3, C2) || sgTooHeavyIn(M3, C2) || sgStuckIn(M3, C2) || sgNoStep(C2) || sgTopOfRangeIn(M3, C2) || sgBadDay(C2) || sgReps(C2);
+    const usual = sgSameDayIn(M3, C2) || sgHeldIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgEasyIn(M3, C2) || sgPastRangeIn(M3, C2) || sgTooHeavyIn(M3, C2) || sgStuckIn(M3, C2) || sgNoStep(C2) || sgTopOfRangeIn(M3, C2) || sgBadDay(C2) || sgReps(C2);
     const res = opts.backOff && sgBackOffIn(M3, C2, usual) || usual;
     const tgt = res.tgt && res.tgt.kind === "load" ? { ...res.tgt, n: tp.length } : res.tgt;
     return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
@@ -10641,6 +10684,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         lastR: shorter(LIGHT_SHARE),
         back: Math.round(off / WEEK_DAYS)
       };
+    if (holdsIn(M3, ex.id)) return { ...was, ...heldIn2(M3, last) };
     const step2 = incOfIn(M3, ex, plan, at2);
     const cap = capOfIn(M3, ex, plan, at2);
     const lo = +plan.repMin;
@@ -11823,7 +11867,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var DUE_LOOK = 12;
   function deloadDueIn(M3) {
     const t4 = M3.today();
-    if (spansIn(M3).some((sp) => sp.to >= t4)) return null;
+    if (!pushesIn(M3) || spansIn(M3).some((sp) => sp.to >= t4)) return null;
     const f3 = firstDate(M3.s.sessions);
     if (!f3) return null;
     const cur2 = weekStartIn(M3, t4);
@@ -12111,6 +12155,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const R2 = activeRoutineIn(M3);
     const quiet = quietWeekIn(M3);
     if (quiet) return quiet;
+    if (!pushesIn(M3))
+      return {
+        tone: "blue",
+        text: "Every weight stays where it is.",
+        why: "**Push Me to Progress** is off in **Settings**, **Your Training**. Records and your streak still count.",
+        act: null
+      };
     const stalled = stalledIdsIn(M3);
     const rl = recentLighterIn(M3, DELOAD_GAP_DAYS);
     const big = fatigueStallsIn(M3, stalled);
@@ -12196,7 +12247,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     Mixed: "yellow"
   };
   function verdictIn(M3) {
-    const falling = Object.entries(IDXIn(M3).exStats).flatMap(([id, x2]) => x2 && x2.falling && x2.current ? [id] : []);
+    const falling = Object.entries(IDXIn(M3).exStats).flatMap(
+      ([id, x2]) => x2 && x2.falling && x2.current && !holdsIn(M3, id) ? [id] : []
+    );
     const stalled = stalledIdsIn(M3).filter((id) => !falling.includes(id));
     const rising = moversIn(M3).map((x2) => x2.id);
     const up = rising.length, flat = stalled.length, down = falling.length;
@@ -12591,6 +12644,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var activeRoutine = live(activeRoutineIn);
   var bandOf = live(bandOfIn);
   var exInjury = live(exInjuryIn);
+  var pushes = live(pushesIn);
+  var holds = live(holdsIn);
   var exName = live(exNameIn);
   var liftOf2 = live(liftOfIn);
   var itemName = live(itemNameIn);
@@ -13741,7 +13796,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var LOCK_MS = 1e4;
   var MOVED_TRIES = 3;
   var ME = Math.random().toString(36).slice(2, 10);
-  var count = 0;
+  var count2 = 0;
   var held3 = null;
   var inStep = false;
   var movedSeen = false;
@@ -13769,7 +13824,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function gateMove(always = false) {
     if (!inStep && !always) return;
-    const m3 = `${Date.now()}.${ME}.${++count}`;
+    const m3 = `${Date.now()}.${ME}.${++count2}`;
     if (prefSet(GATE_KEY, m3) && inStep) held3 = m3;
   }
   function gateCheck() {
@@ -14051,7 +14106,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ].join(" ");
     return h3.dev === "" && h3.a === 0 ? h3.t.toString(B36) + " " + h3.s : [h3.t.toString(B36), word(h3.dev), h3.a, h3.s].join(" ");
   }
-  function heldIn2(v3) {
+  function heldIn3(v3) {
     if (typeof v3 !== "string") return null;
     const p3 = v3.split(" ");
     const plain = p3.length === 2;
@@ -14097,7 +14152,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     out.n = ansNum(m3["n"]);
     const rows2 = rec(m3["rows"]) || {};
     for (const k2 in rows2) {
-      const h3 = heldIn2(rows2[k2]);
+      const h3 = heldIn3(rows2[k2]);
       if (!h3) return null;
       out.rows[k2] = h3;
     }
@@ -20075,7 +20130,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     eg,
     ...o3
   });
-  var count2 = (n3, one, many = one + "s") => `${n3} ${n3 === 1 ? one : many}`;
   var TABLE = {
     // ---- The account.
     emailConfirmed: fixed(
@@ -20354,11 +20408,17 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { lift: "Bench Press", step: "5 lb" },
       "a load step saved"
     ),
+    weightHeld: valued(
+      "tap",
+      (v3) => `${v3.lift}: ${v3.on ? "weight held" : "weight no longer held"}`,
+      { lift: "Bench Press", on: true },
+      "Hold the Weight ticked or unticked in Load Step"
+    ),
     enterMinutes: fixed("tap", "Enter the minutes", "Log Cardio with no minutes"),
     cardioLogged: fixed("tap", "Cardio logged", "Log Cardio saved"),
     setsFilledDone: valued(
       "tap",
-      (v3) => `${count2(v3.n, "set")} ${v3.added === v3.n ? "added" : "filled"} and marked done${v3.added && v3.added < v3.n ? `, ${v3.added} of them added` : ""}`,
+      (v3) => `${count(v3.n, "set")} ${v3.added === v3.n ? "added" : "filled"} and marked done${v3.added && v3.added < v3.n ? `, ${v3.added} of them added` : ""}`,
       { n: 3, added: 1 },
       "sets typed for a lift",
       { undo: true }
@@ -20372,7 +20432,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     moreSets: valued(
       "tap",
-      (v3) => `${count2(v3.n, "more set", "more sets")} of ${v3.lift}`,
+      (v3) => `${count(v3.n, "more set", "more sets")} of ${v3.lift}`,
       { lift: "Bench Press", n: 2 },
       "an exercise added that the workout already holds",
       { undo: true }
@@ -20421,7 +20481,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     addedWithSets: valued(
       "tap",
-      (v3) => `${v3.lift} added: ${count2(v3.n, "set")}`,
+      (v3) => `${v3.lift} added: ${count(v3.n, "set")}`,
       { lift: "Pull-Up", n: 3 },
       "an exercise added to the workout"
     ),
@@ -20567,7 +20627,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     importedRoutine: valued(
       "tap",
-      (v3) => `${v3.said}. Your routine: ${v3.days}, about ${count2(v3.perWeek, "day")} a week. Change it in **Plan**.`,
+      (v3) => `${v3.said}. Your routine: ${v3.days}, about ${count(v3.perWeek, "day")} a week. Change it in **Plan**.`,
       { said: "Imported 12 sessions", days: "Push, Pull, and Legs", perWeek: 3 },
       "a first import, a routine made from it",
       { undo: true, ms: STAY_MS.nine }
@@ -20643,7 +20703,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     activeChanged: fixed("tap", "Active routine changed", "Make Active"),
     routinesRemoved: valued(
       "tap",
-      (v3) => `${count2(v3.n, "routine")} removed`,
+      (v3) => `${count(v3.n, "routine")} removed`,
       { n: 2 },
       "empty routines removed",
       { undo: true }
@@ -20777,14 +20837,14 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     targetsMoved: valued(
       "tap",
-      (v3) => `Weekly targets moved for ${count2(v3.n, "muscle")}. Typed ones stay.`,
+      (v3) => `Weekly targets moved for ${count(v3.n, "muscle")}. Typed ones stay.`,
       { n: 2 },
       "a focus muscle chosen",
       { undo: true }
     ),
     routineUpdated: valued(
       "tap",
-      (v3) => `${v3.name}: ${count2(v3.n, "exercise")} updated`,
+      (v3) => `${v3.name}: ${count(v3.n, "exercise")} updated`,
       { name: "Full Body, 3 Days", n: 6 },
       "Your Training applied to the routine",
       { undo: true }
@@ -21020,7 +21080,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     nothingToFill: fixed("tap", "Nothing to fill", "Fill with every set done"),
     filledLastReps: valued(
       "tap",
-      (v3) => `${count2(v3.n, "set")} filled with last time's reps`,
+      (v3) => `${count(v3.n, "set")} filled with last time's reps`,
       { n: 3 },
       "Fill with last time's reps",
       { undo: true }
@@ -21053,7 +21113,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Every exercise is started, so nothing changed",
       "Lighter Day with every exercise started"
     ),
-    madeLighter: valued("tap", (v3) => `Made ${count2(v3.n, "exercise")} lighter`, { n: 4 }, "Lighter Day", {
+    madeLighter: valued("tap", (v3) => `Made ${count(v3.n, "exercise")} lighter`, { n: 4 }, "Lighter Day", {
       undo: true
     }),
     calBackIn: valued(
@@ -24572,7 +24632,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       return -1;
     return d3.ex.findIndex((b2) => {
       const ex = EX(b2.exId);
-      return !ex.timed && ["machine", "cable", "smith"].includes(ex.equip) && !b2.inj && !b2.light && daysOff(b2.exId) <= BACK_DAYS;
+      return !ex.timed && ["machine", "cable", "smith"].includes(ex.equip) && !b2.inj && !b2.light && !holds(b2.exId) && daysOff(b2.exId) <= BACK_DAYS;
     });
   }
   function lastNoteOf(exId, before2) {
@@ -24682,6 +24742,28 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const todo = d3.ex.filter((b2) => b2.exId === exId && !b2.sets.some((x2) => x2.done));
     if (todo.length) act(() => todo.forEach((b2) => refreshBlock(b2)), { inProgress: true });
   }
+  function holdsChanged(exId) {
+    invalidate();
+    const d3 = state.draft;
+    if (!d3 || d3.editingId) return;
+    const ids = new Set(d3.ex.map((b2) => b2.exId).filter((id) => exId == null || id === exId));
+    ids.forEach(refreshEx);
+    const moved = d3.ex.filter((b2) => ids.has(b2.exId) && b2.adj && holds(b2.exId));
+    if (moved.length) act(() => moved.forEach(keepNext), { inProgress: true });
+  }
+  function holdLift(exId, on) {
+    const e5 = state.exercises.find((x2) => x2.id === exId);
+    if (!e5 || !!e5.hold === on) return false;
+    act(
+      () => {
+        if (on) e5.hold = true;
+        else delete e5.hold;
+        holdsChanged(exId);
+      },
+      { core: true }
+    );
+    return true;
+  }
   function syncDraftPlan(f3) {
     const d3 = state.draft;
     if (!d3 || !f3 || d3.editingId) return;
@@ -24765,6 +24847,18 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       else setLoad(x2, null, null, "app");
     });
   }
+  function keepNext(b2) {
+    const prev = b2.adj;
+    if (!prev) return;
+    delete b2.adj;
+    adjSrc.delete(b2);
+    const date = state.draft?.date ?? today();
+    b2.sets.forEach((x2, i5) => {
+      const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
+      if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
+    });
+    refill(b2);
+  }
   function assessSet(bi, si) {
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
@@ -24779,7 +24873,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       delete b2.adj;
       adjSrc.delete(b2);
     }
-    const off = !adjOn() || b2.adjOff || !s3.done || s3.warm || s3.drop || !rest || d3.past || d3.editingId || d3.deload || d3.light || b2.light;
+    const off = !adjOn() || b2.adjOff || !s3.done || s3.warm || s3.drop || !rest || d3.past || d3.editingId || d3.deload || d3.light || b2.light || holds(b2.exId);
     if (!off) {
       const a2 = nextSets(b2, si, lastRFor(b2, si));
       if (a2) {
@@ -25485,6 +25579,7 @@ ${profChips(
     if (p3.focus) a2.push(p3.focus.map((m3) => ML[m3]).join(", "));
     if (state.settings.timeBudget) a2.push(`${state.settings.timeBudget} min`);
     if (weekFrom()) a2.push(`week starts ${WEEKDAYS[weekFrom()]}`);
+    if (!pushes()) a2.push("weights held");
     return a2.join(" · ") || "not set";
   }
   function profSettings() {
@@ -25505,6 +25600,11 @@ ${profChips(
 `
     )}</select></label>
 <div>
+<label class="check-inline"><input type="checkbox" data-bind="push" aria-labelledby="lt-push" .checked=${l3(pushes())}/>${labelTip(
+      "lt-push",
+      "Push Me to Progress",
+      "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
+    )}</label>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f3.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k2]) => !TRACK_ONLY.has(k2)).map(
       ([k2, l4]) => b`<button class=${f3.includes(k2) ? "chip on" : "chip"} data-act="profSet" data-k="focus" data-v=${k2} aria-pressed=${String(f3.includes(k2))}>${l4}</button>`
@@ -25927,10 +26027,10 @@ ${styleNow(s3) ? A : b`<div>
     )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${l3(s3.todayStart !== "free")}>My plan's day</option>
 <option value="free" .selected=${l3(s3.todayStart === "free")}>A blank session (freestyle)</option>
-</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${l3(adjOn())}/>${labelTip(
+</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${l3(adjOn())} ?disabled=${!pushes()}/>${labelTip(
       "lt-autoAdj",
       "Adjust the Next Sets from the Last One",
-      `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? "" : "2+ reps in reserve over target, or "}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal.`
+      `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? "" : "2+ reps in reserve over target, or "}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal. Not while **Push Me to Progress** is off.`
     )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${l3(!!s3.wakeLock)}/>${labelTip(
       "lt-wakeLock",
       "Keep the Screen Awake During a Session",
@@ -26651,6 +26751,18 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         { core: true }
       );
     },
+    push(t4) {
+      const on = checked(t4);
+      act(
+        () => {
+          if (on) delete state.settings.push;
+          else state.settings.push = false;
+          holdsChanged();
+        },
+        { core: true }
+      );
+      rerenderKeepScroll();
+    },
     askedShow(t4) {
       const on = checked(t4);
       act(
@@ -26802,6 +26914,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const nx = items[ii + 1];
     const letters = ssLetters(items);
     const linked = !!(it.ss && nx && nx.ss === it.ss);
+    const held6 = holds(it.exId);
     const editor = open ? b`<div class="ied"><div class="grid3">
     <label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
     <label class="field">${ex.timed ? "Min Seconds" : "Rep Min"}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
@@ -26809,7 +26922,9 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? "Reps to Spare" : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
     <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label>
     <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed ? A : b`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : "")} placeholder=${`auto ${isCompound(ex) ? "2.5" : "5"}`}></label>`}</div>
+    ${ex.timed ? A : b`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : "")} placeholder=${`auto ${isCompound(ex) ? "2.5" : "5"}`}></label>`}
+    <label class="field span2">Load<select data-loadby=${it.uid} ?disabled=${!pushes()}><option value="auto" .selected=${l3(!held6)}>Automatic</option><option value="hold" .selected=${l3(held6)}>Hold the Weight</option></select></label></div>
+    ${held6 ? b`<p class="small muted u-m6-0-0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : A}
     <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid} data-day=${String(di)}>${R2.days.map(
       (d3, i5) => b`<option value=${String(i5)} .selected=${l3(i5 === di && !it.pm)}>${dayLabel(R2, i5)}: ${d3.name}</option>${R2.schedule === "weekly" ? b`<option value=${`${i5}:2`} .selected=${l3(i5 === di && !!it.pm)}>${dayLabel(R2, i5)}: ${pmNameOf(d3)} (second workout)</option>` : A}`
     )}</select></label>
@@ -26828,9 +26943,10 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   }
   function dayMeta(d3) {
     const parts = dayParts(d3);
-    if (parts.length < 2) return b`${d3.items.length} exercises, ${daySets(d3)} sets, ${minPart(dayMinutes(d3))}`;
+    if (parts.length < 2)
+      return b`${count(d3.items.length, "exercise")}, ${count(daySets(d3), "set")}, ${minPart(dayMinutes(d3))}`;
     const [a2, b2] = parts.map((p3) => dayWorkout(d3, p3));
-    return b`${a2 ? b`${a2.name}: ${a2.items.length} exercises, ${minPart(dayMinutes(a2))}` : A}${b2 ? b`; ${b2.name}: ${b2.items.length} exercises, ${minPart(dayMinutes(b2))}` : A}`;
+    return b`${a2 ? b`${a2.name}: ${count(a2.items.length, "exercise")}, ${minPart(dayMinutes(a2))}` : A}${b2 ? b`; ${b2.name}: ${count(b2.items.length, "exercise")}, ${minPart(dayMinutes(b2))}` : A}`;
   }
   function dayPart(R2, d3, di, weekly, dnd, focus) {
     fixSupersets(d3.items);
@@ -27381,6 +27497,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       sayWith(on ? "nowRestDay" : "trainingAgain", { day: d3.name || "Day" });
       return true;
     }
+    if (t4.dataset.loadby) {
+      const f3 = findItem(t4.dataset.loadby);
+      if (f3) holdLift(f3.it.exId, t4.value === "hold");
+      rerenderKeepScroll();
+      return true;
+    }
     if (t4.dataset.moveto) {
       const f3 = findItem(t4.dataset.moveto);
       if (!f3) return true;
@@ -27655,7 +27777,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
         ex.bw && !((bwRef() ?? 0) > 0) ? "A trend needs a weigh-in: a bodyweight lift is read at your bodyweight." : `A trend needs ${TREND_MIN.sessions} sessions spread over ${TREND_MIN.days / WEEK_DAYS} weeks.`
       );
     else if (st.moving) parts.push(`${liftChange(exId, "Up", ow)}.`);
-    else if (st.falling) parts.push(`${liftChange(exId, "Down", ow)}. Look at recovery before adding work.`);
+    else if (st.falling)
+      parts.push(`${liftChange(exId, "Down", ow)}.${holds(exId) ? "" : " Look at recovery before adding work."}`);
     else if (st.holdRR.length || st.quietRR.length) {
       const rs = (a2) => `the ${andList(a2.map((r4) => repSpan(r4[0], r4[1])))} range${a2.length > 1 ? "s" : ""}`;
       parts.push(
@@ -27881,6 +28004,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     )}</div>`;
   }
   function dashSummary() {
+    if (!pushes()) return A;
     const c4 = coach();
     if (c4.act && c4.act.sec === "exercise") return A;
     const toCoach = () => {
@@ -36014,13 +36138,20 @@ ${JSON.stringify(ctx3, null, 1)}`;
         closeModal();
         return;
       }
+      const box3 = document.getElementById("incHold");
+      const hold = box3 instanceof HTMLInputElement && !box3.disabled ? box3.checked : !!e5.hold;
       const sh = EX(e5.id);
-      if (!sheet2.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet2.plan)))) === String(n3)) {
-        closeModal();
+      const stepSet = sheet2.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet2.plan)))) !== String(n3);
+      closeModal();
+      const holdSet = holdLift(e5.id, hold);
+      if (!stepSet) {
+        if (holdSet) {
+          rerenderKeepScroll();
+          sayWith("weightHeld", { lift: e5.name, on: hold });
+        }
         return;
       }
       const inc = typedBoundOf(sh, n3, LIMITS.step);
-      closeModal();
       act(
         () => {
           e5.inc = inc;
@@ -37181,17 +37312,10 @@ Or skip the rest.${repeats}`,
     adjKeep(t4) {
       const b2 = tapBlock(t4);
       if (!b2 || !b2.adj) return;
-      const prev = b2.adj;
       act(
         () => {
-          delete b2.adj;
+          keepNext(b2);
           b2.adjOff = true;
-          const date = state.draft?.date ?? today();
-          b2.sets.forEach((x2, i5) => {
-            const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
-            if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
-          });
-          refill(b2);
         },
         { inProgress: true }
       );
@@ -38005,6 +38129,7 @@ Or skip the rest.${repeats}`,
    <p><b>A Step That Is Too Big</b>: where the usual step would leave you ${FAR_UNDER} reps or more under the range, or you've had to come down from one before, half of it is taken (5 lb where a bar goes up 10), if the load exists: on a bar unless <b>Your Gym</b> says no, on a stack or dumbbells where <b>Your Gym</b> or your log shows it. With no load between, the step waits while your reps build, to ${BUILD_TOP} at most, then each rep is made harder. A step you set on an exercise is never halved, and a lift's first ${EARLY_SESSIONS} sessions take the usual one.</p>
    <p><b>Load Steps</b>, with none set on the exercise: ${stepWords(EQUIP_STEP.bar, kg2)} on a barbell, a Smith machine, or a machine stack; ${stepWords(EQUIP_STEP.each, kg2)} on a dumbbell; ${stepWords(DEFAULT_STEP, kg2)} on anything else, including the help on an assisted machine and load added to a bodyweight lift (rules of thumb: the smallest jumps most gyms can load). Your gym, in <b>Settings</b>, and the exercise's own load step come first.</p>
    <p><b>Dumbbells and Kettlebells</b> step by what your rack has: with no load step set on the exercise, the step fits every load you logged on it (12, 14, and 16 kg is a rack in 2 kg steps; 12.5 and 15, one in 2.5).</p>
+   <p><b>Hold the Weight</b> (in a workout's ⋯ menu under <b>Load Step</b>, or in <b>Plan</b> under <b>Load</b>): last time's sets at last time's weight, every time, until you change it. The next sets don't move, and the lift is never called stalled. A lighter day, a break, and an injury still take the load down, and PRs still count. <b>Push Me to Progress</b>, in <b>Settings</b>, does the same for every lift when it is off.</p>
    <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual, and then every set under the range at a load you've done in it before asks for the bottom of the range in every set again.</p>
    <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, as after moving the range down): the load your estimated 1RM gives for the middle of the range, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), in whole steps.</p>
    <p><b>Too Heavy</b>: down to the load your estimate says fits the bottom of the range, never under one you've done in it unless you missed reps there since. That is when every set is under the range and under what was asked ${numWord(HEAVY_RUN)} workouts in a row, or once by ${FAR_UNDER} reps or more at a load you just went up to, or it is your first time in a range, as after an import. One bad day at a load you've done in the range asks for the bottom of the range there again. A single session clearly below your usual is not read this way: it repeats the last target, and a second in a row becomes your usual.</p>
@@ -38211,7 +38336,7 @@ Or skip the rest.${repeats}`,
     const e5 = EX(b2.exId);
     const op = (o3, l4, dis, cls) => b`<button class=${"btn fullw u-mt6 " + (cls || "")} data-act="bMenuDo" data-op=${o3} data-b=${String(m3.b)} ?disabled=${!!dis}>${l4}</button>`;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b2)}</h3>${closeX()}</div>
-    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${op("varOpen", "Make a Variation")}${op("machineOpen", gearWord(e5))}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${itemName(nx)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
+    ${op("bHist", "History and Chart")}${op("bMus", "Muscles Worked")}${op("wAdd", "Add a Warm-Up Set")}${op("dropAdd", "Add a Drop Set (About 75% Load)")}${op("bQuick", "Type or Dictate Sets")}${op("bNote", b2.note ? "Edit Note" : "Add Note")}${op("bSwap", "Swap Exercise")}${op("varOpen", "Make a Variation")}${op("machineOpen", gearWord(e5))}${howToLink(e5)}${op("bInc", `Load Step: ${fmtWOf(e5, incOf(e5, b2.plan))} ${liftU(e5)}${holds(e5.id) ? ", Weight Held" : ""}`)}${op("bMax", `Heaviest Available: ${e5.maxLoad != null ? fmtWOf(e5, liftMax(e5) ?? 0) + " " + liftU(e5) : "No Limit"}`)}${rirShow(e5) ? op("bCal", "Calibration Set (RIR Check)") : ""}${nx ? op("bSs", linked ? "Unlink Superset" : `Superset with ${itemName(nx)}`) : ""}${op("bUp", "Move Up", m3.b === 0)}${op("bDown", "Move Down", !nx)}${op("fbOpen", "Report a Problem")}${op("bDel", "Remove from Session", false, "danger")}</div>`;
   }
   function goalSheet(m3) {
     const e5 = EX(m3.exId);
@@ -38223,10 +38348,13 @@ Or skip the rest.${repeats}`,
   }
   function incSheet(m3) {
     const e5 = EX(m3.exId);
+    const all = !pushes();
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Load Step: ${e5.name}</h3>${closeX()}</div>
     <label class="field">Step (${liftU(e5)})<input type="text" inputmode="decimal" id="incVal" value=${fmtWOf(e5, incOf(e5, m3.plan))}></label>
     <p class="small muted">The smallest jump the equipment allows.</p>
     ${e5.inc == null && gymRack(e5, m3.plan) ? b`<p class="small u-m0">Following the ${rackKind(e5) === "dumbbell" ? "dumbbells" : "kettlebells"} in <b>Settings</b>, <b>Your Gym</b>. A step saved here replaces them for this lift.</p>` : ""}
+    <label class="check-inline u-mt8"><input type="checkbox" id="incHold" .checked=${holds(e5.id)} ?disabled=${all}>Hold the Weight</label>
+    <p class="small muted u-m0">${marked(all ? ALL_HELD : HOLD_TELLS)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function maxSheet(m3) {

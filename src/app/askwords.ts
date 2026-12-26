@@ -8,7 +8,7 @@ import type { Ask, Drift, ExerciseLike, Model, Suggestion } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE } from './formulas';
-import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, rangeWords, repSpan } from './format';
+import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
 import { injLabel } from './library';
 import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
 import { unitOfIn } from './loadsteps';
@@ -19,9 +19,12 @@ import { EPS_SAME, pctOf } from './util';
 /** The slower lowering suggested once reps are maxed, in seconds: a lifting convention, not a number the app reads back. */
 const SLOW_LOWER_S = [3, 4] as const;
 
-/** The target alone, "26+ reps over 3 sets at 185 lb" or "195 lb for 8+ reps in every set"; empty with nothing to beat. */
-function targetIn(plan: Plan, ex: ExerciseLike, a: Ask, at: string): string {
+/** The target alone, "26+ reps over 3 sets at 185 lb" or "195 lb for 8+ reps in every set"; for a lift held, its load, "185 lb, same as last time" or "185 lb, as on Oct 26"; else empty with nothing to beat. */
+function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): string {
   const t = a.tgt;
+  // A lift held repeats a workout: last time's, or, where that one was made lighter, the one before it, by its date.
+  if (a.why.k === 'held')
+    return a.basis ? `${at}, as on ${fmtDateFrom(a.basis, M.today())}` : `${at}, same as last time`;
   if (!t) return '';
   const s = ex.timed ? 's' : '',
     reps = ex.timed ? '' : ' reps';
@@ -91,6 +94,8 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     }
     case 'same':
       return `${y.today ? 'Earlier today' : 'Earlier that day'}: ${y.sets}. The same again: no step up within one day.`;
+    case 'held':
+      return y.all ? ALL_HELD : "Held at last time's weight, so nothing asks for more.";
     case 'light':
       return ex.timed
         ? `${y.name}: same load, hold about two thirds as long, and stop well before shaking.`
@@ -181,12 +186,17 @@ export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift, due = false):
   return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps.${due ? ' Room to add load.' : ''}`;
 }
 
+/** What Hold the Weight does, under it. */
+export const HOLD_TELLS = "Stays at last time's weight, on every day.";
+/** What stands there instead while Push Me to Progress is off. */
+export const ALL_HELD = "**Push Me to Progress** is off in **Settings**, so every lift stays at last time's weight.";
+
 /** An ask of a lift with its words. */
 export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Suggestion {
   M = liftModelIn(M, ex);
   const y = a.why;
   const at = a.w == null ? '' : `${loadLabelIn(M, ex, a.w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
-  const target = targetIn(plan, ex, a, at);
+  const target = targetIn(M, plan, ex, a, at);
   const why = whyIn(M, ex, plan, a, target);
   // What was done earlier the same day is said in place of last time.
   const text = a.last && y.k !== 'same' ? `${a.last} ${why}` : why;

@@ -9,7 +9,7 @@
    given LIVE. */
 
 import type { ExerciseLike, Model } from './model';
-import { freshCaches } from './model';
+import { freshCaches, pushesIn, holdsIn } from './model';
 import { state } from './store';
 import { today } from './util';
 import {
@@ -199,6 +199,10 @@ export const liftU = live(liftUIn);
 export const activeRoutine = live(activeRoutineIn);
 export const bandOf = live(bandOfIn);
 export const exInjury = live(exInjuryIn);
+/** Whether the app asks for more at all: Push Me to Progress (pushesIn). */
+export const pushes = live(pushesIn);
+/** Whether a lift stays at its weight (holdsIn). */
+export const holds = live(holdsIn);
 export const exName = live(exNameIn);
 export const liftOf = live(liftOfIn);
 export const itemName = live(itemNameIn);

@@ -317,6 +317,8 @@ export type Why =
   | { k: 'kin'; on?: string; light?: string }
   /** Done already the same day: the sets it was done for, as typed, and whether that day is today. */
   | { k: 'same'; sets: string; today: boolean }
+  /** Held at its weight (holdsIn): the lift alone, or every lift (`all`). */
+  | { k: 'held'; all: boolean }
   /** A deload, a lighter day or a lift eased back into, by its name. */
   | { k: 'light'; name: string }
   /** The first session after a break of Ask's back weeks. */
@@ -787,6 +789,14 @@ export function exStoredIn(M: Model, id: string): ExerciseLike {
     }
   );
 }
+
+/* The weight a lift stays at until the lifter changes it (V, 2026-12-26): one rule, set on a lift (Hold the Weight) or for
+   every lift at once (Push Me to Progress, off). A lift held is asked for last time's sets again, with nothing to beat;
+   its next sets are not moved, and nothing calls it stalled, falling or a weak spot. Records count as ever. */
+/** Whether the app asks for more at all: Push Me to Progress, on unless turned off in Settings. */
+export const pushesIn = (M: Model): boolean => M.s.settings.push !== false;
+/** Whether nothing asks lift `id` for more: held by the lifter, or every lift is. */
+export const holdsIn = (M: Model, id: string): boolean => !pushesIn(M) || !!exStoredIn(M, id).hold;
 
 /** An exercise's name by id. */
 export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name;

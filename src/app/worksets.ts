@@ -59,7 +59,9 @@ import {
   trimPlan,
   typedLabel,
   listLabel,
-  itemName
+  itemName,
+  holds,
+  greyFrom
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { goalOf, judge } from './judge';
@@ -556,6 +558,7 @@ export function calDueIdx(d: Draft): number {
       ['machine', 'cable', 'smith'].includes(ex.equip) &&
       !b.inj &&
       !b.light &&
+      !holds(b.exId) &&
       daysOff(b.exId) <= BACK_DAYS
     );
   });
@@ -718,6 +721,31 @@ export function refreshEx(exId: string): void {
   if (todo.length) act(() => todo.forEach(b => refreshBlock(b)), { inProgress: true });
 }
 
+/** A lift held at its weight or let go, or every lift is: the session's blocks it changes read again, and the sets to come of one started go back to the load they had before a set moved them. */
+export function holdsChanged(exId?: string): void {
+  invalidate();
+  const d = state.draft;
+  if (!d || d.editingId) return;
+  const ids = new Set(d.ex.map(b => b.exId).filter(id => exId == null || id === exId));
+  ids.forEach(refreshEx);
+  const moved = d.ex.filter(b => ids.has(b.exId) && b.adj && holds(b.exId));
+  if (moved.length) act(() => moved.forEach(keepNext), { inProgress: true });
+}
+/** Holds a lift at its weight on every day and routine, or lets it go; false when that changes nothing. */
+export function holdLift(exId: string, on: boolean): boolean {
+  const e = state.exercises.find(x => x.id === exId);
+  if (!e || !!e.hold === on) return false;
+  act(
+    () => {
+      if (on) e.hold = true;
+      else delete e.hold;
+      holdsChanged(exId);
+    },
+    { core: true }
+  );
+  return true;
+}
+
 /** A plan item's change carried into the session in progress: the blocks of its lift not started yet take its range, effort, rest and step, when the item is the one the session's lift took its plan from (planFor's order, so a blank session's follows it too). */
 export function syncDraftPlan(f: { r: Routine; di: number; it: PlanItem }): void {
   const d = state.draft;
@@ -833,6 +861,21 @@ export function refill(b: DraftBlock): void {
   });
 }
 
+/** The sets still to come go back to the load they had before the last set moved them; inside a change given to act. */
+export function keepNext(b: DraftBlock): void {
+  const prev = b.adj;
+  if (!prev) return;
+  delete b.adj;
+  adjSrc.delete(b);
+  // It is put on the set done they take theirs from.
+  const date = state.draft?.date ?? today();
+  b.sets.forEach((x, i) => {
+    const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
+    if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
+  });
+  refill(b);
+}
+
 /* After a set is ticked, unticked or changed: judged again. Which rows are
    still the app's is read before the old adjustment goes: with "Fill in
    suggested loads" on they hold its load, and reading them after it is
@@ -864,7 +907,8 @@ export function assessSet(bi: number, si: number): void {
     d.editingId ||
     d.deload ||
     d.light ||
-    b.light;
+    b.light ||
+    holds(b.exId);
   if (!off) {
     const a = nextSets(b, si, lastRFor(b, si));
     if (a) {

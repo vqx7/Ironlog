@@ -45,7 +45,8 @@ import {
   newSetLoad,
   parseSets,
   refreshBlock,
-  refreshEx
+  refreshEx,
+  holdLift
 } from './worksets';
 import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
@@ -510,17 +511,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       return;
     }
+    const box = document.getElementById('incHold');
+    const hold = box instanceof HTMLInputElement && !box.disabled ? box.checked : !!e.hold;
     // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
     // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
     // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
     const sh = EX(e.id);
-    if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n)) {
-      closeModal();
+    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) !== String(n);
+    closeModal();
+    const holdSet = holdLift(e.id, hold);
+    if (!stepSet) {
+      if (holdSet) {
+        rerenderKeepScroll();
+        sayWith('weightHeld', { lift: e.name, on: hold });
+      }
       return;
     }
     const inc = typedBoundOf(sh, n, LIMITS.step);
-    closeModal();
     // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
     act(
       () => {

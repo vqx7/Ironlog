@@ -86,7 +86,8 @@ import {
   prof,
   profRule,
   typedBoundApp,
-  weekFrom
+  weekFrom,
+  pushes
 } from './live';
 import { acct, cloud, setState, state, ui } from './store';
 import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
@@ -108,7 +109,7 @@ import { HARD_RIR } from './formulas';
 import { PROFILE_PLAN } from './routines';
 import { CHANGE_PLATES, DEFAULT_STEP, PLATES_KG, PLATES_LB } from './units';
 import { DEMO_WEEKS } from './importing';
-import { adjOn, refreshEx, syncDraftPlan, unitWords } from './worksets';
+import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged } from './worksets';
 import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
 import { say, sayWith } from './toast';
 import { undoLabel } from './display';
@@ -241,6 +242,7 @@ function profSub(): string {
   if (p.focus) a.push(p.focus.map(m => ML[m]).join(', '));
   if (state.settings.timeBudget) a.push(`${state.settings.timeBudget} min`);
   if (weekFrom()) a.push(`week starts ${WEEKDAYS[weekFrom()]}`);
+  if (!pushes()) a.push('weights held');
   return a.join(' · ') || 'not set';
 }
 function profSettings(): TemplateResult {
@@ -261,6 +263,11 @@ function profSettings(): TemplateResult {
 `
   )}</select></label>
 <div>
+<label class="check-inline"><input type="checkbox" data-bind="push" aria-labelledby="lt-push" .checked=${live(pushes())}/>${labelTip(
+    'lt-push',
+    'Push Me to Progress',
+    "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
+  )}</label>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k]) => !TRACK_ONLY.has(k)).map(
     ([k, l]) =>
@@ -863,10 +870,10 @@ function timerBody(s: Settings): TemplateResult {
   )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${live(s.todayStart !== 'free')}>My plan's day</option>
 <option value="free" .selected=${live(s.todayStart === 'free')}>A blank session (freestyle)</option>
-</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
+</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())} ?disabled=${!pushes()}/>${labelTip(
     'lt-autoAdj',
     'Adjust the Next Sets from the Last One',
-    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal.`
+    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal. Not while **Push Me to Progress** is off.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
     'Keep the Screen Awake During a Session',
@@ -1667,6 +1674,18 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       },
       { core: true }
     );
+  },
+  push(t) {
+    const on = checked(t);
+    act(
+      () => {
+        if (on) delete state.settings.push;
+        else state.settings.push = false;
+        holdsChanged();
+      },
+      { core: true }
+    );
+    rerenderKeepScroll();
   },
   askedShow(t) {
     const on = checked(t);

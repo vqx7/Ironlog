@@ -21,7 +21,6 @@ import {
   EX,
   fromDOf,
   greyU,
-  greyFrom,
   greyW,
   heavierLoad,
   liftU,
@@ -87,7 +86,8 @@ import {
   onLiftDraw,
   prOfBatch,
   stepTo,
-  repStep
+  repStep,
+  keepNext
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
@@ -724,18 +724,11 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   adjKeep(t) {
     const b = tapBlock(t);
     if (!b || !b.adj) return;
-    const prev = b.adj;
     act(
       () => {
-        delete b.adj;
+        // The sets still to come go back to the load the button names.
+        keepNext(b);
         b.adjOff = true;
-        // The sets still to come go back to the load the button names: it is put on the set done they take theirs from.
-        const date = state.draft?.date ?? today();
-        b.sets.forEach((x, i) => {
-          const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
-          if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
-        });
-        refill(b);
       },
       { inProgress: true }
     );

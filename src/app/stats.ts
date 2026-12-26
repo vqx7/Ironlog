@@ -92,7 +92,9 @@ import {
   weekStart,
   weekStats,
   weekStreak,
-  withinReach
+  withinReach,
+  holds,
+  pushes
 } from './live';
 import { raisesLoad } from './engine';
 import type { Suggestion } from './model';
@@ -299,7 +301,8 @@ export function exHeadline(exId: string): Part {
         : `A trend needs ${TREND_MIN.sessions} sessions spread over ${TREND_MIN.days / WEEK_DAYS} weeks.`
     );
   else if (st.moving) parts.push(`${liftChange(exId, 'Up', ow)}.`);
-  else if (st.falling) parts.push(`${liftChange(exId, 'Down', ow)}. Look at recovery before adding work.`);
+  else if (st.falling)
+    parts.push(`${liftChange(exId, 'Down', ow)}.${holds(exId) ? '' : ' Look at recovery before adding work.'}`);
   else if (st.holdRR.length || st.quietRR.length) {
     // One range down, another not (V).
     const rs = (a: readonly [number, number][]): string =>
@@ -660,6 +663,8 @@ function dashTiles(): TemplateResult {
    only discourages; progress shows as wins in Strength and weak spots by muscle. */
 /** The coach's one change. */
 function dashSummary(): TemplateResult | typeof nothing {
+  // Nothing to change with Push Me to Progress off; Today's coach says so.
+  if (!pushes()) return nothing;
   const c = coach();
   // A change about one lift (a stall, a lift falling) is said on its card and in its workout, not as Stats' headline.
   if (c.act && c.act.sec === 'exercise') return nothing;
