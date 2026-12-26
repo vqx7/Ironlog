@@ -180,10 +180,10 @@ function sideTip(ex: ExerciseLike): string | null {
 
 /* A load the next sets were moved to or from, as entered, in the unit stored with the rows that hold it: the set ticked
    holds the one it came from, the sets ahead the one they were given. The adjustment's line and the target's both say it. */
-const rowLoad = (b: DraftBlock, w: number): string => {
-  const ex = EX(b.exId);
-  return `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
-};
+const rowLoadBare = (b: DraftBlock, w: number): string =>
+  saidLoad(EX(b.exId), w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u);
+/** The same with what the number covers, "50 lb per dumbbell". */
+const rowLoad = (b: DraftBlock, w: number): string => `${rowLoadBare(b, w)}${loadNote(EX(b.exId))}`;
 
 /** Where the reps of a target count once the app has raised its sets: the load the next one is at while that is over the
     target's, else the target's own load or heavier. Null when it raised none. */
@@ -194,11 +194,12 @@ const raisedAt = (b: DraftBlock): string | null => {
   return next != null && next > w + EPS_SAME ? `, now ${rowLoad(b, next)}` : ` at ${rowLoad(b, w)} or heavier`;
 };
 
-/** On a stalled lift not started yet, about 10% off in one tap (worksets.ts backOffAsk). */
+/** On a stalled lift not started yet, about 10% off in one tap (worksets.ts backOffAsk). The target beside it says what
+    the number covers ("per dumbbell"), so the button gives the load alone. */
 function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
   const sg = backOffAsk(d, b);
   if (sg?.w == null) return '';
-  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoad(b, sg.w)}</button> ${tipButton('About 10% off, a rule of thumb, then build back up.', 'Why back off')}`;
+  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('About 10% off, a rule of thumb, then build back up.', 'Why back off')}`;
 }
 
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.

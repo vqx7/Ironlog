@@ -30719,10 +30719,8 @@ ${onList()}</div>`;
     if (!ex.perSide) return null;
     return ex.timed ? "Seconds per side: seconds for one side; do the same on the other." : "Reps per side: reps for one side; do the same on the other. One set still counts as one set.";
   }
-  var rowLoad = (b2, w2) => {
-    const ex = EX(b2.exId);
-    return `${saidLoad(ex, w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u)}${loadNote(ex)}`;
-  };
+  var rowLoadBare = (b2, w2) => saidLoad(EX(b2.exId), w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u);
+  var rowLoad = (b2, w2) => `${rowLoadBare(b2, w2)}${loadNote(EX(b2.exId))}`;
   var raisedAt = (b2) => {
     if (!raisedByApp(b2)) return null;
     const w2 = Number(b2.tgt?.w), next2 = loadAhead(b2);
@@ -30731,7 +30729,7 @@ ${onList()}</div>`;
   function backOffOffer(d3, b2, bi) {
     const sg = backOffAsk(d3, b2);
     if (sg?.w == null) return "";
-    return b`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoad(b2, sg.w)}</button> ${tipButton("About 10% off, a rule of thumb, then build back up.", "Why back off")}`;
+    return b`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, sg.w)}</button> ${tipButton("About 10% off, a rule of thumb, then build back up.", "Why back off")}`;
   }
   var showsLoad = (b2, i5, w2) => Math.abs((effW(b2, i5, state.draft?.date ?? today()) ?? NaN) - w2) < EPS;
   function adjLine(b2, bi) {

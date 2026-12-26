@@ -6,7 +6,7 @@ Last updated: 2026-12-24. Live: version 2.95.9 (pull request #167, merged and ap
 
 ## Now
 
-1. **Done 2026-12-23: the Claude app on GitHub is suspended** (NEW-395). GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). Leave it suspended: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** has the **Unsuspend** that would undo it.
+1. **The Claude app on GitHub is on again** (you, 2026-12-26), so that 2.97 can be built in the cloud with the laptop off (NEW-395). It can change the files that publish the app; Claude never does, and each release still waits for your approval. Suspend it again when the work leaves the cloud. As it was before, from 2026-12-23: suspended. GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). To suspend it: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**.
 2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
 3. **Your project's other documents** (NEW-431): nothing to do now. The export is on hold on your word (2026-12-22). A narrower way is proposed, for before 2.96, and waits for your yes or no.
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.

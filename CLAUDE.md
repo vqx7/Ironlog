@@ -219,7 +219,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   request wins). A merge into `main` runs them again, and a site that differs from the live one waits for V to press
   **Review deployments** > **Approve and deploy** on the run (V, 2026-12-21, NEW-390). GitHub Pages then takes it from
   that run, through the `github-pages` environment, which lets only `main` in; no branch holds the site (NEW-389), and
-  neither the laptop's token nor the claude.ai chats can change a workflow (NEW-395). A run waiting for him holds the next one back, so an urgent
+  the laptop's token can't change a workflow; the cloud's can since 2026-12-26, and never does (NEW-395). A run waiting for him holds the next one back, so an urgent
   revert needs him to press **Reject** on it first. Its `live` job passes once
   ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
   Reload before) the next time they come to the foreground.

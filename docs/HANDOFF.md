@@ -4,10 +4,14 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time: Claude Code on V's laptop (`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium
-and WebKit installed), from the day this page reached `main` (V's go, 2026-12-22, 11:46). It does the steps under
-"First, on the laptop" before anything else. The claude.ai chats change nothing here any more; what one of them says goes in
-`docs/REVIEWS.md`, weighed as any review.
+One Claude at a time: since 2026-12-26 the thread "Finish Ironlog release 2.97" of V's Claude project, in the cloud (V's go,
+2026-12-26), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
+back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "PAUSED" in `private/README.md`,
+and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
+
+In the cloud, `private/` is a clone of `ironlog-notes` put inside the repository's folder, as on the laptop. Chromium there is
+the one installed, not Playwright's own, and WebKit is not installed: GitHub's run is the first in WebKit. The cloud's
+access can change a workflow file (NEW-395), and never does.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
 approves each command and edit Claude Code asks about, so ask in batches that make sense to him, and say what each is for.
@@ -27,8 +31,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
-  that can change a workflow, and none is left but V's own sign-in (NEW-395, fixed 2026-12-23): this laptop's push of one
-  was refused (step 4 below), and so was the build chat's, with a 403, after V suspended the Claude app.
+  that can change a workflow: the laptop's can't (step 4 below), the Claude app's can, and V turned that app back on on
+  2026-12-26 for the work in the cloud (NEW-395).
 - `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below).
 - V's plan, his 172 items and all his decisions are in `private/` on this computer (its README says what is what).
 - `docs/OPERATIONS.md` was read through on 2026-12-23. Its gaps each have a row.
