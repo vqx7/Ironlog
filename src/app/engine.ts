@@ -49,6 +49,7 @@ import {
   halfUpIn,
   loadGridIn,
   lowerToIn,
+  nearestLowerIn,
   offGrid,
   progStepIn,
   rackStepIn,
@@ -892,13 +893,13 @@ function sgBackOffIn(M: Model, C: SuggestCtx, usual: Ask): Ask | null {
   return IDXIn(M).exStats[exId]?.stalled ? backOffFrom(M, C, top, 'back off') : null;
 }
 
-/** About 10% off load `w`, to build back to it; null where the lift has no lighter load. */
+/** About 10% off load `w`, to build back to it; null where the lift has no load near it (nearestLowerIn). */
 function backOffFrom(M: Model, C: SuggestCtx, w: number, k: 'stuck' | 'back off'): Ask | null {
   const { ex, plan, lastR, lastS, basis, prevBest } = C;
   const bw = bwRefLoadIn(M, ex),
     to = (w + bw) * BACK_OFF - bw;
   if (ex.bw && !ex.assist && !(w > EPS_SAME)) return null;
-  const nw = downToIn(M, C, w, to);
+  const nw = nearestLowerIn(M, ex, plan, w, to);
   if (nw == null) return null;
   return {
     top: w,
@@ -1344,7 +1345,7 @@ function suggestTimedIn(
     };
     const heavy = tooHeavy(tries, lo, true) ? lower(a.w - step) : null;
     if (heavy != null) return { ...goTo(heavy, { k: 'heavy', reps: a.best }), top: a.w, down: true };
-    const off = stuckRun(tries, plan) ? lower(a.w * BACK_OFF) : null;
+    const off = stuckRun(tries, plan) ? nearestLowerIn(M, ex, plan, a.w, a.w * BACK_OFF) : null;
     if (off != null) return { ...goTo(off, { k: 'stuck' }, { to: a.w }), top: a.w, down: true };
   }
   // The planned holds decide a step and set the time to beat: one past the plan's count never holds either back.

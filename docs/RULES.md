@@ -298,13 +298,15 @@ up one step, V's 10 lb on a bar staying the usual one, and half of it only where
 the range or has already had to be taken back since the lift's last break (a step the lifter set is never halved; with no
 half, reps build to 30, then harder reps); too heavy, every set under both what was asked and the range twice in a row, or
 once by 3 or more at a load just stepped up to and never done before, down to the load the estimate fits to the bottom of the
-range, never under the heaviest one done in the range since that break unless reps were missed there after it (`doneUnder`); one number of reps missed three workouts in a row at one load, about 10% off and back by the usual steps; else the same
-load. One bad day at a load done before is not too heavy. Leaving early is not failing: a workout with sets left out counts
+range, never under the heaviest one done in the range since that break unless reps were missed there after it (`doneUnder`);
+one number of reps missed three workouts in a row at one load, about 10% off and back by the usual steps; else the same load.
+When a load is too heavy, and its numbers, are Claude's, on V's yes to one rule for the next load. "About 10% off" is the
+load the lifter can make nearest it, and none where staying is as near: a 10 lb dumbbell stays 10 (`nearestLowerIn`; NEW-481). One bad day at a load done before is not too heavy. Leaving early is not failing: a workout with sets left out counts
 toward none of these, and a set in the range done in one shows the load can be done. A lift on its way back to the load it was
 taken down from is not stalled (`to`, kept with what was asked), and a stalled lift on a rep range is offered the same 10% on
 its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same lines in seconds, a tenth of the
 time for a rep. The spacing of a stack's plates is read from the loads logged on it where they are closer than the usual step
-(NEW-422), as a rack's is.
+(NEW-422), as a rack's is, once two workouts stand on a place between them (NEW-480).
 One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
 the count and Finish read the rows and what each set was asked for (`sg`), never what is pending (`raisedByApp`,
 `loadAhead`, worksets.ts). So rating or correcting a set later, unticking and ticking it, or a later set bringing the load
@@ -313,7 +315,8 @@ alone, count as before (NEW-414). Keep puts every set still to come at the load 
 (NEW-439; `nx`, on the set done the rows take theirs from). Whose a load is, is kept with the row (`ap`, the load
 the app put there; `appMade`), so a reload, an Undo or a workout set aside changes nothing: the app moves only its own,
 to what the row would show in gray, after anything that changes that (`refill`; NEW-441), and a load the lifter
-typed, emptied or lifted is never moved. The next sets follow
+typed, emptied or lifted is never moved. Once the app has brought the next sets down, the target says the load they are at
+("Today: down to 180 lb") and counts nothing toward the one it left, until Keep (`loweredTo`; NEW-484). The next sets follow
 the last set that moved them, and Finish asks about ramp-ups only of sets the app neither asked for nor raised the next
 from (NEW-440). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
 else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
@@ -383,7 +386,8 @@ week by week, Today's lifted line opening it; the radar on
 Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
 the map counts them (`onTarget`); no Planned chip on Stats; the plan's usual-range note is a quiet line on Plan, never a flag and never on
 Stats; no other app is named anywhere a lifter reads, a tip or the Guide included: a number from one keeps its source in docs/EVIDENCE.md (V, 2026-12-05, NEW-280; tests/wording.js 8); no wording about shared phones, someone else or another person; no
-Comeback (former bests); no restyle without V's direction; Sunset Coast (2.77.1) is a style beside Standard, chosen in
+Comeback (former bests); no restyle without V's direction; a style another build added is kept in the log and Standard drawn
+(`styleKept`; NEW-485); Sunset Coast (2.77.1) is a style beside Standard, chosen in
 Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another
 app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
 adjustments on by default are V's calls; each pill of the step strip is plain minus and plus around one number, what a
@@ -394,7 +398,8 @@ time, Bodyweight, Save for later and Discard (Discard also beside Finish; a past
 and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line, each whole, a line each
 when they do not fit (V, 2026-12-02, UAT-6, `wkmenuSheet`; NEW-272, `factsLine`); under a lift's name its muscle,
 sets and range, and effort on one line, on the unit badge's row below the name and the three round buttons, with no
-rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a new install starts with reps in reserve
+rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a rest belongs to the set it follows,
+however that set was logged, and goes when the set is unticked (`restAfter`, worksets.ts; NEW-482, NEW-483); a new install starts with reps in reserve
 off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
 Settings' Effort (RIR), what turns it on and the Guide: effort is said as reps to spare (`effScaleOf`, format.ts, the
 one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is

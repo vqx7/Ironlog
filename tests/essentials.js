@@ -68,9 +68,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   x = await look();
   ok(x.style === null && !x.has && x.accent === 'blue' && x.volt === '#2a63f5' && x.bg === '#08090b' && x.swatches === 7, 'Standard again stores nothing and brings the Blue accent back as it was, swatches and all', x);
   ok(await ev(() => document.querySelector('#view [data-act="accent"][data-v="blue"]').classList.contains('on')), 'with Blue still the one selected');
-  // A style only this build knows is read; one no build knows is dropped as the log is read, and none stays absent.
-  const nst = await ev(() => { const L = window.__ironlog; const base = JSON.parse(JSON.stringify(L.state)); const n = v => { const o = JSON.parse(JSON.stringify(base)); if (v === undefined) delete o.settings.style; else o.settings.style = v; return L.normalize(o).settings; }; return { sunset: n('sunset').style, odd: 'style' in n('neon'), none: 'style' in n(undefined) }; });
-  ok(nst.sunset === 'sunset' && !nst.odd && !nst.none, 'a log with Sunset Coast reads it, an unknown style is dropped, and a log without one stays without', nst);
+  // A style this build has is read; one a newer build added is kept as it is, so a phone not yet updated never takes it off
+  // the others, with Standard drawn and picked here; what no build writes is dropped, and none stays absent.
+  const nst = await ev(() => { const L = window.__ironlog; const base = JSON.parse(JSON.stringify(L.state)); const n = v => { const o = JSON.parse(JSON.stringify(base)); if (v === undefined) delete o.settings.style; else o.settings.style = v; return L.normalize(o).settings; }; return { sunset: n('sunset').style, newer: n('neon').style, bad: ['Neon <b>', 7, 'x'.repeat(60)].some(v => 'style' in n(v)), none: 'style' in n(undefined) }; });
+  ok(nst.sunset === 'sunset' && nst.newer === 'neon' && !nst.bad && !nst.none, 'a log with Sunset Coast reads it, a newer build\'s style is kept, what is no style\'s name is dropped, and a log without one stays without', nst);
+  await ev(() => { const L = window.__ironlog; L.state.settings.style = 'neon'; L.saveNow(); L.render(); });
+  x = await look();
+  ok(x.style === null && x.stored === 'neon' && x.sel === '' && x.bg === '#08090b' && x.swatches === 7, 'a newer build\'s style: Standard is drawn and shown as picked, and the name stays stored', x);
+  await A.page.selectOption('#view select[data-bind="style"]', 'sunset'); await A.page.selectOption('#view select[data-bind="style"]', ''); await A.page.waitForTimeout(150);
 
   // ---- Name. Since r69 (V, 2026-11-03) no name is asked and Today has no greeting; a name an earlier build stored stays in the log.
   ok(await ev(() => !document.querySelector('#view [data-bind="userName"]')), 'Settings, General asks no name');

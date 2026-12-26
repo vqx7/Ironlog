@@ -229,7 +229,7 @@ export function workoutChange(t: Field): boolean {
        noLoadYet says. */
     const lift = EX(d.ex[bi] ? d.ex[bi].exId : '');
     if (s.done && s.w == null && !lift.bw && !lift.timed) {
-      setDone(bi, si, false);
+      setDone(bi, si, false, true);
       unloaded.add(s);
       W.needAt = { b: blkRef(bi), s: si };
       redraw();

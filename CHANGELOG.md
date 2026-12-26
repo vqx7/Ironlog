@@ -39,6 +39,12 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   build back up. Before, the same weight could be asked for months.
 - A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
   called stalled while you build back up.
+- On light dumbbells "about 10% off" means the pair nearest it. Where the next pair down would take a third or a half off,
+  the weight stays.
+- Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
+  checkmark does.
+- When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It
+  used to go on asking for the day's reps at the old weight.
 - A stack that moves 5 lb is read from your log, so a light cable raise isn't held at the same weight for 25 reps.
 - With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
   open in two tabs, it no longer misses a change made in the other one.

@@ -4558,6 +4558,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   ];
   var ACCENT0 = "ember";
   var STYLES = [["sunset", "Sunset Coast"]];
+  var STYLE_NAME = /^[a-z][a-z0-9-]{0,23}$/;
+  var styleKept = (v3) => typeof v3 === "string" && STYLE_NAME.test(v3) ? v3 : void 0;
+  var styleNow = (s3) => STYLES.find(([k2]) => k2 === s3.style) || null;
   var REGION_WKS = [2, 4, 8].map((n3) => [n3, `${n3} wk`]);
   var REGION_WK_DEFAULT = 4;
   var BW_EVERY = [
@@ -4957,10 +4960,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const st = { ...base, ...spread(s3.settings || {}) };
     const sIn = rec(s3.settings) || {};
     const accent = pick(st.accent, ["blue", "volt", "ember", "pink", "violet", "cyan", "red"]);
-    const style = pick(
-      st.style,
-      STYLES.map(([k2]) => k2)
-    );
+    const style = styleKept(st.style);
     const bwEvery2 = bwEveryKept(st.bwEvery);
     const blockWeeks = blockWeeksKept(st.blockWeeks);
     const wf = st.weekFrom;
@@ -9219,9 +9219,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (loadMode(ex) !== "stack" || ex.inc != null || Math.abs(setStepIn(M3, ex, plan) - unitStepIn(M3)) > EPS_SAME)
       return null;
     const usual = toDIn(M3, incOfIn(M3, ex, plan)) ?? 0;
-    const at2 = liftReadIn(M3, ex.id).slice(-RACK_READ_N).flatMap((x2) => x2.pts.map((p3) => p3.w > 0 ? toDIn(M3, p3.w) ?? 0 : 0)).filter((w2) => w2 > 0 && onStep(w2, TYPED_STEP));
-    const fits = (g3) => at2.every((w2) => Math.abs((w2 - at2[0]) / g3 - Math.round((w2 - at2[0]) / g3)) < RACK_FIT);
-    if (!(usual > 0) || fits(usual)) return null;
+    if (!(usual > 0)) return null;
+    const done = liftReadIn(M3, ex.id).slice(-RACK_READ_N).map((x2) => x2.pts.map((p3) => p3.w > 0 ? toDIn(M3, p3.w) ?? 0 : 0).filter((w2) => w2 > 0 && onStep(w2, TYPED_STEP)));
+    const apart = (a2, b2, g3) => Math.abs((a2 - b2) / g3 - Math.round((a2 - b2) / g3)) < RACK_FIT;
+    const at2 = done.flat().filter((w2) => done.filter((ws) => ws.some((v3) => apart(v3, w2, usual))).length > 1);
+    const fits = (g3) => at2.every((w2) => apart(w2, at2[0], g3));
+    if (fits(usual)) return null;
     const g2 = LOAD_STEPS[UIn(M3)].find((v3) => v3 < usual && fits(v3));
     return g2 != null ? fromDIn(M3, g2) : null;
   }
@@ -9247,6 +9250,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!g2) return lighterLoadIn(M3, ex, plan, from, to);
     const w2 = from - Math.max(1, Math.ceil((from - to) / g2 - EPS)) * g2;
     return Math.max(w2, Math.min(loadFloorIn(M3, ex), from));
+  }
+  function nearestLowerIn(M3, ex, plan, from, want) {
+    M3 = liftModelIn(M3, ex);
+    if (!(want < from - EPS_SAME)) return null;
+    let lo, up;
+    if (ex.assist && from <= 0) {
+      const step2 = incOfIn(M3, ex, plan, from);
+      lo = from - Math.ceil((from - want) / step2 - EPS_SAME) * step2;
+      up = lo + step2;
+    } else {
+      lo = lowerToIn(M3, ex, plan, from, Math.max(0, want));
+      const g2 = hereIn(M3, ex, from) ? barHalfIn(M3, ex, plan) : null;
+      up = g2 ? lo + g2 : loadsForIn(M3, ex, plan, from).above(lo) ?? from;
+    }
+    const w2 = Math.abs(up - want) < Math.abs(want - lo) - EPS_SAME ? up : lo;
+    const none = ex.assist ? false : ex.bw ? w2 < 0 : w2 <= 0;
+    return w2 >= from - EPS_SAME || none || from - want <= want - w2 + EPS_SAME ? null : w2;
   }
   function progStepIn(M3, ex, plan, loadKg, at2) {
     M3 = liftModelIn(M3, ex);
@@ -10343,7 +10363,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const { ex, plan, lastR, lastS, basis, prevBest } = C2;
     const bw = bwRefLoadIn(M3, ex), to = (w2 + bw) * BACK_OFF - bw;
     if (ex.bw && !ex.assist && !(w2 > EPS_SAME)) return null;
-    const nw = downToIn(M3, C2, w2, to);
+    const nw = nearestLowerIn(M3, ex, plan, w2, to);
     if (nw == null) return null;
     return {
       top: w2,
@@ -10639,7 +10659,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
       const heavy = tooHeavy(tries, lo, true) ? lower(a2.w - step2) : null;
       if (heavy != null) return { ...goTo(heavy, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
-      const off2 = stuckRun(tries, plan) ? lower(a2.w * BACK_OFF) : null;
+      const off2 = stuckRun(tries, plan) ? nearestLowerIn(M3, ex, plan, a2.w, a2.w * BACK_OFF) : null;
       if (off2 != null) return { ...goTo(off2, { k: "stuck" }, { to: a2.w }), top: a2.w, down: true };
     }
     const planned = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));
@@ -21326,21 +21346,23 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   function timerSave() {
     const el = bar();
     if (timer.end && el && !el.hidden) {
-      if (!prefSet(TIMER_KEY, String(timer.end)) || !prefSet(TIMER_KEY + "Len", String(timer.total || 0)) || !prefSet(TIMER_KEY + "Next", timer.next || "") || !prefSet(TIMER_KEY + "Of", timer.of || ""))
+      if (!prefSet(TIMER_KEY, String(timer.end)) || !prefSet(TIMER_KEY + "Len", String(timer.total || 0)) || !prefSet(TIMER_KEY + "Next", timer.next || "") || !prefSet(TIMER_KEY + "Of", timer.of || "") || !prefSet(TIMER_KEY + "Row", timer.row || ""))
         log("timer", new Error("Storage refused the rest timer"));
     } else {
       prefDel(TIMER_KEY);
       prefDel(TIMER_KEY + "Len");
       prefDel(TIMER_KEY + "Next");
       prefDel(TIMER_KEY + "Of");
+      prefDel(TIMER_KEY + "Row");
     }
   }
-  function startTimer(sec, next2, of) {
+  function startTimer(sec, next2, of, row) {
     wakeTip();
     timer.end = Date.now() + sec * TIMER_MS.second;
     timer.total = sec;
     timer.next = next2 || "";
     timer.of = of || "";
+    timer.row = row || "";
     timer.fired = false;
     primeAudio();
     const el = bar();
@@ -21367,6 +21389,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     timer.total = len > 0 ? len : Math.round((end - Date.now()) / TIMER_MS.second);
     timer.next = prefGet(TIMER_KEY + "Next") || "";
     timer.of = prefGet(TIMER_KEY + "Of") || "";
+    timer.row = prefGet(TIMER_KEY + "Row") || "";
     timer.fired = false;
     const el = bar();
     if (el) el.hidden = false;
@@ -21753,8 +21776,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const t4 = state.settings.theme;
     if (t4 === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = t4;
-    const st = state.settings.style;
-    if (st) document.documentElement.dataset.style = st;
+    const st = styleNow(state.settings);
+    if (st) document.documentElement.dataset.style = st[0];
     else delete document.documentElement.dataset.style;
     document.documentElement.dataset.accent = state.settings.accent || ACCENT0;
     const m3 = document.querySelector('meta[name="theme-color"]');
@@ -24418,6 +24441,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return g2 && judge(g2, sets, +b2.plan.repMax, b2.adj && b2.adj.up && b2.adj.w > g2.w + EPS_SAME ? loadAhead(b2) : null);
   }
   var raisedByApp = (b2) => !!judged2(b2)?.raised;
+  function loweredTo(b2) {
+    const v3 = judged2(b2), g2 = goalOf(b2);
+    const did2 = b2.sets.filter((x2) => x2.done && !x2.warm && !x2.drop), last = did2[did2.length - 1];
+    if (!v3 || !g2 || !last || v3.reached) return null;
+    const i5 = nextSet(b2, (x2) => !x2.warm && !x2.drop && !x2.done);
+    const [to, by] = i5 < 0 ? [last.w, last.sg?.[0]] : [loadAhead(b2), asked(b2, i5)[0]];
+    return to != null && by != null && Math.max(to, by) < g2.w - EPS_SAME ? to : null;
+  }
   var repStep = (ex) => ex.timed ? STEP_SECONDS : 1;
   function extraRepAt(d3, b2) {
     const t4 = b2.tgt;
@@ -24483,6 +24514,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         heavyTxt = iso2 ? heavyBeat ? `Beaten by load: ${setW}${yet ? ", your best yet" : ""}` : raised ? "" : `Heavier than target: ${setW}` : heavyBeat ? `Beaten by load: ${fmtE(ex, best)} ${liftU(ex)} estimated${wasE(ex, best, t4.prevBest) ? `, previous best ${wasE(ex, best, t4.prevBest)}` : ""}` : raised ? "" : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t4.prevBest)}`;
       }
     }
+    if (loweredTo(b2) != null) return { text: heavyBeat ? heavyTxt : "", beat: !fewer && heavyBeat };
     if (t4.kind === "reps") {
       const n3 = v3.got;
       if (n3 == null) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: !fewer && heavyBeat };
@@ -24854,20 +24886,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (val && !d3.editingId && blockDone(b2) && !blkIsOpen(bi, b2)) W.foldWait.add(b2);
     onLiftDraw(bi, redraw);
     if (!wasPR) prMoment(bi, si);
-    let autoRest = val && !again2 && !s3.warm && !d3.editingId && !d3.past && +b2.plan.rest > 0 && state.settings.timerMode === "auto";
-    if (autoRest && b2.plan.ss) {
-      const grp = d3.ex.filter((x2) => x2.plan && x2.plan.ss === b2.plan.ss);
-      const k2 = grp.indexOf(b2);
-      if (grp.slice(k2 + 1).some((x2) => x2.sets.some((y2) => !y2.done && !y2.warm && !y2.drop))) autoRest = false;
-    }
-    const nx = b2.sets[si + 1];
-    if (autoRest && !s3.drop && nx && nx.drop && !nx.done) autoRest = false;
-    if (autoRest) startTimer(+b2.plan.rest, restNext(bi), b2.bid);
+    if (val && !again2) restAfter(bi, si);
+    else if (!val && !again2) restEnded(s3);
     if (W.foldT) clearTimeout(W.foldT);
     W.foldT = null;
     const askRir = val && state.settings.rirAsk === true && !s3.warm && s3.rir == null && rirShow(EX(b2.exId)) && !!document.querySelector(`.rirb[data-b="${bi}"][data-s="${si}"]`);
     if (askRir) rirShowStrip(bi, si);
     else if (!val) rirClose();
+    const nx = b2.sets[si + 1];
     if (val && !again2 && !askRir && !d3.editingId && b2.plan.ss && !(nx && nx.drop && !nx.done)) ssNext(b2);
     else if (val && !again2 && !askRir && !d3.editingId && !b2.plan.ss && !blockDone(b2)) nextSetClear(bi);
     if (val && !askRir && !d3.editingId && blockDone(b2)) {
@@ -24875,6 +24901,23 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
     }
     if (val && b2.sets.filter((x2) => x2.done).length === 1 && orderAt(b2) >= 0) orderSoon(b2);
+  }
+  function restAfter(bi, si) {
+    const d3 = state.draft;
+    const b2 = d3 && d3.ex[bi];
+    const s3 = b2 && b2.sets[si];
+    if (!d3 || !b2 || !s3 || s3.warm || d3.editingId || d3.past || !(+b2.plan.rest > 0) || state.settings.timerMode !== "auto")
+      return;
+    if (b2.plan.ss) {
+      const grp = d3.ex.filter((x2) => x2.plan && x2.plan.ss === b2.plan.ss);
+      if (grp.slice(grp.indexOf(b2) + 1).some((x2) => x2.sets.some((y2) => !y2.done && !y2.warm && !y2.drop))) return;
+    }
+    const nx = b2.sets[si + 1];
+    if (!s3.drop && nx && nx.drop && !nx.done) return;
+    startTimer(+b2.plan.rest, restNext(bi), b2.bid, s3.rid);
+  }
+  function restEnded(s3) {
+    if (s3.rid && timer.row === s3.rid) stopTimer();
   }
   function prMoment(bi, si) {
     const said4 = prValues(bi, si);
@@ -24918,7 +24961,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
     }
     if (f3 === "w" ? !!oddLoad(b2, si, d3.date) : isMissed(s3)) {
-      setDone(bi, si, false);
+      setDone(bi, si, false, true);
       setDone(bi, si, true, true);
       return true;
     }
@@ -25328,6 +25371,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       { inProgress: true, undo: true }
     );
     prOfBatch(bi, ticked);
+    const last = ticked[ticked.length - 1];
+    if (last) restAfter(bi, b2.sets.indexOf(last));
     if (far >= 0) {
       rerenderKeepScroll();
       setDone(bi, far, true);
@@ -25829,10 +25874,10 @@ ${bwSettings()}
 <option value="light" .selected=${l3(s3.theme === "light")}>Light</option>
 </select></label>
 <label class="field">Style<select data-bind="style">
-<option value="" .selected=${l3(!s3.style)}>Standard</option>
+<option value="" .selected=${l3(!styleNow(s3))}>Standard</option>
 ${STYLES.map(([k2, l4]) => b`<option value=${k2} .selected=${l3(s3.style === k2)}>${l4}</option>`)}
 </select></label>
-${s3.style ? A : b`<div>
+${styleNow(s3) ? A : b`<div>
 <p class="small muted u-m0-0-6_fw600">Accent Colour</p>
 <div class="chips" role="group" aria-label="Accent colour">${ACCENTS.map(
       ([k2, l4]) => b`<button class=${(s3.accent || ACCENT0) === k2 ? "chip acc on" : "chip acc"} data-act="accent" data-v=${k2} aria-pressed=${String((s3.accent || ACCENT0) === k2)}><i class=${`sw sw-${k2}`} aria-hidden="true"></i>${l4}</button>`
@@ -25842,7 +25887,7 @@ ${s3.style ? A : b`<div>
 `;
   }
   function lookWord(s3) {
-    const st = STYLES.find(([k2]) => k2 === s3.style);
+    const st = styleNow(s3);
     return (st || ACCENTS.find(([k2]) => k2 === (s3.accent || ACCENT0)) || ["", ""])[1].toLowerCase();
   }
   function timerBody(s3) {
@@ -30728,6 +30773,10 @@ ${onList()}</div>`;
     const w2 = Number(b2.tgt?.w), next2 = loadAhead(b2);
     return next2 != null && next2 > w2 + EPS_SAME ? `, now ${rowLoad(b2, next2)}` : ` at ${rowLoad(b2, w2)} or heavier`;
   };
+  function askedNow(b2) {
+    const low = loweredTo(b2);
+    return low != null ? `down to ${rowLoad(b2, low)}` : targetText(b2, raisedAt(b2)) || "";
+  }
   function backOffOffer(d3, b2, bi) {
     const sg = backOffAsk(d3, b2);
     if (sg?.w == null) return "";
@@ -30903,7 +30952,6 @@ ${onList()}</div>`;
     }
     const partner = ss ? d3.ex.filter((x2) => x2 !== b2 && x2.plan.ss === p3.ss).map((x2) => itemName(x2)).join(" + ") : "";
     const why = whyTarget(b2);
-    const at2 = raisedAt(b2);
     const extra = extraRepAt(d3, b2);
     const colWord = loadColWord(ex);
     const bl = b2.target ? bestLine(b2.exId, d3.past ? d3.date : "") : "";
@@ -30912,7 +30960,7 @@ ${onList()}</div>`;
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${targetText(b2, at2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${factsLine("tp muted", [lastHead(b2, dupB), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(d3, b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${machineLine(b2.exId, bi)}${b2.target ? b`<p class="hint"><b>${d3.date === today() ? "Today" : "Target"}: ${askedNow(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${factsLine("tp muted", [lastHead(b2, dupB), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(d3, b2, bi)}</p>` : b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       ${b2.note ? b`<p class="small bnote" id=${`bn-${bi}`}>${b2.note}</p>` : b`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
@@ -31118,7 +31166,7 @@ ${onList()}</div>`;
       const bi = Number(t4.dataset.b), si = Number(t4.dataset.s);
       const lift = EX(d3.ex[bi] ? d3.ex[bi].exId : "");
       if (s3.done && s3.w == null && !lift.bw && !lift.timed) {
-        setDone(bi, si, false);
+        setDone(bi, si, false, true);
         unloaded.add(s3);
         W.needAt = { b: blkRef(bi), s: si };
         redraw();

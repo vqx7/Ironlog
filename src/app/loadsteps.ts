@@ -608,19 +608,23 @@ function gridSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
 
 /* A stack with loads between the usual ones (a 5 lb pin or add-on on a stack that moves 10): the lift's own log shows
    it. A load lifted is a load the stack has, so its lighter loads and a half step up count by the largest spacing that
-   fits every load of its last RACK_READ_N workouts on this machine. The usual step up stays the equipment's (V, 2026-12-25). */
+   fits the loads of its last RACK_READ_N workouts on this machine. The usual step up stays the equipment's (V, 2026-12-25).
+   A place between the usual loads counts once a second workout stands on it: one alone is as likely a load typed wrong,
+   or one done before the machine was said to be a stack (205 lb of plates). */
 /** The spacing a stack's own log shows, in kg, where it is finer than the lift's usual step and no step was set on the lift; else null. */
 function stackStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
   if (loadMode(ex) !== 'stack' || ex.inc != null || Math.abs(setStepIn(M, ex, plan) - unitStepIn(M)) > EPS_SAME)
     return null;
   const usual = toDIn(M, incOfIn(M, ex, plan)) ?? 0;
-  const at = liftReadIn(M, ex.id)
+  if (!(usual > 0)) return null;
+  const done = liftReadIn(M, ex.id)
     .slice(-RACK_READ_N)
-    .flatMap(x => x.pts.map(p => (p.w > 0 ? (toDIn(M, p.w) ?? 0) : 0)))
-    .filter(w => w > 0 && onStep(w, TYPED_STEP));
-  const fits = (g: number): boolean =>
-    at.every(w => Math.abs((w - at[0]) / g - Math.round((w - at[0]) / g)) < RACK_FIT);
-  if (!(usual > 0) || fits(usual)) return null;
+    .map(x => x.pts.map(p => (p.w > 0 ? (toDIn(M, p.w) ?? 0) : 0)).filter(w => w > 0 && onStep(w, TYPED_STEP)));
+  const apart = (a: number, b: number, g: number): boolean =>
+    Math.abs((a - b) / g - Math.round((a - b) / g)) < RACK_FIT;
+  const at = done.flat().filter(w => done.filter(ws => ws.some(v => apart(v, w, usual))).length > 1);
+  const fits = (g: number): boolean => at.every(w => apart(w, at[0], g));
+  if (fits(usual)) return null;
   const g = LOAD_STEPS[UIn(M)].find(v => v < usual && fits(v));
   return g != null ? fromDIn(M, g) : null;
 }
@@ -655,6 +659,29 @@ export function lowerToIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, 
   if (!g) return lighterLoadIn(M, ex, plan, from, to);
   const w = from - Math.max(1, Math.ceil((from - to) / g - EPS)) * g;
   return Math.max(w, Math.min(loadFloorIn(M, ex), from));
+}
+
+/* About so much off: the load nearest `want` under `from`, for a lift going back to build up again. Where staying is as
+   near as the nearest lighter load is (15 lb dumbbells, 5 lb apart: 10% off is 13.5, and 10 is a third off), there is
+   none, and the lift stays. A tie between two lighter loads goes to the lighter. */
+/** The load nearest `want` under `from` (kg), or null where `from` itself is as near. */
+export function nearestLowerIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, want: number): number | null {
+  M = liftModelIn(M, ex);
+  if (!(want < from - EPS_SAME)) return null;
+  let lo: number, up: number;
+  if (ex.assist && from <= 0) {
+    // More help on an assisted lift has no list of its own: whole steps from the help it has.
+    const step = incOfIn(M, ex, plan, from);
+    lo = from - Math.ceil((from - want) / step - EPS_SAME) * step;
+    up = lo + step;
+  } else {
+    lo = lowerToIn(M, ex, plan, from, Math.max(0, want));
+    const g = hereIn(M, ex, from) ? barHalfIn(M, ex, plan) : null;
+    up = g ? lo + g : (loadsForIn(M, ex, plan, from).above(lo) ?? from);
+  }
+  const w = Math.abs(up - want) < Math.abs(want - lo) - EPS_SAME ? up : lo;
+  const none = ex.assist ? false : ex.bw ? w < 0 : w <= 0;
+  return w >= from - EPS_SAME || none || from - want <= want - w + EPS_SAME ? null : w;
 }
 
 /* When every set reaches the top of the range, the load goes up by whole

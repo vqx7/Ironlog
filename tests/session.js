@@ -510,6 +510,32 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await T.tap(tick(0, 1), 900); const a2 = await at();
     ok(a2.rows[2] <= a2.top - 8, 'L-14: after the second, the next set (3), which would sit under the timer, is brought clear of it', a2);
     await T.close();
+    /* A rest belongs to the set it follows: that set taken back ends it, whether the checkmark or its reps cleared took it
+       back, and after the app is opened again; another set taken back leaves it, as does a rest started by hand, and a
+       load cleared to be typed again. "Type Sets" starts the rest its last set would by the checkmark. */
+    const R = await lifter({ settings: { autoDone: false } });
+    await start(R);
+    const on = () => R.ev(() => !document.getElementById('timer').hidden && window.__ironlog.timer.end > Date.now());
+    await R.tap(tick(0, 0)); const r1 = await on(); await R.tap(tick(0, 0)); const r2 = await on();
+    ok(r1 && !r2, 'L-14: a set ticked by mistake and unticked takes the rest it started with it', { r1, r2 });
+    await R.tap(tick(0, 0)); await R.tap(tick(0, 1)); await R.tap(tick(0, 0));
+    ok(await on(), 'L-14: an earlier set unticked leaves the rest of the one after it running');
+    await R.page.reload(); await R.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(300);
+    const r3 = await on(); await R.tap(tick(0, 1));
+    ok(r3 && !(await on()), 'L-14: the same once the app is opened again: its set unticked, the rest ends', r3);
+    await R.tap(tick(0, 0)); await R.page.fill(field('r', 0, 0), ''); await R.ev(() => document.activeElement.blur()); await wait(120);
+    ok(!(await on()) && !(await R.draft()).ex[0].sets[0].done, 'L-14: its reps cleared, the set is not done and its rest ends');
+    await R.tap(tick(0, 0)); const e1 = await R.ev(() => window.__ironlog.timer.end);
+    await R.page.fill(field('w', 0, 0), ''); await R.ev(() => document.activeElement.blur()); await wait(120); await R.page.fill(field('w', 0, 0), '185'); await R.ev(() => document.activeElement.blur()); await wait(120);
+    ok((await on()) && (await R.ev(() => window.__ironlog.timer.end)) === e1 && (await R.draft()).ex[0].sets[0].done, 'L-14: its load cleared and typed again, the same rest goes on');
+    await R.tap(tick(0, 0)); await R.tap(tick(0, 0)); await R.tap('#view [data-act="tStart"][data-b="0"]', 150); await R.tap(tick(0, 0));
+    ok(await on(), 'L-14: a rest started by hand is not taken away with a set');
+    await R.tap('[data-act="tStop"]', 150);
+    await R.tap('#view [data-act="bMenu"][data-b="1"]', 150); await R.tap('#modal [data-act="bMenuDo"][data-op="bQuick"]', 200);
+    await R.page.fill('#qTxt', '20x12, 11'); await R.tap('#modal [data-act="qFill"]', 400);
+    const q = await R.ev(() => ({ n: window.__ironlog.state.draft.ex.flatMap(b => b.sets).filter(x => x.done && x.w).length, left: Math.round((window.__ironlog.timer.end - Date.now()) / 1000) }));
+    ok((await on()) && q.left > REST_RAISE - 5 && q.left <= REST_RAISE, `L-14: "Type Sets" starts the rest its last set would by the checkmark (${REST_RAISE} s)`, q);
+    await R.close();
     const M = await lifter({ settings: { autoDone: false, timerMode: 'manual' } });
     await start(M); await M.tap(tick(0, 0));
     ok(!((await M.ev(() => window.__ironlog.timer.end)) > (await M.ev(() => Date.now()))), 'L-14: with the timer set to start by hand, a tick starts nothing');

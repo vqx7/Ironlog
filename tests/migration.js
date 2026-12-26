@@ -226,7 +226,7 @@ for(const [file,label] of [['baselines/r154.html','r154'],['baselines/r153.html'
   await M.ctx.close();
 }
 // The style (2.77.1, Sunset Coast): a save from 2.77 has none, and loads here with its settings byte for byte (so its sync
-// hash is unchanged); one with Sunset Coast keeps it, saved again, and a style no build writes is dropped.
+// hash is unchanged); one with Sunset Coast keeps it, saved again, and so is a style a newer build added, with Standard drawn (2.97).
 {
   const P=await open('baselines/r123.html',{browser,clock:'2026-11-21T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.accent='blue';L.makeDemo();L.state.draft=null;L.saveNow();});
@@ -241,7 +241,7 @@ for(const [file,label] of [['baselines/r154.html','r154'],['baselines/r153.html'
     const S=JSON.parse(raw);S.settings.style=v;
     const M=await open('index.html',{browser,state:S,clock:'2026-11-21T10:00:00'});
     const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {style:saved.settings.style||null,accent:saved.settings.accent||null,page:document.documentElement.dataset.style||null};});
-    ok(k.style===want&&k.page===want&&k.accent==='blue',want?'Sunset Coast is kept, saved again, and drawn; the accent stays stored under it':'a style no build writes is dropped, Standard drawn, the accent kept',k);
+    ok(k.style===v&&k.page===want&&k.accent==='blue',want?'Sunset Coast is kept, saved again, and drawn; the accent stays stored under it':'a style a newer build added is kept, saved again, Standard drawn, the accent kept',k);
     ok(!M.errors.length,`no console errors with the style ${v}`,M.errors);
     await M.ctx.close();
   }

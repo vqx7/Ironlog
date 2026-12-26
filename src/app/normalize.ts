@@ -131,7 +131,7 @@ import {
   defaultOrder,
   bwEveryKept,
   blockWeeksKept,
-  STYLES
+  styleKept
 } from './layout';
 
 declare global {
@@ -676,10 +676,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   // The settings as they came, read beside the merged ones for the two fields whose absence means something (the folds, the removed built-ins).
   const sIn = rec(s.settings) || {};
   const accent = pick(st.accent, ['blue', 'volt', 'ember', 'pink', 'violet', 'cyan', 'red'] as const);
-  const style = pick(
-    st.style,
-    STYLES.map(([k]) => k)
-  );
+  const style = styleKept(st.style);
   const bwEvery = bwEveryKept(st.bwEvery);
   const blockWeeks = blockWeeksKept(st.blockWeeks);
   const wf = st.weekFrom;

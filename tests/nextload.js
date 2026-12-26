@@ -103,13 +103,20 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
   ]);
   // ---- 3. Stuck on one number of reps, then back.
   if (run(3)) {
+    const short = w => [[w - 5, [10, 10, 10]], [w, [10, 10, 9]], [w, [10, 10, 9]], [w, [10, 10, 9]]];
     const S = [[185, [5, 5, 5, 5, 5]], [195, [5, 5, 5, 4, 4]], [195, [5, 5, 5, 4, 3]], [195, [5, 5, 4, 4, 4]]];
     await table(P, [
       ['3. 5 x 5 at 195 with reps missed three workouts in a row: 175, about 10% off, to get back to 195', 'bench', [5, 5, 5], S, a => a.w === 175 && a.min === 5 && a.to === 195 && /three workouts in a row.*about 10% off, a rule of thumb/i.test(a.text)],
       ['3. a guard: two workouts in a row are not three', 'bench', [5, 5, 5], S.slice(0, 3), a => a.w === 195],
       ['3. a guard: the third left early, with a rep missed: not three', 'bench', [5, 5, 5], [...S.slice(0, 3), [195, [5, 4]]], a => a.w === 195],
       // At 180 lb, 225 lb moved: a tenth off is 202.5, 22.5 lb of it added, 20 on the lift's steps.
-      ['3. a pull-up at 45 lb on 5 x 5, stuck: 10% of the whole load, bodyweight with it', 'pullup', [5, 5, 5], [[35, [5, 5, 5, 5, 5]], [45, [5, 5, 4, 4, 4]], [45, [5, 5, 4, 4, 4]], [45, [5, 5, 4, 4, 4]]], a => a.w === 20 && a.to === 45]
+      ['3. a pull-up at 45 lb on 5 x 5, stuck: 10% of the whole load, bodyweight with it', 'pullup', [5, 5, 5], [[35, [5, 5, 5, 5, 5]], [45, [5, 5, 4, 4, 4]], [45, [5, 5, 4, 4, 4]], [45, [5, 5, 4, 4, 4]]], a => a.w === 20 && a.to === 45],
+      // About 10% off is the load nearest it, never one far under: 49.5 is 50 on a bar, 58.5 is 60, and 27 is 25 on dumbbells 5 lb apart.
+      ['3. a 55 lb press on 3 x 10, a rep short three times: 50, not 45', 'ohp', [3, 10, 10], short(55), a => a.w === 50 && a.to === 55],
+      ['3. a 65 lb press: 60, not 55', 'ohp', [3, 10, 10], short(65), a => a.w === 60 && a.to === 65],
+      ['3. 30 lb dumbbell curls: 25', 'dbCurl', [3, 10, 10], short(30), a => a.w === 25 && a.to === 30],
+      // Where the next load down is as far from it as staying is, or further, there is nothing about 10% off: the reps go on being built.
+      ...[['dbLateral', 10], ['dbLateral', 15], ['dbLateral', 20], ['dbLateral', 25], ['pushdown', 20]].map(([id, w]) => [`3. ${id} at ${w} lb, whose next load down is a fifth off or more: it stays, to beat the 29 reps done`, id, [3, 10, 10], short(w), a => a.w === w && a.kind === 'reps' && a.total === 29])
     ]);
     // Done as asked, each workout as Finish keeps it: up by the usual 10 to 195, then by 5, as the 10 from 185 had to be taken back.
     const way = await P.page.evaluate(([S, TODAY]) => {

@@ -34,7 +34,9 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   that can change a workflow: the laptop's can't (step 4 below), the Claude app's can, and V turned that app back on on
   2026-12-26 for the work in the cloud (NEW-395).
 - `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below).
-- V's plan, his 172 items and all his decisions are in `private/` on this computer (its README says what is what).
+- V's plan, his 172 items and all his decisions are in `private/` (its README says what is what). The order of the releases
+  from 2.97 on is V's of 2026-12-26: 2.97, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. 2.98, 2.99 and 3.1 to 3.6
+  are part of 2.97 and 3.0, and every open row names one of these.
 - `docs/OPERATIONS.md` was read through on 2026-12-23. Its gaps each have a row.
 
 ## First, on the laptop

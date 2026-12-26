@@ -2,13 +2,13 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-24. Live: version 2.95.9 (pull request #167, merged and approved by you 2026-12-24). The move to the laptop is done. Next: 2.96, one way of saving, which waits for your merge. Just before you merge it: a fresh backup file from each phone, below.
+Last updated: 2026-12-26. Live: version 2.96 (pull request #168, merged and approved by you 2026-12-24). Next: 2.97, the training logic, being built in the cloud since 2026-12-26 on pull request #169, a draft until it is finished. Nothing there waits for you yet.
 
 ## Now
 
 1. **The Claude app on GitHub is on again** (you, 2026-12-26), so that 2.97 can be built in the cloud with the laptop off (NEW-395). It can change the files that publish the app; Claude never does, and each release still waits for your approval. Suspend it again when the work leaves the cloud. As it was before, from 2026-12-23: suspended. GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). To suspend it: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**.
 2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
-3. **Your project's other documents** (NEW-431): nothing to do now. The export is on hold on your word (2026-12-22). A narrower way is proposed, for before 2.96, and waits for your yes or no.
+3. **Your project's other documents:** done, nothing to do. They came with the project when it was upgraded on 2026-12-26; your export stays on hold, on your word (2026-12-22).
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
 5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
@@ -196,7 +196,7 @@ where not exists (
 group by u.email order by last_write desc;
 ```
 
-3. Your go to start 2.96. You agreed on 2026-12-20 that the old way of saving goes (decision 4); Claude still asks before it starts. Weeks after 2.96, the SQL that deletes the old documents' rows comes to you, run on your word.
+3. Done: 2.96 is live since 2026-12-24. Some weeks later, the SQL that deletes the old documents' rows comes to you, run on your word.
 
 ## Standing
 
@@ -265,7 +265,6 @@ Status: to do. On 2026-12-20 GitHub holds 111 branches besides main and gh-pages
 No browser here has an iPhone's keyboard, pickers, notifications or share sheet. Each is a short check on your phone; since releases now merge when their own run is green (2026-12-21), they are done on the live app after the merge:
 - 2.93 (live since 2026-12-21; not asked for before it merged): the keyboard on every field; scrolling and ticking (a tick while scrolling is ignored); each tab keeps its place; after a workout, Settings, **More**, **Diagnostics**, read the timing line and paste it back.
 - The release after your steps: the preview at its new address, installed and signed in with a test account.
-- 2.96: a day of normal use, then Settings, **More**, **Diagnostics**, **Copy Diagnostics**, pasted back.
 - Still open from before: the rest timer across a screen lock; a backup through the share sheet to Files; the bars at the bottom on the iPhone that showed them out of place.
 
 ## Reference: the problem-report function

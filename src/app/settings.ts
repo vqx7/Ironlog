@@ -23,6 +23,7 @@ import {
   ACCENT0,
   ACCENTS,
   STYLES,
+  styleNow,
   BW_EVERY,
   DEFAULT_HIDDEN,
   HIDEABLE,
@@ -808,11 +809,11 @@ function appearanceBody(s: Settings): TemplateResult {
 <option value="light" .selected=${live(s.theme === 'light')}>Light</option>
 </select></label>
 <label class="field">Style<select data-bind="style">
-<option value="" .selected=${live(!s.style)}>Standard</option>
+<option value="" .selected=${live(!styleNow(s))}>Standard</option>
 ${STYLES.map(([k, l]) => html`<option value=${k} .selected=${live(s.style === k)}>${l}</option>`)}
 </select></label>
 ${
-  s.style
+  styleNow(s)
     ? nothing
     : html`<div>
 <p class="small muted u-m0-0-6_fw600">Accent Colour</p>
@@ -828,7 +829,7 @@ ${
 
 /** What Appearance's header says after the theme: the style's name, or with Standard the accent's. */
 function lookWord(s: Settings): string {
-  const st = STYLES.find(([k]) => k === s.style);
+  const st = styleNow(s);
   return (st || ACCENTS.find(([k]) => k === (s.accent || ACCENT0)) || ['', ''])[1].toLowerCase();
 }
 

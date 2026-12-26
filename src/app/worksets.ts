@@ -106,7 +106,7 @@ import { readSets } from './importing';
 import type { TypedSet } from './importing';
 import { say, sayWith, toastTakeBack } from './toast';
 import { confirmBox, rerenderKeepScroll } from './page';
-import { bottomBarsTop, restSays, startTimer, timer } from './timer';
+import { bottomBarsTop, restSays, startTimer, stopTimer, timer } from './timer';
 import { copyName, unname } from './machines';
 import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
@@ -342,6 +342,20 @@ function judged(
     one is asked for more and still at more. Every rep at the target's load or heavier then counts toward the target. */
 export const raisedByApp = (b: DraftBlock): boolean => !!judged(b)?.raised;
 
+/** The load the app has brought a block's sets down to, under its target's, or null: the next set to come, or with none
+    left the last one done, is asked for less and at less. Those sets count nothing toward the target, which is left as it
+    is for the next workout to read; the card says the load instead of asking for reps at one the app took the lifter off. */
+export function loweredTo(b: DraftBlock): number | null {
+  const v = judged(b),
+    g = goalOf(b);
+  const did = b.sets.filter(x => x.done && !x.warm && !x.drop),
+    last = did[did.length - 1];
+  if (!v || !g || !last || v.reached) return null;
+  const i = nextSet(b, x => !x.warm && !x.drop && !x.done);
+  const [to, by] = i < 0 ? [last.w, last.sg?.[0]] : [loadAhead(b), asked(b, i)[0]];
+  return to != null && by != null && Math.max(to, by) < g.w - EPS_SAME ? to : null;
+}
+
 /** How much one tap on plus adds to a set's reps, or to a hold's seconds. */
 export const repStep = (ex: { timed?: boolean | undefined }): number => (ex.timed ? STEP_SECONDS : 1);
 
@@ -454,6 +468,8 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
             : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t.prevBest)}`;
     }
   }
+  // Brought down by the app, the target's line says the load the sets are at; a count toward the one it left only reads as failing.
+  if (loweredTo(b) != null) return { text: heavyBeat ? heavyTxt : '', beat: !fewer && heavyBeat };
   if (t.kind === 'reps') {
     const n = v.got;
     if (n == null) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: !fewer && heavyBeat };
@@ -926,7 +942,8 @@ export function freeLoad(b: DraftBlock, si: number, date: string): void {
    and the tick is made when a weight is typed there (workoutChange). */
 /** Marks a set done or not done, with every effect a tick has. */
 /** Ticks or unticks a set. A set far off is asked about first (Log it or Fix it); `then` runs once it is logged
-    after that question, so Finish carries on from where the question stopped it. */
+    after that question, so Finish carries on from where the question stopped it. `again`: the same set ticked again, or
+   unticked to be, so its rest goes on as it was. */
 export function setDone(bi: number, si: number, val: boolean, again?: boolean, then?: () => void): void {
   const d = state.draft;
   const b = d && d.ex[bi];
@@ -1015,17 +1032,8 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
   if (val && !d.editingId && blockDone(b) && !blkIsOpen(bi, b)) W.foldWait.add(b);
   onLiftDraw(bi, redraw);
   if (!wasPR) prMoment(bi, si);
-  let autoRest =
-    val && !again && !s.warm && !d.editingId && !d.past && +b.plan.rest > 0 && state.settings.timerMode === 'auto';
-  if (autoRest && b.plan.ss) {
-    const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
-    const k = grp.indexOf(b);
-    if (grp.slice(k + 1).some(x => x.sets.some(y => !y.done && !y.warm && !y.drop))) autoRest = false;
-  }
-  // A drop set waiting under this set is done straight after it, with no rest between.
-  const nx = b.sets[si + 1];
-  if (autoRest && !s.drop && nx && nx.drop && !nx.done) autoRest = false;
-  if (autoRest) startTimer(+b.plan.rest, restNext(bi), b.bid);
+  if (val && !again) restAfter(bi, si);
+  else if (!val && !again) restEnded(s);
   if (W.foldT) clearTimeout(W.foldT);
   W.foldT = null;
   const askRir =
@@ -1037,6 +1045,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     !!document.querySelector(`.rirb[data-b="${bi}"][data-s="${si}"]`);
   if (askRir) rirShowStrip(bi, si);
   else if (!val) rirClose();
+  const nx = b.sets[si + 1];
   if (val && !again && !askRir && !d.editingId && b.plan.ss && !(nx && nx.drop && !nx.done)) ssNext(b);
   else if (val && !again && !askRir && !d.editingId && !b.plan.ss && !blockDone(b)) nextSetClear(bi);
   if (val && !askRir && !d.editingId && blockDone(b)) {
@@ -1044,6 +1053,30 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
   }
   if (val && b.sets.filter(x => x.done).length === 1 && orderAt(b) >= 0) orderSoon(b);
+}
+
+/* The rest a set starts, one rule for every way a set is logged in a workout in progress: the checkmark, reps typed,
+   Type Sets. None after a warm-up, with the timer not on Auto, before a drop set waiting under it, or in a superset while
+   a partner after it has a set to do. */
+/** Starts the rest after set si of lift bi, where it has one (above). */
+function restAfter(bi: number, si: number): void {
+  const d = state.draft;
+  const b = d && d.ex[bi];
+  const s = b && b.sets[si];
+  if (!d || !b || !s || s.warm || d.editingId || d.past || !(+b.plan.rest > 0) || state.settings.timerMode !== 'auto')
+    return;
+  if (b.plan.ss) {
+    const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
+    if (grp.slice(grp.indexOf(b) + 1).some(x => x.sets.some(y => !y.done && !y.warm && !y.drop))) return;
+  }
+  // A drop set waiting under this set is done straight after it, with no rest between.
+  const nx = b.sets[si + 1];
+  if (!s.drop && nx && nx.drop && !nx.done) return;
+  startTimer(+b.plan.rest, restNext(bi), b.bid, s.rid);
+}
+/** Ends the rest set `s` started, once it is no longer done; a rest another set started, or one started by hand, goes on. */
+function restEnded(s: DraftSet): void {
+  if (s.rid && timer.row === s.rid) stopTimer();
 }
 
 /* The PR moment, as a set is marked done and becomes a PR (a tick, quick entry, Log them as shown: one rule): its
@@ -1104,7 +1137,7 @@ export function doneChanged(bi: number, si: number, f: 'w' | 'r'): boolean {
     W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
   }
   if (f === 'w' ? !!oddLoad(b, si, d.date) : isMissed(s)) {
-    setDone(bi, si, false);
+    setDone(bi, si, false, true);
     setDone(bi, si, true, true);
     return true;
   }
@@ -1718,6 +1751,8 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
   );
   // Its PR said as a tick says it (prOfBatch).
   prOfBatch(bi, ticked);
+  const last = ticked[ticked.length - 1];
+  if (last) restAfter(bi, b.sets.indexOf(last));
   if (far >= 0) {
     rerenderKeepScroll();
     setDone(bi, far, true);

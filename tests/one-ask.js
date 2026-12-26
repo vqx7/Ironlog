@@ -12,12 +12,14 @@
 //      the next workout's target moves; kept at the old load, all of it goes back; a target of a load says it too. What
 //      was done at the raised load still counts once the set that raised it is rated or corrected, the rest is kept at
 //      the old load or a later set brings it down; the old load typed over the raise counts as it did.
-//   6  Guards: loads the lifter mixed, and next sets the app lowered, count as before.
+//   6  Guards: loads the lifter mixed, and a set done lighter by choice, count as before.
 //   7  The gray numbers and the mark reach 4.5:1 in every look, and the mark stays inside its field at 320 px.
 //   8  The rule itself, on random workouts at the screen (ONEASK_WALKS of them, from ONEASK_SEED): reps far over, in and
 //      under the range, sets missed, loads typed, sets rated, corrected, unticked and ticked, sets added and taken off, Keep, the app opened again. After
 //      every step the rows, the target, the next sets' line, Keep and the count agree, and a workout with loads filled in
 //      shows what the same one in gray shows; a load the lifter typed never moves.
+//   9  Next sets the app lowered (2.97): the target says the load they are at, with no count toward the one they left; Keep
+//      brings it back; what was asked is saved as it was. Fails on 2.97's part 4.
 // ONEASK_ONLY=1,4 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -232,8 +234,24 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '410'); await typed(P, 0, 13);
     for (const k of [1, 2]) { await P.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${k}"]`, '400'); await typed(P, k, 12); }
     const c = await card(P); ok(/^24 of 37 reps so far at that load/.test(c.count) && /at 400\slb$/.test(c.target), '6. a heavier set the lifter chose, the rest at the target\'s load, counts as before', c); await P.ctx.close();
-    const Q = await lift(); await typed(Q, 0, 3); const q = await card(Q);
-    ok(+q.rows[1].w < 210 && /30\+ reps over 4 sets at 210\slb$/.test(q.target) && marks(q) === '|||' && /^3 of 30/.test(q.count), '6. next sets the app lowered leave the target where it was', q); await Q.ctx.close();
+    // A load the lifter goes down to alone is theirs: the target stays, and its count.
+    const R = await lift(); await R.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '180'); await typed(R, 0, 8); const r = await card(R);
+    ok(/30\+ reps over 4 sets at 210\slb$/.test(r.target) && /^Nothing logged at 210/.test(r.count), '6. a set the lifter did lighter by choice leaves the target as it was', r); await R.ctx.close();
+  }
+  // ---- 9. Sets the app brought down (2.97): the target says the load they are at, and nothing counts toward the one they left.
+  if (run(9)) {
+    const Q = await lift(); await typed(Q, 0, 3); const q = await card(Q), low = +q.rows[1].w;
+    ok(low < 210 && new RegExp(`^Today: down to ${low}\\slb$`).test(q.target) && marks(q) === '|||' && !q.count, '9. a first set too heavy: the target says the load the next sets are brought down to, with no count toward the one it left', q);
+    await Q.page.click('#view [data-act="adjKeep"]'); await wait(150); const k = await card(Q);
+    ok(/30\+ reps over 4 sets at 210\slb$/.test(k.target) && /^3 of 30/.test(k.count) && k.rows.slice(1).every(x => +x.w === 210), '9. "Keep 210 lb" brings the target and its count back', k); await Q.ctx.close();
+    const S = await lift(); await typed(S, 0, 3); for (const i of [1, 2, 3]) await typed(S, i, 8);
+    await S.page.evaluate(() => { const o = document.querySelector('#blk-0 [data-act="bOpen"]'); if (o) o.click(); }); await wait(150);
+    const e = await card(S); ok(/^Today: down to \d+\slb$/.test(e.target) && !e.count, '9. every set done there: it still says so, never "of 30"', e);
+    const g = await S.ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; return L.savedEx(b).goal; });
+    ok(g && g.kind === 'reps' && g.r === 30, '9. a guard: what was asked is saved as it was, so next time reads it', g); await S.ctx.close();
+    const D = await lift({ ex: 'dbBench', w: 80, width: 320 }); await typed(D, 0, 3); const c = await card(D);
+    const fits = await D.ev(() => document.documentElement.scrollWidth <= innerWidth);
+    ok(/^Today: down to \d+\slb per dumbbell$/.test(c.target) && fits, '9. dumbbells, at 320 px: "down to" with what the load covers, and the page fits', { ...c, fits }); await D.ctx.close();
   }
   // ---- 7. Seen in every look.
   if (run(7)) {
@@ -316,7 +334,9 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
           if (/^Keep/.test(what)) { let want = before.keep; c.rows.forEach((r, k) => { if (r.done) return; if (mine.has(B().sets[k].rid)) want = r.w; else if (r.w !== want) note('Keep puts every set still to come at the load it names', say()); }); }
           if (c.next != null && !c.rows.some(r => !r.done && r.w === c.next)) note('the next sets\' line names a load a set to come is at', say());
           const now = /, now ([\d.]+)/.exec(c.target); if (now && +now[1] !== next) note('the target names the load the next set is at', say());
-          if (!now && !/or heavier$/.test(c.target) && !new RegExp(`${w}\\s?lb`).test(c.target)) note('the target names its own load otherwise', say());
+          const down = /down to ([\d.]+)/.exec(c.target), lastDone = c.rows.filter(r => r.done).slice(-1)[0];
+          if (down && !(+down[1] < w && +down[1] === (next ?? lastDone.w) && !c.count.trim().match(/^\d+ of/))) note('a target brought down names the load the sets are at, under its own, and counts nothing toward that', say());
+          if (!down && !now && !/or heavier$/.test(c.target) && !new RegExp(`${w}\\s?lb`).test(c.target)) note('the target names its own load otherwise', say());
           const reps = t => (/^(?:Beaten: )?(\d+)/.exec(t) ? +/^(?:Beaten: )?(\d+)/.exec(t)[1] : 0);
           // Once a set is done at a load the app raised it to: before that, a raise turned down leaves the target as it was, its range's top and all.
           const took = B().sets.some(x => x.done && x.sg && x.sg[0] > w * LB + 0.01 && x.w > w * LB + 0.01);
@@ -332,7 +352,7 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
       }
       return { bad, seen };
     }, [walks, seed0]);
-    for (const m of ['a load the lifter typed stays as typed', 'Keep puts every set still to come at the load it names', 'the next sets\' line names a load a set to come is at', 'the target names the load the next set is at', 'the target names its own load otherwise', 'with a set done at a raised load, rating a set, ticking it again or Keep takes back no rep already counted', 'a set is saved at the load its row shows', 'loads filled in are the ones shown in gray']) ok(!out.bad[m], `8. ${m}`, { n: (out.bad[m] || []).length, first: (out.bad[m] || []).sort((a, b) => a.trail && b.trail ? a.trail.length - b.trail.length : 0).slice(0, 2) });
+    for (const m of ['a load the lifter typed stays as typed', 'Keep puts every set still to come at the load it names', 'the next sets\' line names a load a set to come is at', 'the target names the load the next set is at', 'a target brought down names the load the sets are at, under its own, and counts nothing toward that', 'the target names its own load otherwise', 'with a set done at a raised load, rating a set, ticking it again or Keep takes back no rep already counted', 'a set is saved at the load its row shows', 'loads filled in are the ones shown in gray']) ok(!out.bad[m], `8. ${m}`, { n: (out.bad[m] || []).length, first: (out.bad[m] || []).sort((a, b) => a.trail && b.trail ? a.trail.length - b.trail.length : 0).slice(0, 2) });
     if (process.env.ONEASK_SEED) console.log(JSON.stringify(out.seen));
     ok(out.seen.raised > walks / 4 && out.seen.down > walks / 10 && out.seen.kept > walks / 10 && out.seen.typed > walks / 4 && out.seen.missed > walks / 4 && out.seen.reopened > walks / 10, '8. the walks met raises, loads brought down, Keep, loads typed, sets missed and the app opened again', out.seen);
     ok(!P.errs || !P.errs.length, '8. no page errors', P.errs); await P.ctx.close();

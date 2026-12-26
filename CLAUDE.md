@@ -27,7 +27,7 @@ saved by its rows alone (2.96), and what those suites hold moves to the rows as 
 - `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/HANDOFF.md`: where the work stands, who changes the code, what waits on V. Read it third; replace it in place at
   the end of every session. `docs/REVIEWS.md`: what outside reviews said and where each point went.
-- `private/`: V's plan, his 172 items and every decision he has made, kept on his computer alone and ignored by git.
+- `private/`: V's plan, his 172 items and every decision he has made, kept in his private repository `ironlog-notes`, ignored by this one's git.
   Every session, before any task, read `private/README.md` (loaded with this file, below) and `private/DECISIONS.md`. If
   the folder is missing there, stop and tell V. Nothing in it is ever copied into this repository, which is public.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
