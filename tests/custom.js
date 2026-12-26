@@ -97,7 +97,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const P = (a, b, inc) => ({ sets: 3, repMin: a, repMax: b, rir: 1, rest: 60, inc: inc == null ? 5 * LB : inc });
     out.cable = dl('lb', 'cableLateral', 15 * LB, [12, 12, 12], { cableLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.stack = dl('lb', 'legExt', 150 * LB, [12, 12, 12], { legExt: { inc: 10 * LB } }, P(10, 15)) / LB;
-    out.db10 = dl('lb', 'dbLateral', 10 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
+    out.db20 = dl('lb', 'dbLateral', 20 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.db5 = dl('lb', 'dbLateral', 5 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.kg = dl('kg', 'legExt', 21, [12, 12, 12], { legExt: { inc: 1 } }, P(10, 15, 1));
     out.bar = dl('lb', 'bench', 45 * LB, [10, 10, 10], null, P(6, 10)) / LB;
@@ -121,8 +121,8 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   }, [LB]);
   ok(near(r3.cable, 12.5), '3. deload, cable with a 2.5 lb step at 15 lb: 12.5 lb (was 10)', r3.cable);
   ok(near(r3.stack, 130), '3. deload, stack with 10 lb pins at 150: 130 lb, a real pin (was 135)', r3.stack);
-  ok(near(r3.db10, 7.5) && near(r3.db5, 2.5), '3. deload, 2.5 lb dumbbell steps: 10 lb to 7.5, and 5 lb to 2.5 (was 5, no change)', [r3.db10, r3.db5]);
-  ok(near(r3.kg, 18), '3. deload in kg with a 1 kg step at 21 kg: 18 kg (was 17.5)', r3.kg);
+  ok(near(r3.db20, 17.5) && near(r3.db5, 5), '3. deload, 2.5 lb dumbbell steps: 20 lb to 17.5, and 5 lb stays, as 2.5 is half of it', [r3.db20, r3.db5]);
+  ok(near(r3.kg, 19), '3. deload in kg with a 1 kg step at 21 kg: 19 kg, the nearest to 18.9', r3.kg);
   ok(near(r3.bar, 45) && near(r3.bench, 200), '3. deload never goes under the empty bar (45 stays 45); 225 lb bench still goes to 200', [r3.bar, r3.bench]);
   ok(r3.wBench.every(w => w >= 45 - 1e-6) && r3.wBenchKg.every(w => w >= 20 - 1e-6), '3. warm-ups are never under the bar (95 lb bench, 40 kg bench)', [r3.wBench, r3.wBenchKg]);
   ok(JSON.stringify(r3.wStack.map(w => Math.round(w * 100) / 100)) === '[60,90,110]' && JSON.stringify(r3.dStack.map(w => Math.round(w * 100) / 100)) === '[110]', '3. a 10 lb pin stack at 150: warm-ups 60, 90, 110 and a drop at 110, all on pins', [r3.wStack, r3.dStack]);
