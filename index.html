@@ -745,7 +745,7 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 /* What is offered in the line kept for the reps done: exactly its height, so the sets under it stay put as it goes. */
 .tp.offer{height:1.45em;white-space:nowrap}
 .tp .linkbtn{position:relative;padding:0}
-.tp .linkbtn::after{content:"";position:absolute;inset:-12px -6px}
+.tp .linkbtn::before{content:"";position:absolute;inset:-12px -6px}
 .tp.beat{color:var(--green);font-weight:650}
 .tp.ez{color:var(--blue)}
 /* A line of facts (factsLine, workout.ts): each a flex item, whole while it fits the line; its dot sits in the gap
@@ -10432,17 +10432,25 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     const to = buildingTo(tries);
     let nw = shown3(to != null ? Math.min(usual, to) : usual);
-    if (!early) {
-      const far = (w2, r4 = best) => {
-        const n3 = lands(w2, r4);
-        return n3 != null && tooBig(n3, lo);
-      };
-      const failed2 = to == null && loweredAfterStep(tries, usualFrom2);
-      if (failed2 || far(nw)) {
-        const half = halfUpIn(M3, ex, plan, top, usual);
+    const wide = hi - lo >= FIXED_RANGE, q = Math.min(tgtRir, E1_MAX_RIR);
+    const far = (w2, r4 = best) => {
+      const n3 = lands(w2, r4);
+      return n3 != null && tooBig(n3, lo);
+    };
+    const buildFor = (w2) => {
+      let r4 = hi;
+      while (r4 < BUILD_TOP && far(w2, r4)) r4++;
+      if (!wide || !(w2 + bw > 0 && top + bw > 0)) return r4;
+      const past = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
+      return Math.max(r4, Math.min(past, Math.ceil(rtfAt(e1At(w2 + bw, lo + q), top + bw) - q - EPS)));
+    };
+    const least = Math.min(...topPts.map((p3) => p3.r));
+    if (!early || wide) {
+      const failed2 = !early && to == null && loweredAfterStep(tries, usualFrom2);
+      if (failed2 || far(nw) || far(nw, hi) && buildFor(nw) > least) {
+        const half = early ? null : halfUpIn(M3, ex, plan, top, usual);
         const next2 = half != null ? shown3(half) : nw;
-        const fits = (r4) => !far(next2, r4);
-        if (!fits(best)) {
+        if (far(next2)) {
           if (best >= BUILD_TOP)
             return {
               ...build(next2, best),
@@ -10453,16 +10461,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
               },
               buildTo: void 0
             };
-          let r4 = best + 1;
-          while (r4 < BUILD_TOP && !fits(r4)) r4++;
-          return build(next2, r4);
+          return build(next2, buildFor(next2));
         }
         nw = next2;
       }
     }
-    const wide = hi - lo >= FIXED_RANGE;
     let aim = lo;
-    const q = Math.min(tgtRir, E1_MAX_RIR);
     const est = reads ? bestFit(topPts, (p3) => p3.rq)?.est ?? null : null;
     const f3 = est ? rtfAt(est, nw + bw) : null;
     const cost = f3 != null ? rtfAt(est, top + bw) - f3 : 0;
@@ -10471,11 +10475,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (can < aim) aim = Math.max(1, can);
     }
     const big = aim < lo;
-    if (big && nw + bw > 0 && top + bw > 0) {
-      const need = e1At(nw + bw, lo + q);
-      const ext2 = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
-      const Z2 = Math.min(ext2, Math.ceil(rtfAt(need, top + bw) - q - EPS));
-      if (Z2 > Math.min(...topPts.map((p3) => p3.r))) return build(nw, Z2);
+    if (big) {
+      const Z2 = buildFor(nw);
+      if (Z2 > least) return build(nw, Z2);
     }
     return {
       top,

@@ -60,6 +60,30 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
     ['1. its deload: 20 lb, the nearest under nine tenths, not 15', 'cableLateral', [3, 12, 20], [[20, [18, 18, 17]], [20, [20, 20, 20]], [25, [16, 15, 15]], [25, [20, 20, 20]]], a => a.w === 20, { deload: true }],
     ['1. at 5 lb x 30, where the next pair is still out of reach: harder reps, no step', 'dbLateral', [3, 12, 15], [[5, [15, 15, 15]], [5, [20, 20, 20]], [5, [25, 25, 25]], [5, [30, 30, 30]]], a => a.w === 5 && /slow|harder|pause/i.test(a.text)]
   ]);
+  // One number to build to: whoever reaches it gets the load, not a higher number (20 lb curls on 8-12: 13, then 15 once there).
+  if (run(1)) {
+    const moved = await P.page.evaluate(TODAY => {
+      const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state)), out = { built: 0, moved: [] };
+      base.draft = null; base.settings.unit = 'lb'; base.settings.rirMode = 'off'; base.bodyweights = [{ id: 'bw', date: '2026-06-01', kg: 180 * LB }];
+      const LIFTS = { dbCurl: [10, 15, 20, 25, 30, 40], dbLateral: [5, 10, 15, 20, 25], cableLateral: [10, 20, 30, 40], latPulldown: [60, 100, 150], bbCurl: [45, 55, 70, 95], ohp: [45, 65, 95], bench: [95, 135, 225], dbBench: [20, 40, 80], legExt: [50, 100], pullup: [0, 10, 25] };
+      for (const [id, ws] of Object.entries(LIFTS)) for (const w of ws) for (const [lo, hi] of [[5, 5], [3, 5], [5, 8], [6, 10], [8, 12], [12, 15], [12, 20]]) for (const before of [0, 1, 3]) {
+        // All sets alike, a week apart, `before` workouts on the way up to the top of the range, then each one rep more until the number is reached.
+        const log = []; for (let k = before; k > 0; k--) log.push(Math.max(lo, hi - k)); log.push(hi);
+        let goal = null; const path = [];
+        for (let k = 0; k < 20; k++) {
+          const s = JSON.parse(JSON.stringify(base));
+          s.sessions = log.map((r, i) => ({ id: 'k' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: [lo, hi], ps: 3, sets: [r, r, r].map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
+          L.state = L.normalize(s); L.invalidate(); const q = L.suggest(id, { sets: 3, repMin: lo, repMax: hi, rir: 1, rest: 90 }, {}), last = log[log.length - 1];
+          path.push(`${last} done: ${Math.round((q.w / LB) * 10) / 10} lb, ${q.buildTo || 'no number'}`);
+          if (Math.abs(q.w - w * LB) > 1e-6 || !q.buildTo) break;
+          if (goal == null) out.built++; else if (q.buildTo > goal) { out.moved.push([id, w, `${lo}-${hi}`, path]); break; }
+          goal = q.buildTo; log.push(k % 2 ? Math.max(goal, last + 1) : last + 1);
+        }
+      }
+      return out;
+    }, TODAY);
+    ok(moved.built > 300 && !moved.moved.length, `1. the number of reps to build to before a load never goes up once reached: ${moved.built} lifts building, ${moved.moved.length} moved`, moved.moved.slice(0, 3));
+  }
   // ---- 2. Too heavy.
   if (run(2)) await table(P, [
     ['2. a guard: one bad day, 195 x 5 where 6s were done: the target stays, 18 at 195 to beat', 'bench', [3, 6, 8], [[185, [8, 8, 8]], [195, [6, 6, 6]], [195, [6, 6, 6]], [195, [5, 5, 5]]], a => a.w === 195 && a.total === 18],
@@ -110,16 +134,16 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
   // ---- 4. "Back Off" on a stalled lift, by taps.
   if (run(4)) {
     const CLOCK = `(()=>{const R=Date;let off=new R('${TODAY}T10:00:00').getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})();`;
-    const lift = async ({ rr = [6, 10], log, light = false, sets = 3, w = 390 }) => {
+    const lift = async ({ rr = [6, 10], log, light = false, sets = 3, w = 390, id = 'bench' }) => {
       const Q = await open(FILE, { w, h: 844, rir: 'off', setup: ctx => ctx.addInitScript(CLOCK) });
-      await Q.page.evaluate(([rr, log, sets, TODAY]) => {
+      await Q.page.evaluate(([rr, log, sets, TODAY, id]) => {
         const L = window.__ironlog, S = L.state, LB = 0.45359237;
         Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off', loadFill: 'grey' });
-        S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: 'bench', sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
-        S.sessions = log.map(([w, rs], i) => ({ id: 'h' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr, ps: sets, sets: rs.map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
+        S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: id, sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
+        S.sessions = log.map(([w, rs], i) => ({ id: 'h' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: id, rr, ps: sets, sets: rs.map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
         for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');
         L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
-      }, [rr, log, sets, TODAY]);
+      }, [rr, log, sets, TODAY, id]);
       await begin(Q, light); return Q;
     };
     const begin = async (Q, light) => {
@@ -159,6 +183,11 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
       ok(!!y0.offer && !y1.offer && y0.rowY === y1.rowY, `4. at ${w} px, the first set done takes the offer away and moves no set`, { before: y0.rowY, after: y1.rowY });
       await Z.ctx.close(); await Z.browser.close();
     }
+    // The narrowest phone and the longest load: the line keeps to the card, and the page to the screen.
+    const N = await lift({ id: 'dbBench', log: same(8, 125, [8, 7, 7]), w: 320 }), n0 = await card(N);
+    const n1 = await N.page.evaluate(() => { const e = document.querySelector('#tp-0'), c = document.querySelector('#blk-0').getBoundingClientRect(), last = [...e.children].map(x => x.getBoundingClientRect().right); return { page: (document.getElementById('page') || document.documentElement).scrollWidth, screen: innerWidth, line: Math.max(...last), card: c.right }; });
+    ok(/^Stalled\. Back Off to 1\d\d(\.5)?\slb/.test(n0.offer) && n1.page <= n1.screen && n1.line <= n1.card, '4. at 320 px, three-digit dumbbells: "Back Off" fits its card, and the page the screen', { ...n1, offer: n0.offer });
+    await N.ctx.close(); await N.browser.close();
     for (const [what, o, then] of [
       ['a lift getting stronger', { log: [[165, [8, 8, 8]], [165, [10, 10, 10]], [175, [8, 8, 8]], [175, [10, 10, 10]], [185, [7, 7, 6]], [185, [8, 7, 7]], [185, [8, 8, 8]]] }],
       ['one number of reps, whose 10% is taken by itself', { log: same(8, 185, [5, 5, 5]).map((x, i) => (i === 7 ? [185, [5, 5, 4]] : x)), rr: [5, 5] }],

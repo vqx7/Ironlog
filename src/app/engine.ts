@@ -1015,17 +1015,35 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
      that load, whatever failed before. */
   const to = buildingTo(tries);
   let nw = shown(to != null ? Math.min(usual, to) : usual);
-  if (!early) {
-    const far = (w: number, r = best): boolean => {
-      const n = lands(w, r);
-      return n != null && tooBig(n, lo);
-    };
-    const failed = to == null && loweredAfterStep(tries, usualFrom);
-    if (failed || far(nw)) {
-      const half = halfUpIn(M, ex, plan, top, usual);
+  /* A range under 3 reps wide (5 x 5, 3 x 3-5) is a fixed-rep plan: the
+     load goes up a step and the reps are repeated, as those programs say
+     (not reps past 5 at 50 kg instead of 52.5), but for a step that is too big (above). */
+  const wide = hi - lo >= FIXED_RANGE,
+    q = Math.min(tgtRir, E1_MAX_RIR);
+  const far = (w: number, r = best): boolean => {
+    const n = lands(w, r);
+    return n != null && tooBig(n, lo);
+  };
+  /* The reps a set to build to at this load before load `w`, one number whatever asks for it, so it is the same until it
+     is reached (told 13, then 15 once there): those from which the step is no longer too big, and, on a range, those that
+     make the new load reachable for its bottom at the planned RIR, by the same estimate, at most a quarter of the top of
+     the range past it (at least 2). With an estimate the reps it gives are a number, as the cast says. */
+  const buildFor = (w: number): number => {
+    let r = hi;
+    while (r < BUILD_TOP && far(w, r)) r++;
+    if (!wide || !(w + bw > 0 && top + bw > 0)) return r;
+    const past = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
+    return Math.max(r, Math.min(past, Math.ceil((rtfAt(e1At(w + bw, lo + q), top + bw) as number) - q - EPS)));
+  };
+  const least = Math.min(...topPts.map(p => p.r));
+  // The first workouts take the step on one number of reps; on a range they build to the number the ones after them will ask.
+  if (!early || wide) {
+    const failed = !early && to == null && loweredAfterStep(tries, usualFrom);
+    // Too big as the lift stands, or too big from the top of the range and still more reps away: the half it was building to.
+    if (failed || far(nw) || (far(nw, hi) && buildFor(nw) > least)) {
+      const half = early ? null : halfUpIn(M, ex, plan, top, usual);
       const next = half != null ? shown(half) : nw;
-      const fits = (r: number): boolean => !far(next, r);
-      if (!fits(best)) {
+      if (far(next)) {
         if (best >= BUILD_TOP)
           return {
             ...build(next, best),
@@ -1036,9 +1054,7 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
             },
             buildTo: undefined
           };
-        let r = best + 1;
-        while (r < BUILD_TOP && !fits(r)) r++;
-        return build(next, r);
+        return build(next, buildFor(next));
       }
       nw = next;
     }
@@ -1049,12 +1065,7 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
      was all there was). The target at the new load is then what the
      estimate says that load allows at the planned RIR, said as such, and
      the reps build back up from there. */
-  /* A range under 3 reps wide (5 x 5, 3 x 3-5) is a fixed-rep plan: the
-     load goes up a step and the reps are repeated, as those programs say
-     (not reps past 5 at 50 kg instead of 52.5), but for a step that is too big (above). */
-  const wide = hi - lo >= FIXED_RANGE;
   let aim = lo;
-  const q = Math.min(tgtRir, E1_MAX_RIR);
   const est = reads ? (bestFit(topPts, p => p.rq)?.est ?? null) : null;
   /* Only a step that costs 1.5 reps or more is large for the load (about
      5% or more): a 5 lb step on a 5 x 5 at 225 costs under one, and
@@ -1071,16 +1082,10 @@ function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
   const big = aim < lo;
   /* Before such a step, a few more reps at this load first (not a cable
      fly asked "20 kg for 9+" on a 10-15 plan, the app aiming under its own
-     range). The reps to build to are those that
-     make the new load reachable for the bottom of the range at the planned
-     RIR, by the same estimate, and at most a quarter of the top of the
-     range past it (at least 2). Once there, the step is taken, with the
-     lower aim if the estimate still says so. With an estimate the reps it gives are a number, as the cast says. */
-  if (big && nw + bw > 0 && top + bw > 0) {
-    const need = e1At(nw + bw, lo + q);
-    const ext2 = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
-    const Z = Math.min(ext2, Math.ceil((rtfAt(need, top + bw) as number) - q - EPS));
-    if (Z > Math.min(...topPts.map(p => p.r))) return build(nw, Z);
+     range). Once there, the step is taken, with the lower aim if the estimate still says so. */
+  if (big) {
+    const Z = buildFor(nw);
+    if (Z > least) return build(nw, Z);
   }
   return {
     top,
