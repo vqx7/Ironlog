@@ -125,6 +125,7 @@ export function IDXIn(M: Model): Idx {
     const on = new Map((keys.get(id) || []).map(k => [k.sid, k.mk]));
     for (const x of byEx[id]) x.mk = on.get(x.sid) ?? FIRST_MACHINE;
     markBreaks(byEx[id]);
+    markBuilding(byEx[id]);
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
   const winStart = addDays(anchor, -TREND_DAYS);
@@ -568,6 +569,23 @@ function markBreaks(xs: readonly Exposure[]): void {
     }
     seen.add(x.mk);
   });
+}
+
+/* A lift taken down to build back up (V, 2026-12-25): its workouts from the one asked about 10% lighter until it is back
+   at the load it came down from. Lighter on purpose, they are neither a fall nor a stall. A break starts it over. */
+/** Marks each of a lift's sessions on one machine (in date order) on the way back to the load it came down from (building). */
+function markBuilding(xs: readonly Exposure[]): void {
+  for (const one of machinesOf(xs)) {
+    let to: { w: number; rr: Exposure['rr'] } | null = null;
+    for (const x of one) {
+      if (x.br) to = null;
+      if (x.goal?.to != null) to = { w: x.goal.to, rr: x.rr };
+      // A lift's other days, in ranges of their own, go on as they were.
+      if (!to || !sameRR(x.rr, to.rr)) continue;
+      if (x.topW >= to.w - EPS_SAME) to = null;
+      else x.building = true;
+    }
+  }
 }
 
 /* Step 2: sessions lighter than their lift's usual that nobody tagged. Marks
@@ -1043,7 +1061,8 @@ function idxLiftIn(
       !offSince(inR[inR.length - STALL.noProgress].date).some(x => x.progress)
     );
   };
-  if (!capped && current) stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
+  // Building back to a load it was taken down from, a lift is not stalled (trendScope leaves those sessions out).
+  if (!capped && current && !lastReal?.building) stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
   const w = trendW(sc);
   const t = liftTrendIn(M, exI, w);
   const { pct, slope, slopeSe, moving, pLo, pHi, spanW, loadUp } = t;

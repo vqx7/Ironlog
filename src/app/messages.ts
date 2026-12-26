@@ -284,6 +284,13 @@ const TABLE = {
     'a machine set to plates or a stack',
     { undo: true }
   ),
+  backedOff: valued(
+    'tap',
+    (v: { lift: string }) => `${v.lift} is about 10% lighter today`,
+    { lift: 'Bench Press' },
+    'a stalled lift taken down by Back Off',
+    { undo: true }
+  ),
   calibrated: valued(
     'tap',
     (v: { left: number; called: number }) =>

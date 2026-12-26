@@ -105,6 +105,8 @@ export interface Exposure {
   goal?: Goal;
   reached?: true;
   raised?: true;
+  /** Lighter on the way back to a load the app took it down from (Goal's `to`), about 10% off to build back up (markBuilding). */
+  building?: true;
   /** Every working set a drop set, so its points are the drops: neither the PR list nor the bests board reads it. */
   dropOnly?: true;
 }
@@ -329,11 +331,15 @@ export type Why =
   | { k: 'past'; reps: number }
   /** Too heavy: the most reps a set reached, under the range. */
   | { k: 'heavy'; reps: number }
-  /** No load to go up to, so reps: at the heaviest there is, on bodyweight never loaded, or a load that never changes; `unhelped`, an
+  /** Stuck: reps missed at one load three workouts in a row on one number of reps, so about 10% off (the target's `to` is that load). */
+  | { k: 'stuck' }
+  /** About 10% off a stalled lift, taken by the lifter (the target's `to` is the load to build back to). */
+  | { k: 'back off' }
+  /** No load to go up to, so reps: at the heaviest there is, on bodyweight never loaded, a load that never changes, or one whose next step is too big (`step`); `unhelped`, an
       assisted lift with no help left; `bare`, bodyweight never loaded where a load could be added (not ab work); whether every set is under the range, or past `most`, where harder reps come next. */
   | {
       k: 'reps only';
-      at: 'heaviest' | 'bodyweight' | 'fixed';
+      at: 'heaviest' | 'bodyweight' | 'fixed' | 'step';
       unhelped: boolean;
       bare: boolean;
       stage: 'under' | 'in' | 'past';
@@ -343,7 +349,7 @@ export type Why =
   | { k: 'build'; next: number }
   /** Every set at the top of the range: the next load; `big`, fewer reps than the range at first; `cap`, the heaviest load there is. */
   | { k: 'up'; big: boolean; cap: number | null }
-  /** Every set under the range at a load done in it the time before. */
+  /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top. */
   | { k: 'beat'; over: boolean };

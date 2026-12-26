@@ -730,6 +730,10 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 .flag{color:var(--yellow);font-weight:650}
 .tp{display:block;margin-top:3px;color:var(--muted)}
 .tp:empty{display:none}
+/* What is offered in the line kept for the reps done: exactly its height, so the sets under it stay put as it goes. */
+.tp.offer{height:1.45em;white-space:nowrap}
+.tp .linkbtn{position:relative;padding:0}
+.tp .linkbtn::after{content:"";position:absolute;inset:-12px -6px}
 .tp.beat{color:var(--green);font-weight:650}
 .tp.ez{color:var(--blue)}
 /* A line of facts (factsLine, workout.ts): each a flex item, whole while it fits the line; its dot sits in the gap

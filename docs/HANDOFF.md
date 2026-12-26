@@ -81,7 +81,11 @@ the session started from an old copy.
      more load is said to be due only where the target is at more load, and Today, Stats, the coach and the workout ask a
      lift one way (`askForIn`, NEW-476). `tests/beaten.js`; `tests/coherence.js`, More load. A workout saved before it has no goal
      and is read as on 2.96. The targets it moves go on V's before and after list, with the next part's.
-   - **Next, in this order:** one rule for the next weight, V seeing every target that moves; lines of sets,
+   - **Built, part 4, the next load:** one function decides it (`nextload.ts`, NEW-477): half a step where a whole one is too
+     big, too heavy after two workouts, about 10% off after three with reps missed on one number of reps, and "Back Off" in
+     one tap on a stalled lift; a stack's own spacing is read from its log (NEW-422). `tests/nextload.js`, its 26 weeks
+     included. V hasn't seen the targets it moves yet: the list is in `private/2.97-rules.md`.
+   - **Next, in this order:** V's list of every target that moves; lines of sets,
      percentages and holding the weight; what a set counts toward, in one table, and the smaller things; 26-week runs.
      The page of rules each is built from is `private/2.97-rules.md`.
    The review of 2.96 is in `docs/REVIEWS.md`.

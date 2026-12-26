@@ -111,9 +111,19 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'past':
       return `Every set at ${was} reached ${y.reps}+ reps, well past your ${rangeWords(plan)}. Try ${at} for ${span} reps.`;
     case 'heavy':
+      if (ex.timed)
+        return `Holds at ${was} stopped at ${y.reps}s, under your ${span}s. Drop to ${at} and build back up.`;
       return `Top sets at ${was} stopped at ${y.reps} rep${y.reps === 1 ? '' : 's'}, below your ${rangeWords(plan)}. Drop to ${at} and build back up.`;
     case 'bad day':
-      return `Every set fell under ${plan.repMin} at ${was}, where you did ${plan.repMin}+ the time before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
+      return ex.timed
+        ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at} and get back to ${plan.repMin}s+ in every hold.`
+        : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
+    case 'stuck':
+      return ex.timed
+        ? `Holds missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at} for ${plan.repMin}s+, then build back up.`
+        : `Reps missed at ${was} three workouts in a row. Take about 10% off, a rule of thumb: ${at} for ${plan.repMin}+ in every set, then build back up.`;
+    case 'back off':
+      return `Stalled at ${was}. About 10% off, a rule of thumb: ${at} for ${t?.repMin}${ex.timed ? 's' : ''}+ in every set, then build back up.`;
     case 'build':
       return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y.next)}, is a large step` : `The next step, ${fmtWIn(M, y.next - top)} ${UIn(M)}, is large`} for this load, so build every set to ${a.buildTo} here first.`;
     case 'up': {
@@ -146,7 +156,8 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       const where = {
         heaviest: 'the heaviest load available',
         bodyweight: 'your bodyweight',
-        fixed: 'a fixed load (load step 0)'
+        fixed: 'a fixed load (load step 0)',
+        step: 'as far as this load goes before the next one'
       }[y.at];
       // An assisted lift at no help: the unassisted lift with added load is what comes after the reps.
       const lead = y.unhelped ? 'With no help left' : `That is ${where}`;

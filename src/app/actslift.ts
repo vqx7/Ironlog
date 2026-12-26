@@ -35,6 +35,7 @@ import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import {
+  backOffAsk,
   refill,
   blockWords,
   distIn,
@@ -317,6 +318,14 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     rerenderKeepScroll();
     sayWith('liftLoading', { lift: itemName(b), plates: to === 'plates' });
+  },
+  bBackOff(t) {
+    const d = state.draft,
+      b = d?.ex[Number(t.dataset.b)];
+    if (!d || !b || !backOffAsk(d, b)) return;
+    act(() => refreshBlock(b, true), { inProgress: true, undo: true });
+    rerenderKeepScroll();
+    sayWith('backedOff', { lift: itemName(b) });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);

@@ -29,6 +29,17 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Load Due" on "Today", and "due a step up" in "Coach" and on "Stats", show only when your target really goes up in
   weight. When more reps come first, they say "Next: more reps."
 - "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
+- The next weight fits the lift. The usual step stays, and half of it is taken only where a whole one would leave you 3 or
+  more reps short, or where you've already had to come back down from one: 65 lb x 5 on an overhead press goes to 70, not
+  75. Dumbbells with no pair in between wait and build reps, never "15 lb for 1+ reps".
+- A weight that is too heavy comes down after two workouts under your range, not four, or at once when a step up left you 3
+  or more reps short, and never below one you've already done in that range. One bad day at a weight you've done before never brings it down, and leaving early doesn't count as
+  failing.
+- On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
+  build back up. Before, the same weight could be asked for months.
+- A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
+  called stalled while you build back up.
+- A stack that moves 5 lb is read from your log, so a light cable raise isn't held at the same weight for 25 reps.
 - With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
   open in two tabs, it no longer misses a change made in the other one.
 - A finished workout is sent to your account once, not again the next time you open the app.

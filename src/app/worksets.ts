@@ -52,6 +52,7 @@ import {
   rirEst,
   sessLeftMin,
   stepLoad,
+  IDX,
   askFor,
   suggest,
   suggestCore,
@@ -67,7 +68,7 @@ import { effTarget, newRow, newSetAt, rowForNew, blockDone, madeLoad, nextSet, n
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, Target, Unit } from './types';
-import type { ExPoint, ExerciseLike } from './model';
+import type { ExPoint, ExerciseLike, Suggestion } from './model';
 import { unitAt } from './model';
 import { fmtE, setShort, rirShow, wasE } from './display';
 import { drawing } from './view';
@@ -633,16 +634,28 @@ export function takeBackMachine(d: { ex: DraftBlock[] }, cards: readonly DraftBl
   }
 }
 
+/** Whether a block's target is a load taken down about 10%, to build back up from. */
+const backedOff = (b: DraftBlock): boolean => b.tgt?.to != null;
+
+/** What "Back Off" would ask of a block instead, about 10% lighter: on a stalled lift asked for more reps at its load,
+    before its first set, in today's workout; null otherwise. */
+export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
+  if (d.past || d.editingId || d.deload || d.light || b.light || b.inj || b.tgt?.kind !== 'reps') return null;
+  if (!IDX().exStats[b.exId]?.stalled || b.sets.some(x => x.done && !x.warm)) return null;
+  const sg = suggest(b.exId, b.plan, { before: d.date, backOff: true });
+  return sg.why.k === 'back off' ? sg : null;
+}
+
 /* Re-run the suggestion for one block, for example after its heaviest
    available load changes. Only untouched sets take the new load. A row is
    untouched when it still holds the load the app suggested (b.sw, null when
    there was none). Drafts saved before r24 have no b.sw and fall back to
    the first undone row's load. Called inside a change given to act. */
-/** A block's suggestion read again, its untouched rows taking the new load. */
-export function refreshBlock(b: DraftBlock): void {
+/** A block's suggestion read again, its untouched rows taking the new load; one taken down by "Back Off" stays so. */
+export function refreshBlock(b: DraftBlock, backOff = backedOff(b)): void {
   const d = state.draft;
   if (!d || !b) return;
-  const sg = suggest(b.exId, b.plan, { deload: !!d.deload, light: !!d.light || !!b.light, before: d.date });
+  const sg = suggest(b.exId, b.plan, { deload: !!d.deload, light: !!d.light || !!b.light, before: d.date, backOff });
   Object.assign(b, {
     inj: sg.inj || null,
     hint: sg.text,
@@ -686,7 +699,7 @@ export function refreshEx(exId: string): void {
   const d = state.draft;
   if (!d || d.editingId) return;
   const todo = d.ex.filter(b => b.exId === exId && !b.sets.some(x => x.done));
-  if (todo.length) act(() => todo.forEach(refreshBlock), { inProgress: true });
+  if (todo.length) act(() => todo.forEach(b => refreshBlock(b)), { inProgress: true });
 }
 
 /** A plan item's change carried into the session in progress: the blocks of its lift not started yet take its range, effort, rest and step, when the item is the one the session's lift took its plan from (planFor's order, so a blank session's follows it too). */
@@ -740,7 +753,7 @@ export function unitWords(): void {
 export function blockWords(b: DraftBlock): void {
   const d = state.draft;
   if (!d || d.deload || d.light || b.light || b.inj) return;
-  const sg = suggestCore(b.exId, b.plan, { before: d.date });
+  const sg = suggestCore(b.exId, b.plan, { before: d.date, backOff: backedOff(b) });
   if (b.sw != null && sg.w != null && Math.abs(sg.w - b.sw) > EPS_SAME) return;
   Object.assign(b, {
     hint: sg.text,

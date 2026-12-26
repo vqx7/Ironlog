@@ -4,7 +4,7 @@
    the log, the date or a cache takes the model as its first parameter
    (model.ts). */
 
-import type { Plan } from './types';
+import type { Plan, Target } from './types';
 import type { Ask, ExPoint, Exposure, ExerciseLike, Model, Suggestion, Why } from './model';
 import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
@@ -22,6 +22,8 @@ import {
   atLoad,
   e1inv,
   bestFit,
+  fitE,
+  FIT_MAX_RTF,
   jumpCap,
   lighter,
   offTarget,
@@ -44,7 +46,9 @@ import {
   heavierLoadIn,
   incOfIn,
   lighterLoadIn,
+  halfUpIn,
   loadGridIn,
+  lowerToIn,
   offGrid,
   progStepIn,
   rackStepIn,
@@ -54,15 +58,23 @@ import {
 } from './loadsteps';
 import { bwRefLoadIn } from './setread';
 import { builtOn, countedAt, triedAt } from './usual';
+import {
+  BACK_OFF,
+  badDay,
+  buildingTo,
+  doneUnder,
+  loweredAfterStep,
+  stuckRun,
+  tooBig,
+  tooHeavy,
+  triesOf
+} from './nextload';
+import type { Try } from './nextload';
 
 /* ---------- the engine's conventions ----------
    Each is a convention (docs/EVIDENCE.md), named once here and read by the
    rule it belongs to, below. */
 
-/** Just after a step up (no more than JUST_UP.steps steps), reps short by up to JUST_UP.short are the step's, not a drop. */
-export const JUST_UP = { steps: 1.5, short: 3 } as const;
-/** Sessions in a row under the range at one load that drop it, rising or not. */
-export const SHORT_RUN = 4;
 /** Reps maxed where the load cannot go up (the heaviest load available, a fixed load, bodyweight alone): every set past the top by REPS_MAXED.share of it, at least REPS_MAXED.min reps, is told to make each rep harder instead. */
 const REPS_MAXED = { min: 3, share: 0.4 } as const;
 /** A hold on a deload or a lighter day: about this share of last time's seconds (a convention; its words say "about two thirds"). */
@@ -71,6 +83,8 @@ const LIGHT_HOLD = 2 / 3;
 export const FIXED_RANGE = 3;
 /** Reps built before a large step: up to BUILD_PAST.share of the top of the range past it, at least BUILD_PAST.min. */
 export const BUILD_PAST = { min: 2, share: 0.25 } as const;
+/** The most reps built at a load whose next step is too big, before each rep is made harder instead: as far as an estimate reads. */
+export const BUILD_TOP = FIT_MAX_RTF;
 /** A first session borrowed from a close variation: one trained in the last KIN.days days, its estimate times KIN.compound or KIN.isolation, to err light. */
 export const KIN = { days: 120, compound: 0.8, isolation: 0.9 } as const;
 /* ---------- progression suggestion ---------- */
@@ -87,12 +101,13 @@ export const KIN = { days: 120, compound: 0.8, isolation: 0.9 } as const;
    140 x 4, 3, 3 (normal day: drop to 122.5), and after 100 x 15 one tap would
    log 90 x 15 on a "3 or more in reserve" day. Injury, a first session and timed holds keep their own lines. */
 /** How a suggestion is asked for: for a past session's date (`before`), as a deload, or as a lighter day, one eased
-    back into after an injury (Ease Back In) among them. */
+    back into after an injury (Ease Back In) among them; `backOff`, about 10% lighter where the lift has stalled. */
 type SuggestOpts = {
   before?: string | null | undefined;
   deload?: boolean | undefined;
   light?: boolean | undefined;
   ease?: boolean | undefined;
+  backOff?: boolean | undefined;
 };
 /** A lighter session's name in the engine's lines: a deload, a lift easing back after an injury, else a lighter day. */
 const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
@@ -131,6 +146,8 @@ interface SuggestCtx {
   tgtRir: number;
   early: boolean;
   tp: ExPoint[];
+  /** Its workouts since the last break as the next-load rules read them (nextload.ts), one with sets left out only where a set reached the range. */
+  tries: Try[];
 }
 
 /* Days since a lift was last done, by its newest session of any kind up to
@@ -228,7 +245,7 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
     // The load lifted earlier today is asked as it was, in the unit it was logged in (not 60 kg read as 135 lb).
     return core.same ? core : snapUnitIn(M, ex, plan, core);
   }
-  const base = coreAskIn(M, exId, plan, { ...opts, deload: false, light: false });
+  const base = coreAskIn(M, exId, plan, { ...opts, deload: false, light: false, backOff: false });
   /* A close variation's first session on a Lighter day or deload: 90% of the start, like any lighter day; back after a
      long break, said as the time away, as its first session is. */
   if (base.kin && base.w != null && base.w > 0) {
@@ -450,7 +467,25 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
      (read from its range's sessions alone, a plank loaded on its heavy day
      would pass for one never loaded). */
   const noAdd = !!ex.bw && !ex.assist && !(all || []).some(x => x.pts.some(p => p.w > EPS_SAME));
-  if (ex.timed) return suggestTimedIn(M, ex, plan, exps, opts, injM, seen, noAdd, away);
+  /* The first 3 sessions of a lift find its load (a convention): the
+     cap on a jump is 25% there, so a first guess well under what the
+     lifter can do moves up by what the estimate allows, not a step at a
+     time; a set rated RIR_CALL_TOP or more in reserve is read as
+     E1_MAX_RIR, which errs low, so from such sets it moves about a step a
+     session. A lift's first
+     sessions are counted since its last break or New machine or gym (all
+     is read from that mark), whatever their rep range (counted in the plan's
+     range only, a bench with 11 sessions whose range changed would be allowed
+     25%, 200 to 240, where 10% gives 220). */
+  let since = (all ?? []).length - 1;
+  while (all && since > 0 && !brokeAfterIn(M, exId, all[since - 1], all[since].date)) since--;
+  const early = !!all && all.length - since <= EARLY_SESSIONS;
+  /* Its workouts since then as the next-load rules read them, one short of its usual among them: a bad day is one of the
+     workouts a load is found too heavy by. */
+  const tries = triesOf(done, plan, all?.[since]?.date ?? '', x =>
+    ex.timed ? Math.max(...x.pts.map(p => p.w)) : builtOn(x, +plan.repMin)
+  );
+  if (ex.timed) return suggestTimedIn(M, ex, plan, exps, opts, injM, seen, noAdd, away, early ? [] : tries);
   if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M, ex, plan, T, injM, away);
   const last = exps[exps.length - 1],
     ws = last.pts;
@@ -506,20 +541,6 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
      offsets stay on real pin positions, and never jumps more than 10% (see
      jumpCap). A set called past 4 RIR is read as 4 here only, which errs low. */
   const tgtRir = +plan.rir || 0;
-  /* The first 3 sessions of a lift find its load (a convention): the
-     cap on a jump is 25% there, so a first guess well under what the
-     lifter can do moves up by what the estimate allows, not a step at a
-     time; a set rated RIR_CALL_TOP or more in reserve is read as
-     E1_MAX_RIR, which errs low, so from such sets it moves about a step a
-     session. A lift's first
-     sessions are counted since its last break or New machine or gym (all
-     is read from that mark), whatever their rep range (counted in the plan's
-     range only, a bench with 11 sessions whose range changed would be allowed
-     25%, 200 to 240, where 10% gives 220). */
-  const xs = all;
-  let since = xs.length - 1;
-  while (since > 0 && !brokeAfterIn(M, exId, xs[since - 1], xs[since].date)) since--;
-  const early = xs.length - since <= EARLY_SESSIONS;
   /* The reps a target is set from: last time's sets at the working load over the plan's sets, as done (V
      2026-11-04: "practical, realistic, helpful, not confusing"). One set under the range read as the bottom of it
      would make 185 x 10, 10, 5 (25 reps) ask more than 185 x 10, 9, 8 (27), "Beat 28 ... (a set
@@ -559,19 +580,22 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
     prevBest,
     tgtRir,
     early,
-    tp
+    tp,
+    tries
   };
   // The sets of the session shown as Last, for the Last column in the session: each case's result carries them.
-  const res =
+  const usual =
     sgSameDayIn(M, C) ||
     sgAfterReturnIn(M, C) ||
     sgEasyIn(M, C) ||
     sgPastRangeIn(M, C) ||
-    sgBelowRangeIn(M, C) ||
+    sgTooHeavyIn(M, C) ||
+    sgStuckIn(M, C) ||
     sgNoStep(C) ||
     sgTopOfRangeIn(M, C) ||
     sgBadDay(C) ||
     sgReps(C);
+  const res = (opts.backOff && sgBackOffIn(M, C, usual)) || usual;
   // A target for every set counts no fewer sets than last time's, as one of reps in total does.
   const tgt = res.tgt && res.tgt.kind === 'load' ? { ...res.tgt, n: tp.length } : res.tgt;
   return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
@@ -652,7 +676,7 @@ function sgAfterReturnIn(M: Model, C: SuggestCtx): Ask | null {
     .sort((a, b) => a - b);
   if (!rs.length) return null;
   const preR = Math.max(+plan.repMin, Math.min(+plan.repMax, rs[Math.floor((rs.length - 1) / 2)]));
-  const want = Math.min(e1inv(est, preR + Math.min(tgtRir, E1_MAX_RIR)) - bw, preTop);
+  const want = Math.min(loadForIn(M, ex, est, preR, tgtRir), preTop);
   const up = heavierLoadIn(M, ex, plan, top, cap != null ? Math.min(want, cap) : want);
   if (up == null) return null;
   const g = unitGridIn(M, ex, plan, top, up, true);
@@ -667,6 +691,11 @@ function sgAfterReturnIn(M: Model, C: SuggestCtx): Ask | null {
     last: lastS,
     tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest }
   };
+}
+
+/** The load, as typed (kg), that the lift's estimate fits to `reps` with `spare` in reserve, moving no more than `most` with its bodyweight share. */
+function loadForIn(M: Model, ex: ExerciseLike, est: number, reps: number, spare: number, most = Infinity): number {
+  return Math.min(e1inv(est, reps + Math.min(spare, E1_MAX_RIR)), most) - bwRefLoadIn(M, ex);
 }
 
 /* No history yet: an injury note, a start from a close variation, or the first-time line. */
@@ -715,11 +744,8 @@ function sgEasyIn(M: Model, C: SuggestCtx): Ask | null {
     const bwNow = bwRefLoadIn(M, ex);
     const topLoad = top + bwNow;
     if (est != null && topLoad > 0) {
-      const want =
-        Math.min(
-          e1inv(est, Math.round((+plan.repMin + +plan.repMax) / 2) + Math.min(tgtRir, E1_MAX_RIR)),
-          topLoad * jumpCap(ex, topLoad, early)
-        ) - bwNow;
+      const mid = Math.round((+plan.repMin + +plan.repMax) / 2);
+      const want = loadForIn(M, ex, est, mid, tgtRir, topLoad * jumpCap(ex, topLoad, early));
       let k = Math.floor((want - top) / step + EPS_SAME);
       /* Every set at 5 or more in reserve, the top of the scale: the estimate
          is a floor, so at least one real step, even past the cap (else 20 lb
@@ -774,11 +800,8 @@ function sgPastRangeIn(M: Model, C: SuggestCtx): Ask | null {
     const bwNow = bwRefLoadIn(M, ex);
     const topLoad = top + bwNow;
     if (est != null && topLoad > 0) {
-      const want =
-        Math.min(
-          e1inv(est, Math.round((+plan.repMin + +plan.repMax) / 2) + Math.min(tgtRir, E1_MAX_RIR)),
-          topLoad * jumpCap(ex, topLoad, early)
-        ) - bwNow;
+      const mid = Math.round((+plan.repMin + +plan.repMax) / 2);
+      const want = loadForIn(M, ex, est, mid, tgtRir, topLoad * jumpCap(ex, topLoad, early));
       const k = Math.floor((want - top) / step + EPS_SAME);
       const one = progStepIn(M, ex, plan, topLoad, top);
       // From a load off a rack read from its spacing: the heaviest of its weights the estimate allows, when more than the usual step.
@@ -802,76 +825,91 @@ function sgPastRangeIn(M: Model, C: SuggestCtx): Ask | null {
   return null;
 }
 
-/* Every top set under the range: drop to a load that fits it. */
-function sgBelowRangeIn(M: Model, C: SuggestCtx): Ask | null {
-  const { ex, plan, last, done, inRR, top, step, noAdd, topPts, lastR, lastS, basis, prevBest, tgtRir } = C;
-  /* Below the rep range. Every top set fell short of repMin, either by 2 or
-     more reps, or by any amount two sessions running at the same load. Adding
-     one rep a week from there never reaches the range, so drop the load to
-     what the same e1RM estimate says leaves repMin at the target RIR. Whole
-     steps down from the last load, so stacks stay on real pins. */
-  if (step > 0 && !noAdd && topPts.length && topPts.every(p => p.r < +plan.repMin)) {
-    const gap = +plan.repMin - Math.max(...topPts.map(p => p.r));
-    // The session before last time's, short of its usual or not: last time's is one of done.
-    const at = done.indexOf(last);
-    const prev = at >= 1 ? done[at - 1] : null;
-    /* Not a drop while the reps are coming up after a step up: a big
-       step for the load (a dumbbell, a small stack) starts below the range
-       on purpose, and dropping back made the load swing between two
-       numbers. Just after one step up, short by up to 3 is that; two
-       sessions short at one load drop only when the reps did not rise. */
-    const prevAt = prev ? prev.pts.filter(p => Math.abs(p.w - top) < EPS_SAME) : [];
-    const sumR = (a: readonly ExPoint[]): number => a.reduce((x, p) => x + p.r, 0);
-    const rising = prevAt.length > 0 && sumR(topPts.slice(0, prevAt.length)) > sumR(prevAt);
-    const justUp = !!prev && prev.topW < top - EPS_SAME && top - prev.topW <= step * JUST_UP.steps + EPS_SAME;
-    const repeat = !!prev && Math.abs(prev.topW - top) < EPS_SAME && prevAt.every(p => p.r < +plan.repMin) && !rising;
-    /* A range not yet trained: history at 5 x 5 under a 6 to 10 plan
-       asked for 122.5 x 16 reps over 3 sets, under the plan's minimum. The
-       first session in a new range sets its load from the estimate at once,
-       as a range moved down does. */
-    /* Four sessions in a row under the range at one load drop it, rising or
-       not (else 5, 5, 4, 4 then 5, 5, 5, 4 then 5, 5, 5, 5 keep the load for
-       weeks, each "rising"). */
-    let shortRun = 0;
-    for (let k = at; k >= 0; k--) {
-      const x = done[k];
-      if (Math.abs(x.topW - top) > EPS_SAME) break;
-      const at = atLoad(x.pts, x.topW);
-      if (!at.length || !at.every(p => p.r < +plan.repMin)) break;
-      shortRun++;
-    }
-    if ((gap >= CLEARLY_OFF && !(justUp && gap <= JUST_UP.short)) || repeat || !inRR || shortRun >= SHORT_RUN) {
-      /* The estimate every other load is found with (fitE): read with e1, which gives none past 12 reps
-         to failure, 100 x 12 x 3 at RIR 2 on 15 to 20 would have no estimate and hold at 100 where the same sets at
-         RIR 0 drop, so rating more in reserve on a set three reps short would keep the load. */
-      const est = bestFit(topPts, p => p.rq)?.est ?? null;
-      const bwNow = bwRefLoadIn(M, ex);
-      if (est != null) {
-        const want = e1inv(est, +plan.repMin + Math.min(tgtRir, E1_MAX_RIR)) - bwNow;
-        /* Whole steps down to the estimated load. None needed means the
-           estimate already puts this load at repMin for the target RIR: the
-           sets were stopped early, not too heavy, so the usual rep target
-           below applies instead of a forced drop. */
-        const k = Math.ceil((top - want) / step - EPS_SAME);
-        // From a load off a rack read from its spacing: the heaviest of its weights not past the estimate (12 lb to 10).
-        const nw = k >= 1 && offGrid(M, ex, plan, top) ? lighterLoadIn(M, ex, plan, top, want) : top - k * step;
-        if (k >= 1 && nw < top - EPS_SAME && (nw > 0 || (ex.bw && (nw >= 0 || ex.assist)))) {
-          const bestR = Math.max(...topPts.map(p => p.r));
-          return {
-            top,
-            w: nw,
-            why: { k: 'heavy', reps: bestR },
-            lastR,
-            basis,
-            last: lastS,
-            tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest },
-            down: true
-          };
-        }
-      }
-    }
-  }
-  return null;
+/* Too heavy (nextload.ts tooHeavy): the load the estimate of its last sets fits to the bottom of the range at the planned
+   effort, in whole steps down from it, so a stack stays on real pins, and only ever lighter: where the estimate says the
+   load fits, the sets were stopped early, and the usual rep target follows. Never under a load done in the range since
+   the last break, unless reps were missed there after it (doneUnder): one bad workout after 185 x 8, 8, 8 goes back to
+   185, not to the 170 its own sets come to. In a range not trained yet, and in a lift's
+   first workouts, whose load is still being found, one workout with every set CLEARLY_OFF or more under is enough, but for
+   one bad day at a load done in the range before
+   (history at 5 x 5 under a 6 to 10 plan would ask for 122.5 x 16 reps over 3 sets, under the plan's own minimum). */
+function sgTooHeavyIn(M: Model, C: SuggestCtx): Ask | null {
+  const { ex, plan, tries, inRR, early, step, noAdd, lastR, lastS, basis, prevBest, tgtRir } = C;
+  const a = tries[tries.length - 1],
+    before = tries[tries.length - 2],
+    lo = +plan.repMin;
+  if (!a || !(step > 0) || noAdd || !a.under) return null;
+  const finding =
+    !inRR || (early && lo - a.best >= CLEARLY_OFF && !(before && a.w > before.w + EPS_SAME) && !badDay(tries, a.x));
+  if (!finding && !tooHeavy(tries, lo)) return null;
+  /* The estimate every other load is found with (fitE): read with e1, which gives none past 12 reps
+     to failure, 100 x 12 x 3 at RIR 2 on 15 to 20 would have no estimate and hold at 100 where the same sets at
+     RIR 0 drop, so rating more in reserve on a set three reps short would keep the load. */
+  const est = bestFit(a.every, p => p.rq)?.est ?? null;
+  // With every set missed there is nothing to read it from: back to the load before.
+  const fits = est != null ? loadForIn(M, ex, est, lo, tgtRir) : before && before.w < a.w ? before.w : a.w;
+  const nw = downToIn(M, C, a.w, Math.max(fits, doneUnder(tries, a.w) ?? fits), finding);
+  if (nw == null) return null;
+  return {
+    top: a.w,
+    w: nw,
+    why: { k: 'heavy', reps: a.best },
+    lastR,
+    basis,
+    last: lastS,
+    tgt: { kind: 'load', w: nw, repMin: lo, prevBest },
+    down: true
+  };
+}
+
+/** The heaviest load at or under `want` and under `w`, or null where the lift has none (or `want` is `w`): in whole steps while its load is being found (`whole`), else by the loads it has. */
+function downToIn(M: Model, C: Pick<SuggestCtx, 'ex' | 'plan'>, w: number, want: number, whole = false): number | null {
+  const { ex, plan } = C;
+  if (!(want < w - EPS_SAME)) return null;
+  const step = incOfIn(M, ex, plan, w);
+  // More help on an assisted lift has no list of its own.
+  const nw =
+    ex.assist && w <= 0
+      ? w - Math.ceil((w - want) / step - EPS_SAME) * step
+      : (whole ? lighterLoadIn : lowerToIn)(M, ex, plan, w, Math.max(0, want));
+  return nw < w - EPS_SAME && (nw > 0 || (!!ex.bw && (nw >= 0 || !!ex.assist))) ? nw : null;
+}
+
+/* Stuck on one number of reps (nextload.ts stuckRun): about 10% off the load moved, then built back up (a rule of
+   thumb, as its words say). The load to get back to is kept with the target (`to`), so the lift is not called stalled on
+   the way. On bodyweight alone there is nothing to take off, so its reps go on being built. */
+function sgStuckIn(M: Model, C: SuggestCtx): Ask | null {
+  const { plan, tries, step, noAdd } = C;
+  if (!(step > 0) || noAdd || !stuckRun(tries, plan)) return null;
+  return backOffFrom(M, C, tries[tries.length - 1].w, 'stuck');
+}
+
+/* The same on a rep range, only where the lifter takes it (the workout card's "Back Off"): a lift that reads as stalled
+   and would be asked for more reps at its load. */
+function sgBackOffIn(M: Model, C: SuggestCtx, usual: Ask): Ask | null {
+  const { exId, plan, top } = C;
+  if (!['beat', 'build'].includes(usual.why.k) || +plan.repMin === +plan.repMax) return null;
+  return IDXIn(M).exStats[exId]?.stalled ? backOffFrom(M, C, top, 'back off') : null;
+}
+
+/** About 10% off load `w`, to build back to it; null where the lift has no lighter load. */
+function backOffFrom(M: Model, C: SuggestCtx, w: number, k: 'stuck' | 'back off'): Ask | null {
+  const { ex, plan, lastR, lastS, basis, prevBest } = C;
+  const bw = bwRefLoadIn(M, ex),
+    to = (w + bw) * BACK_OFF - bw;
+  if (ex.bw && !ex.assist && !(w > EPS_SAME)) return null;
+  const nw = downToIn(M, C, w, to);
+  if (nw == null) return null;
+  return {
+    top: w,
+    w: nw,
+    why: { k },
+    lastR,
+    basis,
+    last: lastS,
+    tgt: { kind: 'load', w: nw, repMin: +plan.repMin, prevBest, to: w },
+    down: true
+  };
 }
 
 /* A lift with no load to go up to, by where its sets stand: under the range, in it, or so far past it (REPS_MAXED) that
@@ -918,135 +956,158 @@ function sgNoStep(C: SuggestCtx): Ask | null {
   return null;
 }
 
-/* Every top set at the top of the range: the next load (or more reps first when the step is large).
-   With an estimate, reps to failure at the last load are read too: a null
-   there (no estimate) reads as 0 in the subtraction, which the casts let
-   TypeScript accept. */
+/* Every planned set at the top of the range: one step up, or more reps first where the step is large for the load.
+   Where the usual step would land far under the range (nextload.ts tooBig), or the lift has already had to come down from
+   one, half of it is taken instead, on a lift that has a load there; on one with none (dumbbells 5 lb apart, a stack) the
+   step waits and the reps go on building until it lands well enough, to BUILD_TOP, and then each rep is made harder, as
+   at the heaviest load. Where a step lands is read from the best set, in reps alone. A lift's first workouts, whose load
+   is still being found, take the usual step. */
 function sgTopOfRangeIn(M: Model, C: SuggestCtx): Ask | null {
-  const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, tp } = C;
-  if (planPts.every(p => p.r >= plan.repMax)) {
-    const n0 = capW(top + progStepIn(M, ex, plan, top + bwRefLoadIn(M, ex), top));
-    // On the step in the unit on screen before it is worded (unitGridIn), so the reps aimed for are those of the load shown.
-    const nw = ex.assist ? n0 : capW(unitGridIn(M, ex, plan, top, n0, false, true) ?? n0);
-    if (ex.assist) {
-      const aw = top < 0 ? Math.min(0, nw) : nw;
-      return {
-        top,
-        w: aw,
-        why: { k: 'up', big: false, cap: null },
-        lastR,
-        basis,
-        last: lastS,
-        tgt: { kind: 'load', w: aw, repMin: +plan.repMin, prevBest }
-      };
-    }
-    /* A step that is large for the load (5 lb on a 35 lb dumbbell is 14%)
-       costs more reps than the range has room for (found by a
-       simulated lifter following the app: 35 x 12 asked 40 for 8+, and 7
-       was all there was). The target at the new load is then what the
-       estimate says that load allows at the planned RIR, said as such, and
-       the reps build back up from there. */
-    /* A range under 3 reps wide (5 x 5, 3 x 3-5) is a fixed-rep plan: the
-       load goes up a step and the reps are repeated, as those programs say,
-       whatever the step costs (not reps past 5 at 50 kg instead of
-       52.5). A miss is caught by the drop below the
-       range. */
-    const wide = +plan.repMax - +plan.repMin >= FIXED_RANGE;
-    let aim = +plan.repMin;
-    const q = Math.min(tgtRir, E1_MAX_RIR);
-    const bwT = bwRefLoadIn(M, ex);
-    // Not on a bodyweight lift with no weigh-in, which has no total load to read the step against (as sgEasyIn).
-    if (!noE1(ex) && !(ex.bw && !(bwT > 0))) {
-      const est = bestFit(topPts, p => p.rq)?.est ?? null;
-      /* Only a step that costs 1.5 reps or more is large for the load (about
-         5% or more): a 5 lb step on a 5 x 5 at 225 costs under one, and
-         a fixed-rep plan goes up and repeats the reps, the drop below the
-         range catching a miss. Read against the planned RIR alone, a 5 x 5
-         at 335 with no RIR rated (read as 0) made 5 lb (1.5%) look like two
-         reps. */
-      const f = est ? rtfAt(est, nw + bwT) : null;
-      // f is read only from an estimate, so est is there, as the ! says.
-      const cost = f != null ? (rtfAt(est!, top + bwT) as number) - f : 0;
-      if (f != null && cost >= BIG_STEP_REPS && wide) {
-        const can = Math.floor(f - q + EPS);
-        if (can < aim) aim = Math.max(1, can);
-      }
-    }
-    // Not when every set was rated 5 or more in reserve: the estimate is only a floor there.
-    if (topPts.every(p => p.rir != null && p.rir >= RIR_CALL_TOP)) aim = +plan.repMin;
-    const big = aim < +plan.repMin;
-    /* Before such a step, a few more reps at this load first (not a cable
-       fly asked "20 kg for 9+" on a 10-15 plan, the app aiming under its own
-       range). The reps to build to are those that
-       make the new load reachable for the bottom of the range at the planned
-       RIR, by the same estimate, and at most a quarter of the top of the
-       range past it (at least 2). Once there, the step is taken, with the
-       lower aim if the estimate still says so (a plan of curls for 5 on 5 lb
-       dumbbell steps asked "aim for 1+" without this cap). */
-    if (big && nw + bwT > 0 && top + bwT > 0) {
-      const rn = +plan.repMin + q;
-      const need = e1At(nw + bwT, rn);
-      const ext2 = +plan.repMax + Math.max(BUILD_PAST.min, Math.round(+plan.repMax * BUILD_PAST.share));
-      const Z = Math.min(ext2, Math.ceil((rtfAt(need, top + bwT) as number) - q - EPS));
-      const minR = Math.min(...topPts.map(p => p.r));
-      if (Z > minR) {
-        return {
-          top,
-          w: top,
-          why: { k: 'build', next: nw },
-          lastR,
-          basis,
-          last: lastS,
-          tgt: {
-            kind: 'reps',
-            w: top,
-            total: tp.reduce((a, p) => a + p.r, 0),
-            n: tp.length,
-            rs: tp.map(p => p.r),
-            prevBest
-          },
-          buildTo: Z
-        };
-      }
-    }
+  const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, tp, early, tries } = C;
+  if (!planPts.every(p => p.r >= plan.repMax)) return null;
+  const bw = bwRefLoadIn(M, ex),
+    lo = +plan.repMin,
+    hi = +plan.repMax;
+  const usualFrom = (w: number): number => progStepIn(M, ex, plan, w + bw, w);
+  const usual = capW(top + usualFrom(top));
+  if (ex.assist) {
+    const aw = top < 0 ? Math.min(0, usual) : usual;
     return {
       top,
-      w: nw,
-      why: { k: 'up', big, cap },
+      w: aw,
+      why: { k: 'up', big: false, cap: null },
       lastR,
       basis,
       last: lastS,
-      tgt: { kind: 'load', w: nw, repMin: aim, prevBest }
+      tgt: { kind: 'load', w: aw, repMin: lo, prevBest }
     };
   }
-  return null;
+  // On the step in the unit on screen before it is worded (unitGridIn), so the reps aimed for are those of the load shown.
+  const shown = (w: number): number => capW(unitGridIn(M, ex, plan, top, w, false, true) ?? w);
+  // More reps at this load first, to `to` a set, before the load `next`.
+  const build = (next: number, to: number): Ask => ({
+    top,
+    w: top,
+    why: { k: 'build', next },
+    lastR,
+    basis,
+    last: lastS,
+    tgt: {
+      kind: 'reps',
+      w: top,
+      total: tp.reduce((a, p) => a + p.r, 0),
+      n: tp.length,
+      rs: tp.map(p => p.r),
+      prevBest
+    },
+    buildTo: to
+  });
+  /* No estimate on a bodyweight lift with no weigh-in, which has no total load to read the step against (as sgEasyIn),
+     and none to go by when every set was rated 5 or more in reserve, where it is only a floor. */
+  const reads = !noE1(ex) && !(ex.bw && !(bw > 0)) && !topPts.every(p => p.rir != null && p.rir >= RIR_CALL_TOP);
+  const best = Math.max(...topPts.map(p => p.r));
+  /** The reps `r` reps at this load say load `w` allows, in reps alone. */
+  const lands = (w: number, r: number): number | null => {
+    const est = reads ? fitE(top + bw, r, 0) : null;
+    return est == null ? null : rtfAt(est, w + bw);
+  };
+  /* Building back to a load it was taken down from, a lift has done every load on the way: the usual step, never past
+     that load, whatever failed before. */
+  const to = buildingTo(tries);
+  let nw = shown(to != null ? Math.min(usual, to) : usual);
+  if (!early) {
+    const far = (w: number, r = best): boolean => {
+      const n = lands(w, r);
+      return n != null && tooBig(n, lo);
+    };
+    const failed = to == null && loweredAfterStep(tries, usualFrom);
+    if (failed || far(nw)) {
+      const half = halfUpIn(M, ex, plan, top, usual);
+      const next = half != null ? shown(half) : nw;
+      const fits = (r: number): boolean => !far(next, r);
+      if (!fits(best)) {
+        if (best >= BUILD_TOP)
+          return {
+            ...build(next, best),
+            why: {
+              ...repsOnly(plan, topPts, { at: 'step', unhelped: false, bare: false }),
+              stage: 'past',
+              most: BUILD_TOP
+            },
+            buildTo: undefined
+          };
+        let r = best + 1;
+        while (r < BUILD_TOP && !fits(r)) r++;
+        return build(next, r);
+      }
+      nw = next;
+    }
+  }
+  /* A step that is large for the load (5 lb on a 35 lb dumbbell is 14%)
+     costs more reps than the range has room for (found by a
+     simulated lifter following the app: 35 x 12 asked 40 for 8+, and 7
+     was all there was). The target at the new load is then what the
+     estimate says that load allows at the planned RIR, said as such, and
+     the reps build back up from there. */
+  /* A range under 3 reps wide (5 x 5, 3 x 3-5) is a fixed-rep plan: the
+     load goes up a step and the reps are repeated, as those programs say
+     (not reps past 5 at 50 kg instead of 52.5), but for a step that is too big (above). */
+  const wide = hi - lo >= FIXED_RANGE;
+  let aim = lo;
+  const q = Math.min(tgtRir, E1_MAX_RIR);
+  const est = reads ? (bestFit(topPts, p => p.rq)?.est ?? null) : null;
+  /* Only a step that costs 1.5 reps or more is large for the load (about
+     5% or more): a 5 lb step on a 5 x 5 at 225 costs under one, and
+     a fixed-rep plan goes up and repeats the reps. Read against the planned RIR alone, a 5 x 5
+     at 335 with no RIR rated (read as 0) made 5 lb (1.5%) look like two
+     reps. */
+  const f = est ? rtfAt(est, nw + bw) : null;
+  // f is read only from an estimate, so est is there, as the ! says; with one, the reps it gives are a number (the cast).
+  const cost = f != null ? (rtfAt(est!, top + bw) as number) - f : 0;
+  if (f != null && cost >= BIG_STEP_REPS && wide) {
+    const can = Math.floor(f - q + EPS);
+    if (can < aim) aim = Math.max(1, can);
+  }
+  const big = aim < lo;
+  /* Before such a step, a few more reps at this load first (not a cable
+     fly asked "20 kg for 9+" on a 10-15 plan, the app aiming under its own
+     range). The reps to build to are those that
+     make the new load reachable for the bottom of the range at the planned
+     RIR, by the same estimate, and at most a quarter of the top of the
+     range past it (at least 2). Once there, the step is taken, with the
+     lower aim if the estimate still says so. With an estimate the reps it gives are a number, as the cast says. */
+  if (big && nw + bw > 0 && top + bw > 0) {
+    const need = e1At(nw + bw, lo + q);
+    const ext2 = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
+    const Z = Math.min(ext2, Math.ceil((rtfAt(need, top + bw) as number) - q - EPS));
+    if (Z > Math.min(...topPts.map(p => p.r))) return build(nw, Z);
+  }
+  return {
+    top,
+    w: nw,
+    why: { k: 'up', big, cap },
+    lastR,
+    basis,
+    last: lastS,
+    tgt: { kind: 'load', w: nw, repMin: aim, prevBest }
+  };
 }
 
-/* A bad day under the range at a load done in it before: the bottom of the range again. */
+/* One bad day at a load already done in the range since the lift's last break: the bottom of the range in every set
+   again, not one rep more than the bad day ("19+ reps" with 5, 5, 4, 4 in grey after 7, 7, 6, 6). A second in a row is
+   too heavy (above). */
 function sgBadDay(C: SuggestCtx): Ask | null {
-  const { plan, last, done, top, topPts, lastR, lastS, basis, prevBest } = C;
-  /* A bad day at a load already done in the range (not "19+ reps" with 5,
-     5, 4, 4 in grey after 7, 7, 6, 6 then 5, 5, 4, 4): every set
-     under the range, the session before at this load in it. The target is
-     the bottom of the range in every set again, not one rep more than the
-     bad day. */
-  {
-    // The session before, short of its usual or not, as in sgBelowRangeIn.
-    const at = done.indexOf(last);
-    const prv = at >= 1 ? done[at - 1] : null;
-    const pAt = prv && Math.abs(prv.topW - top) < EPS_SAME ? atLoad(prv.pts, top) : [];
-    if (topPts.length && topPts.every(p => p.r < +plan.repMin) && pAt.length && pAt.every(p => p.r >= +plan.repMin))
-      return {
-        top,
-        w: top,
-        why: { k: 'bad day' },
-        lastR,
-        basis,
-        last: lastS,
-        tgt: { kind: 'load', w: top, repMin: +plan.repMin, prevBest }
-      };
-  }
-  return null;
+  const { plan, last, tries, top, lastR, lastS, basis, prevBest } = C;
+  if (!badDay(tries, last)) return null;
+  return {
+    top,
+    w: top,
+    why: { k: 'bad day' },
+    lastR,
+    basis,
+    last: lastS,
+    tgt: { kind: 'load', w: top, repMin: +plan.repMin, prevBest }
+  };
 }
 
 /* Otherwise: beat last time's reps at the same load. */
@@ -1197,7 +1258,8 @@ function suggestTimedIn(
   injM: string | null,
   all: Exposure[] | null | undefined,
   noAdd: boolean,
-  away: number
+  away: number,
+  tries: readonly Try[]
 ): Ask {
   opts = opts || {};
   if (!exps || !exps.length) {
@@ -1253,24 +1315,42 @@ function suggestTimedIn(
     };
   const step = incOfIn(M, ex, plan, at);
   const cap = capOfIn(M, ex, plan, at);
+  const lo = +plan.repMin;
+  const goTo = (w: number, why: Why, more?: Partial<Target>): Ask => ({
+    ...was,
+    w,
+    why,
+    tgt: {
+      kind: 'load',
+      w,
+      repMin: lo,
+      n: Math.min(topPts.length, +plan.sets || topPts.length),
+      prevBest: null,
+      ...more
+    }
+  });
+  /* As any lift's reps are read, a tenth of the time for a rep (nextload.ts), its workouts after the first ones: too
+     heavy, one step down, since a hold has no estimate to fit it by; stuck on one number of seconds, about 10% off. */
+  const a = tries[tries.length - 1];
+  if (a && step > 0 && !noAdd) {
+    const lower = (to: number): number | null => {
+      const w = ex.assist && a.w <= 0 ? a.w - step : lowerToIn(M, ex, plan, a.w, Math.max(0, to));
+      return w < a.w - EPS_SAME && (w > 0 || ex.bw) ? w : null;
+    };
+    const heavy = tooHeavy(tries, lo, true) ? lower(a.w - step) : null;
+    if (heavy != null) return { ...goTo(heavy, { k: 'heavy', reps: a.best }), top: a.w, down: true };
+    const off = stuckRun(tries, plan) ? lower(a.w * BACK_OFF) : null;
+    if (off != null) return { ...goTo(off, { k: 'stuck' }, { to: a.w }), top: a.w, down: true };
+  }
+  // The planned holds decide a step and set the time to beat: one past the plan's count never holds either back.
+  const planned = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));
   /* A hold at bodyweight, never loaded (noAdd, read by the caller from the whole log), builds time as a bodyweight
      lift builds reps: asked to add a plate at the top of its range, a plank held at
      bodyweight missed its target every session. */
-  if (step > 0 && !noAdd && topPts.every(p => p.r >= plan.repMax) && !atCapOfIn(M, ex, plan, at, cap)) {
-    const nw = cap != null ? Math.min(at + step, cap) : at + step;
-    return {
-      ...was,
-      w: nw,
-      why: { k: 'up', big: false, cap },
-      tgt: {
-        kind: 'load',
-        w: nw,
-        repMin: +plan.repMin,
-        n: Math.min(topPts.length, +plan.sets || topPts.length),
-        prevBest: null
-      }
-    };
-  }
+  if (step > 0 && !noAdd && planned.every(p => p.r >= plan.repMax) && !atCapOfIn(M, ex, plan, at, cap))
+    return goTo(cap != null ? Math.min(at + step, cap) : at + step, { k: 'up', big: false, cap });
+  // One bad day at a load held for the range before: the bottom of the range again (sgBadDay).
+  if (!noAdd && badDay(tries, last)) return goTo(at, { k: 'bad day' });
   // As the reps on bodyweight read (sgNoStep): build to the range, past its top, then a harder hold once well past it.
   return {
     ...was,
@@ -1278,9 +1358,9 @@ function suggestTimedIn(
     tgt: {
       kind: 'reps',
       w: at,
-      total: topPts.reduce((a, p) => a + p.r, 0),
-      n: topPts.length,
-      rs: topPts.map(p => p.r),
+      total: planned.reduce((t, p) => t + p.r, 0),
+      n: planned.length,
+      rs: planned.map(p => p.r),
       prevBest: null
     }
   };

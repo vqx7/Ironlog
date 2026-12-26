@@ -268,6 +268,8 @@ export function cleanTgt(t: Raw): Target | null {
     const v = t[k];
     o[k] = v == null ? null : isNum(numOr(v, NaN)) ? numOr(v, 0) : null;
   }
+  const to = numOr(t.to, NaN);
+  if (isNum(to)) o.to = to;
   const rs = arr(t.rs);
   if (rs)
     o.rs = rs.slice(0, LIMITS.sets).map(v => {

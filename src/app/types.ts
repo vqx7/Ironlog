@@ -173,12 +173,14 @@ export interface LoggedSet {
 export type Asked = [number | null, number | null];
 
 /** What a workout asked of a lift, as its target line said it: `r` reps at load `w`, over its first `n` sets in total
-    (`reps`) or in each of them (`load`). Judged by judge.ts alone. */
+    (`reps`) or in each of them (`load`). Judged by judge.ts alone. `to`, when the load was taken down to build back up:
+    the load to get back to. */
 export interface Goal {
   kind: 'load' | 'reps';
   w: number;
   r: number;
   n: number;
+  to?: number | undefined;
 }
 
 /** One exercise in a saved session: its sets, the planned range at the time
@@ -539,6 +541,8 @@ export interface Target {
   n?: number | null | undefined;
   rs?: number[] | undefined;
   prevBest?: number | null | undefined;
+  /** The load to build back to, after about 10% off (Goal's `to`). */
+  to?: number | undefined;
 }
 
 /** One exercise in the session in progress: its plan, its rows, the target

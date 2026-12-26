@@ -27,7 +27,7 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'); const APP = path.join(ROOT, 'src', 'app');
 // CL-1 (2.39) split engine.ts and analytics.ts by job; the modules split out are measured as the ones they left were.
-const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'prs', 'trend', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
+const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
 // The wide histories (tests/wide.js), in batches of 100 (each batch's calls are about 100 MB as text).
 const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // The engine's functions that take no model and that the digest calls (tests/wide.js), run in Node beside the adapters,
@@ -156,7 +156,7 @@ const EXTRA = {
       [{ plan, sets: three, tgt: { kind: 'load', w: 82.5, repMin: 8, n: 2 } }], [{ plan: { ...plan, sets: 0 }, sets: three.slice(1, 3), tgt: { kind: 'load', w: 82.5, repMin: 8 } }], [{ plan, sets: [], tgt: { kind: 'reps', w: 80, total: 0 } }], [{ plan, sets: three, tgt: { kind: 'load' } }]]; },
   easesBack: (s, ids) => { const t = window.__ironlog.today(); return ids.flatMap(id => [[id], [id, { before: t }], [id, { before: t, deload: true }]]); },
   // (byEx is a plain object: an id such as "constructor" would find Object's, as wide.js says.)
-  askFor: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }]]); },
+  askFor: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }], [id, L.planFor(id), { before: t, backOff: true }], [id, { ...L.planFor(id), sets: 5, repMin: 5, repMax: 5 }]]); },
   easing: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.map(id => L.EX(id)).filter(e => e && e.id).flatMap(e => [[e, t], [e, L.addDays(t, -30)], [e, L.addDays(t, 30)]]); },
   // 2.37 (ST-6): This block vs last, by the log's own block length.
   blocks: () => [[]],
@@ -556,6 +556,17 @@ const VARIATION_SCENARIOS = [
     const last = { exId: 'standCalf', rr, sets: did.map(row), goal };
     return { ...h, ids: ['standCalf', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], draft: null, settings: { ...h.raw.settings, restWeeks: [] },
       sessions: [...[-21, -14].map(n => ses(n, [{ exId: 'standCalf', rr, sets: was.map(row) }])), ses(-7, [last, ...(twice ? [{ ...last, sets: [row([84, 9])] }] : [])])] } };
+  }),
+  // 2.97: the next load. A 5 x 5 taken down about 10% (its goal's `to`) and on its way back, then back there; and a lateral
+  // raise at 30 reps on dumbbells whose next pair is still out of reach.
+  ...[
+    ['bench', [5, 5], [[195, 4], [195, 4], [195, 4], [175, 5, 195], [185, 5, 195]]],
+    ['bench', [5, 5], [[195, 4], [195, 4], [195, 4], [175, 5, 195], [185, 5, 195], [195, 5, 195], [200, 5]]],
+    ['dbLateral', [12, 15], [[5, 15], [5, 20], [5, 25], [5, 30]]]
+  ].map(([exId, rr, log]) => h => {
+    const kg = w => w * 0.45359237, R = { id: 'nlR', name: 'One Day', schedule: 'weekly', days: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'nl' + i, name: i ? 'Rest' : 'Day', rest: !!i, items: i ? [] : [{ uid: 'nlu', exId, sets: 3, repMin: rr[0], repMax: rr[1], rir: 1, rest: 120, ss: null }] })) };
+    return { ...h, ids: [exId, ...h.ids], raw: { ...h.raw, exercises: [], routines: [R], activeRoutineId: 'nlR', injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], draft: null, gyms: undefined, settings: { ...h.raw.settings, unit: 'lb', restWeeks: [], todayStart: 'plan' },
+      sessions: log.map(([w, r, to], i) => ({ id: 'nls' + i, date: day(h.today, (i - log.length) * 7), dayIdx: 0, dayId: 'nl0', dayName: 'Day', routineId: 'nlR', notes: '', ex: [{ exId, rr, ps: 3, sets: [0, 1, 2].map(() => ({ w: kg(w), u: 'lb', r, rir: null, done: true })), ...(to ? { goal: { kind: 'load', w: kg(w), r: rr[0], n: 3, to: kg(to) } } : {}) }] })) } };
   }),
   // 2.97: a workout open on a lift whose last session had a warm-up and a drop set, so its own warm-up and drop rows read
   // that session's; and one begun before the day's other session of it.

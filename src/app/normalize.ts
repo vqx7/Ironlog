@@ -1107,7 +1107,8 @@ function goalField(g: Rec | null): { goal?: Goal } {
   const w = clampN(g.w, LOAD_MIN, LOAD_MAX, 0),
     r = Math.round(clampN(g.r, 0, LIMITS.reps * LIMITS.sets, 0)),
     n = Math.round(clampN(g.n, 0, LIMITS.sets, 0));
-  return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n } } : {};
+  const to = isNum(g.to) ? { to: clampN(g.to, LOAD_MIN, LOAD_MAX, 0) } : {};
+  return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n, ...to } } : {};
 }
 /** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
 const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);

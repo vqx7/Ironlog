@@ -201,6 +201,12 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
       for (const x of xs) {
         if (x.br) normal.length = 0;
         if (lighter(x)) continue;
+        /* A load the app itself took down (too heavy, or stuck) starts the lift's usual again in its range, as a break
+           does: read against the heavier workouts before it, one rep short at the new load would be a day below usual,
+           which sets no target, and the same lighter load would be asked again. */
+        const was = normal.filter(q => sameRR(q.rr, x.rr)).pop();
+        if (was && x.goal && x.goal.w < was.topW - EPS_SAME && x.topW < was.topW - EPS_SAME)
+          for (let i = normal.length - 1; i >= 0; i--) if (sameRR(normal[i].rr, x.rr)) normal.splice(i, 1);
         const prior = normal.filter(q => sameRR(q.rr, x.rr));
         const before = prior.slice(-USUAL_BEFORE);
         // A label cut the plan, so a labelled session is held to its own sets (above).

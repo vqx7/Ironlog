@@ -78,6 +78,7 @@ import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
   loadAhead,
+  backOffAsk,
   raisedByApp,
   blockProgress,
   calDueIdx,
@@ -192,6 +193,13 @@ const raisedAt = (b: DraftBlock): string | null => {
     next = loadAhead(b);
   return next != null && next > w + EPS_SAME ? `, now ${rowLoad(b, next)}` : ` at ${rowLoad(b, w)} or heavier`;
 };
+
+/** On a stalled lift not started yet, about 10% off in one tap (worksets.ts backOffAsk). */
+function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
+  const sg = backOffAsk(d, b);
+  if (sg?.w == null) return '';
+  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoad(b, sg.w)}</button> ${tipButton('About 10% off, a rule of thumb, then build back up.', 'Why back off')}`;
+}
 
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.
 /** Whether row i is at a load, typed or in gray. */
@@ -460,12 +468,15 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
 }
 
 /* Before the first tick the line keeps its space, blank (picture A of 2026-11-06): it appeared on that tick and
-   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. */
-function progressLine(b: DraftBlock, bi: number): Part {
+   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. What is
+   offered only until then is said in it, so the sets stay put as it goes too. */
+/** The reps done toward a block's target, or, before its first set, what it is offered. */
+function progressLine(d: Draft, b: DraftBlock, bi: number): Part {
   const p = blockProgress(b);
-  return p
-    ? html`<span class=${'tp' + (p.beat ? ' beat' : '')} id=${`tp-${bi}`} aria-hidden=${p.text ? nothing : 'true'}>${p.text || '\u00a0'}</span>`
-    : '';
+  if (!p) return '';
+  const offer = p.text ? '' : backOffOffer(d, b, bi),
+    said = p.text || offer;
+  return html`<span class=${'tp' + (p.beat ? ' beat' : '') + (offer ? ' offer' : '')} id=${`tp-${bi}`} aria-hidden=${said ? nothing : 'true'}>${said || '\u00a0'}</span>`;
 }
 
 /* Facts joined on one line (last time and the heaviest set, V 2026-12-02): each kept whole while it fits, a dot between
@@ -540,7 +551,7 @@ function blockPart(
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b, at)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
+          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b, at)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(d, b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
       }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}

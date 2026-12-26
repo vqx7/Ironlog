@@ -291,6 +291,20 @@ raise was too much, the next target is read at the goal's own load. A load the a
 A workout saved before 2.97 holds no goal and is read as it was. More load is said to be due only where the lift's target
 is at more load (`raisesLoad`, engine.ts): "Load Due", "Room to add load" and "due a step up" all read it, and Today,
 Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
+One function gives the next load (V's yes of 2026-12-24; 2.97; nextload.ts and engine.ts; `tests/nextload.js`). First what was
+ruled before stands: an injury, the same lift twice in a day, a way back after a break, a lift's first three workouts, a
+range just changed, bodyweight never loaded, a load that can't go up. Then, in this order: every set at the top of the range,
+up one step, V's 10 lb on a bar staying the usual one, and half of it only where a whole one would land 3 or more reps under
+the range or has already had to be taken back since the lift's last break (a step the lifter set is never halved; with no
+half, reps build to 30, then harder reps); too heavy, every set under both what was asked and the range twice in a row, or
+once by 3 or more at a load just stepped up to and never done before, down to the load the estimate fits to the bottom of the
+range, never under the heaviest one done in the range since that break unless reps were missed there after it (`doneUnder`); one number of reps missed three workouts in a row at one load, about 10% off and back by the usual steps; else the same
+load. One bad day at a load done before is not too heavy. Leaving early is not failing: a workout with sets left out counts
+toward none of these, and a set in the range done in one shows the load can be done. A lift on its way back to the load it was
+taken down from is not stalled (`to`, kept with what was asked), and a stalled lift on a rep range is offered the same 10% on
+its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same lines in seconds, a tenth of the
+time for a rep. The spacing of a stack's plates is read from the loads logged on it where they are closer than the usual step
+(NEW-422), as a rack's is.
 One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
 the count and Finish read the rows and what each set was asked for (`sg`), never what is pending (`raisedByApp`,
 `loadAhead`, worksets.ts). So rating or correcting a set later, unticking and ticking it, or a later set bringing the load

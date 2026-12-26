@@ -190,13 +190,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       ok(t.rows.every(r => r.w === w) && (n === 2 || (t.tgt && t.tgt.kind === 'reps' && t.tgt.total === 15)), `P-10 ${why} of 200 x 5 x 3 on 6-10, one short: ${w} lb${n === 1 ? ' and 15 reps to beat (a guard)' : ', down in whole steps'}`, t);
       await Q.ctx.close(); await Q.browser.close();
     }
-    // With the reps creeping up, four sessions short at one load drop it, and three hold.
+    // With the reps creeping up, each workout more than the one before: the load holds, however many are short (2.97).
     const CREEP = [[4, 4, 4], [4, 4, 5], [4, 5, 5], [5, 5, 5]].map(rs => rs.map(r => [200, r, 2]));
-    for (const [from, w] of [[1, 200], [0, down]]) {
+    for (const [from, w] of [[1, 200], [0, 200]]) {
       const Q = await lifter(DAY_BENCH, CREEP.slice(from).map((sets, k, a) => [addD(DAY, -7 * (a.length - k)), 'A', [['bench', sets]]]));
       await startOn(Q, 0);
       const t = await shows(Q, 'bench');
-      ok(t.rows.every(r => r.w === w), `P-10 ${4 - from} sessions short at 200 lb with the reps creeping up to 5, 5, 5: ${w} lb${from ? ' (a guard: under four, the load holds)' : ''}`, t);
+      ok(t.rows.every(r => r.w === w), `P-10 ${4 - from} sessions short at 200 lb with the reps creeping up to 5, 5, 5: ${w} lb${from ? ' (a guard)' : ''}`, t);
       await Q.ctx.close(); await Q.browser.close();
     }
     // The first time in a range: 200 x 5 x 3 on a 3-5 day, then a 6-10 day never trained: down at once, to 190.
@@ -765,10 +765,11 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-34')) {
     /* No drop just after one step up while 3 or fewer reps short: a step that is large for the load starts below the
-       range on purpose. 210 x 4 x 3 just after 200 x 8 x 3 holds at 210; the same 210 x 4 x 3 twice drops, to what its
-       estimate gives for 6 at 2 in reserve: 210 x 36 / 31 = 244 lb, which gives 197, so 190 in whole steps from 210. */
+       range on purpose. 210 x 4 x 3 just after 200 x 8 x 3 holds at 210; the same 210 x 4 x 3 twice drops, back to
+       the 200 done for 8s, never to what its own estimate gives for 6 at 2 in reserve: 210 x 36 / 31 = 244 lb, so 195 (2.97). */
     const SHORT = [[210, 4, 2], [210, 4, 2], [210, 4, 2]];
-    const down = 210 - Math.ceil((210 - loadFor(e1(210, 4 + 2), 6 + 2)) / BAR_STEP_LB) * BAR_STEP_LB;
+    const down = 200;
+    ok(loadFor(e1(210, 4 + 2), 6 + 2) < down, 'P-34 the estimate of 210 x 4 alone would go under the 200 done');
     for (const [why, hist, w] of [['just after the step up from 200', [...weeks('A', USUAL8, 2).map(([x, k, e]) => [addD(x, -7), k, e]), [addD(DAY, -7), 'A', [['bench', SHORT]]]], 210], ['a second time at 210', [...weeks('A', USUAL8, 2).map(([x, k, e]) => [addD(x, -14), k, e]), [addD(DAY, -14), 'A', [['bench', SHORT]]], [addD(DAY, -7), 'A', [['bench', SHORT]]]], down]]) {
       const P = await lifter(DAY_BENCH, hist);
       await startOn(P, 0);
@@ -905,16 +906,16 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        next weight is the rack's next, and under the range the load drops on the rack, as with the app in the rack's
        unit. Each case is run in both units and must agree: 45 kg on 1 kg steps goes to 46 (never 47), a lateral raise
        at 24 kg to 25 (never held for more reps), 110 lb on 2.5 lb steps to 112.5, 30 kg with the plan's 10% jump on
-       2 kg steps to 32, and a lateral raise 2 reps under its range at 25 kg drops to 23. */
+       2 kg steps to 32, and a lateral raise 3 reps under its range at 25 kg, just stepped up to, drops to 23. */
     const KG = { u: 'kg', db: { lo: 1, hi: 50, st: 1 } };
     const top = (exId, w, r) => Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [[exId, [[w, r, 1], [w, r, 1], [w, r, 1]]]]]);
-    const under = [[20, 19], [22, 10], [22, 14], [25, 10]].map(([w, r], k) => [addD(DAY, -7 * (4 - k)), 'A', [['dbLateral', [[w, r, 1], [w, r, 1], [w, k === 2 ? 11 : r, 1]]]]]);
+    const under = [[20, 19], [22, 10], [22, 14], [25, 9]].map(([w, r], k) => [addD(DAY, -7 * (4 - k)), 'A', [['dbLateral', [[w, r, 1], [w, r, 1], [w, k === 2 ? 11 : r, 1]]]]]);
     for (const [name, gym, item, log, want] of [
       ['DB bench 45 kg x 12 x 3, dumbbells in 1 kg steps', KG, ['dbBench', 3, 8, 12, 1], top('dbBench', 45, 12), 46],
       ['lateral raise 24 kg x 15 x 3 on 12-15', KG, ['dbLateral', 3, 12, 15, 1], top('dbLateral', 24, 15), 25],
       ['DB bench 110 lb x 12 x 3, dumbbells in 2.5 lb steps', { u: 'lb', db: { lo: 2.5, hi: 150, st: 2.5 } }, ['dbBench', 3, 8, 12, 1], top('dbBench', 110, 12), 112.5 * LBK],
       ['DB bench 30 kg x 12 x 3 with a 10% jump, dumbbells in 2 kg steps', { u: 'kg', db: { lo: 2, hi: 50, st: 2 } }, ['dbBench', 3, 8, 12, 1, { jump: 10 }], top('dbBench', 30, 12), 32],
-      ['lateral raise at 25 kg x 10 x 3 on 12-16, under the range', { u: 'kg', db: { lo: 1, hi: 40, st: 1 } }, ['dbLateral', 3, 12, 16, 1], under, 23]
+      ['lateral raise at 25 kg x 9 x 3 on 12-16, under the range', { u: 'kg', db: { lo: 1, hi: 40, st: 1 } }, ['dbLateral', 3, 12, 16, 1], under, 23]
     ]) {
       const got = {};
       for (const unit of ['kg', 'lb']) {

@@ -26,15 +26,16 @@ type Read = { tv: number };
    session of any kind, logging an upper day would move a split squat's trend
    from +14% to +9% without a new split squat set). Only the sessions on the
    machine the lift was last done on (onMachine): another machine's are read
-   by none of these. The stall test reads
-   the same sessions (inRange). */
+   by none of these. Those on the way back to a load the lift was taken down from (building) are left out too: lighter on
+   purpose, they are no fall. The stall test reads
+   the same sessions, since the last of those (stallScopesIn). */
 export function trendScope<X extends Exposure>(every: readonly X[], anchor: string) {
   const exps = onMachine(every);
   const real = exps.filter(x => !lighter(x));
   const curRR = real.length ? real[real.length - 1].rr : null;
   let from = '';
   for (let i = 1; i < exps.length; i++) if (exps[i].br) from = exps[i].date;
-  const inRange = real.filter(x => sameRR(x.rr, curRR) && x.date >= from);
+  const inRange = real.filter(x => sameRR(x.rr, curRR) && x.date >= from && !x.building);
   const lastReal = real.length ? real[real.length - 1] : null;
   /* Its last session of any kind, a lighter one too: whether the lift is on a break today is read from it, as the
      engine reads a break (backDaysIn), since a deload is training. */
@@ -108,7 +109,11 @@ export function stallScopesIn(
   id: string,
   sc: Pick<ReturnType<typeof trendScope>, 'real' | 'curRR' | 'inRange' | 'lastReal' | 'from'>
 ): { rr: [number, number] | null; inR: Exposure[] }[] {
-  const out: { rr: [number, number] | null; inR: Exposure[] }[] = [{ rr: sc.curRR, inR: sc.inRange }];
+  // Since the lift was last building back to a load in that range: the workouts it was stuck in before are answered.
+  const since = (rr: [number, number] | null): string =>
+    sc.real.reduce((d, x) => (x.building && sameRR(x.rr, rr) ? x.date : d), '');
+  const read = (rr: [number, number] | null, xs: Exposure[]): Exposure[] => xs.filter(x => x.date > since(rr));
+  const out: { rr: [number, number] | null; inR: Exposure[] }[] = [{ rr: sc.curRR, inR: read(sc.curRR, sc.inRange) }];
   const last = sc.lastReal;
   if (!last) return out;
   const exact = (a: readonly number[] | null, b: readonly number[]): boolean => !!a && a[0] === b[0] && a[1] === b[1];
@@ -117,7 +122,10 @@ export function stallScopesIn(
       if (it.exId !== id) continue;
       const rr: [number, number] = [+it.repMin, +it.repMax];
       if (out.some(q => q.rr && exact(q.rr, rr))) continue;
-      const inR = sc.real.filter(x => sameRR(x.rr, rr) && x.date >= sc.from);
+      const inR = read(
+        rr,
+        sc.real.filter(x => sameRR(x.rr, rr) && x.date >= sc.from)
+      );
       if (inR.some(x => exact(x.rr, rr) && x.date >= addDays(last.date, -TREND_DAYS))) out.push({ rr, inR });
     }
   return out;

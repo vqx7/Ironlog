@@ -41,7 +41,13 @@ export function goalOf(b: Pick<DraftBlock, 'tgt' | 'sets' | 'plan'>): Goal | nul
     t.kind === 'reps'
       ? { kind: 'reps', w, r: (Number(t.total ?? 0) || 0) + 1, n: n > 0 ? n : rows }
       : // Every set the workout has, up to its plan's, and no fewer than last time.
-        { kind: 'load', w, r: Number(t.repMin ?? 0) || 0, n: Math.max(n, Math.min(rows, +b.plan.sets || rows)) };
+        {
+          kind: 'load',
+          w,
+          r: Number(t.repMin ?? 0) || 0,
+          n: Math.max(n, Math.min(rows, +b.plan.sets || rows)),
+          ...(t.to != null ? { to: t.to } : {})
+        };
   return g.r > 0 && g.n > 0 ? g : null;
 }
 

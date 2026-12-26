@@ -28,7 +28,7 @@ import {
 import { roundLoadIn } from './loads';
 import { isNum, EPS, EPS_SAME, MILLIONTHS } from './util';
 import { E1_MAX_RIR, LIGHTER_LOAD, jumpCap, jumpPct, repFloor, rtfAt, e1At } from './formulas';
-import { RACK, loadMode, noE1, rackKind } from './library';
+import { LOAD_STEPS, RACK, loadMode, noE1, rackKind } from './library';
 import { bwRefLoadIn } from './setread';
 /** Plates: a load within this many kilograms of a load the plates make is that load, at the least (a thousandth of a step before). */
 const PLATE_TOL_MIN = 1e-3;
@@ -356,6 +356,12 @@ export function incOfIn(
   return stepOfIn(M, ex, plan, at, true);
 }
 
+/** The step typed on a lift or in its plan, else the unit's default, in kg. */
+function setStepIn(M: Model, ex: ExerciseLike | null | undefined, plan: Pick<Plan, 'inc'> | null | undefined): number {
+  const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
+  return ex && ex.inc != null ? stepReadIn(M, ex.inc, ex.incU) : stepReadIn(M, pinc, planStepUnit(pinc));
+}
+
 /** A lift's load step in kg, with the step by equipment or, for the loads that exist (loadGridIn), without it. */
 function stepOfIn(
   M: Model,
@@ -364,8 +370,7 @@ function stepOfIn(
   at: number | null | undefined,
   byEquip: boolean
 ): number {
-  const pinc = plan && isNum(+plan.inc) ? +plan.inc : STEP_LB;
-  const v = ex && ex.inc != null ? stepReadIn(M, ex.inc, ex.incU) : stepReadIn(M, pinc, planStepUnit(pinc));
+  const v = setStepIn(M, ex, plan);
   if (ex && ex.inc == null && Math.abs(v - unitStepIn(M)) < EPS_SAME) {
     const L = gymRackIn(M, ex, plan);
     // From a load in hand, the next weight up by the one list (loadsForIn), as on a rack read from its spacing below.
@@ -601,6 +606,57 @@ function gridSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
   return listSnapIn(M, ex, plan, res);
 }
 
+/* A stack with loads between the usual ones (a 5 lb pin or add-on on a stack that moves 10): the lift's own log shows
+   it. A load lifted is a load the stack has, so its lighter loads and a half step up count by the largest spacing that
+   fits every load of its last RACK_READ_N workouts on this machine. The usual step up stays the equipment's (V, 2026-12-25). */
+/** The spacing a stack's own log shows, in kg, where it is finer than the lift's usual step and no step was set on the lift; else null. */
+function stackStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
+  if (loadMode(ex) !== 'stack' || ex.inc != null || Math.abs(setStepIn(M, ex, plan) - unitStepIn(M)) > EPS_SAME)
+    return null;
+  const usual = toDIn(M, incOfIn(M, ex, plan)) ?? 0;
+  const at = liftReadIn(M, ex.id)
+    .slice(-RACK_READ_N)
+    .flatMap(x => x.pts.map(p => (p.w > 0 ? (toDIn(M, p.w) ?? 0) : 0)))
+    .filter(w => w > 0 && onStep(w, TYPED_STEP));
+  const fits = (g: number): boolean =>
+    at.every(w => Math.abs((w - at[0]) / g - Math.round((w - at[0]) / g)) < RACK_FIT);
+  if (!(usual > 0) || fits(usual)) return null;
+  const g = LOAD_STEPS[UIn(M)].find(v => v < usual && fits(v));
+  return g != null ? fromDIn(M, g) : null;
+}
+
+/** The loads a bar makes between its usual steps, in kg, where Your gym lists no plates and no step was set; else null. */
+function barHalfIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
+  const bar = loadMode(ex) === 'total' && (ex.equip === 'barbell' || ex.equip === 'smith');
+  if (!bar || ex.inc != null || gymStepIn(M, ex) || plateGridIn(M, ex, plan)) return null;
+  const u = unitStepIn(M);
+  return Math.abs(setStepIn(M, ex, plan) - u) < EPS_SAME && incOfIn(M, ex, plan) > u + EPS_SAME ? u : null;
+}
+
+/* Half a step up, for where the usual one is too big: the heaviest load the lift has no further than half way to it. A
+   bar has one unless Your gym says no; a stack or a rack only where Your gym or the log shows it. A step the lifter set
+   is theirs, and is never halved. */
+/** The load half a step up from `at`, the usual step going to `to` (kg), or null where the lift has none. */
+export function halfUpIn(M: Model, ex: ExerciseLike, plan: Plan, at: number, to: number): number | null {
+  M = liftModelIn(M, ex);
+  if (ex.inc != null || Math.abs(setStepIn(M, ex, plan) - unitStepIn(M)) > EPS_SAME) return null;
+  const half = at + (to - at) / 2;
+  const own = heavierLoadIn(M, ex, plan, at, half);
+  if (own != null) return own;
+  const g = barHalfIn(M, ex, plan);
+  const k = g ? Math.floor((half - at) / g + EPS) : 0;
+  return g && k >= 1 ? at + k * g : null;
+}
+
+/** The heaviest load a lift has at or under `to` and under `from` (kg), a bar's by the loads it makes, not its usual step. */
+export function lowerToIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, to: number): number {
+  M = liftModelIn(M, ex);
+  const g = hereIn(M, ex, from) ? barHalfIn(M, ex, plan) : null;
+  if (!g) return lighterLoadIn(M, ex, plan, from, to);
+  const w = from - Math.max(1, Math.ceil((from - to) / g - EPS)) * g;
+  return Math.max(w, Math.min(loadFloorIn(M, ex), from));
+}
+
 /* When every set reaches the top of the range, the load goes up by whole
    multiples of the smallest step you can add, sized to about 2.5% of the
    load on compound lifts and 5% on isolation lifts. A fixed 5 lb was 20% on a
@@ -754,7 +810,8 @@ function loadsForIn(
      the rules that make targets count from the load as it is. A set's load in hand in a workout (inHand: minus and
      plus, a drop set, a warm-up, the next sets) has nothing after it, so its steps are counted from the nearest load
      the lift's step makes in its unit instead (85, 90, 95). */
-  const step = incOfIn(M, ex, plan, at);
+  // A stack by the spacing its own log shows, where that is finer (stackStepIn).
+  const step = stackStepIn(M, ex, plan) ?? incOfIn(M, ex, plan, at);
   const anchor = inHand ? unitAnchorIn(M, ex, at, step) : null;
   const from = anchor ?? at;
   // From a load in the other unit, one within the shown digit of a load here is that load (122.47 kg, 270 lb, is 122.5).
