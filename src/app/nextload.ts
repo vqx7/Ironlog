@@ -110,6 +110,10 @@ export function stuckRun(T: readonly Try[], plan: Plan): boolean {
   return +plan.repMin === +plan.repMax && run.length === STUCK_RUN && run.every(t => t.missed && same(t.w, run[0].w));
 }
 
+/** Whether not one set reached the bottom of the range, STUCK_RUN workouts in a row. */
+export const noneReached = (T: readonly Try[]): boolean =>
+  T.length >= STUCK_RUN && T.slice(-STUCK_RUN).every(t => t.under);
+
 /** The load a lift taken down about 10% is building back to, or null once it is back there (or was never taken down). */
 export function buildingTo(T: readonly Try[]): number | null {
   return T.reduce<number | null>((to, t) => {

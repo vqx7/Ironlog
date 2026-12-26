@@ -65,6 +65,7 @@ import {
   buildingTo,
   doneUnder,
   loweredAfterStep,
+  noneReached,
   stuckRun,
   tooBig,
   tooHeavy,
@@ -835,7 +836,7 @@ function sgPastRangeIn(M: Model, C: SuggestCtx): Ask | null {
    one bad day at a load done in the range before
    (history at 5 x 5 under a 6 to 10 plan would ask for 122.5 x 16 reps over 3 sets, under the plan's own minimum). */
 function sgTooHeavyIn(M: Model, C: SuggestCtx): Ask | null {
-  const { ex, plan, tries, inRR, early, step, noAdd, lastR, lastS, basis, prevBest, tgtRir } = C;
+  const { ex, plan, tries, inRR, early, step, noAdd, tgtRir } = C;
   const a = tries[tries.length - 1],
     before = tries[tries.length - 2],
     lo = +plan.repMin;
@@ -849,16 +850,21 @@ function sgTooHeavyIn(M: Model, C: SuggestCtx): Ask | null {
   const est = bestFit(a.every, p => p.rq)?.est ?? null;
   // With every set missed there is nothing to read it from: back to the load before.
   const fits = est != null ? loadForIn(M, ex, est, lo, tgtRir) : before && before.w < a.w ? before.w : a.w;
-  const nw = downToIn(M, C, a.w, Math.max(fits, doneUnder(tries, a.w) ?? fits), finding);
-  if (nw == null) return null;
+  return lighterFor(C, a, downToIn(M, C, a.w, Math.max(fits, doneUnder(tries, a.w) ?? fits), finding));
+}
+
+/** The ask at the lighter load `w`, for a load workout `a` found too heavy; null with no lighter one. */
+function lighterFor(C: SuggestCtx, a: Try, w: number | null): Ask | null {
+  const { plan, lastR, lastS, basis, prevBest } = C;
+  if (w == null) return null;
   return {
     top: a.w,
-    w: nw,
+    w,
     why: { k: 'heavy', reps: a.best },
     lastR,
     basis,
     last: lastS,
-    tgt: { kind: 'load', w: nw, repMin: lo, prevBest },
+    tgt: { kind: 'load', w, repMin: +plan.repMin, prevBest },
     down: true
   };
 }
@@ -878,11 +884,15 @@ function downToIn(M: Model, C: Pick<SuggestCtx, 'ex' | 'plan'>, w: number, want:
 
 /* Stuck on one number of reps (nextload.ts stuckRun): about 10% off the load moved, then built back up (a rule of
    thumb, as its words say). The load to get back to is kept with the target (`to`), so the lift is not called stalled on
-   the way. On bodyweight alone there is nothing to take off, so its reps go on being built. */
+   the way. On bodyweight alone there is nothing to take off, so its reps go on being built. Where no load is near 10% off
+   (light dumbbells) the lift stays while a set still makes the reps, and once none does the load is too heavy for it. */
 function sgStuckIn(M: Model, C: SuggestCtx): Ask | null {
   const { plan, tries, step, noAdd } = C;
   if (!(step > 0) || noAdd || !stuckRun(tries, plan)) return null;
-  return backOffFrom(M, C, tries[tries.length - 1].w, 'stuck');
+  const a = tries[tries.length - 1];
+  return (
+    backOffFrom(M, C, a.w, 'stuck') ?? (noneReached(tries) ? lighterFor(C, a, downToIn(M, C, a.w, a.w - step)) : null)
+  );
 }
 
 /* The same on a rep range, only where the lifter takes it (the workout card's "Back Off"): a lift that reads as stalled
@@ -1347,6 +1357,8 @@ function suggestTimedIn(
     if (heavy != null) return { ...goTo(heavy, { k: 'heavy', reps: a.best }), top: a.w, down: true };
     const off = stuckRun(tries, plan) ? nearestLowerIn(M, ex, plan, a.w, a.w * BACK_OFF) : null;
     if (off != null) return { ...goTo(off, { k: 'stuck' }, { to: a.w }), top: a.w, down: true };
+    const less = stuckRun(tries, plan) && noneReached(tries) ? lower(a.w - step) : null;
+    if (less != null) return { ...goTo(less, { k: 'heavy', reps: a.best }), top: a.w, down: true };
   }
   // The planned holds decide a step and set the time to beat: one past the plan's count never holds either back.
   const planned = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));

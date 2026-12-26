@@ -901,15 +901,17 @@ export function lighterLoadIn(
   let w: number;
   if (dn != null) w = Math.min(dn, Ls.floor(to) ?? dn);
   else w = roundLoadIn(M, to, true);
-  // At the bar itself nothing lighter exists, so `from` comes back and a deload keeps the bar.
-  const floor = loadFloorIn(M, ex);
+  /* At the bar itself nothing lighter exists, so `from` comes back and a deload keeps the bar; nor under the first pin of
+     a stack, or one step of anything else that takes a load: a Lighter Day at 10 lb on a cable is never 0 lb. */
+  const loaded = !ex.bw && !ex.assist;
+  const floor = Math.max(loadFloorIn(M, ex), loaded && dn != null ? from - dn : 0);
   if (w < floor - EPS_SAME) w = Math.min(floor, from);
   /* Nor under the lightest of a rack's dumbbells or bells: a Lighter
      day on 5 lb lateral raises is not "about 0 lb per dumbbell", nor on a
      2.5 lb, 2 kg or 1 kg one. */
   const gr = rackGridIn(M, ex, plan, from);
   if (gr && w < gridStep(M, gr, 0, 1) - EPS_SAME) w = Math.min(gridStep(M, gr, 0, 1), from);
-  return Math.max(0, w);
+  return loaded && !(w > 0) ? Math.max(0, from) : Math.max(0, w);
 }
 
 /* The heaviest of a lift's loads in its unit at or under `w`, as unitGridIn counts them: on the spacing of the loads

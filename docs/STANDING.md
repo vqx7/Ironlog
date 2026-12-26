@@ -29,6 +29,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 - Improve and simplify. No over-engineering; remove contradictions rather than add to them.
 - The code is the source of what the app does. The Guide is checked against the code and V's rulings, not the other
   way round.
+- Ironlog serves all lifters, with a focus on intermediate and experienced ones. Every number and suggestion must hold up
+  against research, real training plans and real practice, and make sense to the lifter who sees it, at every weight and on
+  all equipment. Passing the app's own tests isn't enough (V, 2026-12-26).
 - Tests check real behaviour and how features work together, in suites named for features, never by comparing with an
   old build or naming a suite after a release.
 - Build feature rules and tests with a principal engineer's judgment. Bring V only real decisions.

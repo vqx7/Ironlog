@@ -9383,11 +9383,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let w2;
     if (dn != null) w2 = Math.min(dn, Ls.floor(to) ?? dn);
     else w2 = roundLoadIn(M3, to, true);
-    const floor = loadFloorIn(M3, ex);
+    const loaded = !ex.bw && !ex.assist;
+    const floor = Math.max(loadFloorIn(M3, ex), loaded && dn != null ? from - dn : 0);
     if (w2 < floor - EPS_SAME) w2 = Math.min(floor, from);
     const gr = rackGridIn(M3, ex, plan, from);
     if (gr && w2 < gridStep(M3, gr, 0, 1) - EPS_SAME) w2 = Math.min(gridStep(M3, gr, 0, 1), from);
-    return Math.max(0, w2);
+    return loaded && !(w2 > 0) ? Math.max(0, from) : Math.max(0, w2);
   }
   function unitFloorIn(M3, ex, plan, w2) {
     if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
@@ -9911,6 +9912,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const run2 = T2.slice(-STUCK_RUN);
     return +plan.repMin === +plan.repMax && run2.length === STUCK_RUN && run2.every((t4) => t4.missed && same(t4.w, run2[0].w));
   }
+  var noneReached = (T2) => T2.length >= STUCK_RUN && T2.slice(-STUCK_RUN).every((t4) => t4.under);
   function buildingTo(T2) {
     return T2.reduce((to, t4) => {
       const goal = t4.x.goal?.to ?? to;
@@ -10322,23 +10324,26 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return null;
   }
   function sgTooHeavyIn(M3, C2) {
-    const { ex, plan, tries, inRR, early, step: step2, noAdd, lastR, lastS, basis, prevBest, tgtRir } = C2;
+    const { ex, plan, tries, inRR, early, step: step2, noAdd, tgtRir } = C2;
     const a2 = tries[tries.length - 1], before2 = tries[tries.length - 2], lo = +plan.repMin;
     if (!a2 || !(step2 > 0) || noAdd || !a2.under) return null;
     const finding = !inRR || early && lo - a2.best >= CLEARLY_OFF && !(before2 && a2.w > before2.w + EPS_SAME) && !badDay(tries, a2.x);
     if (!finding && !tooHeavy(tries, lo)) return null;
     const est = bestFit(a2.every, (p3) => p3.rq)?.est ?? null;
     const fits = est != null ? loadForIn(M3, ex, est, lo, tgtRir) : before2 && before2.w < a2.w ? before2.w : a2.w;
-    const nw = downToIn(M3, C2, a2.w, Math.max(fits, doneUnder(tries, a2.w) ?? fits), finding);
-    if (nw == null) return null;
+    return lighterFor(C2, a2, downToIn(M3, C2, a2.w, Math.max(fits, doneUnder(tries, a2.w) ?? fits), finding));
+  }
+  function lighterFor(C2, a2, w2) {
+    const { plan, lastR, lastS, basis, prevBest } = C2;
+    if (w2 == null) return null;
     return {
       top: a2.w,
-      w: nw,
+      w: w2,
       why: { k: "heavy", reps: a2.best },
       lastR,
       basis,
       last: lastS,
-      tgt: { kind: "load", w: nw, repMin: lo, prevBest },
+      tgt: { kind: "load", w: w2, repMin: +plan.repMin, prevBest },
       down: true
     };
   }
@@ -10352,7 +10357,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function sgStuckIn(M3, C2) {
     const { plan, tries, step: step2, noAdd } = C2;
     if (!(step2 > 0) || noAdd || !stuckRun(tries, plan)) return null;
-    return backOffFrom(M3, C2, tries[tries.length - 1].w, "stuck");
+    const a2 = tries[tries.length - 1];
+    return backOffFrom(M3, C2, a2.w, "stuck") ?? (noneReached(tries) ? lighterFor(C2, a2, downToIn(M3, C2, a2.w, a2.w - step2)) : null);
   }
   function sgBackOffIn(M3, C2, usual) {
     const { exId, plan, top } = C2;
@@ -10661,6 +10667,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (heavy != null) return { ...goTo(heavy, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
       const off2 = stuckRun(tries, plan) ? nearestLowerIn(M3, ex, plan, a2.w, a2.w * BACK_OFF) : null;
       if (off2 != null) return { ...goTo(off2, { k: "stuck" }, { to: a2.w }), top: a2.w, down: true };
+      const less = stuckRun(tries, plan) && noneReached(tries) ? lower(a2.w - step2) : null;
+      if (less != null) return { ...goTo(less, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
     }
     const planned = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));
     if (step2 > 0 && !noAdd && planned.every((p3) => p3.r >= plan.repMax) && !atCapOfIn(M3, ex, plan, at2, cap))

@@ -12,7 +12,7 @@
 //      not on a lift that isn't stalled, on one number of reps, once a set is done, or on a lighter day.
 //   5  A hold by the same rules, in seconds.
 //   6  26 weeks of lifters who do what is asked (NEXTLOAD_PART=1/4 runs a part): none stuck past three workouts on one
-//      number of reps, none asked for a load their equipment hasn't, none ending under where they began.
+//      number of reps (where no load is near a tenth off, none with not one set at the reps), none asked for a load their equipment hasn't, none ending under where they began.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -116,7 +116,12 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
       ['3. a 65 lb press: 60, not 55', 'ohp', [3, 10, 10], short(65), a => a.w === 60 && a.to === 65],
       ['3. 30 lb dumbbell curls: 25', 'dbCurl', [3, 10, 10], short(30), a => a.w === 25 && a.to === 30],
       // Where the next load down is as far from it as staying is, or further, there is nothing about 10% off: the reps go on being built.
-      ...[['dbLateral', 10], ['dbLateral', 15], ['dbLateral', 20], ['dbLateral', 25], ['pushdown', 20]].map(([id, w]) => [`3. ${id} at ${w} lb, whose next load down is a fifth off or more: it stays, to beat the 29 reps done`, id, [3, 10, 10], short(w), a => a.w === w && a.kind === 'reps' && a.total === 29])
+      ...[['dbLateral', 10], ['dbLateral', 15], ['dbLateral', 20], ['dbLateral', 25], ['ohCableExt', 20]].map(([id, w]) => [`3. ${id} at ${w} lb, whose next load down is a fifth off or more: it stays, to beat the 29 reps done`, id, [3, 10, 10], short(w), a => a.w === w && a.kind === 'reps' && a.total === 29]),
+      // None near it, and no set has made the reps in three workouts: the load is too heavy, however slowly the sets are getting better.
+      ['3. 15 lb dumbbells on 5 x 5, not one set at 5 in three workouts, each a little better: back to 10', 'dbLateral', [5, 5, 5], [[10, [5, 5, 5, 5, 5]], [15, [3, 3, 2, 2, 1]], [15, [4, 3, 3, 2, 2]], [15, [4, 4, 3, 2, 2]]], a => a.w === 10 && a.min === 5 && /stopped at 4 reps/.test(a.text)],
+      ['3. a guard: one set at 5 in the last of them, and it stays', 'dbLateral', [5, 5, 5], [[10, [5, 5, 5, 5, 5]], [15, [3, 3, 2, 2, 1]], [15, [4, 3, 3, 2, 2]], [15, [5, 4, 3, 2, 2]]], a => a.w === 15],
+      // A cable or a machine has no load under its first pin: a lighter one is that, never 0 lb.
+      ...[['deload', { deload: true }], ['light', { light: true }]].flatMap(([k, o]) => [['ohCableExt', 10], ['machPress', 10], ['ohCableExt', 5]].map(([id, w]) => [`3. ${id} at ${w} lb on a ${k} day: ${w}, not 0`, id, [3, 8, 12], [[w, [10, 10, 10]], [w, [11, 10, 10]]], a => a.w === w, o]))
     ]);
     // Done as asked, each workout as Finish keeps it: up by the usual 10 to 195, then by 5, as the 10 from 185 had to be taken back.
     const way = await P.page.evaluate(([S, TODAY]) => {
@@ -218,7 +223,7 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
   // week, a rep short of failure, half a rep lost a set, good and bad days.
   if (run(6)) {
     const [part, parts] = (process.env.NEXTLOAD_PART || '1/1').split('/').map(Number);
-    const LIFTS = [['ohp', 85, 185], ['bench', 110, 300], ['backSquat', 135, 440], ['bbCurl', 55, 130], ['dbBench', 40, 115], ['dbLateral', 15, 42], ['cableLateral', 18, 55], ['latPull', 90, 260], ['legPress', 200, 800], ['standCalf', 120, 380]];
+    const LIFTS = [['ohp', 85, 185], ['bench', 110, 300], ['backSquat', 135, 440], ['bbCurl', 55, 130], ['dbBench', 40, 115], ['dbLateral', 15, 42], ['cableLateral', 18, 55], ['latPulldown', 90, 260], ['legPress', 200, 800], ['standCalf', 120, 380]];
     const all = [];
     for (const [id, ...rms] of LIFTS) for (const [n, lo, hi] of [[5, 5, 5], [3, 3, 3], [4, 3, 5], [3, 6, 10], [3, 12, 20]]) for (const rm of rms) for (const u of ['lb', 'kg']) for (const g of [0.15, 0.6]) all.push({ id, n, lo, hi, rm, u, g });
     const mine = all.filter((_, i) => i % parts === part - 1), W = await open(FILE, { clock: TODAY + 'T10:00:00', rir: 'hide' }), res = [];
@@ -241,7 +246,8 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
           if (!(w > 0) || Math.abs((x - from) / g - Math.round((x - from) / g)) > 1e-4) odd = odd || [k, x];
           b.sets.forEach((q, i) => { q.w = w; q.u = c.u; q.r = Math.max(1, Math.min(most, Math.floor(30 * (rm / w - 1) - 1 - i * 0.5 + 1e-9))); q.rir = null; q.done = true; });
           S.push({ id: 'k' + k, date, dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', free: false, ex: [{ ...L.savedEx(b), ps: c.n }] });
-          const rs = b.sets.map(q => q.r), miss = rs.some(r => r < c.lo);
+          // With no load near a tenth off (the next one down a fifth off or more), a lift stays while a set still makes the reps.
+          const rs = b.sets.map(q => q.r), near = g < x / 5 - 1e-9, miss = near ? rs.some(r => r < c.lo) : rs.every(r => r < c.lo);
           runs = miss ? (prev != null && Math.abs(prev - w) < 1e-6 ? runs + 1 : 1) : 0; stuck = Math.max(stuck, runs); prev = w; path.push(`${Math.round(x * 100) / 100}x${rs}`);
         }
         const full = path.map(q => q.split('x')).filter(([, r]) => r.split(',').every(v => +v >= c.lo)).map(([q]) => +q);
@@ -250,7 +256,7 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
     }, mine.slice(k, k + 20)));
     const bad = f => res.filter(f).map(r => [r.who, r.path.slice(0, 420)]);
     const stuck = bad(r => r.fixed && r.stuck > 3), odd = res.filter(r => r.odd).map(r => [r.who, r.odd]), weak = bad(r => r.end < r.first - 1e-6);
-    ok(!stuck.length, `6. ${res.length} lifters, 26 weeks: on one number of reps, none misses reps at one load more than three workouts in a row (${stuck.length} do)`, stuck.slice(0, 2));
+    ok(!stuck.length, `6. ${res.length} lifters, 26 weeks: on one number of reps, none misses reps at one load more than three workouts in a row, or every set there where the next load down is a fifth off or more (${stuck.length} do)`, stuck.slice(0, 2));
     ok(!odd.length, `6. a guard: every load asked is one their equipment has (${odd.length} aren't)`, odd.slice(0, 4));
     ok(!weak.length, `6. a guard: none lifts less for the whole range at the end than at the start (${weak.length} do)`, weak.slice(0, 2));
     await W.ctx.close(); await W.browser.close();

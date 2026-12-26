@@ -252,6 +252,8 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     const D = await lift({ ex: 'dbBench', w: 80, width: 320 }); await typed(D, 0, 3); const c = await card(D);
     const fits = await D.ev(() => document.documentElement.scrollWidth <= innerWidth);
     ok(/^Today: down to \d+\slb per dumbbell$/.test(c.target) && fits, '9. dumbbells, at 320 px: "down to" with what the load covers, and the page fits', { ...c, fits }); await D.ctx.close();
+    const Z = await lift({ ex: 'ohCableExt', w: 10 }); await typed(Z, 0, 1); const z = await card(Z);
+    ok(z.rows.slice(1).every(x => +x.w === 10) && !/down to/.test(z.target), '9. a cable at its first pin, 10 lb, and one rep done: the next sets stay at 10, never 0 lb', z); await Z.ctx.close();
   }
   // ---- 7. Seen in every look.
   if (run(7)) {

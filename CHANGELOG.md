@@ -40,7 +40,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
   called stalled while you build back up.
 - On light dumbbells "about 10% off" means the pair nearest it. Where the next pair down would take a third or a half off,
-  the weight stays.
+  the weight stays while a set still makes the reps.
+- A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
 - Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
   checkmark does.
 - When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It
