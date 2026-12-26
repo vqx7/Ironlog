@@ -16530,10 +16530,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
   }
   function rowsUnsent() {
-    if (!cloud.on || !cloud.uid) return false;
-    if (cloud.status !== "synced" || photoPending()) return true;
     const C2 = ctxNow();
-    if (!C2) return false;
+    if (!C2 || !cloud.uid || !rowsDecideHere()) return true;
     const { N: N2 } = notesFor(cloud.uid, C2.ep());
     const W2 = nowFor(cloud.uid, C2.ep());
     if (Object.keys(W2.out).length || W2.held) return true;
@@ -17070,8 +17068,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function hasUnsent() {
     if (!cloud.on) return false;
+    if (photoPending() || device.away || storedElsewhere()) return true;
     if (byRows()) return rowsUnsent();
-    if (cloud.status !== "synced" || photoPending()) return true;
     try {
       const ch = chunksOf(state);
       for (const id of /* @__PURE__ */ new Set([...Object.keys(ch), ...Object.keys(cloud.meta)])) {
@@ -36153,6 +36151,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
       ex: exR,
       notes: d3.notes || "",
       durMin,
+      /* Written on every session, as normalize writes it: left out, the next open added it, so every workout finished read
+         as changed since it was saved, was sent to the account again, and counted as not sent with no signal. */
+      demo: false,
       deload: !!d3.deload,
       light: !!d3.light,
       free: d3.free ? true : void 0,
@@ -36185,7 +36186,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         const i5 = state.sessions.findIndex((s3) => s3.id === d3.editingId);
         if (i5 >= 0) {
           const o3 = state.sessions[i5];
-          if (o3.demo !== void 0) sess.demo = o3.demo;
+          sess.demo = !!o3.demo;
           keepExtra(o3, sess, KNOWN_SESS);
           const used = /* @__PURE__ */ new Set();
           exR.forEach((b2) => {

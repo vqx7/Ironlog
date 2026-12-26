@@ -116,7 +116,9 @@ exercises, injuries, breaks, eased areas and the plans weeks ended with; every l
 record by record, `firstJoin`, and a setting absent unless set and set only on the phone, `joinSettings`) beside the
 account's, with no Undo, but the phone's starter routine left as it came with no session or workout on it (`dropStarter`; RC57-3, RC58-3);
 Sign Out takes the log off the phone only as it reached the account, a change made while its request is on its way
-keeping the log there (RC57-2); what the lifter makes is a record of the log's
+keeping the log there (RC57-2); whether anything is not in the account yet is read from what the phone holds, another
+tab's unread save included, never from how the last sync ended (2.97, `hasUnsent`; NEW-472), and a record is saved with every field
+the next open writes on it, so opening the app changes nothing; what the lifter makes is a record of the log's
 own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
 demo data never goes into an account (r55). A lift both logs hold, there or when a log kept aside is joined, is joined
 field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two

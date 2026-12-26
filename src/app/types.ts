@@ -216,7 +216,7 @@ export interface Session {
   dayName: string;
   routineId: string;
   notes: string;
-  /** Made by Load demo data. normalize writes it on every session; one just saved by Finish carries it only when it is an edit of a saved session (the new one is read as false until the next load). */
+  /** Made by Load demo data. Finish, a workout typed in afterwards and normalize all write it; absent on one saved by an older build until the next open. */
   demo?: boolean;
   deload: boolean;
   light: boolean;

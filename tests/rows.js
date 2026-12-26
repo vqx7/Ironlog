@@ -757,6 +757,30 @@ const EDGE = {
     const order = P => P.state().trash.map(t => t.id).join(',');
     return [...said(r), ...(order(r.phones[0]) === order(r.phones[1]) ? [] : [`the tabs hold Recently deleted as ${order(r.phones[0])} and ${order(r.phones[1])}`])];
   },
+  /* What "Sign Out" goes by (hasUnsent): the log on this phone, whichever tab saved it, never how the last sync ended. Tab B
+     saves a correction with no signal; tab A, whose own sync ended well, has not read that save yet and must not take the
+     log off the phone as saved in the account. A sync that then finds no signal in tab A changes nothing of the answer (NEW-472). */
+  async 'a change another tab saved and this one has not read counts as not sent'(dir, R) {
+    const out = [], C = accountOf({ rows: { R, name: acct() } }), clock = { t: Date.UTC(2026, 11, 8, 10) }, G = tabGroup();
+    const turn = async n => { for (let k = 0; k < n; k++) await new Promise(r => setImmediate(r)); };
+    const A = await phoneOf(dir, { name: 'A', clock, seed: 313, group: G }).start(S => { S.sessions.push(mkSession('s1', '2026-11-16')); S.settings.onboarded = true; });
+    clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
+    const B = await phoneOf(dir, { name: 'B', clock, seed: 314, group: G }).start(); B.signIn(C); await B.sync();
+    for (let i = 0; i < 2; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } await turn(5); }
+    if (A.E.hasUnsent() || B.E.hasUnsent()) out.push('(setup) a tab holds something not sent');
+    A.off = B.off = true; clock.t += 5000; await A.sync();
+    if (A.E.cloud.status !== 'offline' || A.E.hasUnsent()) out.push(`everything sent, a sync that found no signal: ${A.E.cloud.status}, ${A.E.hasUnsent() ? 'said to hold something not sent' : ''}`);
+    A.off = false; clock.t += 61000; await A.tick(); await A.sync(); await turn(5);
+    if (A.E.cloud.status !== 'synced') out.push('(setup) tab A did not sync again: ' + A.E.cloud.status);
+    A.freeze(); clock.t += 5000;
+    B.edit(S => { S.sessions.find(x => x.id === 's1').notes = 'corrected in tab B'; }); await turn(5);
+    if (!A.E.hasUnsent()) out.push('tab A says everything is in the account, with a change of tab B\'s not sent');
+    A.thaw(); B.off = false;
+    for (let i = 0; i < 3; i++) { clock.t += 61000; for (const P of [A, B]) { await P.tick(); await P.sync(); } await turn(20); }
+    const row = (await C.rows()).find(x => x.kind === 'session' && x.id === 's1');
+    if (A.E.hasUnsent() || B.E.hasUnsent() || JSON.parse(row.body).notes !== 'corrected in tab B') out.push('once sent, a tab still says something is not: ' + JSON.stringify([A.E.hasUnsent(), B.E.hasUnsent(), JSON.parse(row.body).notes]));
+    return out;
+  },
   /* Two tabs of one phone, the rows deciding, the write-ahead copy near its size. Tab A sits in the background; in tab B
      the lifter corrects a note and logs a session, whose write tidies the copy, so tab A is behind; tab B syncs. Tab A
      comes back to the front 30 s later: it reads the other tab's documents from the database and, its last pull over

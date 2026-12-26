@@ -585,6 +585,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     ex: exR,
     notes: d.notes || '',
     durMin,
+    /* Written on every session, as normalize writes it: left out, the next open added it, so every workout finished read
+       as changed since it was saved, was sent to the account again, and counted as not sent with no signal. */
+    demo: false,
     deload: !!d.deload,
     light: !!d.light,
     free: d.free ? true : undefined,
@@ -629,8 +632,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       const i = state.sessions.findIndex(s => s.id === d.editingId);
       if (i >= 0) {
         const o = state.sessions[i];
-        // demo is written by an edit from the session it replaces, and absent on a new one, as Finish always wrote it.
-        if (o.demo !== undefined) sess.demo = o.demo;
+        sess.demo = !!o.demo;
         // Its pictures are the edit's to keep or take off, so they are not carried from the copy saved before.
         keepExtra(o, sess, KNOWN_SESS);
         const used = new Set<object>();

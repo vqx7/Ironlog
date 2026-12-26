@@ -19,6 +19,9 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
   12-20 plan.
 - In "History", "Asked" names the weight the app really asked for on that set.
+- With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
+  open in two tabs, it no longer misses a change made in the other one.
+- A finished workout is sent to your account once, not again the next time you open the app.
 
 ## 2.96
 
