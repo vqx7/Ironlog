@@ -96,6 +96,9 @@ export interface Exercise {
   /** A variation of its own (Make a Variation, Separate): the lift it was made from, whose last workout gives its first
       load as a guess. Last. */
   from?: string | undefined;
+  /** Hold the Weight: the lift is asked for last time's sets again and nothing asks it for more (model.ts holdsIn), on every
+      day and routine; absent unless set. Last, where a build before it keeps the fields it does not know. */
+  hold?: true | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */
@@ -172,6 +175,17 @@ export interface LoggedSet {
 /** A set's load and reps as the app asked them (LoggedSet's sg). */
 export type Asked = [number | null, number | null];
 
+/** What a workout asked of a lift, as its target line said it: `r` reps at load `w`, over its first `n` sets in total
+    (`reps`) or in each of them (`load`). Judged by judge.ts alone. `to`, when the load was taken down to build back up:
+    the load to get back to. */
+export interface Goal {
+  kind: 'load' | 'reps';
+  w: number;
+  r: number;
+  n: number;
+  to?: number | undefined;
+}
+
 /** One exercise in a saved session: its sets, the planned range at the time
     (null on sessions logged before ranges were kept), and whether it was made
     lighter mid-session, and the injury it was held for (`inj`, a muscle
@@ -202,6 +216,8 @@ export interface SessionEx {
   pics?: string[] | undefined;
   /** Done as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
   vr?: string | undefined;
+  /** What it was asked to beat that day (goalOf); absent when nothing was (a deload, a lighter day, a first session, an injury) and on workouts saved before it was kept. */
+  goal?: Goal | undefined;
 }
 
 /** A saved session (cleanSess in the storage part). `t` is when it started,
@@ -216,7 +232,7 @@ export interface Session {
   dayName: string;
   routineId: string;
   notes: string;
-  /** Made by Load demo data. normalize writes it on every session; one just saved by Finish carries it only when it is an edit of a saved session (the new one is read as false until the next load). */
+  /** Made by Load demo data. Finish, a workout typed in afterwards and normalize all write it; absent on one saved by an older build until the next open. */
   demo?: boolean;
   deload: boolean;
   light: boolean;
@@ -371,6 +387,8 @@ interface EngineSettings {
   weekFrom?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
   /** Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. */
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
+  /** Push Me to Progress turned off: every lift is held (model.ts holdsIn), and the coach asks for nothing. Absent, on. */
+  push?: false | undefined;
 }
 
 /** Every setting as normalize() keeps it: the engine's, and the rest
@@ -385,13 +403,15 @@ export interface Settings extends EngineSettings {
   timerCompact: boolean;
   autoDone: boolean;
   accent?: 'blue' | 'volt' | 'ember' | 'pink' | 'violet' | 'cyan' | 'red' | undefined;
-  /** A whole palette in place of Standard's (V, 2026-11-21): absent is Standard, so logs without one read as before. */
-  style?: 'sunset' | undefined;
+  /** A whole palette in place of Standard's (V, 2026-11-21): absent is Standard, so logs without one read as before. A name this build
+      does not draw is a newer build's: kept as it is, and Standard drawn (layout.ts styleNow). */
+  style?: string | undefined;
   rirAsk?: true | undefined;
   /** History lists what the app asked of each set under what was done (391): absent, off, unless turned on. */
   askedShow?: true | undefined;
   autoAdj?: false | undefined;
   bwEvery?: 0 | 7 | 30 | undefined;
+  /** Fill In Suggested Loads, a switch now gone: nothing reads it, and a log that has it keeps it for the older builds that do. */
   loadFill?: 'fill' | undefined;
   userName?: string | undefined;
   homeFolded: string[];
@@ -452,7 +472,13 @@ export interface OpenWorkout {
   date: string;
   dayName?: string | undefined;
   editingId?: string | null | undefined;
-  ex: readonly { exId: string; nw?: true | undefined; mc?: string | undefined; sets: readonly OpenSet[] }[];
+  ex: readonly {
+    exId: string;
+    nw?: true | undefined;
+    mc?: string | undefined;
+    light?: boolean | undefined;
+    sets: readonly OpenSet[];
+  }[];
 }
 
 /** One set as the analytics read it (a point in IDX's byEx): the load as typed,
@@ -494,9 +520,9 @@ export interface DraftSet {
   sg?: Asked | undefined;
   /** The load (kg) Keep put the sets under this one at, until one of them has a load of its own; never saved. */
   nx?: number | undefined;
-  /** The load (kg) the app put in the row: filled in, carried down, or given to a warm-up or a drop set; null once the
-      lifter typed one, or emptied it. The row's load is the app's while it is still this one (appMade). Absent on a row
-      nothing was put in, and from an older build, which didn't say (oldFilled). Never saved. */
+  /** The load (kg) the app put in the row, a warm-up's, a drop set's or a ticked set's gray one; null once the lifter
+      typed one, or emptied it. The row's load is the app's while it is still this one (appMade). Absent on a row nothing
+      was put in. Never saved. */
   ap?: number | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u), absent with no load; last, as there. */
   u?: Unit | undefined;
@@ -522,6 +548,8 @@ export interface Target {
   n?: number | null | undefined;
   rs?: number[] | undefined;
   prevBest?: number | null | undefined;
+  /** The load to build back to, after about 10% off (Goal's `to`). */
+  to?: number | undefined;
 }
 
 /** One exercise in the session in progress: its plan, its rows, the target
@@ -571,6 +599,8 @@ export interface DraftBlock {
   hintAgain?: string | undefined;
   /** Last time's reps per working set, the grey reps. */
   lastR?: (number | null)[] | undefined;
+  /** The load those reps are for (Ask's lastW); absent in a workout an older build began. */
+  lastW?: number | undefined;
   /** The easier way the suggestion offers, when it offers one. */
   easier?: string | null | undefined;
   /** The date of the full session the target came from, when the last was not one. */

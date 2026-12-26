@@ -9,6 +9,8 @@ import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
+import { ALL_HELD, HOLD_TELLS } from './askwords';
+import { marked } from './marks';
 import { gearWord, onMachines, rackKind } from './library';
 import { kindOf, kindable } from './library';
 import {
@@ -23,7 +25,9 @@ import {
   listLabel,
   loadReadOf,
   itemName,
-  shownEx
+  shownEx,
+  holds,
+  pushes
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -74,7 +78,7 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}${holds(e.id) ? ', Weight Held' : ''}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -90,10 +94,13 @@ export function goalSheet(m: { exId: string }): TemplateResult {
 /** A lift's load step: the smallest jump it can be loaded by (unset, Your gym's or its equipment's usual step, 367). */
 export function incSheet(m: { exId: string; plan?: DraftBlock['plan'] | undefined }): TemplateResult {
   const e = EX(m.exId);
+  const all = !pushes();
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Load Step: ${e.name}</h3>${closeX()}</div>
     <label class="field">Step (${liftU(e)})<input type="text" inputmode="decimal" id="incVal" value=${fmtWOf(e, incOf(e, m.plan))}></label>
     <p class="small muted">The smallest jump the equipment allows.</p>
     ${e.inc == null && gymRack(e, m.plan) ? html`<p class="small u-m0">Following the ${rackKind(e) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. A step saved here replaces them for this lift.</p>` : ''}
+    <label class="check-inline u-mt8"><input type="checkbox" id="incHold" .checked=${holds(e.id)} ?disabled=${all}>Hold the Weight</label>
+    <p class="small muted u-m0">${marked(all ? ALL_HELD : HOLD_TELLS)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 

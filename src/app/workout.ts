@@ -25,7 +25,21 @@ import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, effW, EX, fmtWOf, greyW, liftU, saidLoad, tapStep, itemName, shownEx } from './live';
+import {
+  bodyU,
+  draftMachine,
+  effW,
+  EX,
+  fmtWOf,
+  greyW,
+  liftU,
+  saidLoad,
+  tapStep,
+  itemName,
+  shownEx,
+  greyR,
+  lastRFor
+} from './live';
 import { sessionShown, state } from './store';
 import {
   RIR_OPTS,
@@ -64,11 +78,11 @@ import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
   loadAhead,
+  backOffAsk,
+  loweredTo,
   raisedByApp,
   blockProgress,
   calDueIdx,
-  greyR,
-  lastRFor,
   leftMin,
   loadIn,
   remainMin,
@@ -167,10 +181,10 @@ function sideTip(ex: ExerciseLike): string | null {
 
 /* A load the next sets were moved to or from, as entered, in the unit stored with the rows that hold it: the set ticked
    holds the one it came from, the sets ahead the one they were given. The adjustment's line and the target's both say it. */
-const rowLoad = (b: DraftBlock, w: number): string => {
-  const ex = EX(b.exId);
-  return `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
-};
+const rowLoadBare = (b: DraftBlock, w: number): string =>
+  saidLoad(EX(b.exId), w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u);
+/** The same with what the number covers, "50 lb per dumbbell". */
+const rowLoad = (b: DraftBlock, w: number): string => `${rowLoadBare(b, w)}${loadNote(EX(b.exId))}`;
 
 /** Where the reps of a target count once the app has raised its sets: the load the next one is at while that is over the
     target's, else the target's own load or heavier. Null when it raised none. */
@@ -180,6 +194,20 @@ const raisedAt = (b: DraftBlock): string | null => {
     next = loadAhead(b);
   return next != null && next > w + EPS_SAME ? `, now ${rowLoad(b, next)}` : ` at ${rowLoad(b, w)} or heavier`;
 };
+
+/** What a lift is asked today: its target, or, once the app has brought its sets down, the load they are at. */
+function askedNow(b: DraftBlock): string {
+  const low = loweredTo(b);
+  return low != null ? `down to ${rowLoad(b, low)}` : targetText(b, raisedAt(b)) || '';
+}
+
+/** On a stalled lift not started yet, about 10% off in one tap (worksets.ts backOffAsk). The target beside it says what
+    the number covers ("per dumbbell"), so the button gives the load alone. */
+function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
+  const sg = backOffAsk(d, b);
+  if (sg?.w == null) return '';
+  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
+}
 
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.
 /** Whether row i is at a load, typed or in gray. */
@@ -448,12 +476,15 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
 }
 
 /* Before the first tick the line keeps its space, blank (picture A of 2026-11-06): it appeared on that tick and
-   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. */
-function progressLine(b: DraftBlock, bi: number): Part {
+   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. What is
+   offered only until then is said in it, so the sets stay put as it goes too. */
+/** The reps done toward a block's target, or, before its first set, what it is offered. */
+function progressLine(d: Draft, b: DraftBlock, bi: number): Part {
   const p = blockProgress(b);
-  return p
-    ? html`<span class=${'tp' + (p.beat ? ' beat' : '')} id=${`tp-${bi}`} aria-hidden=${p.text ? nothing : 'true'}>${p.text || '\u00a0'}</span>`
-    : '';
+  if (!p) return '';
+  const offer = p.text ? '' : backOffOffer(d, b, bi),
+    said = p.text || offer;
+  return html`<span class=${'tp' + (p.beat ? ' beat' : '') + (offer ? ' offer' : '')} id=${`tp-${bi}`} aria-hidden=${said ? nothing : 'true'}>${said || '\u00a0'}</span>`;
 }
 
 /* Facts joined on one line (last time and the heaviest set, V 2026-12-02): each kept whole while it fits, a dot between
@@ -511,7 +542,6 @@ function blockPart(
         .join(' + ')
     : '';
   const why = whyTarget(b);
-  const at = raisedAt(b);
   const extra = extraRepAt(d, b);
   const colWord = loadColWord(ex);
   const bl = b.target ? bestLine(b.exId, d.past ? d.date : '') : '';
@@ -528,7 +558,7 @@ function blockPart(
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b, at)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
+          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${askedNow(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(d, b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
       }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}

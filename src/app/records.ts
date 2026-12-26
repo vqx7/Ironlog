@@ -223,8 +223,8 @@ export const okExtraKey = (k: string): boolean => /^[A-Za-z][\w]{0,39}$/.test(k)
 export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr']),
   KNOWN_CARDIO: ReadonlySet<string> = new Set(['dist']),
   KNOWN_MEAS: ReadonlySet<string> = new Set(MEAS.map(x => x[0])),
-  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, and the variation it was done as.
-  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr']),
+  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, the variation it was done as, and what it was asked.
+  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal']),
   // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, and the variation it is done as.
   KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
@@ -268,6 +268,8 @@ export function cleanTgt(t: Raw): Target | null {
     const v = t[k];
     o[k] = v == null ? null : isNum(numOr(v, NaN)) ? numOr(v, 0) : null;
   }
+  const to = numOr(t.to, NaN);
+  if (isNum(to)) o.to = to;
   const rs = arr(t.rs);
   if (rs)
     o.rs = rs.slice(0, LIMITS.sets).map(v => {

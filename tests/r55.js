@@ -142,9 +142,8 @@ const LB = 0.45359237;
     ok(/Next sets: \d+\slb, down because set 3 stopped at 1, under your 6-10 range/.test(line), 'and says why: ' + line, line);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
-  // The same with Fill in suggested loads on: the new row is filled with the lighter load, and Keep puts back the load above.
+  // Keep after it puts back the load above.
   {
-    await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.saveNow(); });
     await start('bbRow');
     await typ(W(0), 50); await typ(R(0), 6); await tick(0);
     await typ(R(1), 6); await tick(1);
@@ -152,11 +151,11 @@ const LB = 0.45359237;
     await wait(1500); if (await page.$('[data-act="bOpen"][data-b="0"]')) { await page.click('[data-act="bOpen"][data-b="0"]'); await wait(150); }
     await page.click('[data-act="sAdd"][data-b="0"]'); await wait(150);
     const r3 = await row(3);
-    ok(r3.adj && near(r3.w, r3.adj.w) && r3.w < 300 * LB, 'with loads filled in, + Set after 300 x 1 fills the new row with the lighter load (r54 filled 300)', r3);
+    ok(r3.adj && near(r3.greyW, r3.adj.w) && r3.greyW < 300 * LB, '+ Set after 300 x 1 shows the new row at the lighter load the next sets go to (r54 showed 300)', r3);
     if (await page.$('[data-act="adjKeep"][data-b="0"]')) { await page.click('[data-act="adjKeep"][data-b="0"]'); await wait(120); }
     const k3 = await row(3);
-    ok(near(k3.w, 300 * LB) && !k3.adj, 'Keep puts the row back on 300 lb (a guard: on r54 it was never moved)', k3);
-    await ev(() => { const L = window.__ironlog; delete L.state.settings.loadFill; L.state.draft = null; L.saveNow(); L.render(); });
+    ok(near(k3.greyW, 300 * LB) && !k3.adj, 'Keep puts the row back on 300 lb (a guard: on r54 it was never moved)', k3);
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
   // A guard: + Set after sets in range copies the load above, as r54 did.
   {

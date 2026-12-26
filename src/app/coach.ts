@@ -12,10 +12,13 @@ import {
   freeModeIn,
   injuredSetIn,
   breakOnIn,
+  deloadTodayIn,
   isRestWeekIn,
   sortedSessionsIn,
   unitAt,
-  weekStartIn
+  weekStartIn,
+  holdsIn,
+  pushesIn
 } from './model';
 import { IDXIn, stallWordsIn } from './analytics';
 import { trendScope, trendW } from './trend';
@@ -29,6 +32,7 @@ import { plannedPerWeek, plannedSetsIn } from './routines';
 import { planForIn } from './plans';
 import { saidLoadIn } from './loads';
 import { isWork } from './records';
+import { askForIn, raisesLoad } from './engine';
 
 /** The coach's one line: its colour, the advice, the reason behind an i, the action it offers, and whether it says why no weekly average shows yet (`wait`, which Stats' summary shows once, as its Volume line). */
 interface CoachLine {
@@ -166,18 +170,17 @@ export const STALL_WHY = `No better over its last ${STALL.sessions} sessions (or
 export const FALL_WHY =
   'A lift trained in more than one rep range reads as falling only when it falls in each, as for a stall.';
 
-/** Whether a lift's last session not done lighter had every set at its
-    working load at the top of its range: the range the routine plans for the
-    lift on the day that session was done on, found by the session's day, else
-    by the range the session was done at, else the lift's plan (a lift
-    there is due a step up, not a new range). The plan as it is now, so a
-    range changed since reads as before. One test for the coach and the lift's
-    headline on Stats (read with no day, the first day's plan on a lift on
-    two days, 60 x 12 on a light day of 12 to 15, its bottom, would read as
-    the top of the heavy day's 6 to 10, "due a step up"). */
-export function atRangeTopIn(M: Model, id: string): boolean {
+/** What comes next for a stalled lift, one reading for the coach and the lift's headline on Stats: whether its last
+    session not done lighter had every set at its working load at the top of its range (a lift there is told what its
+    target asks, not to try a new range), and what its target asks, more load or more reps, or neither (a deload, a way
+    back, an injury). So "due a step up" is never said beside a target at the same load. The range and the target are
+    those the routine plans for the lift on the day that session was done on, found by the session's day, else by the
+    range the session was done at, else the lift's plan. The plan as it is now, so a range changed since reads as before
+    (read with no day, the first day's plan on a lift on two days, 60 x 12 on a light day of 12 to 15, its bottom, would
+    read as the top of the heavy day's 6 to 10, "due a step up"). */
+export function stuckNextIn(M: Model, id: string): { top: boolean; next: 'load' | 'reps' | null } {
   const st = IDXIn(M).exStats[id];
-  if (!st || !st.last) return false;
+  if (!st || !st.last) return { top: false, next: null };
   const x = st.last,
     rr = x.rr;
   const R = activeRoutineIn(M);
@@ -187,9 +190,13 @@ export function atRangeTopIn(M: Model, id: string): boolean {
     (rr
       ? R.days.find(d => d.items.some(it => it.exId === id && +it.repMin === rr[0] && +it.repMax === rr[1]))
       : undefined);
-  const top = +planForIn(M, id, R, day ? day.id : null).repMax;
+  const plan = planForIn(M, id, R, day ? day.id : null);
   const lw = atLoad(x.pts, x.topW);
-  return lw.length > 0 && lw.every(q => q.r >= top);
+  const { sg } = askForIn(M, id, plan, { deload: deloadTodayIn(M) });
+  return {
+    top: lw.length > 0 && lw.every(q => q.r >= +plan.repMax),
+    next: raisesLoad(sg) ? 'load' : sg.tgt?.kind === 'reps' ? 'reps' : null
+  };
 }
 
 /** Before any advice: no sessions yet, a rest or a deload, each said with nothing to do; null otherwise. */
@@ -339,6 +346,14 @@ export function coachIn(M: Model): CoachLine {
   const R = activeRoutineIn(M);
   const quiet = quietWeekIn(M);
   if (quiet) return quiet;
+  // With every lift held nothing asks for more, and neither does the coach.
+  if (!pushesIn(M))
+    return {
+      tone: 'blue',
+      text: 'Every weight stays where it is.',
+      why: '**Push Me to Progress** is off in **Settings**, **Your Training**. Records and your streak still count.',
+      act: null
+    };
   const stalled = stalledIdsIn(M);
   /* A deload is not suggested within DELOAD_GAP_DAYS of a lighter week (not
      "6 lifts stalled, a deload week may help" three weeks after one). The
@@ -438,18 +453,23 @@ export function coachIn(M: Model): CoachLine {
     const flat = stallWordsIn(M, id);
     // Its last session's load as it was entered, in its unit (saidLoadIn).
     const atTop = (ex: ExerciseLike, x: Exposure): string => saidLoadIn(M, ex, x.topW, unitAt(x.pts, x.topW));
+    const { top, next } = stuckNextIn(M, id);
+    const due = " It's due a step up.";
     // A last session at the top of its range means st was there to read it from, as the ! says.
-    if (atRangeTopIn(M, id))
+    if (top)
       return {
         tone: 'yellow',
-        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}. It's due a step up.`,
+        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}.${next === 'load' ? due : next === 'reps' ? ` Next: ${EXIn(M, id).timed ? 'longer holds' : 'more reps'}.` : ''}`,
         // The line stops at the call; the step itself is the lift's next target, which See the Lift opens.
         why: 'Every set reached the top of the range. Next is more load, or a few more reps first when one step is big for the load.',
         act: { label: 'See the Lift', sec: 'exercise', ex: id }
       };
     return {
       tone: 'yellow',
-      text: `${exNameIn(M, id)} has stalled. Try another rep range or a close variation for a few weeks.`,
+      text:
+        next === 'load'
+          ? `${exNameIn(M, id)} has stalled ${flat}.${due}`
+          : `${exNameIn(M, id)} has stalled. Try another rep range or a close variation for a few weeks.`,
       why: STALL_WHY,
       act: { label: 'See the Lift', sec: 'exercise', ex: id }
     };
@@ -479,7 +499,7 @@ interface Verdict {
 /* One word for what the lifts being trained are doing (ExStat.current), said
    before the coach's one change, so every reading feeds one line (V,
    2026-11-14). Each such lift is in one group: falling, clearly down over its
-   trend's weeks, whether or not the stall test flags it too; stalled, by the
+   trend's weeks, whether or not the stall test flags it too, unless it is held at its weight (holdsIn); stalled, by the
    stall test; or rising, as Lifts moving reads it (moversIn). Any other lift,
    skipped, on a break, taken out of the routine, too new for a trend or inside
    day-to-day noise, is in none, is never shown and never counts (V,
@@ -490,7 +510,9 @@ interface Verdict {
    stalled lift among many rising is not the week's word. No word in a rest or deload week, which is not for
    progress, or with no lift in a group. */
 export function verdictIn(M: Model): Verdict {
-  const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) => (x && x.falling && x.current ? [id] : []));
+  const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) =>
+    x && x.falling && x.current && !holdsIn(M, id) ? [id] : []
+  );
   const stalled = stalledIdsIn(M).filter(id => !falling.includes(id));
   // A lift rising is never falling (trend.ts), so the groups do not overlap.
   const rising = moversIn(M).map(x => x.id);

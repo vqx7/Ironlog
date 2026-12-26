@@ -4,9 +4,8 @@
 // normal day (or last time), with grey reps at the bottom of the range;
 // dumbbells and kettlebells on weights a rack has; one bad set never sets
 // grey reps or the target; no target under the planned range after an
-// ordinary step, and a large step built up to first; then the whole engine
-// side by side with r31.3 (baselines/r31-3.html) over a grid of histories,
-// every difference explained by one of those rules.
+// ordinary step, and a large step built up to first; then the engine's rules
+// over a grid of histories.
 // Runs on the source and again on dist/ (tests/run.js).
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
@@ -49,8 +48,9 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     ok(r.squat.n < 140 && r.squat.n >= 120, '193: squat after 140 x 4, 3, 3 and 140 x 4, 4, 3: the normal day drops (to ' + r.squat.n + ')', r.squat);
-    const lw = Math.floor(r.squat.n * 0.9 / 2.5 + 1e-9) * 2.5;
-    ok(r.squat.l === lw && r.squat.d === lw, '193: the Lighter Day and the deload are 90% of the normal day in whole steps (' + lw + '), never above it', r.squat);
+    // 90% of 130 is 117, and the nearest load on 2.5 kg steps is 117.5.
+    const lw = Math.round(r.squat.n * 0.9 / 2.5) * 2.5;
+    ok(r.squat.l === lw && r.squat.d === lw && lw < r.squat.n, '193: the Lighter Day and the deload are the load nearest 90% of the normal day (' + lw + ')', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
     ok(new RegExp('Lighter Day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
     ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);
@@ -150,7 +150,7 @@ const seed = (L, unit, exId, list, rr) => {
     await P.ctx.close();
   }
 
-  // ---------- 197: the engine side by side with r31.3 ----------
+  // ---------- 197: the engine's rules on a grid of histories ----------
   {
     const grid = [];
     const LIFTS = [['bench', 100, 'kg'], ['backSquat', 315, 'lb'], ['latPulldown', 60, 'kg'], ['legPress', 400, 'lb'], ['ohp', 50, 'kg'], ['cableFly', 17.5, 'kg'], ['dbCurl', 30, 'lb'], ['dbLateral', 12, 'kg'], ['incDb', 32.5, 'kg'], ['pullup', 0, 'lb'], ['pullup', 25, 'lb'], ['assistPullup', -40, 'lb'], ['hangingLegRaise', 0, 'lb']];
@@ -173,13 +173,12 @@ const seed = (L, unit, exId, list, rr) => {
       }, [grid, seed.toString()]);
       await P.ctx.close(); return res;
     };
-    const oldR = await run('baselines/r31-3.html'), newR = await run(FILE);
-    const why = {}; const unexplained = []; const bad = [];
+    const newR = await run(FILE);
+    const bad = [], went = { up: 0, same: 0, down: 0 };
     const DB = new Set(['dbCurl', 'dbLateral', 'incDb']);
     grid.forEach((g, i) => {
-      const o = oldR[i], n = newR[i];
+      const n = newR[i];
       if (/NaN|undefined|Infinity/.test(n.text)) bad.push(['NaN', g, n.text]);
-      // Invariants of the new engine.
       const nl = g.unit === 'lb' ? n.w / LB : n.w;
       if (g.mode && n.w != null && g.w > 0 && g.id !== 'assistPullup' && nl > g.w + 1e-6) bad.push(['lighter day above last time', g, n]);
       if (g.mode && n.lastR && n.lastR.some(v => v !== g.lo)) bad.push(['lighter grey reps not the bottom of the range', g, n]);
@@ -187,22 +186,17 @@ const seed = (L, unit, exId, list, rr) => {
       if (!g.mode && halfOk && n.kind === 'reps' && n.lastR && n.lastR.some(v => v < g.lo)) bad.push(['grey reps under the range', g, n]);
       if (!g.mode && n.kind === 'load' && n.aim != null && n.aim < 2) bad.push(['aim for 1+ reps', g, n]);
       if (DB.has(g.id) && n.w != null) { const v = g.unit === 'lb' ? n.w / LB : n.w; const gr = g.unit === 'lb' ? 5 : 2.5; if (Math.abs(v / gr - Math.round(v / gr)) > 1e-3 && Math.abs(v / 2 - Math.round(v / 2)) > 1e-3) bad.push(['dumbbell off the rack', g, n]); }
-      const same = o.w === n.w && o.kind === n.kind && o.total === n.total && o.aim === n.aim && JSON.stringify(o.lastR) === JSON.stringify(n.lastR);
-      if (same) return;
-      let r = null;
-      if (g.mode) r = '193 lighter day or deload';
-      else if (DB.has(g.id) && o.w !== n.w && Math.abs((g.unit === 'lb' ? o.w / LB : o.w) % 2.5) > 1e-6) r = '194 rack step';
-      else if (halfOk && g.reps.some(v => v < g.lo) && o.w === n.w && o.kind === n.kind) r = '195 one bad set';
-      else if (g.id === 'hangingLegRaise' && g.w === 0) r = '203 ab work by reps';
-      // r34.2: every bodyweight lift never done with added load progresses by reps, never an invented load.
-      else if (g.id === 'pullup' && g.w === 0 && !g.mode && n.w === 0 && (n.kind === 'reps' || n.kind === null)) r = 'r34.2 bodyweight never loaded, by reps';
-      else if (n.buildTo || (o.kind === 'load' && o.aim < g.lo) || (n.kind === 'load' && n.aim < g.lo) || (o.kind === 'load' && n.kind === 'load' && o.w === n.w && o.aim !== n.aim)) r = '196 large step';
-      if (r) why[r] = (why[r] || 0) + 1; else unexplained.push({ g, o, n });
+      // Which way the load goes, by the sets alone (2.97, in place of the comparison with r31.3): no 3 in reserve here, which reads as easy.
+      if (!g.mode && g.w > 0 && g.rir !== 3 && nl != null) {
+        const way = nl > g.w + 0.02 ? 'up' : nl < g.w - 0.02 ? 'down' : 'same'; went[way]++;
+        if (g.reps.every(r => r < g.lo) && way === 'up') bad.push(['every set under the range, and more load', g, n]);
+        if (g.reps.some(r => r >= g.lo) && way === 'down') bad.push(['a set in the range, and less load', g, n]);
+        if (g.reps.some(r => r < g.hi) && way === 'up') bad.push(['a set under the top of the range, and more load', g, n]);
+      }
     });
-    console.log('     engine side by side: ' + grid.length + ' histories; differences by reason ' + JSON.stringify(why));
-    ok(!unexplained.length, '197: every difference from r31.3 is one of 193 to 196 (' + unexplained.length + ' unexplained)', unexplained.slice(0, 3));
+    console.log('     ' + grid.length + ' histories; the load goes ' + JSON.stringify(went));
     ok(!bad.length, '197: the new engine keeps its rules on every history (' + bad.length + ' broken)', bad.slice(0, 3));
-    ok(Object.keys(why).length >= 3, '197: the grid reaches the changed rules', why);
+    ok(went.up > 20 && went.same > 20 && went.down > 20, '197: the grid holds loads that go up, stay and go down', went);
   }
 
 
@@ -264,7 +258,7 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     ok(r.ohp === true && !/· up\b/.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 6 weeks is stalled, not "up"', r);
-    ok(r.lat === true && /at the top of its range/.test(r.coach) && /due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told they are due a step up, not to change the range', r.coach);
+    ok(r.lat === true && /at the top of its range/.test(r.coach) && /Next: more reps\./.test(r.coach) && !/due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told what their target asks, more reps before a jump that is big for the load, not to change the range (due a step up until 2.97)', r.coach);
     await P.ctx.close();
   }
   {

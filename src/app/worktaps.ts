@@ -21,7 +21,6 @@ import {
   EX,
   fromDOf,
   greyU,
-  greyFrom,
   greyW,
   heavierLoad,
   liftU,
@@ -30,13 +29,16 @@ import {
   oddLoad,
   saidLoad,
   toDOf,
-  itemName
+  itemName,
+  greyR,
+  lastRFor,
+  oddReps
 } from './live';
 import { state, ui } from './store';
 import { blockDone, newRow, editFp, madeLoad, setLoad } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
-import type { DraftBlock } from './types';
+import type { DraftBlock, DraftSet } from './types';
 
 import { setShort } from './display';
 import { coarse } from './env';
@@ -59,7 +61,6 @@ import type { Tap } from './workstate';
 import {
   noteAsked,
   adjSync,
-  refill,
   assessSet,
   prRetell,
   prSaid,
@@ -67,11 +68,8 @@ import {
   appMade,
   freeLoad,
   draftEntered,
-  fillLoads,
-  greyR,
   keepLiftMachine,
   takeBackMachine,
-  lastRFor,
   mixCheck,
   moveBlock,
   refreshBlock,
@@ -80,14 +78,15 @@ import {
   rirShowStrip,
   rowBlank,
   setDone,
-  oddReps,
   restNext,
   CAL_OFFER,
   doneChanged,
   onLiftDraw,
   prOfBatch,
   stepTo,
-  repStep
+  repStep,
+  keepNext,
+  toGray
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
@@ -166,7 +165,8 @@ function setRemove(t: Tap): void {
       : x.w != null
         ? saidLoad(ex, x.w, x.u)
         : '';
-  const at = i;
+  // What the question names, so a set another phone changed while it is open is left as it is now.
+  const asked = [x.done, x.r, x.w];
   // A warm-up's or a drop set's load is typed only when the lifter put it there, not when the app gave it as it was added.
   const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || !(x.warm || x.drop);
   confirmBox(
@@ -175,9 +175,10 @@ function setRemove(t: Tap): void {
     'Remove Set',
     () => {
       const dd = state.draft;
-      const bb = dd && dd.id === did ? dd.ex[bi] : null;
+      const bb = dd && dd.id === did && dd.ex.includes(b) ? b : null;
+      const at = bb ? bb.sets.indexOf(x) : -1;
       const xx = bb && bb.exId === exId ? bb.sets[at] : null;
-      if (!bb || !xx || xx.done !== x.done || xx.r !== x.r || xx.w !== x.w) {
+      if (!bb || !xx || xx.done !== asked[0] || xx.r !== asked[1] || xx.w !== asked[2]) {
         say('setChanged');
         rerenderKeepScroll();
         return;
@@ -214,9 +215,15 @@ function blockRemove(t: Tap): void {
   const blk = d && d.ex[bi];
   if (!d || !blk) return;
   const did = d.id;
+  const loggedNow = (): number => blk.sets.filter(x => x.done).length;
+  const typedLeft = (): number => blk.sets.filter(x => !x.done && (+(x.r ?? 0) > 0 || x.rir != null)).length;
+  const logged = loggedNow(),
+    typed = typedLeft();
   const go = (): void => {
     const dd = state.draft;
-    if (!dd || dd.id !== did || dd.ex[bi] !== blk) {
+    const bi = dd && dd.id === did ? dd.ex.indexOf(blk) : -1;
+    // Gone, or with other sets than the question named (another phone's): left as it is.
+    if (!dd || bi < 0 || loggedNow() !== logged || typedLeft() !== typed) {
       if (ui.modal) closeModal();
       say('exerciseChanged');
       rerenderKeepScroll();
@@ -247,8 +254,6 @@ function blockRemove(t: Tap): void {
     rerenderKeepScroll();
     say('exerciseRemoved');
   };
-  const logged = blk.sets.filter(x => x.done).length,
-    typed = blk.sets.filter(x => !x.done && (+(x.r ?? 0) > 0 || x.rir != null)).length;
   if (logged || typed) {
     if (ui.modal) closeModal();
     confirmBox(
@@ -271,7 +276,8 @@ function cardioRemove(t: Tap): void {
   const c = list && list[i];
   if (!d || !list || !c) return;
   if ((c.min || 0) > 0 || (c.hr || 0) > 0 || (c.note || '').trim()) {
-    const did = d.id;
+    const did = d.id,
+      min = c.min;
     confirmBox(
       `Remove ${(CARDIOL[c.kind || ''] || 'entry').toLowerCase()}?`,
       `${c.min ? c.min + ' min' : 'An entry with your notes'}. **Undo** is offered right after.`,
@@ -280,7 +286,8 @@ function cardioRemove(t: Tap): void {
         const dd = state.draft;
         const l2 = dd && dd.id === did ? dd.cardio : null;
         const j = l2 ? l2.indexOf(c) : -1;
-        if (!l2 || j < 0) {
+        // Gone, or with other minutes than the question named (another phone's): left as it is.
+        if (!l2 || j < 0 || c.min !== min) {
           say('entryChanged');
           rerenderKeepScroll();
           return;
@@ -431,9 +438,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow();
         b.sets.push(row);
         if (ld >= 0) assessSet(bi, ld);
-        if (fillLoads()) {
-          setLoad(row, effW(b, b.sets.length - 1, d.date), effU(b, b.sets.length - 1, d.date), 'app');
-        }
       },
       { inProgress: true }
     );
@@ -487,7 +491,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           setLoad(s, w, wu, 'me');
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
-        if (f === 'w') refill(b);
+        if (f === 'w') toGray(b);
       },
       { inProgress: true }
     );
@@ -560,11 +564,13 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     const b = d && d.ex[bi];
     if (!d || !b) return;
-    const left = b.sets.map((s, si) => ({ s, si })).filter(x => !x.s.done);
+    const leftNow = (): { s: DraftSet; si: number }[] => b.sets.map((s, si) => ({ s, si })).filter(x => !x.s.done);
+    const left = leftNow();
     if (!left.length) return;
     const ex = EX(b.exId);
     const n = left.length;
-    const sets = `${n} set${n === 1 ? '' : 's'}`;
+    const setsOf = (k: number): string => `${k} set${k === 1 ? '' : 's'}`;
+    const sets = setsOf(n);
     // Only a working set skipped leaves the lift short of its usual sets; a warm-up or a drop set is not one.
     const repeats = left.some(x => !x.s.warm && !x.s.drop)
       ? ' Skipped sets are fewer than usual, so the target repeats next time.'
@@ -578,13 +584,15 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         oddReps(b, s)
     );
     // What each set left shows, as the question names it: one load and reps for all of them, or each in turn.
-    const said = left.map(({ s, si }) =>
-      setShort(ex, {
-        w: s.w ?? greyW(b, si, d.date) ?? 0,
-        r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0),
-        u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date)
-      })
-    );
+    const saidOf = (rows: typeof left): string[] =>
+      rows.map(({ s, si }) =>
+        setShort(ex, {
+          w: s.w ?? greyW(b, si, d.date) ?? 0,
+          r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0),
+          u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date)
+        })
+      );
+    const said = saidOf(left);
     const alike = said.every(x => x === said[0]) ? said[0] : null;
     const listed = said.join(', ');
     const ref = blkRef(bi);
@@ -593,7 +601,19 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (W.foldT) clearTimeout(W.foldT);
       W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
     };
+    /* The question can stay open while another phone changes this exercise: what is done, and what is then said, is of the
+       sets left as it is answered. Nothing is said to be done where nothing was. */
+    const changed = (): void => {
+      rerenderKeepScroll();
+      say('doneChanged');
+    };
+    const placeNow = (): number => (state.draft ? state.draft.ex.indexOf(b) : -1);
     const skip = (): void => {
+      const k = leftNow().length;
+      if (placeNow() < 0 || !k) {
+        changed();
+        return;
+      }
       act(
         () => {
           b.sets = b.sets.filter(x => x.done);
@@ -601,14 +621,20 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         { inProgress: true, undo: true }
       );
       after();
-      sayWith('setsSkipped', { sets });
+      sayWith('setsSkipped', { sets: setsOf(k) });
     };
     const log = (): void => {
+      const rows = leftNow(),
+        at = placeNow();
+      if (at < 0 || saidOf(rows).join(', ') !== listed) {
+        changed();
+        return;
+      }
       /* What each set shows is read before any is ticked: a tick can adjust the
          grey numbers of the sets after it (a set far easier than planned moves
          the next ones), and the lifter did what was on the screen when Done was
          tapped, not what one tick would have changed it to. */
-      const shown = left.map(({ s, si }) => ({
+      const shown = rows.map(({ s, si }) => ({
         s,
         si,
         w: s.w ?? greyW(b, si, d.date),
@@ -623,7 +649,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             setLoad(x.s, x.w, x.u, x.s.ap === null ? 'me' : 'app');
             x.s.r = x.r;
             x.s.done = true;
-            assessSet(bi, x.si);
+            assessSet(at, x.si);
           }
           b.sets = b.sets.filter(x => x.done);
         },
@@ -633,7 +659,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sayWith('setsLogged', { sets, at: alike || null });
       // Its PR said as a tick says it, joined to the message (prOfBatch).
       prOfBatch(
-        bi,
+        at,
         shown.map(x => x.s)
       );
     };
@@ -694,18 +720,11 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   adjKeep(t) {
     const b = tapBlock(t);
     if (!b || !b.adj) return;
-    const prev = b.adj;
     act(
       () => {
-        delete b.adj;
+        // The sets still to come go back to the load the button names.
+        keepNext(b);
         b.adjOff = true;
-        // The sets still to come go back to the load the button names: it is put on the set done they take theirs from.
-        const date = state.draft?.date ?? today();
-        b.sets.forEach((x, i) => {
-          const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
-          if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
-        });
-        refill(b);
       },
       { inProgress: true }
     );

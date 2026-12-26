@@ -1,5 +1,5 @@
 // Realism: a simulated lifter follows the app for 16 weeks, through the
-// session screen, with grey loads and with filled-in loads (V, 2026-10-05:
+// session screen (V, 2026-10-05:
 // "suggested weights being a joke or not progressing realistically").
 //
 // The lifter has a true strength per lift that grows week by week (or stays
@@ -28,7 +28,7 @@
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const LB = 0.45359237;
-const adjSeen = {};
+let adjSeen = 0;
 // e1: true one-rep max in lb at week 0; g: weekly gain; per dumbbell for curls.
 const LIFTS = [
   { id: 'bench', sets: 3, min: 6, max: 10, rir: 1, e1: 225, g: 0.006 },
@@ -47,20 +47,18 @@ const r5 = v => Math.round(v / 5) * 5;
 
 (async () => {
   const { engine } = require('./h');
-  const report = {};
-  for (const mode of ['grey', 'fill']) {
+  {
     const browser = await engine.launch();
-    let state = null; const errors = []; const T = mode + ': ';
+    let state = null, report = null; const errors = []; const T = '';
     const rows = Object.fromEntries(LIFTS.map(L => [L.id, []]));
     for (let wk = 0; wk <= WEEKS; wk++) {
       const date = new Date(Date.UTC(2026, 5, 1 + 7 * wk)).toISOString().slice(0, 10);
       const P = await open('index.html', { browser, touch: true, w: 390, h: 844, clock: date + 'T10:00:00', state: state || undefined });
       const ev = (f, a) => P.page.evaluate(f, a);
       if (!state) {
-        await ev(([LIFTS, mode, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.settings.autoDone = false;
-          if (mode === 'fill') s.settings.loadFill = 'fill';
+        await ev(([LIFTS, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.settings.autoDone = false;
           const R = s.routines[0]; R.days[0].items = LIFTS.map((e, i) => ({ uid: 'u' + i, exId: e.id, sets: e.sets, repMin: e.min, repMax: e.max, rir: e.rir, rest: 0, inc: 5 * LB, ss: null }));
-          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [LIFTS, mode, LB]);
+          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [LIFTS, LB]);
         state = await ev(() => JSON.parse(__stored()));
         await P.ctx.close(); continue;
       }
@@ -90,7 +88,7 @@ const r5 = v => Math.round(v / 5) * 5;
           // r34: effort rated as each set is done, as a lifter does, so the next sets can adjust from it.
           await ev(([bi, si, rir]) => { window.__ironlog.state.draft.ex[bi].sets[si].rir = rir; }, [p.bi, si, rir]);
           await P.page.click(`[data-act="sDone"][data-b="${p.bi}"][data-s="${si}"]`);
-          if (await ev(bi => !!document.getElementById('adj-' + bi), p.bi)) adjSeen[mode] = (adjSeen[mode] || 0) + 1;
+          if (await ev(bi => !!document.getElementById('adj-' + bi), p.bi)) adjSeen++;
           sets.push({ si, w, reps, rir });
         }
         await ev(([bi, sets]) => { const b = window.__ironlog.state.draft.ex[bi]; for (const s of sets) b.sets[s.si].rir = s.rir; }, [p.bi, sets]);
@@ -107,19 +105,19 @@ const r5 = v => Math.round(v / 5) * 5;
         const st = await ev(([ids, LB]) => { const L = window.__ironlog; const I = L.IDX();
           L.ui.tab = 'dash'; L.render(); const dash = document.getElementById('view').innerText;
           return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; return [id, { pct: s.pct, moving: s.moving, stalled: s.stalled, head: L.exHeadline(id), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
-        report[mode] = { rows, st };
+        report = { rows, st };
       }
       errors.push(...P.errors);
       await P.ctx.close();
     }
     await browser.close();
-    const { rows: R, st } = report[mode];
+    const { rows: R, st } = report;
     for (const Lf of LIFTS) {
       const r = R[Lf.id]; const work = r.filter(x => !x.deload);
       const after = work.filter(x => x.wk >= 5);
       const ratios = after.map(x => x.w / x.ideal);
       const lo = Math.min(...ratios), hi = Math.max(...ratios);
-      console.log(`  ${mode} ${Lf.id.padEnd(12)} loads: ${r.map(x => (x.deload ? 'd' : '') + x.w).join(' ')}  ideal at end ${Math.round(r[r.length - 1].ideal)}  ratio ${lo.toFixed(2)}-${hi.toFixed(2)}`);
+      console.log(`  ${Lf.id.padEnd(12)} loads: ${r.map(x => (x.deload ? 'd' : '') + x.w).join(' ')}  ideal at end ${Math.round(r[r.length - 1].ideal)}  ratio ${lo.toFixed(2)}-${hi.toFixed(2)}`);
       ok(work.slice(3).every(x => x.w / x.ideal >= 0.85), T + Lf.id + ': from the 4th session the suggestion is 85% or more of what the lifter can use (the cautious first guess is caught up)', work.slice(0, 6).map(x => [x.w, Math.round(x.ideal)]));
       // A load step can be larger than 5% of the load (5 lb on a 35 lb dumbbell), so the bound is 5% or one step, whichever is more.
       ok(after.every(x => x.w <= Math.max(x.ideal * 1.05, x.ideal + 5 - 1e-9)), T + Lf.id + ': never more than 5% (or one 5 lb step) over what the lifter can use for the range', ratios.map(v => +v.toFixed(2)));
@@ -144,7 +142,7 @@ const r5 = v => Math.round(v / 5) * 5;
     }
     ok(!st.dashBad, T + 'Stats shows no NaN, undefined, or Infinity');
     ok(errors.length === 0, T + 'no page errors or NaN on Today', errors);
-    ok((adjSeen[mode] || 0) > 0, T + 'the next sets were adjusted during the 16 weeks (' + (adjSeen[mode] || 0) + ' times), and every check above still holds', adjSeen);
+    ok(adjSeen > 0, T + 'the next sets were adjusted during the 16 weeks (' + adjSeen + ' times), and every check above still holds', adjSeen);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

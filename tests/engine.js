@@ -3,7 +3,7 @@
 // wide histories of tests/wide.js as the page normalized them, deep-frozen, with the page's
 // language and time zone. Each of the names live.ts gives the legacy
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
-// stallWeeks, stallWords, atRangeTop, avgFirstWeek, lastLighterWeek, muscleStatus,
+// stallWeeks, stallWords, stuckNext (atRangeTop until 2.97), avgFirstWeek, lastLighterWeek, muscleStatus,
 // weeksAvg, defBand, appBand, fitFloors, refit, avgWait, sessionWords, prFrame
 // and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU, effU and tapStep, read from
 // live.ts) is called with the page's own arguments
@@ -27,7 +27,7 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'); const APP = path.join(ROOT, 'src', 'app');
 // CL-1 (2.39) split engine.ts and analytics.ts by job; the modules split out are measured as the ones they left were.
-const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'prs', 'trend', 'bests', 'loadsteps', 'oddloads', 'adjust'];
+const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
 // The wide histories (tests/wide.js), in batches of 100 (each batch's calls are about 100 MB as text).
 const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // The engine's functions that take no model and that the digest calls (tests/wide.js), run in Node beside the adapters,
@@ -38,7 +38,7 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps'];
+const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -90,7 +90,7 @@ const EXTRA = {
   kindable: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
   kindOf: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
   kindFields: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].flatMap(e => [[e, 'stack'], [e, 'plates']]),
-  plannedSets: (s) => s.routines.map(r => [r]), stallWeeks: (s, ids) => ids.map(id => [id]), stallWords: (s, ids) => ids.map(id => [id]), atRangeTop: (s, ids) => ids.map(id => [id]), avgFirstWeek: () => [[]], lastLighterWeek: () => [[]],
+  plannedSets: (s) => s.routines.map(r => [r]), stallWeeks: (s, ids) => ids.map(id => [id]), stallWords: (s, ids) => ids.map(id => [id]), stuckNext: (s, ids) => ids.map(id => [id]), avgFirstWeek: () => [[]], lastLighterWeek: () => [[]],
   // A week's sets so far and a plain average; the weekly averages, which carry the muscles on plan, reach it through the coach and regionBalance.
   muscleStatus: () => [[{ chest: 5, quads: 22, biceps: 0, serratus: 3 }], [{ chest: 5, quads: 22, biceps: 0 }, true], [null]],
   // The log's last three weeks trained, as the radar's fallback reads them (Monday-start weeks, as util's weekStart).
@@ -150,6 +150,13 @@ const EXTRA = {
   skipOf: (s) => { const t = window.__ironlog.today(); return [[t, 'r1', 'd0', undefined, 1791000000000], [t, 'r1', 'd0', 2, 1791000000000], [t, 'R 1', 'd/0', undefined, 1791000000000]]; },
   skipsIn: (s) => { const L = window.__ironlog; const t = L.today(); return [[s.breaks, s.activeRoutineId, L.addDays(t, -14), t], [s.breaks, 'none', '2000-01-01', '2099-12-31'], [undefined, 'r1', t, t]]; },
   ...Object.fromEntries(['breakOn', 'restDay'].map(n => [n, (s) => { const L = window.__ironlog; const t = L.today(); const ds = new Set([-8, -1, 0, 1, 6, 13].map(k => L.addDays(t, k))); for (const x of (s.breaks || [])) if (x.k !== 'skip') { ds.add(x.from); ds.add(x.to); ds.add(L.addDays(x.to, 1)); } return [...ds].sort().map(d => [d]); }])),
+  // 2.97: the goal a workout's target comes to (judge.ts): the workout in progress, and one of each kind by hand.
+  goalOf: (s) => { const set = (w, r, o = {}) => ({ w, r, rir: null, done: true, ...o }), plan = { sets: 3, repMin: 8, repMax: 12 }, three = [set(20, 5, { warm: true }), set(80, 11), set(80, 10), set(80, 9), set(60, 9, { drop: true })];
+    return [...(s.draft ? s.draft.ex.map(b => [b]) : []), [{ plan, sets: three }], [{ plan, sets: three, tgt: { kind: 'reps', w: 80, total: 30, n: 3 } }], [{ plan, sets: three, tgt: { kind: 'reps', w: 80, total: 30 } }],
+      [{ plan, sets: three, tgt: { kind: 'load', w: 82.5, repMin: 8, n: 2 } }], [{ plan: { ...plan, sets: 0 }, sets: three.slice(1, 3), tgt: { kind: 'load', w: 82.5, repMin: 8 } }], [{ plan, sets: [], tgt: { kind: 'reps', w: 80, total: 0 } }], [{ plan, sets: three, tgt: { kind: 'load' } }]]; },
+  easesBack: (s, ids) => { const t = window.__ironlog.today(); return ids.flatMap(id => [[id], [id, { before: t }], [id, { before: t, deload: true }]]); },
+  // (byEx is a plain object: an id such as "constructor" would find Object's, as wide.js says.)
+  askFor: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }], [id, L.planFor(id), { before: t, backOff: true }], [id, { ...L.planFor(id), sets: 5, repMin: 5, repMax: 5 }]]); },
   easing: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.map(id => L.EX(id)).filter(e => e && e.id).flatMap(e => [[e, t], [e, L.addDays(t, -30)], [e, L.addDays(t, 30)]]); },
   // 2.37 (ST-6): This block vs last, by the log's own block length.
   blocks: () => [[]],
@@ -170,6 +177,17 @@ const EXTRA = {
   // (passed over), one not far off, one far off and logged, a missed set, the adjustment's rows, a row with nothing above
   // it, a warm-up, a cleared block with no suggestion, and a row typed itself; on every lift, with the log's newest date.
   ...Object.fromEntries(['greyFrom', 'greyW', 'effW', 'greyU', 'effU'].map(n => [n, (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, o) => ({ exId: id, sw: 40, sets, ...(o || {}) }); return [[b([S(50, 6, true), S(300, 6, false), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(60, 6, false, { u: 'kg' }), S(null, null, false)]), 2, d], [b([S(50, 6, true), S(300, 6, true), S(null, null, false)]), 2, d], [b([S(50, 0, true), S(null, null, false)]), 1, d], [b([S(50, 6, true), S(null, null, false), S(null, null, false)], { adj: { at: 0, w: 55, r: 6, up: true } }), 2, d], [b([S(null, null, false), S(null, null, false)]), 1, d], [b([S(40, 5, false, { warm: true }), S(null, null, false)]), 0, d], [b([S(null, null, false)], { sw: null }), 0, d], [b([S(70, 6, false)]), 0, d], [b([S(1000, 6, false), S(null, null, false)]), 1, d]]; })])),
+  // 2.97: a row's gray reps, last time's for its row, and reps far off, on every lift, with the log's newest load of it: a
+  // reps target at last time's load and at one typed lighter, heavier and far off, a load target with nothing above it and
+  // with a set done there, a plan of one number (last time past it too), the rows under a set the app moved them from, a day
+  // with nothing to beat, a warm-up, a drop set, reps typed that are far off, a lift with no last time, and no block or row.
+  ...Object.fromEntries(['greyR', 'lastRFor'].map(n => [n, (s, ids) => ids.flatMap(id => { const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }), O = S(null, null, false); const plan = { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 90 }, reps = { kind: 'reps', w: 40, total: 21, n: 3, rs: [8, 7, 6] }, load = { kind: 'load', w: 42.5, repMin: 6 }; const b = (sets, o) => ({ exId: id, sw: 40, lastW: 40, lastR: [8, 7, 6], plan, tgt: reps, sets, ...(o || {}) }); return [[b([O, O, O]), 1], [b([S(35, null, false), O, O]), 0], [b([S(45, 5, true), O, O]), 1], [b([S(35, 9, true, { rir: 2 }), S(40, null, false), S(30, null, false)]), 2], [b([S(400, null, false), O]), 0], [b([O, O, O], { sw: 42.5, tgt: load }), 0], [b([S(42.5, 7, true), O, O], { sw: 42.5, tgt: load }), 1], [b([O, O], { sw: 42.5, tgt: { kind: 'load', w: 42.5 }, plan: { ...plan, repMin: 0 } }), 0], [b([O, O, O], { plan: { ...plan, repMin: 5, repMax: 5 } }), 0], [b([O, O, O], { lastR: [3, 3, 3], plan: { ...plan, repMin: 5, repMax: 5 } }), 1], [b([S(40, 12, true), O, O], { adj: { at: 0, w: 45, r: 8, up: true } }), 2], [b([S(40, 12, true), S(45, 9, true), O], { adj: { at: 0, w: 45, r: 8, up: true } }), 2], [b([O, S(20, null, false)], { tgt: null }), 1], [b([S(20, null, false, { warm: true }), O]), 0], [b([O, S(null, null, false, { drop: true })]), 1], [b([S(40, 8, true), S(null, null, false, { drop: true })]), 1], [b([S(null, null, false, { drop: true })]), 0], [b([S(40, 105, false), O]), 1], [b([O, O], { sw: null, lastW: undefined, lastR: [], tgt: null }), 0], [b([S(40, 8, true), S(35, null, false)], { sw: null, lastW: undefined, lastR: [], tgt: null }), 1], [b([O, O], { lastW: undefined }), 0], [b([O]), 4], [null, 0]]; })])),
+  oddReps: (s, ids) => ids.flatMap(id => { const S = (r, done) => ({ w: 40, r, done, warm: false, drop: false }); const b = { exId: id, sets: [S(8, true), S(105, true)], plan: { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 90 } }; return [[b, S(8, false)], [b, S(null, false)], [b, S(105, false)], [b, S(106, false)], [{ ...b, plan: { ...b.plan, repMax: 60 } }, S(110, false)]]; }),
+  // 2.97: what the app asks of a row, its load and the reps at that load: the suggestion's, the one it moved the sets under one
+  // to, the one a set done was asked, past a warm-up, under a load typed over it, and none; on every lift.
+  asked: (s, ids) => ids.flatMap(id => { const S = o => ({ w: null, r: null, done: false, warm: false, drop: false, ...(o || {}) }); const b = (sets, o) => ({ exId: id, sw: 40, lastW: 40, lastR: [8, 7, 6], plan: { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 90 }, tgt: { kind: 'reps', w: 40, total: 21, n: 3, rs: [8, 7, 6] }, sets, ...(o || {}) }); return [[b([S(), S()]), 0], [b([S(), S()]), 1], [b([S({ w: 40, r: 12, done: true, sg: [40, 8] }), S(), S()], { adj: { at: 0, w: 45, r: 8, up: true } }), 2], [b([S({ w: 45, r: 8, done: true, sg: [42.5, 8] }), S()]), 1], [b([S({ w: 20, warm: true }), S()]), 1], [b([S(), S({ w: 45 })]), 1], [b([S()], { sw: null, lastW: undefined, lastR: [], tgt: null }), 0]]; }),
+  // 2.97: a load's words on every way it can be entered, its note in running text, and whether an estimate is said as a load.
+  ...Object.fromEntries(['loadWords', 'loadNote', 'estInLoad'].map(n => [n, s => [...s.exercises.slice(0, 40), ...['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'landmine', 'kettlebell', 'other', 'bodyweight'].flatMap(equip => [undefined, 'each', 'total', 'side', 'stack'].map(load => ({ id: 'x', name: 'Lift', primary: 'chest', secondary: [], equip, load }))), { id: 'x', name: 'Lift', primary: 'lats', secondary: [], equip: 'machine', assist: true, bw: true }, { id: 'x', name: 'Lift', primary: 'lats', secondary: [], equip: 'bodyweight', bw: true }].map(e => [e])])),
   lightZero: (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, sw) => ({ exId: id, sw, sets }); return [[b([S(100, 8, true), S(60, 0, false)], 100), 1, d], [b([S(100, 8, true), S(100, 0, false)], 100), 1, d], [b([S(40, 0, false)], 100), 0, d], [b([S(40, 0, false)], null), 0, d], [b([S(40, 0, false, { warm: true })], 100), 0, d], [b([S(40, 8, false)], 100), 0, d], [b([S(100, 8, true), S(60, 0, true), S(60, 0, false)], 100), 2, d], [b([S(100, 8, true), S(100, 0, true), S(60, 0, false)], 100), 2, d]]; }),
   // Each muscle's score as the page reads it, and the shapes no history may hold: none measured, one, two, flat, rising and falling.
   musTrend: () => [...window.__ironlog.IDX().scores.map(x => [x]), [{ clear: false, n: 0, score: 0 }], [{ clear: false, n: 1, score: 0 }], [{ clear: false, n: 2, score: 0 }], [{ clear: true, n: 2, score: 1.5 }], [{ clear: true, n: 1, score: 4.2, wk: 5 }], [{ clear: true, n: 3, score: -6 }]],
@@ -309,7 +327,7 @@ const SCENARIOS = [
   (h, o) => { const x = heavyLight(h, o, i => [100 + 2.5 * i, 5], i => [70, [12, 11, 10, 9, 8, 8][i]], false); return { ...x, raw: { ...x.raw, sessions: x.raw.sessions.filter(q => q.id.startsWith('lt')).map(q => (q.id === 'lt5' ? { ...q, ex: [{ ...q.ex[0], sets: [{ w: 90, r: 3, rir: 1, done: true }, ...q.ex[0].sets] }] } : q)) } }; },
   // The same two days flat, 100 x 5 x 5 at the top of 3 to 5 and 70 x 10 x 4 in 8 to 12, the heavy day last: stalled in
   // both, and at the top of its range by the plan of the day it was last done on (the coach's top-of-range line, which
-  // since r54 reads that day's plan, coach.ts's atRangeTopIn; no wide history reaches it).
+  // since r54 reads that day's plan, coach.ts's stuckNextIn; no wide history reaches it).
   (h, o) => heavyLight(h, o, () => [100, 5], () => [70, 10], true),
   // The heavy day a step heavier each week instead, the light day last: falling in the light day's range only, so not
   // falling (r55, PENDING 319; until r55 the coach said chest strength was falling), the range it falls in named.
@@ -523,6 +541,39 @@ const MACHINE_SCENARIOS = [
 /* 2.95 (items 147 and 171): a variation that counts with the bench and one made from it (Separate), never done, its first
    load a guess from the bench's last workout; and a workout adding a machine named Home to the chest press. */
 const VARIATION_SCENARIOS = [
+  // 2.97: the target saved with a workout (judge.ts). The app raised the last set of a calf raise and the target was
+  // beaten; the raise was too much; a much lighter load asked for and done; a target for every set; bodyweight; and a
+  // lift on two cards of one workout.
+  ...[
+    [[10, 15], [[86, 11], [86, 12], [86, 11]], { kind: 'reps', w: 86, r: 35, n: 3 }, [[86, 10], [86, 21], [91, 15, 91]]],
+    [[10, 15], [[86, 11], [86, 12], [86, 11]], { kind: 'reps', w: 86, r: 35, n: 3 }, [[86, 21], [95, 6, 95], [95, 5, 95]]],
+    [[12, 15], [[86, 7], [86, 6], [86, 6]], { kind: 'load', w: 68, r: 12, n: 3 }, [[68, 13, 68], [68, 12, 68], [68, 12, 68]]],
+    [[10, 15], [[80, 15], [80, 15], [80, 15]], { kind: 'load', w: 82.5, r: 10, n: 3 }, [[82.5, 11, 82.5], [82.5, 0], [82.5, 9, 82.5]]],
+    [[10, 15], [[84, 11], [84, 12], [84, 11]], { kind: 'reps', w: 84, r: 35, n: 3 }, [[86, 13], [86, 12], [86, 12]], 'twice']
+  ].map(([rr, was, goal, did, twice]) => h => {
+    const row = ([w, r, sg]) => ({ w, r, rir: null, done: true, ...(sg ? { sg: [sg, r] } : {}) });
+    const ses = (n, ex) => ({ id: 'gl' + n, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex });
+    const last = { exId: 'standCalf', rr, sets: did.map(row), goal };
+    return { ...h, ids: ['standCalf', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], draft: null, settings: { ...h.raw.settings, restWeeks: [] },
+      sessions: [...[-21, -14].map(n => ses(n, [{ exId: 'standCalf', rr, sets: was.map(row) }])), ses(-7, [last, ...(twice ? [{ ...last, sets: [row([84, 9])] }] : [])])] } };
+  }),
+  // 2.97: the next load. A 5 x 5 taken down about 10% (its goal's `to`) and on its way back, then back there; and a lateral
+  // raise at 30 reps on dumbbells whose next pair is still out of reach.
+  ...[
+    ['bench', [5, 5], [[195, 4], [195, 4], [195, 4], [175, 5, 195], [185, 5, 195]]],
+    ['bench', [5, 5], [[195, 4], [195, 4], [195, 4], [175, 5, 195], [185, 5, 195], [195, 5, 195], [200, 5]]],
+    ['dbLateral', [12, 15], [[5, 15], [5, 20], [5, 25], [5, 30]]]
+  ].map(([exId, rr, log]) => h => {
+    const kg = w => w * 0.45359237, R = { id: 'nlR', name: 'One Day', schedule: 'weekly', days: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'nl' + i, name: i ? 'Rest' : 'Day', rest: !!i, items: i ? [] : [{ uid: 'nlu', exId, sets: 3, repMin: rr[0], repMax: rr[1], rir: 1, rest: 120, ss: null }] })) };
+    return { ...h, ids: [exId, ...h.ids], raw: { ...h.raw, exercises: [], routines: [R], activeRoutineId: 'nlR', injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], draft: null, gyms: undefined, settings: { ...h.raw.settings, unit: 'lb', restWeeks: [], todayStart: 'plan' },
+      sessions: log.map(([w, r, to], i) => ({ id: 'nls' + i, date: day(h.today, (i - log.length) * 7), dayIdx: 0, dayId: 'nl0', dayName: 'Day', routineId: 'nlR', notes: '', ex: [{ exId, rr, ps: 3, sets: [0, 1, 2].map(() => ({ w: kg(w), u: 'lb', r, rir: null, done: true })), ...(to ? { goal: { kind: 'load', w: kg(w), r: rr[0], n: 3, to: kg(to) } } : {}) }] })) } };
+  }),
+  // 2.97: a workout open on a lift whose last session had a warm-up and a drop set, so its own warm-up and drop rows read
+  // that session's; and one begun before the day's other session of it.
+  h => ({ ...h, ids: ['bench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
+    sessions: [day(h.today, -7), day(h.today, -3)].map((date, i) => ({ id: 'gr' + i, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 20, r: 12, warm: true, done: true }, { w: 40, r: 8, done: true }, { w: 40, r: 7, done: true }, { w: 40, r: 6, done: true }, { w: 30, r: 10 + i, drop: true, done: true }] }] })),
+    draft: { id: 'grd', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: null, r: null }] }] } } }),
   (h, { LIB }) => ({ ...h, ids: ['c_sep', 'c_with', 'bench', 'machPress', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     exercises: [...h.raw.exercises.filter(e => !['c_sep', 'c_with', 'machPress'].includes(e.id)), { ...LIB.find(e => e.id === 'bench'), id: 'c_sep', name: 'Pin Press', custom: true, from: 'bench' }, { ...LIB.find(e => e.id === 'bench'), id: 'c_with', name: 'Close Bench', custom: true, of: 'bench' }, { ...LIB.find(e => e.id === 'machPress'), machines: { 0: 'Cybex', vd: 'Home' } }],
     sessions: [...h.raw.sessions, ...[[-14, 80], [-7, 82.5]].map(([n, w], i) => ({ id: 'vb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',

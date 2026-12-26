@@ -9,7 +9,7 @@
 import { html, render as draw } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { APP_VERSION, DARK_BG, STORAGE_ID, VERSION_LINE } from './config';
-import { ACCENT0 } from './layout';
+import { ACCENT0, styleNow } from './layout';
 import { numIn } from './util';
 import { MENU_ICON } from './icons';
 import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
@@ -136,8 +136,8 @@ export function applyTheme(): void {
   if (t === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
   // A style's colours win over the accent's in the stylesheet, so the accent is set either way and waits under it.
-  const st = state.settings.style;
-  if (st) document.documentElement.dataset.style = st;
+  const st = styleNow(state.settings);
+  if (st) document.documentElement.dataset.style = st[0];
   else delete document.documentElement.dataset.style;
   document.documentElement.dataset.accent = state.settings.accent || ACCENT0;
   const m = document.querySelector('meta[name="theme-color"]');

@@ -14,7 +14,8 @@
 //       the network, rather than saying Syncing at every retry;
 //   F6  offline with an expired sign-in, the phone says it is signed in and
 //       waiting, and syncs by itself once online;
-//   F7  Sign out with no signal says the phone is signed out;
+//   F7  Sign out with no signal says the phone is signed out, and says
+//       changes are missing from the account only where they are;
 //   F10 a sign-in the server refuses mid-workout says to sign in again (and
 //       a refresh with no answer is never read as one).
 // The log stays on the phone throughout, checked in each case.
@@ -77,6 +78,8 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     D.user = () => page.evaluate(() => { const u = window.__ironlog.acctUser(); return u ? u.email : null; });
     D.cloud = () => page.evaluate(() => window.__ironlog.cloudState());
     D.synced = (ms = 15000) => page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: ms }).then(() => true, () => false);
+    // Everything sent, by the app's own test: the status still reads synced for a moment after a change (hasUnsent), and a signal lost in that moment rightly makes "Sign Out" ask another question.
+    D.allSent = (ms = 15000) => page.waitForFunction(() => { const L = window.__ironlog, c = L.cloudState(); return c.on && c.status === 'synced' && !(L.hasUnsent && L.hasUnsent()); }, null, { timeout: ms });
     D.signIn = async (email, from) => {
       if (from) await page.click(from); else await page.evaluate(() => window.__ironlog.ACT.acctOpen({ dataset: { mode: 'signin' } }));
       await wait(200);
@@ -280,7 +283,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     fake.addUser('nosig@example.com', PW);
     const D = await device(ok);
     await D.signIn('nosig@example.com'); await D.synced();
-    await D.log('sF1'); await D.ev(() => window.__ironlog.flush()); await D.synced();
+    await D.log('sF1'); await D.ev(() => window.__ironlog.flush()); await D.allSent();
     await D.ctx.setOffline(true); D.st.offline = true;
     await D.openData();
     await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150);
@@ -290,6 +293,57 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     const after = { user: await D.user(), on: (await D.cloud()).on, kept: await D.ev(() => !!localStorage.getItem('ironlog.auth')) };
     ok(out && out.text === 'Signed out. A copy stays on this phone.' && !after.user && !after.kept, 'Sign Out, a copy kept, with no signal: it says it signed out, as it does with signal (r63: "No connection. Try again when you have signal.")', { out, after });
     ok(await D.has('sF1'), 'the copy kept holds the log');
+    ok(!D.st.errors.length, 'no page errors', D.st.errors.slice(0, 3));
+    await D.close();
+  });
+
+  /* F7, the signal gone for a while: a sync tried without it ends "offline" and leaves nothing unsent, so "Sign Out" asks
+     its usual question, as it does once the app is opened again with no signal; with a change made since, it says so.
+     2.96 said "Some changes have not reached your account" of a log the account held whole, four seconds after the signal
+     went and on every open without one (NEW-472). The workout is typed, ticked and finished on the screen: what "Finish"
+     saves is what the next open reads, or it reads as changed and is sent again. */
+  const f7b = only('f7b', async () => {
+    const ok = report('F7: Sign Out after a sync found no signal');
+    fake.addUser('gone@example.com', PW);
+    const D = await device(ok, { sw: true });
+    await D.signIn('gone@example.com'); await D.synced();
+    await D.ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); L.ui.tab = 'today'; L.ACT.startSession({ dataset: { day: String(R.days.findIndex(x => !x.rest && x.items.length)) } }); });
+    await wait(300);
+    for (const s of ['0', '1']) {
+      for (const [f, v] of [['w', '60'], ['r', '8']]) { const el = D.page.locator(`#blk-0 input[data-s="${s}"][data-f="${f}"]`); await el.fill(v); await el.blur(); await wait(100); }
+      await D.page.click(`#blk-0 [data-act="sDone"][data-s="${s}"]`); await wait(200);
+    }
+    await D.page.click('#view [data-act="finish"]'); await wait(300);
+    for (let k = 0; k < 5; k++) { const kind = await D.ev(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; }); if (!kind) break; if (kind === 'confirm') await D.page.click('#modal [data-act="mOk"]'); else await D.ev(() => window.__ironlog.ACT.mClose()); await wait(300); }
+    await D.ev(() => window.__ironlog.flush()); await D.allSent();
+    // The one workout, its fields in one order.
+    const one = () => D.ev(() => { const by = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, by(v[k])])) : Array.isArray(v) ? v.map(by) : v); const s = window.__ironlog.state.sessions; return { n: s.length, id: (s[0] || {}).id, t: JSON.stringify(by(s[0] || null)) }; });
+    const was = await one();
+    ok(was.n === 1 && sessIn('gone@example.com').includes(was.id), 'a workout finished on the screen is in the account', { n: was.n, account: sessIn('gone@example.com') });
+    await D.ctx.setOffline(true); D.st.offline = true;
+    await D.ev(() => document.dispatchEvent(new Event('visibilitychange')));
+    const offline = () => until(async () => (await D.cloud()).status === 'offline', 15000, 100);
+    const asks = async () => { await D.openData(); await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150); return (await D.text('#modal')) || ''; };
+    const usual = t => /^Sign out\? Your log is saved in your account\./.test(t) && /Sign Out, Keep a Copy on This Phone/.test(t);
+    const tried = await offline(), all = await asks();
+    ok(tried && usual(all), 'everything sent, then no signal and a sync tried: "Sign Out" asks its usual question, and never says changes are missing from the account (2.96: "Not in Your Account Yet")', { tried, all });
+    await D.page.reload(); await D.ready();
+    const again = await offline(), now = await one(), reopened = await asks();
+    ok(now.n === 1 && now.t === was.t, 'opened again, the workout is as "Finish" saved it, so nothing is sent twice (2.96: one field more on it)', { was: was.t.slice(0, 200), now: now.t.slice(0, 200) });
+    ok(again && usual(reopened), 'opened again with no signal, "Sign Out" asks its usual question too (2.96: "Not in Your Account Yet")', { again, reopened });
+    await D.log('sG2');
+    const some = await asks();
+    ok(/^Not in Your Account Yet Some changes have not reached your account\./.test(some), 'a workout logged since, not sent: it says so', some);
+    await D.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.state.sessions = L.state.sessions.filter(s => s.id !== 'sG2'); L.invalidate(); L.saveNow(); });
+    await asks();
+    const t = Date.now();
+    await D.page.click('#modal [data-act="mOk"]');
+    const out = await D.answer(t, 10000, []);
+    const after = { user: await D.user(), here: (await one()).n };
+    ok(out && !after.user && !after.here && sessIn('gone@example.com').includes(was.id), '"Sign Out" then signs out with no signal, the log gone from the phone and whole in the account', { out, after, account: sessIn('gone@example.com') });
+    await D.ctx.setOffline(false); D.st.offline = false;
+    await D.signIn('gone@example.com', '#obPage [data-act="acctOpen"][data-mode="signin"]');
+    ok(await until(async () => (await one()).id === was.id, 15000), 'signed in again, the log comes back');
     ok(!D.st.errors.length, 'no page errors', D.st.errors.slice(0, 3));
     await D.close();
   });
@@ -388,7 +442,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await H.settle(ctx.close(), 'the update context'); server.close();
   });
 
-  await Promise.all([f3, f3s, f3o, f3p, f3b, f5, f6, f7, f10, f10g, f4].map(p => p.catch(e => { results.push({ name: 'a case threw', lines: [[false, String(e && e.stack || e)]] }); })));
+  await Promise.all([f3, f3s, f3o, f3p, f3b, f5, f6, f7, f7b, f10, f10g, f4].map(p => p.catch(e => { results.push({ name: 'a case threw', lines: [[false, String(e && e.stack || e)]] }); })));
   let fails = 0;
   for (const r of results) {
     console.log('# ' + r.name);

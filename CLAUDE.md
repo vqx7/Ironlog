@@ -14,7 +14,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r154, version 2.96, state schema v5.
+own. Build r155, version 2.97, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
 `cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
@@ -27,7 +27,7 @@ saved by its rows alone (2.96), and what those suites hold moves to the rows as 
 - `docs/STANDING.md`: V's standing rules for the work and for messages to him. Read it second, every session.
 - `docs/HANDOFF.md`: where the work stands, who changes the code, what waits on V. Read it third; replace it in place at
   the end of every session. `docs/REVIEWS.md`: what outside reviews said and where each point went.
-- `private/`: V's plan, his 172 items and every decision he has made, kept on his computer alone and ignored by git.
+- `private/`: V's plan, his 172 items and every decision he has made, kept in his private repository `ironlog-notes`, ignored by this one's git.
   Every session, before any task, read `private/README.md` (loaded with this file, below) and `private/DECISIONS.md`. If
   the folder is missing there, stop and tell V. Nothing in it is ever copied into this repository, which is public.
 - `docs/OPERATIONS.md`: the whole-project check (backups, environments, legal and privacy, monitoring, handover,
@@ -138,7 +138,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   The engine and the analytics are functions of a model (`model.ts`): each takes `M` (the log, the date the engine
   reads as today, the caches) as its first parameter and its name ends in `In` (`suggestIn`, `IDXIn`, `coachIn`).
   `live.ts` holds the one model the app runs on (`LIVE`) and the adapters through which the screens call
-  those functions by their old names (`export const suggest = live(suggestIn);`). Storage and sync are typed since
+  those functions by their old names (`export const suggest = live(suggestIn);`). What the app asks of a lift is numbers
+  with their reason (`Ask`, engine.ts), worded once, last (`askwords.ts`, 2.97); what a row shows in gray is `rowask.ts`. Storage and sync are typed since
   r56: `normalize.ts` (the log as every build reads it), `machines.ts` (the one writer of a machine's name, and how
   two copies read one the app kept), `storage.ts` (the keys, where the save stands (`device`),
   the error log (`log`), Undo's steps, a log kept aside for another account, in IndexedDB as Undo's copies are) and
@@ -218,7 +219,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   request wins). A merge into `main` runs them again, and a site that differs from the live one waits for V to press
   **Review deployments** > **Approve and deploy** on the run (V, 2026-12-21, NEW-390). GitHub Pages then takes it from
   that run, through the `github-pages` environment, which lets only `main` in; no branch holds the site (NEW-389), and
-  neither the laptop's token nor the claude.ai chats can change a workflow (NEW-395). A run waiting for him holds the next one back, so an urgent
+  the laptop's token can't change a workflow; the cloud's can since 2026-12-26, and never does (NEW-395). A run waiting for him holds the next one back, so an urgent
   revert needs him to press **Reject** on it first. Its `live` job passes once
   ironapp.org itself answers with the build. Open apps show "Update ready" with Update (r60; "New version ready" with
   Reload before) the next time they come to the foreground.

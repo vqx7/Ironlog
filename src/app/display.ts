@@ -45,7 +45,6 @@ import {
   dayMinutes,
   defPlan,
   draftMachine,
-  easing,
   EX,
   hasTarget,
   IDX,
@@ -793,17 +792,6 @@ export function weekPlan(R: Routine): Record<string, PlannedDay> {
     if (di != null && day) out[d] = { di, day };
   }
   return out;
-}
-
-/* Back from an injury with Ease Back In (model.ts easingIn): a lift that loads the area starts its first session since
-   lighter (half the sets, about 90%), unless the session already is a deload or a lighter day. One rule for the session,
-   Today's card and its Workout preview. */
-/** Whether lift `exId` starts lighter as it eases back after an injury, on the session's date or today. */
-export function easesBack(
-  exId: string,
-  opts?: { deload?: boolean; light?: boolean; before?: string | null } | null
-): boolean {
-  return !(opts && (opts.deload || opts.light)) && !!easing(EX(exId), (opts && opts.before) || today());
 }
 
 /* A fixed-weekday routine's week, slot by slot (V's rulings of 2026-11-02): each weekday's

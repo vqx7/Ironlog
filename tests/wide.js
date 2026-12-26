@@ -241,6 +241,7 @@ function digest(spec) {
     for (const p of profs) call('profRule', ex, p);
     call('profPlan', ex); call('profPlan', ex, true);
     call('easierText', ex, { w: 20, from: 1, to: 3 });
+    call('easierText', ex, { w: 20, from: 1, to: 3 }, true);
     call('rackStep', ex);
     const plans = [call('planFor', id), call('planFor', id, null, null, true)];
     for (const d of R.days) if (d.items.some(it => it.exId === id)) plans.push(call('planFor', id, R, d.id));

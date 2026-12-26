@@ -154,9 +154,11 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
     /* Rated 5 or more in reserve, the top of the scale, the estimate is
        only a floor, so one real step is always right even where it is
        more than the cap allows (else 20 lb curls at 5+ in
-       reserve never move, a 5 lb step being 25% of the load). */
+       reserve never move, a 5 lb step being 25% of the load). On a
+       first session back the load from before the break is still the most. */
     if (nw == null && q != null && q >= RIR_CALL_TOP) {
-      const one = s.w + incOfIn(M, ex, p, s.w);
+      const step = s.w + incOfIn(M, ex, p, s.w),
+        one = back ? Math.min(step, lim) : step;
       nw = heavierLoadIn(M, ex, p, s.w, cap != null ? Math.min(one, cap) : one, true);
     }
   } else {

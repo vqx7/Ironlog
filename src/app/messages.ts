@@ -7,6 +7,7 @@
    tests/wording.js reads every one, a value-taking message through its example, so no message escapes the rules. */
 
 import { APP_NAME } from './config';
+import { count } from './util';
 
 /** Whose a message is: an answer to the lifter's tap, news about the log from storage or sync, a note the app says
     once at a calm moment, or a PR just set. */
@@ -48,8 +49,6 @@ const valued = <V>(by: MsgBy, words: (v: V) => string, eg: NoInfer<V>, when: str
   eg,
   ...o
 });
-/** A count and its noun: "1 set", "2 sets". */
-const count = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`;
 
 const TABLE = {
   // ---- The account.
@@ -251,8 +250,6 @@ const TABLE = {
     'Add a Machine or Add Equipment, left unnamed',
     { undo: true }
   ),
-  loadsFilled: fixed('tap', 'Loads filled in', 'Fill In Suggested Loads turned on'),
-  loadsGray: fixed('tap', 'Loads in gray', 'Fill In Suggested Loads turned off'),
   machineNamed: valued(
     'tap',
     (v: { name: string }) => `Named ${v.name}`,
@@ -282,6 +279,13 @@ const TABLE = {
     (v: { lift: string; plates: boolean }) => `${v.lift} on ${v.plates ? 'plates' : 'a stack'}`,
     { lift: 'Leg Press', plates: true },
     'a machine set to plates or a stack',
+    { undo: true }
+  ),
+  backedOff: valued(
+    'tap',
+    (v: { lift: string }) => `${v.lift} is about 10% lighter today`,
+    { lift: 'Bench Press' },
+    'a stalled lift taken down by Back Off',
     { undo: true }
   ),
   calibrated: valued(
@@ -327,6 +331,12 @@ const TABLE = {
     (v: { lift: string; step: string }) => `Load step for ${v.lift}: ${v.step}`,
     { lift: 'Bench Press', step: '5 lb' },
     'a load step saved'
+  ),
+  weightHeld: valued(
+    'tap',
+    (v: { lift: string; on: boolean }) => `${v.lift}: ${v.on ? 'weight held' : 'weight no longer held'}`,
+    { lift: 'Bench Press', on: true },
+    'Hold the Weight ticked or unticked in Load Step'
   ),
   enterMinutes: fixed('tap', 'Enter the minutes', 'Log Cardio with no minutes'),
   cardioLogged: fixed('tap', 'Cardio logged', 'Log Cardio saved'),
@@ -999,6 +1009,11 @@ const TABLE = {
     'tap',
     'That exercise changed. Nothing was removed.',
     'Remove on an exercise changed meanwhile'
+  ),
+  doneChanged: fixed(
+    'tap',
+    'That exercise changed. Check its sets.',
+    "Done's question, or a set far off, answered on an exercise changed meanwhile"
   ),
   exerciseRemoved: fixed('tap', 'Exercise removed', 'Remove from Session, or − Set on the last set', { undo: true }),
   entryChanged: fixed('tap', 'That entry changed. Nothing was removed.', 'Remove on a cardio entry changed meanwhile'),

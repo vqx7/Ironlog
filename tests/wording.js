@@ -69,7 +69,7 @@ const WORDS = { block: 22, who: 5, toast: 15, help: 60 };
 const MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'as', 'at', 'by', 'in', 'of', 'off', 'on', 'per', 'to', 'up', 'via', 'vs', 'with', 'from', 'into', 'onto', 'over', 'than']);
 /** Inside a hyphenated word, the words kept lower case: articles, conjunctions and true prepositions, not a particle. */
 const HYPHEN_MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'to', 'of', 'as', 'at', 'by', 'vs', 'per', 'via']);
-const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'start over', 'check in', 'switch off', 'switch on', 'pick up']);
+const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'back off', 'start over', 'check in', 'switch off', 'switch on', 'pick up']);
 function titleStyle(s) {
   const words = s.split(' ');
   return words.map((w, i) => {

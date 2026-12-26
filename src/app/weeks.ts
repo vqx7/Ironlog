@@ -15,7 +15,8 @@ import {
   restDaysOfWeekIn,
   sortedSessionsIn,
   spansIn,
-  weekStartIn
+  weekStartIn,
+  pushesIn
 } from './model';
 import { skipsIn } from './breaks';
 import { addDays, andList, dayOfWeek, daysBetween, WEEK_DAYS, SUNDAY, PERCENT } from './util';
@@ -845,7 +846,8 @@ export function lastLighterWeekIn(M: Model): { weeks: number | null; kind?: 'lig
 
 /* The deload ask (2026-12-07, a lifter's idea). Strength and physique athletes deload about every 5.6 weeks (Rogerson 2024, docs/EVIDENCE.md), so after
    DELOAD_ASK_WEEKS straight weeks of training, none of them lighter, a rest week or a week off, Today asks once. Nothing
-   is asked while a deload or rest is on or planned, nor once this week is a lighter one. */
+   is asked while a deload or rest is on or planned, nor once this week is a lighter one, nor with Push Me to Progress
+   off, whose weeks build nothing to take a break from. */
 /** Straight weeks of training before Today asks about a deload. */
 export const DELOAD_ASK_WEEKS = 6;
 /** How far back the ask counts a run of weeks, said as that many or more. */
@@ -853,7 +855,7 @@ export const DUE_LOOK = 12;
 /** The run of straight weeks of training before this one when it is DELOAD_ASK_WEEKS or more, else null. */
 export function deloadDueIn(M: Model): { n: number } | null {
   const t = M.today();
-  if (spansIn(M).some(sp => sp.to >= t)) return null;
+  if (!pushesIn(M) || spansIn(M).some(sp => sp.to >= t)) return null;
   const f = firstDate(M.s.sessions);
   if (!f) return null;
   const cur = weekStartIn(M, t);

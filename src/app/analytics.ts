@@ -4,7 +4,7 @@
    date. Each function that reads the log, the date or a cache takes the model
    as its first parameter (model.ts). */
 
-import type { Session, Unit } from './types';
+import type { Session, SessionEx, Unit } from './types';
 import type {
   DateIndex,
   DayMeta,
@@ -27,6 +27,7 @@ import {
   activeRoutineIn,
   exInjuryIn,
   exStoredIn,
+  holdsIn,
   freeModeIn,
   FIRST_MACHINE,
   exOnIn,
@@ -80,7 +81,8 @@ import { fmtDateFrom, missedTag } from './format';
 import { spanDays } from './breaks';
 import { LIMITS, isWork } from './records';
 import { hardCreditIn, isHardIn, loadOfIn, noBodyIn, prLoadIn, rirEffIn, rirEstIn, tonnageIn } from './setread';
-import { atUsualLoad, atUsualWork, idxShort } from './usual';
+import { atUsualLoad, atUsualWork, builtOn, idxShort } from './usual';
+import { judge } from './judge';
 import { idxPRsIn, prAdd, prBestOf, prOfSet, prSoFar } from './prs';
 
 /** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
@@ -124,6 +126,7 @@ export function IDXIn(M: Model): Idx {
     const on = new Map((keys.get(id) || []).map(k => [k.sid, k.mk]));
     for (const x of byEx[id]) x.mk = on.get(x.sid) ?? FIRST_MACHINE;
     markBreaks(byEx[id]);
+    markBuilding(byEx[id]);
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
   const winStart = addDays(anchor, -TREND_DAYS);
@@ -375,6 +378,22 @@ function trendReads(
   return { tAdj, tRaw, topL, rated };
 }
 
+/* What a lift was asked in a workout and the judge's answer, for its reading. A lift done twice in it was asked on each of
+   its cards, and either one reaching its target reached it. */
+/** The goal saved with lift `b` among a session's exercises, whether it was reached and whether the app raised its sets; nothing when none was saved. */
+function judged(all: readonly SessionEx[], b: SessionEx): Pick<Exposure, 'goal' | 'reached' | 'raised'> {
+  const goal = b.goal;
+  if (!goal) return {};
+  const said = all
+    .filter(x => x.exId === b.exId && !!x.light === !!b.light && x.goal)
+    .map(x => judge(x.goal ?? goal, x.sets, x.rr ? x.rr[1] : 0));
+  return {
+    goal,
+    ...(said.some(v => v.reached) ? { reached: true as const } : {}),
+    ...(said.some(v => v.raised) ? { raised: true as const } : {})
+  };
+}
+
 /* Step 1: every session in date order. Hard sets per week, per day and per
    muscle, and each lift's exposure (its working sets read as loads, the
    working load, the best estimate, the trend readings, weight lifted). */
@@ -526,7 +545,8 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
         tRaw,
         topL,
         rated,
-        ...(miss.length ? { miss } : {})
+        ...(miss.length ? { miss } : {}),
+        ...judged(ss.ex, b)
       });
     }
     sessVol.push({ date: ss.date, vol, id: ss.id, day: ss.dayName });
@@ -552,9 +572,32 @@ function markBreaks(xs: readonly Exposure[]): void {
   });
 }
 
+/* A lift taken down to build back up (V, 2026-12-25): its workouts from the one asked about 10% lighter until it is back
+   at the load it came down from. Lighter on purpose, they are neither a fall nor a stall. A break starts it over. */
+/** Marks each of a lift's sessions on one machine (in date order) on the way back to the load it came down from (building). */
+function markBuilding(xs: readonly Exposure[]): void {
+  for (const one of machinesOf(xs)) {
+    let to: { w: number; rr: Exposure['rr'] } | null = null;
+    for (const x of one) {
+      if (x.br) to = null;
+      if (x.goal?.to != null) to = { w: x.goal.to, rr: x.rr };
+      // A lift's other days, in ranges of their own, go on as they were.
+      if (!to || !sameRR(x.rr, to.rr)) continue;
+      if (x.topW >= to.w - EPS_SAME) to = null;
+      else x.building = true;
+    }
+  }
+}
+
 /* Step 2: sessions lighter than their lift's usual that nobody tagged. Marks
    each such exposure (auto, or keep for a new level) and returns the count per
    week. */
+/* A lift done at the load the app itself asked for, on a day with something to beat, is never one done lighter: the app
+   brings a load down when it was too heavy, and read as lighter, the workout done as asked would set no target, so the
+   same load would be asked again and again (V, 2026-12-25). */
+/** Whether a lift's session was done at the load it was asked for, or heavier (above). */
+const atAsked = (x: Exposure): boolean => !!x.goal && x.topW >= x.goal.w - EPS_SAME;
+
 /* Removes in place the items of a list that match (the lighter reading's lists are read by reference). */
 function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
   for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
@@ -620,7 +663,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
         }
         const o = wkAuto[k] || (wkAuto[k] = { n: 0, l: 0, up: 0 });
         o.n++;
-        if (ref.length >= 2) {
+        if (ref.length >= 2 && !atAsked(x)) {
           const mL = Math.max(...ref.map(q => q.topL)),
             mT = Math.max(...ref.map(q => (q.tRaw == null ? -Infinity : q.tRaw)));
           if (
@@ -695,7 +738,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
         }
         const o = wkAuto[weekOf(x.date)];
         const ref = prev.filter(q => sameRR(q.rr, x.rr)).slice(-LIGHTER_REF);
-        if (o && o.l >= 2 && o.l * 2 >= o.n && ref.length && !atUsualLoad(x, ref)) {
+        if (o && o.l >= 2 && o.l * 2 >= o.n && ref.length && !atAsked(x) && !atUsualLoad(x, ref)) {
           x.auto = true;
           continue;
         }
@@ -1019,7 +1062,10 @@ function idxLiftIn(
       !offSince(inR[inR.length - STALL.noProgress].date).some(x => x.progress)
     );
   };
-  if (!capped && current) stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
+  /* Building back to a load it was taken down from, a lift is not stalled (trendScope leaves those sessions out); nor is
+     one held at its weight, which stays where the lifter put it. */
+  if (!capped && !holdsIn(M, id) && current && !lastReal?.building)
+    stalled = stallScopesIn(M, id, sc).every(q => stalledIn(q.rr, q.inR));
   const w = trendW(sc);
   const t = liftTrendIn(M, exI, w);
   const { pct, slope, slopeSe, moving, pLo, pHi, spanW, loadUp } = t;
@@ -1159,7 +1205,8 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
     for (const m of ex.secondary) seenS[m] = (seenS[m] || 0) + 1;
     /* A lift moving by its load step can read a lower estimate than where its window began (trend.ts): its change is
        read into a muscle only when it agrees with its direction, so that dip never reads a muscle down. */
-    if (!((st.moving && st.pct > 0) || st.falling)) continue;
+    // One held at its weight goes down only because the lifter took it down: it makes no muscle a weak spot.
+    if (!((st.moving && st.pct > 0) || (st.falling && !holdsIn(M, id)))) continue;
     (byMuscle[ex.primary] || (byMuscle[ex.primary] = [])).push(st.pct);
     for (const m of ex.secondary) (bySecondary[m] || (bySecondary[m] = [])).push(st.pct);
     // The weeks a muscle's trend covers, said in its line: the longest of its lifts'.
@@ -1248,6 +1295,10 @@ export function sessionWordsIn(M: Model, sids: readonly string[]): Record<string
   return out;
 }
 
+/** A session's sets at its working load, with the heavier ones once the app raised them (countedAt, less the missed ones), so row n repeats set n. */
+const atWorkLoad = (x: Exposure, w: number): ExPoint[] =>
+  x.raised ? x.pts.filter(p => p.w > w - EPS_SAME) : atLoad(x.pts, w);
+
 /* "Last" is the most recent session of a lift, whatever kind (V's
    rule): a session short of its usual, lighter, or a deload is what you did
    last, so it is what you look back at, labelled for what it was (fewer
@@ -1266,7 +1317,14 @@ export function lastOf(
   fmt: (p: ExPoint) => string,
   now: string,
   repMin?: number
-): { line: string; prev: string[]; prevOff: true | undefined; lastR: number[]; basis: string | null } {
+): {
+  line: string;
+  prev: string[];
+  prevOff: true | undefined;
+  lastR: number[];
+  lastW: number;
+  basis: string | null;
+} {
   const rec = all && all.length ? all[all.length - 1] : base;
   const kind = sessionWord(rec);
   // Every set in the order done, a missed one in its place.
@@ -1287,10 +1345,11 @@ export function lastOf(
   /* Grey reps are last time's reps at the working load only: a top
      single before them is not a row to repeat, and in a pyramid the reps
      done at a lighter load are not reps due at this one (225 x 7, 205 x 8,
-     185 x 10 asked 225 x 10). Rows past them take the set above, or the
-     bottom of the range (greyR). */
-  const wl = workLoad(repsFrom.pts, repMin || 0);
-  const wp = atLoad(repsFrom.pts, wl);
+     185 x 10 asked 225 x 10). That load goes with them (lastW), since they
+     are reps for it alone. Rows past them take the set above, or the
+     bottom of the range (rowask.ts greyRIn). */
+  const wl = builtOn(repsFrom, repMin || 0);
+  const wp = atWorkLoad(repsFrom, wl);
   /* One bad set is not next time's plan (not (3)(6)(6) in grey after squat
      140 x 3, 6, 6 on 6-10, one tap logging 140 x 3 again). With one set under the range among the rest, that set shows the
      bottom of the range instead. */
@@ -1301,14 +1360,15 @@ export function lastOf(
      would push every set down a row. prevOff says some sets
      are left out, a missed one too, so the line above the sets keeps
      listing them. */
-  const rl = workLoad(rec.pts, repMin || 0);
-  const rp = atLoad(rec.pts, rl);
+  const rl = builtOn(rec, repMin || 0);
+  const rp = atWorkLoad(rec, rl);
   const shown = rp.length ? rp : rec.pts;
   return {
     line,
     prev: shown.map(fmt).slice(0, LIMITS.sets),
     prevOff: shown.length < rec.pts.length || miss.length > 0 || undefined,
     lastR: (wp.length ? wp : repsFrom.pts).map(p => fl(p.r)),
+    lastW: wl,
     basis: rec !== base ? base.date : null
   };
 }

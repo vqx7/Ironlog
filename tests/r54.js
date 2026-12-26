@@ -91,7 +91,7 @@ const FILE = process.argv[2] || 'index.html';
     const five = await sg([lbS('f', 'dbLateral', [12, 15], [[5, 13], [5, 13], [5, 13]])], 'dbLateral', [12, 15], { light: true });
     await log([ses('k2', '2026-10-08', 'dbLateral', [12, 15], [[2, 13], [2, 13], [2, 13]])], { unit: 'kg' });
     const two = await ev(() => { const L = window.__ironlog; return L.suggest('dbLateral', { ...L.planFor('dbLateral'), repMin: 12, repMax: 15 }, { deload: true }).w; });
-    ok(five.lb === 5 && Math.abs(two - 2) < 1e-9 && /about 5\slb per dumbbell/.test(five.text), 'a Lighter Day on 5 lb lateral raises and a deload on 2 kg ones keep the lightest dumbbell, with the reps in reserve making them lighter (r53: about 0 lb, and 0 kg)', { five, two });
+    ok(five.lb === 5 && Math.abs(two - 2) < 1e-9 && /same weight, half the sets\. 5\slb per dumbbell/.test(five.text), 'a Lighter Day on 5 lb lateral raises and a deload on 2 kg ones keep the lightest dumbbell, with the reps in reserve making them lighter (r53: about 0 lb, and 0 kg)', { five, two });
     // Your gym listing every pound to 15: the gym's own rack, as before.
     await log([lbS('g', 'dbCurl', [8, 12], [[12, 12], [12, 12], [12, 12]])], { unit: 'lb' });
     const gym = await ev(() => { const L = window.__ironlog; L.state.settings.gym = { u: 'lb', db: { lo: 5, hi: 50, st: 5, fine: 1, fineTo: 15 } }; L.invalidate(); const s = L.suggest('dbCurl', { ...L.planFor('dbCurl'), repMin: 8, repMax: 12 }, {}); delete L.state.settings.gym; L.invalidate(); return Math.round(s.w / 0.45359237 * 100) / 100; });
@@ -253,7 +253,7 @@ const FILE = process.argv[2] || 'index.html';
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
     const c = await ev(() => { const L = window.__ironlog; const S = L.state; for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]]; L.invalidate(); return { text: L.coach().text, plan: L.planFor('machCurl').repMax }; });
-    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. It's due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
+    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. Next: more reps\.$/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
   }
 
   // ---- An every-other-day routine counts 3 sessions as a week on plan (V's call, 2026-10-18, after the audit).

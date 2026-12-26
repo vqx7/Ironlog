@@ -1306,7 +1306,6 @@ const MSGS = (() => {
     ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
     ['parkedRemoved', 'The workout set aside was removed'],
     ['discardedEmpty', 'Workout discarded'],
-    ['loadsFilled', 'Loads filled in'],
     ['editsDiscarded', 'Edits discarded']
   ];
   const missing = [], used = new Set();

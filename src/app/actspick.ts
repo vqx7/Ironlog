@@ -381,13 +381,15 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   // Not the new lift with one set "for the sets left", none being left.
   if (done.length && !left && !m.all) {
     const nn = EX(id).name;
+    // Where the exercise is as the question is answered: another phone can move it, or take it off, meanwhile.
+    const placeNow = (): number => (state.draft ? state.draft.ex.indexOf(b) : -1);
     confirmBox(
       `Every set of ${itemName(b)} is logged.`,
       `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
       'Move the Sets',
-      () => applyPick({ ...m, all: 'move' }, id),
+      () => applyPick({ ...m, b: placeNow(), all: 'move' }, id),
       false,
-      { label: `Add ${nn}`, fn: () => applyPick({ ...m, all: 'add' }, id) }
+      { label: `Add ${nn}`, fn: () => applyPick({ ...m, b: placeNow(), all: 'add' }, id) }
     );
     return;
   }

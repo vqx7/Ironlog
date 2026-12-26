@@ -3,10 +3,10 @@
    of src/14-account.js drew them, and the actions and fields that change
    what it shows, each change to the log through `act`. What Settings opens
    or starts elsewhere is reached by the button's data-act through events.ts's
-   table (actsapp.ts, account.ts, importflow.ts, demo.ts, actslift.ts): the sheets (backup text, the save kept
+   table (actsapp.ts, account.ts, importflow.ts, demo.ts): the sheets (backup text, the save kept
    aside, diagnostics, the guide, reports, import), the backup files, Install,
-   Undo, demo data's Load, the account's own actions (sign in, sign out,
-   delete) and the fill-in choice for the session's rows (loadAsk). */
+   Undo, demo data's Load and the account's own actions (sign in, sign out,
+   delete). */
 
 import { bwSettings } from './bwnudge';
 import { picsClear } from './pics';
@@ -23,6 +23,7 @@ import {
   ACCENT0,
   ACCENTS,
   STYLES,
+  styleNow,
   BW_EVERY,
   DEFAULT_HIDDEN,
   HIDEABLE,
@@ -85,7 +86,8 @@ import {
   prof,
   profRule,
   typedBoundApp,
-  weekFrom
+  weekFrom,
+  pushes
 } from './live';
 import { acct, cloud, setState, state, ui } from './store';
 import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
@@ -107,7 +109,7 @@ import { HARD_RIR } from './formulas';
 import { PROFILE_PLAN } from './routines';
 import { CHANGE_PLATES, DEFAULT_STEP, PLATES_KG, PLATES_LB } from './units';
 import { DEMO_WEEKS } from './importing';
-import { adjOn, refreshEx, syncDraftPlan, unitWords } from './worksets';
+import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged } from './worksets';
 import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
 import { say, sayWith } from './toast';
 import { undoLabel } from './display';
@@ -240,6 +242,7 @@ function profSub(): string {
   if (p.focus) a.push(p.focus.map(m => ML[m]).join(', '));
   if (state.settings.timeBudget) a.push(`${state.settings.timeBudget} min`);
   if (weekFrom()) a.push(`week starts ${WEEKDAYS[weekFrom()]}`);
+  if (!pushes()) a.push('weights held');
   return a.join(' · ') || 'not set';
 }
 function profSettings(): TemplateResult {
@@ -260,6 +263,11 @@ function profSettings(): TemplateResult {
 `
   )}</select></label>
 <div>
+<label class="check-inline"><input type="checkbox" data-bind="push" aria-labelledby="lt-push" .checked=${live(pushes())}/>${labelTip(
+    'lt-push',
+    'Push Me to Progress',
+    "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
+  )}</label>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PROF_FOCUS_TIP}>Focus Muscles</span> <span class="muted u-fw400">${f.length} of ${FOCUS_MAX}</span></p>
 <div class="chips" role="group" aria-label="Focus muscles">${MUSCLES.filter(([k]) => !TRACK_ONLY.has(k)).map(
     ([k, l]) =>
@@ -808,11 +816,11 @@ function appearanceBody(s: Settings): TemplateResult {
 <option value="light" .selected=${live(s.theme === 'light')}>Light</option>
 </select></label>
 <label class="field">Style<select data-bind="style">
-<option value="" .selected=${live(!s.style)}>Standard</option>
+<option value="" .selected=${live(!styleNow(s))}>Standard</option>
 ${STYLES.map(([k, l]) => html`<option value=${k} .selected=${live(s.style === k)}>${l}</option>`)}
 </select></label>
 ${
-  s.style
+  styleNow(s)
     ? nothing
     : html`<div>
 <p class="small muted u-m0-0-6_fw600">Accent Colour</p>
@@ -828,7 +836,7 @@ ${
 
 /** What Appearance's header says after the theme: the style's name, or with Standard the accent's. */
 function lookWord(s: Settings): string {
-  const st = STYLES.find(([k]) => k === s.style);
+  const st = styleNow(s);
   return (st || ACCENTS.find(([k]) => k === (s.accent || ACCENT0)) || ['', ''])[1].toLowerCase();
 }
 
@@ -851,10 +859,6 @@ function timerBody(s: Settings): TemplateResult {
     'lt-autoDone',
     'Auto-Mark a Set Done After Its Reps',
     'A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo.'
-  )}</label> <label class="check-inline"><input type="checkbox" data-bind="loadFill" aria-labelledby="lt-loadFill" .checked=${live(s.loadFill === 'fill')}/>${labelTip(
-    'lt-loadFill',
-    'Fill In Suggested Loads',
-    "Off: a set's load shows in grey until you type one, and ticking the set takes it. On: the suggested load is typed into every row. Either way, a typed load is never changed."
   )}</label> <label class="field">${labelTip(
     'lt-todayStart',
     'Today Starts With',
@@ -862,10 +866,10 @@ function timerBody(s: Settings): TemplateResult {
   )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${live(s.todayStart !== 'free')}>My plan's day</option>
 <option value="free" .selected=${live(s.todayStart === 'free')}>A blank session (freestyle)</option>
-</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())}/>${labelTip(
+</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())} ?disabled=${!pushes()}/>${labelTip(
     'lt-autoAdj',
     'Adjust the Next Sets from the Last One',
-    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal.`
+    `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal. Not while **Push Me to Progress** is off.`
   )}</label> <label class="check-inline"><input type="checkbox" data-bind="wakeLock" aria-labelledby="lt-wakeLock" .checked=${live(!!s.wakeLock)}/>${labelTip(
     'lt-wakeLock',
     'Keep the Screen Awake During a Session',
@@ -1666,6 +1670,18 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
       },
       { core: true }
     );
+  },
+  push(t) {
+    const on = checked(t);
+    act(
+      () => {
+        if (on) delete state.settings.push;
+        else state.settings.push = false;
+        holdsChanged();
+      },
+      { core: true }
+    );
+    rerenderKeepScroll();
   },
   askedShow(t) {
     const on = checked(t);

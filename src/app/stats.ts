@@ -21,7 +21,8 @@ import {
   TAPE_WEEKS,
   RECENT_DAYS,
   RECENT_WEEKS,
-  REP_PR_SHARE
+  REP_PR_SHARE,
+  lighterSets
 } from './formulas';
 import { fmtDate, repSpan } from './format';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS, HALF_YEAR_WEEKS } from './charts';
@@ -32,7 +33,7 @@ import { prName } from './prs';
 import { sessionTag, sessionWord } from './analytics';
 import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt, leftOutTxt } from './weeks';
 import { FALL_WHY, STALL_WHY, musTrend } from './coach';
-import { whyTarget } from './session';
+import { askLine, whyTarget } from './session';
 import { REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
@@ -54,9 +55,9 @@ import {
   allTimeBests,
   avgWeeks,
   appU,
-  atRangeTop,
   avgWait,
   bandOf,
+  askFor,
   blocks,
   bodyU,
   breakOn,
@@ -84,15 +85,19 @@ import {
   sinceBack,
   sortedSessions,
   stallWords,
-  suggest,
+  stuckNext,
   streakWhy,
   adherence,
   weekFrom,
   weekStart,
   weekStats,
   weekStreak,
-  withinReach
+  withinReach,
+  holds,
+  pushes
 } from './live';
+import { raisesLoad } from './engine';
+import type { Suggestion } from './model';
 import { state, ui } from './store';
 import {
   LU,
@@ -277,14 +282,15 @@ export function exHeadline(exId: string): Part {
     more.push(
       `The change (${sg(st.pct)}) compares ${st.wN >= ENDS_PAIRED_FROM ? 'the better of your first two sessions with the better of your last two' : 'your first and last sessions'}; the weekly rate fits a line through all of them. They point different ways when one unusual session sits at an end, so the rate is the better guide.`
     );
-  const atTopR = atRangeTop(exId);
   if (st.stalled) {
-    // At the top of the range, the advice is load, as on the Coach.
+    // What comes next is the lift's own target, as on the Coach.
+    const { top, next } = stuckNext(exId);
+    const at = top ? 'at the top of the range' : stallWords(exId);
     /* The span the stall test read, and its rule in the coach's words (not a fixed "Stalled for 3 weeks" said of a lift flat for ten). */
     parts.push(
-      atTopR
-        ? "Stalled at the top of the range: due a step up. The session's target says how."
-        : `Stalled ${stallWords(exId)}. Try another rep range or a variation.`
+      next === 'load'
+        ? `Stalled ${at}: due a step up. The session's target says how.`
+        : `Stalled ${at}. ${!top ? 'Try another rep range or a variation.' : next === 'reps' ? 'Next: more reps.' : ''}`.trim()
     );
     more.push(STALL_WHY);
   } else if (st.pct == null)
@@ -295,7 +301,8 @@ export function exHeadline(exId: string): Part {
         : `A trend needs ${TREND_MIN.sessions} sessions spread over ${TREND_MIN.days / WEEK_DAYS} weeks.`
     );
   else if (st.moving) parts.push(`${liftChange(exId, 'Up', ow)}.`);
-  else if (st.falling) parts.push(`${liftChange(exId, 'Down', ow)}. Look at recovery before adding work.`);
+  else if (st.falling)
+    parts.push(`${liftChange(exId, 'Down', ow)}.${holds(exId) ? '' : ' Look at recovery before adding work.'}`);
   else if (st.holdRR.length || st.quietRR.length) {
     // One range down, another not (V).
     const rs = (a: readonly [number, number][]): string =>
@@ -381,20 +388,24 @@ function trendBody(): TemplateResult {
 
 /* ---------- Lifts ---------- */
 
-/* What to do next on this lift, the same target its next session shows
-   (V: guide how to progress rather than predict where it lands). */
-function nextLine(exId: string): Part {
+/** What a lift is asked next, as Today asks it, on the plan of the next day due that has it; none on an archived lift
+    (V: guide how to progress rather than predict where it lands). */
+function nextAsk(exId: string): Suggestion | null {
   // EX() reads a deleted exercise as archived, so this covers both.
-  if (EX(exId).archived) return '';
+  if (EX(exId).archived) return null;
   // The plan of the next day due that has this lift: one lift on a heavy and a light day has two targets.
   const R = activeRoutine();
   // The next training day due that has the lift, in the order Today offers the days (display.ts nextDueWith).
   const d = nextDueWith(R, exId);
-  const sg = suggest(exId, d ? planFor(exId, R, d.id) : planFor(exId, R), { deload: deloadToday() });
-  const why = whyTarget(sg);
-  return sg && sg.target
-    ? html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${sg.target}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`
-    : '';
+  const plan = d ? planFor(exId, R, d.id) : planFor(exId, R);
+  const deload = deloadToday();
+  return askFor(exId, deload ? { ...plan, sets: lighterSets(+plan.sets) } : plan, { deload }).sg;
+}
+/** The line that says it. A lift that starts as a first session does (never done, or fresh after a long break) has none. */
+function nextLine(sg: Suggestion | null): Part {
+  if (!sg || !(sg.target || sg.last)) return '';
+  const why = sg.target ? whyTarget(sg) : '';
+  return html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${askLine(sg)}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`;
 }
 
 /** A lift's goal on Stats: where it stands and a way to change it, or a way to set one. */
@@ -652,6 +663,8 @@ function dashTiles(): TemplateResult {
    only discourages; progress shows as wins in Strength and weak spots by muscle. */
 /** The coach's one change. */
 function dashSummary(): TemplateResult | typeof nothing {
+  // Nothing to change with Push Me to Progress off; Today's coach says so.
+  if (!pushes()) return nothing;
   const c = coach();
   // A change about one lift (a stall, a lift falling) is said on its card and in its workout, not as Stats' headline.
   if (c.act && c.act.sec === 'exercise') return nothing;
@@ -1254,15 +1267,16 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
   const bs = e1Mode ? null : bestSet(exId);
   const n0 = noE1(ex);
   const f0 = exps[0];
+  const sg = nextAsk(exId);
   return html`<select data-bind="dashEx" aria-label="Exercise">${withData.map(id => html`<option value=${id} .selected=${live(id === exId)}>${exName(id)}</option>`)}</select>
-    <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(exId)}${goalLine(exId)}${n0 ? nothing : liftTiles(exId, e1Mode, be, bs)}
+    <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(sg)}${goalLine(exId)}${n0 ? nothing : liftTiles(exId, e1Mode, be, bs)}
     ${
       n0 || !f0
         ? ''
         : html`${rangeChips('ex', weeksSpan(f0.date, weekStart), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
     <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the Chart</p>`
     }
-    ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ''}
+    ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier, !!sg && raisesLoad(sg))}</b></p>` : ''}
     ${
       st && st.fade
         ? html`<p class="small u-cyellow_mt6"><b>Drop-off growing at ${saidLoad(ex, st.fade.w, st.fade.u)}: ${st.fade.from} → ${st.fade.to} reps lost first set to last, last three sessions.</b> Likely fatigue or short rest, not lost strength.</p>`

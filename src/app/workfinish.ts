@@ -37,16 +37,17 @@ import {
   sinceBack,
   listLabel,
   itemName,
-  shownEx
+  shownEx,
+  oddReps
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
+import { joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
 import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
-import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
+import { blockProgress, calDueIdx, draftPlanMin, noteAsked, rowBlank, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
@@ -210,7 +211,7 @@ function askSetsLeft(d: Draft): boolean {
 
 /** Asks about done sets that look like ramp-ups (finish says which); true when it asked. */
 function askRamps(d: Draft): boolean {
-  const ramps: { bi: number; si: number; name: string; txt: string }[] = [];
+  const ramps: { bi: number; x: DraftSet; name: string; txt: string }[] = [];
   for (const b of d.ex) {
     const e = shownEx(b);
     const wk = b.sets.filter(x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0);
@@ -258,7 +259,7 @@ function askRamps(d: Draft): boolean {
         !appSet(x) &&
         easy(x)
       )
-        ramps.push({ bi, si, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
+        ramps.push({ bi, x, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
     });
   }
   if (ramps.length) {
@@ -289,13 +290,11 @@ function askRamps(d: Draft): boolean {
         if (!dd) return;
         act(
           () => {
-            for (const r of ramps) {
-              const x = dd.ex[r.bi] && dd.ex[r.bi].sets[r.si];
-              if (x) {
+            for (const { x } of ramps)
+              if (dd.ex.some(b => b.sets.includes(x))) {
                 x.warm = true;
                 x.drop = false;
               }
-            }
           },
           { inProgress: true }
         );
@@ -586,6 +585,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     ex: exR,
     notes: d.notes || '',
     durMin,
+    /* Written on every session, as normalize writes it: left out, the next open added it, so every workout finished read
+       as changed since it was saved, was sent to the account again, and counted as not sent with no signal. */
+    demo: false,
     deload: !!d.deload,
     light: !!d.light,
     free: d.free ? true : undefined,
@@ -630,8 +632,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       const i = state.sessions.findIndex(s => s.id === d.editingId);
       if (i >= 0) {
         const o = state.sessions[i];
-        // demo is written by an edit from the session it replaces, and absent on a new one, as Finish always wrote it.
-        if (o.demo !== undefined) sess.demo = o.demo;
+        sess.demo = !!o.demo;
         // Its pictures are the edit's to keep or take off, so they are not carried from the copy saved before.
         keepExtra(o, sess, KNOWN_SESS);
         const used = new Set<object>();
@@ -655,13 +656,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       invalidate();
     }
     state.trash = state.trash.filter(t => !(t.kind === 'session' && t.id === sess.id));
-    const tried = d.ex.filter(b => b.tgt && b.sets.some(x => x.done && !x.warm) && effTarget(b) === b.tgt);
-    beaten = tried
-      .filter(b => {
-        const pr = blockProgress(b);
-        return pr && pr.beat;
-      })
-      .map(b => itemName(b));
+    beaten = d.ex.filter(b => blockProgress(b)?.beat).map(b => itemName(b));
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });

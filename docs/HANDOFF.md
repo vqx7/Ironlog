@@ -4,33 +4,39 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time: Claude Code on V's laptop (`~/ironlog`, Ubuntu 26.04 inside Windows, VS Code, Node 22, Chromium
-and WebKit installed), from the day this page reached `main` (V's go, 2026-12-22, 11:46). It does the steps under
-"First, on the laptop" before anything else. The claude.ai chats change nothing here any more; what one of them says goes in
-`docs/REVIEWS.md`, weighed as any review.
+One Claude at a time: since 2026-12-26 the thread "Finish Ironlog release 2.97" of V's Claude project, in the cloud (V's go,
+2026-12-26), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
+back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "PAUSED" in `private/README.md`,
+and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
+
+In the cloud, `private/` is a clone of `ironlog-notes` put inside the repository's folder, as on the laptop. Chromium there is
+the one installed, not Playwright's own, and WebKit is not installed: GitHub's run is the first in WebKit. The cloud's
+access can change a workflow file (NEW-395), and never does.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
 approves each command and edit Claude Code asks about, so ask in batches that make sense to him, and say what each is for.
 
 ## Where things stand
 
-- 2.92 to 2.95.9 are live, each merged and approved by V: 2.95.9 (#167, build r153) on 2026-12-24.
-- **2.96 is built** on the branch `r154` (build r154): one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
+- 2.92 to 2.96 are live, each merged and approved by V: 2.96 (#168, build r154) on 2026-12-24.
+- **2.96** is one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
-  V says so (NEW-394). Merged only when he says so. Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
+  V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
 - **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
   3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
-  one system and every file read against the plan; V gets one page with what changes and all the questions, and nothing
-  after 2.96 is built before his answer.
+  one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
+  every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
-  that can change a workflow, and none is left but V's own sign-in (NEW-395, fixed 2026-12-23): this laptop's push of one
-  was refused (step 4 below), and so was the build chat's, with a 403, after V suspended the Claude app.
+  that can change a workflow: the laptop's can't (step 4 below), the Claude app's can, and V turned that app back on on
+  2026-12-26 for the work in the cloud (NEW-395).
 - `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below).
-- V's plan, his 172 items and all his decisions are in `private/` on this computer (its README says what is what).
+- V's plan, his 172 items and all his decisions are in `private/` (its README says what is what). The order of the releases
+  from 2.97 on is V's of 2026-12-26: 2.97, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. 2.98, 2.99 and 3.1 to 3.6
+  are part of 2.97 and 3.0, and every open row names one of these.
 - `docs/OPERATIONS.md` was read through on 2026-12-23. Its gaps each have a row.
 
 ## First, on the laptop
@@ -65,16 +71,36 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.96 to live, on V's word. V merges when he chooses; **Claude merges nothing** (V, 2026-12-23). Just before: a fresh
-   backup file from each phone. After: a workout logged on each of the two phones, then "Copy Diagnostics" from each, and
-   the "Accounts on documents" and "App errors" queries read by V.
-2. V's one page on the plan (`private/system-review/page.md`), and his answers. Then the master plan is rewritten to match.
+1. 2.96 after it went live: "Copy Diagnostics" from one of V's phones came on 2026-12-25 (synced, no difference found, no
+   error kept); the other he takes as fine, not checked. The "Accounts on documents" and "App errors" queries are read by V. Then "Erase Everything" and "Remove Photo" delete the old
+   copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
+2. **2.97, the training release, being built on `r155`, draft pull request #169** (V, 2026-12-25: everything in one
+   release, no 2.96.1, no small releases). V answered the one page on the plan the same day: every recommendation.
+   - **Built, part 1:** the open workout stays the same one whatever saves or syncs, so "Done" and every other answer and
+     Undo works the first time (NEW-467); "Sign Out" with no signal says changes are missing from the account only where
+     they are (NEW-472). Not tried on a real phone.
+   - **Built, part 2:** the app's ask is numbers with their reason, and its words are made last (`askwords.ts`, NEW-468); a
+     row's gray load and gray reps always belong together (`rowask.ts`, `tests/gray.js`), and "Asked" names the load
+     really asked (NEW-442). No suggested load or target number moved: 122,760 asks on 120 random logs, 2.96 beside it.
+   - **Built, part 3, the judge:** what the app asked is saved with the exercise at Finish (`goal`), and one function
+     (`judge.ts`) says for the card, the recap and the next target whether it was beaten (NEW-438, NEW-473 to NEW-475);
+     more load is said to be due only where the target is at more load, and Today, Stats, the coach and the workout ask a
+     lift one way (`askForIn`, NEW-476). `tests/beaten.js`; `tests/coherence.js`, More load. A workout saved before it has no goal
+     and is read as on 2.96. The targets it moves go on V's before and after list, with the next part's.
+   - **Built, part 4, the next load:** one function decides it (`nextload.ts`, NEW-477): half a step where a whole one is too
+     big, too heavy after two workouts, about 10% off after three with reps missed on one number of reps, and "Back Off" in
+     one tap on a stalled lift; a stack's own spacing is read from its log (NEW-422). `tests/nextload.js`, its 26 weeks
+     included. V hasn't seen the targets it moves yet: the list is in `private/2.97-rules.md`.
+   - **Next, in this order:** V's list of every target that moves; lines of sets,
+     percentages and holding the weight; what a set counts toward, in one table, and the smaller things; 26-week runs.
+     The page of rules each is built from is `private/2.97-rules.md`.
+   The review of 2.96 is in `docs/REVIEWS.md`.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
-5. The training logic as one release: 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then the screens as one: 3.1
-   to 3.5. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
+5. The training logic is one release: 2.97 holds what was planned as 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then
+   the screens as one, 3.0: what was planned as 3.1 to 3.6. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
 6. **Remind V before each of these starts** to copy one document from his project into `private/archive/` (his yes,
    2026-12-23): 2.98, `ironlog-spec-units-gear-machines.md`; 2.99, `ironlog-387-audit-report.md`; 3.0,
    `ironlog-research-note-2.92.md`. At 3.0, ask him item 112's question too.
@@ -83,8 +109,6 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- 2.96's merge, when he chooses.
-- A fresh backup file from each phone, just before 2.96 goes live.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
@@ -125,6 +149,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - The update bot's changes are made again on the next release's branch, never merged alone. The account's library
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
+- `tests/engine.js` writes about 3.5 GB of made-up logs to the temporary folder. On this laptop `/tmp` is memory (7.7 GB):
+  every run here is given `TMPDIR=~/.cache/ironlog-tests/tmp` (2026-12-25, when it filled up twice).
 - A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`. Merge with the tested commit named
   (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.
 - GitHub starts scheduled jobs hours late, most days between late morning and mid-afternoon.

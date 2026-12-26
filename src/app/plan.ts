@@ -45,6 +45,8 @@ import {
   routineEmpty,
   stepOnPlans
 } from './routines';
+import { ALL_HELD, HOLD_TELLS } from './askwords';
+import { marked } from './marks';
 import { JUMP_TIP, SESSION_CAP, HELPER_CREDIT } from './formulas';
 import { repSpan } from './format';
 import { belowMin } from './volume';
@@ -52,7 +54,7 @@ import { ON_PLAN_TIP } from './weeks';
 import { loadWords } from './loads';
 import { TRASH_DAYS, LIMITS, EFFORT_TOP, arr, rec, within } from './records';
 import type { Rec } from './records';
-import { andList, numIn, r1, uid, PERCENT, WEEK_DAYS } from './util';
+import { count, andList, numIn, r1, uid, PERCENT, WEEK_DAYS } from './util';
 import { plainTemplate } from './normalize';
 import { effIn, effName, effShow, rirOff } from './effort';
 import {
@@ -71,7 +73,9 @@ import {
   muscleStatus,
   plannedSets,
   sessionMuscleSets,
-  shownEx
+  shownEx,
+  holds,
+  pushes
 } from './live';
 import { state, ui } from './store';
 import { curRoutineB, effTgt, findItem, libFiltered, nameTaken, newItem, rirShow, routineClutter } from './display';
@@ -93,7 +97,7 @@ import type { Day, Exercise, PlanItem, Routine } from './types';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { bwWarn } from './bwnudge';
-import { refreshEx, syncDraftPlan } from './worksets';
+import { refreshEx, syncDraftPlan, holdLift } from './worksets';
 import { parkedNames } from './park';
 import { pageTo } from './frame';
 
@@ -228,6 +232,7 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
   const nx = items[ii + 1];
   const letters = ssLetters(items);
   const linked = !!(it.ss && nx && nx.ss === it.ss);
+  const held = holds(it.exId);
   const editor = open
     ? html`<div class="ied"><div class="grid3">
     <label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
@@ -236,7 +241,9 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
     <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
     <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label>
     <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}</div>
+    ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}
+    <label class="field span2">Load<select data-loadby=${it.uid} ?disabled=${!pushes()}><option value="auto" .selected=${live(!held)}>Automatic</option><option value="hold" .selected=${live(held)}>Hold the Weight</option></select></label></div>
+    ${held ? html`<p class="small muted u-m6-0-0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : nothing}
     <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid} data-day=${String(di)}>${R.days.map(
       (d, i) =>
         html`<option value=${String(i)} .selected=${live(i === di && !it.pm)}>${dayLabel(R, i)}: ${d.name}</option>${
@@ -266,10 +273,11 @@ function bLibItems(): TemplateResult[] {
 /** A day's line under its name: its exercises, sets and minutes, each workout's when it holds two. */
 function dayMeta(d: Day): TemplateResult {
   const parts = dayParts(d);
-  if (parts.length < 2) return html`${d.items.length} exercises, ${daySets(d)} sets, ${minPart(dayMinutes(d))}`;
+  if (parts.length < 2)
+    return html`${count(d.items.length, 'exercise')}, ${count(daySets(d), 'set')}, ${minPart(dayMinutes(d))}`;
   const [a, b] = parts.map(p => dayWorkout(d, p));
-  return html`${a ? html`${a.name}: ${a.items.length} exercises, ${minPart(dayMinutes(a))}` : nothing}${
-    b ? html`; ${b.name}: ${b.items.length} exercises, ${minPart(dayMinutes(b))}` : nothing
+  return html`${a ? html`${a.name}: ${count(a.items.length, 'exercise')}, ${minPart(dayMinutes(a))}` : nothing}${
+    b ? html`; ${b.name}: ${count(b.items.length, 'exercise')}, ${minPart(dayMinutes(b))}` : nothing
   }`;
 }
 
@@ -890,6 +898,13 @@ export function planChange(t: Field): boolean {
     );
     rerenderKeepScroll();
     sayWith(on ? 'nowRestDay' : 'trainingAgain', { day: d.name || 'Day' });
+    return true;
+  }
+  // The lift's own, on every day and routine: Automatic, or Hold the Weight.
+  if (t.dataset.loadby) {
+    const f = findItem(t.dataset.loadby);
+    if (f) holdLift(f.it.exId, t.value === 'hold');
+    rerenderKeepScroll();
     return true;
   }
   if (t.dataset.moveto) {

@@ -89,7 +89,15 @@ export const ACCENT0 = 'ember';
 /* The styles Settings > Appearance offers beside Standard, as a key and a label (V, 2026-11-21: Sunset Coast, a neon
    night by the sea, with a daytime palette for Light). Standard is stored as no style, so a log without one reads as it
    always did. A style brings its own colours, its accent among them, so the accent stored waits under it, unchanged. */
-export const STYLES: readonly (readonly [NonNullable<Settings['style']>, string])[] = [['sunset', 'Sunset Coast']];
+export const STYLES: readonly (readonly [string, string])[] = [['sunset', 'Sunset Coast']];
+/** A style's name as any build stores one: a small-letter word, no longer than this. */
+const STYLE_NAME = /^[a-z][a-z0-9-]{0,23}$/;
+/** The style a log keeps: any build's, so a phone not yet updated never takes a newer one off the lifter's other phones; undefined for none or for what no build writes. */
+export const styleKept = (v: unknown): string | undefined =>
+  typeof v === 'string' && STYLE_NAME.test(v) ? v : undefined;
+/** The style this build draws, as its key and its label, or null for Standard, which is also drawn for one it does not have. */
+export const styleNow = (s: Pick<Settings, 'style'>): readonly [string, string] | null =>
+  STYLES.find(([k]) => k === s.style) || null;
 
 /* The weeks Stats' Muscles averages (V: one week says little about balance; 2026-12-13: a time window is not
    bloat): the last 2, 4 or 8 full weeks, 4 unless changed, kept per device. The radar, the bars and the one action

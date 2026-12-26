@@ -4,6 +4,61 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.97
+
+- "Done" works the first time. If the app saved while its question was open, "Skip the Rest" and "Log" could say they
+  were done and change nothing, so you had to answer again. The same went for "Remove Exercise", removing a cardio entry,
+  and "Undo" after "Short on Time". Now the answer always lands on the workout you see.
+- If another phone or tab changed that exercise while the question was open, the app says so and changes nothing, where
+  it used to say it was done.
+- The gray load and the gray reps of a set always belong together. After 205 x 5 and 175 x 10, the second set could show
+  205 x 10, which you never did, and one tap saved it. Type another weight and the gray reps now show what you can expect
+  at that weight.
+- A 5 x 5 plan shows 5 on every set. A plank or another hold on a deload or lighter day shows about two thirds of last
+  time, as its sentence always said.
+- With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
+  12-20 plan.
+- In "History", "Asked" names the weight the app really asked for on that set.
+- A target you beat is never asked again unchanged. When the app raised your last sets, the workout could say "Beaten" and
+  the next one still ask the same. The card, the recap and the next target now give one answer, and the next target is
+  never lower than one you just beat.
+- When the app brings a load down because it was too heavy, and you do what it asks, the next target builds from there.
+  It could ask the same light load again every time.
+- Take a set off, and a target for every set no longer says it was beaten: it stays for next time, as a target for total
+  reps always did.
+- "Load Due" on "Today", and "due a step up" in "Coach" and on "Stats", show only when your target really goes up in
+  weight. When more reps come first, they say "Next: more reps."
+- "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
+- The next weight fits the lift. The usual step stays, and half of it is taken only where a whole one would leave you 3 or
+  more reps short, or where you've already had to come back down from one: 65 lb x 5 on an overhead press goes to 70, not
+  75. Dumbbells with no pair in between wait and build reps, never "15 lb for 1+ reps".
+- A weight that is too heavy comes down after two workouts under your range, not four, or at once when a step up left you 3
+  or more reps short, and never below one you've already done in that range. One bad day at a weight you've done before never brings it down, and leaving early doesn't count as
+  failing.
+- On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
+  build back up. Before, the same weight could be asked for months.
+- A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
+  called stalled while you build back up.
+- "About 10% off" means the weight you have nearest it, on a lighter day, a deload, a first workout back and "Back Off"
+  alike: 225 goes to 205, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
+  the line says "same weight, half the sets". Before, a lighter day could halve a light lift.
+- A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
+- "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
+  under "Load". Nothing asks for more, the next sets don't move, and it's never called stalled. PRs still count.
+- "Push Me to Progress", in "Settings" under "Your Training", does that for every lift at once when you turn it off. "Coach"
+  then stops asking for more and "Today" stops asking about a deload.
+- "Fill In Suggested Loads" is gone from "Settings". Every weight the app suggests shows in gray, and checking the set off logs
+  it, so what you typed is never mixed up with what it suggested. A workout already open keeps its weights.
+- In "Plan", a day with one exercise says "1 exercise", and the fields of an open exercise line up.
+- Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
+  checkmark does.
+- When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It
+  used to go on asking for the day's reps at the old weight.
+- A stack that moves 5 lb is read from your log, so a light cable raise isn't held at the same weight for 25 reps.
+- With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
+  open in two tabs, it no longer misses a change made in the other one.
+- A finished workout is sent to your account once, not again the next time you open the app.
+
 ## 2.96
 
 - One way of saving. A new account starts on it, and an older one is moved to it once, the first time it opens the app:

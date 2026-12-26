@@ -18,9 +18,7 @@ import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw
 import {
   acceptGrey,
   autoPending,
-  refill,
   distIn,
-  fillLoads,
   mixCheck,
   moveBlock,
   refreshBlock,
@@ -229,7 +227,7 @@ export function workoutChange(t: Field): boolean {
        noLoadYet says. */
     const lift = EX(d.ex[bi] ? d.ex[bi].exId : '');
     if (s.done && s.w == null && !lift.bw && !lift.timed) {
-      setDone(bi, si, false);
+      setDone(bi, si, false, true);
       unloaded.add(s);
       W.needAt = { b: blkRef(bi), s: si };
       redraw();
@@ -254,7 +252,6 @@ export function workoutChange(t: Field): boolean {
       setDone(bi, si, true);
     }
     mixCheck(bi, si);
-    if (fillLoads()) act(() => refill(d.ex[bi]), { inProgress: true });
     redraw();
     return true;
   }

@@ -35,7 +35,7 @@ import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import {
-  refill,
+  backOffAsk,
   blockWords,
   distIn,
   fillSets,
@@ -44,7 +44,8 @@ import {
   newSetLoad,
   parseSets,
   refreshBlock,
-  refreshEx
+  refreshEx,
+  holdLift
 } from './worksets';
 import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
@@ -155,23 +156,6 @@ function lineOf(id: string, max: number): string {
 
 /** A lift's sheets and the log's smaller entries, by data-act. */
 export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
-  /* The choice applies to the session in progress too: rows still on the
-     suggestion switch between grey and filled, typed loads stay as typed. */
-  loadAsk(t) {
-    const fill = t.dataset.v === 'fill';
-    act(
-      () => {
-        if (fill) state.settings.loadFill = 'fill';
-        else delete state.settings.loadFill;
-        const d = state.draft;
-        // Filled in, each row takes what it shows in gray; in gray, a load the app filled in goes back to gray (refill).
-        for (const b of d ? d.ex : []) refill(b);
-      },
-      { core: true }
-    );
-    rerenderKeepScroll();
-    say(fill ? 'loadsFilled' : 'loadsGray');
-  },
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {
     const b = Number(t.dataset.b);
@@ -317,6 +301,14 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     rerenderKeepScroll();
     sayWith('liftLoading', { lift: itemName(b), plates: to === 'plates' });
+  },
+  bBackOff(t) {
+    const d = state.draft,
+      b = d?.ex[Number(t.dataset.b)];
+    if (!d || !b || !backOffAsk(d, b)) return;
+    act(() => refreshBlock(b, true), { inProgress: true, undo: true });
+    rerenderKeepScroll();
+    sayWith('backedOff', { lift: itemName(b) });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);
@@ -501,17 +493,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       return;
     }
+    const box = document.getElementById('incHold');
+    const hold = box instanceof HTMLInputElement && !box.disabled ? box.checked : !!e.hold;
     // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
     // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
     // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
     const sh = EX(e.id);
-    if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n)) {
-      closeModal();
+    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) !== String(n);
+    closeModal();
+    const holdSet = holdLift(e.id, hold);
+    if (!stepSet) {
+      if (holdSet) {
+        rerenderKeepScroll();
+        sayWith('weightHeld', { lift: e.name, on: hold });
+      }
       return;
     }
     const inc = typedBoundOf(sh, n, LIMITS.step);
-    closeModal();
     // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
     act(
       () => {

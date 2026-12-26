@@ -36,6 +36,8 @@ const TARGETS = {
   'src/app/prs.ts': ['unit-analytics', 'bests'],
   'src/app/trend.ts': ['unit-analytics', 'progression'],
   'src/app/loadsteps.ts': ['unit-math', 'loadrules', 'progression'],
+  'src/app/askwords.ts': ['askwords', 'progression'],
+  'src/app/rowask.ts': ['gray', 'one-ask'],
   'src/app/units.ts': ['unit-math', 'loadrules'],
   'src/app/engine.ts': ['usual', 'unit-analytics', 'loadrules', 'progression'],
   'src/app/weeks.ts': ['unit-analytics', 'week'],

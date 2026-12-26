@@ -261,3 +261,6 @@ export function putById<T extends { id: string }>(list: T[], items: readonly T[]
     list.push(x);
   }
 }
+
+/** A count and its noun: "1 set", "2 sets". */
+export const count = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`;

@@ -1610,12 +1610,11 @@ function stampAll(): void {
 
 /* ---------- what else asks the rows' sync ---------- */
 
-/** Whether this phone holds something the account does not: a change not yet sent, a write with no answer, a workout kept here, or a photo to send. */
+/** Whether this phone's log and notes hold something the account does not (hasUnsent, sync.ts, asks): a change not yet
+    sent, a write with no answer, a workout kept here, or an account whose way of saving is not settled here yet. */
 export function rowsUnsent(): boolean {
-  if (!cloud.on || !cloud.uid) return false;
-  if (cloud.status !== 'synced' || photoPending()) return true;
   const C = ctxNow();
-  if (!C) return false;
+  if (!C || !cloud.uid || !rowsDecideHere()) return true;
   const { N } = notesFor(cloud.uid, C.ep());
   const W = nowFor(cloud.uid, C.ep());
   if (Object.keys(W.out).length || W.held) return true;

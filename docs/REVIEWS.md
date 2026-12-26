@@ -1,6 +1,6 @@
 # What the outside reviews said, and what became of each point
 
-V relayed six critiques from other chats on 2026-12-20 and 21, and a check of the live app against a lifter's
+V relayed six critiques from other chats on 2026-12-20 and 21, one of 2.96 on 2026-12-25, and a check of the live app against a lifter's
 log on 2026-12-22. Each point was checked against the code, then done,
 placed in a release, given to V to decide, or not taken, with why. A new critique is added here the day it comes, one
 line a point. The work itself stays in PENDING.md; this says only where each point went.
@@ -103,3 +103,28 @@ two root causes, one fix each, the plan before any building.
 
 Our own check, on the live app's files (NEW-381). Ten findings that hurt and seven smaller, NEW-413 to NEW-429. A third
 root cause came out of it: what an exercise asks today is worked out twice, NEW-413.
+
+## The independent review of 2.96 (2026-12-25)
+
+Written in V's project from the code alone, without our own notes: 22 findings, none that loses or changes a log. Each
+was checked here.
+
+| Point | Where it stands |
+|---|---|
+| "Done" with sets left does nothing the first time (its own note, the same day) | True, and wider: five actions, one cause. NEW-467 |
+| 1 A suggestion's sentence with wrong reps | True, seen here. NEW-468, the training release's first step |
+| 2 Joints guessed from a lift's name | True, read here from the live build. NEW-469 |
+| 3 One set, two numbers | True, run here. NEW-470 |
+| 4 A start that fails leaves a blank page | True by reading; not made to happen. It goes with the new app's first run |
+| 5 Clashes counted twice on a workout open on two phones | True by reading; no lifter sees the count. Goes with the old saving's code |
+| 6 Eleven small ones | Two read and true: a second weigh-in on a day has no Undo, and one flag is set outside `act`. The rest not checked one by one; each is read when its file is next changed |
+| 7, 8 Every weigh-in, History edit and Finish redoes the whole log | True. Measured here in the browser slowed four times: 95 ms at one year, 308 ms at three years with a weigh-in every day, of which about 130 ms is one lookup made in the wrong order (`setread.ts`). That lookup is put right in the training release; the rest waits until a lifter's own phone shows it |
+| 9, 10 A save works out the whole log again, two to four times | True by reading; its times not run again. Taken in the training release, which also deletes the old saving's code |
+| 11 The draw on each keystroke is not timed | Not checked. Timed first, with the new workout screen |
+| 12 The page is not made smaller before it ships | True: 458 KB sent, 349 KB if it were. Not now: it is fetched once a release, and an error report would name no line |
+| 13 The old saving's code cannot run on the live site | Already planned, with the training release |
+| 14 The test hook ships, and hides unused code | True: 421 names. The hook stays, so that the files tested are the files published (CA-2 has the question). What only the hook uses can be listed by a check, and removed |
+| 15, 16, 18 Leftovers, and comments that no longer match | Four read and true. The wrong comments go with the next release that touches each file |
+| 17 "Problem reports you sent are kept" is not true | Not taken as put. The report V reads is kept, as the sentence says; the database's copy and its picture go with the account (NEW-451) |
+| 19 Bracketed asides in the app's text | Known, item 9 |
+| Five studies checked, five as our notes say | Good to have |

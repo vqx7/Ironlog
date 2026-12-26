@@ -44,6 +44,9 @@ const FAKE = process.env.SUPA_TEST_FAKE === '1';
     process.exit(1);
   }
   const psql = text => execFileSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', DB], { input: text, encoding: 'utf8', maxBuffer: 64 << 20 });
+  /* Tables dropped and made again are one step. The Data API reads its schema again after every change, on its own: one
+     made between the drop and the make served no such table, after the old one had already answered the wait below. */
+  const remake = (...sql) => psql(['begin;', ...sql, 'commit;'].join('\n'));
 
   /* ---------- 1. Its own tables, from SUPABASE.md's own text, after dropping any a stopped run left ---------- */
   const sup = fs.readFileSync(path.join(ROOT, 'SUPABASE.md'), 'utf8');
@@ -57,9 +60,8 @@ const FAKE = process.env.SUPA_TEST_FAKE === '1';
     S.records = S.records.replace(from, '');
   }
   if (!FAKE) {
-    psql(`drop table if exists public.app_errors, public.app_errors_preview, public.records, public.records_preview, public.docs, public.docs_preview cascade;
-drop function if exists public.docs_frozen(), public.docs_preview_frozen(), public.docs_guarded(), public.docs_preview_guarded(), public.app_errors_cap(), public.app_errors_preview_cap(), public.app_errors_trim(), public.app_errors_preview_trim() cascade;`);
-    for (const b of [S.docs, S.docs_preview, ping, S.records, S.records_preview, S.guard, S.guard_preview]) psql(b);
+    remake(`drop table if exists public.app_errors, public.app_errors_preview, public.records, public.records_preview, public.docs, public.docs_preview cascade;
+drop function if exists public.docs_frozen(), public.docs_preview_frozen(), public.docs_guarded(), public.docs_preview_guarded(), public.app_errors_cap(), public.app_errors_preview_cap(), public.app_errors_trim(), public.app_errors_preview_trim() cascade;`, S.docs, S.docs_preview, ping, S.records, S.records_preview, S.guard, S.guard_preview);
     const made = psql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('records_push','records_pull','records_digest','docs_frozen','docs_guarded','app_errors_cap','app_errors_trim','ping');`).trim();
     ok(Number(made) >= 8, '1. the tables, functions and triggers of Parts 1, 3, 5, 8 and 9 are made from SUPABASE.md\'s own text', made);
     psql(`notify pgrst, 'reload schema';`);
@@ -166,8 +168,7 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   else {
     // Part 4's tables, from SUPABASE.md's own text, with the first account as the one reader.
     const part4 = blocks.find(b => /create table public\.feedback \(/.test(b));
-    psql(`drop table if exists public.feedback_readers, public.feedback cascade; drop function if exists public.feedback_limit() cascade;`);
-    psql(part4.replace(/'YOUR IRONLOG ACCOUNT EMAIL'/, "'ci-a@ironapp.org'"));
+    remake(`drop table if exists public.feedback_readers, public.feedback cascade; drop function if exists public.feedback_limit() cascade;`, part4.replace(/'YOUR IRONLOG ACCOUNT EMAIL'/, "'ci-a@ironapp.org'"));
     if (BROKEN === 'rls') psql(`drop policy "own rows only" on public.docs_preview; create policy "open" on public.docs_preview for all to authenticated using (true) with check (true);`);
     psql(`notify pgrst, 'reload schema';`);
     const TABLES = ['docs', 'docs_preview', 'records', 'records_preview', 'app_errors', 'app_errors_preview', 'feedback', 'feedback_readers'];

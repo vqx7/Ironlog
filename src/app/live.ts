@@ -9,7 +9,7 @@
    given LIVE. */
 
 import type { ExerciseLike, Model } from './model';
-import { freshCaches } from './model';
+import { freshCaches, pushesIn, holdsIn } from './model';
 import { state } from './store';
 import { today } from './util';
 import {
@@ -114,7 +114,6 @@ import {
   weeksAvgIn
 } from './weeks';
 import {
-  atRangeTopIn,
   coachIn,
   dropOnlyLiftIn,
   fatigueCallIn,
@@ -122,11 +121,14 @@ import {
   liftsMovingIn,
   moversIn,
   stalledIdsIn,
+  stuckNextIn,
   verdictIn
 } from './coach';
-import { daysOffIn, easierTextIn, suggestCoreIn, suggestIn } from './engine';
+import { easierTextIn } from './askwords';
+import { askForIn, daysOffIn, easesBackIn, suggestCoreIn, suggestIn } from './engine';
 import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
-import { oddLoadIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
 import {
   bwAtIn,
@@ -197,6 +199,10 @@ export const liftU = live(liftUIn);
 export const activeRoutine = live(activeRoutineIn);
 export const bandOf = live(bandOfIn);
 export const exInjury = live(exInjuryIn);
+/** Whether the app asks for more at all: Push Me to Progress (pushesIn). */
+export const pushes = live(pushesIn);
+/** Whether a lift stays at its weight (holdsIn). */
+export const holds = live(holdsIn);
 export const exName = live(exNameIn);
 export const liftOf = live(liftOfIn);
 export const itemName = live(itemNameIn);
@@ -347,7 +353,7 @@ export const weekRoutine = live(weekRoutineIn);
 export const weekStats = live(weekStatsIn);
 export const weekStreak = live(weekStreakIn);
 export const weeksAvg = live(weeksAvgIn);
-export const atRangeTop = live(atRangeTopIn);
+export const stuckNext = live(stuckNextIn);
 export const coach = live(coachIn);
 export const dropOnlyLift = live(dropOnlyLiftIn);
 export const fatigueStalls = live(fatigueStallsIn);
@@ -365,6 +371,10 @@ export const stepLoad = live(stepLoadIn);
 /** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
 export const tapStep = live(tapStepIn);
 export const oddLoad = live(oddLoadIn);
+export const oddReps = live(oddRepsIn);
+export const greyR = live(greyRIn);
+export const asked = live(askedIn);
+export const lastRFor = live(lastRForIn);
 export const lightZero = live(lightZeroIn);
 /** A row's grey load, and what its load is or will be, with their units, on the workout's date. */
 export const greyFrom = live(greyFromIn);
@@ -379,3 +389,5 @@ export const progStep = live(progStepIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);
+export const easesBack = live(easesBackIn);
+export const askFor = live(askForIn);

@@ -63,6 +63,7 @@ async function engineRun(page, cases, gym) {
     const tail = t => String(t || '').replace(/^Last \([^)]*\): .*?\. /, '');
     const diff = [], shortSeen = [];
     a.forEach((x, i) => {
+      if (i % 3) return; // A lighter day and a deload: by the rule, below.
       const c = CASES[Math.floor(i / 3)], sh = shortIdx[Math.floor(i / 3)];
       if (sh === 'sets' || sh === 'reading') {
         shortSeen.push(c.ex);
@@ -77,7 +78,17 @@ async function engineRun(page, cases, gym) {
         if (!(x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < 1e-9 && same(x.slice(3)) === same(y.slice(3)))) diff.push([x, y]);
       }
     });
-    ok(a.length === CASES.length * 3 && !diff.length && shortSeen.length > 0, `with no gym set, all ${a.length} suggestions (normal, lighter day, deload) match r32.1 number for number, and the ${shortSeen.length} with a second session short of its usual match it on the first session alone, as V's one rule asks (r54)`, diff.slice(0, 3));
+    ok(a.length === CASES.length * 3 && !diff.length && shortSeen.length > 0, `with no gym set, all ${CASES.length} suggestions of a normal day match r32.1 number for number, and the ${shortSeen.length} with a second session short of its usual match it on the first session alone, as V's one rule asks (r54)`, diff.slice(0, 3));
+    /* A lighter day and a deload, by their rule (2.97) and worked out here: nine tenths of the day's load, or of last time's
+       where that is lower, by loads 5 lb apart as these lifts are set to (32.5 lb goes to 30), the lighter of two as near and
+       the same where it is nearest, for the bottom of the range and 3 or more in reserve. */
+    const lb = kg => Math.round(kg / LBK * 100) / 100, off = [];
+    a.forEach((x, i) => {
+      if (i % 3 === 0) return;
+      const c = CASES[Math.floor(i / 3)], day = Math.min(lb(a[i - (i % 3)][2]), Math.max(...c.hist[c.hist.length - 1].ex[0].sets.map(s => lb(s.w)))), tenth = day * 0.9, fives = Math.ceil(tenth / 5 - 0.5 - 1e-9) * 5, want = Math.abs(fives - tenth) <= day - tenth + 1e-9 ? fives : day;
+      if (Math.abs(lb(x[2]) - Math.max(want, c.ex === 'bench' || c.ex === 'backSquat' || c.ex === 'ohp' ? 45 : 0)) > 0.01 || !x[3].includes(String(want)) || !/3 or more/.test(x[3])) off.push([x, day, want]);
+    });
+    ok(!off.length, `and their ${CASES.length * 2} lighter days and deloads ask the load nearest nine tenths, worked out here, with 3 or more in reserve`, off.slice(0, 3));
     // An older build keeps Your gym when it loads and saves a log (its settings spread unknown keys).
     const gym = { u: 'lb', db: { lo: 5, hi: 100, st: 5, fine: 2.5, fineTo: 25 }, kb: [18, 26, 35], plates: [45, 25, 10, 5], stack: 10 };
     const kept = await B.page.evaluate(g => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.settings.gym = g; s.settings.rirScale = 'rpe'; const n = L.normalize(s); return { gym: n.settings.gym, sc: n.settings.rirScale }; }, gym);
@@ -147,7 +158,7 @@ async function engineRun(page, cases, gym) {
       set([mk('a', '2026-10-02', 'cableRow', [[100, 12, 1], [100, 12, 1], [100, 12, 1]], [8, 12])], { u: 'lb', stack: 10 });
       x = L.suggest('cableRow', P(8, 12), {}); o.stack = lb(x.w);
       // Kettlebells: the bells listed.
-      set([mk('a', '2026-10-02', 'kbSwing', [[35, 20, 1], [35, 20, 1]], [12, 15])], { u: 'lb', kb: [18, 26, 35, 44, 53] });
+      set([mk('a', '2026-10-02', 'kbSwing', [[53, 14, 1], [53, 14, 1]], [12, 15])], { u: 'lb', kb: [18, 26, 35, 44, 53] });
       x = L.suggest('kbSwing', P(12, 15), { deload: true }); o.kbDown = lb(x.w);
       o.kbRack = (L.gymRack(L.EX('kbSwing'), P(12, 15)) || []).map(lb);
       // A rack in lb with the app in kg: the suggestion is still a dumbbell the gym has.
@@ -165,12 +176,12 @@ async function engineRun(page, cases, gym) {
     ok(R.press[0] === 65 && /add 5\slb/.test(R.press[1]), 'above 25 the rack steps by 5: 60 lb at the top of the range goes to 65', R.press);
     ok(R.capUp[0] === 55 && /heaviest available/.test(R.capUp[1]), 'the top of the rack is the heaviest available: 50 to 55, said so', R.capUp);
     ok(R.capAt[0] === 55 && R.capAt[2] === true && /heaviest load available/.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
-    ok(R.own === 15, 'a step set on the exercise wins over the rack (5 lb steps: the deload from 20 is 15)', R.own);
+    ok(R.own === 20, 'a step set on the exercise wins over the rack (5 lb steps: the deload from 20 stays 20, as 15 is a quarter off)', R.own);
     ok(R.planStep === 18, 'a step set in the plan wins over the rack too (1 lb steps: 18)', R.planStep);
     ok(R.bench[0] === 145 && /add 10\slb/.test(R.bench[1]), 'with no 2.5 lb plates on hand a bar steps by 10: 135 to 145', R.bench);
     // The plates line it checked here is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn); the step above holds the plates on hand.
     ok(R.stack === 110, 'a 10 lb stack step: 100 to 110', R.stack);
-    ok(R.kbRack.join() === '18,26,35,44,53' && R.kbDown === 26, 'kettlebells are the bells listed: a deload from 35 is 26', [R.kbRack, R.kbDown]);
+    ok(R.kbRack.join() === '18,26,35,44,53' && R.kbDown === 44, 'kettlebells are the bells listed: a deload from 53 is 44', [R.kbRack, R.kbDown]);
     ok(R.kg[1], 'a rack in lb with the app in kg still suggests a dumbbell the gym has', R.kg);
     ok(R.totalSkip === null && R.bwSkip === null && R.timedSkip === null && R.oneDb, 'not on the rack: bodyweight, timed holds, and a two-dumbbell lift logged as the total; a one-dumbbell lift is', R);
 
@@ -247,7 +258,7 @@ async function engineRun(page, cases, gym) {
     });
     await typeIn('[data-gym="db.lo"]', '5'); await typeIn('[data-gym="db.hi"]', '50'); await typeIn('[data-gym="db.st"]', '2.5');
     const after = await ev(() => window.__ironlog.state.draft.ex[0].sw / 0.45359237);
-    ok(Math.abs(live - 15) < 1e-6 && Math.abs(after - 17.5) < 1e-6, 'a lighter day in progress moves from 15 to 17.5 when a rack in 2.5s is set', [live, after]);
+    ok(Math.abs(live - 20) < 1e-6 && Math.abs(after - 17.5) < 1e-6, 'a lighter day in progress moves from 20 to 17.5 when a rack in 2.5s is set', [live, after]);
     // The step sheet says the lift follows the rack, and Save unchanged keeps it that way.
     const sheet = await ev(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); L.ui.modal = null; L.openModal ? L.openModal({ kind: 'inc', exId: 'dbLateral', plan: { inc: 5 * 0.45359237 } }) : null; return null; });
     const hasOpen = await ev(() => typeof window.__ironlog.openModal === 'function');

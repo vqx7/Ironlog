@@ -142,16 +142,24 @@ export const PIC_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const id = t.dataset.id;
     const at = atOf(t.dataset.at);
     if (!id) return;
+    const b = at == null || !state.draft ? null : (state.draft.ex[at] ?? null);
     confirmBox(
       'Remove this picture?',
       'It comes off this note. **Undo** brings it back.',
       'Remove',
       () => {
+        // On the exercise it was asked about, wherever another phone has moved it meanwhile.
+        const now = b ? (state.draft ? state.draft.ex.indexOf(b) : -1) : at;
+        if (!idsAt(now).includes(id)) {
+          closeModal();
+          rerenderKeepScroll();
+          return;
+        }
         act(
           () => {
             setAt(
-              at,
-              idsAt(at).filter(x => x !== id)
+              now,
+              idsAt(now).filter(x => x !== id)
             );
           },
           { inProgress: true, undo: true }

@@ -818,13 +818,16 @@ export function photoSyncSoon(): void {
 }
 
 /* Whether this device holds a change the account does not have yet, by the
-   same test a sync uses, without sending anything: the status still reads
-   synced for the second or so before the next sync starts. */
+   same test a sync uses, without sending anything. It is read from what is held here, never from how the last sync
+   ended (cloud.status): the status still reads synced for the second or so before the next sync starts, and a sync that
+   finds no signal ends offline with nothing left to send, when "Sign Out" said "Some changes have not reached your
+   account" of a log the account held whole. What cannot be told counts as not sent: a save of another
+   tab's that this tab has not read, or a log this tab cannot reach, is not in what is compared below. */
 /** Whether anything here has not reached the account yet. */
 export function hasUnsent(): boolean {
   if (!cloud.on) return false;
+  if (photoPending() || device.away || storedElsewhere()) return true;
   if (byRows()) return rowsUnsent();
-  if (cloud.status !== 'synced' || photoPending()) return true;
   try {
     const ch = chunksOf(state);
     for (const id of new Set([...Object.keys(ch), ...Object.keys(cloud.meta)])) {
@@ -1899,7 +1902,8 @@ async function takeAccount(id: string): Promise<boolean> {
     use = a === 'alt';
   }
   const before = {
-    state,
+    // The workout as a copy: the one open is written over by the log taken in (store.ts sameWorkout).
+    state: { ...state, draft: structuredClone(state.draft) },
     notes: notesHeld(),
     rows: from ? rowsKept(from, notesEpNow()) : null,
     acct: cloud.acct,
