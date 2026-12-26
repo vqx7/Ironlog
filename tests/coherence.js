@@ -722,6 +722,60 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     }
   }
 
+  // ---- More load, wherever it is said (2.97): Today's Load Due, Stats' getting-easier line and "due a step up", on Stats
+  // and by the coach, are said only when the target beside them is at more load than last time; and Stats' Next Session
+  // asks a lift eased back in after an injury as Today does. Made-up lifters, one lift each, three or six Tuesdays.
+  {
+    const three = (w, r, rirs) => rirs.map(q => [[w, r, q], [w, r, q], [w, r, q]]);
+    const six = (w, rs) => Array.from({ length: 6 }, () => rs.map(r => [w, r, null]));
+    const CASES = [
+      ['225 x 8 with 1, 2, then 3 in reserve, 2 planned: the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [1, 2, 3])],
+      ['225 x 8 with 2, 3, then 4 in reserve, 2 planned: clearly easy, so more weight', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 4])],
+      ['a lateral raise held at 10 lb x 15, the top of 12 to 15, where 5 lb more is too big a jump: more reps first', 'dbLateral', [3, 12, 15, 1], six(10, [15, 15, 15])],
+      ['a bench press held at 200 lb x 10, the top of 6 to 10: more weight', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10])],
+      ['a bench press held at its heaviest load, 200 lb x 10', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10]), { max: 200 }],
+      ['a bench press held at 200 lb x 8, inside 6 to 10', 'bench', [3, 6, 10, 1], six(200, [8, 8, 8])],
+      ['eased back in after a shoulder injury', 'bench', [4, 6, 10, 2], three(185, 8, [2, 2, 2]), { ease: 'j_shoulder' }],
+      ['on a deload day', 'bench', [4, 6, 10, 2], three(185, 8, [1, 2, 3]), { deload: true }],
+      ['back after six weeks off', 'bench', [3, 6, 10, 2], three(185, 8, [1, 2, 3]), { ago: 43 }]
+    ];
+    const P = await open(FILE, { browser, clock: '2026-11-10T10:00:00', rir: 'show' });
+    for (const [name, ex, plan, rows, o = {}] of CASES) {
+      const r = await P.page.evaluate(([ex, plan, rows, o]) => {
+        const L = window.__ironlog, S = L.state, LB = 0.45359237;
+        Object.assign(S.settings, { onboarded: true, unit: 'lb', rirMode: 'show' });
+        S.routines = [{ id: 'R1', name: 'Mine', schedule: 'cycle', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: ex, sets: plan[0], repMin: plan[1], repMax: plan[2], rir: plan[3], rest: 120, ss: null }] }] }];
+        S.activeRoutineId = 'R1';
+        S.sessions = rows.map((sets, i) => ({ id: 'h' + i, date: L.addDays('2026-11-10', -(o.ago || 7) - 7 * (rows.length - 1 - i)), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr: [plan[1], plan[2]], ps: plan[0], sets: sets.map(([w, r, rir]) => ({ w: w * LB, r, rir, done: true })) }] }));
+        S.exercises = S.exercises.map(e => (e.id === ex ? { ...e, maxLoad: o.max ? o.max * LB : null } : e));
+        S.breaks = o.deload ? [{ id: '2026-11-10', k: 'deload', from: '2026-11-10', to: '2026-11-10' }] : []; S.injuries = []; S.ease = o.ease ? [{ id: o.ease, on: '2026-11-08' }] : [];
+        // Every muscle's least at 0, so the coach reaches its line about a stalled lift.
+        for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]];
+        L.state = L.normalize(S); L.invalidate();
+        const txt = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+        L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.render();
+        const row = document.querySelector('[data-mkey="session"] .pvi');
+        const out = { today: txt(row && row.querySelector('p')).replace(/^Today: /, ''), chips: txt(row && row.querySelector('.chips')), coach: L.coach().text, last: rows[rows.length - 1][0][0] };
+        L.ui.dashEx = ex; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render();
+        out.next = txt(document.getElementById('nextLine')).replace(/^Next Session: /, '').replace(/ ?(i|Why this target)$/, '');
+        const card = document.querySelector('#sec-exercise .sec-b') || document.getElementById('view');
+        out.easier = (/Getting easier at [^.]*\.(?: [^.]*\.)?/.exec(txt(card)) || [''])[0];
+        out.head = L.exHeadline(ex).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        out.stalled = L.IDX().exStats[ex].stalled;
+        return out;
+      }, [ex, plan, rows, o]);
+      const at = t => { const m = /([\d.]+)\slb/.exec(t); return m ? +m[1] : null; };
+      const up = at(r.today) > r.last;
+      const says = { chip: /Load Due/.test(r.chips), stats: /Room to add load/.test(r.easier), head: /due a step up/.test(r.head), coach: /due a step up/.test(r.coach) };
+      ok(at(r.today) != null && r.next === r.today, `More load: ${name}: Stats' Next Session is Today's target`, r);
+      ok(up || !Object.values(says).some(Boolean), `More load: ${name}: with the target at the same load or less, no screen says to add any`, { ...says, ...r });
+      if (/more weight$/.test(name)) ok(up && (r.stalled ? says.head && says.coach : says.chip && says.stats), `More load: ${name}: with the target at more load, each screen says so`, { ...says, ...r });
+      if (/more reps/.test(name)) ok(!up && /Next: more reps\./.test(r.head) && /Next: more reps\./.test(r.coach), `More load: ${name}: Stats and the coach say the reps come next`, { ...says, ...r });
+    }
+    ok(!P.errors.length, 'no page errors (more load)', P.errors);
+    await P.ctx.close();
+  }
+
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed:', e && e.stack || e); process.exit(1); });

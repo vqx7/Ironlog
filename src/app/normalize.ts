@@ -18,6 +18,7 @@ import type {
   DraftSet,
   Ease,
   Exercise,
+  Goal,
   Injury,
   LoggedSet,
   MachineKind,
@@ -405,7 +406,9 @@ export function cleanSess(raw: unknown, si: number): Session {
                 // The pictures on its note, by id, last; absent unless there are any, so older records keep their hash.
                 ...picsField(b.pics),
                 // The variation that counts with it, done as, last: absent unless done as one, so older records keep their hash.
-                ...vrField(b.vr, fixId(b.exId))
+                ...vrField(b.vr, fixId(b.exId)),
+                // What it was asked to beat, last, where a build before it keeps the unknown field; absent when nothing was.
+                ...goalField(rec(b.goal))
               },
               KNOWN_SEX
             )
@@ -1097,6 +1100,14 @@ function askedOf(x: Rec): Asked | null {
   const w = w0 == null ? null : isNum(w0) ? clampN(w0, LOAD_MIN, LOAD_MAX, 0) : undefined;
   const r = r0 == null ? null : isNum(r0) ? Math.round(clampN(r0, 0, LIMITS.reps, 0)) : undefined;
   return w === undefined || r === undefined || (w == null && r == null) ? null : [w, r];
+}
+/** What a lift was asked to beat that day, as saved ({ goal }), or nothing when it is not one a workout can ask. */
+function goalField(g: Rec | null): { goal?: Goal } {
+  if (!g || (g.kind !== 'load' && g.kind !== 'reps') || ![g.w, g.r, g.n].every(isNum)) return {};
+  const w = clampN(g.w, LOAD_MIN, LOAD_MAX, 0),
+    r = Math.round(clampN(g.r, 0, LIMITS.reps * LIMITS.sets, 0)),
+    n = Math.round(clampN(g.n, 0, LIMITS.sets, 0));
+  return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n } } : {};
 }
 /** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
 const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);

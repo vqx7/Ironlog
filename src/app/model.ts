@@ -4,7 +4,19 @@
    else: a test hands it a log and a date, and the app hands it the one live
    model (live.ts). */
 
-import type { BreakSpan, DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
+import type {
+  BreakSpan,
+  DraftSet,
+  EngineState,
+  Exercise,
+  Goal,
+  Gym,
+  Profile,
+  Routine,
+  Session,
+  Target,
+  Unit
+} from './types';
 import { EPS_SAME, WEEK_DAYS, addDays, weekFromOf, weekStartOn } from './util';
 import { spanOn, spansOf } from './breaks';
 import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
@@ -89,6 +101,10 @@ export interface Exposure {
   /** Back from a break (BACK_DAYS) or a long one (LONG_BREAK_DAYS) since the lift's session before on its machine, read on every machine (markBreaks); absent when not. */
   br?: true;
   lbr?: true;
+  /** What it was asked to beat, as saved with the workout, and the judge's answer (judge.ts): reached, and whether the app raised its sets above the goal's load. Absent when nothing was asked, and on workouts saved before it was kept, which are read by their sets alone. */
+  goal?: Goal;
+  reached?: true;
+  raised?: true;
   /** Every working set a drop set, so its points are the drops: neither the PR list nor the bests board reads it. */
   dropOnly?: true;
 }

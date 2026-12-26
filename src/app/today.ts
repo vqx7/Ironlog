@@ -85,7 +85,8 @@ import {
   IDX,
   liftsMoving,
   restDay,
-  suggest,
+  askFor,
+  easesBack,
   weekStart,
   weekStats,
   weekStreak,
@@ -137,8 +138,7 @@ import {
   undoLabel,
   weekSlots,
   weekSkipped,
-  offeredDay,
-  easesBack
+  offeredDay
 } from './display';
 import {
   fieldValue,
@@ -159,6 +159,9 @@ import type { Part } from './view';
 import { heroRing, weekBounds, weekCard, weekShown } from './week';
 import { mapCard } from './map';
 import type { Day, Routine } from './types';
+import type { Suggestion } from './model';
+import { raisesLoad } from './engine';
+import { askLine } from './session';
 
 /** The first-run tour's sample numbers, chosen to follow the app's own
     rules: last time, this time and the next sets' loads per unit (65 for 10,
@@ -927,14 +930,15 @@ function injuryCard(): TemplateResult | null {
 }
 /* Quick answers before a session starts: is this lift moving, and what to
    do. A PR as Recent PRs counts it. */
-function liftTags(exId: string): Part {
+function liftTags(exId: string, sg: Suggestion): Part {
   const I = IDX();
   const st = I.exStats[exId];
   if (!st) return nothing;
   const t: TemplateResult[] = [];
   if (st.last && st.fresh && I.prs.some(p => p.big && p.sid === st.last.sid && p.exId === exId))
     t.push(html`<span class="tag gold">PR Last Time</span>`);
-  if (st.easier) t.push(html`<span class="tag blue">Load Due</span>`);
+  // Said only where the target beside it is at more load.
+  if (st.easier && raisesLoad(sg)) t.push(html`<span class="tag blue">Load Due</span>`);
   if (st.stalled) t.push(html`<span class="tag yellow">Stalled</span>`);
   if (st.capped) t.push(html`<span class="tag blue">At Max Load</span>`);
   return t.length ? html`<span class="chips">${t}</span>` : nothing;
@@ -957,28 +961,23 @@ function asStarted(day: Day, deload: boolean): Day {
 function previewCard(day: Day, deload: boolean): TemplateResult {
   const letters = ssLetters(day.items);
   let fresh = 0;
-  const rows = asStarted(day, deload).items.map((it, k) => {
-    const ex = shownEx(it);
+  const rows = day.items.map((planned, k) => {
+    const ex = shownEx(planned);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const ease = easesBack(it.exId, { deload, before: today() });
-    const sg = suggest(it.exId, it, { deload, before: today(), ...(ease ? { light: true, ease: true } : {}) });
+    const { plan: it, sg } = askFor(planned.exId, deload ? { ...planned, sets: lighterSets(+planned.sets) } : planned, {
+      deload,
+      before: today()
+    });
     // A lift back after a long break starts as a first session does, but it is not new: its line says the time away.
     const none = !sg.last && !sg.inj && !sg.target && !sg.away;
     if (none) fresh++;
     const text = String(sg.text || '');
-    const short = none
-      ? ''
-      : sg.target
-        ? `Today: ${sg.target}`
-        : sg.inj
-          ? 'Injury flagged: start light, stop on pain.'
-          : sg.last && text.startsWith(sg.last)
-            ? text.slice(sg.last.length).trim()
-            : text;
+    const short = none ? '' : `${sg.target ? 'Today: ' : ''}${askLine(sg)}`;
     return html`<div class="pvi" style=${k ? 'border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px' : nothing}><div class="row spread"><span><b>${ex.name}</b> <span class="muted small">${it.sets} × ${repSpan(it.repMin, it.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''}${
       rirShow(ex) ? `, ${effTgt(it.rir)}` : ''
     }</span>${it.ss ? html` <span class="tag blue">Superset ${letters[it.ss]}</span>` : nothing}${sg.inj ? html` <span class="tag red">Injury: ${injLabel(sg.inj)}</span>` : nothing}</span>${liftTags(
-      it.exId
+      it.exId,
+      sg
     )}</div>${short ? html`<p class="small muted hastip u-mb0" data-tip=${text}>${short}</p>` : nothing}${(b =>
       b ? html`<p class="small muted u-mb0 pvbest">${b}</p>` : nothing)(bestSetLine(it.exId))}</div>`;
   });

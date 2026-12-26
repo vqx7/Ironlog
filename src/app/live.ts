@@ -114,7 +114,6 @@ import {
   weeksAvgIn
 } from './weeks';
 import {
-  atRangeTopIn,
   coachIn,
   dropOnlyLiftIn,
   fatigueCallIn,
@@ -122,10 +121,11 @@ import {
   liftsMovingIn,
   moversIn,
   stalledIdsIn,
+  stuckNextIn,
   verdictIn
 } from './coach';
 import { easierTextIn } from './askwords';
-import { daysOffIn, suggestCoreIn, suggestIn } from './engine';
+import { askForIn, daysOffIn, easesBackIn, suggestCoreIn, suggestIn } from './engine';
 import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
@@ -349,7 +349,7 @@ export const weekRoutine = live(weekRoutineIn);
 export const weekStats = live(weekStatsIn);
 export const weekStreak = live(weekStreakIn);
 export const weeksAvg = live(weeksAvgIn);
-export const atRangeTop = live(atRangeTopIn);
+export const stuckNext = live(stuckNextIn);
 export const coach = live(coachIn);
 export const dropOnlyLift = live(dropOnlyLiftIn);
 export const fatigueStalls = live(fatigueStallsIn);
@@ -385,3 +385,5 @@ export const progStep = live(progStepIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);
+export const easesBack = live(easesBackIn);
+export const askFor = live(askForIn);

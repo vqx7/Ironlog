@@ -71,12 +71,17 @@ the session started from an old copy.
 2. **2.97, the training release, being built on `r155`, draft pull request #169** (V, 2026-12-25: everything in one
    release, no 2.96.1, no small releases). V answered the one page on the plan the same day: every recommendation.
    - **Built, part 1:** the open workout stays the same one whatever saves or syncs, so "Done" and every other answer and
-     Undo works the first time (NEW-467). Not tried on a real phone.
+     Undo works the first time (NEW-467); "Sign Out" with no signal says changes are missing from the account only where
+     they are (NEW-472). Not tried on a real phone.
    - **Built, part 2:** the app's ask is numbers with their reason, and its words are made last (`askwords.ts`, NEW-468); a
      row's gray load and gray reps always belong together (`rowask.ts`, `tests/gray.js`), and "Asked" names the load
      really asked (NEW-442). No suggested load or target number moved: 122,760 asks on 120 random logs, 2.96 beside it.
-   - **Next, in this order:** one judge of "beaten", for the card, the recap and next time, with the exercise's goal saved
-     with the workout (NEW-438 too); one rule for the next weight, V seeing every target that moves; lines of sets,
+   - **Built, part 3, the judge:** what the app asked is saved with the exercise at Finish (`goal`), and one function
+     (`judge.ts`) says for the card, the recap and the next target whether it was beaten (NEW-438, NEW-473 to NEW-475);
+     more load is said to be due only where the target is at more load, and Today, Stats, the coach and the workout ask a
+     lift one way (`askForIn`, NEW-476). `tests/beaten.js`; `tests/coherence.js`, More load. A workout saved before it has no goal
+     and is read as on 2.96. The targets it moves go on V's before and after list, with the next part's.
+   - **Next, in this order:** one rule for the next weight, V seeing every target that moves; lines of sets,
      percentages and holding the weight; what a set counts toward, in one table, and the smaller things; 26-week runs.
      The page of rules each is built from is `private/2.97-rules.md`.
    The review of 2.96 is in `docs/REVIEWS.md`.
@@ -134,6 +139,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - The update bot's changes are made again on the next release's branch, never merged alone. The account's library
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
+- `tests/engine.js` writes about 3.5 GB of made-up logs to the temporary folder. On this laptop `/tmp` is memory (7.7 GB):
+  every run here is given `TMPDIR=~/.cache/ironlog-tests/tmp` (2026-12-25, when it filled up twice).
 - A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`. Merge with the tested commit named
   (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.
 - GitHub starts scheduled jobs hours late, most days between late morning and mid-afternoon.

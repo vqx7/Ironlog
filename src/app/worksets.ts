@@ -10,7 +10,7 @@ import { act } from './act';
 import { isCompound } from './library';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords } from './format';
-import { e1, lighterSets, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
+import { e1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
@@ -52,6 +52,7 @@ import {
   rirEst,
   sessLeftMin,
   stepLoad,
+  askFor,
   suggest,
   suggestCore,
   trimPlan,
@@ -60,13 +61,15 @@ import {
   itemName
 } from './live';
 import { sessionShown, state, ui } from './store';
+import { goalOf, judge } from './judge';
+import type { Verdict } from './judge';
 import { effTarget, newRow, newSetAt, rowForNew, blockDone, madeLoad, nextSet, notWarm, setLoad } from './session';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, Target, Unit } from './types';
 import type { ExPoint, ExerciseLike } from './model';
 import { unitAt } from './model';
-import { easesBack, fmtE, setShort, rirShow, wasE } from './display';
+import { fmtE, setShort, rirShow, wasE } from './display';
 import { drawing } from './view';
 import {
   W,
@@ -324,52 +327,19 @@ export function loadAhead(b: DraftBlock): number | null {
   const i = nextSet(b, x => !x.warm && !x.drop && !x.done);
   return i < 0 ? null : effW(b, i, state.draft?.date ?? today());
 }
+/** How a block's sets stand against its target `t` (judge.ts), or null with none: its sets done, or rows given as they would be logged. */
+function judged(
+  b: DraftBlock,
+  t: Target | null | undefined = b.tgt,
+  sets: readonly Pick<DraftSet, 'w' | 'r' | 'sg' | 'warm' | 'drop'>[] = b.sets.filter(x => x.done)
+): Verdict | null {
+  const g = goalOf({ ...b, tgt: t });
+  // Before a set is done at a raise, the app has raised the sets while the next one is asked for more and still at more.
+  return g && judge(g, sets, +b.plan.repMax, b.adj && b.adj.up && b.adj.w > g.w + EPS_SAME ? loadAhead(b) : null);
+}
 /** Whether the app raised a block's sets above its target's load: a set was asked for more and done at more, or the next
     one is asked for more and still at more. Every rep at the target's load or heavier then counts toward the target. */
-export function raisedByApp(b: DraftBlock): boolean {
-  if (!b.tgt) return false;
-  const tw = Number(b.tgt.w);
-  const over = (w: number | null | undefined): boolean => w != null && w > tw + EPS_SAME;
-  if (b.sets.some(x => x.done && !x.warm && !x.drop && over(x.sg?.[0]) && over(x.w))) return true;
-  return !!b.adj && b.adj.up && over(b.adj.w) && over(loadAhead(b));
-}
-
-/* The reps a list of sets puts toward a reps target, the one count: today's score reads the sets done with it, and the
-   mark of the rep still missing (extraRepAt) reads every row as it would be logged.
-   Every set done at one load heavier than the target's counts, since a heavier set is at least as hard as the same reps
-   at the target's load, and the next target is then read at that load (else leg press 1,000 x 15, 15, 14 against 990 for
-   37+ reads "Nothing logged at 990 yet", since the estimate the heavier sets are judged by stops at 12 reps to
-   failure). With loads the lifter mixed (1,000 x 13, then 990 x 12 twice) the next target reads only the sets at the
-   target's load, so this does too, and a heavier set is judged by its estimate (counting it would say Beaten while the
-   next target repeated).
-   Once the app itself has raised the sets (raisedByApp), every rep at the target's load or heavier counts, those past
-   the top of the range too: the set that went past it is what raised them, and taking the app's own advice never makes
-   a target harder to reach (V, 2026-12-23).
-   Only the first n sets count, n being last time's set count, and reps past the top count as the top, as the target
-   counted them (not for a target set past the range on purpose). */
-/** What a list of sets puts toward a reps target: the reps, and whether any was at a heavier load; null when none of them counts. */
-function repsToward(
-  b: DraftBlock,
-  t: Target,
-  sets: readonly Pick<DraftSet, 'w' | 'r'>[]
-): { n: number; heavier: boolean } | null {
-  const tw = t.w ?? 0,
-    loadOf = (x: Pick<DraftSet, 'w'>): number => +(x.w ?? 0) || 0;
-  const did = sets.filter(x => +(x.r ?? 0) > 0);
-  const raised = raisedByApp(b),
-    w0 = did[0] ? loadOf(did[0]) : 0;
-  const oneUp = w0 > tw + EPS_SAME && did.every(x => Math.abs(loadOf(x) - w0) < EPS_SAME);
-  const at = did.filter(x => (raised || oneUp ? loadOf(x) > tw - EPS_SAME : Math.abs(loadOf(x) - tw) < EPS_SAME));
-  if (!at.length) return null;
-  const tn = t.n ?? 0,
-    cnt = tn > 0 ? at.slice(0, tn) : at,
-    hi = +b.plan.repMax;
-  const cap = !raised && hi > 0 && (t.total ?? 0) < hi * (tn > 0 ? tn : cnt.length) ? hi : Infinity;
-  return {
-    n: cnt.reduce((a, x) => a + Math.min(+(x.r ?? 0), cap), 0),
-    heavier: cnt.some(x => loadOf(x) > tw + EPS_SAME)
-  };
-}
+export const raisedByApp = (b: DraftBlock): boolean => !!judged(b)?.raised;
 
 /** How much one tap on plus adds to a set's reps, or to a hold's seconds. */
 export const repStep = (ex: { timed?: boolean | undefined }): number => (ex.timed ? STEP_SECONDS : 1);
@@ -386,17 +356,24 @@ export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: Dra
   // Trimmed to fewer sets than the target counts, nothing is beaten (blockProgress), so nothing is asked past them.
   if (!t || t.kind !== 'reps' || d.editingId || d.past || effTarget(b) !== t) return -1;
   const step = repStep(EX(b.exId)),
-    hi = +b.plan.repMax,
-    total = t.total ?? 0;
+    hi = +b.plan.repMax;
   const rows = b.sets.flatMap((x, i) =>
-    x.warm || x.drop ? [] : [{ i, open: !x.done && x.r == null, w: effW(b, i, d.date), r: x.r ?? greyR(b, i) }]
+    x.warm || x.drop
+      ? []
+      : [{ i, open: !x.done && x.r == null, done: x.done, sg: x.sg, w: effW(b, i, d.date), r: x.r ?? greyR(b, i) }]
   );
   const reaches = (at: number): boolean =>
-    (repsToward(
+    !!judged(
       b,
       t,
-      rows.map(x => (x.i === at ? { w: x.w, r: +(x.r ?? 0) + step } : x))
-    )?.n ?? 0) > total;
+      rows.map(x => ({
+        w: x.w,
+        r: x.i === at ? +(x.r ?? 0) + step : x.r,
+        warm: false,
+        drop: false,
+        sg: x.done ? x.sg : undefined
+      }))
+    )?.reached;
   if (reaches(-1)) return -1;
   let best: { i: number; r: number } | null = null;
   for (const x of rows) {
@@ -412,9 +389,10 @@ export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: Dra
    against your previous best, each set at the load it stands for, as PRs are
    judged (prSameLoad: the same load in the other unit beats nothing).
    Estimates in whole pounds, and on an isolation lift the set itself, never
-   a 1RM. The reps that count are repsToward's. With
-   fewer sets than last time, nothing is beaten: the one rule repeats the
-   target. Drop sets are extra work after the working sets,
+   a 1RM. What counts, and whether the target is reached, is the judge's
+   (judge.ts), as the recap and the next target read it. With
+   fewer sets than last time, whatever the target, nothing is beaten but by
+   the whole of it: the one rule repeats the target. Drop sets are extra work after the working sets,
    never part of the target; nor a set past the plan's count. */
 /** How a block stands against its target, or null when it has none. */
 export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | null {
@@ -425,8 +403,15 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   const bw = bwRefLoad(ex);
   const done = b.sets.filter(s => s.done && !s.warm && !s.drop && +(s.r ?? 0) > 0);
   if (!done.length) return { text: '', beat: false };
+  const v = judged(b, t),
+    whole = judged(b);
+  if (!v || !whole) return null;
   const tw = t.w ?? 0,
-    raised = raisedByApp(b);
+    raised = v.raised,
+    rows = b.sets.filter(s => !s.warm && !s.drop).length;
+  // Fewer sets than the target counts: it stays for next time, however good the ones done, unless they reached all of it.
+  const fewer = rows < (t0.n ?? 0) && !whole.reached;
+  const stays = 'Fewer sets than usual: the target stays for next time';
   const heavier = done.filter(s => (+(s.w ?? 0) || 0) > tw + EPS_SAME);
   let heavyBeat = false,
     heavyTxt = '';
@@ -469,32 +454,26 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
     }
   }
   if (t.kind === 'reps') {
-    const got = repsToward(b, t, done);
-    if (!got) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: heavyBeat };
+    const n = v.got;
+    if (n == null) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: !fewer && heavyBeat };
     const tn = t.n ?? 0,
-      total = t.total ?? 0,
-      n = got.n;
+      total = (whole.reached ? t0.total : t.total) ?? 0;
     // Raised by the app, the target's own line says the load its reps count at.
-    const where = raised ? '' : got.heavier ? ' at that load or heavier' : ' at that load';
+    const where = raised ? '' : v.heavier ? ' at that load or heavier' : ' at that load';
     const sx = ex.timed ? 's' : '',
       u = ex.timed ? 's' : ' reps';
-    const fewer = t !== t0,
-      base =
-        fewer && n > total
-          ? `${n}${u} over ${tn} set${tn === 1 ? '' : 's'}, last time ${total}${sx} over those. Fewer sets than usual: the target stays for next time`
-          : n > total
-            ? `Beaten: ${n}${u}${where}, last time ${total}${sx}`
-            : `${n}${sx} of ${total + 1}${u} so far${where}`;
-    return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: !fewer && (n > total || heavyBeat) };
+    const base =
+      fewer && v.reached
+        ? `${n}${u} over ${tn} set${tn === 1 ? '' : 's'}, last time ${total}${sx} over those. ${stays}`
+        : v.reached
+          ? `Beaten: ${n}${u}${where}, last time ${total}${sx}`
+          : `${n}${sx} of ${total + 1}${u} so far${where}`;
+    return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || (!fewer && heavyBeat) };
   }
-  const rows = b.sets.filter(s => !s.warm && !s.drop),
-    planned = Math.min(rows.length, +b.plan.sets || rows.length);
-  const rm = t.repMin ?? 0;
-  const hit = rows
-    .slice(0, planned)
-    .filter(s => s.done && +(s.r ?? 0) > 0 && (+(s.w ?? 0) || 0) >= tw - EPS_SAME && +(s.r ?? 0) >= rm).length;
-  const base = `${hit} of ${planned} sets hit ${rm}${ex.timed ? 's' : ''}+${raised ? '' : ' at that load'}`;
-  return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: (planned > 0 && hit >= planned) || heavyBeat };
+  const planned = Math.min(rows, +b.plan.sets || rows),
+    hit = v.got ?? 0;
+  const base = `${hit} of ${planned} sets hit ${t.repMin ?? 0}${ex.timed ? 's' : ''}+${raised ? '' : ' at that load'}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ''}`;
+  return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || (!fewer && heavyBeat) };
 }
 
 /* Minutes of lifting left in the session: the one count Short on time trims against (sessLeftMinIn, pick.ts). */
@@ -593,9 +572,7 @@ export function newBlock(
 ): DraftBlock {
   const L = vr ? (liftOf(vr).exId === pick ? { exId: pick, vr } : { exId: pick }) : liftOf(pick);
   const exId = L.exId;
-  const ease = easesBack(exId, opts);
-  const p = ease ? { ...plan, sets: lighterSets(plan.sets) } : { ...plan };
-  const sg = suggest(exId, p, ease ? { ...opts, light: true, ease: true } : opts);
+  const { ease, plan: p, sg } = askFor(exId, plan, opts);
   return {
     bid: uid(),
     exId,

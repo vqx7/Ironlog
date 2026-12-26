@@ -4,7 +4,7 @@
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
 import { EPS, EPS_SAME } from './util';
-import { LIGHTER_LOAD, lighter, sameRR, trendE, USUAL_BEFORE } from './formulas';
+import { LIGHTER_LOAD, lighter, sameRR, trendE, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -56,7 +56,28 @@ function setsAt(q: Exposure, usualW: number): number {
    read "over your first 2 sets". */
 /** A session's sets at load w as tried, in order, a missed one with its 0 reps and `missed` set. */
 export function triedAt(x: Exposure, w: number): (ExPoint & { missed?: true })[] {
-  const at = (p: ExPoint): boolean => Math.abs(p.w - w) < EPS_SAME;
+  return tried(x, p => Math.abs(p.w - w) < EPS_SAME);
+}
+/* The load the next target starts from: the session's working load. A load the app itself raised to is one only once a set
+   there reached the range: 190 x 20, then 6 at the raised 200, is a day at 190, not a sign that 200 is too heavy and
+   the next workout belongs at 160. */
+/** The load of a session its next target is built on; `repMin` is the bottom of the range. */
+export function builtOn(x: Exposure, repMin: number): number {
+  const w = workLoad(x.pts, repMin),
+    g = x.raised && x.goal ? x.goal.w : w;
+  return w > g + EPS_SAME && triedAt(x, g).length && triedAt(x, w).every(p => p.r < repMin) ? g : w;
+}
+
+/* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,
+   the heavier ones with them, as the workout's card counted them (judge.ts): left out, a lift that took the app's own
+   raise on its last set would be asked for its first two sets alone, or for the target it had just beaten. Only the reps
+   to beat are read so: a step up reads the sets at the working load (triedAt), so a set done at the raised load never
+   holds one back. */
+/** A session's sets the reps to beat at load w are counted from, as tried. */
+export const countedAt = (x: Exposure, w: number): (ExPoint & { missed?: true })[] =>
+  x.raised ? tried(x, p => p.w > w - EPS_SAME) : triedAt(x, w);
+/** A session's sets that `at` picks, as tried, in the order done. */
+function tried(x: Exposure, at: (p: ExPoint) => boolean): (ExPoint & { missed?: true })[] {
   const miss = (x.miss || []).filter(at);
   const out: (ExPoint & { missed?: true })[] = [];
   let k = 0;
@@ -167,7 +188,8 @@ function setsHeldTo(usualSets: number, plan: number | null, saved: number | null
    usual is the middle of it and the two sessions before it in the range not done lighter, so one session under it
    repeats the target and a second in a row becomes the usual. A heavier working load than both before it is a step
    up, never short by its reading. A session labelled lighter or a deload but done at its usual load and reps (`tag`)
-   is read against the sessions before it alone, and if short is not one later sessions are read against. The first
+   is read against the sessions before it alone, and if short is not one later sessions are read against. A session that
+   reached what it was asked (judge.ts) is never short, or the target it beat would be asked again. The first
    session in a range, or back after a break or on a new machine, is its own usual. Each case, with the release and
    the bug that made it, is a row of tests/usual.js; the history is in docs/ARCHIVE.md. */
 /** Marks each of a lift's sessions short of its usual by its sets or its reading, by V's one rule (above). */
@@ -185,7 +207,7 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
         const plan = before.length && !x.tag ? planSets(id, x) : null;
         const saved = !x.tag && x.ps != null ? x.ps : null;
         const reached = saved != null && prior.some(q => setsAt(q, q.topW) >= saved);
-        const sh = before.length ? shortOf(x, before, plan, saved, reached) : undefined;
+        const sh = before.length && !x.reached ? shortOf(x, before, plan, saved, reached) : undefined;
         if (sh) x.short = sh;
         if (!(x.tag && x.short)) normal.push(x);
       }

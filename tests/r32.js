@@ -264,7 +264,7 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     ok(r.ohp === true && !/· up\b/.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 6 weeks is stalled, not "up"', r);
-    ok(r.lat === true && /at the top of its range/.test(r.coach) && /due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told they are due a step up, not to change the range', r.coach);
+    ok(r.lat === true && /at the top of its range/.test(r.coach) && /Next: more reps\./.test(r.coach) && !/due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told what their target asks, more reps before a jump that is big for the load, not to change the range (due a step up until 2.97)', r.coach);
     await P.ctx.close();
   }
   {

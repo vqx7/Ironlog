@@ -77,6 +77,7 @@ import {
 } from './formulas';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
+import { goalOf } from './judge';
 import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
@@ -98,7 +99,7 @@ import {
   allTimeBests,
   appBand,
   appU,
-  atRangeTop,
+  stuckNext,
   avgFirstWeek,
   avgWait,
   avgWeeks,
@@ -129,6 +130,7 @@ import {
   dropOnlyLift,
   easierText,
   easing,
+  easesBack,
   effU,
   effW,
   eqPlan,
@@ -233,6 +235,7 @@ import {
   stepReadOf,
   strengthPick,
   suggest,
+  askFor,
   suggestCore,
   swapCands,
   tapStep,
@@ -549,6 +552,7 @@ function exposeForTests(): void {
     B3_PARTS,
     THREE_URLS,
     platesPerSide,
+    goalOf,
     kindable,
     kindOf,
     kindFields,
@@ -683,6 +687,7 @@ function exposeForTests(): void {
     spans,
     deloadDue,
     easing,
+    easesBack,
     weekSlots,
     weekSkipped,
     planAhead,
@@ -800,6 +805,7 @@ function exposeForTests(): void {
     platesMode,
     IDX,
     suggest,
+    askFor,
     e1,
     render,
     ACT,
@@ -967,7 +973,7 @@ function exposeForTests(): void {
     rirHalfOn,
     prFrame,
     stallWords,
-    atRangeTop,
+    stuckNext,
     oddLoad,
     oddReps,
     lightZero,

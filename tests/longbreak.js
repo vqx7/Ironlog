@@ -260,9 +260,10 @@ async function logSet(page, b, s, w, r) {
     ok(/bodyweight only/.test(d.text) && !(d.next > 0), '10. REV10-4: dips at +45 two years ago start at bodyweight only, and BW x 15 at 4 in reserve adds no load to the next sets', d);
     d = await dips([['2026-10-27', 45], ['2026-11-03', 45]]);
     ok(!/bodyweight only/.test(d.text), '10. a guard: dips at +45 last week are a loaded lift', d);
-    // REV10-5: three sessions of 225 x 8 getting easier, then a break: no Load due on Today, nor its line on Stats.
+    // REV10-5: three sessions of 225 x 8 getting easier (2, 3, then 4 in reserve, 2 planned, so the next target is at more
+    // load), then a break: no Load due on Today, nor its line on Stats.
     const easy = async (start, more = []) => {
-      const Q = await lifter([...[0, 7, 14].map(k => [addD(start, k), 'bench', [[225, 8, 1 + k / 7], [225, 8, 1 + k / 7], [225, 8, 1 + k / 7]]]), ...more]);
+      const Q = await lifter([...[0, 7, 14].map(k => [addD(start, k), 'bench', [[225, 8, 2 + k / 7], [225, 8, 2 + k / 7], [225, 8, 2 + k / 7]]]), ...more]);
       const r = await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render();
         const t = document.getElementById('view').innerText;
         return { today: /Load Due/.test(t), easier: !!(L.IDX().exStats.bench || {}).easier }; });

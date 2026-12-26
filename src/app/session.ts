@@ -10,6 +10,8 @@ import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
 import { effAt, fmtDate, LIGHT_RIR } from './format';
 import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
+import { goalOf } from './judge';
+import type { Suggestion } from './model';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
 
@@ -57,6 +59,13 @@ export function whyTarget(b: TargetReason | null | undefined): string {
     ? ` The target comes from your last full session, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
     : '';
   return (reason + basis).trim();
+}
+
+/** What a lift is asked, in one line: its target alone, else, with none (a deload, a lighter day, a way back, an injury),
+    its reason. Today's Workout Preview and Stats' Next Session both say it. */
+export function askLine(sg: Suggestion): string {
+  if (sg.target) return sg.target;
+  return sg.inj ? 'Injury flagged: start light, stop on pain.' : whyTarget({ text: sg.text, last: sg.last });
 }
 
 /** The target as worded on the block, with the sets it counts brought down to today's (effTarget), and, once the app
@@ -205,7 +214,7 @@ export function joinRows(into: DraftBlock, from: DraftBlock): DraftSet[] {
 /* A block as Finish saves it (one source for Finish and for a first link
    keeping another device's workout): its ticked sets as typed, a blank
    load 0, the range it was planned at (or, in an edit, the range it was
-   saved with), and its marks, the keys in the order Finish always wrote. */
+   saved with), its marks, and what its target asked, the keys in the order Finish always wrote. */
 /** An exercise in the session in progress as Finish saves it; an exercise with no set ticked comes back with no sets. */
 export function savedEx(b: DraftBlock): SessionEx {
   const rr: [number, number] | null =
@@ -214,6 +223,7 @@ export function savedEx(b: DraftBlock): SessionEx {
       : b.plan && Number(b.plan.repMin) > 0 && Number(b.plan.repMax) > 0
         ? [Number(b.plan.repMin), Number(b.plan.repMax)]
         : null;
+  const goal = goalOf(b);
   return {
     exId: b.exId,
     note: b.note || '',
@@ -238,18 +248,19 @@ export function savedEx(b: DraftBlock): SessionEx {
       })),
     // The note's pictures and the variation it was done as; put last by lastFields once the plan's sets and a new-machine mark are on.
     ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
-    ...(b.vr ? { vr: b.vr } : {})
+    ...(b.vr ? { vr: b.vr } : {}),
+    ...(goal ? { goal } : {})
   };
 }
 
 /* A saved exercise's pictures go last, then the variation it was done as,
-   where normalize writes them, so a session saved by Finish is the same text
+   then what it was asked, where normalize writes them, so a session saved by Finish is the same text
    a reload reads. */
-/** The saved exercises with each one's pictures, then its variation, moved to the end of its fields. */
+/** The saved exercises with each one's pictures, its variation and what it was asked moved to the end of its fields. */
 export function lastFields(ex: readonly SessionEx[]): SessionEx[] {
   return ex.map(b => {
-    const { pics, vr, ...rest } = b;
-    return pics || vr ? { ...rest, ...(pics ? { pics } : {}), ...(vr ? { vr } : {}) } : b;
+    const { pics, vr, goal, ...rest } = b;
+    return { ...rest, ...(pics ? { pics } : {}), ...(vr ? { vr } : {}), ...(goal ? { goal } : {}) };
   });
 }
 

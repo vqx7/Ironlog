@@ -583,8 +583,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-22')) {
-    // A lift on a break today shows no Load due (tests/longbreak.js section 10 in full).
-    const loadDue = async end => { const P = await lifter(DAY_BENCH, [0, 7, 14].map(k => [addD(DAY, -end - 14 + k), 'A', [['bench', [[225, 8, 1 + k / 7], [225, 8, 1 + k / 7], [225, 8, 1 + k / 7]]]]]));
+    // A lift on a break today shows no Load due (tests/longbreak.js section 10 in full). 2, 3, then 4 in reserve, 2 planned:
+    // the next target is at more load, without which nothing says it (tests/coherence.js, More load).
+    const loadDue = async end => { const P = await lifter(DAY_BENCH, [0, 7, 14].map(k => [addD(DAY, -end - 14 + k), 'A', [['bench', [[225, 8, 2 + k / 7], [225, 8, 2 + k / 7], [225, 8, 2 + k / 7]]]]]));
       const t = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
       await P.ctx.close(); await P.browser.close(); return t; };
     let t = await loadDue(50);

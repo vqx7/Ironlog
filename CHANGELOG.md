@@ -19,6 +19,16 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
   12-20 plan.
 - In "History", "Asked" names the weight the app really asked for on that set.
+- A target you beat is never asked again unchanged. When the app raised your last sets, the workout could say "Beaten" and
+  the next one still ask the same. The card, the recap and the next target now give one answer, and the next target is
+  never lower than one you just beat.
+- When the app brings a load down because it was too heavy, and you do what it asks, the next target builds from there.
+  It could ask the same light load again every time.
+- Take a set off, and a target for every set no longer says it was beaten: it stays for next time, as a target for total
+  reps always did.
+- "Load Due" on "Today", and "due a step up" in "Coach" and on "Stats", show only when your target really goes up in
+  weight. When more reps come first, they say "Next: more reps."
+- "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
 - With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
   open in two tabs, it no longer misses a change made in the other one.
 - A finished workout is sent to your account once, not again the next time you open the app.

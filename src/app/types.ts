@@ -172,6 +172,15 @@ export interface LoggedSet {
 /** A set's load and reps as the app asked them (LoggedSet's sg). */
 export type Asked = [number | null, number | null];
 
+/** What a workout asked of a lift, as its target line said it: `r` reps at load `w`, over its first `n` sets in total
+    (`reps`) or in each of them (`load`). Judged by judge.ts alone. */
+export interface Goal {
+  kind: 'load' | 'reps';
+  w: number;
+  r: number;
+  n: number;
+}
+
 /** One exercise in a saved session: its sets, the planned range at the time
     (null on sessions logged before ranges were kept), and whether it was made
     lighter mid-session, and the injury it was held for (`inj`, a muscle
@@ -202,6 +211,8 @@ export interface SessionEx {
   pics?: string[] | undefined;
   /** Done as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
   vr?: string | undefined;
+  /** What it was asked to beat that day (goalOf); absent when nothing was (a deload, a lighter day, a first session, an injury) and on workouts saved before it was kept. */
+  goal?: Goal | undefined;
 }
 
 /** A saved session (cleanSess in the storage part). `t` is when it started,

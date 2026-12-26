@@ -161,12 +161,13 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   }
 }
 
-/** The note that a lift is getting easier at a load (RIR climbing at the same reps), for the session. */
-export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift): string {
+/** The note that a lift is getting easier at a load (RIR climbing at the same reps); with room to add load only where the
+    lift's target does (`due`, engine.ts raisesLoad). */
+export function easierTextIn(M: Model, ex: ExerciseLike, e: Drift, due = false): string {
   M = liftModelIn(M, ex);
   // In the lifter's effort scale.
   const sc = effScaleOf(M.s.settings);
-  return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps. Room to add load today.`;
+  return `Getting easier at ${saidLoadIn(M, ex, e.w, e.u)}: ${sc === 'rpe' ? 'RPE' : 'RIR'} ${effAt(sc, e.from)} → ${effAt(sc, e.to)} at the same reps.${due ? ' Room to add load.' : ''}`;
 }
 
 /** An ask of a lift with its words. */

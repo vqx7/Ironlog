@@ -280,8 +280,17 @@ seconds, as its words say. Reps typed that the app would ask about are not copie
 What the checkmark saves is what the row shows; the rep a target asks past it is marked beside the grey number
 of the set with the fewest, "+1" (a hold's step, "+5"), only while it reaches the target, and is saved only by plus or by
 typing, so a lifter who checks sets without looking never logs a rep nobody did (V, 2026-12-23, NEW-413; `extraRepAt`,
-worksets.ts). The mark and the count under the target add reps with one function (`repsToward`). Once the app raises the
+worksets.ts). The mark and the count under the target add reps with one function (`judge`, judge.ts). Once the app raises the
 next sets, the target names their load and every rep at its own load or heavier counts, past the top of the range too.
+Whether a target was beaten is decided once (V, 2026-12-25; 2.97, NEW-438; `judge`, judge.ts; `tests/beaten.js`): what the
+app asked is saved with the exercise at Finish (`goal`), and the card, the recap and the next workout's target read one
+answer. A target beaten is never asked again unchanged, nor followed by a lower one; one with fewer sets than it counts is
+not beaten, whether it asks reps in total or reps in every set, and stays for next time. Sets the app raised count toward
+it and toward the next total, never toward a step up, and the trend, PRs and volume keep the load really lifted; when the
+raise was too much, the next target is read at the goal's own load. A load the app itself asked for is never "done lighter".
+A workout saved before 2.97 holds no goal and is read as it was. More load is said to be due only where the lift's target
+is at more load (`raisesLoad`, engine.ts): "Load Due", "Room to add load" and "due a step up" all read it, and Today,
+Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
 One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
 the count and Finish read the rows and what each set was asked for (`sg`), never what is pending (`raisedByApp`,
 `loadAhead`, worksets.ts). So rating or correcting a set later, unticking and ticking it, or a later set bringing the load
@@ -330,9 +339,9 @@ exercise any record still names (a routine, a session, the workout open or set a
 from the library, never removed, and a lift the log does not hold counts to no muscle. A muscle has a weekly target by default only when lifters train it directly for size
 (`TARGETED`); any other is tracked only until the lifter gives it one, which then counts everywhere (`hasTargetIn`, r58).
 
-**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08, 2026-12-22; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269, NEW-396, NEW-397, NEW-398, NEW-399, NEW-400, NEW-416.
+**Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08, 2026-12-22; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269, NEW-396, NEW-397, NEW-398, NEW-399, NEW-400, NEW-416, NEW-438, NEW-473, NEW-474, NEW-475, NEW-476.
 
-**Tests:** `tests/usual.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week-kinds.js`, `tests/one-ask.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
+**Tests:** `tests/usual.js`, `tests/beaten.js`, `tests/hygiene.js`, `tests/progression.js`, `tests/bests.js`, `tests/longbreak.js`, `tests/breaks.js`, `tests/week-kinds.js`, `tests/one-ask.js`, `tests/week.js`, `tests/loadrules.js`, `tests/unit-analytics.js`, `tests/coherence.js`, `tests/session.js`, `tests/realism.js`.
 
 ## V. V's rulings on screen
 

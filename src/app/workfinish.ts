@@ -41,7 +41,7 @@ import {
   oddReps
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
+import { joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
 import { W, blkOpen, blkRef, redraw } from './workstate';
@@ -656,13 +656,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       invalidate();
     }
     state.trash = state.trash.filter(t => !(t.kind === 'session' && t.id === sess.id));
-    const tried = d.ex.filter(b => b.tgt && b.sets.some(x => x.done && !x.warm) && effTarget(b) === b.tgt);
-    beaten = tried
-      .filter(b => {
-        const pr = blockProgress(b);
-        return pr && pr.beat;
-      })
-      .map(b => itemName(b));
+    beaten = d.ex.filter(b => blockProgress(b)?.beat).map(b => itemName(b));
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });
