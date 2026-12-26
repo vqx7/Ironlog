@@ -228,17 +228,17 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // r28: said in plain words instead of the 11-set figure.
   // 2.78.2 (V: "trim the paragraphs"): the name says the volume and the line under it who it suits and how often it trains.
   ok(await ev(() => { const t = window.__ironlog.TEMPLATES.find(t => t.key === 'onemuscle'); return /high volume/.test(t.name) && /Experienced/.test(t.who) && /6 days a week/.test(t.who); }), 'the high-volume template says it is for experienced lifters, 6 days a week, its name saying the volume');
-  // A new routine has no history: with "Fill in suggested loads" on, the load typed on set 1 fills the empty rows below.
-  await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
+  // A new routine has no history: the load typed on set 1 shows in grey on the empty rows below.
+  await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
   await F.page.click('.hero [data-act="startSession"]:not([data-light])'); await F.page.waitForTimeout(200);
   const W = (s) => `.sg input[data-f="w"][data-b="0"][data-s="${s}"]`;
-  const loads = () => ev(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => i.value));
+  const loads = () => ev(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => i.value || i.placeholder));
   ok((await loads()).every(v => v === ''), 'no history: the load fields start empty');
   await F.page.fill(W(0), '10'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
   // 10 on a barbell lift is under its 45 lb bar, a load the tick asks about, so it stays in its own row until fixed or logged (NEW-263).
   ok((await loads()).join() === '10,,,', 'a load under the bar typed on set 1 stays in its own row: the tick would ask about it', await loads());
   await F.page.fill(W(0), '100'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
-  ok((await loads()).every(v => v === '100'), 'corrected to 100, set 1 fills the empty rows below', await loads());
+  ok((await loads()).every(v => v === '100'), 'corrected to 100, set 1 shows on the empty rows below', await loads());
   await F.page.fill(W(2), '95'); await F.page.dispatchEvent(W(2), 'change'); await F.page.waitForTimeout(80);
   await F.page.fill(W(1), '8'); await F.page.dispatchEvent(W(1), 'change'); await F.page.fill(W(1), '8'); await F.page.waitForTimeout(40);
   await F.page.fill(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, '8'); await F.page.dispatchEvent(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, 'change');

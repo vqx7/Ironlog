@@ -44,7 +44,7 @@ an older build reads it.
 | `settings:prio` | Keep | Priority Muscles feed weekly targets and Pick for Me; effect proven with 3.4's setting tests |
 | `settings:profile` | Fix | Your Training laid out cleanly; goal, experience, days and focus each proven to change something, or cut (items 65, 76), 3.4 |
 | `settings:rir` | Fix | Labels with no brackets ("RPE (5 to 10, in halves)" today, item 96), 2.94 |
-| `settings:timer` | Fix | Rest Timer and Logging loses **Fill In Suggested Loads** with 3.1 (item 87) |
+| `settings:timer` | Keep | Rest Timer and Logging; **Fill In Suggested Loads** went in 2.97 (item 87) |
 | `today:body` | Keep | Hidden by default; weigh-ins any day (item 19) |
 | `today:coach` | Keep | Hidden by default; Stats carries the coach's one change (decision 10: keep it off) |
 | `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.98) |
@@ -116,7 +116,7 @@ an older build reads it.
 | `setting:hidden` | Keep | Bookkeeping: sections hidden |
 | `setting:homeFolded` | Cut | Nothing reads it (old row 382). Taken out in 2.96 |
 | `setting:lastExport` | Keep | Bookkeeping: the last backup, for the backup nudge (item 154) |
-| `setting:loadFill` | Cut | **Fill In Suggested Loads** blurs the app's suggestion with what was typed and caused two bugs (REV43 F1, F2); the one-tap complete covers its purpose (item 87). Cut in 3.1, after checking who uses it |
+| `setting:loadFill` | Cut | **Fill In Suggested Loads** blurred the app's suggestion with what was typed and caused two bugs (REV43 F1, F2); a tap on the checkmark logs the load in gray (item 87). Gone in 2.97: nothing reads it, and a log that has it keeps it for the builds before, which do |
 | `setting:onboarded` | Keep | Bookkeeping: first run finished |
 | `setting:ownTargets` | Keep | The lifter set their own weekly targets, so the app does not refit them |
 | `setting:priorities` | Keep | Priority Muscles |
@@ -216,7 +216,7 @@ an older build reads it.
 | `setting:hidden` |  |
 | `setting:homeFolded` |  |
 | `setting:lastExport` |  |
-| `setting:loadFill` |  |
+| `setting:loadFill` | Fill In Suggested Loads, a switch now gone: nothing reads it, and a log that has it keeps it for the older builds that do. |
 | `setting:onboarded` |  |
 | `setting:ownTargets` |  |
 | `setting:priorities` |  |

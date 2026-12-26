@@ -3,10 +3,10 @@
    of src/14-account.js drew them, and the actions and fields that change
    what it shows, each change to the log through `act`. What Settings opens
    or starts elsewhere is reached by the button's data-act through events.ts's
-   table (actsapp.ts, account.ts, importflow.ts, demo.ts, actslift.ts): the sheets (backup text, the save kept
+   table (actsapp.ts, account.ts, importflow.ts, demo.ts): the sheets (backup text, the save kept
    aside, diagnostics, the guide, reports, import), the backup files, Install,
-   Undo, demo data's Load, the account's own actions (sign in, sign out,
-   delete) and the fill-in choice for the session's rows (loadAsk). */
+   Undo, demo data's Load and the account's own actions (sign in, sign out,
+   delete). */
 
 import { bwSettings } from './bwnudge';
 import { picsClear } from './pics';
@@ -859,10 +859,6 @@ function timerBody(s: Settings): TemplateResult {
     'lt-autoDone',
     'Auto-Mark a Set Done After Its Reps',
     'A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo.'
-  )}</label> <label class="check-inline"><input type="checkbox" data-bind="loadFill" aria-labelledby="lt-loadFill" .checked=${live(s.loadFill === 'fill')}/>${labelTip(
-    'lt-loadFill',
-    'Fill In Suggested Loads',
-    "Off: a set's load shows in grey until you type one, and ticking the set takes it. On: the suggested load is typed into every row. Either way, a typed load is never changed."
   )}</label> <label class="field">${labelTip(
     'lt-todayStart',
     'Today Starts With',

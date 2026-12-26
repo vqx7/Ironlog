@@ -30,7 +30,7 @@ async function lifter({ logs, rr = [6, 10], sets = 3, two = false, w = 390, dark
   Q.page.setDefaultTimeout(6000);
   await Q.page.evaluate(([logs, rr, sets, two, TODAY, ago, rirMode, settings, inj]) => {
     const L = window.__ironlog, S = L.state, LB = 0.45359237, ids = Object.keys(logs);
-    Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode, loadFill: 'grey' }, settings);
+    Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode }, settings);
     const item = (id, k, lo, hi) => ({ uid: 'u' + k, exId: id, sets, repMin: lo, repMax: hi, rir: 2, rest: 120, ss: null });
     const day = (id, name, items) => ({ id, name, items });
     // Two days of a week: the second plans the first lift again, in the same range.

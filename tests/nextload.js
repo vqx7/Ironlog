@@ -152,7 +152,7 @@ const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
       const Q = await open(FILE, { w, h: 844, rir: 'off', setup: ctx => ctx.addInitScript(CLOCK) });
       await Q.page.evaluate(([rr, log, sets, TODAY, id]) => {
         const L = window.__ironlog, S = L.state, LB = 0.45359237;
-        Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off', loadFill: 'grey' });
+        Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off' });
         S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: id, sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
         S.sessions = log.map(([w, rs], i) => ({ id: 'h' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: id, rr, ps: sets, sets: rs.map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
         for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');

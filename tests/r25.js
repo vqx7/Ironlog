@@ -1,8 +1,8 @@
 // r25: grey suggested loads (item 71), and the rest of r25 as it lands.
 // Loads stay empty and show in grey until typed; ticking a set, auto-mark,
 // quick entry and Finish take the grey load; a typed load moves the grey load
-// of the rows under it and is never overwritten; "Fill in suggested loads"
-// brings back filled rows. Warm-ups, drops, plates and swaps read the grey
+// of the rows under it and is never overwritten ("Fill in suggested loads",
+// which brought back filled rows, went in 2.97). Warm-ups, drops, plates and swaps read the grey
 // load. A session left open by r24 (filled rows) carries on.
 const { open, wkDate } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
@@ -79,21 +79,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const q = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { done: b.sets[0].done, w: b.sets[0].w, sw: b.sw, past: window.__ironlog.state.draft.past }; });
   ok(q.past && q.done && q.w === q.sw, 'quick entry: typed reps tick the set at its grey load', q);
 
-  // ---- 8. Fill in suggested loads: rows filled, the checkbox is in Settings and survives a reload.
+  // ---- 8. "Fill In Suggested Loads" is gone (2.97, item 87): no switch for it, and a log that had it on shows its loads in grey.
   await fresh();
-  await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-  ok(await ev(() => { const c = document.querySelector('input[data-bind="loadFill"]'); return !!c && !c.checked; }), 'Settings has "Fill in suggested loads", off by default');
-  await ev(() => { const c = document.querySelector('input[data-bind="loadFill"]'); c.click(); });
-  await page.waitForTimeout(100);
-  ok(await ev(() => window.__ironlog.state.settings.loadFill === 'fill'), 'ticking it switches to filled-in loads');
-  await ev(() => window.__ironlog.saveNow());
+  await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.saveNow(); });
   await page.reload(); await page.waitForFunction(() => window.__libs && window.__libs.chart); await page.waitForTimeout(150);
-  ok(await ev(() => window.__ironlog.state.settings.loadFill === 'fill'), 'the choice is kept after a reload');
+  await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
+  ok(await ev(() => !document.querySelector('[data-bind="loadFill"]') && !/Fill In Suggested/i.test(document.querySelector('#view').textContent)), 'Settings has no switch to fill the suggested loads in');
   await start();
-  const fl = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { ws: b.sets.map(x => x.w), sw: b.sw }; });
-  ok(fl.ws.every(w => w === fl.sw), 'with it on, new rows come with the suggested load typed in', fl);
+  const fl = await ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; return { ws: b.sets.map(x => x.w), sw: b.sw, shown: [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => [i.value, i.placeholder]), want: L.fmtW(b.sw), kept: L.state.settings.loadFill }; });
+  ok(fl.sw > 0 && fl.ws.every(w => w === null) && fl.shown.every(([v, p]) => v === '' && p === fl.want) && fl.kept === 'fill', 'a log that had it on shows the suggested load in grey on every row, and keeps the setting for the older builds that read it', fl);
   await ev(() => { delete window.__ironlog.state.settings.loadFill; window.__ironlog.saveNow(); });
-  ok(await ev(() => { const L = window.__ironlog; return L.normalize(JSON.parse(JSON.stringify(L.state))).settings.loadFill === undefined; }), 'grey is stored as no setting at all, so older saves are unchanged');
 
   // ---- 9. A swap in grey mode: the new exercise's rows are empty with its own grey load.
   await start();
@@ -217,28 +212,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(!C.errors.length, 'no page errors in the calendar (' + C.errors.join(' | ') + ')');
   await C.ctx.close();
 
-  // ---- 13b. Grey or filled loads, asked once in a session (r26).
+  // ---- 13b. No card asks grey or filled loads (r26, r35).
   {
     const Q = await open('index.html', { browser, touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const qev = (f, a) => Q.page.evaluate(f, a);
     await qev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
     await Q.page.click('.hero [data-act="startSession"]:not([data-light])'); await Q.page.waitForTimeout(150);
-    // r35 (V): no card asks grey or filled in; Settings has the one switch.
+    // r35 (V): no card asks grey or filled in.
     ok(await qev(() => !document.getElementById('loadAsk')), 'the first session does not ask grey or filled in');
-    // A load typed on set 1 shows in grey below; choosing Fill puts that load in the rows, and the suggestion elsewhere; typed rows stay.
-    await Q.page.fill('.sg input[data-f="w"][data-b="0"][data-s="0"]', '77'); await Q.page.dispatchEvent('.sg input[data-f="w"][data-b="0"][data-s="0"]', 'input'); await Q.page.dispatchEvent('.sg input[data-f="w"][data-b="0"][data-s="0"]', 'change');
-    await qev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); document.querySelector('input[data-bind="loadFill"]').click(); L.ui.tab = 'today'; L.render(); });
-    await Q.page.waitForTimeout(120);
-    const f1 = await qev(() => { const L = window.__ironlog; const d = L.state.draft; return { fill: L.state.settings.loadFill, b0: d.ex[0].sets.map(x => L.fmtW(x.w)), b1: d.ex[1].sets.map(x => x.w), sw1: d.ex[1].sw, card: !!document.getElementById('loadAsk') }; });
-    ok(f1.fill === 'fill' && f1.b0.every(v => v === '77') && f1.b1.every(w => w === f1.sw1) && !f1.card, 'Fill in suggested loads (Settings): rows take the load shown in grey', f1);
-    // Correcting set 1 now moves the rows it filled.
-    await Q.page.fill('.sg input[data-f="w"][data-b="0"][data-s="0"]', '80'); await Q.page.dispatchEvent('.sg input[data-f="w"][data-b="0"][data-s="0"]', 'input'); await Q.page.dispatchEvent('.sg input[data-f="w"][data-b="0"][data-s="0"]', 'change'); await Q.page.waitForTimeout(80);
-    ok(await qev(() => { const L = window.__ironlog; return L.state.draft.ex[0].sets.every(x => L.fmtW(x.w) === '80'); }), 'a correction on set 1 moves the rows filled from it');
-    // Back to grey from Settings: rows still on a suggestion empty again, the typed set 1 stays.
-    await qev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); document.querySelector('input[data-bind="loadFill"]').click(); });
-    await Q.page.waitForTimeout(120);
-    const g1 = await qev(() => { const L = window.__ironlog; const d = L.state.draft; return { fill: L.state.settings.loadFill, b0: d.ex[0].sets.map(x => x.w == null ? null : L.fmtW(x.w)), b1: d.ex[1].sets.map(x => x.w) }; });
-    ok(g1.fill === undefined && g1.b0[0] === '80' && g1.b0.slice(1).every(v => v === null) && g1.b1.every(w => w === null), 'switching back to grey in Settings empties the suggested rows and keeps the typed one', g1);
     ok(!Q.errors.length, 'no page errors in the load choice (' + Q.errors.join(' | ') + ')');
     await Q.ctx.close();
   }

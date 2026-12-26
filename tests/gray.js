@@ -17,7 +17,7 @@ const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAI
 /** Opens a workout of one lift on a log whose last session did it as given, its load field and its rows on screen. */
 const start = (P, how) => P.page.evaluate(({ id, plan, last, opts, date }) => {
   const L = window.__ironlog, LB = 0.45359237, s = JSON.parse(JSON.stringify(L.normalize(null)));
-  Object.assign(s.settings, { unit: 'lb', loadFill: 'grey' });
+  Object.assign(s.settings, { unit: 'lb' });
   s.sessions = [{ id: 'g1', date: '2026-10-05', dayName: 'Push', notes: '', ex: [{ exId: id, rr: [plan.repMin, plan.repMax], sets: last.map(([w, r]) => ({ w: w * LB, r, u: 'lb' })) }] }];
   L.state = L.normalize(s); L.invalidate();
   const b = L.newBlock(id, { rir: 2, rest: 90, inc: 5 * LB, ss: null, ...plan }, { ...opts, before: date });
@@ -32,7 +32,7 @@ const saved = P => P.page.evaluate(() => window.__ironlog.state.draft.ex[0].sets
 /** In the page: rows of many lifts of a log, read against the rule; the arithmetic is written out here, not the app's. */
 const readRows = raw => {
   const L = window.__ironlog, seen = {}, bad = [], LB = 0.45359237;
-  const s = JSON.parse(JSON.stringify(L.normalize(JSON.parse(JSON.stringify(raw))))); s.settings.loadFill = 'grey'; s.draft = null;
+  const s = JSON.parse(JSON.stringify(L.normalize(JSON.parse(JSON.stringify(raw))))); s.draft = null;
   L.state = L.normalize(s); L.invalidate();
   const same = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-6;
   for (const id of new Set(L.state.sessions.flatMap(x => x.ex.map(e => e.exId)))) {

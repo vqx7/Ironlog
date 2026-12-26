@@ -265,8 +265,7 @@ as a set short of the range and as 0 reps, so its session reads below its usual 
 under the session's working load (r55.1). What the app asks of a lift is numbers with their reason (`Ask`, `Why`, model.ts), settled on loads the lifter can make
 before a word is written, and worded once, last (`wordedIn`, askwords.ts): no code edits a finished sentence or reads a
 number out of one (2.97, NEW-468; `tests/askwords.js`). A row's grey load is always one a tick takes with no question: a load or
-reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed, and
-with Fill in suggested loads on each row holds what it would show in grey (2.80, NEW-263, NEW-264; `greyWIn`,
+reps the tick would ask about, typed and not yet ticked, stays in its own row until fixed or logged as typed (2.80, NEW-263, NEW-264; `greyWIn`,
 oddloads.ts). A load the lifter typed, stepped or confirmed is theirs whatever its number, never moved as the app's
 (`appMade`, worksets.ts), and Mark them done and save keeps what each row showed (2.81, REV43). A row's
 gray load and its gray reps always belong together, since one tap saves both (V, 2026-12-25; 2.97; `greyRIn`, rowask.ts;
@@ -328,9 +327,9 @@ the count and Finish read the rows and what each set was asked for (`sg`), never
 down takes back no rep counted at a raised load; a raise the lifter typed the old load over, and a load the lifter raised
 alone, count as before (NEW-414). Keep puts every set still to come at the load it names, until the lifter types another
 (NEW-439; `nx`, on the set done the rows take theirs from). Whose a load is, is kept with the row (`ap`, the load
-the app put there; `appMade`), so a reload, an Undo or a workout set aside changes nothing: the app moves only its own,
-to what the row would show in gray, after anything that changes that (`refill`; NEW-441), and a load the lifter
-typed, emptied or lifted is never moved. Once the app has brought the next sets down, the target says the load they are at
+the app put there; `appMade`), so a reload, an Undo or a workout set aside changes nothing: a working set
+still to come holds none of the app's, which shows in gray and follows anything that changes it (`toGray`; NEW-441; there is
+no setting to fill them in since 2.97, item 87), and a load the lifter typed, emptied or lifted is never moved. Once the app has brought the next sets down, the target says the load they are at
 ("Today: down to 180 lb") and counts nothing toward the one it left, until Keep (`loweredTo`; NEW-484). The next sets follow
 the last set that moved them, and Finish asks about ramp-ups only of sets the app neither asked for nor raised the next
 from (NEW-440). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
@@ -506,7 +505,6 @@ The exceptions, each with its reason:
 - "Demo data cleared. It never goes into an account.": the app's own step at a sign-in.
 - "The workout set aside was removed": the app's own step once the day it was kept until has passed, said as it goes.
 - "Workout discarded" with nothing entered: nothing is lost.
-- "Loads filled in": **Fill In Suggested Loads**, a switch the same tap reverses (to be removed in 3.1, item 87).
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.
 - **Finish** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.

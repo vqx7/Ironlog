@@ -1,7 +1,6 @@
 // Progressive overload over nine weekly sessions, through the session screen
 // the way it is used, for five kinds of lift (barbell, dumbbells, cable
-// stack, pull-up with added load, assisted pull-up), run twice: grey loads
-// and filled-in loads. Each week the reps are typed and every set ticked with
+// stack, pull-up with added load, assisted pull-up). Each week the reps are typed and every set ticked with
 // the real fields and buttons, then the session is finished and the app is
 // reopened a week later. The next session's loads, targets, "Last" line and
 // grey reps are checked against an independent copy of the rules:
@@ -45,8 +44,8 @@ const PLAN = [
 ];
 
 (async () => {
-  for (const mode of ['grey', 'fill']) {
-    const T = mode + ': ';
+  {
+    const T = '';
     const { engine } = require('./h');
     const browser = await engine.launch();
     let state = null; const allErrors = [];
@@ -102,9 +101,8 @@ const PLAN = [
       const P = await open('index.html', { browser, touch: true, w: 390, h: 844, clock: date + 'T10:00:00', state: state || undefined });
       const ev = (f, a) => P.page.evaluate(f, a);
       if (!state) {
-        // Week 0: a routine of these five lifts, one earlier session, a bodyweight, the mode.
-        await ev(([EXS, mode, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb';
-          if (mode === 'fill') s.settings.loadFill = 'fill';
+        // Week 0: a routine of these five lifts, one earlier session, a bodyweight.
+        await ev(([EXS, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb';
           const R = s.routines[0]; R.days[0].items = EXS.map((e, i) => ({ uid: 'u' + i, exId: e.id, sets: e.sets, repMin: e.min, repMax: e.max, rir: 1, rest: 0, inc: 5 * LB, ss: null }));
           s.bodyweights.push({ id: 'bw1', date: '2026-08-30', kg: 180 * LB });
           s.sessions.push({ id: 'seed', date: '2026-08-31', dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: EXS.map(e => ({ exId: e.id, sets: [8, 8, 8].map(r => ({ w: e.start * LB, r: Math.min(r, e.max), rir: null, warm: false, drop: false })) })) });
@@ -115,7 +113,7 @@ const PLAN = [
           // Its copy of the rules is written on 5 lb steps (above): set on each bar, machine or cable lift, as the Plan
           // editor sets one (the default by equipment, 10 lb since r68, is tests/r68.js section 4).
           for (const e of s.exercises) if (EXS.some(x => x.id === e.id) && ['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = 5 * LB;
-          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [EXS, mode, LB]);
+          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [EXS, LB]);
         state = await ev(() => JSON.parse(__stored()));
         await P.ctx.close(); continue;
       }
@@ -140,7 +138,7 @@ const PLAN = [
           else ok(nums.every(v => v >= prev), T + W + e.id + ' has at least as much help as the target (' + prev + ')', nums);
         } else {
           ok(nums.every(v => Math.abs(v - disp) < 1e-9), T + W + e.id + ' shows ' + disp + ' on every set (rule: ' + (exp !== hist[e.id].filter(h => h.kind === 'full').slice(-1)[0].load ? 'up a step' : 'same load') + ')', s.rows.map(r => r.w));
-          ok(s.rows.every(r => r.filled === (mode === 'fill')), T + W + e.id + ' loads are ' + (mode === 'fill' ? 'filled in' : 'grey'), s.rows.map(r => r.filled));
+          ok(s.rows.every(r => !r.filled), T + W + e.id + ' loads are grey', s.rows.map(r => r.filled));
           ok(s.tgtW != null && Math.abs(s.tgtW - exp) < 0.01 && s.sw != null && Math.abs(s.sw - exp) < 0.01, T + W + e.id + ' target and suggestion are the load shown', { tgt: s.tgtW, sw: s.sw, exp });
         }
         // "Last" is the most recent session, labelled; the target says where it comes from when that differs.

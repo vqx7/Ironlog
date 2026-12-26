@@ -36,7 +36,6 @@ import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import {
   backOffAsk,
-  refill,
   blockWords,
   distIn,
   fillSets,
@@ -157,23 +156,6 @@ function lineOf(id: string, max: number): string {
 
 /** A lift's sheets and the log's smaller entries, by data-act. */
 export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
-  /* The choice applies to the session in progress too: rows still on the
-     suggestion switch between grey and filled, typed loads stay as typed. */
-  loadAsk(t) {
-    const fill = t.dataset.v === 'fill';
-    act(
-      () => {
-        if (fill) state.settings.loadFill = 'fill';
-        else delete state.settings.loadFill;
-        const d = state.draft;
-        // Filled in, each row takes what it shows in gray; in gray, a load the app filled in goes back to gray (refill).
-        for (const b of d ? d.ex : []) refill(b);
-      },
-      { core: true }
-    );
-    rerenderKeepScroll();
-    say(fill ? 'loadsFilled' : 'loadsGray');
-  },
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {
     const b = Number(t.dataset.b);

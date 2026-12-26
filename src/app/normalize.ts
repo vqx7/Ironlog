@@ -770,7 +770,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(weekFrom !== undefined ? { weekFrom } : {}),
     // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
     ...(rirScale ? { rirScale } : {}),
-    // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
+    // Fill In Suggested Loads, a switch now gone: kept, as smallPlates below is, for the older builds that read it.
     ...(st.loadFill === 'fill' ? { loadFill: 'fill' } : {}),
     ...(userName ? { userName } : {}),
     homeFolded: hf ? strings(hf, k => oneOf(k, ['map', 'body', 'week', 'tiles', 'coach', 'injuries'])) : [],

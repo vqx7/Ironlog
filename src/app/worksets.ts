@@ -66,7 +66,7 @@ import {
 import { sessionShown, state, ui } from './store';
 import { goalOf, judge } from './judge';
 import type { Verdict } from './judge';
-import { effTarget, newRow, newSetAt, rowForNew, blockDone, madeLoad, nextSet, notWarm, setLoad } from './session';
+import { effTarget, newRow, newSetAt, rowForNew, blockDone, nextSet, notWarm, setLoad } from './session';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
 import type { DraftBlock, DraftSet, Routine, PlanItem, Target, Unit } from './types';
@@ -117,22 +117,18 @@ import type { MsgVals } from './messages';
 /* ---------- rows and blocks ---------- */
 
 /* Loads. Filled-in loads made every row look already decided, and a
-   row the lifter had not touched could not be told from one they had. So by
-   default a working set's load stays empty and shows, in grey, the load of
+   row the lifter had not touched could not be told from one they had. So a
+   working set's load stays empty and shows, in grey, the load of
    the working set above it (typed, or taken when that set was ticked), else
    the app's suggestion. Ticking the set, auto-mark and quick entry take the
-   grey load; typing replaces it and is never overwritten. Settings > Logging
-   > "Fill In Suggested Loads" (settings.loadFill 'fill') puts them in the
-   rows as before. Warm-up and drop rows get their loads when added. */
-/** Whether suggested loads are filled into the rows (a setting), rather than shown in grey. */
-export const fillLoads = (): boolean => state.settings.loadFill === 'fill';
-
+   grey load; typing replaces it and is never overwritten. Warm-up and drop
+   rows get their loads when added. */
 /** Whether the next sets move after a set clearly off its plan (on unless turned off in Settings). */
 export function adjOn(): boolean {
   return state.settings.autoAdj !== false;
 }
 
-/** Whether a row's load is one the app put there (filled in, carried down, a warm-up's or a drop set's), not the lifter's: any other load is theirs, whatever its number. */
+/** Whether a row's load is one the app put there (a warm-up's or a drop set's, or one an older build filled in), not the lifter's: any other load is theirs, whatever its number. */
 export const appMade = (x: DraftSet): boolean => x.w != null && x.w === x.ap;
 
 /* A row that holds nothing of the lifter's: not ticked, no reps, no RIR, and
@@ -614,11 +610,7 @@ export function newBlock(
     lastW: sg.lastW ?? undefined,
     basis: sg.basis || undefined,
     sw: sg.w == null ? null : sg.w,
-    sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => {
-      const row = newRow();
-      madeLoad(row, fillLoads() ? (sg.w ?? null) : null);
-      return row;
-    }),
+    sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => newRow()),
     ...(L.vr ? { vr: L.vr } : {})
   };
 }
@@ -691,7 +683,7 @@ export function refreshBlock(b: DraftBlock, backOff = backedOff(b)): void {
     lastNote: lastNoteOf(b.exId, d.date),
     sw: sg.w == null ? null : sg.w
   });
-  refill(b);
+  toGray(b);
 }
 
 /* A workout set aside comes back to a log that may have changed while it waited: the session edited saved, a past
@@ -812,7 +804,7 @@ export function blockWords(b: DraftBlock): void {
 
 /* ---------- the next sets adjusted (the rule is nextSetsIn's) ---------- */
 
-/** After a block's rows are added, removed, moved or change kind: its adjustment stays on the set it came from (or goes, when that set is gone, undone or no longer a working set), and the rows the app fills in follow. Called inside a change given to act. */
+/** After a block's rows are added, removed, moved or change kind: its adjustment stays on the set it came from (or goes, when that set is gone, undone or no longer a working set), and the app's own loads go back to gray. Called inside a change given to act. */
 export function adjSync(b: DraftBlock | null | undefined): void {
   if (!b) return;
   const adj = b.adj;
@@ -827,38 +819,15 @@ export function adjSync(b: DraftBlock | null | undefined): void {
       adj.at = i;
     }
   }
-  refill(b);
+  toGray(b);
 }
 
-/* A workout begun on an older build doesn't say whose its loads are. Its rows still to come are read once, as the app
-   starts, as that build read them: filled in, a load that is the suggestion or the adjusted one is the app's, any other the
-   lifter's; marked either way, no later start reads them again. */
-/** The rows of the workout in progress holding a load an older build left unmarked, and whether each is the app's; null when there are none. */
-export function oldFilled(): (readonly [DraftSet, boolean])[] | null {
-  if (!fillLoads() || !state.draft) return null;
-  const rows = state.draft.ex.flatMap(b =>
-    b.sets.flatMap(x =>
-      x.w == null || x.ap !== undefined || x.done || x.warm || x.drop
-        ? []
-        : [[x, x.w === b.sw || (!!b.adj && Math.abs(x.w - b.adj.w) < EPS)] as const]
-    )
-  );
-  return rows.length ? rows : null;
-}
-
-/* The one rule of a load the app fills in: a row holds what it would show in gray (greyWIn), so whatever changes that (a
-   load typed, stepped or cleared, a set ticked, rated or corrected, Keep, a new suggestion) ends here. Only a load the
-   app put there moves (appMade), or, with "Fill In Suggested Loads" on, a row nothing was put in; the lifter's
-   never does, nor a row they emptied, which shows gray. */
-/** Gives each row still to come that the app fills in the load it shows in gray now, or none with loads shown in gray. Called inside a change given to act. */
-export function refill(b: DraftBlock): void {
-  const date = state.draft?.date ?? today(),
-    fill = fillLoads();
-  b.sets.forEach((x, i) => {
-    if (x.done || x.warm || x.drop || !(x.w == null ? fill && x.ap !== null : appMade(x))) return;
-    if (fill) setLoad(x, greyW(b, i, date), greyU(b, i, date), 'app');
-    else setLoad(x, null, null, 'app');
-  });
+/* A working set still to come holds no load of the app's: it shows it in gray (greyWIn), so whatever changes what it
+   would show (a load typed, stepped or cleared, a set ticked, rated or corrected, Keep, a new suggestion) ends here, and
+   a warm-up made a working set, a set unticked or a row an older build filled in goes back to gray. The lifter's never does. */
+/** Puts each load of the app's on a working set still to come back to gray. Called inside a change given to act. */
+export function toGray(b: DraftBlock): void {
+  for (const x of b.sets) if (!x.done && !x.warm && !x.drop && appMade(x)) setLoad(x, null, null, 'app');
 }
 
 /** The sets still to come go back to the load they had before the last set moved them; inside a change given to act. */
@@ -873,7 +842,7 @@ export function keepNext(b: DraftBlock): void {
     const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
     if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
   });
-  refill(b);
+  toGray(b);
 }
 
 /* After a set is ticked, unticked or changed: judged again. Which rows are
@@ -888,7 +857,7 @@ export function assessSet(bi: number, si: number): void {
   if (!d || !b || !s) return;
   // The next sets follow the last set that moved them: one above it, rated or corrected since, leaves them as they are.
   if (b.adj && b.adj.at > si) {
-    refill(b);
+    toGray(b);
     return;
   }
   const rest = b.sets.some((x, i) => i > si && !x.done && !x.warm && !x.drop && (x.w == null || appMade(x)));
@@ -916,7 +885,7 @@ export function assessSet(bi: number, si: number): void {
       adjSrc.set(b, s);
     }
   }
-  refill(b);
+  toGray(b);
 }
 
 /* ---------- a set done ---------- */
@@ -957,7 +926,7 @@ export function settleLoad(b: DraftBlock | null | undefined, si: number, date: s
   // Taken as it is shown, with the unit of the row it is carried from or the one the app made it in.
   if (s && s.w == null) setLoad(s, greyW(b, si, date), greyU(b, si, date), 'app');
 }
-/* A set unticked: a load the app gave that is still what the row would show goes back to the app, gray or filled in, so a
+/* A set unticked: a load the app gave that is still what the row would show goes back to gray, so a
    tick by mistake leaves nothing behind. One the lifter typed stays, and so does one the set was done at that the row
    would no longer show: both are theirs. Called inside a change given to act. */
 /** The load of a row just unticked, given back to the app or kept as the lifter's (above). */
@@ -967,7 +936,7 @@ export function freeLoad(b: DraftBlock, si: number, date: string): void {
   const g = greyW(b, si, date);
   if (g != null && Math.abs(s.w - g) < EPS) setLoad(s, null, null, 'app');
   else setLoad(s, s.w, s.u, 'me');
-  refill(b);
+  toGray(b);
 }
 
 /* One place that marks a set done or not done, so the checkmark and

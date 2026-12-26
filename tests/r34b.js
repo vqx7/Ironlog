@@ -252,7 +252,6 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const setup = (o) => ev(o => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; const u = v => o.kg ? v : v * LB;
       s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; s.settings.autoDone = !!o.auto; s.settings.timerMode = 'auto'; delete s.settings.rirScale; delete s.settings.gym; delete s.settings.autoAdj; delete s.settings.todayStart;
-      if (o.fill) s.settings.loadFill = 'fill'; else delete s.settings.loadFill;
       s.injuries = []; s.bodyweights = [];
       s.sessions = (o.ss || []).map(([id, date, exId, sets, rr, t]) => ({ id, date, t: t || undefined, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId, rr, sets: sets.map(([w, r, rir]) => ({ w: u(w), r, rir, done: true })) }] }));
       s.draft = null; L.state = L.normalize(s); L.invalidate();
@@ -265,19 +264,19 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const tick = async (si, reps, rir) => { await typeIn('r', si, reps); await ev(([si, rir]) => { window.__ironlog.state.draft.ex[0].sets[si].rir = rir; }, [si, rir]); await click(`[data-act="sDone"][data-b="0"][data-s="${si}"]`); };
     const rows = (kg) => ev(kg => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const k = v => v == null || v === '' ? null : Math.round((kg ? +v : +v / 0.45359237) * 100) / 100; return { w: b.sets.map(x => k(x.w)), shown: [...document.querySelectorAll('[data-f="w"][data-b="0"]')].map(i => i.value || i.placeholder), adj: b.adj ? { at: b.adj.at, w: k(b.adj.w) } : null, line: (document.getElementById('adj-0') || {}).innerText || '' }; }, kg);
 
-    // B-F5: "Fill in suggested loads" with auto-mark on (the default): reps typed, then the RIR box, then 4. The adjustment holds, and holds when re-rated 5.
+    // B-F5: auto-mark on (the default): reps typed, then the RIR box, then 4. The adjustment holds, and holds when re-rated 5.
     const bench4 = [['h1', '2026-10-04', 'bench', [[180, 10, 2], [180, 9, 2], [180, 9, 2], [180, 8, 2]], [6, 10]]];
-    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 4, fill: true, auto: true });
+    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 4, auto: true });
     await typeIn('r', 0, 10);
     await click('.rirb[data-b="0"][data-s="0"]');
     await click('.rirstrip [data-act="rirPick"][data-v="4"]');
     let r = await rows();
-    ok(r.adj && r.adj.w > 180 && r.w.slice(1).every(w => w === r.adj.w) && /Next sets/.test(r.line), 'B-F5: fill mode and auto-mark on, 180 x 10 rated 4 against 2: the filled rows move up and the line shows', r);
+    ok(r.adj && r.adj.w > 180 && r.shown.slice(1).every(w => +w === r.adj.w) && /Next sets/.test(r.line), 'B-F5: auto-mark on, 180 x 10 rated 4 against 2: the rows under it move up and the line shows', r);
     const up1 = r.adj && r.adj.w;
     await click('.rirb[data-b="0"][data-s="0"]');
     await click('.rirstrip [data-act="rirPick"][data-v="5"]');
     r = await rows();
-    ok(r.adj && r.adj.w >= up1 && r.w.slice(1).every(w => w === r.adj.w), 'B-F5: re-rated 5, the adjustment holds (it was undone back to 180 before)', r);
+    ok(r.adj && r.adj.w >= up1 && r.shown.slice(1).every(w => +w === r.adj.w), 'B-F5: re-rated 5, the adjustment holds (it was undone back to 180 before)', r);
 
     // B-F7: a warm-up added after an adjustment keeps it on its own set; that set made a warm-up drops it.
     await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 4 });

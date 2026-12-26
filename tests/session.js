@@ -1214,8 +1214,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const b0 = await P.rows(0), b1 = await P.rows(1), d = await P.draft();
     ok(JSON.stringify(b0) === JSON.stringify(bench0), 'L-32: the bench, started, stays exactly as it was', { before: bench0, after: b0 });
     ok(b1.length === 1, 'L-32: the raises, not started, keep half their sets, rounded up (2 to 1)', b1);
-    // 90% of 20 lb is 18; the heaviest whole dumbbell step at or under it is 15 (P-26).
-    ok(b1[0].w === '~15' && b1[0].r === '~10', 'L-32: at a lighter load in whole steps (15 lb, from 20) for the bottom of the range (10), nothing to beat', b1);
+    // 90% of 20 lb is 18, and 20 is nearer it than 15 is (P-26): one set at 20, for the bottom of the range.
+    ok(b1[0].w === '~20' && b1[0].r === '~10', 'L-32: at the load nearest 90% (20 lb stays, as 15 is a quarter off) for the bottom of the range (10), nothing to beat', b1);
     ok((await P.toasts()).includes('Made 1 exercise lighter'), 'L-32: it says "Made 1 exercise lighter", what the tap did; the card says how (V, 2026-11-14: no over-explaining)', await P.toasts());
     ok(d.notes === 'Made lighter after the check-in: exercises not started, half sets at about 90% of the weight.' && !d.light, 'L-32: the session\'s note says so; the session itself is not marked lighter', { notes: d.notes, light: d.light });
     const card = await P.ev(() => { const c = document.getElementById('readyCard'); return c ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
@@ -1269,7 +1269,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const d = await P.draft(), b0 = await P.rows(0), b1 = await P.rows(1);
     ok(d && d.deload && d.dayName === 'Push (deload)' && /^Start 1-Day Deload$/.test(label.trim()), 'L-34: "' + label.replace(/\s+/g, ' ').trim() + '" in Take a Break, then the card\'s start, starts the day as a deload: "Push (deload)"', d && { deload: d.deload, name: d.dayName });
     ok(b0.length === 2 && b1.length === 1, 'L-34: every lift with half its sets, rounded up (3 to 2, 2 to 1)', [b0.length, b1.length]);
-    ok(b0.every(x => x.w === '~165' && x.r === '~6') && b1[0].w === '~15' && b1[0].r === '~10', 'L-34: at about 90% loads in whole steps (185 to 165, 20 to 15) for the bottom of the range, nothing to beat', { b0, b1 });
+    ok(b0.every(x => x.w === '~165' && x.r === '~6') && b1[0].w === '~20' && b1[0].r === '~10', 'L-34: at the loads nearest 90% (185 to 165, 20 stays) for the bottom of the range, nothing to beat', { b0, b1 });
     await wkOp(P, 'chkOpen', 250); for (const k of ['sleep', 'energy']) await P.tap(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`, 150);
     ok(!(await P.ev(() => !!document.getElementById('readyCard'))), 'L-34: a low check-in offers nothing more on a deload day');
     await P.close();
@@ -3341,17 +3341,17 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.close();
     }
     {
-      // Fill in loads on, a lift with no suggestion yet: a load typed fills the empty rows under it, as they show it in grey.
-      const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' }, fresh: true });
+      // A lift with no suggestion yet: a load typed shows in grey on the empty rows under it.
+      const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false }, fresh: true });
       await start(P);
       await P.page.fill(field('w', 0, 0), '100'); await blur(P); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       const a0 = await P.rows(0);
       await P.page.fill(field('w', 0, 1), '1000'); await blur(P); await wait(150);
       const a = await P.rows(0);
-      ok49(a0[2].w === '100' && a[1].w === '1000' && a[2].w === '100' && a[3].w === '100', 'filled in: a slipped digit (1000 after 100) is not filled into the rows under it', { a0, a });
+      ok49(a0[2].w === '~100' && a[1].w === '1000' && a[2].w === '~100' && a[3].w === '~100', 'a lift with no suggestion: a slipped digit (1000 after 100) is not shown on the rows under it', { a0, a });
       await P.page.fill(field('r', 0, 1), '8'); await blur(P); await P.tap(tick(0, 1)); await mOk(P);
       const b = await P.rows(0);
-      ok49(b[1].done && b[2].w === '1000' && b[3].w === '1000', 'filled in: logged as typed, it fills the rows under it, as a load typed does', b);
+      ok49(b[1].done && b[2].w === '~1000' && b[3].w === '~1000', 'a lift with no suggestion: logged as typed, the rows under it show it, as a load typed does', b);
       await P.close();
     }
     {
@@ -3398,27 +3398,26 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }
   }
 
-  /* ---------- L-50: with Fill in suggested loads on, the rows hold what they would show in grey: a load typed moves the
-     rows under it that hold the app's load (the suggestion, a load carried down or the adjustment's), as grey rows follow
-     it, up to a row the lifter typed, whose own rows follow it; a load cleared gives them back what is above it (2.80;
-     NEW-264: a load typed left the rows filled with the suggestion as they were) ---------- */
+  /* ---------- L-50: a load typed moves the rows under it that show the app's load in grey (the suggestion, a load carried
+     down or the adjustment's), up to a row the lifter typed, whose own rows follow it; a load cleared gives them back what
+     is above it (2.80, NEW-264; in grey alone since 2.97, when Fill In Suggested Loads went) ---------- */
   if (run('L-50')) {
     const ok50 = okAs('L-50');
     const blur = P => P.ev(() => document.activeElement && document.activeElement.blur());
-    const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' } });
+    const P = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false } });
     await start(P);
     const w = async () => (await P.rows(0)).map(x => x.w);
     const a = await w();
     await P.page.fill(field('w', 0, 0), '190'); await blur(P); await wait(150);
     const b = await w();
-    ok50(a.every(x => x === a[0] && /^\d+$/.test(x)) && b.join() === '190,190,190,190', 'filled in: 190 typed in the first set moves the rows filled with the suggestion under it', { a, b });
+    ok50(a.every(x => x === a[0] && /^~\d+$/.test(x)) && b.join() === '190,~190,~190,~190', '190 typed in the first set moves the rows showing the suggestion under it', { a, b });
     await P.page.fill(field('w', 0, 2), '200'); await blur(P); await wait(150);
     await P.page.fill(field('w', 0, 0), '195'); await blur(P); await wait(150);
     const c = await w();
-    ok50(c.join() === '195,195,200,200', 'a row the lifter typed keeps its load, and the row under it follows that row, not the first', c);
+    ok50(c.join() === '195,~195,200,~200', 'a row the lifter typed keeps its load, and the row under it follows that row, not the first', c);
     await P.page.fill(field('w', 0, 0), ''); await blur(P); await wait(150);
     const d = await w();
-    ok50(d[0] === '~' + a[0] && d[1] === a[0] && d[2] === '200' && d[3] === '200', 'the first set\'s load cleared, the row under it takes the suggestion again', { d, a: a[0] });
+    ok50(d[0] === a[0] && d[1] === a[0] && d[2] === '200' && d[3] === '~200', 'the first set\'s load cleared, the row under it takes the suggestion again', { d, a: a[0] });
     // + Set fills the new row from the one above it, as the app's: a load typed above moves it, and − Set takes it back with no question.
     await P.tap(btn('sAdd', 0), 250);
     const e = await w();
@@ -3426,33 +3425,33 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const f = await w();
     await P.tap(btn('sDel', 0), 250);
     const m = await P.modal(), g = await w();
-    ok50(e.length === 5 && e[4] === '200' && f[3] === '210' && f[4] === '210' && !m && g.length === 4, '+ Set fills the new row from the row above it; a load typed above moves it, and − Set takes it back with no question', { e, f, m, g });
+    ok50(e.length === 5 && e[4] === '~200' && f[3] === '~210' && f[4] === '~210' && !m && g.length === 4, '+ Set shows the new row at the row above it; a load typed above moves it, and − Set takes it back with no question', { e, f, m, g });
     await P.close();
     {
       /* A load the lifter typed is theirs whatever its number (REV43-F2): typed back down to the suggestion in set 3,
          it is not moved by a correction above, and − Set asks before taking it. */
-      const Q = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false, loadFill: 'fill' } });
+      const Q = await lifter({ items: [['bench', 4, 6, 10, REST_BENCH]], settings: { autoDone: false } });
       await start(Q);
       const ww = async () => (await Q.rows(0)).map(x => x.w);
-      const sw = (await ww())[0];
+      const sw = (await ww())[0].replace('~', '');
       await Q.page.fill(field('w', 0, 0), String(+sw + 10)); await blur(Q); await wait(150);
       await Q.page.fill(field('w', 0, 2), sw); await blur(Q); await wait(150);
       await Q.page.fill(field('w', 0, 0), String(+sw + 15)); await blur(Q); await wait(150);
       const h = await ww();
-      ok50(h.join() === [+sw + 15, +sw + 15, sw, sw].join(), `a load typed equal to the suggestion (${sw} in set 3) is the lifter's: a correction above (to ${+sw + 15}) moves the rows above it, not it or the row under it`, h);
+      ok50(h.join() === [+sw + 15, '~' + (+sw + 15), sw, '~' + sw].join(), `a load typed equal to the suggestion (${sw} in set 3) is the lifter's: a correction above (to ${+sw + 15}) moves the rows above it, not it or the row under it`, h);
       await Q.close();
     }
   }
 
   /* ---------- L-18, with a set far off: Finish saves what each row showed when "Mark them done and save" was tapped
-     (REV43-F1: a load far off logged as typed moved the rows under it, grey or filled in, to its load before they were
+     (REV43-F1: a load far off logged as typed moved the rows under it to its load before they were
      ticked, so they were saved at a load they never showed) ---------- */
   if (run('L-18')) {
     const okF = okAs('L-18');
     const blur = P => P.ev(() => document.activeElement && document.activeElement.blur());
-    for (const fill of [false, true]) {
+    {
       const seed = `(S, L) => { S.sessions = [{ id: 'l', date: '2026-11-07', dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: [8, 8, 8].map(r => ({ w: 135 * ${LB}, r, rir: 2, done: true })) }] }]; }`;
-      const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], seed, settings: { autoDone: false, ...(fill ? { loadFill: 'fill' } : {}) } });
+      const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], seed, settings: { autoDone: false } });
       await start(P);
       await P.page.fill(field('w', 0, 0), '285'); await P.page.fill(field('r', 0, 0), '5');
       await P.page.fill(field('r', 0, 1), '8'); await P.page.fill(field('r', 0, 2), '8'); await blur(P); await wait(200);
@@ -3463,7 +3462,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
         if (m.kind === 'confirm') await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(200); }
       }
       const saved = await P.ev(LB => { const S = window.__ironlog.state.sessions.find(x => x.id !== 'l'); return S ? S.ex[0].sets.map(x => `${Math.round(x.w / LB)}x${x.r}`) : null; }, LB);
-      okF(saved && saved.join() === '285x5,135x8,135x8', `${fill ? 'filled in' : 'grey'}: 285 lb far off in set 1, sets 2 and 3 showing 135: Mark them done and save, then Log it, saves 285 x 5 and 135 x 8 twice, as the rows showed`, { shown, saved });
+      okF(saved && saved.join() === '285x5,135x8,135x8', '285 lb far off in set 1, sets 2 and 3 showing 135: Mark them done and save, then Log it, saves 285 x 5 and 135 x 8 twice, as the rows showed', { shown, saved });
       await P.close();
     }
   }

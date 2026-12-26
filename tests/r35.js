@@ -65,18 +65,16 @@ const FILE = 'index.html';
 
     // ---------- 3. No card asking grey or filled in ----------
     const ask = await ev(() => {
-      const L = window.__ironlog; const LB = 0.45359237; const s = L.state; delete s.settings.loadFill; try { localStorage.removeItem(L.KEY + '.loadAsk'); } catch (e) { /* none */ }
+      const L = window.__ironlog; const LB = 0.45359237; const s = L.state; try { localStorage.removeItem(L.KEY + '.loadAsk'); } catch (e) { /* none */ }
       const R = L.activeRoutine(); const ids = R.days[0].items.map(i => i.exId);
       s.sessions = [{ id: 'g1', date: '2026-10-04', dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: ids.map(id => ({ exId: id, sets: [{ w: 50 * LB, r: 10, rir: 1, done: true }] })) }];
       s.draft = null; L.state = L.normalize(s); L.invalidate(); L.ui.todayDay = 0; L.render(); document.querySelector('.hero [data-act="startSession"]').click();
-      const d = L.state.draft; return { card: !!document.getElementById('loadAsk'), sw: d.ex.some(b => b.sw != null), fillSetting: !!document.querySelector('[data-bind="loadFill"]') || true };
+      const d = L.state.draft; return { card: !!document.getElementById('loadAsk'), sw: d.ex.some(b => b.sw != null) };
     });
     ok(ask.sw && !ask.card, 'a session with suggested loads has no card asking grey or filled in' + T, ask);
-    const setFill = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); return !!document.querySelector('input[data-bind="loadFill"]'); });
-    ok(setFill, 'Fill in suggested loads is still in Settings for anyone who wants it' + T);
 
     // ---------- 4. Settings: Demo data, Diagnostics and Erase in one More group at the bottom ----------
-    const st = await ev(() => { const keys = [...document.querySelectorAll('#view details.sec')].map(d => d.dataset.mkey); const more = document.querySelector('#view [data-mkey="more"]'); return { keys, last: keys[keys.length - 1], has: more ? more.querySelectorAll('[data-act="demoLoad"],[data-act="demoClear"]').length === 1 && /Version \d/.test(more.textContent) && !!more.querySelector('[data-act="resetAll"]') : false, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth }; });
+    const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const keys = [...document.querySelectorAll('#view details.sec')].map(d => d.dataset.mkey); const more = document.querySelector('#view [data-mkey="more"]'); return { keys, last: keys[keys.length - 1], has: more ? more.querySelectorAll('[data-act="demoLoad"],[data-act="demoClear"]').length === 1 && /Version \d/.test(more.textContent) && !!more.querySelector('[data-act="resetAll"]') : false, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth }; });
     // Since r55 (V, 2026-10-19) Demo data is one button, Load or Clear, and Diagnostics shows the version until an error is logged (tests/r55.js).
     ok(st.last === 'more' && !st.keys.some(k => ['demo', 'reset', 'diag'].includes(k)) && st.has && st.wide, 'Settings ends with one More group holding Demo data, the version and Erase Everything' + T, st);
 

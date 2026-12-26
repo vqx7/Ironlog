@@ -162,7 +162,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       s.settings.unit='kg';s.settings.theme='dark';s.settings.accent='volt';s.settings.userName='Vee';s.settings.bwGoalPct=-0.5;s.settings.bwEvery=7;
       s.settings.gym={u:'kg',db:{lo:2,hi:40,st:2,fine:1,fineTo:10},kb:[8,12,16],plates:[25,20,15,10,5,2.5],stack:5};s.settings.smallPlates=true;s.settings.barKg=15;
       s.settings.profile={goal:'strength',exp:'5',days:4,focus:['chest','biceps']};s.settings.timeBudget=75;
-      s.settings.timerMode='manual';s.settings.timerSound=true;s.settings.timerCompact=true;s.settings.autoDone=true;s.settings.loadFill='fill';s.settings.todayStart='free';s.settings.autoAdj=false;s.settings.wakeLock=true;
+      s.settings.timerMode='manual';s.settings.timerSound=true;s.settings.timerCompact=true;s.settings.autoDone=true;s.settings.todayStart='free';s.settings.autoAdj=false;s.settings.wakeLock=true;
       s.settings.rirMode='cal';s.settings.rirScale='rpe';s.settings.rirAsk=true;s.settings.rirHalf=true;
       s.settings.hidden=['history:cardio','dash:body','today:coach'];s.settings.secOrder.settings=['more','data','general','profile'];s.settings.secOrder.history=['sessions','trash'];
       s.settings.priorities=['chest','glutes'];s.settings.bands.chest=[12,24];s.settings.lastExport='2026-10-01';

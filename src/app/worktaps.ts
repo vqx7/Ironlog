@@ -61,7 +61,6 @@ import type { Tap } from './workstate';
 import {
   noteAsked,
   adjSync,
-  refill,
   assessSet,
   prRetell,
   prSaid,
@@ -69,7 +68,6 @@ import {
   appMade,
   freeLoad,
   draftEntered,
-  fillLoads,
   keepLiftMachine,
   takeBackMachine,
   mixCheck,
@@ -87,7 +85,8 @@ import {
   prOfBatch,
   stepTo,
   repStep,
-  keepNext
+  keepNext,
+  toGray
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP, isWork } from './records';
@@ -439,9 +438,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const row = newRow();
         b.sets.push(row);
         if (ld >= 0) assessSet(bi, ld);
-        if (fillLoads()) {
-          setLoad(row, effW(b, b.sets.length - 1, d.date), effU(b, b.sets.length - 1, d.date), 'app');
-        }
       },
       { inProgress: true }
     );
@@ -495,7 +491,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           setLoad(s, w, wu, 'me');
         } else s.r = r;
         if (s.done && doneChanged(bi, si, f)) return;
-        if (f === 'w') refill(b);
+        if (f === 'w') toGray(b);
       },
       { inProgress: true }
     );

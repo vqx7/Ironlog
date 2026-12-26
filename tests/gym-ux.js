@@ -47,12 +47,10 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
     const undo = !!document.querySelector('#toast [data-act="undo"]'); L.ACT.undo(); return { n, asked, n1, n2, undo, n3: L.state.draft.ex[0].sets.length }; });
   ok(r2.asked && r2.n1 === r2.n && r2.n2 === r2.n - 1 && r2.undo && r2.n3 === r2.n, 'removing a logged set asks first, then offers Undo, and Undo brings it back (' + JSON.stringify(r2) + ')');
 
-  // 4. + Set after a drop set takes the working load: grey by default (r25), filled in with "Fill in suggested loads".
+  // 4. + Set after a drop set takes the working load, in grey (r25).
   const r3 = await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets.push({ w: 37.5, r: 10, rir: 0, warm: false, drop: true, done: true }); L.render();
     document.querySelector('[data-act="sAdd"][data-b="0"]').click(); const s = L.state.draft.ex[0].sets; return { w: s[s.length - 1].w, grey: L.effW(L.state.draft.ex[0], s.length - 1), drop: s[s.length - 1].drop }; });
   ok(r3.w === null && r3.grey === 50 && !r3.drop, '+ Set after a drop set shows the working load in grey (' + JSON.stringify(r3) + ')');
-  const r3b = await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; document.querySelector('[data-act="sAdd"][data-b="0"]').click(); const s = L.state.draft.ex[0].sets; const out = { w: s[s.length - 1].w, drop: s[s.length - 1].drop }; delete L.state.settings.loadFill; return out; });
-  ok(r3b.w === 50 && !r3b.drop, '+ Set after a drop set with filled-in loads uses the working load (' + JSON.stringify(r3b) + ')');
 
   // 5. Grammar and Enter order.
   // The count is the bar's since r69 (the header said "1 set done" until then): one set, said as one of the sets.

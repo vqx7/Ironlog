@@ -5045,7 +5045,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...weekFrom2 !== void 0 ? { weekFrom: weekFrom2 } : {},
       // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
       ...rirScale2 ? { rirScale: rirScale2 } : {},
-      // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
+      // Fill In Suggested Loads, a switch now gone: kept, as smallPlates below is, for the older builds that read it.
       ...st.loadFill === "fill" ? { loadFill: "fill" } : {},
       ...userName ? { userName } : {},
       homeFolded: hf ? strings(hf, (k2) => oneOf(k2, ["map", "body", "week", "tiles", "coach", "injuries"])) : [],
@@ -20331,8 +20331,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Add a Machine or Add Equipment, left unnamed",
       { undo: true }
     ),
-    loadsFilled: fixed("tap", "Loads filled in", "Fill In Suggested Loads turned on"),
-    loadsGray: fixed("tap", "Loads in gray", "Fill In Suggested Loads turned off"),
     machineNamed: valued(
       "tap",
       (v3) => `Named ${v3.name}`,
@@ -24410,7 +24408,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   var BAR_ROOM_PX = { edge: 8, gap: 16 };
   var MIX_RANGE = [0.6, 1.4];
   var ORDER_MS = { soon: 900, again: 1500 };
-  var fillLoads = () => state.settings.loadFill === "fill";
   function adjOn() {
     return state.settings.autoAdj !== false;
   }
@@ -24676,11 +24673,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       lastW: sg.lastW ?? void 0,
       basis: sg.basis || void 0,
       sw: sg.w == null ? null : sg.w,
-      sets: Array.from({ length: +p3.sets || DEFAULT_PLAN.sets }, () => {
-        const row = newRow();
-        madeLoad(row, fillLoads() ? sg.w ?? null : null);
-        return row;
-      }),
+      sets: Array.from({ length: +p3.sets || DEFAULT_PLAN.sets }, () => newRow()),
       ...L2.vr ? { vr: L2.vr } : {}
     };
   }
@@ -24732,7 +24725,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       lastNote: lastNoteOf(b2.exId, d3.date),
       sw: sg.w == null ? null : sg.w
     });
-    refill(b2);
+    toGray(b2);
   }
   function draftBack() {
     const d3 = state.draft;
@@ -24834,24 +24827,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         adj.at = i5;
       }
     }
-    refill(b2);
+    toGray(b2);
   }
-  function oldFilled() {
-    if (!fillLoads() || !state.draft) return null;
-    const rows2 = state.draft.ex.flatMap(
-      (b2) => b2.sets.flatMap(
-        (x2) => x2.w == null || x2.ap !== void 0 || x2.done || x2.warm || x2.drop ? [] : [[x2, x2.w === b2.sw || !!b2.adj && Math.abs(x2.w - b2.adj.w) < EPS]]
-      )
-    );
-    return rows2.length ? rows2 : null;
-  }
-  function refill(b2) {
-    const date = state.draft?.date ?? today(), fill = fillLoads();
-    b2.sets.forEach((x2, i5) => {
-      if (x2.done || x2.warm || x2.drop || !(x2.w == null ? fill && x2.ap !== null : appMade(x2))) return;
-      if (fill) setLoad(x2, greyW(b2, i5, date), greyU(b2, i5, date), "app");
-      else setLoad(x2, null, null, "app");
-    });
+  function toGray(b2) {
+    for (const x2 of b2.sets) if (!x2.done && !x2.warm && !x2.drop && appMade(x2)) setLoad(x2, null, null, "app");
   }
   function keepNext(b2) {
     const prev = b2.adj;
@@ -24863,7 +24842,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
       if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
     });
-    refill(b2);
+    toGray(b2);
   }
   function assessSet(bi, si) {
     const d3 = state.draft;
@@ -24871,7 +24850,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const s3 = b2 && b2.sets[si];
     if (!d3 || !b2 || !s3) return;
     if (b2.adj && b2.adj.at > si) {
-      refill(b2);
+      toGray(b2);
       return;
     }
     const rest = b2.sets.some((x2, i5) => i5 > si && !x2.done && !x2.warm && !x2.drop && (x2.w == null || appMade(x2)));
@@ -24887,7 +24866,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         adjSrc.set(b2, s3);
       }
     }
-    refill(b2);
+    toGray(b2);
   }
   function noLoadYet(b2, si, date) {
     const s3 = b2.sets[si];
@@ -24912,7 +24891,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const g2 = greyW(b2, si, date);
     if (g2 != null && Math.abs(s3.w - g2) < EPS) setLoad(s3, null, null, "app");
     else setLoad(s3, s3.w, s3.u, "me");
-    refill(b2);
+    toGray(b2);
   }
   function setDone(bi, si, val, again2, then) {
     const d3 = state.draft;
@@ -26022,10 +26001,6 @@ ${styleNow(s3) ? A : b`<div>
       "lt-autoDone",
       "Auto-Mark a Set Done After Its Reps",
       "A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo."
-    )}</label> <label class="check-inline"><input type="checkbox" data-bind="loadFill" aria-labelledby="lt-loadFill" .checked=${l3(s3.loadFill === "fill")}/>${labelTip(
-      "lt-loadFill",
-      "Fill In Suggested Loads",
-      "Off: a set's load shows in grey until you type one, and ticking the set takes it. On: the suggested load is typed into every row. Either way, a typed load is never changed."
     )}</label> <label class="field">${labelTip(
       "lt-todayStart",
       "Today Starts With",
@@ -31324,7 +31299,6 @@ ${onList()}</div>`;
         setDone(bi, si, true);
       }
       mixCheck(bi, si);
-      if (fillLoads()) act(() => refill(d3.ex[bi]), { inProgress: true });
       redraw();
       return true;
     }
@@ -35816,22 +35790,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
     return f3 instanceof HTMLInputElement ? f3.value.replace(/\s+/g, " ").trim().slice(0, max) : "";
   }
   var LIFT_ACTS = {
-    /* The choice applies to the session in progress too: rows still on the
-       suggestion switch between grey and filled, typed loads stay as typed. */
-    loadAsk(t4) {
-      const fill = t4.dataset.v === "fill";
-      act(
-        () => {
-          if (fill) state.settings.loadFill = "fill";
-          else delete state.settings.loadFill;
-          const d3 = state.draft;
-          for (const b2 of d3 ? d3.ex : []) refill(b2);
-        },
-        { core: true }
-      );
-      rerenderKeepScroll();
-      say(fill ? "loadsFilled" : "loadsGray");
-    },
     // A machine lift's Machine sheet, from its card or its ⋯ menu.
     machineOpen(t4) {
       const b2 = Number(t4.dataset.b);
@@ -37067,9 +37025,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
           const row = newRow();
           b2.sets.push(row);
           if (ld >= 0) assessSet(bi, ld);
-          if (fillLoads()) {
-            setLoad(row, effW(b2, b2.sets.length - 1, d3.date), effU(b2, b2.sets.length - 1, d3.date), "app");
-          }
         },
         { inProgress: true }
       );
@@ -37115,7 +37070,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
             setLoad(s3, w2, wu, "me");
           } else s3.r = r4;
           if (s3.done && doneChanged(bi, si, f3)) return;
-          if (f3 === "w") refill(b2);
+          if (f3 === "w") toGray(b2);
         },
         { inProgress: true }
       );
@@ -37801,11 +37756,7 @@ Or skip the rest.${repeats}`,
     const b2 = t4.dataset.bind;
     if (!b2) return;
     const own2 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || PLAN_BINDS[b2] || DASH_BINDS[b2] || TODAY_BINDS[b2] || BREAK_BINDS[b2];
-    if (own2) {
-      own2(t4);
-      return;
-    }
-    if (b2 === "loadFill") run("loadAsk", { v: t4 instanceof HTMLInputElement && t4.checked ? "fill" : "grey" });
+    if (own2) own2(t4);
   }
   function onToggle(e5) {
     const el = e5.target;
@@ -38106,7 +38057,7 @@ Or skip the rest.${repeats}`,
         "Logging a Session",
         `<p><b>Grey numbers are suggestions.</b> Tick a set to log the numbers it shows, or type over the load or reps first. Nothing you type is ever changed by the app.</p>
    <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. At another weight, last time's reps no longer fit: it shows the set above's reps at that weight, or what your estimate says you can do with it. A plan of one number (5 x 5) shows that number. Lighter day or deload: the bottom of the range; a hold, about two thirds of last time. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
-   <p><b>Grey Loads</b> are the set above, or today's suggested load. To have loads typed in for you: <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>.</p>
+   <p><b>Grey Loads</b> are the set above, or today's suggested load.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
    <p><b>A Number Far Off</b> asks before the set is logged, <b>Log It</b> or <b>Fix It</b>: reps over ${ODD_REPS} and more than ${timesWord(ODD_REPS_TIMES)} the top of your range or your most ever, whichever is more, or a load more than ${timesWord(ODD_SESSION)}, or under ${shareWords(1 / ODD_SESSION)} of, the heaviest set you ticked today, or more than ${timesWord(ODD_BEST)} the heaviest you have logged on the exercise (rules of thumb, to catch a slipped digit or the other unit). On a bodyweight lift, so does added load of ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, or more than ${timesWord(ODD_ADDED_BEST)} the most you have added (rules of thumb too). So does a load under the empty bar, on any set of a lift on the full bar typed as the total (the bar in <b>Settings</b>, or the exercise's own).</p>
@@ -39278,18 +39229,6 @@ Or skip the rest.${repeats}`,
         );
     } catch (e5) {
       log("ownTargets", e5);
-    }
-    try {
-      const rows2 = oldFilled();
-      if (rows2)
-        act(
-          () => {
-            for (const [x2, app] of rows2) x2.ap = app ? x2.w : null;
-          },
-          { inProgress: true, app: true }
-        );
-    } catch (e5) {
-      log("oldFilled", e5);
     }
   }
   var onDate = () => state.draft ? state.draft.date : today();

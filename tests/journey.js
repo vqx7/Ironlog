@@ -1,5 +1,5 @@
-// One whole gym session, end to end, the way it is used, run twice: grey
-// loads with auto-mark off, then filled-in loads with auto-mark on. Every
+// One whole gym session, end to end, the way it is used, run twice: with
+// auto-mark off, then with it on. Every
 // change is made on top of the ones before it, so a step that quietly undoes
 // an earlier one fails here even when each feature passes on its own:
 // type and tick sets, Short on time, two kinds of swap, + Set and − Set,
@@ -10,7 +10,7 @@
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 (async () => {
-  for (const mode of ['grey', 'fill']) {
+  for (const mode of ['auto-mark off', 'auto-mark on']) {
     const T = mode + ': ';
     const { browser, page, errors } = await open('index.html', { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const ev = (f, a) => page.evaluate(f, a);
@@ -21,14 +21,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const sig = d => d.ex.map(b => ({ id: b.exId, cut: !!b.cut, sets: b.sets.map(x => [x.w, x.r, !!x.done, !!x.warm, !!x.drop]) }));
     const closeModal = () => ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
 
-    await ev((mode) => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of L.state[k]) delete x.demo; L.invalidate && L.invalidate(); if (mode === 'fill') { L.state.settings.loadFill = 'fill'; L.state.settings.autoDone = true; } else L.state.settings.autoDone = false; L.saveNow(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, mode);
+    await ev((mode) => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of L.state[k]) delete x.demo; L.invalidate && L.invalidate(); L.state.settings.autoDone = mode === 'auto-mark on'; L.saveNow(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, mode);
     await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(150);
     const ex0 = await ev(() => window.__ironlog.state.draft.ex[0].exId);
     const kg = await ev(() => window.__ironlog.state.settings.unit === 'lb' ? 100 * 0.45359237 : 100);
 
     // 1. Type a load and reps on set 1 of the first exercise, and tick it.
     await type(W(0, 0), '100'); await type(R(0, 0), '8');
-    if (mode === 'grey') await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); else { await page.focus(W(1, 0)); }
+    if (mode === 'auto-mark off') await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); else { await page.focus(W(1, 0)); }
     await page.waitForTimeout(120);
     let s00 = (await D()).ex[0].sets[0];
     ok(s00.done && Math.abs(s00.w - kg) < 1e-6 && s00.r === 8, T + 'set 1 logged with the typed load and reps', s00);
@@ -40,10 +40,10 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const s01 = (await D()).ex[0].sets[1];
     ok(s01.done && s01.r > 0 && (await ev((w) => window.__ironlog.fmtW(w), s01.w)) === shown, T + 'set 2 ticked untyped takes the reps and the load the field showed (' + shown + ')', s01);
 
-    // 3. On the second exercise, type reps on set 1 (ticked by auto-mark in fill mode, typed only in grey mode).
+    // 3. On the second exercise, type reps on set 1 (ticked by auto-mark, typed only with it off).
     await type(R(1, 0), '11'); await blur(); await page.waitForTimeout(100);
     const s10 = (await D()).ex[1].sets[0];
-    ok(s10.r === 11 && s10.done === (mode === 'fill'), T + 'reps typed on the second exercise ' + (mode === 'fill' ? 'tick the set (auto-mark)' : 'stay typed, not ticked'), s10);
+    ok(s10.r === 11 && s10.done === (mode === 'auto-mark on'), T + 'reps typed on the second exercise ' + (mode === 'auto-mark on' ? 'tick the set (auto-mark)' : 'stay typed, not ticked'), s10);
 
     // 4. Short on time. Nothing typed or logged may go.
     const before4 = await D();
@@ -94,7 +94,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const a0 = await at();
     // 50, not 40 as before r60: the lift picked can be a barbell lift, and r60 asks about a load under its 45 lb bar (353).
     await type(W(a0, 0), '50'); await type(R(a0, 0), '12');
-    if (mode === 'grey') await page.click(`[data-act="sDone"][data-b="${a0}"][data-s="0"]`); else await blur();
+    if (mode === 'auto-mark off') await page.click(`[data-act="sDone"][data-b="${a0}"][data-s="0"]`); else await blur();
     await page.waitForTimeout(120);
     // Its first tick, below exercises not yet touched, moves it up 0.9 s later (the auto-reorder, r45), as a lifter's next
     // tap then finds it: wait for the move and find it again (on a busy machine the move landed mid-step, and the steps
@@ -103,7 +103,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const ai = await at();
     // A second set (r30), as before r54, when an exercise stopped with under half its sets done was saved as trimmed.
     await type(W(ai, 1), '50'); await type(R(ai, 1), '11');
-    if (mode === 'grey') await page.click(`[data-act="sDone"][data-b="${ai}"][data-s="1"]`); else await blur();
+    if (mode === 'auto-mark off') await page.click(`[data-act="sDone"][data-b="${ai}"][data-s="1"]`); else await blur();
     await page.waitForTimeout(120);
     ok(await ev((i) => { const b = window.__ironlog.state.draft.ex[i]; return b.sets[0].done && b.sets[0].r === 12 && !b.cut; }, ai), T + 'an exercise added after the trim is logged and not marked trimmed');
 

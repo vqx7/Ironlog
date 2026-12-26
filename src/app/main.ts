@@ -367,7 +367,6 @@ import {
   mixCheck,
   moveBlock,
   newBlock,
-  oldFilled,
   orderAt,
   orderRun,
   parseSets,
@@ -511,20 +510,6 @@ function oldLogFixes(): void {
       );
   } catch (e) {
     log('ownTargets', e);
-  }
-  // The loads an older build filled in the workout in progress, marked as its own or the lifter's (oldFilled, src/app/worksets.ts).
-  try {
-    const rows = oldFilled();
-    // The app's own fix, no edit (act's `app`).
-    if (rows)
-      act(
-        () => {
-          for (const [x, app] of rows) x.ap = app ? x.w : null;
-        },
-        { inProgress: true, app: true }
-      );
-  } catch (e) {
-    log('oldFilled', e);
   }
 }
 

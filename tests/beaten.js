@@ -31,7 +31,7 @@ async function lift({ ex, rr, last, plan = last.length, rirMode = 'off', free = 
   const ev = (f, a) => P.page.evaluate(f, a);
   await ev(([ex, rr, last, plan, rirMode, free]) => {
     const L = window.__ironlog, S = L.state, LB = 0.45359237;
-    Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode, loadFill: 'grey', todayMode: free ? 'free' : S.settings.todayMode });
+    Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode, todayMode: free ? 'free' : S.settings.todayMode });
     S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: ex, sets: plan, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
     S.sessions = ['2026-10-19', '2026-10-26'].map((date, i) => ({ id: 'h' + i, date, dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr, sets: last.map(([w, r]) => ({ w: w * LB, r, rir: null })) }] }));
     for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');
@@ -176,7 +176,7 @@ const loads = c => c.rows.map(r => +r.w).join();
         let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
         const [ex, lo, hi, w] = LIFTS[seed % LIFTS.length], n = pick(2, 4), rir = rnd() < 0.5;
         window.__setClock(TODAY + 'T10:00:00'); const S = L.state; S.draft = null;
-        Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: rir ? 'on' : 'off', rirAsk: false, loadFill: 'grey' });
+        Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: rir ? 'on' : 'off', rirAsk: false });
         S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: ex, sets: n, repMin: lo, repMax: hi, rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
         const was = Array.from({ length: n }, () => pick(lo, hi)).sort((a, b) => b - a);
         S.sessions = ['2026-10-19', '2026-10-26'].map((date, i) => ({ id: 'h' + i, date, dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr: [lo, hi], sets: was.map(r => ({ w: w * LB, r, rir: rir ? 2 : null })) }] }));

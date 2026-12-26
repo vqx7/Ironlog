@@ -250,8 +250,6 @@ const TABLE = {
     'Add a Machine or Add Equipment, left unnamed',
     { undo: true }
   ),
-  loadsFilled: fixed('tap', 'Loads filled in', 'Fill In Suggested Loads turned on'),
-  loadsGray: fixed('tap', 'Loads in gray', 'Fill In Suggested Loads turned off'),
   machineNamed: valued(
     'tap',
     (v: { name: string }) => `Named ${v.name}`,
