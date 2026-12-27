@@ -119,8 +119,8 @@ import {
   shortMusclesIn
 } from './coach';
 import { easierTextIn } from './askwords';
-import { askForIn, daysOffIn, easesBackIn, suggestCoreIn, suggestIn } from './engine';
-import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
+import { askForIn, daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
+import { heavierLoadIn, incOfIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -371,10 +371,12 @@ export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
 export const incOf = live(incOfIn);
 export const heavierLoad = live(heavierLoadIn);
-/** The next load down or up on a lift's list, for minus and plus on a set. */
-export const stepLoad = live(stepLoadIn);
-/** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
-export const tapStep = live(tapStepIn);
+/** Where minus or plus takes a set's load, one step a lift. */
+export const tapLoad = live(tapLoadIn);
+/** How far a lift goes up from the load it was last done at, for Load Step. */
+export const liftStep = live(liftStepIn);
+/** How far a lift goes up from a load, for the demo's log. */
+export const usualStep = live(usualStepIn);
 export const oddLoad = live(oddLoadIn);
 export const oddReps = live(oddRepsIn);
 export const greyR = live(greyRIn);
@@ -390,7 +392,6 @@ export const effU = live(effUIn);
 export const nextSets = live(nextSetsIn);
 export const bwNoLoad = live(bwNoLoadIn);
 export const lighterLoad = live(lighterLoadIn);
-export const progStep = live(progStepIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);

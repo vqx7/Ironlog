@@ -111,7 +111,7 @@ const RACK_LIST = { whole: 9, head: 5, tail: 2 } as const;
 const LOG_SHOWN = 5;
 import { HARD_RIR } from './formulas';
 import { PROFILE_PLAN } from './routines';
-import { CHANGE_PLATES, DEFAULT_STEP, PLATES_KG, PLATES_LB } from './units';
+import { CHANGE_PLATES, PLATES_KG, PLATES_LB } from './units';
 import { DEMO_WEEKS } from './importing';
 import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged } from './worksets';
 import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
@@ -351,7 +351,7 @@ function gymSettings(): TemplateResult {
   const pair = !!typed && !half && (typed.fine == null) !== (typed.fineTo == null);
   return html`${howText(
     'gym',
-    `Set what your gym has, and suggestions use only loads you can make. Blank: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
+    `Set what your gym has, and suggestions use only loads you can make. Blank: each lift goes up by its equipment's usual step, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
   )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -1317,7 +1317,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('gymCleared', { lb: DEFAULT_STEP.lb, kg: DEFAULT_STEP.kg });
+    say('gymCleared');
   },
   // Your training: a tap on a choice sets it, a tap on the one set clears it.
   profSet(t) {

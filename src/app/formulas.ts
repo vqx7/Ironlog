@@ -4,7 +4,7 @@
    is said beside it; CLAUDE.md's Evidence base has the sources. */
 
 import type { Exercise, Point, Rir } from './types';
-import { daysBetween, isNum, pct1, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { daysBetween, isNum, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { LB, TYPED_STEP, onStep } from './units';
 import { LOAD_STEPS, isCompound } from './library';
 
@@ -287,26 +287,19 @@ export const offTarget = (x: SessionMarks): boolean => lighter(x) || !!(x && x.s
 
 /* ---------- load steps ---------- */
 
-/** The load jump at the top of the range, as a share of the load, when the plan sets none: about 2.5% on compound lifts and 5% on isolation lifts (a convention, double progression). */
-export const JUMP_COMPOUND = 0.025,
-  JUMP_ISOLATION = 0.05;
+/* A load typed in the other unit lands between two of this unit's loads (22.5 kg is 49.6 lb). Going up from it, a next
+   load less than this share over it is a sliver, not a step, and is passed over: 55, not 50. */
+/** The least share a next load is over one typed in the other unit: 2.5% on compound lifts, 5% on isolation lifts (a convention). */
+const SLIVER_COMPOUND = 0.025,
+  SLIVER_ISOLATION = 0.05;
+/** That share for a lift. */
+export const sliverOf = (ex: Parameters<typeof isCompound>[0]): number =>
+  isCompound(ex) ? SLIVER_COMPOUND : SLIVER_ISOLATION;
 
-/* When every set reaches the top of the range, the load goes up by whole
-   multiples of the smallest step you can add, sized to about 2.5% of the
-   load on compound lifts and 5% on isolation lifts (the engine's progStep).
-   The jump can be set per exercise in a routine (plan.jump, V: "the
-   progression should be overridable in the planner"): a percent of the load,
-   rounded down to whole load steps and never less than one step; 0 means
-   always one step. Unset, it is the 2.5% or 5%. */
-export function jumpPct(
-  ex: Parameters<typeof isCompound>[0],
-  plan: { jump?: number | string | null | undefined } | null | undefined
-): number {
-  return plan && plan.jump != null && isNum(+plan.jump)
-    ? Math.max(0, +plan.jump) / PERCENT
-    : isCompound(ex)
-      ? JUMP_COMPOUND
-      : JUMP_ISOLATION;
+/** The share of the load a lift goes up by where its plan sets one ("Load Jump %", plan.jump; V: "the progression should be overridable in the planner"); null where it doesn't, or is 0: one step (loadsteps.ts sizesIn). */
+export function jumpOf(plan: { jump?: number | string | null | undefined } | null | undefined): number | null {
+  const v = plan?.jump;
+  return v != null && isNum(+v) && +v > 0 ? +v / PERCENT : null;
 }
 
 /* Back after more than 4 weeks off a lift (a convention; else after 6
@@ -439,5 +432,6 @@ export const SESSION_CAP = 11;
 /** Short on time takes sets off an exercise down to this many before it drops a whole exercise not started (a convention). */
 export const SHORT_MIN_SETS = 2;
 
-/** The Plan editor's tip on the load jump (jumpPct above). */
-export const JUMP_TIP = `At the top of the range in every set, the load goes up by about this share, in whole steps. Blank: ${pct1(JUMP_COMPOUND)}% on compounds, ${pct1(JUMP_ISOLATION)}% on isolation, a rule of thumb. 0: one step every time. Until then, beat last time's total. A step big for the load waits for a few more reps or workouts at the top.`;
+/** The Plan editor's tip on the load jump (jumpOf above). */
+export const JUMP_TIP =
+  'With every set at the top of the range, the load goes up by about this share, at least one step. Blank or 0: one load step.';

@@ -217,11 +217,11 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   const r8 = await ev(([LB]) => {
     const A = window.__ironlog;
     const ex = { id: 'hsChest', name: 'Hammer Strength Chest', primary: 'chest', secondary: ['triceps'], equip: 'machine', custom: true };
-    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex }); });
+    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex }); }, true);
     const auto = A.isCompound(A.EX('hsChest'));
-    const autoStep = A.progStep(A.EX('hsChest'), { inc: 5 * LB }, 200 * LB) / LB;
-    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, kind: 'compound' }); });
-    const set = A.isCompound(A.EX('hsChest')); const setStep = A.progStep(A.EX('hsChest'), { inc: 5 * LB }, 200 * LB) / LB;
+    const autoStep = A.usualStep(A.EX('hsChest'), { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * LB }, 200 * LB) / LB;
+    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, kind: 'compound' }); }, true);
+    const set = A.isCompound(A.EX('hsChest')); const setStep = A.usualStep(A.EX('hsChest'), { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * LB }, 200 * LB) / LB;
     const kept = A.normalize(JSON.parse(JSON.stringify(A.state))).exercises.find(e => e.id === 'hsChest').kind;
     window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, name: 'Overhead Tricep Press', primary: 'triceps', kind: 'iso' }); });
     const iso = A.isCompound(A.EX('hsChest'));
@@ -230,8 +230,8 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     sel.value = 'compound'; sel.dispatchEvent(new Event('change', { bubbles: true })); A.ACT.exSave();
     return { auto, autoStep, set, setStep, kept, iso, opts, saved: A.EX('hsChest').kind };
   }, [LB]);
-  ok(r8.auto === false && near(r8.autoStep, 10), '8. "Hammer Strength Chest" reads as isolation from its name (5% step: 10 lb at 200)', r8);
-  ok(r8.set === true && near(r8.setStep, 5) && r8.kept === 'compound', '8. set to Compound, it is one (2.5% step: 5 lb at 200), and the choice is kept', r8);
+  ok(r8.auto === false && near(r8.autoStep, 10), '8. "Hammer Strength Chest" reads as isolation from its name, and goes up by a stack\'s 10 lb', r8);
+  ok(r8.set === true && near(r8.setStep, 10) && r8.kept === 'compound', '8. set to Compound, it is one, going up by the same 10 lb, and the choice is kept', r8);
   ok(r8.iso === false, '8. set to Isolation, a name that sounds compound is not', r8.iso);
   ok(r8.opts.length === 3 && /Automatic/.test(r8.opts[0]) && r8.saved === 'compound', '8. the editor has Movement: Automatic, Compound, Isolation, and saves it', r8.opts);
   await ev(() => window.__ironlog.ACT.mClose());

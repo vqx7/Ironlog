@@ -2,7 +2,7 @@
    users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?").
    It is an intermediate lifter who follows the active routine and the app's
    own double progression: a set adds reps until all reach the top of the
-   range, then the load goes up one real step (progStep) and the reps start
+   range, then the load goes up one real step (usualStep) and the reps start
    again lower. As in a real log, lifts move at different speeds: some climb
    a rep a session, most a rep every few, a couple have held for the last
    few weeks and one has slipped. Every planned session is done, RIR sits at
@@ -24,7 +24,7 @@ import { deloadNote } from './session';
 import { cleanSess } from './normalize';
 import { demoKeep } from './storage';
 import { cloudStop } from './sync';
-import { activeRoutine, EX, exBarKg, lighterLoad, progStep, weekStart } from './live';
+import { activeRoutine, EX, exBarKg, lighterLoad, usualStep, weekStart } from './live';
 import { acct, cloud, state, ui } from './store';
 import type { PlanItem, Routine } from './types';
 import { act } from './act';
@@ -123,7 +123,7 @@ function startOf(e: Lift, it: PlanItem): { w: number; reps: null } {
   const lb = (known != null && known > 0) || (e.bw && known === 0) ? known || 0 : eqBase(e);
   // An assisted lift starts with 40 lb of help and earns its way down.
   if (e.assist) return { w: -LIFTER.help * LB, reps: null };
-  const step = progStep(e, it, lb * LB) || LIFTER.step * LB;
+  const step = usualStep(e, it, lb * LB) || LIFTER.step * LB;
   // About eight weeks of progress below the end load, in whole steps.
   let w = lb > 0 ? Math.max(step, Math.round((lb * LB * LIFTER.near) / step) * step) : 0;
   // Never under the bar on a lift loaded on one (a light wrist curl was).
@@ -170,7 +170,7 @@ function deloadBlocks(items: readonly PlanItem[], prog: Record<string, Prog>): D
     const n = Math.max(1, Math.ceil(it.sets / 2));
     const lo = +it.repMin || REPS_DEF;
     const w = e.assist
-      ? g.w - (progStep(e, it, BW * LB) || LIFTER.step * LB)
+      ? g.w - (usualStep(e, it, BW * LB) || LIFTER.step * LB)
       : g.w > 0
         ? lighterLoad(e, it, g.w, g.w * LIFTER.near)
         : g.w;
@@ -231,7 +231,7 @@ function demoBlocks(
       // Every set at the top: one real step more (less help on an assisted
       // lift). A pure bodyweight lift with no load to add stays at the top.
       const was = (e.bw ? BW * LB : 0) + g.w;
-      const step = progStep(e, it, e.assist ? BW * LB : was) || LIFTER.step * LB;
+      const step = usualStep(e, it, e.assist ? BW * LB : was) || LIFTER.step * LB;
       if (e.assist) g.w = Math.min(0, g.w + step);
       else g.w = g.w + step;
       // About a rep for each 2.5% added: 1 on a heavy compound, 2 on an

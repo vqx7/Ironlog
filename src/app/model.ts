@@ -340,11 +340,23 @@ export type Why =
   | { k: 'stuck' }
   /** About 10% off a lift showing no gain or a fall, taken by the lifter (the target's `to` is the load to build back to). */
   | { k: 'back off' }
-  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is. */
-  | { k: 'up'; cap: number | null }
+  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is; `run`, that it comes
+      because they were three workouts in a row, though it may give only a few reps; `big`, a jump a weight in between
+      would ease; `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'up'; cap: number | null; run: boolean; big: boolean; rir: number | null }
   /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`
-      or after `left` more workouts like the last (null: only by reps), or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
-  | { k: 'more'; next: number | null; at: number | null; left: number | null; end: End | null; rir: number | null }
+      (null: too big a jump to say), after `left` more workouts like the last, or, where it came back down, from the day
+      `until`; or there is none (`end`); `far`, one asked for by its reps alone; `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | {
+      k: 'more';
+      next: number | null;
+      at: number | null;
+      left: number | null;
+      until: string | null;
+      far: boolean;
+      end: End | null;
+      rir: number | null;
+    }
   /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to go up to. */

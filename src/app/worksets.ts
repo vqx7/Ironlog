@@ -50,7 +50,7 @@ import {
   rirEff,
   rirEst,
   sessLeftMin,
-  stepLoad,
+  tapLoad,
   IDX,
   askFor,
   suggest,
@@ -286,10 +286,10 @@ export function loadOut(ex: { assist?: boolean | undefined }, given: number | nu
 const STEP_SECONDS = 5;
 
 /** Where minus (`dir` -1) or plus (1) takes row si's load: the lift's next load that way from what the row holds or
-    shows in grey, on the workout's date; null where there is none (the lightest, or the heaviest the lift has). The
-    one place the step strip's buttons, what they say and what a tap does, read it. */
+    shows in grey, on the workout's date, by the step its target goes up by (V, 2026-12-27: one step a lift); null where
+    there is none (the lightest, or the heaviest the lift has). The one place the step strip's buttons, what they say and what a tap does, read it. */
 export function stepTo(b: DraftBlock, si: number, dir: 1 | -1, date: string): number | null {
-  return stepLoad(EX(b.exId), b.plan, effW(b, si, date) ?? 0, dir);
+  return tapLoad(EX(b.exId), b.plan, effW(b, si, date) ?? 0, dir, date);
 }
 
 /* ---------- progress, time, the calibration set ---------- */

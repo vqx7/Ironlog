@@ -38,8 +38,7 @@ import {
   lastRFor,
   liftU,
   saidLoad,
-  shownEx,
-  tapStep
+  shownEx
 } from './live';
 import { sessionShown, state } from './store';
 import {
@@ -442,15 +441,20 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   const btn = (f: 'w' | 'r', dir: '1' | '-1', off: boolean, label: string, txt: string): TemplateResult =>
     html`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
   /* Each pill says how much one tap adds or takes off, its buttons plain minus and plus (V, 2026-11-30: "− 10 +
-     meaning add or subtract 10 lbs"): on the load, the lift's own step, the one its ⋯ menu's Load step shows and sets
-     (its equipment's, Your gym's, a machine's stack or plates, or the lifter's own), read where the set's load sits on
-     the lift's own list as the tap reads it (tapStep); on reps one, on a hold five seconds. The set's own load and reps
+     meaning add or subtract 10 lbs"): on the load, what the tap itself changes it by (stepTo), the same step the lift's
+     target goes up by; where the step changes there (a leg press at 300 lb goes down 10 and up 20), each beside its
+     button; on reps one, on a hold five seconds. The set's own load and reps
      are in its row. A button with nothing that way (the bar, the heaviest the lift has) is greyed, read where the tap
      reads it (stepTo). The number and what it moves are one line of one weight and size, "10 lb", "1 rep" (V,
      2026-11-30: a small unit inside or under the pill looked off); a lb or kg is the same for one or more, a rep is
      not. */
-  const lw = s.w != null ? s.w : effW(b, si, d.date);
-  const step = fmtWOf(ex, tapStep(ex, b.plan, lw ?? null));
+  const lw = (s.w != null ? s.w : effW(b, si, d.date)) ?? 0;
+  const less = stepTo(b, si, -1, d.date),
+    more = stepTo(b, si, 1, d.date);
+  // From a load typed in the other unit the tap goes to one of the lift's own: said as the load it goes to.
+  const by1 = (to: number | null): string => (to == null ? '' : fmtWOf(ex, Math.abs(to - lw)));
+  const [dn, up] = [by1(less), by1(more)];
+  const step = dn && up && dn !== up ? `${dn} · ${up}` : up || dn;
   const by = String(repStep(ex));
   const pill = (
     f: 'w' | 'r',
@@ -469,10 +473,10 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
           'w',
           step,
           liftU(ex),
-          stepTo(b, si, -1, d.date) == null,
-          stepTo(b, si, 1, d.date) == null,
-          `${step} ${liftU(ex)} lighter`,
-          `${step} ${liftU(ex)} heavier`
+          less == null,
+          more == null,
+          `${dn || step} ${liftU(ex)} lighter`,
+          `${up || step} ${liftU(ex)} heavier`
         )
   }${pill('r', by, ex.timed ? 'sec' : by === '1' ? 'rep' : 'reps', r <= 0, r >= LIMITS.reps, ex.timed ? `${by} seconds fewer` : 'one rep fewer', ex.timed ? `${by} seconds more` : 'one rep more')}</div></div>`;
 }

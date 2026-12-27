@@ -277,9 +277,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(u1 === asDrawn('5 kg | 1 rep at -') && u2 === asDrawn('10 lb | 1 rep at -') && u3 === asDrawn('5 kg | 1 rep at 88.5') && u4 === asDrawn('5 kg | 1 rep at 90') && u5 === asDrawn('5 kg | 1 rep at 95') && /^10\slb \| 1 rep at 209\.4/.test(u6),
       'L-8: the lift switched to kg up top, the pill says 5 kg; back in lb, 10 lb; 195 lb typed reads 88.5 kg, plus goes to 90 and 95, and 95 kg reads in lb', { u1, u2, u3, u4, u5, u6 });
     /* Every lift of the library, in lb and in kg, with and without Your gym's plates, on its own kind of loading, the
-       other (Stack or Plates) where it has one, and a Load Step of its own: from a load on its list the pill's number is
-       what plus and minus move, a load off the list says the same (on a rack read from the load itself, the load is the
-       list), and with no load the pill says the step its ⋯ menu shows. */
+       other (Stack or Plates) where it has one, and a Load Step of its own: plus adds the step the lift goes up by from there,
+       and minus goes to the load it comes back from (V, 2026-12-27: one step a lift). */
     const sweep = await Q.ev(() => {
       const L = window.__ironlog, S = L.state, LB = 0.45359237;
       const plan = { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 90 };
@@ -293,19 +292,18 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
             if (ex.bw || ex.timed || ex.assist) continue;
             if (variant === 'other') { if (!L.kindable(ex)) continue; Object.assign(ex, L.kindFields(ex, L.kindOf(ex) === 'stack' ? 'plates' : 'stack')); }
             if (variant === 'inc') { ex.inc = u === 'kg' ? 1 : 2.5 * LB; ex.incU = u; }
-            const g = L.stepLoad(ex, plan, u === 'kg' ? 40 : 100 * LB, 1);
+            const day = L.today(), g = L.tapLoad(ex, plan, u === 'kg' ? 40 : 100 * LB, 1, day);
             if (g == null) continue;
             n++;
-            const step = L.tapStep(ex, plan, g), up = L.stepLoad(ex, plan, g, 1), dn = L.stepLoad(ex, plan, g, -1);
+            const step = L.usualStep(ex, plan, g), up = L.tapLoad(ex, plan, g, 1, day), dn = L.tapLoad(ex, plan, g, -1, day), back = dn == null ? null : L.tapLoad(ex, plan, dn, 1, day);
             const near = (a, b) => Math.abs(a - b) < 0.01;
-            const offOk = L.rackStep(ex) != null || near(L.tapStep(ex, plan, g + 0.3), step);
-            if ((up != null && !near(up - g, step)) || (dn != null && !near(g - dn, step)) || !offOk || !near(L.tapStep(ex, plan, null), L.incOf(ex, plan)))
+            if ((up != null && !near(up - g, step)) || (dn != null && !(dn < g)) || (back != null && !near(back, g)))
               bad.push(`${u}${gym ? ' gym' : ''} ${e0.id}/${variant}: ${L.toD(step)} from ${L.toD(g)}, plus ${up == null ? '-' : L.toD(up)}, minus ${dn == null ? '-' : L.toD(dn)}`);
           }
       }
       return { n, bad: bad.slice(0, 8), count: bad.length };
     });
-    ok(sweep.n > 1000 && sweep.count === 0, `L-8: on every lift of the library under four gym set-ups (${sweep.n} cases), the pill's number is what plus and minus move, and with no load the step its ⋯ menu shows`, sweep);
+    ok(sweep.n > 1000 && sweep.count === 0, `L-8: on every lift of the library under four gym set-ups (${sweep.n} cases), plus adds the lift's step at that load, and plus from where minus goes comes back`, sweep);
     await Q.close();
   }
 

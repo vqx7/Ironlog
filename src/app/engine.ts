@@ -30,7 +30,6 @@ import {
   sameRR,
   workLoad,
   BACK_RIR,
-  CLEARLY_OFF,
   FATIGUE_RIR,
   lighterSets
 } from './formulas';
@@ -40,11 +39,14 @@ import {
   heavierLoadIn,
   loadGridIn,
   nearestTo,
+  neverMovesIn,
   rackStepIn,
   ruleLiftIn,
   snapUnitIn,
+  stepLoadIn,
   unitGridIn,
-  unitOfIn
+  unitOfIn,
+  usualStepIn
 } from './loadsteps';
 import { bwRefLoadIn } from './setread';
 import { builtOn, countedAt, triedAt } from './usual';
@@ -52,15 +54,16 @@ import {
   BACK_OFF,
   buildingTo,
   comeDown,
+  endedAlike,
   expected,
-  failedFrom,
+  failsOf,
   feltOf,
   goOn,
   rowAt,
   shareOf,
   triesOf
 } from './nextload';
-import type { Lift, Try } from './nextload';
+import type { Failed, Lift, Try } from './nextload';
 
 /* ---------- the engine's conventions ----------
    Each is a convention (docs/EVIDENCE.md), named once here and read by the
@@ -379,17 +382,27 @@ export function suggestCoreIn(M: Model, exId: string, plan: Plan, opts?: Suggest
   return wordedIn(M, EXIn(M, exId), plan, coreAskIn(M, exId, plan, opts));
 }
 
-/* The load engine's prescription for one lift, in its cases, each below and
-   tried in order. A lift with
-   sessions has them under its id in IDX (byEx); with none, every, all, seen
-   and exps are absent, and the first of the cases answers. */
-/** What suggestCoreIn words: the ask of the first case that fits. */
-function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Ask {
-  opts = opts || {};
-  /* opts.before: the date of a past session being logged. Only what was
-     logged up to that date counts, so a workout entered after later ones
-     gets the target and "Last" it would have had on the day. */
-  const T = opts.before && isDate(opts.before) ? opts.before : M.today();
+/** A lift's log as its ask reads it (readLiftIn). */
+interface LiftRead {
+  /** Its workouts since a new machine or its last long break, or undefined for one never logged. */
+  all: Exposure[] | undefined;
+  /** Those its ask is worked out from, the last of them its last time; and the same with the lighter and the shorter ones. */
+  exps: Exposure[] | undefined;
+  seen: Exposure[] | undefined;
+  /** Its workouts as the next-load rule reads them. */
+  tries: Try[];
+  /** The days since its last workout where that was before a long break, else 0. */
+  away: number;
+  /** The reserve its plan asks, which a set's rating is read against; none on a hold. */
+  spare: number;
+  /** A bodyweight lift never loaded. */
+  noAdd: boolean;
+}
+
+/* What is read of a lift before anything is asked of it, by its ask and by minus and plus on its sets, so the two read
+   the same workouts. A lift with sessions has them under its id in IDX (byEx); with none, all, seen and exps are absent. */
+/** A lift's workouts up to date `T`, as an ask under `plan` reads them. */
+function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   const every = IDXIn(M).byEx[exId];
   // Since a new machine or gym, if one is marked (liftReadIn): with none since, it is a first session.
   const read = every ? liftReadIn(M, exId, T) : every;
@@ -414,8 +427,9 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   const want: [number, number] = [+plan.repMin, +plan.repMax];
   const inRR = rangeInUse(full, want);
   const fullRR = inRR ? full.filter(x => sameRR(x.rr, want)) : [];
-  const exps =
-    all && all.length && !injM && holdsIn(M, exId)
+  const held = !injM && holdsIn(M, exId);
+  let exps =
+    all && all.length && held
       ? repeatsIn(M, ex, plan, all)
       : oneADay(all && all.length ? (fullRR.length ? fullRR : full.length ? full : all) : all, want[0]);
   /* The same sessions with those short of their usual (V's one rule):
@@ -462,6 +476,52 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   const tries = triesOf(worked, plan, spare, from, x =>
     ex.timed && x.pts.length ? Math.max(...x.pts.map(p => p.w)) : builtOn(x, +plan.repMin)
   );
+  /* Left early with every rep made, a workout sets no target the first time or the second; the third in a row that ended
+     the same, it does (V, 2026-12-27; nextload.ts endedAlike), or a lifter always short of time would never move. */
+  const lastDate = exps?.[exps.length - 1]?.date ?? '';
+  for (let i = tries.length - 1; i >= 0 && tries[i].x.date > lastDate; i--) {
+    const x = seen?.find(q => q.sid === tries[i].x.sid);
+    if (!x || held || !endedAlike(tries.slice(0, i + 1), +plan.repMax)) continue;
+    exps = [...(exps ?? []), x];
+    break;
+  }
+  return { all, exps, seen, tries, away, spare, noAdd };
+}
+
+/** The steps up of a lift that came back down of late, as its ask on date `T` reads them (nextload.ts failsOf). */
+function failsIn(M: Model, ex: ExerciseLike, plan: Plan, T: string): Failed[] {
+  const { tries, noAdd } = readLiftIn(M, ex.id, plan, T),
+    a = tries[tries.length - 1];
+  return a ? failsOf(liftAtIn(M, { ex, plan, noAdd }, a.w), tries, T) : [];
+}
+
+/** A lift's step up from the load of its last workout (kg), as its Load Step field and menu say it (loadsteps.ts usualStepIn). */
+export function liftStepIn(M: Model, ex: ExerciseLike, plan: Plan): number {
+  M = liftModelIn(M, ex);
+  const T = M.today(),
+    { tries } = readLiftIn(M, ex.id, plan, T);
+  return usualStepIn(M, ex, plan, tries[tries.length - 1]?.w ?? null, failsIn(M, ex, plan, T));
+}
+
+/** The load minus (`dir` -1) or plus (1) takes a set of a lift from `from` (kg) on date `T`: the step its target would take from there (loadsteps.ts stepLoadIn); null when there is nothing further that way. */
+export function tapLoadIn(M: Model, ex: ExerciseLike, plan: Plan, from: number, dir: 1 | -1, T: string): number | null {
+  M = liftModelIn(M, ex);
+  return stepLoadIn(M, ex, plan, from, dir, dir > 0 ? failsIn(M, ex, plan, T) : []);
+}
+
+/* The load engine's prescription for one lift, in its cases, each below and
+   tried in order; with no sessions (readLiftIn), the first of the cases answers. */
+/** What suggestCoreIn words: the ask of the first case that fits. */
+function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): Ask {
+  opts = opts || {};
+  /* opts.before: the date of a past session being logged. Only what was
+     logged up to that date counts, so a workout entered after later ones
+     gets the target and "Last" it would have had on the day. */
+  const T = opts.before && isDate(opts.before) ? opts.before : M.today();
+  const every = IDXIn(M).byEx[exId],
+    ex = EXIn(M, exId),
+    injM = exInjuryIn(M, ex);
+  const { all, exps, seen, tries, away, spare, noAdd } = readLiftIn(M, exId, plan, T);
   // A lift never done but missed, every set of it, goes down from there: not a first time again, nor a guess from another lift.
   const unread = { lastR: [], last: '' };
   const missed = injM || exps?.length ? null : sgDownIn(M, { ex, plan, noAdd, prevBest: null, was: unread }, tries);
@@ -675,10 +735,10 @@ interface NextCtx {
 }
 
 /** Why a lift at load `w` has none to go up to (End). */
-function endOf(L: Lift, C: Pick<NextCtx, 'ex' | 'noAdd'>, w: number): End {
+function endOfIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd'>, w: number): End {
   if (C.noAdd) return ['abs', 'obliques'].includes(C.ex.primary) ? 'core' : 'bodyweight';
   if (C.ex.assist && w >= -EPS) return 'unhelped';
-  return L.step(w) > 0 ? 'heaviest' : 'fixed';
+  return neverMovesIn(M, C.ex, C.plan) ? 'fixed' : 'heaviest';
 }
 
 /** A lift as the next-load rule reads it at load `w` (ruleLiftIn). A bodyweight lift never loaded has no other load, whatever a gym has: a load typed once makes it a loaded lift. */
@@ -732,7 +792,7 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     felt = planPts.map(p => feltOf(p, spare)),
     least = Math.min(...planPts.map(p => p.r));
   const to = buildingTo(tries),
-    s = goOn(L, { w: at, felt }, { to, failed: failedFrom(tries, at, lo, T), row: rowAt(tries, at, hi) });
+    s = goOn(L, { w: at, felt }, { to, fails: failsOf(L, tries, T), row: rowAt(tries, at, hi) });
   // A bad day that sets no target leaves the one before it to repeat, where that is at this load too.
   const down = sgDownIn(M, C, tries),
     repeats = down?.why.k === 'bad day' && last !== a?.x && s.k !== 'up' && Math.abs(at - (down.w ?? at)) < EPS_SAME;
@@ -743,7 +803,16 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     return {
       ...was,
       w: at,
-      why: { k: 'more', next: s.next, at: s.at, left: s.left, end: s.next == null ? endOf(L, C, at) : null, rir },
+      why: {
+        k: 'more',
+        next: s.next,
+        at: s.at,
+        left: s.left,
+        until: s.until,
+        far: s.far,
+        end: s.next == null ? endOfIn(M, C, at) : null,
+        rir
+      },
       tgt: { kind: 'load', w: at, repMin: hi, prevBest },
       capped: s.next == null && !noAdd
     };
@@ -752,17 +821,17 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
       ...was,
       w: s.w,
       why:
-        rir != null
+        rir != null && !s.run
           ? { k: 'easy', rir }
-          : least >= hi + CLEARLY_OFF && s.w - at > L.step(at) + EPS_SAME && to == null
+          : s.past && rir == null
             ? { k: 'past', reps: least }
-            : { k: 'up', cap: capOfIn(M, ex, plan, at) },
+            : { k: 'up', cap: capOfIn(M, ex, plan, at), run: s.run, big: s.big, rir },
       tgt: atLoadOf(plan, s.w, to != null ? lo : expected(L, at, Math.min(...felt), s.w), prevBest)
     };
   return {
     ...was,
     w: at,
-    ...beatIn(C, L.above(at) == null ? endOf(L, C, at) : null),
+    ...beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
     capped: L.above(at) == null && !noAdd
   };
 }

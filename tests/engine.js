@@ -5,7 +5,7 @@
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
 // avgFirstWeek, lastLighterWeek, muscleStatus,
 // weeksAvg, avgWait, sessionWords
-// and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU, effU and tapStep, read from
+// and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU and effU, read from
 // live.ts) is called with the page's own arguments
 // on a fresh model and must give the page's answer, then again on a second
 // fresh model; so is each of PLAIN, the engine's functions the legacy script
@@ -133,9 +133,10 @@ const EXTRA = {
   scored: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat(s.exercises.slice(0, 8)).map(e => [e]),
   readLoad: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat([null]).flatMap(e => [[e, { w: 40, r: 5 }], [e, { w: null, r: 5 }]]),
   // 2.37 (ST-6): minus and plus, the next load down and up from on and off a lift's loads, with a step of its own, and from none.
-  stepLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20, 1], [e, null, 20, -1], [e, null, 5.443, 1], [e, { inc: 2.5 }, 50, -1], [e, null, 0, -1], [e, null, 0, 1]]),
-  // 2.80 (NEW-266): what one tap moves a load by, the step strip's number: from a load on the list, off it, none, and with a step of its own.
-  tapStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20], [e, null, 5.443], [e, { inc: 2.5 }, 50], [e, null, null], [e, null, 0], [e, null, 1000]]),
+  tapLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[20, 1], [20, -1], [5.443, 1], [50, -1], [170, 1], [0, -1], [0, 1]].map(([w, dir], i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 3 ? { inc: 2.5 } : {}), ...(i === 4 ? { jump: 5 } : {}) }, w, dir, window.__ironlog.today()])),
+  // 2.98: how far a lift goes up from a load, on its list, off it, none, and with a step of its own; and from the load it was last done at.
+  usualStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [20, 5.443, 50, null, 0, 1000].map((w, i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 2 ? { inc: 2.5 } : {}) }, w])),
+  liftStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[8, 12], [5, 5]].map(([repMin, repMax]) => [e, { sets: 3, repMin, repMax, rir: 1, rest: 90 }])),
   // 2.83 (NEW-283): Take a Break's reads: the spans the log holds, the one a day is in and whether it is a rest day,
   // on the days around today, each break's first and last day and the day after; each lift easing back in after an
   // injury cleared, today, a month back and a month on.

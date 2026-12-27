@@ -1,7 +1,7 @@
 /* The Guide: it must say what the code does, so its words change with the
    rules they state. */
 
-import { andList, numWord, pct1, pctOf, shareWords, timesWord, upFirst, MINUTE_S, WEEK_DAYS } from './util';
+import { andList, numWord, pctOf, shareWords, timesWord, upFirst, MINUTE_S, WEEK_DAYS } from './util';
 import {
   BACK_DAYS,
   BACK_RIR,
@@ -18,8 +18,6 @@ import {
   HALF_SET,
   HARD_RIR,
   HELPER_CREDIT,
-  JUMP_COMPOUND,
-  JUMP_ISOLATION,
   LIGHTER_LOAD,
   LIGHTER_READING,
   LIGHTER_REF,
@@ -38,7 +36,8 @@ import {
   USUAL_BEFORE,
   WORK_FLOOR
 } from './formulas';
-import { DEFAULT_STEP, EQUIP_STEP } from './units';
+import { FREE_JUMP, STEPS } from './units';
+import type { StepKind } from './types';
 import { BWF, MK, ML, TARGETED, TRACK_ONLY, USUAL_RANGE } from './library';
 import { CAL_WEEKS, RIR_USUAL_MIN } from './setread';
 import { DEFAULT_PLAN, PROFILE_PLAN } from './routines';
@@ -82,9 +81,23 @@ const TRACKED_SAID = andList([...MK.filter(m => !TARGETED.has(m) && !TRACK_ONLY.
 const S = PROFILE_PLAN.strength,
   B = PROFILE_PLAN.both,
   F = PROFILE_PLAN.first;
-/** A default load step in the unit on screen. */
+/** A load step in the unit on screen. */
 const stepWords = (st: Readonly<Record<'kg' | 'lb', number>>, kg: boolean): string =>
   kg ? `${st.kg} kg` : `${st.lb} lb`;
+/** How a lift can be loaded, by the name a lifter knows it by, as its load step reads it (units.ts STEPS). */
+const STEP_ROWS: readonly (readonly [string, StepKind])[] = [
+  ['Leg machines loaded with plates', 'legs'],
+  ['Barbell, Smith machine, and other machines loaded with plates', 'plates'],
+  ['Machine stack, cable, or assisted machine', 'stack'],
+  ['Dumbbells, each', 'each'],
+  ['Kettlebells', 'bell'],
+  ['Weight added to a bodyweight lift, and other small loads', 'added']
+];
+/** Its steps in words: "5 lb; 10 from 100 lb; 20 from 300 lb". */
+const stepTable = (k: StepKind, kg: boolean): string => {
+  const u = kg ? 'kg' : 'lb';
+  return STEPS[k][u].map(([from, step]) => (from ? `${step} from ${from} ${u}` : `${step} ${u}`)).join('; ');
+};
 /** The weeks the radar can average besides its default. */
 
 /** What each kind of set counts toward, as setkinds.ts has it: the rows by their names here. */
@@ -170,10 +183,12 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
    <p><b>A target is not a record.</b> The target is what to beat in today's session, worked out from your last full session of that lift. A record is the best you have ever done: the heaviest set of a lift shows while you train it, and every record is under <b>Stats</b>, <b>Records</b>, <b>All-Time Bests</b>. A PR is the moment you set one, and it is announced as you log the set, on any day. Lifts you did before this app count the same way once they are in: <b>History</b>, <b>Log a Past Workout</b>.</p>
    <p>Each exercise progresses from its <strong>last full session in the rep range you plan for it that day</strong>, so the same lift on a heavy day and a light day progresses on each separately. A range not used within ${IN_USE_DAYS / WEEK_DAYS} weeks of training before your latest session of the lift (time on a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is not counted) starts from that latest session instead.</p>
    <p><b>Working Weight</b>: the weight you did the most sets with (the heavier on a tie), ignoring anything under ${pctOf(WORK_FLOOR)}% of your heaviest. One or two heavy top sets before back-off sets count for bests and PRs; targets, grey reps, and trends follow the back-off sets.</p>
-   <p><b>Every Set at the Top of the Range</b>: add load, in whole steps of the exercise's load step, about ${pct1(JUMP_COMPOUND)}% of the load on compound lifts and ${pct1(JUMP_ISOLATION)}% on isolation lifts, at least one step. <b>Plan</b>, <b>Load Jump %</b> sets a different share for one exercise (0: one step every time). Where that would leave you more than a rep under the range, the smallest step you have is taken instead (5 lb where a bar goes up 10). A new load often gives fewer reps than the range at first: two thirds of the bottom of the range is enough (5 of 8, 3 of 5), and the target says so.</p>
-   <p><b>When the Next Weight Is a Big Jump</b>: 25 lb after 20 lb is a quarter more. The load stays, for the top of the range or more, and the target says how many reps in every set bring the next one, never more than ${PAST} past the top. Each workout in a row with every set at the top counts as one of those reps, so the next load comes even if you only ever do the reps shown. Where even that isn't enough, as from 10 lb to 15 or 20, it says the next weight is a big jump and gives no number: try a set of it when you feel ready, or type a load in between if you have one. If your own reps get you there, the app offers it.</p>
-   <p><b>A Step That Came Back Down</b>: for ${FAILED_DAYS} days that load is not asked for again until you do one more rep a set than you did before it, and a smaller step is taken where you have one.</p>
-   <p><b>Load Steps</b>, with none set on the exercise: ${stepWords(EQUIP_STEP.bar, kg)} on a barbell, a Smith machine, or a machine stack; ${stepWords(EQUIP_STEP.each, kg)} on a dumbbell; ${stepWords(DEFAULT_STEP, kg)} on anything else, including the help on an assisted machine and load added to a bodyweight lift (rules of thumb: the smallest jumps most gyms can load). Your gym, in <b>Settings</b>, and the exercise's own load step come first.</p>
+   <p><b>Every Set at the Top of the Range</b>: the next weight, one load step up (below). Where that would leave you more than a rep under the range, the next smaller step is taken instead (5 lb where a bar goes up 10). A new load often gives fewer reps than the range at first: two thirds of the bottom of the range is enough (5 of 8, 3 of 5), and the target says so.</p>
+   <p><b>When the Next Weight Is a Big Jump</b>: 25 lb after 20 lb is a quarter more. The load stays, for the top of the range or more, and the target says how many reps in every set bring the next one, never more than ${PAST} past the top. Every set at the top ${numWord(STUCK_RUN)} workouts in a row brings it too, so you never wait for good: the first set finds out, and if it's too heavy the sets left go back to the weight before. On a bar, plates, or dumbbells, a jump of more than ${stepWords(FREE_JUMP, kg)} is asked for only when your own reps say you can do it.</p>
+   <p><b>A Step That Came Back Down</b>: for ${FAILED_DAYS} days that load, and any heavier one, is not asked for again until you do one more rep a set than you did before it, and a smaller step is taken where you have one.</p>
+   <p><b>Load Steps</b>: the target and the plus and minus buttons move a lift by the same step. With none set on the exercise and no rack in <b>Your Gym</b>, it depends on how the lift is loaded and how heavy it is now:</p>
+   <table class="t u-mb10">${STEP_ROWS.map(([name, k]) => `<tr><td>${name}</td><td>${stepTable(k, kg)}</td></tr>`).join('')}</table>
+   <p>These follow common practice, not a study. A step you set on a lift is used exactly. <b>Plan</b>, <b>Load Jump %</b> makes it a share of the load instead, in whole steps.</p>
    <p><b>Dumbbells and Kettlebells</b> step by what your rack has: with no load step set on the exercise, the step fits every load you logged on it in the unit on screen (12, 14, and 16 kg is a rack in 2 kg steps; 12.5 and 15, one in 2.5).</p>
    <p><b>Hold the Weight</b> (in a workout's ⋯ menu under <b>Load Step</b>, or in <b>Plan</b> under <b>Load</b>): last time's sets at last time's weight, every time, until you change it. The next sets don't move, and the lift is never said to have no gain. A lighter day, a break, and an injury still take the load down, and PRs still count. <b>Push Me to Progress</b>, in <b>Settings</b>, does the same for every lift when it is off.</p>
    <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual.</p>

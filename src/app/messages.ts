@@ -764,13 +764,7 @@ const TABLE = {
     { most: 12 },
     'a plate added to a full list'
   ),
-  gymCleared: valued(
-    'tap',
-    (v: { lb: number; kg: number }) => `Your gym cleared: loads step by ${v.lb} lb or ${v.kg} kg`,
-    { lb: 5, kg: 2.5 },
-    'Clear Your Gym',
-    { undo: true }
-  ),
+  gymCleared: fixed('tap', 'Your gym cleared: each lift goes up by its usual step', 'Clear Your Gym', { undo: true }),
   focusMost: valued(
     'tap',
     (v: { most: string }) => `${v.most} at most. Tap one to take it off.`,

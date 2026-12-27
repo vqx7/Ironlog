@@ -253,7 +253,7 @@ function digest(spec) {
       const G = call('gymRack', ex, P); if (Array.isArray(G)) lists.push(G);
       for (const t of [top, top + 5, 0]) { call('capOf', ex, P, t); call('incOf', ex, P, t); }
       call('incOf', ex, P); call('incOf', ex, null);
-      call('progStep', ex, P, top + 80, top); call('progStep', ex, P, 100); call('progStep', ex, P, top + 80, null);
+      call('usualStep', ex, P, top); call('usualStep', ex, P, 100); call('usualStep', ex, P, null);
       call('lighterLoad', ex, P, top, top * 0.9); call('lighterLoad', ex, P, top, top * 0.5); call('lighterLoad', ex, P, 20, 0);
       for (const o of [undefined, null, {}, { light: true }, { deload: true }, { before: mid }, { before: dates[0] || mid, deload: true }]) { call('suggest', id, P, o); call('suggestCore', id, P, o); }
     }

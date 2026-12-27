@@ -17,7 +17,7 @@ import {
   EX,
   fmtWOf,
   fromDOf,
-  incOf,
+  liftStep,
   liftMachines,
   liftMax,
   liftU,
@@ -600,7 +600,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
     // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
     const sh = EX(e.id);
-    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) !== String(n);
+    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, liftStep(sh, sheet.plan)))) !== String(n);
     closeModal();
     const holdSet = holdLift(e.id, hold);
     if (!stepSet) {

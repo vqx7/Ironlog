@@ -204,7 +204,7 @@ import {
   prof,
   profPlan,
   profRule,
-  progStep,
+  liftStep,
   rackStep,
   rackTol,
   rankDays,
@@ -230,7 +230,7 @@ import {
   sortedSessions,
   spans,
   statsUpTo,
-  stepLoad,
+  tapLoad,
   stepRead,
   stepReadOf,
   strengthPick,
@@ -238,7 +238,7 @@ import {
   askFor,
   suggestCore,
   swapCands,
-  tapStep,
+  usualStep,
   toDApp,
   toDBody,
   toDOf,
@@ -634,7 +634,7 @@ function exposeForTests(): void {
     loadMode,
     loadWords,
     loadNote,
-    progStep,
+    liftStep,
     nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
     setSecs,
     setupSecs,
@@ -935,8 +935,8 @@ function exposeForTests(): void {
     // This block vs last, so tests/r83.js reads the blocks against a log worked out by hand, and the next
     // load minus and plus step to, so tests/engine.js compares the page's answer with Node's.
     blocks,
-    stepLoad,
-    tapStep
+    tapLoad,
+    usualStep
   };
 }
 

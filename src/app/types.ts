@@ -42,6 +42,9 @@ export type LoadMode = 'each' | 'total' | 'side' | 'stack' | 'bw';
 /** How a machine or cable lift is loaded: a stack set by a pin, or plates put on it (library.ts kindOf, Exercise.machineKind). */
 export type MachineKind = 'stack' | 'plates';
 
+/** How a lift is loaded, as its usual step up is read (library.ts stepKind, units.ts STEPS). */
+export type StepKind = 'legs' | 'plates' | 'stack' | 'each' | 'bell' | 'added';
+
 /** An exercise as the log keeps it: the library's built-ins and the lifter's own.
     Optional fields are absent unless set (normalize), so records keep their hash. */
 export interface Exercise {

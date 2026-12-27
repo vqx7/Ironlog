@@ -28,6 +28,8 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   if (!t) return '';
   const s = ex.timed ? 's' : '',
     reps = ex.timed ? '' : ' reps';
+  if (a.why.k === 'up' && a.why.run)
+    return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, only a few at first`;
   // Fewer reps than the plan's are fine at first, or the plan's top or more: said as such, since neither is a number to hit exactly.
   if (t.r != null)
     return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, ${fineAtFirst(+plan.repMin)} or more at first`;
@@ -140,14 +142,17 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       const lead =
         y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;
       if (y.next == null) return `${lead} ${endWords(y.end, plan, ex)}`;
-      const next = lbl(y.next);
-      const like =
-        y.left == null
-          ? ''
-          : `, or after ${y.left === 1 ? 'one' : y.left} more ${y.left === 1 ? 'workout' : 'workouts'} like this`;
-      return y.at != null
-        ? `${lead} ${sentence(next)} once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}${like}.`
-        : `${lead} ${sentence(next)} is a big jump from here, so do ${plan.repMax}${s} or more. Try a set of it when you feel ready, or type a load in between if you have one.`;
+      const next = sentence(lbl(y.next));
+      // Each way the next load comes, the soonest first; one the reps alone can bring, and are nowhere near, is too far.
+      const when = [
+        y.at != null && `once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}`,
+        y.left != null && `after ${y.left} more ${y.left === 1 ? 'workout' : 'workouts'} like this`,
+        y.until != null && `from ${fmtDateFrom(y.until, M.today())}`
+      ].filter(Boolean);
+      const come = when.length
+        ? `${next} ${y.until != null ? 'again ' : ''}${when.join(', or ')}.`
+        : `${next} is too far from ${at}.`;
+      return `${lead} ${come}${y.at == null ? ` ${BETWEEN}` : ''}`;
     }
     case 'up': {
       const go = !ex.assist
@@ -160,6 +165,8 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       const most = y.cap != null && w >= y.cap - EPS_SAME ? ', the heaviest available,' : '';
       if (ex.timed)
         return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
+      if (y.run)
+        return `${sentence(at)} next${most ? ', the heaviest available' : ''}. ${y.rir != null ? light(y.rir) : `Every set at ${was} hit ${plan.repMax}, 3 workouts in a row.`} Expect only a few reps. If it's too heavy, your next sets go back to ${was}.${y.big ? ` ${BETWEEN}` : ''}`;
       return t?.r != null
         ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.`
         : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t?.repMin}+ reps.`;
@@ -176,6 +183,9 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     }
   }
 }
+
+/** What a lifter can do where the next load is a big jump. */
+const BETWEEN = 'If your gym has a weight in between, type it.';
 
 /** Why a lift with no load to go up to stays at the one it has; nothing where that is the lifter's own body. */
 const STAYS: Record<End, string> = {

@@ -224,7 +224,7 @@ export type Modal =
   | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
-  | (SheetBase & { kind: 'inc'; exId: string; plan?: DraftBlock['plan'] | undefined; typed?: boolean | undefined })
+  | (SheetBase & { kind: 'inc'; exId: string; plan: DraftBlock['plan']; typed?: boolean | undefined })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
   | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })
   // What a session's exercise holds in its load column, and the unit its weights are marked in: the block it is on.

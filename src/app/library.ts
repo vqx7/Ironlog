@@ -3,7 +3,7 @@
    the rules read from an exercise alone (its movement pattern, whether it is a
    compound lift, its load meaning, its share of bodyweight). Nothing here reads the log or the settings. */
 
-import type { Exercise, LibRow, LoadMode, MachineKind, Movement, MuscleKey } from './types';
+import type { Exercise, LibRow, LoadMode, MachineKind, Movement, MuscleKey, StepKind } from './types';
 import { PERCENT } from './util';
 
 /* ---------- muscles ---------- */
@@ -840,6 +840,28 @@ export function kindFields(
     load: loadMode({ ...ex, load: undefined }) === load ? undefined : load,
     plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
   };
+}
+
+type Loaded = Pick<Exercise, 'id' | 'name' | 'primary' | 'equip' | 'bw'> & Partial<Exercise>;
+/** The muscles a leg machine is for, as the lifter's own machine is read (isLegMachine). */
+const LEG_MUSCLES: readonly string[] = ['quads', 'glutes', 'hamstrings'];
+/** Whether a lift is a leg machine loaded with plates, which goes up by more than a bar: the library's (PLATE_SIDE_IDS), one made from them, or the lifter's own compound machine for the legs. */
+function isLegMachine(ex: Loaded): boolean {
+  if ([ex.id, ex.from, ex.of].some(id => id != null && PLATE_SIDE_IDS.includes(id))) return true;
+  return !!ex.custom && ex.equip === 'machine' && LEG_MUSCLES.includes(ex.primary) && isCompound(ex);
+}
+/** How a lift is loaded, as its usual step up is read (units.ts STEPS). A hold on anything but a dumbbell or a bell goes up as a small load does. */
+export function stepKind(ex: Loaded): StepKind {
+  const rack = rackKind(ex),
+    m = loadMode(ex);
+  if (ex.assist) return 'stack';
+  if (ex.bw) return 'added';
+  if (m === 'stack' && !ex.timed) return 'stack';
+  if (rack) return rack === 'dumbbell' ? 'each' : 'bell';
+  if (m === 'each') return 'each';
+  if (ex.timed) return 'added';
+  if (ex.equip === 'machine' || ex.equip === 'cable') return isLegMachine(ex) ? 'legs' : 'plates';
+  return ex.equip === 'barbell' || ex.equip === 'smith' || ex.equip === 'landmine' ? 'plates' : 'added';
 }
 
 /** The spacings loads come in, per unit, largest first: plates in pairs

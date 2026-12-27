@@ -10,8 +10,10 @@ import { UIn, liftModelIn } from './model';
 import { IDXIn, liftReadIn, loadUnitIn } from './logindex';
 import { capOfIn, gymRackIn, gymStepIn, loadFloorIn, loadsFloorAt, plateGridIn, rackGapIn, rackTolIn } from './gym';
 import {
-  EQUIP_STEP,
+  EASY_STEP,
+  FREE_JUMP,
   LB,
+  STEPS,
   STEP_LB,
   TYPED_STEP,
   fromDIn,
@@ -27,11 +29,11 @@ import {
 } from './units';
 import { roundLoadIn } from './loads';
 import { isNum, EPS, EPS_SAME, MILLIONTHS } from './util';
-import { E1_MAX_RIR, LIGHTER_LOAD, jumpPct, repFloor, rtfAt, e1At } from './formulas';
-import { LOAD_STEPS, RACK, loadMode, noE1, rackKind } from './library';
+import { E1_MAX_RIR, LIGHTER_LOAD, jumpOf, sliverOf, repFloor, rtfAt, e1At } from './formulas';
+import { LOAD_STEPS, RACK, loadMode, noE1, rackKind, stepKind } from './library';
 import { bwRefLoadIn } from './setread';
-import { nearest } from './nextload';
-import type { Lift } from './nextload';
+import { nearest, stepDown, stepUp } from './nextload';
+import type { Failed, Lift } from './nextload';
 /** Plates: a load within this many kilograms of a load the plates make is that load, at the least (a thousandth of a step before). */
 const PLATE_TOL_MIN = 1e-3;
 /** A load is off the unit's step when its distance from the nearest step is more than this share of one: 220.462 from 100 kg is, 185 on a 10 lb step is not. */
@@ -329,7 +331,7 @@ function repsAtIn(
 
 /* `at`: the load the step is taken from. Only a rack from Your gym needs it:
    its spacing can change along the rack (2.5 lb steps to 25, then 5). */
-/** A lift's load step in kg: its own, the plan's, the gym's rack or plates, or the rack read from its loads. */
+/** The step the loads of warm-ups, drop sets and a return are counted in, in kg: the lift's own, the plan's, the gym's rack or plates, the rack read from its loads, or its equipment's (EASY_STEP). How far a target goes up is stepUp's (ruleLiftIn). */
 export function incOfIn(
   M: Model,
   ex: ExerciseLike | null | undefined,
@@ -384,21 +386,14 @@ function stepOfIn(
   return v;
 }
 
-/** The default step for how a lift is loaded (EQUIP_STEP, 367), in kg, or null where the unit's default stands. */
+/** What the loads of warm-ups, drop sets and a return are counted in, for how a lift is loaded (EASY_STEP; a dumbbell's own step), in kg, or null where the unit's default stands. */
 function equipStepIn(M: Model, ex: ExerciseLike | null | undefined): number | null {
   if (!ex || ex.bw || ex.timed) return null;
-  const m = loadMode(ex);
-  const kind =
-    m === 'stack'
-      ? 'stack'
-      : m === 'each'
-        ? 'each'
-        : m === 'total' && (ex.equip === 'barbell' || ex.equip === 'smith')
-          ? 'bar'
-          : null;
-  if (!kind) return null;
-  const u = UIn(M);
-  return u === 'kg' ? EQUIP_STEP[kind].kg : EQUIP_STEP[kind].lb * LB;
+  const m = loadMode(ex),
+    u = UIn(M),
+    k = u === 'kg' ? 1 : LB;
+  if (m === 'each') return STEPS.each[u][0][1] * k;
+  return m === 'stack' || (m === 'total' && (ex.equip === 'barbell' || ex.equip === 'smith')) ? EASY_STEP[u] * k : null;
 }
 
 /* A suggestion that is not on the rack moves onto it: up, to the heaviest
@@ -484,7 +479,7 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
   const kind = rackKind(ex);
   if (!kind) return null;
   const all = RACK[kind][UIn(M)];
-  const pref = kind === 'dumbbell' ? EQUIP_STEP.each[UIn(M)] : null;
+  const pref = kind === 'dumbbell' ? STEPS.each[UIn(M)][0][1] : null;
   const fits = (ws: readonly number[], g: number): boolean =>
     ws.every(w => Math.abs(w / g - Math.round(w / g)) < RACK_FIT);
   const fitD = (ws: readonly number[]): number | null => all.find(g => fits(ws, g)) ?? null;
@@ -597,15 +592,14 @@ function gridSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
    fits the loads of its last RACK_READ_N workouts on this machine. The usual step up stays the equipment's (V, 2026-12-25).
    A place between the usual loads counts once a second workout stands on it: one alone is as likely a load typed wrong,
    or one done before the machine was said to be a stack (205 lb of plates). */
-/** The spacing a stack's own log shows, in kg, where it is finer than the lift's usual step and no step was set on the lift; else null. */
+/** The spacing a stack's own log shows (an assisted lift's help is one), in kg, where it is finer than the stack's usual step and no step was set on the lift; else null. */
 function stackStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
-  if (loadMode(ex) !== 'stack' || ex.inc != null || Math.abs(setStepIn(M, ex, plan) - unitStepIn(M)) > EPS_SAME)
-    return null;
-  const usual = toDIn(M, incOfIn(M, ex, plan)) ?? 0;
+  if (stepKind(ex) !== 'stack' || typedStepIn(M, ex, plan) != null) return null;
+  const usual = toDIn(M, gymStepIn(M, ex) ?? fromDIn(M, STEPS.stack[UIn(M)][0][1])) ?? 0;
   if (!(usual > 0)) return null;
   const done = liftReadIn(M, ex.id)
     .slice(-RACK_READ_N)
-    .map(x => x.pts.map(p => (p.w > 0 ? (toDIn(M, p.w) ?? 0) : 0)).filter(w => w > 0 && onStep(w, TYPED_STEP)));
+    .map(x => x.pts.map(p => Math.abs(toDIn(M, p.w) ?? 0)).filter(w => w > 0 && onStep(w, TYPED_STEP)));
   const apart = (a: number, b: number, g: number): boolean =>
     Math.abs((a - b) / g - Math.round((a - b) / g)) < RACK_FIT;
   const at = done.flat().filter(w => done.filter(ws => ws.some(v => apart(v, w, usual))).length > 1);
@@ -615,17 +609,79 @@ function stackStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null 
   return g != null ? fromDIn(M, g) : null;
 }
 
-/** The loads a bar makes between its usual steps, in kg, where Your gym lists no plates and no step was set; else null. */
-function barHalfIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
-  const bar = loadMode(ex) === 'total' && (ex.equip === 'barbell' || ex.equip === 'smith');
-  if (!bar || ex.inc != null || gymStepIn(M, ex) || plateGridIn(M, ex, plan)) return null;
-  const u = unitStepIn(M);
-  return Math.abs(setStepIn(M, ex, plan) - u) < EPS_SAME && incOfIn(M, ex, plan) > u + EPS_SAME ? u : null;
+/** The step typed on a lift or in its plan, in kg (0: a load that never changes), or null where none is and its equipment says. */
+function typedStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): number | null {
+  const v = setStepIn(M, ex, plan);
+  return ex.inc != null || Math.abs(v - unitStepIn(M)) > EPS_SAME ? v : null;
 }
+
+/** Whether a lift's load never changes: a load step of 0 typed on it, so only its reps go up. */
+export const neverMovesIn = (M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined): boolean =>
+  typedStepIn(liftModelIn(M, ex), ex, plan) === 0;
+
+/** Half where a machine's number is one side's: it takes half of every step and weight a machine logged as a total does. */
+const sideShare = (ex: ExerciseLike): number => (loadMode(ex) === 'side' ? 0.5 : 1);
+
+/* How far apart a lift's loads are, where they are no list of their own (a rack, Your gym's plates on a bar): a step
+   typed is the only one there is; a stack's plate; else the smallest pair of plates, and on a leg machine nothing under 10
+   lb (5 kg) from 100 lb (50 kg) up, unless Your gym's smallest pair is bigger. */
+/** A lift's spacing in kg: `small`, and `big` from load `from` up. */
+function spacingIn(
+  M: Model,
+  ex: ExerciseLike,
+  plan: Pick<Plan, 'inc'> | null | undefined
+): { small: number; big: number; from: number } {
+  const even = (g: number): { small: number; big: number; from: number } => ({ small: g, big: g, from: 0 });
+  const typed = typedStepIn(M, ex, plan);
+  if (typed != null) return even(typed);
+  const kind = stepKind(ex),
+    k = (UIn(M) === 'kg' ? 1 : LB) * sideShare(ex),
+    rows = STEPS[kind][UIn(M)],
+    gym = gymStepIn(M, ex);
+  if (kind === 'stack') return even(stackStepIn(M, ex, plan) ?? gym ?? rows[0][1] * k);
+  const small = gym ?? rows[0][1] * k;
+  if (kind !== 'legs') return even(small);
+  return { small, big: Math.max(small, rows[1][1] * k), from: rows[1][0] * k };
+}
+
+/* How far a lift usually goes up from load `w`, the biggest first (nextload.ts Lift.sizes): the step typed on it, exactly;
+   else its equipment's at that load and every smaller one (STEPS), an assisted lift's read by the size of its help. None on
+   a rack or Your gym's stack, where the next load there is comes next. A percent typed in the plan (jumpOf) comes before
+   them, a share of the load in whole steps of the lift's spacing, one at least. */
+/** The sizes a lift's load goes up by from `w` (kg), the biggest first; `body` is what is moved besides the load. */
+function sizesIn(M: Model, ex: ExerciseLike, plan: Plan, w: number, body: number): readonly number[] {
+  const typed = typedStepIn(M, ex, plan),
+    share = jumpOf(plan),
+    kind = stepKind(ex);
+  const listed = typed == null && (rackKind(ex) != null || (kind === 'stack' && gymStepIn(M, ex) != null));
+  const k = (UIn(M) === 'kg' ? 1 : LB) * sideShare(ex);
+  const usual =
+    typed != null
+      ? [typed].filter(s => s > 0)
+      : listed
+        ? []
+        : STEPS[kind][UIn(M)]
+            .filter(([from]) => Math.abs(w) >= from * k - EPS_SAME)
+            .map(([, step]) => step * k)
+            .reverse();
+  if (share == null) return usual;
+  const by = share * (w + body),
+    g = gapAt(spacingIn(M, ex, plan), w),
+    // On a rack, its heaviest load within the share; else whole steps of the spacing.
+    own = listed
+      ? (loadsForIn(M, ex, plan, w).floor(w + by) ?? w) - w
+      : g > 0
+        ? g * Math.max(1, Math.floor(by / g + EPS))
+        : 0;
+  return own > EPS_SAME ? [own, ...usual.filter(s => s < own - EPS_SAME)] : usual;
+}
+/** The spacing at load `w`. */
+const gapAt = (g: { small: number; big: number; from: number }, w: number): number =>
+  Math.abs(w) >= g.from - EPS_SAME ? g.big : g.small;
 
 /* The loads a lift really has around one of its workouts, the next one either way: every rule that picks a load for the
    next workout or the sets left picks among these (nextload.ts), so none can land between two. They are the lift's own
-   list (loadsForIn) and, on a bar, the loads between its usual steps (barHalfIn). Never past the heaviest the lift has
+   list (loadsForIn), or whole steps of its spacing (spacingIn) from the load it is at. Never past the heaviest the lift has
    (capOfIn), nor under the bar, the first pin or one step of anything else that takes a load; an assisted lift goes up
    to no help and has no end of more. A load typed in the other unit is none of this unit's: its loads are counted from
    the bar or 0, and going up, one that is only a sliver over it, less than the lift's own jump, is skipped (22.5 kg is
@@ -649,28 +705,44 @@ function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pick<Lift,
       }
     };
   }
-  const g = barHalfIn(M, ex, plan) ?? stackStepIn(M, ex, plan) ?? incOfIn(M, ex, plan, at);
-  if (!(g > 0)) return { below: () => null, above: () => null };
+  const G = spacingIn(M, ex, plan),
+    g = gapAt(G, at);
+  if (!(G.small > 0)) return { below: () => null, above: () => null };
   const floor = loadFloorIn(M, ex),
-    least = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g),
+    least = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : G.small),
     other = !ex.timed && !hereIn(M, ex, at) && onStep(inUnitIn(M, g), TYPED_STEP),
     from = other ? floor : at,
     tk = other ? Math.max(EPS_SAME, t / g) : EPS_SAME;
+  // Where the spacing changes with the load (a leg machine's), the wider steps are counted from the load it is at too: 365 goes on to 375.
+  const wide = G.big > G.small + EPS_SAME,
+    turn = wide ? G.from + (from > G.from ? (from - G.from) % G.big : 0) : -Infinity;
   // Body weight alone is no load at all, not what the sums leave of one.
-  const rung = (k: number): number => {
-    const x = from + k * g;
-    return Math.abs(x) < EPS_SAME ? 0 : x;
+  const tidy = (x: number): number => (Math.abs(x) < EPS_SAME ? 0 : x);
+  /** The load `dir` of `w` in whole steps of `s` counted from `o`. */
+  const rung = (w: number, dir: 1 | -1, o: number, s: number): number => {
+    const k = (w - o) / s;
+    return tidy(o + (dir > 0 ? Math.floor(k + tk) + 1 : Math.ceil(k - tk) - 1) * s);
   };
+  const low = wide && from <= G.from ? from : wide ? turn : from;
+  const up = (w: number): number =>
+      wide && w >= turn - EPS_SAME
+        ? rung(w, 1, turn, G.big)
+        : wide
+          ? Math.min(turn, rung(w, 1, low, G.small))
+          : rung(w, 1, from, g),
+    down = (w: number): number =>
+      wide && w > turn + EPS_SAME ? rung(w, -1, turn, G.big) : wide ? rung(w, -1, low, G.small) : rung(w, -1, from, g);
   return {
     below: w => {
-      const d = rung(Math.ceil((w - from) / g - tk) - 1);
+      const d = down(w);
       return d >= least - EPS_SAME ? d : w > least + EPS_SAME ? least : null;
     },
     above: w => {
       if (ex.assist && w >= -EPS) return null;
-      const k = Math.floor((w - from) / g + tk) + 1;
-      const sliver = other && Math.abs(w - at) < EPS_SAME && rung(k) - w < jumpPct(ex, plan) * Math.abs(w);
-      const u = rung(sliver ? k + 1 : k);
+      if (!ex.assist && w < floor - EPS_SAME) return floor;
+      const next = up(w),
+        sliver = other && Math.abs(w - at) < EPS_SAME && next - w < sliverOf(ex) * Math.abs(w);
+      const u = sliver ? up(next) : next;
       if (ex.assist && u > 0) return 0;
       return cap == null || u <= cap + EPS_SAME ? u : cap > w + EPS_SAME ? cap : null;
     }
@@ -685,7 +757,8 @@ export function ruleLiftIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): 
     hi: +plan.repMax,
     body,
     reads: !noE1(ex) && (!(ex.bw || ex.assist) || body > 0),
-    step: w => (ex.timed ? incOfIn(M, ex, plan, w) : progStepIn(M, ex, plan, w + body, w)),
+    sizes: w => sizesIn(M, ex, plan, w, body),
+    free: ex.assist || stepKind(ex) === 'stack' ? null : FREE_JUMP[UIn(M)] * (UIn(M) === 'kg' ? 1 : LB) * sideShare(ex),
     ...rungsIn(M, ex, plan, at)
   };
 }
@@ -693,35 +766,6 @@ export function ruleLiftIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): 
 /** The lift's load nearest `want` at or under `from` (kg): one rule for a lighter day, a deload, a first session back and about 10% off. */
 export const nearestTo = (M: Model, ex: ExerciseLike, plan: Plan, from: number, want: number): number =>
   nearest(rungsIn(M, ex, plan, from), from, want);
-
-/* When every set reaches the top of the range, the load goes up by whole
-   multiples of the smallest step you can add, sized to about 2.5% of the
-   load on compound lifts and 5% on isolation lifts. A fixed 5 lb was 20% on a
-   25 lb raise and 1% on a 500 lb leg press. A rack is read only with a load
-   to step from (at), as the ! say. */
-export function progStepIn(M: Model, ex: ExerciseLike, plan: Plan, loadKg: number, at?: number | null): number {
-  M = liftModelIn(M, ex);
-  /* On a rack, from Your gym or read from its spacing when the load is off its weights: the heaviest weight within
-     the jump, at least the next one up (a load near a weight is that weight, so the next one up is a whole
-     step: V 2026-10-27). On Your gym's plates, their whole spacing, from a load off them too: the way to the next one
-     up can be a sliver. */
-  let from = at;
-  if (at != null) {
-    const Ls = loadsForIn(M, ex, plan, at);
-    if (Ls.kind === 'plates') from = null;
-    if (Ls.kind === 'rack' || Ls.kind === 'grid') {
-      const up = Ls.above(at);
-      const L = gymRackIn(M, ex, plan);
-      if (up == null) return L ? rackGapIn(M, L, at) : 0;
-      const c = Ls.floor(at + jumpPct(ex, plan) * Math.max(0, loadKg), EPS_SAME);
-      return Math.max(up, c ?? up) - at;
-    }
-  }
-  const inc = incOfIn(M, ex, plan, from);
-  if (!(inc > 0)) return inc;
-  const pct = jumpPct(ex, plan);
-  return inc * Math.max(1, Math.floor((pct * Math.max(0, loadKg)) / inc + EPS));
-}
 
 /* The loads a lift can use, from one of four kinds of load list, each with its own lookup: Your gym's rack (the
    bells it lists), a rack read from its spacing (dumbbells and kettlebells, when the load is off its weights,
@@ -764,7 +808,7 @@ function loadsForIn(
        label converted (35 lb for a 16 kg dumbbell). A load that is one of this rack's own weights is a bell the lifter
        has, whatever unit the app shows, so its next weight is the rack's next (45 kg on 1 kg steps goes to 46). */
     const conv = at != null && !hereIn(M, ex, at) && !L.some(x => Math.abs(x - at) < EPS_SAME),
-      jump = jumpPct(ex, plan);
+      sliver = sliverOf(ex);
     const next = (w: number): number | null => L.find(x => x > w + tl) ?? null;
     return {
       kind: 'rack',
@@ -775,7 +819,7 @@ function loadsForIn(
         if (!(at != null && Math.abs(w - at) < EPS_SAME)) return next(w);
         if (!conv) return L.find(x => x > w + tf) ?? null;
         const u = next(w);
-        return u != null && u - w < jump * w ? next(u) : u;
+        return u != null && u - w < sliver * w ? next(u) : u;
       },
       has: w => L.some(x => Math.abs(x - w) < EPS_SAME)
     };
@@ -793,7 +837,7 @@ function loadsForIn(
        the plan's) under that weight, so 49.6 goes to 55, never 50, while 17.6 (8 kg) goes to 20 and 8.8 (4 kg)
        to 10. A load typed in the unit on screen is a weight the lifter has, so its next weight is never skipped (8 lb
        to 10). Going down is always from the weight lifted: a Lighter day from 12.1 lb (5.5 kg) is 10, never 5. */
-    const jump = jumpPct(ex, plan);
+    const sliver = sliverOf(ex);
     return {
       kind: 'grid',
       first,
@@ -807,7 +851,7 @@ function loadsForIn(
       },
       above: w => {
         const u = gridStep(M, og, w, 1);
-        return !hereIn(M, ex, w) && u - w < jump * w ? gridStep(M, og, u, 1) : u;
+        return !hereIn(M, ex, w) && u - w < sliver * w ? gridStep(M, og, u, 1) : u;
       },
       has: w => Math.abs(gridFloor(M, og, w, t) - w) <= t
     };
@@ -967,45 +1011,42 @@ export function heavierLoadIn(
   return up != null && c != null && c >= up - EPS_SAME ? c : null;
 }
 
-/* What one tap of minus or plus moves a set's load by, the number its pill says: the spacing of the lift's own list
-   (loadsForIn, the list the tap reads) where the load sits, from its rung there to the next one up, else from the one
-   below; a load off the list is read at its rung, so the number is the list's, never the part-way snap of a first
-   tap. With no load, the lift's step (incOfIn). */
-/** What one tap of minus or plus moves a load `at` by on a lift, in kg (above). */
-export function tapStepIn(
-  M: Model,
-  ex: ExerciseLike,
-  plan: Pick<Plan, 'inc' | 'jump'> | null | undefined,
-  at: number | null
-): number {
-  M = liftModelIn(M, ex);
-  if (at == null || !(at > 0)) return incOfIn(M, ex, plan);
-  const Ls = loadsForIn(M, ex, plan, at, true);
-  const g = Ls.floor(at) ?? Ls.first ?? at;
-  const up = Ls.above(g);
-  if (up != null) return up - g;
-  const dn = Ls.below(g);
-  return dn != null ? g - dn : incOfIn(M, ex, plan, at);
-}
-
-/* Minus and plus on a set: the next load down or up on the lift's own list (loadsForIn), so a tap lands on
-   a load the lift can use, as every rule that moves a load reads it. Down never goes under the bar or the lightest
-   bell (lighterLoadIn), and up never past the heaviest load the lift has (capOfIn), as the engine's own loads keep
-   to it; null when there is nothing further that way. */
-/** The next load on the lift's list below (`dir` -1) or above (1) `from`, or null when there is none. */
+/* Minus and plus on a set, one step a lift (V, 2026-12-27): plus goes where a target from that load would (nextload.ts
+   stepUp, with the steps up that came back down, `fails`), minus to the load whose plus comes back here, on the loads the
+   lift has (rungsIn). A load typed in the other unit is none of this unit's: its steps are counted from the nearest load
+   of its own (unitAnchorIn). Down never goes under the bar or the lightest bell, and up never past the heaviest load the
+   lift has. */
+/** The load minus (`dir` -1) or plus (1) takes a set from `from` (kg), or null when there is nothing further that way. */
 export function stepLoadIn(
   M: Model,
   ex: ExerciseLike,
-  plan: Pick<Plan, 'inc' | 'jump'> | null | undefined,
+  plan: Plan,
   from: number,
-  dir: 1 | -1
+  dir: 1 | -1,
+  fails: readonly Failed[] = []
 ): number | null {
   M = liftModelIn(M, ex);
-  if (dir > 0) {
-    const up = loadsForIn(M, ex, plan, from, true).above(from);
-    const cap = capOfIn(M, ex, plan, from);
-    return up != null && (cap == null || up <= cap + rackTolIn(M)) ? up : null;
-  }
-  const w = lighterLoadIn(M, ex, plan, from, from - EPS_SAME, true);
-  return w < from - EPS_SAME ? w : null;
+  const at = ownLoadIn(M, ex, plan, from),
+    L = ruleLiftIn(M, ex, plan, at);
+  return dir > 0 ? stepUp(L, at, fails) : stepDown(L, at);
+}
+/** The load a lift's steps are counted from: `from` itself, or its own nearest load where it was typed in the other unit. */
+function ownLoadIn(M: Model, ex: ExerciseLike, plan: Plan, from: number): number {
+  const g = gapAt(spacingIn(M, ex, plan), from);
+  return (loadsForIn(M, ex, plan, from, true).kind === 'step' && g > 0 ? unitAnchorIn(M, ex, from, g) : null) ?? from;
+}
+/** How far a lift goes up from load `at` (kg), as Load Step says it: the step typed on it as typed, else stepUp's; where nothing is heavier, or it was never done (`at` null), its smallest. */
+export function usualStepIn(
+  M: Model,
+  ex: ExerciseLike,
+  plan: Plan,
+  at: number | null,
+  fails: readonly Failed[] = []
+): number {
+  M = liftModelIn(M, ex);
+  const typed = typedStepIn(M, ex, plan);
+  if (typed != null) return typed;
+  const from = at == null ? null : ownLoadIn(M, ex, plan, at),
+    up = from == null ? null : stepUp(ruleLiftIn(M, ex, plan, from), from, fails);
+  return up != null && from != null ? up - from : gapAt(spacingIn(M, ex, plan), at ?? 0);
 }
