@@ -285,7 +285,7 @@ const TABLE = {
     'tap',
     (v: { lift: string }) => `${v.lift} is about 10% lighter today`,
     { lift: 'Bench Press' },
-    'a stalled lift taken down by Back Off',
+    'a lift with no gain, or one going down, taken down by Back Off',
     { undo: true }
   ),
   calibrated: valued(
@@ -791,6 +791,13 @@ const TABLE = {
     { undo: true }
   ),
   targetsDefault: fixed('tap', '**Weekly Set Targets** back to the defaults', 'Default Targets', { undo: true }),
+  targetFollows: valued(
+    'tap',
+    (v: { muscle: string; what: string }) => `${v.muscle} goes by ${v.what}`,
+    { muscle: 'Chest', what: 'your plan' },
+    "a muscle's own target taken off",
+    { undo: true }
+  ),
   trackedOnly: valued(
     'tap',
     (v: { muscle: string }) => `${v.muscle} is tracked only`,
@@ -809,14 +816,14 @@ const TABLE = {
   halfCounts: valued(
     'tap',
     (v: { label: string }) => `${v.label} now counts as half a set`,
-    { label: '3 to 4 RIR' },
+    { label: 'RIR 5' },
     'easier sets counted as half',
     { undo: true }
   ),
   onlyHardCounts: valued(
     'tap',
     (v: { effort: string }) => `Only ${v.effort} counts`,
-    { effort: 'RIR 3 or less' },
+    { effort: 'RIR 4 or less' },
     'easier sets not counted',
     { undo: true }
   ),

@@ -188,6 +188,8 @@ export function numIn(v: unknown): number | null {
   return isNaN(n) ? null : n;
 }
 
+/** The average of a list, not empty. */
+export const mean = (a: readonly number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
 /** The middle value of a list (the mean of the middle two when the count is even), or null for none. */
 export function median(a: readonly number[]): number | null {
   if (!a.length) return null;

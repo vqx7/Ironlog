@@ -31,7 +31,8 @@ import {
   X_ICON
 } from './icons';
 import { spanDays } from './breaks';
-import { DUE_LOOK } from './weeks';
+import { FULL_LOOK } from './weeks';
+import { behind } from './trend';
 import { MEAS, injLabel } from './library';
 import {
   DAYS,
@@ -73,7 +74,6 @@ import {
   coach,
   cycleState,
   dayMinutes,
-  deloadDue,
   deloadToday,
   EX,
   exName,
@@ -84,6 +84,7 @@ import {
   fromDBody,
   IDX,
   liftsMoving,
+  lighterOffer,
   restDay,
   askFor,
   easesBack,
@@ -120,7 +121,7 @@ import { SAFETY_TXT, bwEvery } from './settings';
 import { whtrLine } from './stats';
 import {
   bwRate,
-  bwWeekTxt,
+  bwRateSaid,
   effTgt,
   heightTxt,
   lenD,
@@ -657,19 +658,20 @@ function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; ki
         : nothing
     }</span></span></div>`;
   }
-  const due = deloadDue();
-  if (due && !askedOff(due.n))
+  // The lifts going down at once are the coach's to say, just below, with what they are.
+  const due = lighterOffer();
+  if (due?.k === 'weeks' && !askedOff(due.n))
     return banner(
       'k-deload',
       DELOAD_ICON,
-      'Deload due',
-      `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} weeks without a lighter one`,
+      'A lighter week?',
+      `${due.n >= FULL_LOOK ? `${FULL_LOOK}+` : due.n} full weeks without one. Take one if you feel run down.`,
       html`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
       'deloadAskNo'
     );
   return nothing;
 }
-/** Whether the deload ask was put off on this device during the run of weeks it is about now. */
+/** Whether the lighter week offered after a run of weeks was put off on this device during it. */
 function askedOff(n: number): boolean {
   const d = prefGet(DELOAD_ASK_KEY);
   return !!d && d >= addDays(weekStart(today()), -WEEK_DAYS * n);
@@ -939,15 +941,15 @@ function liftTags(exId: string, sg: Suggestion): Part {
     t.push(html`<span class="tag gold">PR Last Time</span>`);
   // Said only where the target beside it is at more load.
   if (st.easier && raisesLoad(sg)) t.push(html`<span class="tag blue">Load Due</span>`);
-  if (st.stalled) t.push(html`<span class="tag yellow">Stalled</span>`);
+  if (behind(st.trend)) t.push(html`<span class="tag yellow">${st.trend.word === 'down' ? 'Down' : 'No Gain'}</span>`);
   if (st.capped) t.push(html`<span class="tag blue">At Max Load</span>`);
   return t.length ? html`<span class="chips">${t}</span>` : nothing;
 }
 /* The day's workout before it starts. The target alone; the full reasoning
    is a hold or hover away. A lift with no history says so once for the whole
    day, not on every row. Its trend lives on Stats (V: guidance before a
-   session, not history). Its title counts the exercises, never the lifts stalled (V, 2026-12-13: a count of stuck
-   lifts only discourages); a stall is a tag on its own row. */
+   session, not history). Its title counts the exercises, never the lifts with no gain (V, 2026-12-13: a count of stuck
+   lifts only discourages); it is a tag on its own row. */
 /** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
 function asStarted(day: Day, deload: boolean): Day {
   return {
@@ -1032,10 +1034,11 @@ function bodyCard(): TemplateResult {
   const ms = [...state.measurements].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, BODY_SHOWN.tape);
   const last = bws[0];
   const prev = bws[1];
-  const r = bwRate();
+  const bw = bwRate(),
+    rate = bw && bw !== 'early' ? bwRateSaid(bw) : null;
   const t = today();
   const loggedToday = !!last && last.date === t;
-  const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${r ? ` · ${bwWeekTxt(r)}` : ''}` : 'Not logged yet';
+  const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${rate ? ` · ${rate.rate}` : ''}` : 'Not logged yet';
   const chg = last && prev ? last.kg - prev.kg : null;
   const chgTxt =
     chg == null
@@ -1052,8 +1055,8 @@ function bodyCard(): TemplateResult {
     body: html`${
       last
         ? html`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${
-            r
-              ? html`<div><div class="v">${bwWeekTxt(r).replace(' a week', '')}</div><div class="l">weekly change, from 7-day averages</div></div>`
+            rate
+              ? html`<div><div class="v">${rate.rate.replace(' a week', '')}</div><div class="l">a week, ${rate.margin}</div></div>`
               : nothing
           }</div>`
         : nothing
@@ -1109,10 +1112,9 @@ const TONE_WORDS: Readonly<Record<string, string>> = {
   green: 'On track',
   blue: 'Note'
 };
-/* Lifts moving: the lifts Stats and the coach call clearly
-   rising, each a row that opens it on Stats > Lifts, with its line (what
-   Stats > Lifts charts for it, the lighter sessions left out, liftsMovingIn)
-   and its latest heaviest set. Three at most, the count in the subtitle; none
+/* Lifts moving: the lifts whose word is up, on Stats and here,
+   each a row that opens it on Stats > Lifts, with the line its word was read from
+   (liftsMovingIn) and its latest heaviest set. Three at most, the count in the subtitle; none
    rising, no section (its chip at the tab's foot waits until one is). */
 const MOVING_ROWS = 3;
 /** The line's box, in px: wide enough to read a direction, short enough to sit in a row. */
@@ -1136,7 +1138,7 @@ function movingCard(): TemplateResult | null {
     title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
-    helpBody: `Lifts clearly rising, strongest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
+    helpBody: `Lifts moving up, fastest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }

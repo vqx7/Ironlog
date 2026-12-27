@@ -11,12 +11,12 @@
 import { html, svg } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { EQUIP, ML, MUSCLES, autoCompound, isCompound } from './library';
-import { allTimeBests, barKg, EX, fmtWOf, IDX, liftRead, liftU } from './live';
+import { EQUIP, ML, MUSCLES, autoCompound } from './library';
+import { allTimeBests, barKg, EX, fmtWOf, IDX, liftU } from './live';
 import { LOAD_MODES, loadNote, loadWords } from './loads';
-import { lighter, sameRR } from './formulas';
-import { fmtDate, repSpan } from './format';
-import { bestSet, fmtE, setShort, setStr, topSetPt } from './display';
+import { lighter } from './formulas';
+import { fmtDate } from './format';
+import { chartReads, fmtE, setShort, setStr, trendLine } from './display';
 import { sessionTag, sessionWord } from './analytics';
 import { PLATE_MODES } from './gym';
 import { platesMode } from './library';
@@ -26,7 +26,6 @@ import { holoLine, labelTip, tipButton } from './view';
 import { closeX } from './sheetsmisc';
 import { howToLink } from './sheetslift';
 import type { ExEditSheet, Modal } from './modals';
-import { rirOff } from './effort';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
@@ -121,56 +120,13 @@ export function exMusSheet(m: { exId: string }): TemplateResult {
     ${exMusLegend(e)}</div>`;
 }
 
-/** A lift's trend line reads its last three full sessions in its usual range. */
-const TREND_SESSIONS = 3;
-
-/* The sessions the trend reads (a deload or lighter day in the list would
-   read as a drop; one short of its usual is in), in the trend's range, so a heavy and a light day are not read as one line, and
-   since a new machine or gym (liftRead). The word follows the lift's
-   trend when it has one (not "67.5 → 69.7 → 69.7 · up" from its last three
-   sessions for a press flat for 7 weeks), says nothing with no trend yet
-   (under 3 sessions over 2 weeks: not "· up" from three sessions in a
-   week), covers the trend's weeks, not just the three numbers shown (not
-   "252 → 249 → 252 · up"), and
-   says nothing for a lift weeks off. Isolation lifts show their top sets,
-   not a 1RM. */
-/** The trend line of a lift's history: its Est. 1RM or top sets over its last full sessions, and which way they go. */
+/** The trend line of a lift's history sheet: its word and the sets that show it, as Stats says it; empty where nothing is said of it. */
 export function liftTrend(exId: string): TemplateResult | string {
-  const ex = EX(exId);
-  const st = IDX().exStats[exId];
-  const exps = liftRead(exId)
-    .filter(x => x.tv != null && !lighter(x) && (!st || sameRR(x.rr, st.rr)))
-    .slice(-TREND_SESSIONS);
-  if (exps.length < 2) return '';
-  const ow =
-    st && st.spanW ? ` over ${st.spanW} weeks${st.rrIn ? ` in the ${repSpan(st.rrIn[0], st.rrIn[1])} range` : ''}` : '';
-  const dir =
-    st && st.fresh && st.pct != null
-      ? st.moving
-        ? `up${ow}`
-        : st.falling
-          ? `down${ow}`
-          : st.holdRR && (st.holdRR.length || st.quietRR.length)
-            ? `down${ow}`
-            : st.pLo != null && st.pLo > 0
-              ? `slowly up${ow}`
-              : st.pHi != null && st.pHi < 0
-                ? `slowly down${ow}`
-                : `no clear change over ${st.spanW || 2} weeks`
-      : '';
-  /* The estimates only where their change points the way the word does, as Stats says a lift's change (liftChange): a
-     lift moving by its load step reads a lower estimate after it, so it shows what was lifted, its top sets. */
-  const e0 = exps[0].best,
-    e1 = exps[exps.length - 1].best;
-  const agrees = e0 == null || e1 == null || (/up/.test(dir) ? e1 > e0 : /down/.test(dir) ? e1 < e0 : true);
-  if (isCompound(ex) && agrees && exps.every(x => x.best != null)) {
-    const v = exps.map(x => fmtE(ex, x.best));
-    return html`<p class="small muted u-m2-0">Est. 1RM <span class="trend">${v.join(' → ')} ${liftU(ex)}</span>${dir ? ' · ' + dir : ''}${st && !st.useAdj ? html` ${tipButton(rirOff() ? 'Read from loads and reps.' : 'Read from loads and reps alone: RIR is rated on too few of its sets to compare sessions fairly.', 'About this trend')}` : ''}</p>`;
-  }
-  return html`<p class="small muted u-m2-0">Top sets <span class="trend">${exps.map(x => topSetPt(ex, x).txt).join(' → ')}</span>${dir ? ' · ' + dir : ''}</p>`;
+  const said = trendLine(exId);
+  return said ? html`<p class="small muted u-m2-0"><span class="trend">${said}</span></p>` : '';
 }
 
-/** The history sheet's chart: the strength reading of the last full sessions, in a box this wide and tall, inset this much. */
+/** The history sheet's chart: the best set of each of the last full sessions, in a box this wide and tall, inset this much. */
 const HIST_CHART = { w: 300, h: 64, pad: 6, sessions: 12, dot: 3 } as const;
 /** A flat line's span, as a share of its value, so it draws level in the middle. */
 const FLAT_SPAN = 0.02;
@@ -181,41 +137,37 @@ const HIST_ROWS = 10;
    line. The
    recent sessions as logged (warm-ups and drops marked, RIR as typed, from
    the saved session), labelled as the Last line labels them (sessionWord),
-   a line of the strength reading (direction only), the best (the estimate
-   All-time bests says), and a link to the full view in Stats. */
+   its trend in words and the chart Stats draws of it (chartReads), its best as
+   All-Time Bests says it, and a link to the full view in Stats. */
 /** A lift's history sheet. */
 export function exHistSheet(m: { exId: string }): TemplateResult {
   const exId = m.exId;
   const ex = EX(exId);
   const all = IDX().byEx[exId] || [];
   const bests = allTimeBests(exId);
-  const be = bests && bests.est;
   const head = (body: unknown): TemplateResult =>
     html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exhH"><div class="sheet-h"><h3 id="exhH">${ex.name}</h3>${closeX()}</div>${body}</div>`;
   if (!all.length)
     return head(html`<p class="muted">Not logged yet. Its history and chart start with this session.</p>`);
-  const pts = all.filter(x => x.tv != null && !lighter(x)).slice(-HIST_CHART.sessions);
+  const { est, reads } = chartReads(exId);
+  const pts = reads.filter(q => !lighter(q.x)).slice(-HIST_CHART.sessions);
   let chart: TemplateResult | string = '';
   if (pts.length >= 2) {
     const { w: W, h: H, pad: P } = HIST_CHART;
-    const v = pts.map(x => x.tv || 0);
+    const v = pts.map(q => q.v);
     const lo = Math.min(...v),
       hi = Math.max(...v);
     const span = hi - lo || hi * FLAT_SPAN || 1;
-    const xy = pts.map((x, i) => [
-      P + (i * (W - 2 * P)) / (pts.length - 1),
-      H - P - (((x.tv || 0) - lo) / span) * (H - 2 * P)
-    ]);
+    const xy = v.map((y, i) => [P + (i * (W - 2 * P)) / (pts.length - 1), H - P - ((y - lo) / span) * (H - 2 * P)]);
     const f = (n: number | undefined): string => (n || 0).toFixed(1);
-    chart = html`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W} ${H}`} width="100%" height=${String(H)} role="img" aria-label=${`Strength reading over the last ${pts.length} full sessions`}>${holoLine('exhg', W)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map(p => p.map(f).join(',')).join(' ')}></polyline>${xy.map(p => svg`<circle cx=${f(p[0])} cy=${f(p[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].date)}</span><span class="hastip" data-tip=${`Each full session's working sets as one number, from loads${rirOff() ? ' and reps' : ', reps, and RIR when most sets are rated'}. Direction only, not a 1RM. Lighter sessions are left out.`}>Strength Reading</span><span>${fmtDate(pts[pts.length - 1].date)}</span></figcaption></figure>`;
+    chart = html`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W} ${H}`} width="100%" height=${String(H)} role="img" aria-label=${`Best set of each of the last ${pts.length} full sessions`}>${holoLine('exhg', W)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map(p => p.map(f).join(',')).join(' ')}></polyline>${xy.map(p => svg`<circle cx=${f(p[0])} cy=${f(p[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
+      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].x.date)}</span><span class="hastip" data-tip="Higher is more weight or more reps. Lighter sessions are left out.">Best Set Each Session</span><span>${fmtDate(pts[pts.length - 1].x.date)}</span></figcaption></figure>`;
   }
-  const bs = bestSet(exId);
   const best =
-    be && isCompound(ex)
-      ? `Best estimate ${fmtE(ex, be.v)} ${liftU(ex)}${loadNote(ex)}`
-      : bs
-        ? `Best set ${setShort(ex, bs, !ex.bw)}`
+    est && bests?.est
+      ? `Best estimate ${fmtE(ex, bests.est.v)} ${liftU(ex)}${loadNote(ex)}`
+      : bests?.top
+        ? `Best set ${setShort(ex, bests.top.p, !ex.bw)}`
         : '';
   const setsOf = (x: (typeof all)[number]): string => {
     const ss = state.sessions.find(q => q.id === x.sid);

@@ -12,20 +12,20 @@
      hard, high-volume work mostly resolve within 48 to 72 hours.
    - Past SESSION_CAP sets for one muscle in one workout, extra sets add
      little (the line the Plan tab flags).
-   - Injured muscles are avoided; priority and lagging muscles count more;
+   - Injured muscles are avoided; priority muscles and those behind (trend.ts) count more;
      the cycle order and lifts already known and progressing get a nudge.
    None of this is a fixed rule of physiology: it is a transparent ranking,
    and its weights are conventions (docs/EVIDENCE.md, Pick for me). The
    routine's cycle and a day's planned sets, which the screens read too, are
    here as well, as the ranking reads them. */
 
+import { behind, trendSaid } from './trend';
 import { skipsIn } from './breaks';
 import type { Model, ExerciseLike, ExStat } from './model';
 import {
   EXIn,
   itemNameIn,
   activeRoutineIn,
-  bandOfIn,
   exInjuryIn,
   injuredSetIn,
   deloadTodayIn,
@@ -38,7 +38,8 @@ import { IDXIn, PICK_DAYS } from './analytics';
 import { daysOffIn } from './engine';
 import { planForIn } from './plans';
 import { paceIn } from './time';
-import { hasTargetIn, priorityIn, STR_NEAR, STR_REST } from './profile';
+import { priorityIn, STR_NEAR, STR_REST } from './profile';
+import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
 import {
   HELPER_CREDIT,
@@ -77,7 +78,7 @@ const RECOVERY = {
 } as const;
 
 /** How a routine's day is ranked for today (Pick for me before a session):
-    priority and lagging muscles' need counts this much more, fatigue and
+    priority muscles' need, and that of those behind, counts this much more, fatigue and
     sets past the band weigh against it, the plan's next day gets a nudge, and
     the days since a day was done add a little, up to two weeks. */
 const DAY_RANK = { focus: 1.5, fatigue: 1.5, over: 0.3, plan: 3, sinceCap: 14, sinceStep: 0.15, sayAfter: 8 } as const;
@@ -108,19 +109,19 @@ const EX_RANK = {
   helpStep: 0.15,
   helpMax: 0.6,
   helpOff: 0.5,
-  /** Lifts already logged, progressing or stalled; less common ones and lifts outside the routine. */
+  /** Lifts already logged, moving up or behind (trend.ts); less common ones and lifts outside the routine. */
   known: 0.8,
   moving: 0.4,
-  stalled: 0.8,
+  behind: 0.8,
   rare: 0.4,
   outside: 0.3,
   inRoutine: 0.5,
   long: 0.4,
-  /** Priority, lagging and focus muscles: 1.2 on while short of target, 0.3 once at it. */
+  /** Priority and focus muscles, and those behind: 1.2 on while short of target, 0.3 once at it. */
   focusShort: 1.2,
   focusMet: 0.3,
-  /** Strength focus: stalled lifts lose 0.8 above, so 1.6 nets 0.8; near-best ones gain 1.2. */
-  strStalled: 1.6,
+  /** Strength focus: lifts behind lose 0.8 above, so 1.6 nets 0.8; near-best ones gain 1.2. */
+  strBehind: 1.6,
   strNear: 1.2,
   /** The picks shown, and the sets one takes when its plan has none. */
   picks: 3,
@@ -137,14 +138,11 @@ const SWAP_RANK = {
   side: 0.3,
   common: 0.3,
   equip: 0.4,
-  stalled: 0.5
+  behind: 0.5
 } as const;
 
-/** Short on time's order (Short on time, docs/EVIDENCE.md): priority muscles first, then lagging ones, then compound lifts, then the earlier exercise; and the steps taken by the end of each of its three passes, past which it stops (a guard against a loop). */
-const TRIM = { priority: 4, lagging: 2, compound: 1, order: 0.01, stops: [500, 1000, 1500] } as const;
-
-/** What the trend fallback says when a lift's trend has no span yet, in weeks. */
-const TREND_WEEKS_SAID = 6;
+/** Short on time's order (Short on time, docs/EVIDENCE.md): priority muscles first, then those behind, then compound lifts, then the earlier exercise; and the steps taken by the end of each of its three passes, past which it stops (a guard against a loop). */
+const TRIM = { priority: 4, behind: 2, compound: 1, order: 0.01, stops: [500, 1000, 1500] } as const;
 
 /* ---------- the routine's cycle and a day's sets ---------- */
 
@@ -304,14 +302,14 @@ export function recoveryIn(M: Model, m: string, at?: string): Recovery {
   return { r: worst.r, days: recent.days, sets: recent.sets, need: worst.need };
 }
 
-/* The days since a muscle's last hard set in the recovery window, any
-   number of them: recovery reads only days of RECOVERY.dose or more, so a
-   muscle with a single hard set a day would read as "not trained hard"
-   beside its hard sets this week. */
-function lastAnyHardIn(M: Model, m: string): number | null {
+/* "Last hard" is the day of the last hard set, one alone included: recovery
+   reads only days of RECOVERY.dose or more, and said by those, a heavy single
+   yesterday would read "last hard 11 days ago". */
+/** The days since a muscle's last hard set in the recovery window, or null with none in it. */
+function lastHardIn(M: Model, m: string, at: string = M.today()): number | null {
   const dm = IDXIn(M).dayMus;
   for (let k = 0; k <= RECOVERY.window; k++) {
-    const day = dm[addDays(M.today(), -k)];
+    const day = dm[addDays(at, -k)];
     if (day && (day[m] || 0) > 0) return k;
   }
   return null;
@@ -319,8 +317,7 @@ function lastAnyHardIn(M: Model, m: string): number | null {
 
 /** When a muscle was last trained hard, in words. */
 function lastHitTxtIn(M: Model, m: string): string {
-  const rc = recoveryIn(M, m);
-  const k = rc.days ?? lastAnyHardIn(M, m);
+  const k = lastHardIn(M, m);
   return k == null ? `not trained hard in ${RECOVERY.window / WEEK_DAYS} weeks` : `last hard ${agoTxt(k)}`;
 }
 
@@ -363,7 +360,7 @@ export function rankDaysIn(M: Model): {
   const I = IDXIn(M);
   const inj = injuredSetIn(M);
   const pri = new Set<string>(priorityIn(M));
-  const lag = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
+  const lag = new Set(I.scores.filter(behind).map(x => x.m));
   const deload = deloadTodayIn(M);
   const f = deload ? LIGHTER_SET_SHARE : 1;
   const weekly = R.schedule === 'weekly';
@@ -405,11 +402,11 @@ export function rankDaysIn(M: Model): {
         if (w > 0) injM.push(m);
         continue;
       }
-      const has = hasTargetIn(M, m);
-      const def = !has ? 0 : Math.max(0, bandOfIn(M, m)[0] - (r7[m] || 0));
+      const aim = measureIn(M, m);
+      const def = aim ? Math.max(0, aim.lo - (r7[m] || 0)) : 0;
       fill += Math.min(w, def) * (pri.has(m) || lag.has(m) ? DAY_RANK.focus : 1);
       fat += w * (1 - rc.r);
-      if (has) over += Math.max(0, (r7[m] || 0) + w - bandOfIn(M, m)[1]);
+      if (aim) over += Math.max(0, (r7[m] || 0) + w - aim.hi);
     }
     for (const [m, w] of Object.entries(dir)) {
       if (inj.has(m)) continue;
@@ -482,9 +479,11 @@ export function dayReasonsIn(M: Model, x: DayRow, r7: Readonly<Record<string, nu
       continue;
     }
     const rc = recoveryIn(M, m);
-    const [lo, hi] = bandOfIn(M, m);
+    const t = targetNowIn(M, m);
     const tired = rc.r < 1 ? ` Likely still recovering (about ${rc.need} day${rc.need === 1 ? '' : 's'}).` : '';
-    out.push(`${ML[m]}: ${r1(r7[m] || 0)} of ${lo}-${hi} hard sets in 7 days, ${lastHitTxtIn(M, m)}.${tired}`);
+    out.push(
+      `${ML[m]}: ${r1(r7[m] || 0)}${t ? ` of ${t.lo}-${t.hi}` : ''} hard sets in 7 days, ${lastHitTxtIn(M, m)}.${tired}`
+    );
   }
   if (x.since != null && x.since >= DAY_RANK.sayAfter) out.push(`Last done ${x.since} days ago.`);
   else if (x.since == null) out.push('Not logged yet.');
@@ -513,20 +512,20 @@ export function sessionMusclesIn(
   return out;
 }
 
-/** Strength focus: a heavy compound not done for STR_REST days that is stalled, or near its best. */
+/** Strength focus: a heavy compound not done for STR_REST days that is behind (no gain in months, or down), or near its best. */
 export function strengthPickIn(
   M: Model,
   e: ExerciseLike,
   st: ExStat | undefined,
   rec: Recovery,
   at?: string
-): 'stalled' | 'near' | null {
+): 'behind' | 'near' | null {
   if (profIn(M).goal !== 'strength' || !profHeavy(e) || !st || !st.last || rec.r < 1) return null;
   if (!(daysOffIn(M, e.id, { before: at }) >= STR_REST)) return null;
   const top = st.bestAll || 0,
     last = st.last.best;
   const near = top > 0 && last != null && last >= top * STR_NEAR;
-  return st.stalled ? 'stalled' : near ? 'near' : null;
+  return behind(st.trend) ? 'behind' : near ? 'near' : null;
 }
 
 /** An exercise as Pick for me ranks it inside a session, with the plan it would be added with. */
@@ -539,8 +538,10 @@ interface ExPick {
   st: ExStat | undefined;
   n: number;
   rec: Recovery;
+  /** The days since the muscle's last hard set, as of the session's day (lastHardIn). */
+  last: number | null;
   r7: number;
-  sp: 'stalled' | 'near' | null;
+  sp: 'behind' | 'near' | null;
 }
 
 /* In a session: every exercise not already in it, scored for this moment.
@@ -555,7 +556,7 @@ export function rankExercisesIn(
 ): (ExPick & { plan: Plan; full: number })[] {
   const I = IDXIn(M);
   const pri = new Set<string>(priorityIn(M));
-  const lag = new Set(I.scores.filter(x => x.label === 'lagging').map(x => x.m));
+  const lag = new Set(I.scores.filter(behind).map(x => x.m));
   const sess = sessionMusclesIn(M, d);
   const inS = new Set(d.ex.map(b => b.exId));
   const inR = new Set<string>();
@@ -567,21 +568,23 @@ export function rankExercisesIn(
   const rec: Record<string, Recovery> = {};
   for (const m of MK) rec[m] = recoveryIn(M, m, at);
   const best: Record<string, ExPick> = {};
-  const need = (m: string): number => (!hasTargetIn(M, m) ? 0 : Math.max(0, bandOfIn(M, m)[0] - (r7[m] || 0)));
+  // A muscle with no target is weighed by its usual range, so a pick in Freestyle still goes to what the week lacks.
+  const need = (m: string): number => Math.max(0, (measureIn(M, m)?.lo ?? 0) - (r7[m] || 0));
   for (const e of M.s.exercises) {
     // A Limited equipment session offers only what the gym has.
     // A variation that counts with another lift is that lift under another name (liftOfIn): the lift is offered, not it.
     if (e.archived || e.of || inS.has(e.id) || exInjuryIn(M, e) || (d.equip && !d.equip.includes(e.equip))) continue;
     const m = e.primary;
-    const hi = bandOfIn(M, m)[1];
+    const aim = measureIn(M, m);
     const r7m = r7[m] || 0;
     const recM = rec[m] || { r: 1, days: null, sets: 0, need: 0 };
     const def = need(m);
     const inSess = sess[m] || 0;
     let s = Math.min(def, EX_RANK.needCap) * EX_RANK.needStep;
     // At target already: optional, and better where the week has room left. Tracked-only muscles have no target, so no penalty either.
-    if (def <= 0 && hasTargetIn(M, m))
-      s -= r7m >= hi ? EX_RANK.pastTop : EX_RANK.atTarget - Math.min(hi - r7m, EX_RANK.roomCap) * EX_RANK.roomStep;
+    if (def <= 0 && aim)
+      s -=
+        r7m >= aim.hi ? EX_RANK.pastTop : EX_RANK.atTarget - Math.min(aim.hi - r7m, EX_RANK.roomCap) * EX_RANK.roomStep;
     if (inSess >= SESSION_CAP) s -= EX_RANK.fullOff;
     else if (inSess >= EX_RANK.heavy) s -= EX_RANK.heavyOff;
     s -= (1 - recM.r) * EX_RANK.tired;
@@ -605,8 +608,8 @@ export function rankExercisesIn(
     const n = (I.byEx[e.id] || []).length;
     if (n) {
       s += EX_RANK.known;
-      if (st && st.moving && !st.stalled) s += EX_RANK.moving;
-      if (st && st.stalled) s -= EX_RANK.stalled;
+      if (st?.trend.word === 'up') s += EX_RANK.moving;
+      if (behind(st?.trend)) s -= EX_RANK.behind;
     } else {
       if (e.rare) s -= EX_RANK.rare;
       if (!inR.has(e.id)) s -= EX_RANK.outside;
@@ -615,10 +618,10 @@ export function rankExercisesIn(
     if (LONG_IDS.has(e.id)) s += EX_RANK.long;
     if (pri.has(m) || lag.has(m)) s += def > 0 ? EX_RANK.focusShort : EX_RANK.focusMet;
     const sp = strengthPickIn(M, e, st, recM, at);
-    if (sp) s += sp === 'stalled' ? EX_RANK.strStalled : EX_RANK.strNear;
+    if (sp) s += sp === 'behind' ? EX_RANK.strBehind : EX_RANK.strNear;
     const b = best[m];
     if (!b || s > b.s || (s === b.s && e.name < b.e.name))
-      best[m] = { e, s, m, def, inSess, st, n, rec: recM, r7: r7m, sp };
+      best[m] = { e, s, m, def, inSess, st, n, rec: recM, last: lastHardIn(M, m, at), r7: r7m, sp };
   }
   return Object.values(best)
     .sort((a, b) => b.s - a.s)
@@ -639,33 +642,30 @@ export function rankExercisesIn(
 
 /** Why an exercise is picked: its muscle's week against target, its recovery, the session so far, its history, a long-length lift, a priority or focus muscle, and the strength focus. */
 export function exReasonsIn(M: Model, x: ExPick): string[] {
-  const [lo, hi] = bandOfIn(M, x.m);
   const out: string[] = [];
   const name = ML[x.m];
+  const week = `${name}: ${r1(x.r7)}`,
+    span = 'hard sets in the last 7 days, counting this session';
+  const t = targetNowIn(M, x.m),
+    aim = measureIn(M, x.m);
+  if (t)
+    out.push(
+      `${week} of ${t.lo}-${t.hi} ${span}${x.def > 0 ? `, ${r1(x.def)} short of target` : ', at or above target'}.`
+    );
+  else if (aim) out.push(`${week} ${span}. ${aim.lo} to ${aim.hi} a week is usual.`);
+  else out.push(`${week} ${span} (tracked only, no target).`);
   out.push(
-    !hasTargetIn(M, x.m)
-      ? `${name}: ${r1(x.r7)} hard sets in the last 7 days, counting this session (tracked only, no target).`
-      : `${name}: ${r1(x.r7)} of ${lo}-${hi} hard sets in the last 7 days, counting this session${x.def > 0 ? `, ${r1(x.def)} short of target` : ', at or above target'}.`
-  );
-  out.push(
-    x.rec.days == null
-      ? lastAnyHardIn(M, x.m) == null
-        ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.`
-        : `Last trained hard ${agoTxt(lastAnyHardIn(M, x.m) ?? 0)}, recovered.`
-      : x.rec.r < 1
-        ? `Last trained hard ${agoTxt(x.rec.days)} (${r1(x.rec.sets)} sets), may still be recovering.`
-        : `Last trained hard ${agoTxt(x.rec.days)}, recovered.`
+    x.last == null
+      ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.`
+      : `Last trained hard ${agoTxt(x.last)}, ${x.rec.r < 1 ? 'may still be recovering' : 'recovered'}.`
   );
   if (x.inSess > 0)
     out.push(
       `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this session${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ''}.`
     );
   if (x.n) {
-    const p =
-      x.st && x.st.pct != null
-        ? `, ${x.st.pct >= 0 ? '+' : ''}${r1(x.st.pct)}% over ${x.st.spanW || TREND_WEEKS_SAID} weeks`
-        : '';
-    out.push(`Logged ${x.n} time${x.n === 1 ? '' : 's'}${p}${x.st && x.st.stalled ? ', stalled lately' : ''}.`);
+    const said = x.st ? trendSaid(x.st.trend) : '';
+    out.push(`Logged ${x.n} time${x.n === 1 ? '' : 's'}.${said ? ` ${said}.` : ''}`);
   } else out.push('New to you: the first session sets its baseline.');
   if (LONG_IDS.has(x.e.id))
     out.push(
@@ -676,8 +676,8 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
   if (priorityIn(M).some(p => p === x.m)) out.push('One of your priority muscles.');
   if (x.sp)
     out.push(
-      x.sp === 'stalled'
-        ? `Strength focus: stalled lately, and ${STR_REST} days or more since last done.`
+      x.sp === 'behind'
+        ? `Strength focus: ${x.st?.trend.word === 'down' ? 'down lately' : 'no gain lately'}, and ${STR_REST} days or more since last done.`
         : `Strength focus: within ${Math.round((1 - STR_NEAR) * PERCENT)}% of your best, and ${STR_REST} days or more since last done.`
     );
   return out;
@@ -717,7 +717,7 @@ function swapScoreIn(M: Model, o: ExerciseLike, e: Exercise): number {
   if (!e.rare) s += SWAP_RANK.common;
   if (e.equip === o.equip || (loadMode(e) === 'stack' && loadMode(o) === 'stack')) s += SWAP_RANK.equip;
   const st = I.exStats[e.id];
-  if (st && st.stalled) s -= SWAP_RANK.stalled;
+  if (behind(st?.trend)) s -= SWAP_RANK.behind;
   return s;
 }
 
@@ -860,7 +860,7 @@ interface TrimRow {
    SHORT_MIN_SETS per exercise, then whole exercises not started yet drop out, then exercises in progress finish
    with what is done. An exercise whose muscle another kept exercise already trains goes before one that is the
    only work for its muscle, so every muscle keeps at least one movement for as long as possible (a fly does not
-   cover a bench press: only a compound covers a compound). Priority and lagging muscles are kept longest, then
+   cover a bench press: only a compound covers a compound). Priority muscles and those behind are kept longest, then
    main lifts, as the Short on time help promises, then the earlier exercise, since a routine usually puts its
    main lifts first. Dropping a whole exercise can free more time than was needed, so work cut then goes back
    while the session still fits, in the reverse of the cuts (V: "should not be irrational"): an exercise
@@ -877,7 +877,7 @@ export function trimPlanIn(
   const pri = new Set<string>(priorityIn(M));
   const lag = new Set(
     IDXIn(M)
-      .scores.filter(x => x.label === 'lagging')
+      .scores.filter(behind)
       .map(x => x.m)
   );
   const bl: TrimRow[] = d.ex.map((b, bi) => {
@@ -890,7 +890,7 @@ export function trimPlanIn(
     const started = b.sets.some((_, k) => !isBlank(k));
     const score =
       (pri.has(ex.primary) ? TRIM.priority : 0) +
-      (lag.has(ex.primary) ? TRIM.lagging : 0) +
+      (lag.has(ex.primary) ? TRIM.behind : 0) +
       (isCompound(ex) ? TRIM.compound : 0) -
       bi * TRIM.order;
     return { bi, ex, undone, done, typed, started, keep: undone, score };

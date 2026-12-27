@@ -17,16 +17,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // The reviewer's Strong export, rebuilt: push, pull, legs three days a week
 // for six weeks from Monday 2026-08-24, the fourth week a deload nobody
 // marked (about 85% loads), legs missed in week two, a press that stalls,
+// with the five weeks before them, since a trend is read from 6 workouts or
+// more and no gain from 8 weeks (2.97),
 // RPE on some squat sets only, and a treadmill walk on legs days.
 function strongCsv() {
   const rows = [['Date', 'Workout Name', 'Duration', 'Exercise Name', 'Set Order', 'Weight', 'Reps', 'Distance', 'Seconds', 'Notes', 'Workout Notes', 'RPE']];
   const day = (w, k) => { const d = new Date(Date.UTC(2026, 7, 24 + 7 * w + k)); return d.toISOString().slice(0, 10) + ' 18:00:00'; };
   const add = (date, name, ex, sets) => sets.forEach((s, i) => rows.push([date, name, '1h', ex, String(i + 1), String(s[0]), String(s[1]), s[3] || '', s[4] || '', '', '', s[2] == null ? '' : String(s[2])]));
   const five = (w, rpe, reps) => (reps || [5, 5, 5, 5, 5]).map(r => [w, r, rpe]);
+  // By week from the first of the six; before it, a step a week up to it.
   const bench = [185, 190, 195, 160, 200, 205], ohp = [[5, 5, 5, 5, 5], [5, 5, 5, 5, 4], [5, 5, 5, 4, 4], [5, 5, 5, 5, 5], [5, 5, 4, 4, 4], [5, 5, 4, 4, 4]];
   const dl = [315, 325, 335, 275, 345, 355], row = [155, 160, 165, 135, 170, 175];
   const squat = [245, null, 255, 215, 265, 270], press = [360, null, 380, 310, 400, 410];
-  for (let w = 0; w < 6; w++) {
+  for (const [xs, step] of [[bench, 5], [dl, 10], [row, 5], [squat, 5], [press, 10]]) for (let w = -5; w < 0; w++) xs[w] = xs[0] + w * step;
+  for (let w = -5; w < 0; w++) ohp[w] = [5, 5, 5, 5, 4];
+  for (let w = -5; w < 6; w++) {
     const dl8 = w === 3;
     add(day(w, 0), 'Push', 'Bench Press (Barbell)', five(bench[w], 8));
     add(day(w, 0), 'Push', 'Overhead Press (Barbell)', five(dl8 ? 100 : 115, null, dl8 ? [5, 5, 5, 5, 5] : ohp[w]));
@@ -60,14 +65,14 @@ function strongCsv() {
     await ev(csv => window.__ironlog.impStart({ text: csv }), strongCsv()); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, push: m.pick['Triceps Pushdown (Cable - Straight Bar)'], t: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
     ok(pv.step === 'preview' && pv.push === 'pressdown', 'Strong: "Triceps Pushdown (Cable - Straight Bar)" is matched to Triceps Pressdown', pv.push);
-    ok(/Cardio: 5 entries/.test(pv.t) && /walk/i.test(pv.t) && /2\smi/.test(pv.t), 'Strong: treadmill rows are read as cardio with time and distance, not dropped', pv.t.slice(0, 400));
+    ok(/Cardio: 10 entries/.test(pv.t) && /walk/i.test(pv.t) && /2\smi/.test(pv.t), 'Strong: treadmill rows are read as cardio with time and distance, not dropped', pv.t.slice(0, 400));
     await ev(() => window.__ironlog.ACT.impGo()); await wait(200);
     const im = await ev(() => { const L = window.__ironlog; return { n: L.state.sessions.length, cardio: L.state.cardio.map(c => [c.kind, c.min, Math.round(c.dist * 100) / 100]) }; });
-    ok(im.n === 17 && im.cardio.length === 5 && im.cardio.every(c => c[0] === 'walk' && c[1] === 20 && Math.abs(c[2] - 3.22) < 0.01), 'imported: 17 sessions and 5 treadmill walks of 20 min and 2 miles (stored as 3.22 km)', im);
+    ok(im.n === 32 && im.cardio.length === 10 && im.cardio.every(c => c[0] === 'walk' && c[1] === 20 && Math.abs(c[2] - 3.22) < 0.01), 'imported: 32 sessions and 10 treadmill walks of 20 min and 2 miles (stored as 3.22 km)', im);
 
     const a = await ev(() => {
       const L = window.__ironlog; const I = L.IDX(); const st = id => I.exStats[id];
-      const pick = id => { const s = st(id); return s && { pct: s.pct == null ? null : Math.round(s.pct * 10) / 10, moving: s.moving, stalled: s.stalled, useAdj: s.useAdj, wN: s.wN }; };
+      const pick = id => { const s = st(id); return s && s.trend && { word: s.trend.word, n: s.trend.n }; };
       const auto = Object.fromEntries(['bench', 'deadlift', 'bbRow', 'backSquat', 'legPress', 'ohp'].map(id => [id, (I.byEx[id] || []).filter(x => x.auto).map(x => x.date)]));
       // Why opened as a lifter opens it (2.70, NEW-156: the summary's lines start folded under the week's word).
       // Strength's Moving Up group as drawn (2.90): its label and the lifts under it.
@@ -78,11 +83,11 @@ function strongCsv() {
     });
     ok(['bench', 'deadlift', 'bbRow', 'backSquat', 'legPress'].every(id => a.auto[id].length === 1 && a.auto[id][0].startsWith('2026-09-1')), 'the unmarked deload week is read as lighter on every lift that had it', a.auto);
     ok(a.light.includes('2026-09-14'), 'and the whole week is a lighter week', a.light);
-    ok(a.bench.moving && a.dl.moving && a.row.moving, 'bench, deadlift and row (up 8 to 13%) read as moving, not "nothing measurably rising"', a);
-    ok(/moving/i.test(a.moveRow) && /[A-Z][a-z]+ [A-Za-z]/.test(a.moveRow.replace(/^MOVING\s*/i, '')) && !/%/.test(a.moveRow) && !/needs 3 sessions/.test(a.moveRow), 'Strength names what is up and never says "needs 3 sessions" to someone with five', a.moveRow);
-    ok(!a.squat.stalled && a.squat.pct > 0 && !a.squat.useAdj, 'squat 245 to 270 with RPE on a few sets only: read from loads and reps, rising, not stalled', a.squat);
-    ok(a.press.pct != null && a.press.pct > 0, 'leg press done for 15 reps has a trend', a.press);
-    ok(a.ohp.stalled, 'the press that really stalls is still stalled', a.ohp);
+    ok(['bench', 'dl', 'row'].every(k => a[k].word === 'up'), 'bench, deadlift and row (a step a week) read as up, not "nothing measurably rising"', a);
+    ok(/moving/i.test(a.moveRow) && /[A-Z][a-z]+ [A-Za-z]/.test(a.moveRow.replace(/^MOVING\s*/i, '')) && !/%/.test(a.moveRow) && !/needs 3 sessions/.test(a.moveRow), 'Strength names what is up and never says "needs 3 sessions" to someone with ten', a.moveRow);
+    ok(a.squat.word === 'up', 'squat 220 to 270 with RPE on a few sets only: read from loads and reps alone, up', a.squat);
+    ok(a.press.word === 'up', 'leg press done for 15 reps, past where a 1RM is stated, has a trend', a.press);
+    ok(a.ohp.word === 'flat', 'the press that really holds shows no gain', a.ohp);
     ok(!/deload week may help/.test(a.coach), 'no deload suggested three weeks after one', a.coach);
     // From the audit against an independent recomputation (r30).
     const au = await ev(() => { const L = window.__ironlog; const I = L.IDX(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
@@ -98,17 +103,17 @@ function strongCsv() {
         const sec = document.querySelector('#view > [data-mkey="exercise"]'); const ch = window.Chart.getChart(document.getElementById('chEx'));
         out[id] = { tileV: sec.querySelector('.kpi .v').innerText, top: ch ? String(Math.max(...ch.data.datasets[0].data.map(p => p.y))) : null, tile: sec.querySelector('.kpi .l').innerText, th: [...sec.querySelectorAll('table.t th')].map(t => t.innerText).join('|'), chart: ch ? ch.data.datasets[0].label : null, tags: [...sec.querySelectorAll('table.t .tag')].map(t => t.innerText) }; }
       out.squat = out.backSquat; L.ui.tab = 'dash'; L.render(); return { out, prTxt: document.getElementById('view').innerText }; });
-    ok(/Best set/.test(ls.out.pressdown.tile) && !/estimate|e1RM/i.test(ls.out.pressdown.th) && /Top set load/.test(ls.out.pressdown.chart || ''), 'an isolation lift: best set, no e1RM column, a top-set-load chart', ls.out.pressdown);
-    ok(/Best set/.test(ls.out.legPress.tile) && /Top set load/.test(ls.out.legPress.chart || ''), 'leg press for 15 reps (no 1RM past 12): best set and a chart of its top-set load, not "n/a" and no chart', ls.out.legPress);
+    ok(/Best set/.test(ls.out.pressdown.tile) && !/estimate|e1RM/i.test(ls.out.pressdown.th) && /^Best set/.test(ls.out.pressdown.chart || ''), 'an isolation lift: best set, no e1RM column, a chart of its best sets', ls.out.pressdown);
+    ok(/Best set/.test(ls.out.legPress.tile) && /^Best set/.test(ls.out.legPress.chart || ''), 'leg press for 15 reps (no 1RM past 12): best set and a chart of its best sets, not "n/a" and no chart', ls.out.legPress);
     ok(/Best estimate/.test(ls.out.bench.tile) && /best estimate/i.test(ls.out.bench.th) && /Best estimate/.test(ls.out.bench.chart || '') && ls.out.squat.top === ls.out.squat.tileV && ls.out.bench.tags.includes('Lighter'), 'a compound lift keeps its 1RM figures, the deload session is tagged lighter in the table, and the chart\'s highest point is the tile\'s best estimate', { bench: ls.out.bench, squat: ls.out.squat });
-    ok(a.chest.clear === true || a.chest.clear === false, 'chest has a strength reading (clear or unclear, never a made-up 0)', a.chest);
+    ok(a.chest.word === 'up', 'chest reads as rising, from its lifts\' own words', a.chest);
 
     // Muscle trends: unclear instead of 0%. Chest from one bench press going
-    // sideways inside the noise, with a PR in it (so not stalled).
+    // up and down within what a workout varies by, for six weeks.
     const mt = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: w * LB, r, rir: 1, warm: false }, { w: w * LB, r, rir: 1, warm: false }] }] });
       L.state.sessions = [S('m1', '2026-08-24', 200, 8), S('m2', '2026-08-31', 205, 7), S('m3', '2026-09-07', 200, 8), S('m4', '2026-09-14', 205, 8), S('m5', '2026-09-21', 200, 8), S('m6', '2026-09-28', 200, 8)]; L.state.cardio = []; L.invalidate();
-      const I = L.IDX(); const sc = I.scores.find(s => s.m === 'chest'); L.ui.tab = 'dash'; L.ui.folds['dash:weak'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); return { sc, st: I.exStats.bench.stalled, txt: document.getElementById('view').innerText }; });
-    ok(mt.sc && !mt.sc.clear && !mt.st && /unclear/.test(mt.txt) && !/Flat: try 2 more sets/.test(mt.txt), 'a muscle whose lifts are all inside the noise reads unclear, with no "try 2 more sets"', { sc: mt.sc, st: mt.st });
+      const I = L.IDX(); const sc = I.scores.find(s => s.m === 'chest'); L.ui.tab = 'dash'; L.ui.folds['dash:weak'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); return { sc, st: I.exStats.bench.trend.word, txt: document.getElementById('view').innerText }; });
+    ok(mt.sc && mt.sc.word === 'unclear' && mt.st === 'unclear' && !/try 2 more sets/.test(mt.txt), 'a muscle whose lifts are all inside the noise reads unclear, with no "try 2 more sets"', { sc: mt.sc, st: mt.st });
     ok(!P.errors.length, 'no page errors (import)', P.errors);
     await P.browser.close();
   }
@@ -122,9 +127,9 @@ function strongCsv() {
       const S = (id, date, exId, sets, extra) => Object.assign({ id, date, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId, sets: sets.map(([w, r, rir]) => ({ w: w * LB, r, rir: rir == null ? null : rir, warm: false })) }] }, extra || {});
       L.state.settings.onboarded = true;
       // Each lift's own window: logging a bench day does not move the split squat's trend.
-      L.state.sessions = ['2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07'].map((d, i) => S('b' + i, d, 'bss', [[40 + i * 5, 10, 2], [40 + i * 5, 10, 2]]));
-      L.invalidate(); const before = L.IDX().exStats.bss.pct;
-      L.state.sessions.push(S('u1', '2026-10-01', 'bench', [[185, 8, 2]])); L.invalidate(); const after = L.IDX().exStats.bss.pct;
+      L.state.sessions = ['2026-07-20', '2026-07-27', '2026-08-03', '2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07'].map((d, i) => S('b' + i, d, 'bss', [[40 + i * 5, 10, 2], [40 + i * 5, 10, 2]]));
+      L.invalidate(); const tr = () => { const t = L.IDX().exStats.bss.trend; return JSON.stringify([t.word, t.week, t.margin, t.n]); }; const before = tr();
+      L.state.sessions.push(S('u1', '2026-10-01', 'bench', [[185, 8, 2]])); L.invalidate(); const after = tr();
       out.win = { before, after };
       // Rep PRs: 40 x 10 after 95 x 5 is not one.
       L.state.sessions = [S('p1', '2026-09-20', 'bench', [[95 / LB * LB, 5, 1]].map(x => x)), S('p2', '2026-09-27', 'bench', [[40, 10, 1]])];
@@ -137,7 +142,7 @@ function strongCsv() {
       const row = document.querySelector('#sub-bests .bx[data-ex="backSquat"] .bs'); out.best.txt = row ? row.innerText : null;
       // A 1RM only for compound lifts.
       L.state.sessions = ['2026-09-06', '2026-09-13', '2026-09-20', '2026-09-27'].map((d, i) => S('l' + i, d, 'dbLateral', [[20 + i * 2.5, 12, 1], [20 + i * 2.5, 12, 1]])); L.invalidate();
-      L.ui.dashEx = 'dbLateral'; L.render(); out.iso = L.exHeadline ? L.exHeadline('dbLateral') : null;
+      L.ui.dashEx = 'dbLateral'; L.ui.folds['dash:sub:lift'] = true; L.render(); out.iso = [...document.querySelectorAll('#view > [data-mkey="exercise"] .kpi')].map(k => k.textContent).join('|');
       // Weight lifted from the bodyweight known at the time.
       L.state.sessions = [S('w1', '2026-09-20', 'pullup', [[0, 10, 1], [0, 10, 1]])]; L.state.bodyweights = []; L.invalidate();
       const v0 = L.IDX().sessVol[0].vol; L.state.bodyweights = [{ id: 'bw', date: '2026-10-04', kg: 80 }]; L.invalidate(); out.bw = { v0, v1: L.IDX().sessVol[0].vol };
@@ -145,23 +150,22 @@ function strongCsv() {
       L.state.sessions = [S('t1', '2026-10-01', 'bench', [[185, 8, 1]], { durMin: 3 })]; L.invalidate(); out.len1 = L.sessionLength ? L.sessionLength() : 'none';
       return out;
     });
-    ok(r.win.before != null && Math.abs(r.win.before - r.win.after) < 1e-9, 'a lift\'s 6-week window ends at its own last session: an unrelated session leaves its trend alone', r.win);
+    ok(/^\["up"/.test(r.win.before) && r.win.before === r.win.after, 'a lift\'s weeks end at its own last workout: an unrelated one leaves its trend alone', r.win);
     ok(!r.light.includes('Rep PR'), '40 x 10 after 95 x 5 is not a rep PR', r.light);
     ok(r.best.heavy === '2026-09-25' && /heaviest [^·]*, Sep 25/.test(r.best.txt || ''), 'the heaviest set shows the date it was set, not the latest session', r.best);
     ok(r.iso && !/Best estimate/i.test(r.iso) && /Best set/.test(r.iso), 'an isolation lift shows its best set, not a 1RM', r.iso);
     ok(r.bw.v0 === r.bw.v1, 'a weigh-in logged today does not change weight lifted in an earlier session', r.bw);
     ok(r.len1 === null, 'no average session length from one timed session', r.len1);
 
-    /* The PR toast never reads wrong beside a higher overall best. Until 2.75 a best of its band alone was a PR, and its
-       toast named the band it beat (225 x 7 at 1 in reserve after 215 x 6 at 1, under 265 x 3 to failure). Since 2.75
-       only a set stronger than every earlier one is a PR (V's decision 1), so no toast is said for it, and one that is
-       said beat the best overall: 225 x 8 at 1 names the best before as the one it beat. */
+    /* The PR toast never reads wrong beside a higher overall best: only a set stronger than every earlier one, by weight
+       and reps, is a PR (V's decision 1, 2.75). So 225 x 7 after 215 x 6, under 265 x 3, says nothing, and 225 x 9
+       names the best before it, 265 x 3's, as the one it beat. */
     const t = await ev(() => { const L = window.__ironlog; const LB = 0.45359237;
       const S = (id, d, w, r, rir) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: w * LB, r, rir, warm: false }] }] });
       L.state.sessions = [S('x1', '2026-09-20', 265, 3, 0), S('x2', '2026-09-27', 215, 6, 1)]; L.invalidate();
       const est = L.allTimeBests('bench').est.v;
-      return { band: L.prBeat('bench', { w: 225 * LB, r: 7, rir: 1 }, '2026-10-04', 'Best'), over: L.prBeat('bench', { w: 225 * LB, r: 8, rir: 1 }, '2026-10-04', 'Best'), was: Math.round(est / LB) }; });
-    ok(t.band === '' && new RegExp(`; was ${t.was}\\)$`).test(t.over) && !/reps to failure/.test(t.over), 'no toast for a best of its band alone, and the one said beside a stronger set names the best before it beat, so it never reads wrong beside a higher overall best', t);
+      return { under: L.prBeat('bench', { w: 225 * LB, r: 7, rir: 1 }, '2026-10-04'), over: L.prBeat('bench', { w: 225 * LB, r: 9, rir: 1 }, '2026-10-04'), was: Math.round(est / LB) }; });
+    ok(t.under === '' && new RegExp(`; was ${t.was}\\)$`).test(t.over) && !/reps to failure/.test(t.over), 'no toast for a set better than the last but not the strongest, and the one said beside a stronger set names the best before it beat, so it never reads wrong beside a higher overall best', t);
 
     // Labels that contradicted each other: "301 → 300.7 · up".
     const lt = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'backSquat', sets: [{ w: w * LB, r, rir: 1, warm: false }] }] });
@@ -272,9 +276,9 @@ function strongCsv() {
     ok(rt.f3.every(n => n <= 5) && rt.f3rir, 'the beginner full body has 5 exercises a day, all 2 or more reps in reserve', rt);
     ok(rt.lib.length === 6, 'sumo deadlift, pause squat, paused bench, floor press, power clean, and kettlebell swing are in the library', rt.lib);
     // First-run pick of the beginner plan: Plan says where it is under the usual range.
-    await ev(() => { const L = window.__ironlog; const r = L.routineFromTemplate('full3'); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.fitTargets(r); L.state.settings.onboarded = true; L.state.settings.hidden = []; L.ui.tab = 'program'; L.ui.folds['program:pvol'] = true; L.render(); });
+    await ev(() => { const L = window.__ironlog; const r = L.routineFromTemplate('full3'); L.state.routines = [r]; L.state.activeRoutineId = r.id; L.invalidate(); L.state.settings.onboarded = true; L.state.settings.hidden = []; L.ui.tab = 'program'; L.ui.folds['program:pvol'] = true; L.render(); });
     const note = await ev(() => { const n = document.getElementById('planUsual'); return n ? n.innerText : null; });
-    ok(note && /Under the usual range in this plan: .*of 10/.test(note), 'Plan, Weekly Volume names muscles the fitted plan puts under the usual range', note);
+    ok(note && /Under the usual range in this plan: .*of 10/.test(note), 'Plan, Weekly Volume names muscles the plan holds under the usual range', note);
     const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); return document.getElementById('view').innerText; });
     ok(!/Under the usual range/.test(st), 'and nowhere else: Stats stays measured against the plan', null);
     // kg example, Enter in Type sets, how-to link, the equipment sheet.

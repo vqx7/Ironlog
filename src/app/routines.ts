@@ -6,7 +6,7 @@
 
 import type { Day, Plan, PlanItem, Profile, Routine, WeekPlan } from './types';
 import type { ExerciseLike, Model } from './model';
-import { uid, EPS, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
+import { uid, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
 import { STEP_LB } from './units';
 import { EXIn, activeOf, activeRoutineIn, profIn, rirHalfOnIn } from './model';
 import { isCompound, libExercises, profHeavy } from './library';
@@ -298,9 +298,12 @@ type RoutineLike = {
   }[];
 };
 
-/* Weekly numbers (planned volume, adherence, the week bar) assume one cycle day
-   per calendar day. A 7-day cycle is therefore exactly 1x; a 4-day cycle runs
-   1.75 times a week. */
+/* A cycle runs one of its days a calendar day, so a 4-day cycle comes round
+   1.75 times a week on average, and a 7-day one exactly once. Two numbers come
+   of it, for two questions: the hard sets a week a plan holds are this average
+   (plannedSetsIn); the workouts a week must have to count as met are the
+   fewest the cycle gives any week (plannedPerWeek). */
+/** How many times a week each day of a routine comes round, on average: once on a weekly schedule. */
 export function weekFactor(R: RoutineLike): number {
   return R.schedule === 'weekly' ? 1 : WEEK_DAYS / Math.max(1, R.days.length);
 }
@@ -334,21 +337,29 @@ export function nextTrainIdx(R: RoutineLike, i: number): number {
   return i;
 }
 
-/* A cycle that is not 7 days long plans a fraction a week: an every-other-day
-   routine (5 x 5) 3.5, done in weeks of 4 and 3. The week counts as on plan at
-   the whole number below (V's call of 2026-10-18: rounded to 4, a lifter
-   doing exactly what the routine says would never build a streak, and the
-   ring would read 3 of 4 every other week). One rule for the ring,
-   This week, the streak and adherence. A routine that trains plans at least
-   one a week, however long its cycle: rounded down alone, a cycle of one
-   training day in nine would plan none and lose its ring. */
-/** Training days a week, for a weekly schedule or a cycle. */
+/* A cycle that is not 7 days long gives some weeks more training days than
+   others: push, pull, legs, rest, rest puts 3 to 5 in a week. A week asks for
+   the fewest any seven days of the cycle hold (V), so a lifter
+   who follows it to the day meets every week, whichever day the week starts
+   on. Asked for the average, or for that rounded down, 19 weeks done to the
+   letter would read as a streak of 4. One rule for the ring, This week, the
+   streak and adherence. A routine that trains asks at least one a week,
+   however long its cycle. */
+/** The workouts a week of a routine asks for: those of a weekly schedule, or the fewest any seven days of a cycle hold. */
 export function plannedPerWeek(R: RoutineLike): number {
-  const n = trainDaysOf(R);
   // A fixed-weekday routine plans each day's workouts: two on a day that holds a second.
   if (R.schedule === 'weekly') return R.days.reduce((a, d) => a + dayParts(d).length, 0);
-  return n ? Math.max(1, Math.floor(n * weekFactor(R) + EPS)) : 0;
+  if (!trainDaysOf(R)) return 0;
+  const n = R.days.length;
+  const from = R.days.map(
+    (_, i) => Array.from({ length: WEEK_DAYS }, (_, k) => R.days[(i + k) % n]).filter(isTrainDay).length
+  );
+  return Math.max(1, Math.min(...from));
 }
+
+/** The workouts a week a routine comes to on average, which its planned sets a week are of. */
+export const workoutsAWeek = (R: RoutineLike): number =>
+  R.schedule === 'weekly' ? plannedPerWeek(R) : trainDaysOf(R) * weekFactor(R);
 
 /** The plan a log is on, as its weeks are read against it (weeks.ts): the routine in use and the workouts it plans a
     week, one at least; in Freestyle no routine ('') and one a week. */
@@ -733,30 +744,17 @@ export function basePlanIn(M: Model, exId: string, R?: Routine | null, dayId?: s
 }
 
 /* Planned hard sets. A planned set counts only if its target RIR
-   would make it hard (3 or less, or every set when RIR is off), the same test
-   as a logged set, so a plan at RIR 4 never sets a weekly target that
+   would make it hard (HARD_RIR or less, or every set when RIR is off), the same test
+   as a logged set, so a plan past HARD_RIR never sets a weekly target that
    logging it could never meet. In a deload week each exercise is half its sets,
    rounded up, as the sessions are. */
 function planHardIn(M: Model, it: { rir: number | string }): boolean {
   return M.s.settings.rirMode === 'off' || !(+it.rir > HARD_RIR);
 }
 
-// A planned set at RIR 4 to 5 counts half with the setting on, as logged ones do.
+// A planned set past HARD_RIR counts half with the setting on, as logged ones do.
 export function planCreditIn(M: Model, it: { rir: number | string }): number {
   return planHardIn(M, it) ? 1 : rirHalfOnIn(M) && +it.rir <= RIR_CALL_TOP ? HALF_SET : 0;
-}
-
-/* How many times a week each training day of a routine comes round: once on
-   a weekly schedule; on a cycle, the whole sessions the week plans
-   (plannedPerWeek) shared over its training days (V 2026-10-18: the
-   planned sets follow the sessions a week counts as on plan, so Strength
-   5 x 5, every other day, plans three sessions' worth, 39 hard sets, where
-   three and a half would read 46 and tell a lifter on plan to do every
-   planned set). */
-/** How many times a week each training day of a routine comes round. */
-export function dayShare(R: RoutineLike): number {
-  const n = trainDaysOf(R);
-  return R.schedule === 'weekly' ? 1 : n ? plannedPerWeek(R) / n : 0;
 }
 
 /* Adds one day's planned hard sets per muscle into `out`, each counted f
@@ -783,7 +781,7 @@ function addItemsCredit(
   }
 }
 /* Planned sets per muscle are one count everywhere (the weekly plan, a day's sets in Plan, Pick for me): hard sets
-   only, as the weekly plan counts them, so a day planned at RIR 4 counts its sets as the weekly plan does. */
+   only, as the weekly plan counts them, so a day planned past HARD_RIR counts its sets as the weekly plan does. */
 /** The hard sets planned items give each muscle (above): helpers at HELPER_CREDIT, or the main muscles alone (`direct`). */
 export function itemsCreditIn(
   M: Model,
@@ -804,29 +802,17 @@ export function dayCreditIn(M: Model, d: Day): Record<string, number> {
   return out;
 }
 
-/* A muscle's planned hard sets a week: each day's as often as it comes round
-   (dayShare), so the coach can tell a plan short of a muscle's target from
-   one that already reaches it. `share` reads the plan another way, each day
-   of a cycle coming round 7 divided by its length times a week (weekFactor),
-   as builds before r54 read it: the targets a
-   first-run pick fitted by that reading are refitted from it (refitIn). */
-/** Planned hard sets a week for each muscle, from a routine (each day `share` times a week, dayShare unless given). */
-export function plannedSetsIn(M: Model, routine: Routine | NewRoutine, share?: number): Record<string, number> {
+/** Planned hard sets a week for each muscle, from a routine: each day's as often as it comes round on average (weekFactor). */
+export function plannedSetsIn(M: Model, routine: Routine | NewRoutine): Record<string, number> {
   const out: Record<string, number> = {};
-  const f = share ?? dayShare(routine);
+  const f = weekFactor(routine);
   for (const d of routine.days) addDayCredit(M, d, f, out);
   return out;
 }
 
-/** A routine's planned hard sets a week (a deload week's halved per exercise). */
+/** A routine's planned hard sets a week, on average (a deload week's halved per exercise). */
 export function planSetsPerWeekIn(M: Model, R: Routine, deload?: boolean): number {
-  const n = R.days.reduce(
-    (a, d) =>
-      a +
-      (d.rest
-        ? 0
-        : d.items.reduce((x, it) => x + planCreditIn(M, it) * (deload ? lighterSets(+it.sets) : +it.sets), 0)),
-    0
-  );
-  return Math.round(n * dayShare(R));
+  const items = R.days.flatMap(d => (d.rest ? [] : d.items));
+  const sets = (it: PlanItem): number => (deload ? lighterSets(+it.sets) : +it.sets);
+  return items.reduce((a, it) => a + planCreditIn(M, it) * sets(it), 0) * weekFactor(R);
 }

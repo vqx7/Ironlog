@@ -898,7 +898,7 @@ export function logClear(): void {
 // a session is logged or an account brings a log, every setting is the
 // person's own, and a snapshot left from earlier is thrown away unused.
 /** Whether this is still a first run: nothing picked, logged or signed in, so the demo's settings are not yet anyone's own. */
-export const demoFirstRun = (): boolean => !state.settings.onboarded && !realCount(state) && !state.draft;
+const demoFirstRun = (): boolean => !state.settings.onboarded && !realCount(state) && !state.draft;
 /** Keeps the settings aside when the demo is loaded on a first run. */
 export function demoKeep(): void {
   if (!demoFirstRun() || state.sessions.some(x => x.demo)) return;

@@ -66,20 +66,19 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     const os1 = await ev(() => { const L = window.__ironlog; return [L.overSets(3, { sets: 3 }), L.overSets(3, { sets: 4 }), L.overSets(1, { sets: 3 }), L.overSets(2, { sets: 2 }, 'hold')]; });
     ok(os1[0] === 'over 3 sets' && os1[1] === 'over your first 3 sets' && os1[2] === 'in one set' && os1[3] === 'over 2 holds', 'overSets: "over 3 sets" when 3 is all there are, "your first 3" only with a 4th', os1);
 
-    // 1g. PRs: a weaker set at a heavier load is not a PR; a band's best is named as that, not as the best estimate.
+    // 1g. PRs: a heavier set is measured against a longer one as if that one had stopped at 12 reps, where estimates are trusted.
     await seed({ ss: [['2026-10-01', 'bench', [[75, 15, 0]], [8, 15]], ['2026-10-08', 'bench', [[80, 10, 0]], [8, 15]]] });
-    const pr = await ev(() => { const L = window.__ironlog; return { big: L.prsWithin(30).filter(p => p.date === '2026-10-08').map(p => p.type), names: [L.prName({ value: 30, prevAll: 31, bb: 2 }), L.prName({ value: 32, prevAll: 31, bb: 2 }), L.prName({ value: 30, prevAll: null, bb: 1 })] }; });
-    /* 80 x 10 is about 107 by the estimate. r34.2 read 75 x 15 at 15 to failure, about 112, so 80 x 10 was weaker and
-       nothing was announced. Since r72 (V, 2026-11-04, R72-4: "Count heavier as PR") a set past 12 reps to failure
-       reads no stronger than at 12, where the estimates are trusted: 75 x 15 reads 105, so 80 x 10, heavier, is a
-       Weight PR. */
+    const pr = await ev(() => { const L = window.__ironlog; return { big: L.prsWithin(30).filter(p => p.date === '2026-10-08').map(p => p.type), est: L.allTimeBests('bench').est.v }; });
+    /* 80 x 10 is about 107 by the estimate, and 75 x 15, read rep for rep, 112. V, 2026-11-04 (R72-4: "Count heavier as
+       PR"): a set past 12 reps reads no stronger than at 12, 105, so 80 x 10, heavier, is a Weight PR, and it is what
+       All-Time Bests shows as the best estimate. */
     ok(JSON.stringify(pr.big) === '["Weight PR"]', '80 x 10 after 75 x 15 to failure is a Weight PR in Recent PRs, 75 x 15 read at 12 to failure (r72, R72-4; r34.2 to r71: no PR)', pr.big);
-    ok(pr.names[0] === 'Best for 6 to 10 Reps to Failure' && pr.names[1] === 'Best Estimate' && pr.names[2] === 'Best Estimate', 'a best only for its reps is "Best for 6 to 10 reps"; "Best estimate" only when it beats every earlier estimate', pr.names);
+    ok(Math.abs(pr.est / 0.45359237 - 80 * 36 / 27) < 1e-6, 'and All-Time Bests shows its estimate as the best', pr.est);
 
     // 1h. A heavier load with the reps in range is never read as down.
-    await seed({ ss: [['2026-09-13', 'latPulldown', [[90, 14, 1], [90, 14, 1], [90, 13, 1]], [8, 15]], ['2026-09-20', 'latPulldown', [[90, 15, 1], [90, 14, 1], [90, 14, 1]], [8, 15]], ['2026-09-27', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-04', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-10', 'latPulldown', [[95, 12, 1], [95, 11, 1], [95, 10, 1]], [8, 15]]] });
-    const lu = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.latPulldown; const h = L.exHeadline('latPulldown'); return { falling: st.falling, loadUp: st.loadUp, pct: st.pct, head: typeof h === 'string' ? h : JSON.stringify(h) }; });
-    ok(!lu.falling && (lu.loadUp || lu.pct >= 0) && !/\bdown\b|recovery/i.test(lu.head), 'lat pulldown 90 x 14 to 95 x 10 to 12, in the 8 to 15 range: not falling, no "down, look at recovery"', lu);
+    await seed({ ss: [['2026-08-23', 'latPulldown', [[90, 13, 1], [90, 12, 1], [90, 12, 1]], [8, 15]], ['2026-08-30', 'latPulldown', [[90, 13, 1], [90, 13, 1], [90, 12, 1]], [8, 15]], ['2026-09-06', 'latPulldown', [[90, 14, 1], [90, 13, 1], [90, 13, 1]], [8, 15]], ['2026-09-13', 'latPulldown', [[90, 14, 1], [90, 14, 1], [90, 13, 1]], [8, 15]], ['2026-09-20', 'latPulldown', [[90, 15, 1], [90, 14, 1], [90, 14, 1]], [8, 15]], ['2026-09-27', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-04', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-10', 'latPulldown', [[95, 12, 1], [95, 11, 1], [95, 10, 1]], [8, 15]]] });
+    const lu = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.latPulldown; return { word: st.trend.word, n: st.trend.n, head: String(L.exHeadline('latPulldown')).replace(/<button[\s\S]*?<\/button>/g, '') }; });
+    ok(lu.n === 8 && !['down', 'flat', 'early'].includes(lu.word) && !/\bdown\b|recovery/i.test(lu.head), 'lat pulldown 90 x 14 to 95 x 10 to 12, in the 8 to 15 range: not down, and no word of recovery', lu);
 
     // 1i. A lift weeks off has no trend direction, no projection, and says when it was last done.
     await seed({ ss: [['2026-07-23', 'bench', [[175, 8, 1], [175, 8, 1], [175, 7, 1]], [6, 10]], ['2026-07-30', 'bench', [[180, 8, 1], [180, 8, 1], [180, 7, 1]], [6, 10]], ['2026-08-06', 'bench', [[185, 8, 1], [185, 8, 1], [185, 7, 1]], [6, 10]], ['2026-08-13', 'bench', [[190, 8, 1], [190, 8, 1], [190, 8, 1]], [6, 10]]] });
@@ -424,10 +423,10 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       const L = window.__ironlog; const s = L.state; s.settings.unit = 'kg';
       const mk = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bss', rr: [6, 12], sets: sets.map(([w, r, rir]) => ({ w, r, rir, done: true })) }] });
       s.sessions = [mk('a', '2026-08-12', [[22, 10, 1]]), mk('b', '2026-09-02', [[22, 14, 4], [24, 6, 1]]), mk('c', '2026-09-09', [[24, 7, 1], [24, 6, 1]])]; s.draft = null; L.state = L.normalize(s); L.invalidate();
-      return L.IDX().prs.filter(p => p.date === '2026-09-09' && p.type === 'e1RM').map(p => L.prName(p));
+      return L.IDX().prs.filter(p => p.date === '2026-09-09').map(p => p.type);
     });
-    // Aug 12: 22 x 10 @1 is 11 to failure, Epley 30.07 kg. Sep 9: 24 x 7 @1 is 8 to failure, Brzycki 29.79 kg: under it.
-    ok(cf14.every(n => n !== 'Best estimate'), 'C-F14: 24 x 7 (29.8 kg estimated) after 22 x 10 (30.1) is never called "Best estimate"', cf14);
+    // By weight and reps: Aug 12's 22 x 10 is 29.3 kg (Brzycki), Sep 2's 22 x 14 more; Sep 9's 24 x 7 is 28.8, under both.
+    ok(!cf14.includes('e1RM'), 'C-F14: 24 x 7 (28.8 kg estimated) after 22 x 10 (29.3) is never called "Best Estimate"', cf14);
 
     // C-F17: Save on the weigh-in card with the field empty takes the grey number, as every grey number does.
     const cf17 = await ev(async () => {
@@ -441,14 +440,16 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     });
     ok(cf17.card && cf17.today.length === 1 && cf17.today[0] === 174, 'C-F17: the weigh-in card\'s Save with the field empty logs the grey 174 lb', cf17);
 
-    // A3: the bodyweight rate says the dates it covers, not "the last 42 days".
-    const a3 = await ev(() => {
-      const L = window.__ironlog; const s = L.state; s.bodyweights = []; for (let i = 0; i < 40; i += 2) s.bodyweights.push({ id: 'bw' + i, date: L.addDays('2026-07-04', i), kg: (180 + i * 0.05) * 0.45359237 });
+    // A3: the bodyweight rate says the weeks it covers and its margin; one with no weigh-in for weeks says none (2.97).
+    const a3at = from => ev(from => {
+      const L = window.__ironlog; const s = L.state; s.bodyweights = []; for (let i = 0; i < 40; i += 2) s.bodyweights.push({ id: 'bw' + i, date: L.addDays(from, i), kg: (180 + i * 0.05) * 0.45359237 });
       L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      // Body's own lines: since 2.90 its fold also says the rate, alone, so the dates are read where they are said.
-      const m = ((document.querySelector('#view [data-mkey="body"] .sec-b') || {}).innerText || '').match(/(?:[+−-][\d.]+\s(?:lb|kg) a week|Flat)[^\n]*/); return m ? m[0] : '';
-    });
-    ok(/(?:a week|Flat), \w{3} \d+ to \w{3} \d+/.test(a3) && !/last \d+ days/.test(a3), 'A3: the bodyweight rate names its dates ("+0.1% per week, Jul 4 to ...")', a3);
+      // Body's own lines: since 2.90 its fold also says the rate, alone, so the margin is read where it is said.
+      const p = [...document.querySelectorAll('#view [data-mkey="body"] .sec-b p')].find(x => /a week|weekly change/.test(x.textContent)); return p ? { t: p.innerText.replace(/\s+/g, ' ').trim(), tip: (p.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '' } : { t: '', tip: '' };
+    }, from);
+    const a3 = await a3at('2026-09-01'), a3old = await a3at('2026-07-04');
+    ok(/^(Up|Down) about [\d.]+ (lb|kg) a week, give or take [\d.]+\./.test(a3.t) && /weigh-ins of the last 6 weeks/.test(a3.tip), 'A3: the bodyweight rate says its margin, and the weeks it covers behind its i', a3);
+    ok(a3old.t === 'Weigh in to see your weekly change.', 'A3: with no weigh-in for two months it says no rate', a3old);
 
     // A9: Volume says one count this week, regions at their minimum, not a second "hard sets" total.
     const a9 = await ev(() => {
@@ -465,7 +466,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });
-    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '25%'];
+    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best Estimate', '25%'];
     ok(need.every(w => guide.includes(w)), 'the Guide covers breaks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 25% cap on a move up in one workout', need.filter(w => !guide.includes(w)));
 
     // A16: wording found repeated or odd.

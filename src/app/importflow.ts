@@ -39,7 +39,7 @@ import { log, unreadableForget, unreadableRaw } from './storage';
 import { arr, parseJson } from './records';
 import { cloudStop } from './sync';
 import { realCount } from './chunks';
-import { activeRoutine, actualAvg4, appU, EX, IDX, invalidate, saidLoad } from './live';
+import { activeRoutine, appU, EX, IDX, invalidate, saidLoad } from './live';
 import { cloud, setState, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
 import type { CardioEntry, Exercise, Unit } from './types';
@@ -49,7 +49,6 @@ import { isDayLabel, machineLabels, newItem } from './display';
 import { closeModal, confirmBox, openModal, render, renderModal } from './page';
 import { say, sayWith } from './toast';
 import { parkSettle } from './park';
-import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pickName } from './machines';
 import { pageTo } from './frame';
@@ -1006,8 +1005,6 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             x.dayIdx = R.days.indexOf(d);
             x.free = undefined;
           }
-          invalidate();
-          fitTargets(R, actualAvg4());
         }
       },
       { undo: true }

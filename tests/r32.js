@@ -245,22 +245,22 @@ const seed = (L, unit, exId, list, rr) => {
     await P.ctx.close();
   }
   {
-    // 200: the same press with no deload in between is stalled; a raise held at the top of its range is told to add load.
+    // 200: the same press with no deload in between shows no gain; a raise held at the top of its range is told its next target has more weight.
     const P = await open(FILE, { browser, clock: '2026-09-28T10:00:00' });
     const r = await P.page.evaluate(([seedS]) => {
       const seed = eval(seedS); const L = window.__ironlog; const out = {};
-      const dates = [0, 7, 14, 21, 28, 35].map(k => { const d = new Date(Date.UTC(2026, 7, 17 + k)); return d.toISOString().slice(0, 10); });
+      const dates = [0, 7, 14, 21, 28, 35, 42, 49, 56].map(k => { const d = new Date(Date.UTC(2026, 6, 27 + k)); return d.toISOString().slice(0, 10); });
       seed(L, 'kg', 'ohp', dates.map((d, i) => [d, i % 2 ? [[60, 5], [60, 5], [60, 4]] : [[60, 6], [60, 6], [60, 6]]]), [6, 8]);
-      out.ohp = L.IDX().exStats.ohp.stalled; out.ohpTrend = L.liftTrend('ohp');
+      out.ohp = L.IDX().exStats.ohp.trend.word; out.ohpTrend = L.liftTrend('ohp');
       L.state.sessions = []; seed(L, 'kg', 'dbLateral', dates.map(d => [d, [[10, 15], [10, 15], [10, 15]]]), [12, 15]);
-      const R = L.activeRoutine(); R.days[0].items = [{ uid: 'lat', exId: 'dbLateral', sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 60, inc: 2.5, ss: null }]; L.invalidate();
-      // Targets met, so the Coach reaches the stall (volume shortfalls come first).
-      for (const m in L.state.settings.bands) L.state.settings.bands[m] = [0, 20]; L.invalidate();
-      out.lat = L.IDX().exStats.dbLateral.stalled; out.coach = L.coach().text;
+      const R = L.activeRoutine(); R.days[0].items = [{ uid: 'lat', exId: 'dbLateral', sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 60, inc: 2.5, ss: null }];
+      // One day a week, all of it done, so the coach reaches the lift (workouts and sets short come first).
+      R.days.slice(1).forEach(d => { d.rest = true; d.items = []; }); L.invalidate();
+      out.lat = L.IDX().exStats.dbLateral.trend.word; out.coach = L.coach().text;
       return out;
     }, [seed.toString()]);
-    ok(r.ohp === true && !/· up\b/.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 6 weeks is stalled, not "up"', r);
-    ok(r.lat === true && /at the top of its range/.test(r.coach) && /due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told they are due a step up, not to change the range', r.coach);
+    ok(r.ohp !== 'up' && !/\bup\b/i.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 8 weeks is never said to be up', r);
+    ok(r.lat === 'flat' && /no gain over 8 weeks\. Its next target has more weight\./.test(r.coach) && !/rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told their next target has more weight, not to change the range', r.coach);
     await P.ctx.close();
   }
   {
@@ -383,11 +383,11 @@ const seed = (L, unit, exId, list, rr) => {
       const a = L.suggest('ohp', { sets: 5, repMin: 5, repMax: 5, rir: 2, inc: 2.5 }, {}); out.w1 = { w: a.w, aim: a.tgt && a.tgt.repMin, text: a.text };
       seed(L, 'lb', 'deadlift', [['2026-10-03', [[95, 5]]]], [5, 5]);
       const b = L.suggest('deadlift', { sets: 1, repMin: 5, repMax: 5, rir: 2, inc: 5 * 0.45359237 }, {}); out.w1b = { w: Math.round(b.w / 0.45359237 * 100) / 100, text: b.text };
-      // W2: one good day does not make a lift stalled.
+      // W2: one good day does not make the days after it a fall.
       L.state.settings.unit = 'kg';
       const sq = [[6, 5, 5, 4], [6, 5, 5, 4], [8, 8, 7, 7], [6, 6, 5, 5], [7, 6, 6, 5], [7, 6, 6, 5]];
       seed(L, 'kg', 'backSquat', sq.map((rs, i) => [new Date(Date.UTC(2026, 7, 25 + i * 7)).toISOString().slice(0, 10), rs.map(r => [140, r, 2])]), [5, 8]);
-      out.w2 = { stalled: L.IDX().exStats.backSquat.stalled, head: L.exHeadline ? L.exHeadline('backSquat') : '' };
+      out.w2 = { word: L.IDX().exStats.backSquat.trend.word, head: L.exHeadline ? L.exHeadline('backSquat') : '' };
       // W6: a bad day at a load done in the range asks for the range again.
       seed(L, 'kg', 'bench', [['2026-09-26', [[100, 7, 2], [100, 7, 2], [100, 6, 2], [100, 6, 2]]], ['2026-10-03', [[100, 5, 2], [100, 5, 2], [100, 4, 2], [100, 4, 2]]]], [6, 10]);
       const c = L.suggest('bench', { sets: 4, repMin: 6, repMax: 10, rir: 2, inc: 2.5 }, {}); out.w6 = { w: c.w, kind: c.tgt && c.tgt.kind, aim: c.tgt && c.tgt.repMin, target: c.target, text: c.text };
@@ -409,19 +409,11 @@ const seed = (L, unit, exId, list, rr) => {
       const f = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, inc: 5 * 0.45359237 }, {}); out.w8 = { w: f.w / 0.45359237, text: f.text };
       const g = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, inc: 5 * 0.45359237 }, { light: true }); out.w8l = g.w / 0.45359237;
       L.state.settings.unit = 'kg'; L.invalidate();
-      // W4: a Lighter day's 90 x 12 after 100 x 8 is not a PR. r32 kept every
-      // PR off lighter days; since r53 (V, 2026-10-18: a PR is a PR whatever
-      // the day) a lighter day's sets are read like any day's, and only a set
-      // stronger than every earlier one is counted and announced (big). This
-      // set is weaker (90 x 12 to failure scores 126, 100 x 8 at 1 in reserve
-      // 129), so it is still no PR anywhere a lifter looks: the counted list,
-      // Recent PRs and the recap all read big ones only. Until r72 the set
-      // here was rated 3 in reserve, which the PR score ignored past 12 reps
-      // to failure; since r72 (387-B4, then V's R72-4: read no further than
-      // 12 to failure) it scores as 90 x 12 to failure either way, 126, under
-      // 100 x 8's 129: no PR rated 3 either (out.w4r3).
+      // W4: a Lighter day's set is read like any day's (V, 2026-10-18: a PR is a PR whatever the day), and only one
+      // stronger than every earlier one is counted and announced (big), by its weight and reps alone (V, 2026-12-26):
+      // 90 x 11 scores 123, under 100 x 8's 124.1, and a rating of 3 in reserve moves neither.
       seed(L, 'kg', 'bench', [['2026-09-26', [[100, 8, 1]]]], [6, 10]);
-      L.state.sessions.push({ id: 'lt', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'A (lighter)', routineId: '', notes: '', light: true, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 12, rir: 0, warm: false, drop: false }] }] }); L.invalidate();
+      L.state.sessions.push({ id: 'lt', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'A (lighter)', routineId: '', notes: '', light: true, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 11, rir: 0, warm: false, drop: false }] }] }); L.invalidate();
       out.w4 = L.IDX().prs.filter(x => x.date === '2026-10-03' && x.big).length;
       L.state.sessions.find(x => x.id === 'lt').ex[0].sets[0].rir = 3; L.invalidate();
       out.w4r3 = L.IDX().prs.filter(x => x.date === '2026-10-03' && x.big).length;
@@ -430,7 +422,7 @@ const seed = (L, unit, exId, list, rr) => {
     // A 5% step: 50 x 5 gives 3 at 52.5.
     ok(r.w1.w === 52.5 && /for 5 reps\. 3 or more is fine at first\./.test(r.w1.text), 'W1: 5 x 5 at 50 kg goes to 52.5 for 5s, 3 or more fine at first', r.w1);
     ok(Math.abs(r.w1b.w - 100) < 1e-6 && !/building to/.test(r.w1b.text), 'W1: a 1 x 5 deadlift at 95 lb goes to 100', r.w1b);
-    ok(r.w2.stalled === false, 'W2: squat 20, 20, 30, 22, 24, 24 working reps at 140 is not stalled by its one good day', r.w2);
+    ok(!['down', 'flat'].includes(r.w2.word), 'W2: squat 20, 20, 30, 22, 24, 24 working reps at 140 reads neither down nor as no gain for its one good day', r.w2);
     // Since r54 (V's one rule) a session clearly under its usual repeats the target, so this bad day is "below usual" and the target is the one it had.
     ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100\skg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
     ok(r.w6b.w === 60 && r.w6b.kind === 'load' && r.w6b.aim === 15 && /15\+ reps in every set/.test(r.w6b.target), 'W6b: 15, 15, 15 then 14, 14, 14 on a 15 to 20 range, within 3% so it counts: stay at 60 and get back to 15+ in every set, not "43+ reps"', r.w6b);
@@ -438,8 +430,8 @@ const seed = (L, unit, exId, list, rr) => {
     ok(/Beat 24 reps over 4 sets at 100\skg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
     ok(!/·/.test(r.w7), 'W7: three sessions in 4 days get no trend word', r.w7);
     ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5\slb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);
-    ok(r.w4 === 0, 'W4: a Lighter Day\'s 90 x 12 to failure, weaker than 100 x 8, is not a PR', r.w4);
-    ok(r.w4r3 === 0, 'W4: the same 90 x 12 with 3 in reserve is no PR either, read no further than 12 to failure (r72, R72-4, V 2026-11-04)', r.w4r3);
+    ok(r.w4 === 0, 'W4: a Lighter Day\'s 90 x 11, weaker than 100 x 8, is not a PR', r.w4);
+    ok(r.w4r3 === 0, 'W4: the same 90 x 11 rated 3 in reserve is no PR either: a rating never makes one', r.w4r3);
     await P.ctx.close();
   }
   {

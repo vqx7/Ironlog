@@ -1,99 +1,148 @@
-/* The weekly set targets fitted to a routine on a first run (V:
-   "targets that can actually be met"). When a new person picks a ready-made routine,
-   imports their log or loads the demo, and the weekly targets are still the
-   defaults, each muscle's minimum comes down to what the routine plans
-   (whole sets), so following it is on target. The maximums and the
-   evidence-based defaults stay as they are for everyone else; Settings,
-   Weekly set targets raises them as sets are added. These change the log:
-   each is called inside a change given to `act`; the one read at start
-   (oldFloors) only reads it, and the start writes what it gives in `act`. */
+/* A muscle's weekly target, and whether a week's sets meet it: one answer, read by the coach, Stats, the map, Plan
+   and Pick for me. The number to reach is the lifter's own where they typed one; else a raised priority muscle's (Your
+   training); else what the plan in use holds for the muscle, no more than the bottom of its usual range. It is worked
+   out as it is read, never stored, so the same routine reads the same however it came to be the one in use, and a set
+   added to the plan moves it that day. With nothing planned for a muscle and no number set, its sets are counted with
+   no number. */
 
-import { BANDS, MK, TRACK_ONLY } from './library';
-import { defaultRoutine } from './routines';
+import type { MuscleKey, Settings } from './types';
+import type { Model } from './model';
+import { activeRoutineIn, freeModeIn, profIn } from './model';
+import { BANDS, MK, TARGETED, TRACK_ONLY } from './library';
+import { plannedSetsIn } from './routines';
 import type { NewRoutine } from './routines';
-import type { Routine } from './types';
-import { starterRoutine } from './normalize';
-import { activeRoutine, defBand, fitFloors, plannedSets, prof } from './live';
-import { state } from './store';
+import { FOCUS_UP, MAINT_SHARE } from './profile';
+import { EPS, r1 } from './util';
 
-/* Targets fitted before r44 recorded no floors: once, on this
-   device's state at start, when every target is exactly what a first-run
-   pick of the routine in use, the starter or the old default gives, record
-   those floors. Any target that differs (typed) leaves it alone. Not in
-   normalize, which also runs inside the sync comparison and Undo. It only
-   reads the log, and the start records what it gives inside `act`, as every
-   change is made. */
-/** The floors of a fit made before r44 that are not recorded yet, or null. */
-export function oldFloors(): Record<string, number> | null {
-  const s = state.settings;
-  if (s.bandsFit || s.profile) return null;
-  const b = s.bands;
-  for (const R of [activeRoutine(), starterRoutine(), defaultRoutine()]) {
-    if (!R) continue;
-    const p = plannedSets(R);
-    const fit: Record<string, number> = {};
-    let ok = true;
-    for (const m of MK) {
-      const d = BANDS[m];
-      const lo = TRACK_ONLY.has(m) ? d[0] : Math.min(d[0], Math.floor(p[m] || 0));
-      if (b[m][0] !== lo || b[m][1] !== d[1]) {
-        ok = false;
-        break;
-      }
-      if (lo < d[0]) fit[m] = lo;
-    }
-    if (ok && Object.keys(fit).length) return fit;
-  }
-  return null;
+/** Hard sets a week, per muscle. */
+export type MuscleSets = Readonly<Record<string, number>>;
+
+/** A muscle's weekly target: the sets to reach, the most it is read to, and whose number it is: the lifter's, a raised priority muscle's, or the plan's. */
+export interface Target {
+  readonly lo: number;
+  readonly hi: number;
+  readonly by: 'own' | 'raised' | 'plan';
 }
 
-/** Fits the weekly targets to a routine on a first run (with what the log averaged, for a routine made from an import); whether a target changed. */
-export function fitTargets(
-  R: Routine | NewRoutine | null | undefined,
-  actual?: Readonly<Record<string, number>> | null
-): boolean {
-  if (!R) return false;
-  const b = state.settings.bands;
-  /* Still the defaults, or the defaults fitted to the starter routine (Log a
-     workout now fits them to the starter, and an import or a pick after that
-     must not leave targets measured against a routine no longer used). */
-  const same = (x: Readonly<Record<string, readonly number[]>>) =>
-    MK.every(m => b[m] && b[m][0] === x[m][0] && b[m][1] === x[m][1]);
-  /* The defaults are the profile's: with focus muscles set, those
-     targets are where a first-run pick starts. With no profile they are BANDS. */
-  const D: Record<string, readonly number[]> = {};
-  for (const m of MK) D[m] = defBand(m);
-  const foc = new Set(prof().focus || []);
-  // The targets a fit to routine r gives, by the one rule a fit is made by (fitFloors), to tell one already made.
-  const fitOf = (r: Routine | NewRoutine): Record<string, readonly number[]> => {
-    const fit = fitFloors(r);
-    const o: Record<string, readonly number[]> = {};
-    for (const m of MK) {
-      const lo = fit[m];
-      o[m] = lo != null && !foc.has(m) ? [lo, D[m][1]] : D[m];
-    }
-    return o;
-  };
-  if (!same(D) && ![starterRoutine(), defaultRoutine()].some(r => same(fitOf(r)))) return false;
-  const was = JSON.stringify(MK.map(m => b[m]));
-  for (const m of MK) b[m] = [D[m][0], D[m][1]];
-  /* actual (a routine made from an import): no minimum above what the
-     log itself averaged on a muscle the routine trains. A cycle's planned
-     sets a week and the weeks as trained never match exactly (2 days
-     alternating, 3 sessions a week, plans 2.8), and "Abs below target, add a set
-     to Plank" would be measured against the lifter's own program. A focus muscle keeps its raised target: raising it is
-     the point of the focus. Each floor is recorded (settings.bandsFit), so a
-     later focus change knows which targets are the app's; a focus muscle's
-     floor is recorded too, though not applied while it is a focus, so
-     taking the focus off later brings it to the plan. The
-     floors are fitFloors' (profile.ts), the one rule the refit of an
-     older fit reads too. */
-  const fit = fitFloors(R, actual);
-  for (const m of MK) {
-    const lo = fit[m];
-    if (lo != null && !foc.has(m)) b[m] = [lo, b[m][1]];
+/** Hard sets a week past which a muscle reads far above the usual range: Pelland 2025's least efficient tier starts there. */
+export const FAR_ABOVE = 30;
+
+/* ---------- whose number ---------- */
+
+/* A number the lifter typed or asked for is kept with the muscle named in ownTargets. One typed on a build that named
+   only the muscles with no target by default is known by its number, which is not the default; on one of TRACK_ONLY's
+   four such a number never counted, and still does not. */
+/** Whether a muscle's weekly target is the lifter's own number. */
+export function ownTargetIn(M: Model, m: MuscleKey): boolean {
+  const s = M.s.settings;
+  return (s.ownTargets || []).includes(m) || (!TRACK_ONLY.has(m) && !sameBand(s.bands[m], BANDS[m]));
+}
+const sameBand = (a: readonly number[], b: readonly number[]): boolean => a[0] === b[0] && a[1] === b[1];
+
+/** A raised priority muscle's weekly sets. */
+const raised = (m: MuscleKey): [number, number] => [
+  Math.round(BANDS[m][0] * FOCUS_UP),
+  Math.round(BANDS[m][1] * FOCUS_UP)
+];
+/** The most the app asks of a muscle by itself: the bottom of its usual range, or maintenance while others are raised. */
+const usualLo = (m: MuscleKey, focus: readonly string[]): number =>
+  focus.length ? Math.ceil(BANDS[m][0] * MAINT_SHARE) : BANDS[m][0];
+
+/** A muscle's weekly target on a plan of `planned` sets a week (null: no plan followed), or null with none. */
+export function targetIn(M: Model, m: MuscleKey, planned: MuscleSets | null): Target | null {
+  if (ownTargetIn(M, m)) {
+    const [lo, hi] = M.s.settings.bands[m];
+    return { lo, hi, by: 'own' };
   }
-  if (Object.keys(fit).length) state.settings.bandsFit = fit;
-  else delete state.settings.bandsFit;
-  return JSON.stringify(MK.map(m => b[m])) !== was;
+  const focus = profIn(M).focus || [];
+  if (focus.includes(m)) {
+    const [lo, hi] = raised(m);
+    return { lo, hi, by: 'raised' };
+  }
+  if (!planned || !TARGETED.has(m)) return null;
+  const lo = Math.min(usualLo(m, focus), Math.floor((planned[m] || 0) + EPS));
+  return lo > 0 ? { lo, hi: BANDS[m][1], by: 'plan' } : null;
+}
+
+/** The hard sets a week the plan in use holds per muscle, or null in Freestyle. */
+export function planNowIn(M: Model): MuscleSets | null {
+  const had = M.c._plans.get('now');
+  if (had !== undefined) return had;
+  const now = freeModeIn(M) ? null : plannedSetsIn(M, activeRoutineIn(M));
+  M.c._plans.set('now', now);
+  return now;
+}
+
+/** A muscle's weekly target now, by its key, or null with none (or for a key that is no muscle). */
+export function targetNowIn(M: Model, key: string): Target | null {
+  const m = MK.find(x => x === key);
+  return m ? targetIn(M, m, planNowIn(M)) : null;
+}
+/** Whether a muscle has a weekly target now. */
+export const hasTargetIn = (M: Model, key: string): boolean => !!targetNowIn(M, key);
+
+/* Pick for me and the balance radar weigh muscles against each other, so a muscle with no target needs a measure there:
+   the usual range, for the muscles lifters train directly for size. It is never said as a target. */
+/** The weekly sets a muscle is weighed by: its target, else its usual range, or null for one only counted. */
+export function measureIn(M: Model, key: string): { lo: number; hi: number } | null {
+  const t = targetNowIn(M, key);
+  if (t) return t;
+  const m = MK.find(x => x === key);
+  return m && TARGETED.has(m) ? { lo: BANDS[m][0], hi: BANDS[m][1] } : null;
+}
+
+/** The muscles a plan holds under the bottom of their usual range, where that is what their target follows, with what the range starts at. */
+export function underUsualIn(M: Model, planned: MuscleSets): { m: MuscleKey; got: number; usual: number }[] {
+  const focus = profIn(M).focus || [];
+  return MK.filter(m => TARGETED.has(m) && !ownTargetIn(M, m) && !focus.includes(m))
+    .map(m => ({ m, got: planned[m] || 0, usual: usualLo(m, focus) }))
+    .filter(x => r1(x.got) < x.usual);
+}
+
+/* ---------- met or not ---------- */
+
+/** A muscle is short of a target by this many sets or more: less than a set is a warm-up counted or a half-set helper, not a plan missed (a convention). */
+const SHORT_BY = 1;
+/** Whether a week's sets are short of a target, judged at the one decimal shown. */
+export const isShort = (v: number, lo: number): boolean => lo > 0 && (v <= 0 || r1(v) <= r1(lo - SHORT_BY));
+
+/** Whether a week's sets are above a target: past the most the lifter typed, or, on a target of the app's, far above the usual range. */
+export const isOver = (v: number, t: Pick<Target, 'hi' | 'by'>): boolean => r1(v) > (t.by === 'own' ? t.hi : FAR_ABOVE);
+
+/** Whether a muscle's status reads on target: met, on plan, or a least number of 0 the lifter set, which no sets meet. */
+export const metSt = (x: { st: string; lo: number }): boolean =>
+  x.st === 'in' || x.st === 'plan' || (x.st === 'none' && x.lo <= 0);
+
+/* ---------- targets an older build stored ---------- */
+
+/* Builds that stored the app's own targets wrote them over the lifter's numbers: a first pick of a routine brought each
+   minimum down to its plan (settings.bandsFit), and a raised muscle moved the others. Such a number is put back to the
+   default as the log is read, so what is left is only what the lifter typed. */
+/** A muscle's stored band as the lifter's own, or its default where it is one the app wrote. */
+export function ownBand(
+  m: MuscleKey,
+  band: [number, number],
+  s: Pick<Settings, 'profile' | 'ownTargets'>,
+  fit: unknown
+): [number, number] {
+  const [lo, hi] = BANDS[m];
+  if (TRACK_ONLY.has(m) || (s.ownTargets || []).includes(m)) return band;
+  const focus = s.profile?.focus || [];
+  const floor = fit && typeof fit === 'object' ? Object.entries(fit).find(([k]) => k === m)?.[1] : undefined;
+  const app = focus.includes(m) ? raised(m) : [Math.min(usualLo(m, focus), typeof floor === 'number' ? floor : lo), hi];
+  return sameBand(band, app) ? [lo, hi] : band;
+}
+
+/** Whether every stored band is what a first pick of a routine gave on a build that kept no record of it, for the start to put back to the defaults: the routine in use's, or one of those new installs began with. */
+export function unrecordedFitIn(M: Model, firsts: readonly NewRoutine[]): boolean {
+  const s = M.s.settings;
+  if (s.profile || (s.ownTargets || []).some(m => TARGETED.has(m))) return false;
+  if (MK.every(m => sameBand(s.bands[m], BANDS[m]))) return false;
+  return [activeRoutineIn(M), ...firsts].some(R => {
+    const p = plannedSetsIn(M, R);
+    return MK.every(m => {
+      const [lo, hi] = BANDS[m];
+      return sameBand(s.bands[m], [TRACK_ONLY.has(m) ? lo : Math.min(lo, Math.floor(p[m] || 0)), hi]);
+    });
+  });
 }

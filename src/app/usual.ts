@@ -3,8 +3,8 @@
    fewer sets than its plan gave it (short). Functions of a lift's exposures, which the analytics index builds. */
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
-import { EPS, EPS_SAME } from './util';
-import { LIGHTER_LOAD, floorOf, lighter, sameRR, trendE, USUAL_BEFORE, workLoad } from './formulas';
+import { EPS, EPS_SAME, mean } from './util';
+import { LIGHTER_LOAD, floorOf, lighter, sameRR, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -66,7 +66,7 @@ export function triedAt(x: Pick<Exposure, 'pts' | 'miss'>, w: number): (ExPoint 
 /** The load of a session its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
 export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, repMin: number): number {
   if (!x.pts.length) return Math.min(...(x.miss ?? []).map(p => p.w));
-  const w = workLoad(x.pts, repMin),
+  const w = workLoad(x.pts),
     g = x.goal?.w ?? w,
     floor = floorOf(repMin),
     there = triedAt(x, g);
@@ -103,35 +103,16 @@ const usualSets = (ref: readonly Exposure[]): number => {
   return mid(ref.map(q => setsAt(q, w)));
 };
 
-/* A session's strength reading, reps alone, over its first k sets at its
-   working load, as its target reads the first sets there (the engine's
-   tp), or null where it has none (tRaw, the same over every set there, is
-   null); and its reps a set over the same sets. So a set beyond the usual
-   never counts against a session (a fourth set of 5 after 11, 10 and 10
-   would bring the average under the usual and hold back a target the three
-   planned sets beat). */
-/* A set missed at the working load is one of those sets, read as 0 (V 2026-11-04: "count as 0 reps"): left out, 185
-   x 10, 10 and a missed set would read as full and ask 21+ reps, where 185 x 10, 10, 2 reads below its usual and
-   repeats 31+, so failing a set outright would set an easier target than two reps of it. Read as 0,
-   it is below its usual too and the target repeats; the load still never steps up on it (setsAt). */
+/* A session's strength reading over its first k sets at its working load, as its target reads the first sets there
+   (`read`, the same over every set there, null on a lift with no score); and its reps a set over the same sets. So a set
+   beyond the usual never counts against a session (a fourth set of 5 after 11, 10 and 10 would bring the average under
+   the usual and hold back a target the three planned sets beat). A set missed there is one of them and scores 0 (V
+   2026-11-04: "count as 0 reps"): left out, 185 x 10, 10 and a missed set would read as full and ask 21+ reps, where
+   185 x 10, 10, 2 reads below its usual and repeats 31+, so failing a set outright would set an easier target than two
+   reps of it. */
 function readingOf(q: Exposure, k: number): number | null {
-  if (q.tRaw == null) return null;
-  let sum = 0,
-    n = 0,
-    missed = 0;
-  for (const p of triedAt(q, q.topW).slice(0, k)) {
-    if (p.missed) {
-      missed++;
-      continue;
-    }
-    const t = trendE(p.load, p.r, 0);
-    if (t != null) {
-      sum += t;
-      n++;
-    }
-  }
-  // Every one of them missed reads 0 (on a one-set plan, falling back to the session's other sets, it would read as full).
-  return n + missed ? sum / (n + missed) : q.tRaw;
+  const at = triedAt(q, q.topW).slice(0, k);
+  return q.read != null && at.length ? mean(at.map(p => (p.missed ? 0 : scoreOf(p.load, p.r)))) : q.read;
 }
 function repsOf(q: Exposure, k: number): number {
   const at = triedAt(q, q.topW).slice(0, k);
@@ -141,7 +122,7 @@ function repsOf(q: Exposure, k: number): number {
 /** Whether a lift's session was at its usual load (a lift done at its
     usual load in a lighter week is not lighter): its working
     load not under the heaviest working load of its previous sessions in the
-    range (`ref`, up to three), and its strength reading, reps alone, no
+    range (`ref`, up to three), and its strength reading no
     further under theirs than USUAL_SHARE allows, each read over as many
     sets at the working load as theirs usually were (readingOf). The
     working load, not the heaviest set: by that, a lifter who opens with a
@@ -162,7 +143,7 @@ export function atUsualLoad(x: Exposure, ref: readonly Exposure[]): boolean {
     reads next, as on any day (idxShort). With a strength reading on
     it and on one of them, the usual-load test above. Without one (a timed
     hold, a lift with no estimate such as a hanging leg raise, a bodyweight
-    lift before any weigh-in, sets past 20 reps), the load says nothing on
+    lift before any weigh-in), the load says nothing on
     its own: a bodyweight leg raise is at its usual load on every day, and
     8 leg raises on a lighter day are no full session after 12s. So the
     working load must be no lighter than any of
@@ -172,7 +153,7 @@ export function atUsualLoad(x: Exposure, ref: readonly Exposure[]): boolean {
     not: the day's label stands. */
 export function atUsualWork(x: Exposure, ref: readonly Exposure[]): boolean {
   if (!ref.length) return false;
-  if (x.tRaw != null && ref.some(q => q.tRaw != null)) return atUsualLoad(x, ref);
+  if (x.read != null && ref.some(q => q.read != null)) return atUsualLoad(x, ref);
   const k = usualSets(ref);
   return ref.every(q => x.topW >= q.topW - EPS_SAME && repsOf(x, k) >= repsOf(q, k) * USUAL_SHARE);
 }
@@ -189,7 +170,7 @@ function setsHeldTo(usualSets: number, plan: number | null, saved: number | null
 
 /* V's one rule for every session: a lift's session sets its next target only when it did its usual load and
    reps for the sets it is held to (setsHeldTo); a session short of either still counts for the trend and PRs, and the
-   target repeats, and one short by its reading counts for stalls too (one with its sets skipped is left out, stallLeftOut). Short by its sets: fewer near its working load (setsAt) than it is held to. Short by its
+   target repeats. Short by its sets: fewer near its working load (setsAt) than it is held to. Short by its
    reading: at a working load no heavier than the sessions before it, its strength reading (else its reps a set) over
    those sets is more than USUAL_SHARE under the usual (readingOf), so a set beyond them never counts against it. The
    usual is the middle of it and the two sessions before it in the range not done lighter, so one session under it
@@ -259,7 +240,7 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
        them has one, so the 0 is never read. */
     const k = Math.min(usualN, want);
     const tr = (q: Exposure): number => readingOf(q, k) ?? 0;
-    if (x.tRaw != null && before.every(q => q.tRaw != null))
+    if (x.read != null && before.every(q => q.read != null))
       return tr(x) < usual(before.map(tr), tr(x)) * USUAL_SHARE - EPS ? 'reading' : undefined;
     // Reps a set over those sets (seconds on a hold).
     const per = (q: Exposure): number => repsOf(q, k);

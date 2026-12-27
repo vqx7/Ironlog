@@ -19,7 +19,7 @@ import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
-import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
+import { isMissed, DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
@@ -31,14 +31,15 @@ import {
   effW,
   EX,
   fmtWOf,
+  greyR,
   greyW,
+  IDX,
+  itemName,
+  lastRFor,
   liftU,
   saidLoad,
-  tapStep,
-  itemName,
   shownEx,
-  greyR,
-  lastRFor
+  tapStep
 } from './live';
 import { sessionShown, state } from './store';
 import {
@@ -97,6 +98,7 @@ import {
 } from './worksets';
 import { LIMITS } from './records';
 import { PICK_DAYS } from './analytics';
+import { TREND_SAID } from './trend';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
 
@@ -201,12 +203,13 @@ function askedNow(b: DraftBlock): string {
   return low != null ? `down to ${rowLoad(b, low)}` : targetText(b, raisedAt(b)) || '';
 }
 
-/** On a stalled lift not started yet, about 10% off in one tap (worksets.ts backOffAsk). The target beside it says what
+/** On a lift with no gain or a fall, not started yet, its word and about 10% off in one tap (worksets.ts backOffAsk). The target beside it says what
     the number covers ("per dumbbell"), so the button gives the load alone. */
 function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
   const sg = backOffAsk(d, b);
   if (sg?.w == null) return '';
-  return html`Stalled. <button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
+  const word = IDX().exStats[b.exId]?.trend.word;
+  return html`${word ? `${TREND_SAID[word]}. ` : ''}<button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
 }
 
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.
@@ -583,8 +586,7 @@ function blockPart(
       }</div></section>`;
 }
 
-const LOG_HELP_ON =
-  "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
+const LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
 
 const LOG_HELP =
   'W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.';

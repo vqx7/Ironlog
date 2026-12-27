@@ -4,7 +4,7 @@
    own double progression: a set adds reps until all reach the top of the
    range, then the load goes up one real step (progStep) and the reps start
    again lower. As in a real log, lifts move at different speeds: some climb
-   a rep a session, most a rep every few, a couple have stalled for the last
+   a rep a session, most a rep every few, a couple have held for the last
    few weeks and one has slipped. Every planned session is done, RIR sits at
    the plan's, so Stats shows what following a routine looks like: a few lifts
    moving, a few stuck, volume on target. Today is left open, so the next
@@ -22,7 +22,7 @@ import { platesMode } from './library';
 import { DEMO_WEEKS } from './importing';
 import { deloadNote } from './session';
 import { cleanSess } from './normalize';
-import { demoFirstRun, demoKeep } from './storage';
+import { demoKeep } from './storage';
 import { cloudStop } from './sync';
 import { activeRoutine, EX, exBarKg, lighterLoad, progStep, weekStart } from './live';
 import { acct, cloud, state, ui } from './store';
@@ -31,7 +31,6 @@ import { act } from './act';
 import { confirmBox, render } from './page';
 import { say } from './toast';
 import { parkSettle } from './park';
-import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
@@ -71,11 +70,11 @@ const LIFTER = {
 } as const;
 /* How a lift moves, by the order it first appears in the routine, as an intermediate's lifts do (V, 2026-12-13: no
    one PRs on every exercise every month): a few climbing a rep a session, most slowly (a rep every slowEvery sessions,
-   so a month often passes with none), stalled for the last stallDays, or slipping a rep a session over the last
-   fallDays; at most stallMax lifts stall and fallMax slip, the rest move slowly. */
-type Pace = 'climb' | 'slow' | 'stall' | 'fall';
-const PACES: readonly Pace[] = ['slow', 'climb', 'slow', 'slow', 'stall', 'slow', 'slow', 'climb', 'slow', 'fall'];
-const PACE = { slowEvery: 10, stallDays: 35, fallDays: 24, stallMax: 3, fallMax: 1 } as const;
+   so a month often passes with none), held for the last holdDays, or slipping a rep a session over the last
+   fallDays; at most holdMax lifts hold and fallMax slip, the rest move slowly. */
+type Pace = 'climb' | 'slow' | 'hold' | 'fall';
+const PACES: readonly Pace[] = ['slow', 'climb', 'slow', 'slow', 'hold', 'slow', 'slow', 'climb', 'slow', 'fall'];
+const PACE = { slowEvery: 10, holdDays: 35, fallDays: 24, holdMax: 3, fallMax: 1 } as const;
 /** The marked deload week, and the week with one day missed, in days back from this week (V's choice). */
 const BACK = { deload: 21, missed: 42 } as const;
 /** A deload's sessions: the reps in reserve. */
@@ -179,11 +178,11 @@ function deloadBlocks(items: readonly PlanItem[], prog: Record<string, Prog>): D
   });
 }
 
-/** A lift's pace, by how many lifts came before it and how many already stall or slip. */
+/** A lift's pace, by how many lifts came before it and how many already hold or slip. */
 function paceOf(prog: Record<string, Prog>): Pace {
   const all = Object.values(prog);
   const p = PACES[all.length % PACES.length] || 'slow';
-  if (p === 'stall' && all.filter(g => g.pace === 'stall').length >= PACE.stallMax) return 'slow';
+  if (p === 'hold' && all.filter(g => g.pace === 'hold').length >= PACE.holdMax) return 'slow';
   if (p === 'fall' && all.filter(g => g.pace === 'fall').length >= PACE.fallMax) return 'slow';
   return p;
 }
@@ -208,20 +207,20 @@ function demoBlocks(
        every set made the top, the load goes up one real step, which costs
        about a rep (2.5% on a compound) or two (5% on an isolation lift),
        so the estimate keeps climbing. Resetting reps to the bottom after
-       each step read as a stall. A wide range starts in its middle, where
+       each step read as a fall. A wide range starts in its middle, where
        a 90% load lands. */
     const repsAt = (lv: number, n: number) =>
       Array.from({ length: n }, (_, j) => Math.max(lo, Math.min(hi, lv - (j >= 2 && lv < hi ? 1 : 0))));
     // A bodyweight lift with no load to add climbs a rep every other
-    // session from the bottom: parked at the top it read as a stall.
+    // session from the bottom: parked at the top it read as no gain.
     const known = BASE_LB[it.exId];
     const pureBw = e.bw && !e.assist && !(known != null && known > 0);
     const pace = g ? g.pace || 'climb' : paceOf(prog);
     const back = daysBetween(date, today());
     if (!g) {
       g = prog[key] = Object.assign(startOf(e, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace });
-    } else if ((pace === 'stall' && back <= PACE.stallDays) || (pace === 'fall' && back <= PACE.fallDays)) {
-      // Stalled: the same reps again; slipping: a rep fewer each session, never under the range.
+    } else if ((pace === 'hold' && back <= PACE.holdDays) || (pace === 'fall' && back <= PACE.fallDays)) {
+      // Holding: the same reps again; slipping: a rep fewer each session, never under the range.
       if (pace === 'fall') g.lv = Math.max(lo, g.lv - 1);
     } else if (pace === 'slow' && !pureBw && ++g.n % PACE.slowEvery !== 0) {
       // A rep every few sessions: the same reps in between.
@@ -276,7 +275,7 @@ export function makeDemo(): void {
     const prog: Record<string, Prog> = {};
     /* V's choice: one marked deload week, three weeks back, and one
        missed day, six weeks back, so the demo shows how a deload is handled
-       (left out of trends, stalls, targets and the volume average) and a gap.
+       (left out of trends, targets and the volume average) and a gap.
        The missed day sits outside the weeks the volume average reads, and the
        deload week is skipped by it, so nothing reads below target. */
     const dlw = addDays(weekStart(t), -BACK.deload),
@@ -354,14 +353,10 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'Adds 8 weeks of generated sessions tagged as demo, based on your active routine. Your own logs are not changed.',
       'Load Demo Data',
       () => {
-        const first = demoFirstRun();
         demoKeep();
-        // On a first run the targets fit the routine, as picking it would;
-        // demoRestore puts the settings back when the demo is cleared.
         // Eight weeks of sessions added at once: Undo takes them all away (docs/RULES.md U).
         act(
           () => {
-            if (first) fitTargets(activeRoutine());
             if (!cloud.on) cloudStop(true);
             makeDemo();
           },

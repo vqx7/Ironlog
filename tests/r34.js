@@ -516,7 +516,7 @@ const LB = 0.45359237;
     ok(t.radar && /^\d wk$/.test(t.radar.chip || '') && /^Hard sets a week, \d+-week average\. (Your last \d+ full weeks|The )/.test(t.radar.line || '') && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (its chip, in full on the line under it); its legend says how to read the ring', t.radar);
     ok(t.head.length < 140 && t.headTip && !/likely/.test(t.head), 'a lift\'s headline is one short line, with the rate and ranges behind an i', t.head);
     ok(t.e1.length > 0 && t.e1.every(x => /^\d+$/.test(x)), 'estimates show whole pounds (no "293.8" next to "294")', t.e1.slice(0, 8));
-    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
+    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 4 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
     ok(t.co.text.length <= 120 && !/ against a target of /.test(t.co.text), 'the coach is one short line with its reason behind Why', t.co.text);
     ok(!P.errors.length, 'less text: no page errors', P.errors);
     await P.ctx.close();

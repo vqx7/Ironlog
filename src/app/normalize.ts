@@ -61,8 +61,6 @@ import {
   MEAS,
   MK,
   NEW_MUSCLES_V5,
-  TARGETED,
-  TRACK_ONLY,
   LIB_EQUIP_BEFORE,
   LIB_NAMES_BEFORE,
   LIB_NOTES_BEFORE,
@@ -120,6 +118,7 @@ import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
 import { skipOf, sortedBreaks, spanOf, withGaps, withSpan } from './breaks';
 import { profClean } from './profile';
+import { ownBand } from './targets';
 import { canon, oneSession, sameRecord } from './merge';
 import { cleanName, keptName, sameExOnce } from './machines';
 import {
@@ -367,7 +366,7 @@ export function cleanSess(raw: unknown, si: number): Session {
                 cut: b.cut === true ? true : undefined,
                 // One exercise made lighter mid-session (Make it lighter): out of trends and targets, the rest of the session counts.
                 light: b.light === true ? true : undefined,
-                // Held for a flagged injury, its key: left out of the stall test. Absent unless held, so earlier records keep their hash.
+                // Held for a flagged injury, its key: left out of its trend. Absent unless held, so earlier records keep their hash.
                 ...(typeof b.inj === 'string' && isMuscleOrJoint(b.inj) ? { inj: b.inj } : {}),
                 sets: (arr(b.sets) || []).flatMap((x0): LoggedSet[] => {
                   const x = rec(x0);
@@ -696,23 +695,9 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   })();
   const gym = gymClean(rec(st.gym));
   const profile = profClean(rec(st.profile));
-  // The floors a first-run routine pick set: whole sets 0 to 100, in muscle order.
-  const bandsFit = (() => {
-    const F = rec(st.bandsFit);
-    const o: Partial<Record<MuscleKey, number>> = {};
-    if (F && !Array.isArray(F))
-      for (const m of MK) {
-        const v = F[m];
-        if (!TRACK_ONLY.has(m) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LIMITS.weeklySets)
-          o[m] = v;
-      }
-    return o;
-  })();
-  // The muscles the lifter gave a target with Set a target: in muscle order, never one with a target by default.
-  const ownTargets = (() => {
-    const o = arr(st.ownTargets);
-    return o ? MK.filter(m => !TARGETED.has(m) && o.includes(m)) : [];
-  })();
+  // The muscles the lifter gave a target of their own, in muscle order.
+  const own = arr(st.ownTargets);
+  const ownTargets = own ? MK.filter(m => own.includes(m)) : [];
   const hf = arr(st.homeFolded),
     fl = arr(st.folds),
     h = arr(st.hidden),
@@ -731,7 +716,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     const b = arr(inBands[m]);
     const lo = b ? clampN(b[0], 0, LIMITS.weeklySets, BANDS[m][0]) : BANDS[m][0];
     const hi = b ? clampN(b[1], 0, LIMITS.weeklySets, BANDS[m][1]) : BANDS[m][1];
-    return lo > hi ? [hi, lo] : [lo, hi];
+    // A number the app itself wrote there, on a build that stored them, is no number of the lifter's (targets.ts).
+    return ownBand(m, lo > hi ? [hi, lo] : [lo, hi], { profile: profile ?? undefined, ownTargets }, st.bandsFit);
   };
   /* Every muscle's band, in muscle order. Built over an empty record of the
      bands' type and filled for every muscle key just after, which is what the
@@ -754,7 +740,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.rirAsk === true ? { rirAsk: true } : {}),
     // History lists what the app asked of each set; absent unless on.
     ...(st.askedShow === true ? { askedShow: true } : {}),
-    // Count RIR 4 to 5 as half a set: absent unless on.
+    // Sets past HARD_RIR counted as half a set: absent unless on.
     ...(st.rirHalf === true ? { rirHalf: true } : {}),
     // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
     ...(st.autoAdj === false ? { autoAdj: false } : {}),
@@ -784,7 +770,6 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     // Your gym and the profile: absent unless set, rebuilt in one key order.
     ...(gym ? { gym } : {}),
     ...(profile ? { profile } : {}),
-    ...(Object.keys(bandsFit).length ? { bandsFit } : {}),
     ...(ownTargets.length ? { ownTargets } : {}),
     // The scale's unit: absent unless set apart from the app's, so saves without it hash as before.
     ...(st.bwUnit === 'kg' || st.bwUnit === 'lb' ? { bwUnit: st.bwUnit } : {}),
@@ -813,8 +798,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   for (const k of READ_ELSEWHERE) delete st[k];
   return Object.assign(st, vals);
 }
-/** The settings older builds kept that this one reads into records of the log's own (normalize): kept nowhere else. */
-const READ_ELSEWHERE = ['restWeeks'] as const;
+/** The settings older builds kept that this one reads elsewhere (normalize), kept no longer: the rest weeks, now records of the log's own, and the least numbers the app wrote over the weekly targets (ownBand). */
+const READ_ELSEWHERE = ['restWeeks', 'bandsFit'] as const;
 /** The settings absent unless set: each is taken out of the merged copy when it is not (cleanSettings), and one set on
     one side alone is kept when two logs are joined (firstjoin.ts). */
 export const OPTIONAL_SETTINGS = [
@@ -835,7 +820,6 @@ export const OPTIONAL_SETTINGS = [
   'smallPlates',
   'gym',
   'profile',
-  'bandsFit',
   'ownTargets',
   'bwUnit',
   'barU'

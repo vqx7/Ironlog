@@ -374,14 +374,15 @@ interface EngineSettings {
   /** The unit the bar's weight was entered in, absent with it. */
   barU?: Unit | undefined;
   profile?: Profile | undefined;
+  // Each muscle's least and most hard sets a week as the lifter typed them, else its usual range (targets.ts reads which).
   bands: Record<MuscleKey, [number, number]>;
-  // The floors a first-run routine pick recorded, whole sets per muscle.
-  bandsFit?: Partial<Record<MuscleKey, number>> | undefined;
-  // The muscles outside TARGETED the lifter gave a target with Set a target, in muscle order; absent when none.
+  // The muscles the lifter gave a target of their own, in muscle order; absent when none.
   ownTargets?: MuscleKey[] | undefined;
   // The unit the lifter's scale is marked in, when set apart from the app's (390's Release B); absent, the app's.
   bwUnit?: 'kg' | 'lb' | undefined;
   priorities: MuscleKey[];
+  // The lifter's goal for their bodyweight, percent a week: under 0 is losing on purpose (coach.ts lighterOfferIn).
+  bwGoalPct: number | null;
   todayStart?: 'free' | undefined;
   /** The weekday the lifter's week starts on, 1 Tuesday to 6 Sunday; absent is Monday (model.ts weekFromIn). */
   weekFrom?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
@@ -428,7 +429,6 @@ export interface Settings extends EngineSettings {
   dashFolded: string[];
   lastExport: string | null;
   removedLib: string[];
-  bwGoalPct: number | null;
 }
 
 /** The log as the engine and the analytics read it: these fields and no

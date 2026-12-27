@@ -1,235 +1,218 @@
-/* The sessions a lift's trend reads, and its two ends, shared by the
-   trend itself and by the screens that say its change, so the two cannot
-   disagree. The trend's reading of each
-   session (tv) is set by the analytics (analytics.ts, idxLift), whose
-   exposures these read (model.ts). */
+/* Which way a lift is going: one line through its workouts and one word for it, read by every screen, the coach and the
+   workout, so no two can disagree (the calculation review, 2026-12-26; docs/EVIDENCE.md, "Looking back"). It reads weight
+   and reps alone, for every lifter, whether they rate their sets or not. The same line reads the weigh-ins. */
 
-import type { Exposure, ExerciseLike, Model } from './model';
-import { onMachine, activeRoutineIn } from './model';
-import { addDays, daysBetween, EPS_SAME, WEEK_DAYS, PERCENT } from './util';
-import { lighter, sameRR, TREND_DAYS, GROW_PCT, t90, TREND_MIN, STALL } from './formulas';
+import type { Exposure, ExerciseLike, ExPoint, Model, Trend, TrendWord } from './model';
+import { addDays, daysBetween, mean, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { BACK_DAYS, atLoad, lighter, scoreOf } from './formulas';
+import { scoredIn } from './setread';
 
-import { bwRefIn } from './setread';
+/** A lift's line, in days and workouts (tried on lifters of known change; the exact numbers are choices): its last `days`
+    (12 weeks; at 8 a lifter who gains reads up far less often, at 16 a turn shows later), a word from `workouts` over
+    `from` days, no gain only from `hold` days, and up or down only where the last `late` days lean the same way. */
+export const LINE = { days: 84, workouts: 6, from: 28, hold: 56, late: 42 } as const;
+/** The least change over a lift's line that is said to be one, in percent (a choice): a tested 1RM repeats to about 4% from one test to the next (Grgic 2020, the median of 32 studies), one worked out from reps to 2 to 3% (Sigvaldsen 2023), and a line through many workouts is steadier than either. */
+export const REAL_PCT = 3;
 
-/** An exposure that has a trend reading. */
-type Read = { tv: number };
+/* Student's t at 0.95 by degrees of freedom, for a two-sided 90% range (a choice), so a line through few workouts is
+   read with the width few workouts deserve; past the table, near enough its limit. */
+const T95: readonly number[] = [
+  NaN,
+  6.31,
+  2.92,
+  2.35,
+  2.13,
+  2.02,
+  1.94,
+  1.9,
+  1.86,
+  1.83,
+  1.81,
+  1.8,
+  1.78,
+  1.77,
+  1.76,
+  1.75,
+  1.75,
+  1.74,
+  1.73,
+  1.73,
+  1.72
+];
+const T95_PAST = 1.7;
 
-/* The sessions a lift's trend reads, shared by the trend itself and by the
-   screens that say its change in loads, so the two cannot disagree.
-   Sessions not done lighter (a session short of its usual counts, V's one
-   rule); the current rep range only, since changing the range
-   restarts the baseline instead of drawing one line across two scales; the
-   sessions since the lift's last break only (afterBreak), for the same
-   reason, as strength falls over a break (a five-week break read as a fall,
-   "look at recovery", while every session back was heavier than the one
-   before); and the 6 weeks up to the lift's own last session (ended at the newest
-   session of any kind, logging an upper day would move a split squat's trend
-   from +14% to +9% without a new split squat set). Only the sessions on the
-   machine the lift was last done on (onMachine): another machine's are read
-   by none of these. Those on the way back to a load the lift was taken down from (building) are left out too: lighter on
-   purpose, they are no fall. The stall test reads
-   the same sessions, since the last of those (stallScopesIn). */
-export function trendScope<X extends Exposure>(every: readonly X[], anchor: string) {
-  const exps = onMachine(every);
-  const real = exps.filter(x => !lighter(x));
-  const curRR = real.length ? real[real.length - 1].rr : null;
-  let from = '';
-  for (let i = 1; i < exps.length; i++) if (exps[i].br) from = exps[i].date;
-  const inRange = real.filter(x => sameRR(x.rr, curRR) && x.date >= from && !x.building);
-  const lastReal = real.length ? real[real.length - 1] : null;
-  /* Its last session of any kind, a lighter one too: whether the lift is on a break today is read from it, as the
-     engine reads a break (backDaysIn), since a deload is training. */
-  const lastAny = exps.length ? exps[exps.length - 1] : null;
-  const exWin = addDays(lastReal ? lastReal.date : anchor, -TREND_DAYS);
-  return { real, curRR, inRange, lastReal, lastAny, exWin, from };
+/** One reading on a line: its day, its value, and the level it sits at (a rep range on a machine; one level where all compare). */
+export interface Dot {
+  d: number;
+  v: number;
+  k?: string;
+}
+/** A line through readings: percent a week, with its 90% margin, over so many days, and each reading's height on it in percent, the levels brought together. */
+export interface Line {
+  week: number;
+  margin: number;
+  days: number;
+  heights: number[];
 }
 
-/* The sessions in that scope with a trend reading. Separate from trendScope
-   because idxLift sets each session's reading (tv) only after deciding
-   whether RIR enters the trend, which needs the scope first. The filter's
-   type predicate is a cast: a session it keeps has a reading (tv), which is
-   what the test beside it checks. */
-export function trendW(sc: { inRange: readonly Exposure[]; exWin: string }): (Exposure & Read)[] {
-  return sc.inRange.filter((x): x is Exposure & Read => x.date >= sc.exWin && x.tv != null);
-}
-
-/** From this many sessions a trend's two ends are each the better of two; under it, single sessions (three would count the middle one twice). */
-export const ENDS_PAIRED_FROM = 4;
-
-/* Both ends of the trend are the better of two sessions, to damp a single
-   fluky one. With exactly three, best-of-two at each end counts the middle
-   one twice (100, 120, 110 came out as 0% instead of +10%), so three use
-   single ends. It returns the sessions, not only their readings, so a screen
-   can show what was lifted. The first of equal readings wins, as before.
-   Both callers pass trendW's sessions, three or more, so every one has a
-   reading. */
-export function trendEnds<X extends Read>(w: readonly X[]): { first: X; last: X } {
-  const k = w.length >= ENDS_PAIRED_FROM ? 2 : 1;
-  const best = (a: readonly X[]): X => a.reduce((m, x) => (x.tv > m.tv ? x : m));
-  return { first: best(w.slice(0, k)), last: best(w.slice(w.length - k)) };
-}
-
-/* The sessions the stall test reads a lift with a strength reading over:
-   its last 6 in the range, widened to cover 21 days when 6 do
-   not, at least 4; none when they still do not reach 21 days. One rule for
-   the test (idxLiftIn) and the coach's words about it (not "for 3 weeks"
-   of a lift flat for ten). */
-/** The stretch of sessions a stall is read over, or null when there is none. */
-export function stallStretch<X extends { date: string }>(wE: readonly X[]): X[] | null {
-  if (wE.length < STALL.min) return null;
-  const lastE = wE[wE.length - 1].date;
-  let i0 = wE.length - 1;
-  while (i0 > 0 && (wE.length - i0 < STALL.sessions || daysBetween(wE[i0].date, lastE) < STALL.days)) i0--;
-  const l = wE.slice(i0);
-  return daysBetween(l[0].date, lastE) >= STALL.days ? l : null;
-}
-
-/* The sessions in a range the stall test reads a strength reading over: those
-   with one, not held for an injury, and not short of the sets the lift is held to,
-   its sets skipped (usual.ts): such a session repeats its target by V's one rule,
-   so it is no test of progress (V, 2026-11-15). A set tried and missed is one of
-   the session's sets, so a session with one is read. One list for the test
-   (idxLiftIn) and for the span it says it read (stallSpans), so the span never
-   counts the sessions left out. */
-/** Whether the stall test leaves a session out: held for an injury, or its sets skipped. */
-export const stallLeftOut = (x: Exposure): boolean => x.held || x.short === 'sets';
-/** The sessions of a range the stall test reads a strength reading over (above). */
-export const stallReads = (inR: readonly Exposure[]): Exposure[] => inR.filter(x => !stallLeftOut(x) && x.tv != null);
-
-/* The rep ranges a lift's stall is read in (V 2026-10-18: "stalled only
-   if every range is"): its newest session's, as the trend's, and each other
-   the routine plans it at, a heavy day and a light day say, while the lift
-   has a session in it within 42 days of its newest (as targets read a range
-   in use), each with its sessions not done lighter since the lift's
-   last break. Read in the newest session's range alone, a lift could read
-   stalled midweek and not at the weekend. */
-/** The rep ranges a lift's stall is read in, each with its sessions. */
-export function stallScopesIn(
-  M: Model,
-  id: string,
-  sc: Pick<ReturnType<typeof trendScope>, 'real' | 'curRR' | 'inRange' | 'lastReal' | 'from'>
-): { rr: [number, number] | null; inR: Exposure[] }[] {
-  // Since the lift was last building back to a load in that range: the workouts it was stuck in before are answered.
-  const since = (rr: [number, number] | null): string =>
-    sc.real.reduce((d, x) => (x.building && sameRR(x.rr, rr) ? x.date : d), '');
-  const read = (rr: [number, number] | null, xs: Exposure[]): Exposure[] => xs.filter(x => x.date > since(rr));
-  const out: { rr: [number, number] | null; inR: Exposure[] }[] = [{ rr: sc.curRR, inR: read(sc.curRR, sc.inRange) }];
-  const last = sc.lastReal;
-  if (!last) return out;
-  const exact = (a: readonly number[] | null, b: readonly number[]): boolean => !!a && a[0] === b[0] && a[1] === b[1];
-  for (const d of activeRoutineIn(M).days)
-    for (const it of d.items) {
-      if (it.exId !== id) continue;
-      const rr: [number, number] = [+it.repMin, +it.repMax];
-      if (out.some(q => q.rr && exact(q.rr, rr))) continue;
-      const inR = read(
-        rr,
-        sc.real.filter(x => sameRR(x.rr, rr) && x.date >= sc.from)
-      );
-      if (inR.some(x => exact(x.rr, rr) && x.date >= addDays(last.date, -TREND_DAYS))) out.push({ rr, inR });
-    }
-  return out;
-}
-
-/** The least-squares line through a lift's readings by day: its slope, the slope's standard error (with 3 or more), the mean and the count; null when every reading is on one day. */
-function slopeOf(
-  list: readonly { date: string; tv: number }[]
-): { b: number; se: number | null; my: number; n: number } | null {
-  const xs = list.map(x => daysBetween(list[0].date, x.date)),
-    ys = list.map(x => x.tv);
-  const n = xs.length;
-  const mx = xs.reduce((a, b) => a + b, 0) / n,
-    my = ys.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0,
-    sxx = 0;
-  xs.forEach((xv, k) => {
-    sxy += (xv - mx) * (ys[k] - my);
-    sxx += (xv - mx) ** 2;
+/* One slope through the readings by day, each level at its own height, so a heavy day and a light day, a block of 10s
+   then 5s, or a new machine need no fresh start: only what changed within a level moves the line. A level read once says
+   nothing of a change. */
+/** The line through readings in date order, or null when there are too few to have a margin. */
+export function lineOf(p: readonly Dot[]): Line | null {
+  const levels = new Map<string, Dot[]>();
+  for (const q of p) levels.set(q.k ?? '', [...(levels.get(q.k ?? '') ?? []), q]);
+  const at = new Map(
+    [...levels].map(([k, a]) => [k, { n: a.length, d: mean(a.map(q => q.d)), v: mean(a.map(q => q.v)) }])
+  );
+  const seen = p.flatMap(q => {
+    const m = at.get(q.k ?? '');
+    return m && m.n > 1 && m.v > 0 ? [{ x: q.d - m.d, y: (PERCENT * q.v) / m.v - PERCENT }] : [];
   });
-  if (!(sxx > 0)) return null;
-  const b = sxy / sxx;
-  let rss = 0;
-  xs.forEach((xv, k) => {
-    const e = ys[k] - (my + b * (xv - mx));
-    rss += e * e;
-  });
-  const se = n > 2 ? Math.sqrt(rss / (n - 2) / sxx) : null;
-  return { b, se, my, n };
+  const df = seen.length - [...at.values()].filter(m => m.n > 1).length - 1,
+    xx = seen.reduce((s, q) => s + q.x * q.x, 0);
+  if (df < 1 || !(xx > 0)) return null;
+  const b = seen.reduce((s, q) => s + q.x * q.y, 0) / xx,
+    rss = seen.reduce((s, q) => s + (q.y - b * q.x) ** 2, 0);
+  const mid = mean(p.map(q => q.d));
+  return {
+    week: WEEK_DAYS * b,
+    margin: WEEK_DAYS * (T95[df] ?? T95_PAST) * Math.sqrt(rss / df / xx),
+    days: p[p.length - 1].d - p[0].d,
+    heights: p.map(q => {
+      const m = at.get(q.k ?? '');
+      return m && m.v > 0 ? (PERCENT * q.v) / m.v - PERCENT + b * (m.d - mid) : 0;
+    })
+  };
 }
 
-/* The trend of a lift in one rep range, over its sessions with a reading in
-   the window (trendW): the change and the weekly rate, moving or falling, and
-   a heavier load read as no fall. */
-export function liftTrendIn(M: Model, exI: Pick<ExerciseLike, 'bw'>, w: (Exposure & { tv: number })[]) {
-  let pct: number | null = null,
-    slope: number | null = null,
-    slopeSe: number | null = null,
-    moving = false,
-    falling = false,
-    pLo: number | null = null,
-    pHi: number | null = null,
-    spanW: number | null = null,
-    loadUp = false;
-  /* A trend needs 3 sessions spread over 2 weeks or more: three
-       sessions in nine days read as "+6.6% a week" from what was mostly one
-       good day. The text gives the weeks it really covers (spanW). A
-       bodyweight lift needs a weigh-in too: with none its readings are the added load alone, so
-       pull-ups from BW+10 to BW+17.5 read as 40% stronger, where at an 80 kg
-       weigh-in they are 5%. Goals say so too (goalState). */
-  const spanD = w.length ? daysBetween(w[0].date, w[w.length - 1].date) : 0;
-  if (w.length >= TREND_MIN.sessions && spanD >= TREND_MIN.days && !(exI.bw && !(bwRefIn(M) > 0))) {
-    spanW = Math.max(2, Math.round(spanD / WEEK_DAYS));
-    const ends = trendEnds(w);
-    pct = (ends.last.tv / ends.first.tv - 1) * PERCENT;
-    // Slope in % of the mean per week, with its standard error. Moving or
-    // falling needs 3% or more and the slope's 80% interval clear of zero.
-    const f = slopeOf(w);
-    if (f) {
-      slope = ((f.b * WEEK_DAYS) / f.my) * PERCENT;
-      slopeSe = f.se != null ? ((f.se * WEEK_DAYS) / f.my) * PERCENT : null;
-      const tq = t90(f.n - 2);
-      const lo = slopeSe != null ? slope - tq * slopeSe : slope,
-        hi = slopeSe != null ? slope + tq * slopeSe : slope;
-      moving = pct >= GROW_PCT && lo > 0;
-      falling = pct <= -GROW_PCT && hi < 0;
-      // The weekly rate the 80% interval allows: "about 1.5% a week,
-      // likely 1.2 to 1.8" rather than one number stated as fact. It is
-      // given on the weekly rate the line measures; a range on the 6-week
-      // change beside an endpoint percentage could leave that percentage
-      // outside its own range.
-      if (slopeSe != null) {
-        pLo = lo;
-        pHi = hi;
-      }
-    }
-    /* A heavier working load with the reps still in the range is progress
-         that rep-max formulas disagree on, never a fall (from the
-         review: a lat pulldown from 90 x 14 to 95 x 10, on plan, read "down
-         4%, look at recovery"; Brzycki says -10%, Lombardi +2%, all inside
-         the 2 to 8% day-to-day noise). */
-    const z = w[w.length - 1],
-      a0 = w[0];
-    const zr = z.pts.filter(p => Math.abs(p.w - z.topW) < EPS_SAME).map(p => p.r);
-    const stepped = z.topW > a0.topW + EPS_SAME && zr.length > 0 && Math.min(...zr) >= (z.rr ? +z.rr[0] : 1);
-    if (stepped && pct < 0) {
-      loadUp = true;
-      falling = false;
-      if (pHi != null && pHi < 0) {
-        pLo = null;
-        pHi = null;
-      }
-    }
-    /* And it is progress: the load step the targets ask for at the top of the range trades reps for load, which the
-       estimate reads as a dip (185 x 10 is 247 by Brzycki, 195 x 7 is 234) for weeks after it while every target is
-       beaten. Where the estimate dipped at the step, the lift is moving at the step itself, and after it while its
-       reading at the new load is above the first session's there; the same sets repeated there are not moving, and
-       the stall test reads them. A load that rises with no dip (the same reps, heavier) is read by the line above. */
-    if (stepped && !moving) {
-      const k = w.findIndex(x => x.topW >= z.topW - EPS_SAME);
-      const atLoad = w[k],
-        before = k > 0 ? w[k - 1] : undefined;
-      if (atLoad && before && atLoad.tv < before.tv && (z === atLoad || z.tv > atLoad.tv + EPS_SAME)) moving = true;
-    }
-  }
-  return { pct, slope, slopeSe, moving, falling, pLo, pHi, spanW, loadUp };
+/** The word a stretch of readings gives (TrendWord). */
+function wordOf(use: readonly Dot[]): TrendWord {
+  const f = use.length >= LINE.workouts ? lineOf(use) : null;
+  if (!f || f.days < LINE.from) return 'early';
+  const late = lineOf(use.filter(x => x.d >= use[use.length - 1].d - LINE.late));
+  const leans = (s: 1 | -1): boolean => !late || late.week * s >= 0;
+  if (f.week - f.margin > 0 && leans(1)) return 'up';
+  if (f.week + f.margin < 0 && (-f.week * f.days) / WEEK_DAYS >= REAL_PCT && leans(-1)) return 'down';
+  return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
 }
+/** The word for readings in date order. One workout never makes it up or down: the word has to hold without the latest one too. */
+export function trendWord(use: readonly Dot[]): TrendWord {
+  const w = wordOf(use);
+  if (w !== 'up' && w !== 'down') return w;
+  const before = wordOf(use.slice(0, -1));
+  return before === w ? w : before === 'early' ? 'early' : 'unclear';
+}
+
+/** A lift's trend with nothing to read. */
+const NO_TREND: Trend = { word: null, weeks: 0, week: null, margin: null, n: 0, line: [], ends: null };
+
+/* The workouts a lift's line reads: those since its last break, of its last 12 weeks, on every machine and in every rep
+   range. Left out: one done lighter on purpose, on the way back to a load the lift was taken down from, held for an
+   injury, or of drop sets alone. One with fewer sets counts (V's one rule).
+   Where no score compares its loads (a hold, a lift that turns about a joint, a bodyweight lift before any weigh-in),
+   only the workouts at the load it is on now, read by their reps or seconds. */
+function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
+  let from = 0;
+  for (let i = 1; i < all.length; i++) if (daysBetween(all[i - 1].date, all[i].date) > BACK_DAYS) from = i;
+  const real = all.slice(from).filter(x => !lighter(x) && !x.held && !x.building && !x.dropOnly);
+  const last = real[real.length - 1];
+  if (!last) return [];
+  const since = addDays(last.date, -LINE.days);
+  return real.filter(x => x.date >= since && (scored || Math.abs(x.topW - last.topW) < EPS_SAME));
+}
+
+/** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (analytics.ts idxLiftIn). */
+export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]): Trend {
+  const scored = scoredIn(M, ex);
+  const reads = workoutsRead(all, scored);
+  const worth = (p: ExPoint): number => (scored ? scoreOf(p.load, p.r) : p.r);
+  /* A workout's reading is the average of its first planned sets at its working load, not its best set: a lifter who has
+     set 1 at the top of the range and keeps adding reps to the sets after it is getting stronger. Where the planned sets
+     changed, as many as the smaller plan, since a fourth or fifth set is done tired. A planned set left out is read at
+     what it usually is beside the sets done, for the same reason: skipping the last set is no rise. */
+  const did = reads.map(x => atLoad(x.pts, x.topW).map(worth));
+  const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
+    whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
+  const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
+  const dots = reads.flatMap((x, i) => {
+    const own = did[i].slice(0, sets),
+      v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
+    return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: `${(x.rr ?? []).join('-')} ${x.mk}` }] : [];
+  });
+  if (!dots.length) return NO_TREND;
+  const word = trendWord(dots),
+    f = lineOf(dots);
+  /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
+     1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
+  const best = (two: readonly (typeof dots)[number][]): { p: ExPoint; mk: string } =>
+    two.flatMap(q => q.x.pts.map(p => ({ p, mk: q.x.mk }))).reduce((a, b) => (worth(b.p) > worth(a.p) ? b : a));
+  const a = best(dots.slice(0, 2)),
+    z = best(dots.slice(-2));
+  const d = worth(z.p) - worth(a.p);
+  const agrees = a.mk === z.mk && (word === 'up' ? d > EPS_SAME : word === 'down' ? d < -EPS_SAME : false);
+  return {
+    word,
+    weeks: Math.round(dots[dots.length - 1].d / WEEK_DAYS),
+    week: f && f.week,
+    margin: f && f.margin,
+    n: dots.length,
+    line: f ? f.heights : [],
+    ends: agrees ? [a.p, z.p] : null
+  };
+}
+
+/** Each word as the screens say it. */
+export const TREND_SAID: Readonly<Record<TrendWord, string>> = {
+  up: 'Up',
+  down: 'Down',
+  flat: 'No gain',
+  unclear: 'No clear change',
+  early: 'Too early to tell'
+};
+/** A lift's word with the weeks it covers, "No gain over 10 weeks"; empty where none is said of it. */
+export const trendSaid = (t: Pick<Trend, 'word' | 'weeks'>): string =>
+  !t.word ? '' : t.word === 'early' ? TREND_SAID.early : `${TREND_SAID[t.word]} over ${t.weeks} weeks`;
+/** Whether a lift or a muscle shows no gain in months or a fall: what Back Off is offered for, a weak spot, and what Pick for Me and Short on Time read. */
+export const behind = (x: { word: TrendWord | 'mixed' | null } | null | undefined): boolean =>
+  x?.word === 'flat' || x?.word === 'down';
+
+/** A muscle's word from its lifts' words: any up and none down is up, any down and none up is down, both are mixed; else no gain if any lift says it. */
+export const wordOfLifts = (words: readonly (TrendWord | null)[]): TrendWord | 'mixed' => {
+  const up = words.includes('up'),
+    down = words.includes('down');
+  return up && down
+    ? 'mixed'
+    : up
+      ? 'up'
+      : down
+        ? 'down'
+        : words.includes('flat')
+          ? 'flat'
+          : words.includes('unclear')
+            ? 'unclear'
+            : 'early';
+};
+
+/** The weigh-ins a bodyweight rate reads: the last `days`, at least `least` of them over `over` days, none when the last is more than `stale` days old, and no rate with a margin past `margin` percent a week (choices, tried on made-up weigh-ins). */
+export const BODY = { days: 42, least: 5, over: 14, stale: 21, margin: 0.5 } as const;
+/** The rate of bodyweight, in percent a week with its margin, from weigh-ins in date order, or null where they can't say one yet. */
+export function bodyRate(ins: readonly { date: string; kg: number }[], today: string): Line | null {
+  const last = ins[ins.length - 1];
+  if (!last || daysBetween(last.date, today) > BODY.stale) return null;
+  const from = addDays(last.date, -BODY.days);
+  const p = ins.filter(x => x.date >= from);
+  const f = p.length >= BODY.least ? lineOf(p.map(x => ({ d: daysBetween(p[0].date, x.date), v: x.kg }))) : null;
+  return f && f.days >= BODY.over && f.margin <= BODY.margin ? f : null;
+}
+/** A rate this near its goal, in percent a week, is on it (a choice), or within its margin where that is wider. */
+const ON_GOAL_PCT = 0.25;
+/** Where a rate of bodyweight stands against the lifter's goal in percent a week; `early` while the range still holds zero, unless the goal is to hold. */
+export const bodyGoal = (f: Line, goal: number): 'on' | 'above' | 'below' | 'early' =>
+  Math.abs(f.week - goal) <= Math.max(ON_GOAL_PCT, f.margin)
+    ? goal && Math.abs(f.week) <= f.margin
+      ? 'early'
+      : 'on'
+    : f.week > goal
+      ? 'above'
+      : 'below';

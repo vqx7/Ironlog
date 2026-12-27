@@ -9,6 +9,7 @@ import type { Ask, End, ExPoint, Exposure, ExerciseLike, Model, Suggestion, Why,
 import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
 import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
+import { behind } from './trend';
 import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, missedReadIn, sinceLongBreakOnIn } from './analytics';
 import { capOfIn, gymRackIn, loadFloorIn } from './gym';
 import { inUnitIn, kgOfIn, loadReadIn } from './units';
@@ -28,7 +29,6 @@ import {
   offTarget,
   sameRR,
   workLoad,
-  TREND_DAYS,
   BACK_RIR,
   CLEARLY_OFF,
   FATIGUE_RIR,
@@ -73,7 +73,7 @@ export const KIN = { days: 120, compound: 0.8, isolation: 0.9 } as const;
    140 x 4, 3, 3 (normal day: drop to 122.5), and after 100 x 15 one tap would
    log 90 x 15 on a "3 or more in reserve" day. Injury, a first session and timed holds keep their own lines. */
 /** How a suggestion is asked for: for a past session's date (`before`), as a deload, or as a lighter day, one eased
-    back into after an injury (Ease Back In) among them; `backOff`, about 10% lighter where the lift has stalled. */
+    back into after an injury (Ease Back In) among them; `backOff`, about 10% lighter where the lift shows no gain or a fall. */
 type SuggestOpts = {
   before?: string | null | undefined;
   deload?: boolean | undefined;
@@ -262,8 +262,10 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
   );
 }
 
+/** A lift's rep range is in use while it was trained this many days or fewer since a full session in it: six weeks, room for a range that comes round once in a rotation (a convention). */
+export const IN_USE_DAYS = 42;
 /* Whether the plan's rep range is in use for a lift: the lift was
-   trained for no more than the trend window (TREND_DAYS) since the range's newest
+   trained for no more than IN_USE_DAYS since the range's newest
    full session. A lift on two days at two ranges then reads each from its own
    sessions; a range left for another while training went on (a lift back on
    8-12 after months on 5-8), or never logged, reads them all. A break of more
@@ -282,7 +284,7 @@ function rangeInUse(full: readonly Exposure[], want: readonly [number, number]):
     if (!afterBreak(prev, x.date)) span += daysBetween(prev.date, x.date);
     prev = x;
   }
-  return span <= TREND_DAYS;
+  return span <= IN_USE_DAYS;
 }
 
 /* Two sessions of a lift on one day (V's ruling of 2026-11-02, "match the morning"). A
@@ -779,12 +781,12 @@ function beatIn(C: NextCtx, end: End | null): Pick<Ask, 'why' | 'tgt' | 'drift'>
   };
 }
 
-/* On a rep range, about 10% off only where the lifter takes it (the workout card's "Back Off"): a lift that reads as
-   stalled and would be asked for more reps at its load. */
+/* On a rep range, about 10% off only where the lifter takes it (the workout card's "Back Off"): a lift that shows no gain
+   or a fall and would be asked for more reps at its load. */
 function sgBackOffIn(M: Model, C: SuggestCtx, usual: Ask): Ask | null {
   const { ex, exId, plan, top, noAdd, prevBest, was } = C;
   if (usual.why.k !== 'beat' || noAdd || +plan.repMin === +plan.repMax) return null;
-  if (!IDXIn(M).exStats[exId]?.stalled) return null;
+  if (!behind(IDXIn(M).exStats[exId]?.trend)) return null;
   const w = nearestTo(M, ex, plan, top, shareOf(top, bwRefLoadIn(M, ex), BACK_OFF));
   if (!(w < top - EPS_SAME)) return null;
   return {
@@ -853,7 +855,7 @@ function kinStartIn(M: Model, ex: ExerciseLike, plan: Plan, T: string): { ex: Ex
   const k = kinOfIn(M, ex, T);
   if (!k) return null;
   const x = k.x;
-  const wl = workLoad(x.pts, +plan.repMin || 0);
+  const wl = workLoad(x.pts);
   const at = atLoad(x.pts, wl);
   const best = bestFit(at, p => p.rq);
   if (best == null) return null;

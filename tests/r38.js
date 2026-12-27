@@ -21,10 +21,10 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     const P = await open(FILE, { browser, touch: true, dark, w: 375, h: 760, clock: '2026-10-11T12:00:00' });
     const ev = (f, a) => P.page.evaluate(f, a);
 
-    // Bench, five weekly sessions, 180 to 200 lb for 3 x 8 at 1 in reserve.
+    // Bench, eight weekly sessions, 165 to 200 lb for 3 x 8 at 1 in reserve.
     const seed = () => ev(() => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb';
-      s.sessions = [0, 1, 2, 3, 4].map(i => ({ id: 'g' + i, date: L.addDays('2026-09-06', i * 7), dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: (180 + i * 5) * LB, r: 8, rir: 1, done: true })) }] }));
+      s.sessions = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'g' + i, date: L.addDays('2026-08-16', i * 7), dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: (165 + i * 5) * LB, r: 8, rir: 1, done: true })) }] }));
       s.exercises.forEach(e => { delete e.goal; }); s.draft = null; L.state = L.normalize(s); L.invalidate();
     });
     const lifts = (ex) => ev((ex) => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashEx = ex; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const sec = document.querySelector('#view [data-mkey="exercise"]'); const g = document.getElementById('goalLine'); return { set: !!sec.querySelector('[data-act="goalOpen"]'), line: g ? g.innerText.replace(/\s+/g, ' ').trim() : null, setText: (sec.querySelector('[data-act="goalOpen"]') || {}).textContent || null }; }, ex);
@@ -55,29 +55,29 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     ok(saved.stored && Math.abs(saved.stored.w / LB - 245) < 1e-6 && saved.stored.r === 5, 'the goal is saved on the phone' + T, saved.stored);
 
     // ---------- 2. How close, and the weeks, worked out here ----------
-    // Best estimate of the last 12 weeks: 200 x 8 at 1 in reserve, 9 to failure.
-    // The goal: 245 x 5 to failure. Both by Brzycki.
-    const cur = brz(200 * LB, 9), need = brz(245 * LB, 5);
+    // Best estimate of the last 12 weeks: 200 x 8, by weight and reps alone (V, 2026-12-26: no rating is part of a record).
+    // The goal: 245 x 5. Both by Brzycki.
+    const cur = brz(200 * LB, 8), need = brz(245 * LB, 5);
     const pct = Math.floor(cur / need * 100);
     v = await lifts('bench');
-    const st = await ev(() => { const L = window.__ironlog; return { gs: L.goalState('bench'), slope: L.IDX().exStats.bench.slope, moving: L.IDX().exStats.bench.moving }; });
+    const st = await ev(() => { const L = window.__ironlog; return { gs: L.goalState('bench'), word: L.IDX().exStats.bench.trend.word }; });
     // Since r41 a goal has no weeks to reach it (V: guide, do not predict); on a barbell lift it says the load left.
-    // The load still to add for 5 reps: 245 less what the estimate allows for 5 (Brzycki, 257.1 x 32/36 = 228.6).
+    // The load still to add for 5 reps: 245 less what the estimate allows for 5 (Brzycki, 248.3 x 32/36 = 220.7).
     const left = Math.round(245 - (cur / LB) * 32 / 36);
     ok(Math.abs(st.gs.cur - cur) < 1e-6 && Math.abs(st.gs.need - need) < 1e-6, 'the estimate and the goal\'s need match Brzycki (' + (cur / LB).toFixed(1) + ' of ' + (need / LB).toFixed(1) + ' lb)' + T, st.gs);
-    ok(st.moving && st.gs.weeks === undefined, 'a rising lift still gets no weeks to its goal' + T, st.gs);
+    ok(st.word === 'up' && st.gs.weeks === undefined, 'a rising lift still gets no weeks to its goal' + T, st.gs);
     ok(!/disagree/.test(await ev(() => document.querySelector('#view [data-mkey="exercise"]').textContent)), 'no "Change and trend disagree" note under the tiles (one change number since r35)' + T);
     ok(v.line === `Goal 245 lb × 5: ${pct}% there, about ${left} lb to go i Change`, 'the line: Goal 245 lb × 5: ' + pct + '% there, about ' + left + ' lb to go' + T, v.line);
 
     // A lift not clearly rising gets no weeks: the same load every week.
-    const flat = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { q.w = 200 * LB; })); L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const g = document.getElementById('goalLine'); return { line: g.innerText.replace(/\s+/g, ' ').trim(), weeks: L.goalState('bench').weeks, moving: L.IDX().exStats.bench.moving }; });
-    ok(!flat.moving && flat.weeks === undefined && flat.line === `Goal 245 lb × 5: ${pct}% there, about ${left} lb to go i Change`, 'a flat lift reads the same way: how close and the load left' + T, flat);
+    const flat = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { q.w = 200 * LB; })); L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const g = document.getElementById('goalLine'); return { line: g.innerText.replace(/\s+/g, ' ').trim(), weeks: L.goalState('bench').weeks, word: L.IDX().exStats.bench.trend.word }; });
+    ok(flat.word !== 'up' && flat.weeks === undefined && flat.line === `Goal 245 lb × 5: ${pct}% there, about ${left} lb to go i Change`, 'a flat lift reads the same way: how close and the load left' + T, flat);
     await seed(); await ev(() => { const L = window.__ironlog; L.state.exercises.find(e => e.id === 'bench').goal = { w: 245 * 0.45359237, r: 5 }; L.invalidate(); });
 
     // Within reach: the estimate already covers the goal, but no set matched it.
-    const reach = await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(e => e.id === 'bench'); const keep = e.goal; e.goal = { w: 225 * 0.45359237, r: 5 }; L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const out = document.getElementById('goalLine').innerText.replace(/\s+/g, ' ').trim(); e.goal = keep; L.invalidate(); return out; });
-    // 225 x 5 needs brz(225,5) = 253.1; 200 x 8 at 1 in reserve is 257.1.
-    ok(brz(225, 5) < brz(200, 9) && reach === 'Goal 225 lb × 5: within reach i Change', 'an estimate past the goal with no set matching it reads within reach' + T, reach);
+    const reach = await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(e => e.id === 'bench'); const keep = e.goal; e.goal = { w: 220 * 0.45359237, r: 5 }; L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const out = document.getElementById('goalLine').innerText.replace(/\s+/g, ' ').trim(); e.goal = keep; L.invalidate(); return out; });
+    // 220 x 5 needs brz(220,5) = 247.5; 200 x 8 is 248.3.
+    ok(brz(220, 5) < brz(200, 8) && reach === 'Goal 220 lb × 5: within reach i Change', 'an estimate past the goal with no set matching it reads within reach' + T, reach);
 
     // ---------- 3. Reached ----------
     const hit = await ev(() => {
@@ -122,7 +122,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       a.bare = { g: L.EX('pullup').goal, line: document.getElementById('goalLine').innerText.replace(/\s+/g, ' ').trim() };
       return a;
     });
-    const bwNeed = brz(bw.bwl + 45 * LB, 5), bwCur = brz(bw.bwl + 10 * LB, 9);
+    const bwNeed = brz(bw.bwl + 45 * LB, 5), bwCur = brz(bw.bwl + 10 * LB, 8);
     ok(bw.label === 'Added Load (lb)' && /^Goal BW\+45 × 5: \d+% there/.test(bw.line), 'a bodyweight lift takes the added load: Goal BW+45 × 5' + T, bw);
     ok(bw.bwl > 0 && Math.abs(bw.gs.need - bwNeed) < 1e-6 && Math.abs(bw.gs.cur - bwCur) < 1e-6 && bw.line.includes(Math.floor(bwCur / bwNeed * 100) + '% there'), 'its estimate and need include the bodyweight at the latest weigh-in' + T, { gs: bw.gs, bwNeed, bwCur });
     ok(bw.bare.g && bw.bare.g.w === 0 && bw.bare.g.r === 12 && /^Goal BW × 12/.test(bw.bare.line), 'an empty added load on a bodyweight lift is BW alone: Goal BW × 12' + T, bw.bare);

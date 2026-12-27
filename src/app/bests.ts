@@ -1,66 +1,40 @@
 /* A lift's bests: its bests up to a date (a past session's, read as it was then),
-   the frame a set is judged a PR in, and its all-time bests. Each takes the model first (model.ts) and reads the
+   the sessions a set is judged a PR against, and its all-time bests. Each takes the model first (model.ts) and reads the
    analytics index. */
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model } from './model';
-import { noE1 } from './library';
 import { EPS_SAME } from './util';
 import { EXIn } from './model';
-import { prSameLoad, e1, sameRR, seeLoads } from './formulas';
-
-import type { LoadedSet } from './setread';
+import { prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
-import { noBodyIn, prLoadIn } from './setread';
+import { prReadIn } from './prs';
 import { IDXIn, liftReadIn } from './analytics';
 /* The bests a lift had up to a date, for a past session entered after later
-   ones: the same fields exStats gives for the whole log (best in the current
-   rep range, best per band of reps to failure, best overall). No "easier"
-   read, since that is about the lift now. A session with a best estimate has
-   its band, as the ! says. */
+   ones: the same fields exStats gives for the whole log. No "easier"
+   read, since that is about the lift now. */
 export function statsUpToIn(M: Model, exId: string, exps: readonly Exposure[]): LiftBests {
   const now: Partial<ExStat> = IDXIn(M).exStats[exId] || {};
-  let best: number | null = null,
-    bestAll: number | null = null;
-  const byBand: Record<number, number> = {};
-  for (const x of exps) {
-    if (x.best == null) continue;
-    if (sameRR(x.rr, now.rr)) best = best == null ? x.best : Math.max(best, x.best);
-    bestAll = bestAll == null ? x.best : Math.max(bestAll, x.best);
-  }
-  for (const x of exps) if (x.pb != null) byBand[x.pbb!] = Math.max(byBand[x.pbb!] || 0, x.pb);
-  return { best, bestAll, byBand, rr: now.rr, easier: null };
+  return { ...bestsOf(exps, now.rr), rr: now.rr, easier: null };
+}
+/** The best estimate among a lift's sessions, in the rep range given and in any. */
+export function bestsOf(
+  exps: readonly Exposure[],
+  rr: ExStat['rr'] | undefined
+): { best: number | null; bestAll: number | null } {
+  const top = (xs: readonly Exposure[]): number | null =>
+    xs.reduce<number | null>((a, x) => (x.best != null && (a == null || x.best > a) ? x.best : a), null);
+  return { best: top(exps.filter(x => sameRR(x.rr, rr))), bestAll: top(exps) };
 }
 
 /** A lift's bests as the engine reads them: the whole log's (exStats), or those up to a date (statsUpTo). */
-export type LiftBests = Pick<ExStat, 'best' | 'bestAll' | 'byBand'> & {
+export type LiftBests = Pick<ExStat, 'best' | 'bestAll'> & {
   rr?: ExStat['rr'] | undefined;
   easier?: ExStat['easier'] | undefined;
 };
 
-/** A set being logged as its PRs judge it (prFrame): the lift, its sessions
-    up to the day and their bests, the heaviest working load among them, the
-    set's load as judged (w, prSameLoad), and its PR load (prLoad) as judged
-    (load) and as logged (own). */
-type PrFrame = {
-  ex: ExerciseLike;
-  exps: Exposure[];
-  st: LiftBests | undefined;
-  heaviest: number;
-  w: number;
-  load: number;
-  own: number;
-};
-
-/* What the live PR check and the PR toast judge a set being logged against:
-   the lift's sessions up to its day (a past workout entered after
-   later ones reads only those up to it) with their bests (statsUpTo for a
-   past day), and the set's load as the PR list judges it once saved
-   (prSameLoad against every load of those sessions), so the toast and the
-   list agree that changing units or gyms is not a PR. Null when the lift has
-   no session yet. */
-export function prFrameIn(M: Model, exId: string, s: LoadedSet, date: string): PrFrame | null {
-  const I = IDXIn(M);
-  const every = I.byEx[exId];
-  if (!every || !every.length) return null;
+/* The sessions a set being logged is judged against: the lift's up to its day (a past workout entered after later ones
+   reads only those up to it), or null when it has none yet. */
+/** The sessions of a lift a set being logged on `date` is judged against for a PR (above). */
+export function prBeforeIn(M: Model, exId: string, date: string): Exposure[] | null {
   /* A set in a saved workout open for editing (History's Edit) is judged against the sessions before it, as the PR
      list judges it once saved, never against its own saved copy (its 100 x 8 would lose the Weight PR the list
      counts). Only this judgement leaves the copy out; the lift's history, bests and trend still show the workout as
@@ -69,46 +43,31 @@ export function prFrameIn(M: Model, exId: string, s: LoadedSet, date: string): P
   const ed = M.s.draft && M.s.draft.editingId;
   const read = liftReadIn(M, exId, date || undefined);
   const exps = ed ? read.filter(x => x.sid !== ed) : read;
-  if (!exps.length) return null;
-  const ex = EXIn(M, exId);
-  const seen = new Map<number, Unit | null>();
-  let heaviest = -Infinity;
-  for (const x of exps) {
-    seeLoads(seen, x.pts);
-    for (const p of x.pts) if (p.r > 0) heaviest = Math.max(heaviest, p.w);
-  }
-  const typed = Number(s.w) || 0;
-  const w = prSameLoad(typed, s.u ?? null, seen);
-  const own = prLoadIn(M, ex, s, date);
-  const st = exps.length < every.length ? statsUpToIn(M, exId, exps) : I.exStats[exId];
-  return { ex, exps, st, heaviest, w, load: own + (w - typed), own };
+  return exps.length ? exps : null;
 }
 
 /** One record on the bests board: the set, the day it was first reached and the session it was in (the recap's). */
 type BestAt = { p: ExPoint; date: string; sid: string };
 
-/* All-time bests, judging loads as the PR list does: per lift, the best estimate and the heaviest set,
-   and the rep records, for every load the most reps where no heavier set did
-   as many. The same rule makes a rep PR, so the board and the PR feed agree,
-   and the same reading of a load typed in the other unit (155 lb after 70
-   kg is no new heaviest or best estimate on the board, as the PR list has
-   none): each set is judged at
-   the earlier load it stands for (prSameLoad), and shown as logged. Each
-   record carries the date it was first reached; up to a date, the sessions
+/* All-time bests, judging sets as the PR list does (prs.ts): per lift, its best set and the best of those a 1RM is
+   stated from, its heaviest set, and the rep records, for every load the most reps where no heavier set did
+   as many. The same rules, so the board and the PR feed agree, on a load typed in the other unit too (155 lb after 70
+   kg is no new heaviest or best estimate: each set is judged at
+   the earlier load it stands for (prSameLoad), and shown as logged). Each
+   record carries the date it was first reached, and on a bodyweight lift the total of that day, so no later weigh-in
+   changes it; up to a date, the sessions
    on or before it only (a past workout's Heaviest line never names a set
    from after its day). */
-/** A lift's best estimate, heaviest set and rep records, with the newest date among them, or null with nothing logged. */
-export function allTimeBestsIn(
-  M: Model,
-  id: string,
-  upTo?: string
-): {
-  ex: ExerciseLike;
+/** A lift's records: its best set by its score, the best a 1RM is stated from with that estimate (`v`), its heaviest set, its rep records and the newest of their dates. */
+interface Records {
+  top: BestAt | null;
   est: (BestAt & { v: number }) | null;
   heavy: BestAt | null;
   front: BestAt[];
   last: string | undefined;
-} | null {
+}
+/** A lift's records (above) up to a date, or null with nothing logged. */
+export function allTimeBestsIn(M: Model, id: string, upTo?: string): (Records & { ex: ExerciseLike }) | null {
   const all = IDXIn(M).byEx[id];
   // On the machine in use (picked in the workout open, else the one last done on): another machine's loads are no record here.
   const exps = all ? liftReadIn(M, id, upTo || undefined) : all;
@@ -125,7 +84,7 @@ export function allTimeBestsIn(
 export function sinceBackIn(
   M: Model,
   id: string
-): { from: string; est: (BestAt & { v: number }) | null; heavy: BestAt | null; first: boolean } | null {
+): (Pick<Records, 'top' | 'est' | 'heavy'> & { from: string; first: boolean }) | null {
   const all = IDXIn(M).byEx[id];
   const exps = all ? liftReadIn(M, id) : [];
   // Its last long break on the machine, read on every machine (markBreaks).
@@ -133,51 +92,47 @@ export function sinceBackIn(
   if (!i) return null;
   const back = exps.slice(i);
   const r = recordsOfIn(M, EXIn(M, id), back);
-  return { from: back[0].date, est: r.est, heavy: r.heavy, first: back.length === 1 };
+  return { from: back[0].date, top: r.top, est: r.est, heavy: r.heavy, first: back.length === 1 };
 }
 
-/** A lift's records over some of its sessions (in date order): its best estimate, heaviest set and rep records, each dated when first reached, and the newest of those dates. */
-function recordsOfIn(
-  M: Model,
-  ex: ExerciseLike,
-  exps: readonly Exposure[]
-): { est: (BestAt & { v: number }) | null; heavy: BestAt | null; front: BestAt[]; last: string | undefined } {
-  let est: (BestAt & { v: number }) | null = null,
-    heavy: (BestAt & { j: number }) | null = null;
-  const front: (BestAt & { j: number })[] = [];
+/** A lift's records over some of its sessions (in date order), each dated when first reached. */
+function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Records {
+  type Kept = BestAt & { j: number };
+  let top: Kept | null = null,
+    est: (Kept & { v: number }) | null = null,
+    heavy: Kept | null = null;
+  const front: Kept[] = [];
   const seen = new Map<number, Unit | null>();
   for (const x of exps) {
     // Drop sets are left out, as the board's help says, a block of drop sets alone too.
     if (x.dropOnly) continue;
-    const fresh: { p: ExPoint; j: number }[] = [];
-    for (const p of x.pts) {
-      // Judged at the load it stands for: the same weight in the other unit is no heavier.
-      const d = prSameLoad(p.w, p.u ?? null, seen) - p.w,
-        j = p.pl + d;
-      const v = noE1(ex) || noBodyIn(M, ex) ? null : e1(p.load + d, p.r, p.rq);
-      if (v != null && (!est || v > est.v + EPS_SAME)) est = { v, p, date: x.date, sid: x.sid };
-      // Heaviest and rep records at the PR load (prLoad): on a bodyweight lift, by added load and reps, dated when first done.
-      if (!heavy || j > heavy.j + EPS_SAME || (Math.abs(j - heavy.j) < EPS_SAME && p.r > heavy.p.r))
-        heavy = { p, j, date: x.date, sid: x.sid };
-      if (!front.some(q => q.j >= j - EPS_SAME && q.p.r >= p.r)) fresh.push({ p, j });
+    const { scored, base } = prReadIn(M, ex, x.date);
+    const at = { date: x.date, sid: x.sid };
+    // Judged at the load it stands for (`j`): the same weight in the other unit is no heavier.
+    const sets = x.pts.map(p => ({ p, j: prSameLoad(p.w, p.u ?? null, seen), ...at }));
+    // The stronger of two sets, both at this day's bodyweight; with no score to compare loads by, the heavier, then the one of more reps.
+    const beats = (a: Kept, b: Kept | null): boolean => {
+      if (!b) return true;
+      const d = scored ? scoreOf(base + a.j, a.p.r) - scoreOf(base + b.j, b.p.r) : a.j - b.j;
+      return Math.abs(d) > EPS_SAME ? d > 0 : a.p.r > b.p.r;
+    };
+    const fresh: Kept[] = [];
+    for (const k of sets) {
+      if (beats(k, top)) top = k;
+      const v = scored ? statedE1(base + k.p.w, k.p.r) : null;
+      if (v != null && beats(k, est)) est = { ...k, v };
+      if (!heavy || k.j > heavy.j + EPS_SAME || (Math.abs(k.j - heavy.j) < EPS_SAME && k.p.r > heavy.p.r)) heavy = k;
+      if (!front.some(q => q.j >= k.j - EPS_SAME && q.p.r >= k.p.r)) fresh.push(k);
     }
-    for (const { p, j } of fresh) {
-      if (front.some(q => q.j >= j - EPS_SAME && q.p.r >= p.r)) continue;
-      for (let k = front.length - 1; k >= 0; k--)
-        if (j >= front[k].j - EPS_SAME && p.r >= front[k].p.r) front.splice(k, 1);
-      front.push({ p, j, date: x.date, sid: x.sid });
+    for (const k of fresh) {
+      if (front.some(q => q.j >= k.j - EPS_SAME && q.p.r >= k.p.r)) continue;
+      for (let i = front.length - 1; i >= 0; i--)
+        if (k.j >= front[i].j - EPS_SAME && k.p.r >= front[i].p.r) front.splice(i, 1);
+      front.push(k);
     }
     seeLoads(seen, x.pts);
   }
   front.sort((a, b) => b.j - a.j);
-  const dates: string[] = front.map(f => f.date);
-  if (est) dates.push(est.date);
-  if (heavy) dates.push(heavy.date);
-  const last = dates.sort().pop();
-  return {
-    est,
-    heavy: heavy ? { p: heavy.p, date: heavy.date, sid: heavy.sid } : null,
-    front: front.map(f => ({ p: f.p, date: f.date, sid: f.sid })),
-    last
-  };
+  const dates = [...front, top, est, heavy].flatMap(k => (k ? [k.date] : [])).sort();
+  return { top, est, heavy, front, last: dates[dates.length - 1] };
 }

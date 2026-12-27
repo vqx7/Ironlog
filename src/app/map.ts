@@ -24,11 +24,10 @@ import { rec } from './records';
 import { MK, ML } from './library';
 import { ON_PLAN_TIP, avgWeeksTxt } from './weeks';
 import type { MuscleStatus } from './weeks';
-import { lowSt, metSt } from './volume';
-import { musTrend } from './coach';
+import { metSt } from './targets';
 import { NIL } from './format';
 import { andList, r1, today, upFirst } from './util';
-import { actualAvg4, hasTarget, IDX, muscleStatus, weekStart } from './live';
+import { actualAvg4, IDX, muscleStatus, musTrend, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
 import { noLog, onTarget } from './display';
@@ -756,10 +755,10 @@ export function mapCard(): TemplateResult {
   const avg = actualAvg4();
   const src = ui.mapSrc === 'week' || !avg ? 'week' : 'avg';
   const st = muscleStatus(src === 'avg' ? avg : I.weekSets[weekStart(today())] || {}, src === 'week');
-  const S = (m: string): MuscleStatus => st[m] || { v: 0, lo: 0, hi: 0, st: 'none' };
+  const S = (m: string): MuscleStatus => st[m] || { v: 0, lo: 0, hi: 0, by: null, st: 'none' };
   // "1 hard set", and no target for a tracked-only muscle.
   const hsw = (v: number): string => `${r1(v)} hard set${r1(v) === 1 ? '' : 's'} a week`;
-  const tgt = (m: string): string => (!hasTarget(m) ? ', tracked only' : `, target ${S(m).lo} to ${S(m).hi}`);
+  const tgt = (m: string): string => (S(m).st === 'track' ? ', tracked only' : `, target ${r1(S(m).lo)} to ${S(m).hi}`);
   const lab = (m: string): string =>
     noLog() ? `${ML[m]}: nothing logged yet${tgt(m)}` : `${ML[m]}: ${hsw(S(m).v)}${tgt(m)}`;
   const fig = (view: 'f' | 'b', label: string): TemplateResult =>
@@ -791,11 +790,13 @@ export function mapCard(): TemplateResult {
               : x.st === 'plan'
                 ? 'On plan'
                 : x.st === 'over'
-                  ? `${r1(x.v - x.hi)} above target`
+                  ? x.by === 'own'
+                    ? `${r1(x.v - x.hi)} above target`
+                    : 'Far above the usual range'
                   : 'On target';
     const tr = sc
       ? `${musTrend(sc)}${sc.indirect ? ', read from exercises that train it indirectly' : ''}.`
-      : 'Not enough sessions yet for a strength trend.';
+      : 'Not enough workouts yet for a strength trend.';
     const tagCls =
       x.st === 'in'
         ? 'green'
@@ -812,7 +813,7 @@ export function mapCard(): TemplateResult {
         : `${r1(x.v)} hard set${r1(x.v) === 1 ? '' : 's'} so far this week`
     }${tgt(sel)}. ${tr}${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
-    const low = MK.filter(m => hasTarget(m) && lowSt(S(m)));
+    const low = MK.filter(m => S(m).st === 'under');
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
       `${mapView() === '3d' ? 'Drag sideways to turn it. ' : ''}Tap a muscle for its numbers.${src === 'week' ? ' This is the week so far, so most muscles read low early in the week.' : ''}`,
       'About the map'
@@ -823,11 +824,11 @@ export function mapCard(): TemplateResult {
     }`;
   }
   /* The summary is a count out of the muscles with a target (V): "15 of 19 on target". Tracked-only muscles have no target, so they are in neither number. */
-  const N = MK.filter(m => hasTarget(m)).length;
+  const N = MK.filter(m => S(m).st !== 'track').length;
   const msub = ((): string => {
     if (!avg) {
       if (!state.sessions.length) return 'none logged yet';
-      const n = MK.filter(m => hasTarget(m) && metSt(S(m))).length;
+      const n = MK.filter(m => metSt(S(m))).length;
       return `${n} of ${N} on target so far`;
     }
     const t = onTarget(avg);

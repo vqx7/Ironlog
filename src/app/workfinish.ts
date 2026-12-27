@@ -12,8 +12,8 @@ import { putById, andList, today, iso, r1, EPS_SAME, MINUTE_S, SECOND_MS } from 
 import { cleanCardio, keepExtra } from './normalize';
 import { KNOWN_BLOCK, KNOWN_SESS, cleanChk, isWork } from './records';
 import type { Rec } from './records';
-import { loadNote } from './loads';
-import { prName, prOverall } from './prs';
+import { estSaid, loadNote } from './loads';
+import { PR_BEST } from './prs';
 import { stripDemo } from './chunks';
 import { demoRestore, device, prefGet, prefSet, RIRBLANK_KEY, RIRTIP_KEY } from './storage';
 import {
@@ -43,7 +43,7 @@ import {
 import { state, ui } from './store';
 import { joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
-import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
+import { setShort, fmtDateLong, fmtE, itemOfSet, wasE } from './display';
 import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
@@ -478,10 +478,7 @@ function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: numb
 function recapPr(pr: Pr, name: string): { name: string; what: string; was: string } {
   const e = EX(pr.exId);
   if (pr.type === 'Weight PR') {
-    /* The weight PR set's own estimate is said only when it is the session's best for the lift: after 155 x 7, 145 x 10
-       set a higher one, and Stats names that (203), so 199 here would be a second best estimate. */
-    const top = prSet(pr.exId, pr.sid);
-    const own = pr.value != null && isCompound(e) && !(top && top.v > pr.value + EPS_SAME);
+    const own = pr.value != null && estSaid(e);
     return {
       name,
       what: `Weight PR, ${setShort(e, pr)}${own && pr.value != null ? `, best estimate ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}` : ''}`,
@@ -492,19 +489,12 @@ function recapPr(pr: Pr, name: string): { name: string; what: string; was: strin
           : ''
     };
   }
-  const ps = pr.type === 'e1RM' && !isCompound(e) ? prSet(pr.exId, pr.sid) : null;
-  if (ps) return { name, what: `PR, ${setShort(e, ps)}`, was: 'your best for that number of reps' };
+  if (pr.type === 'e1RM' && !estSaid(e)) return { name, what: `PR, ${setShort(e, pr)}`, was: 'your strongest set yet' };
   return pr.type === 'e1RM'
     ? {
         name,
-        what: `${prName(pr)} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}`,
-        was: prOverall(pr)
-          ? wasE(e, pr.value, pr.prevAll)
-            ? `was ${wasE(e, pr.value, pr.prevAll)}`
-            : ''
-          : wasE(e, pr.value, pr.prev)
-            ? `was ${wasE(e, pr.value, pr.prev)} at those reps`
-            : ''
+        what: `${PR_BEST} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}, ${setShort(e, pr)}`,
+        was: wasE(e, pr.value, pr.prev) ? `was ${wasE(e, pr.value, pr.prev)}` : ''
       }
     : {
         name,
@@ -700,7 +690,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
   if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
   if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, prMade(p))));
+  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, p)));
   if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a, c) => a + c.min, 0)} min`);
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.

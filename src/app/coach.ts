@@ -1,39 +1,44 @@
-/* What the analytics tell the lifter: the lifts moving and
-   stalled, the stalls that point to fatigue, the coach's one line, a muscle's
-   trend in words, the size check's sites, and the check-in against how
-   sessions went (readiness). */
+/* What the analytics tell the lifter: the lifts moving up, when a lighter week is worth offering, the coach's one line, a
+   muscle's strength in words, the size check's sites, and the check-in's questions. */
 
-import type { MuscleKey } from './types';
-import type { ExPoint, ExerciseLike, Exposure, Model, Score } from './model';
+import type { MuscleKey, PlanItem } from './types';
+import type { ExPoint, ExStat, Model, Score, TrendWord } from './model';
 import {
   EXIn,
   activeRoutineIn,
   exInjuryIn,
   exNameIn,
-  freeModeIn,
   injuredSetIn,
   breakOnIn,
   deloadTodayIn,
   isRestWeekIn,
-  sortedSessionsIn,
-  unitAt,
+  spansIn,
   weekStartIn,
-  holdsIn,
   pushesIn
 } from './model';
-import { IDXIn, stallWordsIn } from './analytics';
-import { trendScope, trendW } from './trend';
-import { ON_PLAN_TIP, actualAvg4In, avgWaitIn, muscleStatusIn, recentLighterIn, AVG_WEEKS } from './weeks';
-import { GROW_PCT, atLoad, STALL, LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, TREND_WEEKS } from './formulas';
-import { MK, ML, isCompound, noE1 } from './library';
+import { IDXIn } from './analytics';
+import { LINE, REAL_PCT, behind } from './trend';
+import type { MuscleStatus } from './weeks';
+import {
+  ON_PLAN_TIP,
+  actualAvg4In,
+  avgWaitIn,
+  fullWeeksIn,
+  muscleStatusIn,
+  planAtPaceIn,
+  planReachesIn,
+  recentLighterIn,
+  AVG_WEEKS
+} from './weeks';
+import { LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, HARD_RIR, SESSION_CAP } from './formulas';
+import { MK, ML, USUAL_RANGE, isCompound, noE1 } from './library';
 import { andList, r1, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
-import { belowMin } from './volume';
-import { plannedPerWeek, plannedSetsIn } from './routines';
+import { EFFORT_TOP } from './records';
+import { FAR_ABOVE, targetNowIn } from './targets';
+import { dayParts, dayWorkout, itemsCreditIn } from './routines';
 import { planForIn } from './plans';
 import { priorityIn } from './profile';
-import { saidLoadIn } from './loads';
-import { isWork } from './records';
 import { askForIn, raisesLoad } from './engine';
 
 /** The coach's one line: its colour, the advice, the reason behind an i, the action it offers, and whether it says why no weekly average shows yet (`wait`, which Stats' summary shows once, as its Volume line). */
@@ -59,146 +64,86 @@ export const SIZE_MAP: readonly (readonly [string, readonly string[]])[] = [
   ['neck', ['neck']]
 ];
 
-/* The lifts moving up, fastest first, with the weeks their trend covers:
-   those being trained now (ExStat.current), as a stall is read.
-   Every entry of IDX's exStats is a lift's stats (it holds no empty ones),
-   and a moving lift has a change, as the ! say. */
-export function moversIn(M: Model): { id: string; pct: number | null; wk: number }[] {
-  return Object.entries(IDXIn(M).exStats)
-    .filter(([, x]) => x!.moving && !x!.stalled && x!.current)
-    .sort((a, b) => b[1]!.pct! - a[1]!.pct!)
-    .map(([id, x]) => ({ id, pct: x!.pct, wk: x!.spanW || 2 }));
-}
-
-/** One row of Today's Lifts moving: the lift, the weeks its trend covers, its line, and its latest heaviest set (kg, with the unit it was entered in). */
+/** A lift moving up: the weeks its trend covers, its line, and its latest heaviest set (kg, with the unit it was entered in). */
 interface Mover {
   id: string;
   wk: number;
-  line: number[];
+  line: readonly number[];
   top: Pick<ExPoint, 'w' | 'r' | 'u'> | null;
 }
-/* Today's Lifts moving (V 2026-11-03: "if they're accurate and
-   not distracting"): the lifts Stats' summary and the coach call clearly
-   rising (moversIn), in their order. Each line is exactly what the trend is
-   fitted to (ExStat.trendTv: the current range's sessions within the
-   trend's weeks, each one's reading), so it rises where the reading does. A
-   load alone draws a flat line with one step on a lift whose reps rise
-   between loads; every session in the trend's weeks mixes a heavy day's and
-   a light day's readings into a zigzag that falls while the lift rises. The number beside it is a set the lifter did, never an estimate:
-   the latest session's heaviest working set. */
-/** The rising lifts, each with its line and its latest heaviest set. */
+/* Today's Lifts Moving and Stats' Moving Up (V 2026-11-03: "if they're accurate and not distracting"): the lifts whose
+   word is up, the fastest first, each with the line its word was read from (trend.ts), so the line rises where the word
+   does. The number beside it is a set the lifter did, never an estimate: the latest session's heaviest working set. */
+/** The lifts moving up, each with its line and its latest heaviest set. */
 export function liftsMovingIn(M: Model): Mover[] {
-  const I = IDXIn(M);
-  return moversIn(M).map(({ id, wk }) => {
-    const all = I.byEx[id] || [];
-    const st = I.exStats[id];
-    /* A lift moving by its load step reads a lower estimate than where its window began (trend.ts): its line is its
-       loads then, which rose, so a line beside "rising" never falls. */
-    const line =
-      st && st.pct != null && st.pct < 0
-        ? trendW(trendScope(all, I.anchor)).map(x => x.topW)
-        : st
-          ? st.trendTv.slice()
-          : [];
-    const last = all[all.length - 1];
-    let top: Mover['top'] = null;
-    for (const p of last ? last.pts : [])
-      if (!top || p.w > top.w || (p.w === top.w && p.r > top.r)) top = { w: p.w, r: p.r, u: p.u };
-    return { id, wk, line, top };
+  return liftsAtIn(M, 'up')
+    .sort((a, b) => (b.st.trend.week ?? 0) - (a.st.trend.week ?? 0))
+    .map(({ id, st }) => {
+      let top: Mover['top'] = null;
+      for (const p of st.last.pts)
+        if (!top || p.w > top.w || (p.w === top.w && p.r > top.r)) top = { w: p.w, r: p.r, u: p.u };
+      return { id, wk: st.trend.weeks, line: st.trend.line, top };
+    });
+}
+/** The lifts whose word is `word`, with what the index keeps of each. */
+function liftsAtIn(M: Model, word: TrendWord): { id: string; st: ExStat }[] {
+  return Object.entries(IDXIn(M).exStats).flatMap(([id, st]) => (st && st.trend.word === word ? [{ id, st }] : []));
+}
+
+/* A lighter week is offered, never due (the calculation review, 2026-12-26; docs/EVIDENCE.md, "Looking back"). Lifts
+   that hold still are no reason: the one trial of a week off found no more growth and slightly less strength (Coleman
+   2024). Two things are: several main lifts going down at once, and a long run of full weeks with little to show for it,
+   the habit of competitive lifters (about every 5.6 weeks, Rogerson 2024). Never within DELOAD_GAP_DAYS of a lighter
+   week, a rest or a week off, nor while one is on or planned, nor with Push Me to Progress off, whose weeks build
+   nothing to take a break from. The numbers are conventions. */
+/** Main lifts down at once that a lighter week is offered for, and the straight full weeks. */
+export const LIGHTER_ASK = { lifts: 3, weeks: 6 } as const;
+/** A lighter week worth offering, and why: the main lifts down and the weeks they cover, or the run of full weeks. */
+type LighterOffer = { k: 'lifts'; ids: string[]; weeks: number } | { k: 'weeks'; n: number };
+/** The lighter week to offer today (above), or null. */
+export function lighterOfferIn(M: Model): LighterOffer | null {
+  const t = M.today();
+  if (!pushesIn(M) || spansIn(M).some(sp => sp.to >= t) || recentLighterIn(M, DELOAD_GAP_DAYS)) return null;
+  // The main lifts: compound lifts a score compares. A plank or curls stuck at one dumbbell say little about recovery.
+  const main = Object.entries(IDXIn(M).exStats).flatMap(([id, st]) => {
+    const e = EXIn(M, id);
+    return st && st.trend.word && isCompound(e) && !noE1(e) ? [{ id, t: st.trend }] : [];
   });
+  const down = main.filter(x => x.t.word === 'down').sort((a, b) => (a.t.week ?? 0) - (b.t.week ?? 0)),
+    up = main.filter(x => x.t.word === 'up').length;
+  // A lifter losing weight on purpose is expected to lose a little strength.
+  if (down.length >= LIGHTER_ASK.lifts && down.length > up && !((M.s.settings.bwGoalPct ?? 0) < 0))
+    return { k: 'lifts', ids: down.map(x => x.id), weeks: Math.max(...down.map(x => x.t.weeks)) };
+  const n = fullWeeksIn(M);
+  return n >= LIGHTER_ASK.weeks && up * 2 < main.length ? { k: 'weeks', n } : null;
 }
-
-/* The ids of the lifts that have stalled. Every entry of IDX's exStats is a
-   lift's stats, as the ! says. */
-export function stalledIdsIn(M: Model): string[] {
-  return Object.entries(IDXIn(M).exStats)
-    .filter(([, x]) => x!.stalled)
-    .map(([id]) => id);
-}
-
-/** Main lifts stalled at once that suggest a deload week, and the names the line lists. */
-export const FATIGUE_STALLS = 3;
-
-/* Whether the main lifts stalled point to fatigue: FATIGUE_STALLS or more at
-   once, while progress has stopped broadly. In a week whose word is
-   Progressing most lifts trained are rising, so the stalled ones are each the
-   lift's own to change, not a reason for a deload (verdictIn). One test for
-   the coach's deload and for Stats, which says it in red. */
-/** Whether the main lifts stalled at once point to fatigue (above). */
-export function fatigueCallIn(M: Model): boolean {
-  return fatigueStallsIn(M, stalledIdsIn(M)).length >= FATIGUE_STALLS && verdictIn(M).word !== 'Progressing';
-}
+/** What "no gain" means, behind the word. */
+export const NO_GAIN_WHY = `A line through its last ${LINE.days / WEEK_DAYS} weeks rules out a gain of ${REAL_PCT}% in that time, the least that isn't one day to the next. Steady is normal the longer you train.`;
 /** The muscles the on-plan line names before "and N more". */
 const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */
 export const MISSED_WEEKS_SAID = 2;
 
-/* A lift whose last STALL.sessions sessions logged drop sets and no main sets is read
-   from drop sets alone (IDX uses them when there is nothing else); it can
-   show as stalled, but it says nothing about fatigue, so it never counts
-   toward "stalled at once". Read from the log here,
-   so IDX keeps its shape. */
-export function dropOnlyLiftIn(M: Model, id: string): boolean {
-  const ss = sortedSessionsIn(M);
-  let n = 0;
-  for (let i = ss.length - 1; i >= 0 && n < STALL.sessions; i--) {
-    const bs = ss[i].ex.filter(b => b.exId === id);
-    if (!bs.length) continue;
-    n++;
-    if (bs.some(b => b.sets.some(s => isWork(s) && !s.drop))) return false;
-  }
-  return n > 0;
-}
-
-/* Stalls that can point to whole-body fatigue: compound lifts with a
-   strength estimate. A plank held at 60 s or curls stuck at one dumbbell say
-   little about recovery, so they do not count toward "3 lifts stalled at
-   once, a deload week may help". They are still listed as stalled. */
-export function fatigueStallsIn(M: Model, ids: readonly string[]): string[] {
-  return ids.filter(id => {
-    const e = EXIn(M, id);
-    return e && !e.timed && !noE1(e) && isCompound(e) && !dropOnlyLiftIn(M, id);
-  });
-}
-
-/* What a stall is, in the words the coach's tip and a lift's headline on
-   Stats both use, so the headline's words never fall behind the rule. */
-/** The stall rule, as a lifter reads it. */
-export const STALL_WHY = `No better over its last ${STALL.sessions} sessions (or ${STALL.days / WEEK_DAYS} weeks) in each rep range you train it in: no PR in the last ${STALL.noProgress}, no heavier load, and no extra reps at the same load. Lighter sessions don't count.`;
-
-/* A lift trained in more than one rep range falls only when it falls in
-   each (V 2026-10-19), said in a lift's headline tip. */
-/** The falling rule for a lift in two rep ranges, as a lifter reads it. */
-export const FALL_WHY =
-  'A lift trained in more than one rep range reads as falling only when it falls in each, as for a stall.';
-
-/** What comes next for a stalled lift, one reading for the coach and the lift's headline on Stats: whether its last
-    session not done lighter had every set at its working load at the top of its range (a lift there is told what its
-    target asks, not to try a new range), and what its target asks, more load or more reps, or neither (a deload, a way
-    back, an injury). So "due a step up" is never said beside a target at the same load. The range and the target are
-    those the routine plans for the lift on the day that session was done on, found by the session's day, else by the
-    range the session was done at, else the lift's plan. The plan as it is now, so a range changed since reads as before
-    (read with no day, the first day's plan on a lift on two days, 60 x 12 on a light day of 12 to 15, its bottom, would
-    read as the top of the heavy day's 6 to 10, "due a step up"). */
-export function stuckNextIn(M: Model, id: string): { top: boolean; next: 'load' | 'reps' | null } {
-  const st = IDXIn(M).exStats[id];
-  if (!st || !st.last) return { top: false, next: null };
-  const x = st.last,
-    rr = x.rr;
-  const R = activeRoutineIn(M);
-  const sess = M.s.sessions.find(q => q.id === x.sid);
+/* What comes after "no gain", one reading for the coach and the lift's card on Stats: what the lift's next workout asks
+   where that is more load, else Back Off where that workout offers it, else its own target, which stands beside it. Never
+   another rep range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
+/** What to do next for a lift with no gain, on the plan of the day it was last done on; empty where its target says it all. */
+export function noGainNextIn(M: Model, id: string): string {
+  const x = IDXIn(M).exStats[id]?.last,
+    rr = x?.rr,
+    R = activeRoutineIn(M);
+  const sess = x && M.s.sessions.find(q => q.id === x.sid);
   const day =
     R.days.find(d => !!sess && d.id === sess.dayId && d.items.some(it => it.exId === id)) ||
     (rr
       ? R.days.find(d => d.items.some(it => it.exId === id && +it.repMin === rr[0] && +it.repMax === rr[1]))
       : undefined);
-  const plan = planForIn(M, id, R, day ? day.id : null);
-  const lw = atLoad(x.pts, x.topW);
-  const { sg } = askForIn(M, id, plan, { deload: deloadTodayIn(M) });
-  return {
-    top: lw.length > 0 && lw.every(q => q.r >= +plan.repMax),
-    next: raisesLoad(sg) ? 'load' : sg.tgt?.kind === 'reps' || sg.why.k === 'more' ? 'reps' : null
-  };
+  const plan = planForIn(M, id, R, day ? day.id : null),
+    deload = deloadTodayIn(M);
+  if (raisesLoad(askForIn(M, id, plan, { deload }).sg)) return 'Its next target has more weight.';
+  return askForIn(M, id, plan, { deload, backOff: true }).sg.why.k === 'back off'
+    ? 'Back Off, in its next workout, takes about 10% off to build back up.'
+    : '';
 }
 
 /** Before any advice: no sessions yet, a rest or a deload, each said with nothing to do; null otherwise. */
@@ -226,106 +171,139 @@ function quietWeekIn(M: Model): CoachLine | null {
   return null;
 }
 
-/** A muscle below target as the coach ranks it: its average, its target, and whether it is a priority or lagging. */
-type Under = { m: MuscleKey; got: number; lo: number; hi: number; pri: number; lag: number };
+/** A muscle short of its target as the coach ranks it: its average, its target there, and whether it is a priority or behind (trend.ts). */
+type Under = Pick<MuscleStatus, 'lo' | 'hi' | 'by'> & { m: MuscleKey; got: number; pri: number; lag: number };
 
 /* The lift named for a muscle: one the lifter actually does, one in the routine that has been logged first, then any
    logged lift for the muscle, then the routine's. Never one the lifter deleted or one that loads a flagged injury, a
    joint or a helper muscle as well as the muscle itself (not back squats with the knee flagged). A muscle whose every
    lift the lifter has loads an injury is not pushed at all (`blocked`). */
-/** The lift the coach names for a muscle, or none, and whether every lift it has for it loads an injury. */
-function liftForIn(M: Model, m: string): { id: string | null; blocked: boolean } {
+/** The lift the coach names for a muscle, or none, whether the routine has it, and whether every lift the lifter has for the muscle loads an injury; `days`: the routine's workouts to name one from, all of them unless given. */
+function liftForIn(
+  M: Model,
+  m: string,
+  days: readonly { items: readonly PlanItem[] }[] = activeRoutineIn(M).days
+): { id: string | null; planned: boolean; blocked: boolean } {
   const { byEx } = IDXIn(M);
   const here = (id: string): boolean => M.s.exercises.some(e => e.id === id && !e.archived);
   const hurts = (id: string): boolean => !!exInjuryIn(M, EXIn(M, id));
   const usable = (id: string): boolean => here(id) && !hurts(id);
   const done = (id: string): boolean => (byEx[id] || []).length > 0;
-  const forM = (id: string): boolean => {
-    const e = EXIn(M, id);
-    return !!e && e.primary === m;
-  };
-  const inR: string[] = [];
-  for (const d of activeRoutineIn(M).days)
-    for (const it of d.items) if (forM(it.exId) && !inR.includes(it.exId)) inR.push(it.exId);
+  const forM = (id: string): boolean => EXIn(M, id).primary === m;
+  const inR = [...new Set(days.flatMap(d => d.items.map(it => it.exId)).filter(forM))];
   const last = (id: string): string => (byEx[id] || []).reduce((d, x) => (x.date > d ? x.date : d), '');
   const logged = Object.keys(byEx)
     .filter(id => forM(id) && here(id))
     .sort((x, y) => last(y).localeCompare(last(x)));
   const id = inR.filter(usable).find(done) || logged.filter(usable)[0] || inR.filter(usable)[0] || null;
-  return { id, blocked: !id && [...inR, ...logged].some(hurts) };
+  return { id, planned: !!id && inR.includes(id), blocked: !id && [...inR, ...logged].some(hurts) };
 }
 
-/* The lifter's priority muscles first, then the lagging ones, then the largest shortfall in sets. Sorting by the
+/* The lifter's priority muscles first, then those behind, then the largest shortfall in sets. Sorting by the
    fraction of target put a small muscle at 0 of 2 sets ahead of a major one at 5 of 10, which is backwards for a
    hypertrophy-first plan; the fraction still breaks ties. */
-/** The muscles below target in an average's weeks, in the coach's order; an injured one, or one whose every lift loads an injury, left out. */
+/** The muscles short of their target in an average's weeks, in the coach's order; an injured one, or one whose every lift loads an injury, left out. */
 export function shortMusclesIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4In>>): Under[] {
   const st = muscleStatusIn(M, avg);
   const inj = injuredSetIn(M);
   const pri = priorityIn(M);
-  const lag = new Set(IDXIn(M).scores.flatMap(x => (x.label === 'lagging' ? [x.m] : [])));
+  const lag = new Set(IDXIn(M).scores.flatMap(x => (behind(x) ? [x.m] : [])));
   return MK.filter(m => !inj.has(m) && st[m].st === 'under' && !liftForIn(M, m).blocked)
     .map(m => ({
       m,
       got: avg[m] || 0,
-      lo: M.s.settings.bands[m][0],
-      hi: M.s.settings.bands[m][1],
+      lo: st[m].lo,
+      hi: st[m].hi,
+      by: st[m].by,
       pri: pri.includes(m) ? 1 : 0,
       lag: lag.has(m) ? 1 : 0
     }))
     .sort((a, b) => b.pri - a.pri || b.lag - a.lag || b.lo - b.got - (a.lo - a.got) || a.got / a.lo - b.got / b.lo);
 }
 
-/** The coach on a muscle below target (coachIn): sessions missed against the plan first, then a plan that reaches the target done short of hard, then sets to add, the largest shortfall first; null when none is below. */
+/* What to do about a muscle short of its target: one answer, printed by the coach and Stats alike. The workouts first,
+   where they fall short of the plan's by more than WORKOUTS_OFF a week: the sets come with them. Then the plan's own
+   sets, where the plan reaches the target. Only then sets to add, which can only be for a number the lifter set or a
+   raised muscle, since a target of the plan's is never more than the plan: SETS_ADDED a week at most, in a workout with
+   room for them under SESSION_CAP. Both numbers are conventions. */
+const WORKOUTS_OFF = 0.5;
+/** The most sets a week the coach asks to add at a time. */
+export const SETS_ADDED = 2;
+/** What to do about a muscle short of its target, and the sentence that says it. */
+interface SetsAdvice {
+  k: 'workouts' | 'planned' | 'add';
+  said: string;
+}
+/** The advice for one muscle an average leaves short of its target (above). */
+export function setsAdviceIn(
+  M: Model,
+  avg: NonNullable<ReturnType<typeof actualAvg4In>>,
+  u: Pick<Under, 'm' | 'got'>
+): SetsAdvice {
+  const need = avg._need;
+  if (need != null && avg._sess < need - WORKOUTS_OFF)
+    return {
+      k: 'workouts',
+      said: `Get the planned workouts in first: ${r1(avg._sess)} of ${r1(need)} a week lately.`
+    };
+  const goal = targetNowIn(M, u.m)?.lo ?? 0;
+  if (planReachesIn(M, u.m, goal, avg._sess)) return { k: 'planned', said: 'Do every planned set.' };
+  const plan = planAtPaceIn(M, u.m, avg._sess);
+  const n = Math.min(SETS_ADDED, Math.max(1, Math.ceil(goal - (plan ?? u.got))));
+  const sets = `${n} set${n > 1 ? 's' : ''} a week`;
+  // With no plan followed there is no workout to be full.
+  const days =
+    plan == null ? [] : activeRoutineIn(M).days.flatMap(d => (d.rest ? [] : dayParts(d).map(p => dayWorkout(d, p))));
+  const roomy = days.filter(d => (itemsCreditIn(M, d.items)[u.m] || 0) + 1 <= SESSION_CAP);
+  const lift = liftForIn(M, u.m, roomy);
+  const name = lift.id ? exNameIn(M, lift.id) : '';
+  const how = !lift.id
+    ? 'Add an exercise for it.'
+    : lift.planned || plan == null
+      ? `Add ${sets} to ${name}.`
+      : days.some(d => d.items.some(it => it.exId === lift.id))
+        ? `Add ${sets} on another day: its workouts are full.`
+        : `Add ${name}, ${sets}.`;
+  return { k: 'add', said: how };
+}
+
+/** The coach on a muscle short of its target (coachIn): what to do about the first of them, or null when none is. */
 function shortfallLineIn(
   M: Model,
-  R: ReturnType<typeof activeRoutineIn>,
   avg: NonNullable<ReturnType<typeof actualAvg4In>>,
   under: readonly Under[]
 ): CoachLine | null {
-  const per = plannedPerWeek(R);
-  if (under.length && !freeModeIn(M) && per > 0 && Math.round(avg._sess) < per)
+  const u = under[0];
+  if (!u) return null;
+  const a = setsAdviceIn(M, avg, u);
+  const made = r1(avg._sess),
+    need = r1(avg._need ?? 0);
+  if (a.k === 'workouts')
     return {
       tone: 'yellow',
-      text: `You made ${r1(avg._sess)} of ${per} planned sessions a week. Getting them in matters more than adding sets.`,
-      why: `The plan's sets count on every planned session. Lately you've made ${r1(avg._sess)} of ${per} a week. A routine with fewer days may fit better.`,
+      text: `You made ${made} of ${need} planned workouts a week. Getting them in matters more than adding sets.`,
+      why: `The plan's sets count on every planned workout. Lately you've made ${made} of ${need} a week. A routine with fewer days may fit better.`,
       act: null
     };
-  if (under.length) {
-    const u = under[0];
-    const gap = Math.max(1, Math.ceil(u.lo - u.got));
-    const exId = liftForIn(M, u.m).id;
-    /* The plan already reaches the target (a lifter doing every planned
-       set is not told for weeks to add sets). The shortfall is then sets skipped, or ended 4 or more in
-       reserve, as a lift's first sessions are while its load is found, so
-       adding sets is not the fix. Not in Freestyle mode, where the plan is
-       not what the lifter follows. */
-    const planned = plannedSetsIn(M, R)[u.m] || 0;
-    // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScaleOf).
-    const rpe = effScaleOf(M.s.settings) === 'rpe';
-    const hard = rpe ? 'RPE 7 or harder' : '3 or fewer reps in reserve',
-      easy = rpe ? 'at RPE 6 or easier' : 'with 4 or more in reserve';
-    if (!freeModeIn(M) && !belowMin(planned, u.lo))
-      return {
-        tone: 'yellow',
-        text: `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week, target ${u.lo}-${u.hi}. Your plan has ${r1(planned)}: do every planned set${M.s.settings.rirMode === 'off' ? '' : `, to ${hard}`}.${under.length > 1 ? ` ${under.length - 1} more below target.` : ''}`,
-        why: `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${M.s.settings.rirMode === 'off' ? 'skipped.' : `skipped or ended ${easy}. A set counts as hard at ${hard}; a new lift's first sessions often end easier while its load is found.`}`,
-        act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m }
-      };
-    const how = exId
-      ? `Add ${gap} set${gap > 1 ? 's' : ''} a week to ${exNameIn(M, exId)}.`
-      : 'Add an exercise for it.';
-    return {
-      tone: 'yellow',
-      text: `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week, target ${u.lo}-${u.hi}. ${how}${under.length > 1 ? ` ${under.length - 1} more below target.` : ''}`,
-      why: `Average over your recent full weeks. Biggest gap first, priority muscles before the rest.${exId ? '' : ' Nothing in your routine trains it directly.'}`,
-      act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m }
-    };
-  }
-  return null;
+  const got = `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week`;
+  const more = under.length > 1 ? ` ${under.length - 1} more below target.` : '';
+  // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScaleOf).
+  const rpe = effScaleOf(M.s.settings) === 'rpe';
+  const hard = rpe ? `RPE ${EFFORT_TOP - HARD_RIR} or harder` : `${HARD_RIR} or fewer reps in reserve`;
+  const off = M.s.settings.rirMode === 'off';
+  const why =
+    a.k === 'planned'
+      ? `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${off ? 'skipped' : `skipped or ended too easy. A set counts at ${hard}; a new lift's first sessions often end easier while its load is found`}.`
+      : 'Average over your recent full weeks. Biggest gap first, priority muscles before the rest.';
+  return {
+    tone: 'yellow',
+    text: `${got}, ${u.by === 'plan' ? `and your plan has ${r1(u.lo)}` : `target ${r1(u.lo)}-${u.hi}`}. ${a.said}${more}`,
+    why,
+    act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m }
+  };
 }
 
-/** The coach with no shortfall and no stall (coachIn): a muscle whose strength falls, a lift that falls, the wait for a first average, every muscle on plan, or every muscle at target. */
+/** The coach with no shortfall (coachIn): a muscle whose strength falls, a lift that falls, one with no gain, the wait for a first average, every muscle on plan, or every muscle at target. */
 function lastWordIn(
   M: Model,
   I: ReturnType<typeof IDXIn>,
@@ -333,31 +311,38 @@ function lastWordIn(
   mst: ReturnType<typeof muscleStatusIn> | null,
   inj: ReturnType<typeof injuredSetIn>
 ): CoachLine {
-  // Missing RIR is not coached: it is optional by design and blanks are read as your usual RIR.
-  // Scores are sorted high to low, so the steepest fall is the last one.
-  const lag = I.scores.filter(x => x.clear && x.score <= -GROW_PCT);
-  if (lag.length) {
-    const x = lag[lag.length - 1];
+  // Missing RIR is not coached: it is optional by design, and a set without it counts as hard.
+  const fell = I.scores.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
+  if (fell.length) {
+    const { m, weeks } = fell[0];
     return {
       tone: 'yellow',
-      text: `${ML[x.m]} strength is falling over ${x.wk || TREND_WEEKS} weeks. Check sleep and recovery before adding sets.`,
-      act: { label: `See ${ML[x.m]}`, sec: 'rank', m: x.m }
+      text: `${ML[m]} strength is falling over ${weeks} weeks. Check sleep and recovery before adding sets.`,
+      act: { label: `See ${ML[m]}`, sec: 'rank', m }
     };
   }
-  /* A lift falling while no muscle reads so (another of its muscle's lifts rising, say) is said by the lift, the
-     steepest first, so the week's word is never beside "nothing stalled": the lifts stalled are said before this. */
-  const down = verdictIn(M)
-    .falling.flatMap(id => {
-      const st = I.exStats[id];
-      return st && st.pct != null ? [{ id, pct: st.pct, wk: st.spanW }] : [];
-    })
-    .sort((a, b) => a.pct - b.pct)[0];
-  if (down)
+  /* A lift falling while no muscle reads so (another of its muscle's lifts up, say) is said by the lift, the steepest
+     first; then one with no gain, the longest first, with what comes next. */
+  const see = (id: string): CoachLine['act'] => ({ label: 'See the Lift', sec: 'exercise', ex: id });
+  const down = liftsAtIn(M, 'down').sort((a, b) => (a.st.trend.week ?? 0) - (b.st.trend.week ?? 0));
+  if (down.length) {
+    const { id, st } = down[0];
     return {
       tone: 'yellow',
-      text: `${exNameIn(M, down.id)} is falling over ${down.wk || TREND_WEEKS} weeks. Check sleep and recovery before adding sets.`,
-      act: { label: 'See the Lift', sec: 'exercise', ex: down.id }
+      text: `${exNameIn(M, id)} is down over ${st.trend.weeks} weeks. Check sleep and recovery before adding sets.`,
+      act: see(id)
     };
+  }
+  const flat = liftsAtIn(M, 'flat').sort((a, b) => b.st.trend.weeks - a.st.trend.weeks);
+  if (flat.length) {
+    const { id, st } = flat[0];
+    return {
+      tone: 'yellow',
+      text: `${exNameIn(M, id)}: no gain over ${st.trend.weeks} weeks. ${noGainNextIn(M, id)}`.trim(),
+      why: NO_GAIN_WHY,
+      act: see(id)
+    };
+  }
   // Someone back from a break (nothing since before the last 4 weeks) has
   // history but no recent weeks; "first full week" was wrong for them.
   /* The averages start the week after the log's first (avgFirstWeekIn),
@@ -371,27 +356,40 @@ function lastWordIn(
       ? { tone: 'blue', text, why: w.why, wait: true, act: null }
       : { tone: 'blue', text, wait: true, act: null };
   }
-  /* Under the minimum only by which days of a cycle fell in the weeks
-     averaged: on plan, so the line says that rather than at target. */
+  // Past the most the lifter set, or far above the usual range: said, not praised as on target.
+  const over = mst ? MK.filter(m => mst[m].st === 'over').sort((a, b) => mst[b].v - mst[a].v)[0] : undefined;
+  if (over && mst) {
+    const x = mst[over];
+    const got = `${ML[over]}: ${r1(x.v)} hard sets a week`;
+    return {
+      tone: 'blue',
+      text:
+        x.by === 'own'
+          ? `${got}, above your ${x.lo} to ${x.hi}.`
+          : `${got}, far above the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}. Past about ${FAR_ABOVE}, more sets add little.`,
+      act: { label: `See ${ML[over]}`, sec: 'volume', m: over }
+    };
+  }
+  /* Short only by which days of a cycle fell in the weeks averaged: on
+     plan, so the line says that rather than at target. */
   const onPlan = mst ? MK.filter(m => !inj.has(m) && mst[m].st === 'plan') : [];
   if (onPlan.length)
     return {
       tone: 'green',
-      text: 'Every muscle on plan, nothing stalled.',
-      why: `Under the minimum over these weeks, on plan: ${andList(
+      text: 'On track: every muscle on plan.',
+      why: `Short over these weeks, on plan: ${andList(
         onPlan.map(m => ML[m]),
         ON_PLAN_SHOWN
       )}. ${ON_PLAN_TIP}`,
       act: null
     };
-  return { tone: 'green', text: 'Every muscle at target, nothing stalled.', act: null };
+  return { tone: 'green', text: 'On track: every muscle at target.', act: null };
 }
 
 /* The single most useful thing to change this week, in priority order. Each
    branch states the number it is based on, so the advice can be checked. */
 export function coachIn(M: Model): CoachLine {
   const I = IDXIn(M);
-  const R = activeRoutineIn(M);
   const quiet = quietWeekIn(M);
   if (quiet) return quiet;
   // With every lift held nothing asks for more, and neither does the coach.
@@ -402,22 +400,15 @@ export function coachIn(M: Model): CoachLine {
       why: '**Push Me to Progress** is off in **Settings**, **Your Training**. Records and your streak still count.',
       act: null
     };
-  const stalled = stalledIdsIn(M);
-  /* A deload is not suggested within DELOAD_GAP_DAYS of a lighter week (not
-     "6 lifts stalled, a deload week may help" three weeks after one). The
-     week is read from what the lifts did, not the labels, and a week marked
-     as a deload with nothing trained in it counts too, as a rest week does
-     (recentLighterIn). */
-  const rl = recentLighterIn(M, DELOAD_GAP_DAYS);
-  const big = fatigueStallsIn(M, stalled);
-  if (fatigueCallIn(M) && !rl)
+  const lighterWk = lighterOfferIn(M);
+  if (lighterWk?.k === 'lifts')
     return {
-      tone: 'red',
-      text: `${big.length} main lifts stalled at once: ${andList(
-        big.map(id => exNameIn(M, id)),
-        FATIGUE_STALLS
-      )}. A deload week may help.`,
-      why: `Several main lifts stuck at once often means fatigue. Check sleep, food, and stress. A deload week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
+      tone: 'yellow',
+      text: `${andList(
+        lighterWk.ids.map(id => exNameIn(M, id)),
+        LIGHTER_ASK.lifts
+      )} are down over ${lighterWk.weeks} weeks. Check sleep and food first. A lighter week is an option.`,
+      why: `Several main lifts down at once often means you're tired, not weaker. A lighter week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
       act: { label: 'Plan a Deload', deload: true }
     };
   const inj = injuredSetIn(M);
@@ -439,116 +430,27 @@ export function coachIn(M: Model): CoachLine {
   const mst = avg ? muscleStatusIn(M, avg) : null;
   if (avg && mst) {
     const under = shortMusclesIn(M, avg);
-    /* Sessions made against planned come before any set count, as weeks
-       trained do above: at 2 of 4 planned sessions a week, every set done
-       hard, the lifter is not told to do every planned set, the reason "how
-       the sets are done". Rounded to a whole session, over the
-       weeks the average reads; not in Freestyle mode, which plans none. */
-    const line = shortfallLineIn(M, R, avg, under);
+    const line = shortfallLineIn(M, avg, under);
     if (line) return line;
-  }
-  /* A lift stuck at the top of its range has not run out of progress; the
-     load has not gone up (lateral raises at 15 of 12-15 for weeks are not
-     told to change the range). */
-  /* A lift both stalled and falling is in the week's word as falling (verdictIn), and the line beside the word says it
-     so: the falling lifts are said by lastWordIn below, never as stalled beside a count with no lift stuck. */
-  const stuck = stalled.filter(id => !verdictIn(M).falling.includes(id));
-  if (stuck.length) {
-    const id = stuck[0];
-    const st = I.exStats[id];
-    /* How long it has stalled, the span the stall test read (not "for
-       3 weeks" of a lift flat for ten, nor of its whole stretch at the top of
-       the range, which nothing checks). */
-    const flat = stallWordsIn(M, id);
-    // Its last session's load as it was entered, in its unit (saidLoadIn).
-    const atTop = (ex: ExerciseLike, x: Exposure): string => saidLoadIn(M, ex, x.topW, unitAt(x.pts, x.topW));
-    const { top, next } = stuckNextIn(M, id);
-    const due = " It's due a step up.";
-    // A last session at the top of its range means st was there to read it from, as the ! says.
-    if (top)
-      return {
-        tone: 'yellow',
-        text: `${exNameIn(M, id)} is at the top of its range at ${atTop(EXIn(M, id), st!.last)} and has stalled ${flat}.${next === 'load' ? due : next === 'reps' ? ` Next: ${EXIn(M, id).timed ? 'longer holds' : 'more reps'}.` : ''}`,
-        // The line stops at the call; the step itself is the lift's next target, which See the Lift opens.
-        why: 'Every set reached the top of the range. Next is more load, or a few more reps first when one step is big for the load.',
-        act: { label: 'See the Lift', sec: 'exercise', ex: id }
-      };
-    return {
-      tone: 'yellow',
-      text:
-        next === 'load'
-          ? `${exNameIn(M, id)} has stalled ${flat}.${due}`
-          : `${exNameIn(M, id)} has stalled. Try another rep range or a close variation for a few weeks.`,
-      why: STALL_WHY,
-      act: { label: 'See the Lift', sec: 'exercise', ex: id }
-    };
   }
   return lastWordIn(M, I, avg, mst, inj);
 }
 
-/** The weekly verdict's words (V, 2026-11-15; Mixed, 2026-12-13). */
-type VerdictWord = 'Progressing' | 'Stalled' | 'Regressing' | 'Mixed';
-/** Each word's colour: the dots and pills of the screens that show it. */
-const VERDICT_TONE: Readonly<Record<VerdictWord, string>> = {
-  Progressing: 'green',
-  Stalled: 'yellow',
-  Regressing: 'red',
-  Mixed: 'yellow'
+/** What each word says of a muscle's strength. */
+const STRENGTH_SAID: Readonly<Record<Score['word'], string>> = {
+  up: 'Strength rising',
+  down: 'Strength falling',
+  mixed: 'Strength mixed',
+  flat: 'No gain in strength',
+  unclear: 'No clear change in strength',
+  early: "Too early to say how it's going"
 };
-
-/** The weekly verdict: its word, none in a quiet week or with no lift read, its colour, and the lifts in each group it is read from. */
-interface Verdict {
-  word: VerdictWord | null;
-  tone: string;
-  rising: string[];
-  stalled: string[];
-  falling: string[];
-}
-
-/* One word for what the lifts being trained are doing (ExStat.current), said
-   before the coach's one change, so every reading feeds one line (V,
-   2026-11-14). Each such lift is in one group: falling, clearly down over its
-   trend's weeks, whether or not the stall test flags it too, unless it is held at its weight (holdsIn); stalled, by the
-   stall test; or rising, as Lifts moving reads it (moversIn). Any other lift,
-   skipped, on a break, taken out of the routine, too new for a trend or inside
-   day-to-day noise, is in none, is never shown and never counts (V,
-   2026-11-15). Progressing while the rising lifts outnumber the stalled and
-   falling together, Regressing while the falling outnumber the rising, Mixed
-   where neither holds and no lift is stalled, since Stalled there would sit
-   over a list with nothing stalled, and Stalled otherwise: a majority, so one
-   stalled lift among many rising is not the week's word. No word in a rest or deload week, which is not for
-   progress, or with no lift in a group. */
-export function verdictIn(M: Model): Verdict {
-  const falling = Object.entries(IDXIn(M).exStats).flatMap(([id, x]) =>
-    x && x.falling && x.current && !holdsIn(M, id) ? [id] : []
-  );
-  const stalled = stalledIdsIn(M).filter(id => !falling.includes(id));
-  // A lift rising is never falling (trend.ts), so the groups do not overlap.
-  const rising = moversIn(M).map(x => x.id);
-  const up = rising.length,
-    flat = stalled.length,
-    down = falling.length;
-  const word: VerdictWord | null =
-    quietWeekIn(M) || up + flat + down === 0
-      ? null
-      : up > flat + down
-        ? 'Progressing'
-        : down > up
-          ? 'Regressing'
-          : flat
-            ? 'Stalled'
-            : 'Mixed';
-  return { word, tone: word ? VERDICT_TONE[word] : 'blue', rising, stalled, falling };
-}
-
-/* A muscle's strength trend in words: unclear when none of its lifts
-   has a trend outside day-to-day noise, never "+0%". */
-export function musTrend(sc: Pick<Score, 'clear' | 'n' | 'score' | 'wk'>): string {
-  if (!sc.clear)
-    return `Strength trend unclear: ${sc.n ? `${sc.n} lift${sc.n === 1 ? '' : 's'} measured, changes within day-to-day noise` : 'not enough sessions'}`;
-  return Math.abs(sc.score) < GROW_PCT
-    ? `No clear strength change over ${sc.wk || TREND_WEEKS} weeks`
-    : `Strength ${sc.score >= 0 ? 'rising' : 'falling'} over ${sc.wk || TREND_WEEKS} weeks`;
+/** A muscle's strength in words, with the weeks it covers, and its lifts named where they go both ways. */
+export function musTrendIn(M: Model, sc: Score): string {
+  const said = STRENGTH_SAID[sc.word];
+  if (sc.word === 'early') return said;
+  const names = (ids: readonly string[]): string => andList(ids.map(id => exNameIn(M, id)));
+  return `${said} over ${sc.weeks} weeks${sc.word === 'mixed' ? `: ${names(sc.up)} up, ${names(sc.down)} down` : ''}`;
 }
 
 /* ---------- the check-in ---------- */

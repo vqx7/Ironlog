@@ -141,7 +141,7 @@ export type Joinable = {
 };
 
 /* For the numbers, every block of one lift in a session reads as one: one
-   exposure for targets, trends, stalls and PRs (not two sessions on one
+   exposure for targets, trends and PRs (not two sessions on one
    day, each able to set a PR). */
 export function sameExOnce<X extends Joinable>(ex: readonly X[]): X[] {
   const by = new Map<string, X>();

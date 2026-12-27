@@ -13,18 +13,15 @@ import { LOAD_STEPS, isCompound } from './library';
 // Estimates stop at 12 reps to failure: past that the formulas spread too far to trust.
 export const E1_MAX_REPS = 12;
 
-/* The one 1RM estimate used everywhere: trends, PRs, live badges, targets,
-   load suggestions and the CSV. It works on reps to failure (RTF): reps plus
-   logged RIR, a blank RIR counting as 0 (so the estimate errs low).
-   - Brzycki up to 10 RTF: load x 36/(37 - RTF). Exactly the load at 1 RTF.
-   - Epley for 11 and 12 RTF: load x (1 + RTF/30). The two meet at 10 RTF, so
-     the curve has no jump. Epley alone read a double as 6.7% above a single.
-   - Nothing past 12 RTF: the spread between people and in RIR calls grows
-     too wide there (Nuzzo 2024, Halperin 2022).
-   - A set called at more than 4 RIR is left out rather than read as 4.
-   No correction is made per exercise: nothing in the evidence base (CLAUDE.md)
-   establishes how a formula errs on a given lift, so the number is shown as
-   an estimate everywhere (fmtE, "Est. 1RM") rather than adjusted. */
+/* What a set's weight and reps say of a one-rep max, by two published formulas on reps to failure:
+   - Brzycki up to 10: load x 36/(37 - reps). Exactly the load at 1.
+   - Epley past 10: load x (1 + reps/30). The two meet at 10, so the curve has no jump. Epley alone read a double as
+     6.7% above a single.
+   Three uses, each its own function: scoreOf (which of two sets is stronger, at any reps), statedE1 (the number a
+   screen shows, to E1_MAX_REPS: past it the spread between people is too wide, Nuzzo 2024) and fitE (finding a load,
+   never shown). A rating is read only by the last, and only up to E1_MAX_RIR, past which calls spread too far to mean
+   a number (Halperin 2022). No correction is made per exercise: nothing establishes how a formula errs on a given
+   lift, so the number is shown as an estimate everywhere (fmtE, "Est. 1RM") rather than adjusted. */
 export const E1_MAX_RIR = 4;
 /** The most reserve a set is rated at on the effort strip (0 to RIR_CALL_TOP): a set rated there is "this many or more", so the estimate it gives is only a floor. */
 export const RIR_CALL_TOP = 5;
@@ -37,45 +34,26 @@ const BRZYCKI_A = 36,
 export const BRZYCKI_TOP = 10;
 /** Epley's formula, 1RM = load x (1 + reps to failure / EPLEY_REPS) (Epley 1985). */
 const EPLEY_REPS = 30;
-/** How far a trend reads, in reps to failure, with Epley past E1_MAX_REPS (a convention): never shown as a 1RM. */
-export const TREND_MAX_RTF = 20;
-/** How far load-finding reads, in reps to failure, with Epley past E1_MAX_REPS (a convention): never shown. */
+/** How far load-finding reads, in reps to failure (a convention): never shown. */
 const FIT_MAX_RTF = 30;
 
 /* The two formulas, each way: the 1RM a load allows at some reps to failure,
    and the load that leaves them at a 1RM. */
 const brzycki = (load: number, rtf: number): number => (load * BRZYCKI_A) / (BRZYCKI_B - rtf);
-/* Epley's 1RM of a load at some reps to failure, with no limit on the reps: for the load-finding, trend and PR readings past the estimate's range, never shown. */
+/* Epley's 1RM of a load at some reps to failure, with no limit on the reps: for load-finding and scoring past the estimate's range, never shown. */
 const epley = (load: number, rtf: number): number => load * (1 + rtf / EPLEY_REPS);
-/** The 1RM a load allows at some reps to failure by the formula for those reps, with no limit on them: for load-finding only, never shown. */
+/** The 1RM a load allows at some reps to failure by the formula for those reps, with no limit on them: for load-finding and scoring, shown only to E1_MAX_REPS. */
 export const e1At = (load: number, rtf: number): number => (rtf <= BRZYCKI_TOP ? brzycki(load, rtf) : epley(load, rtf));
 
-/** Reps to failure: reps plus the RIR called (blank as 0), or null past E1_MAX_RIR. */
-export function rtfOf(r: number | string, rir?: Rir): number | null {
-  const q = rir == null || rir === '' || !isFinite(+rir) ? 0 : Math.max(+rir, 0);
-  return q > E1_MAX_RIR ? null : +r + q;
-}
-
-/** The estimated 1RM of one set, by the rules above E1_MAX_RIR; null when the
-    set gives none (no load or reps, a reserve past 4, or past 12 reps to failure). */
-export function e1(load: number, r: number, rir?: Rir): number | null {
-  if (!(load > 0 && r > 0)) return null;
-  const rtf = rtfOf(r, rir);
-  if (rtf == null || rtf > E1_MAX_REPS) return null;
-  return e1At(load, rtf);
-}
-
-/* The reading a lift's trend is drawn from: e1() up to 12 reps to
-   failure, then Epley up to 20. Past 12 the formulas spread too far to state
-   a 1RM, but one lift compared with itself at similar reps still shows which
-   way it is going, so a leg press done for 15 is not left without a trend.
-   Never shown as a 1RM. */
-export function trendE(load: number, r: number, rir?: Rir): number | null {
-  if (!(load > 0 && r > 0)) return null;
-  const rtf = rtfOf(r, rir);
-  if (rtf == null) return null;
-  return rtf <= E1_MAX_REPS ? e1(load, r, rir) : rtf <= TREND_MAX_RTF ? epley(load, rtf) : null;
-}
+/* One score for a set: what its weight and reps say, by the same two formulas, with no
+   limit on the reps. It rises whenever the weight or the reps do, so a set that beats another in one and matches it in the
+   other never scores less, at any reps: a lift's trend, its best set, its chart and its PRs all read it. A rating is no part
+   of it. The formulas spread too far past E1_MAX_REPS to state a 1RM, so past them a screen shows the set, never this. */
+/** A set's score by its weight and reps alone; 0 with no weight or no reps. */
+export const scoreOf = (load: number, r: number): number => (load > 0 && r > 0 ? e1At(load, r) : 0);
+/** A set's score where it is one a 1RM is stated from (E1_MAX_REPS reps or fewer), else null. */
+export const statedE1 = (load: number, r: number): number | null =>
+  load > 0 && r > 0 && r <= E1_MAX_REPS ? e1At(load, r) : null;
 
 /** The best estimate among sets, and the set it came from: the highest fitE of each set's load and reps at the effort
     `q` reads for it; null when no set gives one. One loop for the engine and the goal card, so a fix to how a set
@@ -92,38 +70,20 @@ export function bestFit<P extends { load: number; r: number }>(
   return best;
 }
 
-/* For picking a load only, never shown: the estimate up to 12 reps to
-   failure, then Epley to 30. With the 12-rep limit, a set of 25 or a set of
-   12 with 5 in reserve had no estimate, so a beginner who started light got
-   one 5 lb step a session for months. Past 12 it is rough, which is why the
-   jump stays capped. */
+/* For picking a load only, never shown: reps to failure are the reps done and those left by a rating, read past
+   E1_MAX_REPS as far as FIT_MAX_RTF. Stopped at 12, a set of 25 or a set of 12 with 5 in reserve had no estimate, so a
+   beginner who started light got one 5 lb step a session for months. Past 12 it is rough, which is why the jump stays
+   capped. */
+/** The estimated 1RM a set's load is found by, with the reps left by its rating (a blank as 0); null for no load or reps, or past FIT_MAX_RTF. */
 export function fitE(load: number, r: number, rir?: Rir): number | null {
-  const v = e1(load, r, rir);
-  if (v != null) return v;
   if (!(load > 0 && r > 0)) return null;
-  const q = rir == null || rir === '' ? 0 : Math.min(Math.max(+rir, 0), E1_MAX_RIR);
-  const t = +r + q;
-  return t <= FIT_MAX_RTF ? epley(load, t) : null;
-}
-
-/* A set's score for PRs, never shown: the estimate, read no further than 12 reps to
-   failure. Past 12 it read Epley on the reps alone, leaving out the reserve, so one more rep at the same load and
-   effort scored lower (20 lb x 11 at RIR 2 under x 10) and was no PR; at RIR 0 the same sets were each one. A reserve
-   past E1_MAX_RIR reads as it, as the Guide says. */
-/** A set's score for PRs (prJudge's "stronger than every earlier set"), in kg: one more rep or more load never scores less. */
-export function prScoreOf(load: number, r: number, rir?: Rir): number {
-  const v = e1(load, r, rir);
-  if (v != null) return v;
-  const q = rir == null || rir === '' || !isFinite(+rir) ? 0 : Math.min(Math.max(+rir, 0), E1_MAX_RIR);
-  /* By the formula for those reps to failure, as e1 reads them (Epley at 7 would make 105 x 3 rated 5 a
-     PR over 100 x 5 at 4), and no further than E1_MAX_REPS (V, 2026-11-04: "Count heavier as PR"): read past it,
-     60 x 12 at 3 in reserve outscored 65 x 9 at 1, the board's new best estimate, which was then no PR. A
-     rep more at a load past it ties, and counts by its reps (prJudge's big, rowPR). */
-  return e1At(load, Math.min(r + q, E1_MAX_REPS));
+  const left = rir == null || rir === '' || !isFinite(+rir) ? 0 : Math.min(Math.max(+rir, 0), E1_MAX_RIR);
+  const rtf = r + left;
+  return rtf <= FIT_MAX_RTF ? e1At(load, rtf) : null;
 }
 
 /* The load that leaves a given number of reps to failure at an estimated 1RM:
-   the inverse of e1(). Past 12 RTF it keeps using Epley, only to pick loads. */
+   the inverse of e1At. */
 export function e1inv(est: number, rtf: number): number {
   return rtf <= BRZYCKI_TOP ? (est * (BRZYCKI_B - rtf)) / BRZYCKI_A : est / (1 + rtf / EPLEY_REPS);
 }
@@ -135,24 +95,9 @@ export function rtfAt(est: number, load: number): number | null {
   return b <= BRZYCKI_TOP ? b : EPLEY_REPS * (est / load - 1);
 }
 
-/** A rep band PRs are judged within. */
-type PrBand = 1 | 2 | 3;
-/** The rep bands for PR comparisons, by the reps to failure each ends at (a
-    convention): estimates from triples and from sets of 12 are not
-    interchangeable, so a best is judged within its own band. The last ends
-    where estimates do. */
-export const PR_BANDS: readonly { readonly band: PrBand; readonly top: number }[] = [
-  { band: 1, top: 5 },
-  { band: 2, top: 10 },
-  { band: 3, top: E1_MAX_REPS }
-];
-/** The band of a set's reps to failure; past the last band's top (no estimate there), the last band. */
-export const rtfBand = (rtf: number): PrBand =>
-  (PR_BANDS.find(b => rtf <= b.top) ?? PR_BANDS[PR_BANDS.length - 1]).band;
-
 /* A rep PR counts at 90% or more of the strongest set before it (a convention). */
 export const REP_PR_SHARE = 0.9;
-/* Stats' Within Reach: a PR this many reps past the last top set, at the same load and effort (a convention). */
+/* Stats' Within Reach: a PR this many reps past the last top set, at the same load (a convention). */
 export const REACH_REPS = 2;
 
 /* Half the largest spacing loads come in (LOAD_STEPS) that a load is a whole
@@ -212,9 +157,9 @@ export function prSameLoad(w: number, u: 'kg' | 'lb' | null, earlier: ReadonlyMa
     above 0. A row with no reps typed (null, or '' in a field) is not one. */
 export const isMissed = (s: { r: number | string | null }): boolean => s.r !== null && s.r !== '' && +s.r === 0;
 
-/** A hard set is one called at HARD_RIR or less (Robinson 2024, Refalo 2023: growth rises as sets end closer to failure; the exact cut-off is a convention). */
-export const HARD_RIR = 3;
-/** With Count RIR 4 to 5 as half a set on (a convention), a working set past HARD_RIR counts this share of one. */
+/** A hard set is one called at HARD_RIR or less, so only a set rated as far from failure as the strip goes doesn't count: growth rises as sets end closer to failure (Robinson 2024, Refalo 2023) with no point where it stops, and a set must never count for less because it was rated. The cut-off is a convention. */
+export const HARD_RIR = 4;
+/** With the setting that counts sets past HARD_RIR as half a set on (a convention), such a working set counts this share of one. */
 export const HALF_SET = 0.5;
 /** A set counts this share toward a muscle it trains as a helper, against 1 for its main muscle (Pelland 2025: 0.5 fitted the dose-response data best). */
 export const HELPER_CREDIT = 0.5;
@@ -245,15 +190,14 @@ const LOAD_KEY = 1000;
    most sets, the heavier on a tie, among loads at 60% or more of the
    session's heaviest (unmarked warm-ups sit lower). A heavy top set, or a
    pair of them, before back-off sets is a top set: it counts for bests and
-   PRs, while the next target, the grey reps and the trend build on the
-   back-off sets the session was made of. Other rules fail: "heaviest done
+   PRs, while the next target and the grey reps build on the back-off sets
+   the session was made of. Other rules fail: "heaviest done
    twice" read two singles at 405 before 335 x 5 x 5 as
    the work, and "heaviest near the range" read one 365 x 4 before 335 x 5 x 5
    as five sets due at 365. Straight sets, ramps to a load, and pyramids
-   (one set at each load, so the heaviest) read as they always did. repMin is kept
-   for callers; the rule does not need it. Assisted lifts store less help as
+   (one set at each load, so the heaviest) read as they always did. Assisted lifts store less help as
    a higher number, so the heaviest is still the hardest. */
-export function workLoad(pts: readonly Point[], _repMin?: number): number {
+export function workLoad(pts: readonly Point[]): number {
   if (!pts.length) return 0;
   /* The floor is of the total moved (load, which adds the bodyweight share on
      a pull-up or dip), not of the number typed: +25 on a 180 lb pull-up is
@@ -311,7 +255,7 @@ export const DELOAD_GAP_DAYS = 28;
 export const LIGHTER_LOAD = 0.9;
 /** The share of the normal load a lighter day, a deload or a lift back after a break asks for, and of the hold time on a timed hold back after one (a convention, the usual deload of about a tenth). */
 export const LIGHT_SHARE = 0.9;
-/** The strength reading, reps alone, at which a session with a load LIGHTER_LOAD or less under reads lighter (a convention). */
+/** The strength reading at which a session with a load LIGHTER_LOAD or less under reads lighter (a convention). */
 export const LIGHTER_READING = 0.93;
 /** A lift's usual (V's one rule) is the middle of its session and the USUAL_BEFORE sessions before it in its range, not done lighter (a convention). */
 export const USUAL_BEFORE = 2;
@@ -341,8 +285,8 @@ type SessionMarks =
    session done lighter, tagged a deload or a lighter day or made lighter and
    not done at its usual level there, or read lighter from its loads, sets no
    target and no trend; its PRs count. A session short of its usual,
-   fewer working sets than usual or a reading under it (analytics.ts,
-   idxShort), sets no target, so the target repeats, while its trend, stalls
+   fewer working sets than usual or a reading under it (usual.ts,
+   idxShort), sets no target, so the target repeats, while its trend
    and PRs count; two in a row make it the usual, and the app follows. */
 /** A lift's session done lighter: no target, no trend. */
 export const lighter = (x: SessionMarks): boolean => !!x && !!(x.deload || x.light || x.auto);
@@ -379,7 +323,7 @@ export function jumpPct(
    weeks; the 4 weeks is the app's line), so the first session back is about 90% of the last working load, in whole
    steps, like a Lighter day but with the usual sets. It is the lift's new
    start: the sessions before the break are not its usual any more, so
-   it is not read lighter than them, and its trend and stall test start from
+   it is not read lighter than them, and its trend starts from
    it, and the session after it picks up from it. Read lighter than the
    sessions before the break, the session after it would ask for the load
    from before the break again, and a trend across a five-week break would
@@ -419,38 +363,12 @@ export function sinceLongBreak<X extends { date: string }>(xs: readonly X[], dat
   return xs.slice(longBreakAt(xs));
 }
 
-/* ---------- trends ---------- */
+/* ---------- windows ---------- */
 
-/* Percent change over the trend window below which a muscle is treated as flat
-   rather than moving. Weak points and Return on volume both read this, so the
-   two sections can no longer describe the same number differently. */
-// 3%: day-to-day swings in estimated 1RM run 2 to 8% (Sigvaldsen 2023), so a
-// 1% change is noise. A lift is also only called moving or falling when its
-// fitted slope is clear of zero (see IDX).
-export const GROW_PCT = 3;
-/** How far estimated 1RM swings from day to day, in percent, lowest and highest (Sigvaldsen 2023). */
-export const DAY_SWING_PCT = [2, 8] as const;
-
-/** The windows the readings look back over, in days: a trend reads the last
-    TREND_DAYS (6 weeks), and the recent figures (sessions, PRs, the share of
-    sets rated, the average session) the last RECENT_DAYS (4 weeks). */
-export const TREND_DAYS = 42,
-  RECENT_DAYS = 28;
-/** The trend window in weeks, as the screens say it. */
-export const TREND_WEEKS = TREND_DAYS / WEEK_DAYS,
-  RECENT_WEEKS = RECENT_DAYS / WEEK_DAYS;
-/** A lift's trend needs TREND_MIN.sessions sessions spread over TREND_MIN.days days or more (a convention): three in nine days read one good day as "+6.6% a week". */
-export const TREND_MIN = { sessions: 3, days: 14 } as const;
-/** A muscle's trend counts a lift once it has MUSCLE_TREND_MIN.sessions sessions over MUSCLE_TREND_MIN.days days in the window (a convention). */
-export const MUSCLE_TREND_MIN = { sessions: 4, days: 21 } as const;
-/** Flat: a slope under FLAT_PCT_WEEK percent a week (a convention), below the rounding dust of averaged sets. */
-export const FLAT_PCT_WEEK = 0.1;
-/** The stall test (conventions): the fitted line over a lift's
-    last `sessions` sessions, widened to cover `days` days when they do not, at
-    least `min`; with no strength reading, `min` sessions and no progress in
-    the last `noProgress`, which is also how many sessions a PR in keeps a lift
-    from reading stalled. */
-export const STALL = { sessions: 6, days: 21, min: 4, noProgress: 3 } as const;
+/** The recent figures (sessions, PRs, the share of sets rated, the average session) read the last RECENT_DAYS (4 weeks, a convention). */
+export const RECENT_DAYS = 28;
+/** The same in weeks, as the screens say it. */
+export const RECENT_WEEKS = RECENT_DAYS / WEEK_DAYS;
 /** A session is read against its previous LIGHTER_REF sessions for a lighter reading (a convention). */
 export const LIGHTER_REF = 3;
 /** Lighter sessions in a row are a new level, not a deload, once NEW_LEVEL.sessions of them cover NEW_LEVEL.days days or more (a convention). */
@@ -459,61 +377,8 @@ export const NEW_LEVEL = { sessions: 3, days: 14 } as const;
 export const BEST_WEEKS = 12;
 /** Tape measurements are compared when TAPE_WEEKS.from to TAPE_WEEKS.to weeks apart (a convention). */
 export const TAPE_WEEKS = { from: 3, to: 12 } as const;
-/** RIR enters a lift's trend only when rated on RIR_TREND.share or more of its working sets in its last RIR_TREND.sessions sessions in range (a convention). */
-export const RIR_TREND = { share: 0.8, sessions: 8 } as const;
 /** The readings over a lift's last DRIFT_N sessions: RIR climbing at one load, and the back sets fading (conventions). */
 export const DRIFT_N = 3;
-
-/* The 0.90 quantile of Student's t, for the two-sided 80% interval of a fitted
-   slope with n-2 degrees of freedom. The normal value (1.2816) was used
-   before; with 3 to 6 sessions the interval came out up to 2.4 times too
-   narrow, so noise was called a trend. Past the table's 30 degrees of
-   freedom, T90_INF + T90_SLOPE / df is within 0.001 of the exact value. */
-const T90: readonly number[] = [
-  NaN,
-  3.078,
-  1.886,
-  1.638,
-  1.533,
-  1.476,
-  1.44,
-  1.415,
-  1.397,
-  1.383,
-  1.372,
-  1.363,
-  1.356,
-  1.35,
-  1.345,
-  1.341,
-  1.337,
-  1.333,
-  1.33,
-  1.328,
-  1.325,
-  1.323,
-  1.321,
-  1.319,
-  1.318,
-  1.316,
-  1.315,
-  1.314,
-  1.313,
-  1.311,
-  1.31
-];
-
-/** The normal distribution's 0.90 quantile, the limit of T90 as the degrees of freedom grow. */
-const T90_INF = 1.2816;
-/** The slope of the approximation past T90's last row. */
-const T90_SLOPE = 0.8521;
-
-/** The quantile for df degrees of freedom, whole degrees only: under 1 reads as 1, past the table the approximation. */
-export function t90(df: number): number {
-  df = Math.floor(df);
-  if (!(df >= 1)) return T90[1];
-  return df < T90.length ? T90[df] : T90_INF + T90_SLOPE / df;
-}
 
 /* ---------- time ---------- */
 
@@ -573,7 +438,7 @@ export const PACE_N = 8,
 /* Per-session volume per muscle, counted the same way as weekly volume
    (direct 1, secondary 0.5). Weekly bands cannot see a once-a-week split
    putting 17 sets on one muscle in one session. The per-session
-   meta-regression (Remmert 2025, a preprint from the group behind the weekly
+   meta-regression (Remmert 2026, from the group behind the weekly
    dose-response paper, Pelland 2025) could not detect extra growth past about
    11 fractional sets for one muscle in a session, so more than 11 is flagged
    as a likely place to move sets to another day. Advisory, a convention. */

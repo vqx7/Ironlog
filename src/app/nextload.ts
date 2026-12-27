@@ -52,6 +52,8 @@ export interface Try {
   felt: number[];
   /** The load asked for that no set reached the floor at, where the sets left came down from it. */
   over: number | null;
+  /** A set was stopped short of the plan with the plan's reps still in it, as it was rated (stoppedEarly). */
+  early: boolean;
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < EPS_SAME;
@@ -122,11 +124,12 @@ interface Failed {
 /* Whether the load has to come down. `T` is the lift's workouts since its last break, oldest first; `changed`, that the
    last of them was done under another plan. Too heavy is not one set reaching the floor. One bad day at a load every set
    made the plan at the time before is asked once more, also where the sets left that day were lowered; and a load too
-   heavy never goes under one done in the plan the last time it was used, since what was lifted says more than an estimate. */
+   heavy never goes under one done in the plan the last time it was used, since what was lifted says more than an estimate.
+   A set the lifter stopped early, by its own rating, says nothing of the load being too heavy. */
 /** The ask when a lift's load is too heavy for its plan or stuck there, or null when it is neither. */
 export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | null {
   const a = T[T.length - 1];
-  if (!a) return null;
+  if (!a || (a.early && a.over == null)) return null;
   const { lo, hi } = L,
     w = a.over ?? a.w,
     best = a.over != null ? 0 : most(a.felt),
@@ -271,10 +274,16 @@ export function triesOf(
       reps = sets.map(p => p.r);
     if (!sets.length || (x.short === 'sets' && least(reps) < lo)) return [];
     const g = x.goal && x.goal.w > w + EPS_SAME ? read(x, x.goal.w) : [];
-    const over = g.length && g.every(p => under(feltOf(p, want), lo)) ? (x.goal?.w ?? null) : null;
-    return [{ x, w, reps, felt: sets.map(p => feltOf(p, want)), over }];
+    const over =
+      g.length && g.every(p => under(feltOf(p, want), lo) && !stoppedEarly(p, want, lo)) ? (x.goal?.w ?? null) : null;
+    return [
+      { x, w, reps, felt: sets.map(p => feltOf(p, want)), over, early: sets.some(p => stoppedEarly(p, want, lo)) }
+    ];
   });
 }
+/** Whether a set was stopped short of the plan with the plan's reps still in it, as it was rated: not one too heavy. */
+const stoppedEarly = (p: Pick<ExPoint, 'r' | 'rir'>, want: number, lo: number): boolean =>
+  p.r >= 1 && p.r < lo && p.r + Math.max(0, (p.rir ?? want) - want) >= lo;
 /** A set's reps, with the ones left beyond the reserve its plan asks where it was rated clearly easy (spareOver). */
 export const feltOf = (p: Pick<ExPoint, 'r' | 'rir'>, want: number): number => p.r + spareOver(p.rir, want);
 

@@ -21,15 +21,15 @@ const FILE = 'index.html';
     // ---------- 1. One change number on a lift ----------
     const lift = await ev(() => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb';
-      s.sessions = [0, 1, 2, 3, 4].map(i => ({ id: 'l' + i, date: L.addDays('2026-09-06', i * 7), dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: (180 + i * 5) * LB, r: 8, rir: 1, done: true })) }] }));
+      s.sessions = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'l' + i, date: L.addDays('2026-08-16', i * 7), dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: (180 + i * 5) * LB, r: 8, rir: 1, done: true })) }] }));
       s.draft = null; L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
       const sec = document.querySelector('#view [data-mkey="exercise"]'); const labels = [...sec.querySelectorAll('.kpi .l')].map(x => x.textContent); const tile = [...sec.querySelectorAll('.kpi')].find(k => /^Change/.test(k.querySelector('.l').textContent));
-      return { labels, v: tile ? tile.querySelector('.v').textContent : null, pct: L.IDX().exStats.bench.pct, head: sec.innerText };
+      return { labels, v: tile ? tile.querySelector('.v').textContent : null, week: L.IDX().exStats.bench.trend.week, head: sec.innerText };
     });
-    // Since r41 the change is said once, on the headline in loads, with the percentage behind its i; no tile repeats it.
+    // The change is said once, on the headline as the sets themselves (2.97), with the rate a week behind its i; no tile repeats it.
     const tipOf = await ev(() => { const h = document.querySelector('#view [data-mkey="exercise"] .headline [data-tip]'); return h ? h.dataset.tip : ''; });
     ok(!lift.labels.some(l => /Change|trend|Fitted/i.test(l)), 'Stats > Lifts: no change tile and no "fitted trend" tile beside the headline' + T, lift.labels);
-    ok(/^Est\. 1RM up about \d+\slb over \d weeks/.test(lift.head.split('\n').find(l => /^Est\. 1RM /.test(l)) || '') && tipOf.includes(`Change +${Math.round(lift.pct * 10) / 10}%`), 'one change number: the headline in pounds, the same change as a percentage behind its i (' + Math.round(lift.pct * 10) / 10 + '%)' + T, { head: lift.head.slice(0, 300), tipOf });
+    ok(/^Up over 7 weeks: 185×8 to 215×8\./.test(lift.head.split('\n').find(l => /^Up over /.test(l)) || '') && tipOf.includes(`About +${(Math.round(lift.week * 10) / 10)}% a week`), 'one change: the headline as the sets themselves, the rate a week behind its i (' + Math.round(lift.week * 10) / 10 + '%)' + T, { head: lift.head.slice(0, 300), tipOf });
 
     // ---------- 2. One way to start ----------
     const card = await ev(() => {

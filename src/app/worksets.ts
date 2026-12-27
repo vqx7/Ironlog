@@ -7,16 +7,16 @@
    through act; the screen is drawn again through redraw (workstate.ts). */
 
 import { act } from './act';
-import { isCompound } from './library';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords } from './format';
-import { e1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
+import { statedE1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
 import { addDays, today, uid, numIn, EPS, EPS_SAME, WEEK_DAYS, r3 } from './util';
-import { loadWords } from './loads';
-import { BAND_WORDS, prAdd, prOfSet, prSoFar } from './prs';
+import { estSaid, loadWords } from './loads';
+import { prAdd, prOfSet, prSoFar } from './prs';
+import { behind } from './trend';
 import type { PrMade } from './prs';
 import {
   activeRoutine,
@@ -41,13 +41,12 @@ import {
   lightZero,
   loadLabel,
   liftOf,
-  loadOf,
   nextSets,
-  noBody,
   oddLoad,
   oddReps,
-  prFrame,
-  prLoad,
+  prBefore,
+  prRead,
+  readLoad,
   rirEff,
   rirEst,
   sessLeftMin,
@@ -175,18 +174,11 @@ export function draftEntered(d: Draft | null | undefined): boolean {
 
 /* ---------- PRs as a set is logged ---------- */
 
-/* The PR a set makes as it is logged: the PR list's own rule (prs.ts prOfSet),
-   the set judged against the lift's sessions before it and this session's
-   sets before it. Only sets logged up to the session's date count,
-   so a past session entered late is judged against what came before it, at
-   its load as the list judges it (prSameLoad: changing units or gyms is
-   not a PR); since a New machine or gym, against the sessions there. Said
-   only when the list counts it (big: stronger than ever by the rep PR score; any kind on a lift with no estimate, timed, or with no load known),
-   one label, the biggest news first: more weight than any earlier working
-   set, a new best estimate (in its band of reps to failure, or past
-   every earlier estimate as its band's first), more reps at a load
-   (90% or more of the strongest set before it). A blank effort is read
-   as every estimate reads it (rirEst). */
+/* The PR a set makes as it is logged: the PR list's own rule (prs.ts prOfSet), the set judged by its weight and reps
+   against the lift's sessions before it, on the machine in use, and this session's sets before it. Only sets logged up
+   to the session's date count, so a past session entered late is judged against what came before it, at its load as the
+   list judges it (prSameLoad: changing units or gyms is not a PR). Said only when the list counts it (big), one label,
+   the biggest news first: more weight than any earlier working set, a new best estimate, more reps at a load. */
 /* The set judged, with its lift, after the session's working sets before it (none for a set judged alone): what livePR
    and rowPR name and prBeat words, by the list's own rule (prs.ts prOfSet). */
 function liveMade(
@@ -196,27 +188,23 @@ function liveMade(
   before: readonly DraftSet[] = []
 ): { ex: ExerciseLike; pr: PrMade | null } | null {
   if (!s || s.warm || s.drop || !(+(s.r ?? 0) > 0)) return null;
-  const date = dayOf(at);
-  const f = prFrame(exId, s, date);
-  if (!f) return null;
-  const { ex, exps } = f;
+  const date = dayOf(at),
+    ex = EX(exId);
+  const exps = prBefore(exId, date);
+  if (!exps) return null;
   const h = prSoFar();
   // As the list reads them: a block of drop sets alone feeds no PR.
   for (const x of exps) if (!x.dropOnly) prAdd(h, x);
-  // A set as the index reads a logged one: its load, its PR load, its reps, its load as typed and its effort.
-  const point = (x: DraftSet): ExPoint => {
-    const own = prLoad(ex, x, date);
-    return {
-      load: ex.bw ? own : loadOf(ex, x, date),
-      pl: own,
-      r: +(x.r ?? 0),
-      w: Number(x.w) || 0,
-      rir: rirEff(x, ex, at),
-      rq: rirEst(x, ex, at),
-      u: x.u ?? null
-    };
-  };
-  return { ex, pr: prOfSet(ex, h, before.map(point), point(s), noBody(ex)) };
+  // A set as the index reads a logged one.
+  const point = (x: DraftSet): ExPoint => ({
+    load: readLoad(ex, x),
+    r: +(x.r ?? 0),
+    w: Number(x.w) || 0,
+    rir: rirEff(x, ex, at),
+    rq: rirEst(x, ex, at),
+    u: x.u ?? null
+  });
+  return { ex, pr: prOfSet(ex, h, prRead(ex, date), before.map(point), point(s)) };
 }
 
 /** How a PR is named on its row and in its message: Weight PR, Best (a best estimate), or a Rep PR (Time PR on a timed hold). */
@@ -257,36 +245,26 @@ const earlierSets = (b: DraftBlock, si: number): DraftSet[] => {
   );
 };
 
-/* What a live PR beat, as a short tail for the toast: the old best estimate
-   in the set's band, or the most reps done at this load or heavier, judged as
-   livePR judges it and shown as logged, as the PR list shows it. The
-   estimate a set beats is the best from sets of a similar number of reps
-   (its band), so the toast names the band: "new best estimate 279"
-   read as wrong beside an overall best of 301 from heavier sets. The overall
-   best before the set is named, so "was" never names a band's best that
-   reads as lower than the bests board. */
+/* What a live PR beat, as a short tail for the toast: the best estimate before it, or the most reps done at this load or
+   heavier, judged as livePR judges it and shown as logged, as the PR list shows it. A 1RM is said of a compound lift alone,
+   and not of a bodyweight one, whose record is the set itself. */
 /** The tail of a PR toast: what the set beat. */
-export function prBeat(exId: string, s: DraftSet, at: ReadDay, pr: string, before: readonly DraftSet[] = []): string {
+export function prBeat(exId: string, s: DraftSet, at: ReadDay, before: readonly DraftSet[] = []): string {
   // The words come from the same judgement the label does, so a toast never names a number the list does not.
   const m = liveMade(exId, s, at, before);
   const j = m && m.pr;
   if (!m || !j) return '';
   const { ex } = m;
-  const bandW = (j.type !== 'Rep PR' && j.bb != null && BAND_WORDS[j.bb]) || '';
-  if (pr === 'Best' && (j.type === 'e1RM' || j.type === 'Weight PR')) {
-    if (j.value == null) return '';
-    if (!isCompound(ex)) return ` (your best for ${bandW})`;
-    const all = j.prevAll;
-    return all == null || j.value > all + EPS_SAME
-      ? ` (estimated 1RM ${fmtE(ex, j.value)} ${liftU(ex)}${wasE(ex, j.value, all) ? `; was ${wasE(ex, j.value, all)}` : ''})`
-      : ` (your best for ${bandW}, ${fmtE(ex, j.value)} ${liftU(ex)})`;
+  if (j.type === 'e1RM') {
+    if (!estSaid(ex)) return ' (your strongest set yet)';
+    const was = wasE(ex, j.value, j.prev);
+    return ` (estimated 1RM ${fmtE(ex, j.value)} ${liftU(ex)}${was ? `; was ${was}` : ''})`;
   }
-  if (pr === 'Weight PR' && j.type === 'Weight PR') {
+  if (j.type === 'Weight PR') {
     const was = ex.assist ? `less help than ever` : `heaviest before ${listLabel(ex, j.prevW, j.prevU, !ex.bw)}`;
-    return ` (${was}${isCompound(ex) && j.value != null ? `; best estimate for ${bandW} now ${fmtE(ex, j.value)}` : ''})`;
+    return ` (${was}${estSaid(ex) && j.value != null ? `; best estimate now ${fmtE(ex, j.value)}` : ''})`;
   }
-  if (j.type === 'Rep PR') return j.prevR ? ` (was ${j.prevR} ${ex.timed ? 's' : 'reps'})` : ' (heaviest yet)';
-  return '';
+  return j.prevR ? ` (was ${j.prevR} ${ex.timed ? 's' : 'reps'})` : ' (heaviest yet)';
 }
 
 /* ---------- loads as shown ---------- */
@@ -434,12 +412,7 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
     const seen = new Map<number, Unit | null>();
     for (const x of liftRead(b.exId)) seeLoads(seen, x.pts);
     for (const s of heavier) {
-      // Read as a row of the workout open, as once saved; a block with none open, as of today.
-      const v = e1(
-        bw + prSameLoad(+(s.w ?? 0) || 0, s.u ?? null, seen),
-        +(s.r ?? 0),
-        rirEst(s, ex, state.draft || today())
-      );
+      const v = statedE1(bw + prSameLoad(+(s.w ?? 0) || 0, s.u ?? null, seen), +(s.r ?? 0));
       if (v != null && (best == null || v > best)) {
         best = v;
         bs = s;
@@ -449,11 +422,11 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
       /* A best beaten by less than the rounding shows the same number as the one before, so the previous best is said only
          when it reads differently, as the recap and the PR message say it (wasE). */
       heavyBeat = best > t.prevBest + EPS_SAME;
-      const iso = !isCompound(ex);
+      const asSet = !estSaid(ex);
       const setW = bs ? setShort(ex, { w: +(bs.w ?? 0) || 0, r: +(bs.r ?? 0), u: bs.u }) : '';
       // "Your best yet" only of a set the PR rule names one (rowPR), as its row and message do: the target's best is the current range's alone.
       const yet = !!bs && !!rowPR(b, b.sets.indexOf(bs), state.draft || today());
-      heavyTxt = iso
+      heavyTxt = asSet
         ? heavyBeat
           ? `Beaten by load: ${setW}${yet ? ', your best yet' : ''}`
           : raised
@@ -648,11 +621,11 @@ export function takeBackMachine(d: { ex: DraftBlock[] }, cards: readonly DraftBl
 /** Whether a block's target is a load taken down about 10%, to build back up from. */
 const backedOff = (b: DraftBlock): boolean => b.tgt?.to != null;
 
-/** What "Back Off" would ask of a block instead, about 10% lighter: on a stalled lift asked for more reps at its load,
+/** What "Back Off" would ask of a block instead, about 10% lighter: on a lift with no gain or a fall, asked for more reps at its load,
     before its first set, in today's workout; null otherwise. */
 export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
   if (d.past || d.editingId || d.deload || d.light || b.light || b.inj || b.tgt?.kind !== 'reps') return null;
-  if (!IDX().exStats[b.exId]?.stalled || b.sets.some(x => x.done && !x.warm)) return null;
+  if (!behind(IDX().exStats[b.exId]?.trend) || b.sets.some(x => x.done && !x.warm)) return null;
   const sg = suggest(b.exId, b.plan, { before: d.date, backOff: true });
   return sg.why.k === 'back off' ? sg : null;
 }
@@ -1186,10 +1159,10 @@ function prValues(bi: number, si: number): MsgVals['pr'] | null {
   if (!pr) return null;
   const ex = EX(b.exId);
   return {
-    kind: pr === 'Best' ? (isCompound(ex) ? 'New best estimate' : 'PR') : pr,
+    kind: pr === 'Best' ? (estSaid(ex) ? 'New best estimate' : 'PR') : pr,
     lift: itemName(b),
     set: setShort(ex, { w: +(s.w ?? 0) || 0, r: s.r, u: s.u }),
-    beat: prBeat(b.exId, s, d, pr, earlierSets(b, si))
+    beat: prBeat(b.exId, s, d, earlierSets(b, si))
   };
 }
 

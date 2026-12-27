@@ -134,7 +134,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'stuck':
       return `Down to ${at}, then back up to ${was}. ${ex.timed ? 'Holds' : 'Reps'} missed three workouts in a row.`;
     case 'back off':
-      return `Stalled at ${was}. Down to ${at} for ${plan.repMin}${ex.timed ? 's' : ''}+ in every ${ex.timed ? 'hold' : 'set'}, then back up.`;
+      return `Down to ${at} for ${plan.repMin}${ex.timed ? 's' : ''}+ in every ${ex.timed ? 'hold' : 'set'}, then back up to ${was}.`;
     case 'more': {
       const lead =
         y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;

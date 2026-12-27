@@ -4,31 +4,29 @@
    place that decides it), the streak and why it stands at 0, the
    newest lighter session, and this week's numbers on Today. */
 
-import type { Routine, Session, WeekPlan } from './types';
+import type { MuscleKey, PlanItem, Routine, Session, WeekPlan } from './types';
 import type { Model, WeekRead } from './model';
 import {
   activeRoutineIn,
   deloadDayIn,
-  freeModeIn,
   isRestWeekIn,
   restDayIn,
   restDaysOfWeekIn,
   sortedSessionsIn,
   spansIn,
-  weekStartIn,
-  pushesIn
+  weekStartIn
 } from './model';
 import { skipsIn } from './breaks';
-import { addDays, andList, dayOfWeek, daysBetween, WEEK_DAYS, SUNDAY, PERCENT } from './util';
-import { BACK_DAYS, DELOAD_GAP_DAYS, lighterSets } from './formulas';
+import { addDays, andList, dayOfWeek, daysBetween, EPS, WEEK_DAYS, SUNDAY, PERCENT } from './util';
+import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE, lighterSets } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
 import { fmtDateFrom } from './format';
 import { IDXIn, dateIndexIn, weekSessionsIn } from './analytics';
 import { MK, REGIONS } from './library';
 import { BLOCK_WEEKS_DEFAULT } from './layout';
-import { hasTargetIn } from './profile';
-import { aboveMax, belowMin } from './volume';
+import { isOver, isShort, measureIn, planNowIn, targetIn, targetNowIn } from './targets';
+import type { MuscleSets, Target } from './targets';
 import {
   DAYS,
   dayCreditIn,
@@ -41,17 +39,22 @@ import {
   plannedPerWeek,
   plannedSetsIn,
   sessDayIdx,
-  partOf
+  partOf,
+  workoutsAWeek
 } from './routines';
 
 /** What an average says about itself, kept beside the muscles' numbers and left
     out when they are listed: the full weeks it averages, the weeks missed,
     the weeks asked for, how far back it reached, the lighter and rest weeks
     left out, whether the log's first week cut it short, the share of the
-    sets whose RIR was logged, per muscle, and the muscles on plan though
-    under their minimum (cycleMixIn), and the sessions a week it averages. */
+    sets whose RIR was logged, per muscle, the muscles on plan though
+    short of their target (cycleMixIn), what its weeks asked of each muscle
+    (weeksAskIn), and the workouts a week it averages and those its weeks
+    asked, null with a Freestyle week among them. */
 interface AvgMeta {
   _sess: number;
+  _need: number | null;
+  _ask: MuscleSets;
   _weeks: number;
   _missed: number;
   _n: number;
@@ -125,6 +128,27 @@ const BACK_WEEK_WHY = `Your first week back after a break of more than ${BACK_DA
 export function avgFirstWeekIn(M: Model): string | null {
   const f = logStartIn(M);
   return f ? addDays(weekStartIn(M, f), WEEK_DAYS) : null;
+}
+
+/** This many weeks in a row with nothing trained, none marked as rest, are a break once training starts again; one alone is a week missed (a convention). */
+const BREAK_WEEKS = 2;
+/* After a break the weeks are judged from the return. A lifter back two full weeks after three off has trained in both
+   the weeks there are to judge: counted as 2 of 4, the shorter break read worse than one of five weeks, after which
+   the counts start over (logStartIn). Until the return, weeks with nothing trained are weeks missed. */
+/** The first week judged since the last break of BREAK_WEEKS or more, among the weeks from `from` on; `from` with none. */
+function judgedFromIn(M: Model, from: string): string {
+  let back: string | null = null,
+    empty = 0;
+  for (let w = weekStartIn(M, M.today()); w >= from; w = addDays(w, -WEEK_DAYS)) {
+    if (weekKindIn(M, w) === 'empty') {
+      empty++;
+      if (back && empty >= BREAK_WEEKS) return back;
+    } else {
+      empty = 0;
+      if (weekSessionsIn(M, w)) back = w;
+    }
+  }
+  return from;
 }
 
 /* The weeks an average covers, in words: "your last 4 full weeks", or
@@ -207,6 +231,7 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   const tot: Record<string, number> = {},
     con: Record<string, number> = {};
   const ff = avgFirstWeekIn(M);
+  const back = judgedFromIn(M, addDays(cur, -WEEK_DAYS * 2 * n));
   /* The last n weeks, but a lighter week among them is skipped and the
      week before them takes its place, up to twice as far back: a
      deload halves the sets on purpose, and averaging it in read as below
@@ -228,6 +253,7 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
       ffHit = true;
       continue;
     }
+    if (wk < back) break;
     span = k;
     const { kind } = weekReadIn(M, wk);
     if (kind === 'rest') {
@@ -265,9 +291,13 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
     conf: Record<string, number> = {};
   for (const m in tot) out[m] = tot[m] / weeks;
   for (const m in con) conf[m] = con[m] / weeks;
-  // Sessions a week over the same weeks: the coach reads them against the plan before it reads how sets were done.
+  // Workouts a week over the same weeks, and those the weeks asked: read before how the sets were done (setsAdviceIn).
   const sess = used.reduce((a, wk) => a + weekSessionsIn(M, wk), 0) / weeks;
+  const need = used.every(wk => weekPlanIn(M, wk).r) ? used.reduce((a, wk) => a + weekNeedIn(M, wk), 0) / weeks : null;
+  const ask = weeksAskIn(M, used);
   Object.defineProperty(out, '_sess', { value: sess, enumerable: false });
+  Object.defineProperty(out, '_need', { value: need, enumerable: false });
+  Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
   Object.defineProperty(out, '_weeks', { value: weeks, enumerable: false });
   Object.defineProperty(out, '_missed', { value: missed, enumerable: false });
   Object.defineProperty(out, '_n', { value: n, enumerable: false });
@@ -280,38 +310,102 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // Cut short by a first week back after a break, not the log's first.
   Object.defineProperty(out, '_back', { value: ffHit && logBackIn(M), enumerable: false });
   Object.defineProperty(out, '_conf', { value: conf, enumerable: false });
-  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, used, out), enumerable: false });
-  // The eleven defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
+  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, used, out, ask), enumerable: false });
+  // The thirteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
   return out as WeeklyAvg;
+}
+
+/* The plan a past week had. A routine is kept as it is now, not as it was, but every workout keeps the sets planned for
+   each of its lifts (SessionEx.ps): a lift asks of a past week what its newest workout by that week's end recorded,
+   on the same day of the routine where it was done there, and nothing where it was first done later, as it was added
+   since. A lift never done yet is read as planned all along. Else raising a plan from 6 sets to 10 reads as four
+   weeks of sets skipped, to a lifter who did every one. */
+/** The hard sets per muscle the plan of the week starting `ws` held (weekPlanIn), or null for a Freestyle week. */
+function weekPlannedIn(M: Model, ws: string): MuscleSets | null {
+  const had = M.c._plans.get(ws);
+  if (had !== undefined) return had;
+  const P = weekPlanIn(M, ws);
+  let was: MuscleSets | null = null;
+  if (P.r) {
+    const R = planRoutineIn(M, P, ws);
+    const { byEx } = IDXIn(M);
+    const end = addDays(ws, SUNDAY);
+    const dayOf = new Map(M.s.sessions.map(x => [x.id, x.dayId]));
+    const setsThen = (day: string, it: PlanItem): number => {
+      const all = byEx[it.exId] || [];
+      const by = all.filter(x => x.date <= end);
+      if (!by.length) return all.length ? 0 : +it.sets;
+      const on = by.filter(x => dayOf.get(x.sid) === day);
+      return (on.length ? on : by).reduce((a, x) => x.ps ?? a, +it.sets);
+    };
+    was = plannedSetsIn(M, {
+      ...R,
+      days: R.days.map(d => ({ ...d, items: d.items.map(it => ({ ...it, sets: setsThen(d.id, it) })) }))
+    });
+  }
+  M.c._plans.set(ws, was);
+  return was;
+}
+
+/** The share of its plan a week asked: a lighter week's, or the workouts left after its rest days and skips. */
+function weekShareIn(M: Model, ws: string): number {
+  const kind = weekKindIn(M, ws);
+  if (kind === 'lighter') return LIGHTER_SET_SHARE;
+  return kind === 'eased' ? weekNeedIn(M, ws) / weekPlanIn(M, ws).n : 1;
+}
+
+/** What weeks asked of each muscle, averaged: each week its target on the plan it had (weekPlannedIn, targets.ts), and never more than the target now. */
+function weeksAskIn(M: Model, weeks: readonly string[]): MuscleSets {
+  const out: Record<string, number> = {};
+  for (const m of MK) {
+    const now = targetNowIn(M, m);
+    if (!now) continue;
+    const asked = weeks.map(w => (targetIn(M, m, weekPlannedIn(M, w))?.lo ?? 0) * weekShareIn(M, w));
+    out[m] = Math.min(now.lo, asked.reduce((a, n) => a + n, 0) / weeks.length);
+  }
+  return out;
+}
+
+/* A weekly schedule comes round once a week however many of its workouts were made. A cycle comes round as often as the
+   lifter trains: Strength 5 x 5 done on Monday, Wednesday and Friday is three workouts a week, not the 3.5 of training
+   every other day, so what it holds for a muscle is read at the pace trained, from the fewest its weeks ask up to a day
+   of it every calendar day. */
+/** The hard sets a week the plan in use holds for a muscle at `sess` workouts a week, or null with no plan followed. */
+export function planAtPaceIn(M: Model, m: MuscleKey, sess: number): number | null {
+  const plan = planNowIn(M);
+  if (!plan) return null;
+  const R = activeRoutineIn(M);
+  const most = workoutsAWeek(R);
+  const pace = Math.min(most, Math.max(plannedPerWeek(R), sess));
+  return (plan[m] || 0) * (most ? pace / most : 1);
+}
+/** Whether the plan in use, every set of it done at `sess` workouts a week, reaches `lo` sets of a muscle: always where the target is the plan's own. */
+export function planReachesIn(M: Model, m: MuscleKey, lo: number, sess: number): boolean {
+  const held = planAtPaceIn(M, m, sess);
+  return held != null && (targetNowIn(M, m)?.by === 'plan' || !isShort(held, lo));
 }
 
 /* A cycle's weeks are not alike when its turn is not a whole number of
    weeks: Strength 5 x 5, two days alternating three times a week, has two
    A days one week and one the next, so its chest sets go 10, 5, 10. The
-   plan's sets a week are the average over a turn (dayShare), so an average
+   plan's sets a week are the average over a turn (weekFactor), so an average
    of 1 or 3 weeks can fall short of a target the plan reaches (else in a
    lifter's third week five muscles read below target and the coach says to
    do every planned set, to someone doing every one). A muscle
-   is short only by that, on plan, when every week averaged had the sessions
+   is short only by that, on plan, when every week averaged had the workouts
    the plan asks for, the sets logged reach what the days due in those weeks
    plan (the day after the one last trained, as Today offers it,
-   nextTrainIdx), and the plan reaches the target. A day trained out of turn,
-   a set or a session skipped, or a week on another routine still reads
+   nextTrainIdx), and the plan reaches the target (planReachesIn). A day trained out of turn,
+   a set or a workout skipped, or a week on another routine still reads
    below. Never on a weekly schedule, whose weeks are all alike, nor in
    Freestyle, where the plan is not followed. */
-/** The muscles an average of the given weeks leaves under their minimum only by which days of a cycle fell in them. */
-function cycleMixIn(
-  M: Model,
-  weeks: readonly string[],
-  avg: Readonly<Record<string, number>>
-): Record<string, boolean> {
+/** The muscles an average of the given weeks leaves short of what they asked only by which days of a cycle fell in them. */
+function cycleMixIn(M: Model, weeks: readonly string[], avg: MuscleSets, ask: MuscleSets): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   const R = activeRoutineIn(M);
   const need = plannedPerWeek(R);
-  if (!weeks.length || R.schedule === 'weekly' || freeModeIn(M) || !need) return out;
-  const bands = M.s.settings.bands;
-  const plan = plannedSetsIn(M, R);
-  const short = MK.filter(m => hasTargetIn(M, m) && belowMin(avg[m], bands[m][0]) && !belowMin(plan[m], bands[m][0]));
+  if (!weeks.length || R.schedule === 'weekly' || !planNowIn(M) || !need) return out;
+  const short = MK.filter(m => isShort(avg[m] || 0, ask[m] || 0));
   if (!short.length) return out;
   const wk = new Set(weeks);
   const per: Record<string, number> = {},
@@ -330,14 +424,16 @@ function cycleMixIn(
     for (const m in c) due[m] = (due[m] || 0) + c[m];
   }
   if (weeks.some(w => (per[w] || 0) < need)) return out;
-  for (const m of short) if (!belowMin(avg[m], (due[m] || 0) / weeks.length)) out[m] = true;
+  const sess = weeks.reduce((a, w) => a + per[w], 0) / weeks.length;
+  for (const m of short)
+    if (!isShort(avg[m] || 0, (due[m] || 0) / weeks.length) && planReachesIn(M, m, ask[m], sess)) out[m] = true;
   return out;
 }
 
 /* The radar's fallback when no recent week was trained (regionSrc): the last
    weeks trained, however long ago, averaged as they stand, with the muscles
    on plan in them (cycleMixIn), as every average carries. */
-/** Hard sets a week per muscle over the given weeks, carrying the muscles on plan in them as `_mix`. */
+/** Hard sets a week per muscle over the given weeks, carrying what they asked as `_ask` and the muscles on plan in them as `_mix`. */
 export function weeksAvgIn(M: Model, wks: readonly string[]): Record<string, number> {
   const I = IDXIn(M);
   const out: Record<string, number> = {};
@@ -345,107 +441,79 @@ export function weeksAvgIn(M: Model, wks: readonly string[]): Record<string, num
     const ws = I.weekSets[w] || {};
     for (const m in ws) out[m] = (out[m] || 0) + ws[m] / wks.length;
   }
-  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, wks, out), enumerable: false });
+  const ask = weeksAskIn(M, wks);
+  Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
+  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, wks, out, ask), enumerable: false });
   return out;
 }
 
-/* On plan, as the screens say it: under the minimum only by which
-   days of a cycle fell in the weeks averaged (cycleMixIn). */
-/** Why a muscle reads on plan though under its minimum, behind an i on the map, Volume, Muscles and the coach. */
+/* On plan, as the screens say it: short only by which days of a cycle
+   fell in the weeks averaged (cycleMixIn). */
+/** Why a muscle reads on plan though short of its target, behind an i on the map, Volume, Muscles and the coach. */
 export const ON_PLAN_TIP =
   'Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every session and set it had due in these weeks was done, and over the whole cycle it reaches the target.';
 
-/** A muscle's weekly hard sets against its target as every screen reads it: its sets, minimum and maximum, and status. */
+/** Weekly sets as the screens hand them on: an average carries what its weeks asked and the muscles on plan in it. */
+export type WeeklySets = MuscleSets & { readonly _ask?: MuscleSets; readonly _mix?: Readonly<Record<string, boolean>> };
+
+/** A muscle's weekly hard sets against its target as every screen reads it: its sets, the sets to reach, the most, whose number it is, and its status. */
 export interface MuscleStatus {
   v: number;
   lo: number;
   hi: number;
+  by: Target['by'] | null;
   st: 'track' | 'none' | 'under' | 'part' | 'plan' | 'over' | 'in';
 }
 
-/* A muscle with no target (hasTargetIn) is tracked ('track').
-   soFar: the week is still going, so a muscle short of its minimum is
-   under way ('part'), not below target; amber on a Tuesday read as behind
-   for training that had not happened yet. With no sets a muscle is 'none'
-   whatever its target: one whose minimum was brought down to 0 (a routine
-   that does not train it) showed green before a single set (V). On an
-   average, a muscle with a minimum and no sets is below target, and shows so
-   on the map, in its legend and in the summary alike. On plan ('plan'):
-   under its minimum only by which days of a cycle fell in the weeks averaged
-   (cycleMixIn). The one reading of a muscle's status for the coach, Stats'
-   summary, Volume, Muscles, the radar and the map, so none judges it with
-   belowMin itself. */
-/** Each muscle's status against its weekly target, from an average (with its on-plan muscles) or a week's sets so far. */
+/* The one reading of a muscle's status, for the coach, Stats, Volume, the
+   radar and the map. A muscle with no target is tracked ('track'). An
+   average is read against what its weeks asked (weeksAskIn), a week so far
+   against the target now. soFar: the week is still going, so a muscle short
+   of its target is under way ('part'), not below target; amber on a Tuesday
+   read as behind for training that had not happened yet. With no sets a
+   muscle is 'none' where nothing was asked: one whose least number is 0
+   showed green before a single set (V). On plan ('plan'): short only by
+   which days of a cycle fell in the weeks averaged (cycleMixIn). `targets`:
+   those of another plan, for Plan showing a routine not in use. */
+/** Each muscle's status against its weekly target, from an average (with what its weeks asked and its on-plan muscles) or a week's sets so far. */
 export function muscleStatusIn(
   M: Model,
-  src: (Readonly<Record<string, number>> & { readonly _mix?: Readonly<Record<string, boolean>> }) | null,
-  soFar?: boolean
+  src: WeeklySets | null,
+  soFar?: boolean,
+  targets: (m: MuscleKey) => Target | null = m => targetNowIn(M, m)
 ): Record<string, MuscleStatus> {
-  const b = M.s.settings.bands;
-  const mix = (src && src._mix) || {};
   const out: Record<string, MuscleStatus> = {};
   for (const m of MK) {
-    const v = src ? src[m] || 0 : 0;
-    const [lo, hi] = b[m];
-    out[m] = {
-      v,
-      lo,
-      hi,
-      st: !hasTargetIn(M, m)
-        ? 'track'
-        : mix[m]
-          ? 'plan'
-          : v <= 0
-            ? !soFar && src && lo > 0
-              ? 'under'
-              : 'none'
-            : belowMin(v, lo)
-              ? soFar
-                ? 'part'
-                : 'under'
-              : aboveMax(v, hi)
-                ? 'over'
-                : 'in'
+    const v = src?.[m] || 0;
+    const t = targets(m);
+    const lo = src?._ask?.[m] ?? t?.lo ?? 0;
+    const read = (): MuscleStatus['st'] => {
+      if (!t) return 'track';
+      if (src?._mix?.[m]) return 'plan';
+      if (v <= 0 && (soFar || !src || lo <= 0)) return 'none';
+      if (isShort(v, lo)) return soFar ? 'part' : 'under';
+      return isOver(v, t) ? 'over' : 'in';
     };
+    out[m] = { v, lo, hi: t?.hi ?? 0, by: t?.by ?? null, st: read() };
   }
   return out;
 }
 
-/* Region balance: hard sets in a region against that region's combined
-   minimum, not the midpoint of the band. 100 means the region has
-   reached its target. This is relative to the bands you set, not an
-   absolute standard. A region short of its minimum only through muscles on
-   plan (muscleStatusIn) is on plan, not low. */
-export function regionBalanceIn(
-  M: Model,
-  sets: Readonly<Record<string, number>> & { readonly _mix?: Readonly<Record<string, boolean>> }
-) {
-  const bands = M.s.settings.bands;
+/* Region balance: hard sets in a region against what its muscles are
+   weighed by together: each one's target, or its usual range where it has
+   none (targets.ts measureIn), so a region the plan leaves out reads as left
+   out. A muscle only counted is on neither side. Against the least, so 100%
+   is on target: against the middle of the range, a region at its least would
+   sit well inside the ring and read as behind (V). */
+/** The body's regions, each with the muscles weighed in it, their hard sets, and those sets against the least they are weighed by, in percent. */
+export function regionBalanceIn(M: Model, sets: WeeklySets) {
   const st = muscleStatusIn(M, sets);
-  // A muscle with no target counts toward neither side (the one rule, hasTargetIn).
   return REGIONS.map(([label, all]) => {
-    const ms = all.filter(m => hasTargetIn(M, m));
-    const got = ms.reduce((a, m) => a + (sets[m] || 0), 0);
-    const mid = ms.reduce((a, m) => a + (bands[m][0] + bands[m][1]) / 2, 0);
-    const lo = ms.reduce((a, m) => a + bands[m][0], 0);
-    const hi = ms.reduce((a, m) => a + bands[m][1], 0);
-    const short = belowMin(got, lo);
-    const plan = short && ms.some(m => st[m].st === 'plan') && !ms.some(m => st[m].st === 'under');
-    /* Measured against the region's minimum: 100% is on target. Against the
-       middle of the range, a region at its minimum would sit well inside the
-       ring and read as behind (V). */
-    return {
-      label,
-      ms,
-      got,
-      mid,
-      lo,
-      hi,
-      pct: lo > 0 ? (got / lo) * PERCENT : 0,
-      low: short && !plan,
-      plan,
-      high: aboveMax(got, hi)
-    };
+    const ms = all.filter(m => measureIn(M, m));
+    const sum = (f: (m: MuscleKey) => number): number => ms.reduce((a, m) => a + f(m), 0);
+    const got = sum(m => sets[m] || 0),
+      lo = sum(m => (st[m].by ? st[m].lo : (measureIn(M, m)?.lo ?? 0)));
+    return { label, ms, got, lo, pct: lo > 0 ? (got / lo) * PERCENT : 0 };
   });
 }
 
@@ -494,16 +562,24 @@ const KEPT_MID = Math.floor(WEEK_DAYS / 2);
 /** The week a kept plan belongs to, given the week of a date: the one holding the middle of the seven days it was kept
     for, so a change of the day the week starts leaves each plan with the week it overlaps most. */
 export const keptWeekOf = (id: string, weekOf: (d: string) => string): string => weekOf(addDays(id, KEPT_MID));
+/* A cycle's week was once asked for its average workouts, rounded down, and that is the count its weeks kept. Where
+   the routine still comes to that average it is the plan those weeks had, so they are read by the ask of today. */
+/** The workouts a week kept as `n` of routine `id` asked for. */
+function askedOf(M: Model, id: string, n: number): number {
+  const R = M.s.routines.find(x => x.id === id);
+  const was = R && R.schedule !== 'weekly' ? Math.max(1, Math.floor(workoutsAWeek(R) + EPS)) : 0;
+  return R && n === was ? plannedPerWeek(R) : n;
+}
 /** The plan a past week starting `ws` is known to have ended with: the one kept with it (the week plans act.ts keeps;
     the later if two), else as its routine's workouts recorded it, or null. */
 function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
   const kept = (M.s.weekPlans || []).filter(p => keptWeekOf(p.id, d => weekStartIn(M, d)) === ws).pop();
-  if (kept) return kept;
+  if (kept) return { r: kept.r, n: askedOf(M, kept.r, kept.n) };
   const R = weekRoutineIn(M, ws);
   // weekRoutineIn has just built the week marks, weekRid and weekPw among them.
   const I = IDXIn(M);
   const pw = I.weekRid && I.weekRid[ws] && I.weekPw ? I.weekPw[ws] : undefined;
-  if (pw) return { r: R.id, n: pw };
+  if (pw) return { r: R.id, n: askedOf(M, R.id, pw) };
   return null;
 }
 /** The plan the week starting `ws` is read against. */
@@ -530,10 +606,10 @@ export function weekNeedIn(M: Model, ws: string): number {
 
 /* A week's planned hard sets with its breaks: on fixed weekdays the sets of each workout still asked, a
    deload day's at its lighter share, a rest day's and a skipped workout's none; on a cycle, which has no days to name,
-   its week's sets in the share of its sessions still asked, each of the week's deload days a seventh of it at the
+   what its workouts hold on average for each one still asked, each of the week's deload days a seventh of it at the
    lighter share. A whole number. */
-/** The hard sets routine `R` plans in the week starting `ws`, its `full` sessions of which `planDays` are still asked. */
-function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays: number): number {
+/** The hard sets routine `R` plans in the week starting `ws`, for the `planDays` workouts still asked. */
+function weekPlanSetsIn(M: Model, R: Routine, ws: string, planDays: number): number {
   if (R.schedule === 'weekly') {
     const end = addDays(ws, SUNDAY);
     const skipped = new Set(
@@ -558,7 +634,8 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, full: number, planDays
   for (let i = 0; i < WEEK_DAYS; i++) if (deloadDayIn(M, addDays(ws, i))) deloadDays++;
   const share = deloadDays / WEEK_DAYS;
   const all = planSetsPerWeekIn(M, R, false) * (1 - share) + planSetsPerWeekIn(M, R, true) * share;
-  return Math.round(full > 0 ? (all * planDays) / full : all);
+  const n = workoutsAWeek(R);
+  return n ? Math.round((all / n) * planDays) : 0;
 }
 
 /* What a week's breaks take off what it asks (V, 2026-12-07: a break never counts against you). On a fixed-weekday
@@ -598,7 +675,7 @@ function skipsInWeekIn(M: Model, ws: string): number {
 
 /* What kind of week it was (V, 2026-12-22: "propose one fix for each, used everywhere"). Decided here, once,
    and read by everything that treats weeks apart: the weekly averages, This Block vs Last, the word under a week on the
-   charts, Consistency's last lighter week, the deload ask on Today and the coach's deload advice. Each put its own answer
+   charts, Consistency's last lighter week, and the lighter week Today and the coach offer. Each put its own answer
    together before, so a deload begun on a Friday was a deload to the charts, a full week to the averages and no lighter
    week to Consistency, and Today asked for another on the Monday. In this order:
      rest      all seven days marked as rest (isRestWeekIn), trained in or not;
@@ -703,10 +780,12 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
 export function adherenceIn(M: Model): { weeks: number; done: number; need: number } {
   const cur = weekStartIn(M, M.today());
   const first = firstFullWeekIn(M);
+  // After a break, from the return, as the averages are.
+  const back = judgedFromIn(M, addDays(cur, -WEEK_DAYS * 2 * AVG_WEEKS));
   const out = { weeks: 0, done: 0, need: 0 };
   for (let k = 1; k <= AVG_WEEKS; k++) {
     const ws = addDays(cur, -WEEK_DAYS * k);
-    if (!first || ws < first) break;
+    if (!first || ws < first || ws < back) break;
     const was = weekDoneIn(M, ws);
     if (was === 'none' || was === 'waits') continue;
     const need = weekNeedIn(M, ws);
@@ -844,29 +923,20 @@ export function lastLighterWeekIn(M: Model): { weeks: number | null; kind?: 'lig
   return { weeks: null };
 }
 
-/* The deload ask (2026-12-07, a lifter's idea). Strength and physique athletes deload about every 5.6 weeks (Rogerson 2024, docs/EVIDENCE.md), so after
-   DELOAD_ASK_WEEKS straight weeks of training, none of them lighter, a rest week or a week off, Today asks once. Nothing
-   is asked while a deload or rest is on or planned, nor once this week is a lighter one, nor with Push Me to Progress
-   off, whose weeks build nothing to take a break from. */
-/** Straight weeks of training before Today asks about a deload. */
-export const DELOAD_ASK_WEEKS = 6;
-/** How far back the ask counts a run of weeks, said as that many or more. */
-export const DUE_LOOK = 12;
-/** The run of straight weeks of training before this one when it is DELOAD_ASK_WEEKS or more, else null. */
-export function deloadDueIn(M: Model): { n: number } | null {
-  const t = M.today();
-  if (!pushesIn(M) || spansIn(M).some(sp => sp.to >= t)) return null;
-  const f = firstDate(M.s.sessions);
-  if (!f) return null;
-  const cur = weekStartIn(M, t);
-  if (weekReadIn(M, cur).kind === 'lighter') return null;
+/** A full week, for the run of them a lighter week is offered after (coach.ts lighterOfferIn): this many workouts, and none more than one short of its plan (a convention). */
+export const FULL_WEEK = { workouts: 3, short: 1 } as const;
+/** How far back a run of full weeks is counted, said as that many or more. */
+export const FULL_LOOK = 12;
+/** The straight full weeks before this one, none of them a lighter week, FULL_LOOK at most. */
+export function fullWeeksIn(M: Model): number {
+  const cur = weekStartIn(M, M.today());
   let n = 0;
-  for (let k = 1; k <= DUE_LOOK; k++) {
-    const w = addDays(cur, -WEEK_DAYS * k);
-    if (w < weekStartIn(M, f) || weekLowIn(M, w)) break;
-    n++;
+  for (; n < FULL_LOOK; n++) {
+    const w = addDays(cur, -WEEK_DAYS * (n + 1)),
+      did = weekSessionsIn(M, w);
+    if (did < FULL_WEEK.workouts || did < weekNeedIn(M, w) - FULL_WEEK.short || weekLowIn(M, w)) break;
   }
-  return n >= DELOAD_ASK_WEEKS ? { n } : null;
+  return n;
 }
 
 /** This week on Today: the routine, sessions done and planned, hard sets against the plan, cardio, a rest week. */
@@ -889,12 +959,12 @@ export function weekStatsIn(M: Model) {
   /* Sets are counted once each here, the same way the Plan tab counts them.
      Per-muscle volume (direct 1, secondary half) stays in the muscle views,
      where the split matters; summed across muscles it double-counts. The
-     numerator is hard sets only, so a set left at RIR 4 or more does not
-     count toward the week, unless Count RIR 4 to 5 as half a set is on
+     numerator is hard sets only, so a set left past HARD_RIR does not
+     count toward the week, unless such sets count as half
      (hardCredit). Read from IDX's weekHard, the same table the
      recap, Volume and the muscle views count from, not a copy of its rule. */
   const got = IDXIn(M).weekHard[cur] || 0;
-  const tgt = weekPlanSetsIn(M, R, cur, full, planDays);
+  const tgt = weekPlanSetsIn(M, R, cur, planDays);
   /* A rest week is said once, here, so the ring, the card and its body all
      follow (not "0 hard sets logged of 145 planned" under a rest week's
      ring and title). */

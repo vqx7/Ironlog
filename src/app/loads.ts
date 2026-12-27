@@ -39,10 +39,10 @@ export function loadNote(ex: Parameters<typeof loadMode>[0]): string {
   return m === 'each' ? ' per dumbbell' : m === 'side' ? ' per side' : '';
 }
 
-// An estimate is said as a load only where it is a load someone could put on the bar (a 1RM is shown for these lifts).
-export function estInLoad(ex: ExerciseLike): boolean {
-  return isCompound(ex) && !ex.bw && !noE1(ex) && loadMode(ex) === 'total';
-}
+/** Whether a lift's best is said as an estimated 1RM: a compound lift with a load of its own. Any other says its best set: a one-rep max on a lateral raise means nothing anyone lifts, and one on a pull-up moves with the scale. */
+export const estSaid = (ex: ExerciseLike): boolean => isCompound(ex) && !ex.bw && !noE1(ex);
+/** Whether that estimate is a load someone could put on the bar, so a goal's gap is said in it. */
+export const estInLoad = (ex: ExerciseLike): boolean => estSaid(ex) && loadMode(ex) === 'total';
 
 /* What an empty load field shows when nothing is suggested: 0 on a
    bodyweight lift, nothing added, and nothing on a loaded lift or an

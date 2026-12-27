@@ -24,7 +24,6 @@ import { nameTaken } from './display';
 import { profApplyList } from './settings';
 import { closeModal, openModal, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
-import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
 
@@ -104,7 +103,6 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             state.routines.push(r);
             state.activeRoutineId = r.id;
           }
-          fitTargets(state.routines.find(x => x.id === state.activeRoutineId));
           // Your training, set in this sheet, applied as its Apply does (else Strength set here leaves the pick's plans as they were, and Settings then offers to apply it).
           pa = profApplyList(activeRoutine());
           for (const x of pa) Object.assign(x.it, x.ch);
@@ -116,8 +114,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       ui.tab = 'today';
       pageTo(0);
       render();
-      /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: the weekly targets
-         now its plan's show in Plan and Stats, and Your training's reps, reps in reserve and rest are on each lift. */
+      /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: Your training's
+         reps, reps in reserve and rest are on each lift, and the weekly targets follow the plan. */
       sayWith('routineReady', { name: r.name });
       // No bodyweight note over this message: Today's bodyweight card asks just below it.
       return;

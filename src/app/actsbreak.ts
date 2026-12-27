@@ -247,7 +247,7 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const next = R.schedule === 'weekly' ? null : (R.days[cycleState(R).next] || { name: '' }).name;
     sayWith('daySkipped', { name, on: ahead ? fmtDate(ahead) : null, next });
   },
-  // The deload ask put off until the next break (deloadDueIn): one tap, no message.
+  // The lighter week offered after a run of full weeks, put off until the next break (coach.ts lighterOfferIn): one tap, no message.
   deloadAskNo() {
     prefSet(DELOAD_ASK_KEY, today());
     rerenderKeepScroll();

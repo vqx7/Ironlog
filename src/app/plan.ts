@@ -33,7 +33,6 @@ import {
   dayParts,
   dayWorkout,
   pmNameOf,
-  dayShare,
   daySets,
   fixSupersets,
   move,
@@ -41,6 +40,8 @@ import {
   ssLetters,
   trainDaysOf,
   trainOn,
+  weekFactor,
+  workoutsAWeek,
   linkToggle,
   routineEmpty,
   stepOnPlans
@@ -49,8 +50,9 @@ import { ALL_HELD, HOLD_TELLS } from './askwords';
 import { marked } from './marks';
 import { JUMP_TIP, SESSION_CAP, HELPER_CREDIT } from './formulas';
 import { repSpan } from './format';
-import { belowMin } from './volume';
 import { ON_PLAN_TIP } from './weeks';
+import type { WeeklySets } from './weeks';
+import type { Target } from './targets';
 import { loadWords } from './loads';
 import { TRASH_DAYS, LIMITS, EFFORT_TOP, arr, rec, within } from './records';
 import type { Rec } from './records';
@@ -59,18 +61,18 @@ import { plainTemplate } from './normalize';
 import { effIn, effName, effShow, rirOff } from './effort';
 import {
   dayMinutes,
-  defBand,
   EX,
   exName,
   itemName,
   fmtWOf,
-  hasTarget,
   incOf,
   invalidate,
   liftMax,
   liftU,
   typedBoundOf,
   muscleStatus,
+  targetOn,
+  underUsual,
   plannedSets,
   sessionMuscleSets,
   shownEx,
@@ -94,7 +96,7 @@ import {
 } from './view';
 import type { Field } from './view';
 import type { Part } from './view';
-import type { Day, Exercise, PlanItem, Routine } from './types';
+import type { Day, Exercise, MuscleKey, PlanItem, Routine } from './types';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { bwWarn } from './bwnudge';
@@ -116,7 +118,7 @@ export function exTagParts(e: Pick<Exercise, 'id'> & Partial<Pick<Exercise, 'cus
 }
 
 /* A day's flag when it plans more than SESSION_CAP sets for one muscle
-   (Remmert 2025, a preprint: a convention, said in its tip). */
+   (Remmert 2026: a convention, said in its tip). */
 /** A day's flag for a muscle planned past SESSION_CAP sets in one workout, or nothing. */
 export function sessionCapNote(day: Day): Part {
   if (day.rest || !day.items.length) return nothing;
@@ -132,36 +134,26 @@ export function sessionCapNote(day: Day): Part {
   return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little (a rule of thumb). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
 }
 
-/* Plan against the usual ranges (V's choice). Picking a routine on a
-   first run brings the weekly minimums down to what it plans, so following
-   it reads as on target; measured against those, the plan always
-   passes. This one quiet line, on Plan only, names the muscles the plan
-   puts under the usual range where the target was brought down to meet it.
-   No colour and no flag anywhere else: the targets stay the lifter's. */
-/** Plan's note naming the muscles it plans under the usual weekly range, or nothing. */
+/* Plan against the usual ranges (V's choice). A muscle's target follows the
+   plan, so the plan always reaches it; this one quiet line, on Plan only,
+   names the major muscles it puts under their usual range. No colour and no
+   flag anywhere else: how much to train is the lifter's to say. */
+/** Plan's note naming the major muscles it plans under the usual weekly range, or nothing. */
 export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
-  const b = state.settings.bands;
-  // Major muscles only (a default minimum of MAJOR_MIN or more): the usual range is about them; smaller ones have lower, softer defaults.
-  // Brought down below the profile's own default too: a focus's maintenance targets were not lowered to meet the plan.
-  const low = MK.filter(
-    m =>
-      hasTarget(m) &&
-      BANDS[m][0] >= MAJOR_MIN &&
-      b[m][0] < Math.min(BANDS[m][0], defBand(m)[0]) &&
-      belowMin(pv[m] || 0, BANDS[m][0])
-  );
+  // Major muscles only (a usual range from MAJOR_MIN up): the usual range is about them; smaller ones have lower, softer numbers.
+  const low = underUsual(pv).filter(x => BANDS[x.m][0] >= MAJOR_MIN);
   if (!low.length) return nothing;
   // Every one named: only major muscles can be on it, never so many that the line needs cutting.
   return html`<p class="small muted u-m8-0-0" id="planUsual">Under the usual range in this plan: ${andList(
-    low.map(m => `${ML[m]} ${r1(pv[m] || 0)} of ${BANDS[m][0]}`)
-  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets match this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
+    low.map(x => `${ML[x.m]} ${r1(x.got)} of ${x.usual}`)
+  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets follow this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
 }
 
-/* soFar: this week while it is still going, so short of the minimum is
+/* soFar: this week while it is still going, so short of the target is
    under way (pale green), not amber. Each row's status is the one
    every screen reads (muscleStatus): no sets is none, as on the map,
    never green, and not yet this week rather than under way; on an average
-   with a minimum it is below, unless on plan. */
+   whose weeks asked for some it is below, unless on plan. */
 /** How Stats lists the muscles: those with no target after the rest, behind `more` until `all`. */
 interface TrackedFold {
   /** Every muscle shown, those with no target included. */
@@ -170,17 +162,18 @@ interface TrackedFold {
   readonly more: (n: number) => Part;
 }
 
-/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `fold` (Stats) leaves out a muscle with no target and nothing logged, and folds the others with no target behind a button. */
+/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `fold` (Stats) leaves out a muscle with no target and nothing logged, and folds the others with no target behind a button; `targets` those of a plan not in use. */
 export function volumeRows(
-  sets: Readonly<Record<string, number>> & { readonly _mix?: Readonly<Record<string, boolean>> },
+  sets: WeeklySets,
   conf?: Readonly<Record<string, number>> | null,
   soFar?: boolean,
-  fold?: TrackedFold
+  fold?: TrackedFold,
+  targets?: (m: MuscleKey) => Target | null
 ): TemplateResult {
-  const bands = state.settings.bands;
-  const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map(m => Math.max(sets[m] || 0, bands[m][1] + 2)));
   const hasConf = !!conf;
-  const st = muscleStatus(sets, soFar);
+  const st = muscleStatus(sets, soFar, targets);
+  // Every bar to one scale: the most done, or the most a muscle's usual range or target goes to, with room past it.
+  const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map(m => Math.max(st[m].v, (st[m].hi || BANDS[m][1]) + 2)));
   const plates: Record<string, string> = {
     track: 'none',
     none: 'none',
@@ -205,13 +198,13 @@ export function volumeRows(
     : MK;
   const rows = html`${shown.map(m => {
     const v = sets[m] || 0;
-    const [lo, hi] = bands[m];
-    const cls = st[m].st;
-    // No target (hasTargetIn): counted, with no zone and no target said.
+    const { hi, by, st: cls } = st[m];
+    const lo = r1(st[m].lo);
+    // No target: counted, with no zone and no target said.
     const tr = cls === 'track';
     const plate = plates[cls];
     const c = hasConf && conf ? Math.min(conf[m] || 0, v) : 0;
-    const tip = `${ML[m]}: ${r1(v)} hard sets${hasConf ? `, ${r1(c)} with RIR logged, ${r1(v - c)} assumed` : ''}. ${tr ? TRACKED_TIP : `Target ${lo} to ${hi}; the upper number is typical, not a ceiling.${cls === 'plan' ? ` On plan: ${ON_PLAN_TIP}` : ''}`}`;
+    const tip = `${ML[m]}: ${r1(v)} hard sets${hasConf ? `, ${r1(c)} with RIR logged, ${r1(v - c)} assumed` : ''}. ${tr ? TRACKED_TIP : `Target ${lo} to ${hi}: ${by === 'plan' ? 'what your plan holds, up to the usual range' : `your number${by === 'raised' ? ', raised in **Your Training**' : ''}`}. The upper one is typical, not a ceiling.${cls === 'plan' ? ` On plan: ${ON_PLAN_TIP}` : ''}`}`;
     return html`<div class="mrow"><span class=${`plate ${plate}`}></span><span>${ML[m]}</span><div class="band" data-tip=${tip}>${tr ? nothing : html`<div class="zone" style=${`left:${(lo / maxScale) * PERCENT}%;width:${((hi - lo) / maxScale) * PERCENT}%`}></div>`}<div class=${`fill ${cls}${hasConf ? ' ghost' : ''}`} style=${`width:${Math.min(PERCENT, (v / maxScale) * PERCENT)}%`}></div>${hasConf && c > 0 ? html`<div class="fill conf" style=${`width:${Math.min(PERCENT, (c / maxScale) * PERCENT)}%`}></div>` : nothing}</div><span class="r num">${r1(v)}<span class="muted small">${tr ? ' tracked' : ` /${lo}-${hi}`}</span></span></div>`;
   })}`;
   return html`${head}${rows}${fold && !fold.all && tracked.length ? fold.more(tracked.length) : nothing}`;
@@ -309,7 +302,7 @@ export function viewProgram(): TemplateResult {
   const weekly = R.schedule === 'weekly';
   const tdays = trainDaysOf(R);
   const meta = tdays
-    ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * dayShare(R))} planned sets a week`
+    ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R))} planned sets a week`
     : html`${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
   const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag an exercise's ⠿ to reorder it or move it to another day. The arrows and **Move To** do the same. Tap an exercise to change its sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full
@@ -347,7 +340,7 @@ export function viewProgram(): TemplateResult {
     body: html`<div class="stack"><label class="field">Schedule<select data-bind="rSchedule">
     <option value="cycle" .selected=${live(!weekly)}>Numbered Cycle: Day 1, 2, 3… in order</option>
     <option value="weekly" .selected=${live(weekly)}>Fixed Weekdays: Monday to Sunday</option></select></label>
-    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order, whatever the date. **Today** opens on the day after your last session, so a missed workout waits. A week counts the sessions the cycle reaches in 7 days: ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
+    <p class="small muted hastip u-m0" data-tip=${weekly ? 'Each day is pinned to a weekday and Today opens on the calendar day.' : `The cycle runs in order, whatever the date. **Today** opens on the day after your last session, so a missed workout waits. A week asks for the fewest workouts any 7 days of the cycle hold: ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`}>How This Works</p></div>`
   });
   // The weekly count is in the header; a cycle of other than a week's days says its own count here.
   const dnd = !!(window.__libs && window.__libs.sortable);
@@ -360,8 +353,9 @@ export function viewProgram(): TemplateResult {
     body: daysBody
   });
   const pv = plannedSets(R);
-  const bands = state.settings.bands;
-  const pUnder = MK.filter(m => hasTarget(m) && belowMin(pv[m], bands[m][0])).length;
+  // Against this routine's own targets, whichever one is in use.
+  const targets = (m: MuscleKey): Target | null => targetOn(m, pv);
+  const pUnder = Object.values(muscleStatus(pv, false, targets)).filter(x => x.st === 'under').length;
   const pvolSec = section({
     sk: 'program:pvol',
     key: 'pvol',
@@ -370,8 +364,8 @@ export function viewProgram(): TemplateResult {
       ? html`<span class="pill yellow">${pUnder} under target</span>`
       : html`<span class="pill green">all on target</span>`,
     help: 'pvol',
-    helpBody: `The hard sets a week this routine plans for each muscle${weekly ? '' : `: ${plannedPerWeek(R)} sessions a week from its ${trainDaysOf(R)} training days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which you can change in **Settings**.`,
-    body: html`${volumeRows(pv)}${planEvidenceNote(pv)}`
+    helpBody: `The hard sets a week this routine plans for each muscle${weekly ? '' : `: ${r1(workoutsAWeek(R))} workouts a week on average from its ${trainDaysOf(R)} training days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`,
+    body: html`${volumeRows(pv, null, false, undefined, targets)}${planEvidenceNote(pv)}`
   });
   return html`${slotted('program', [
     [null, head],

@@ -4,22 +4,23 @@ const {open}=require('./h');
 const res=await page.evaluate(()=>{
   const L=window.__ironlog;const out=[];const ok=(c,m,extra)=>out.push([!!c,m+(extra!==undefined?' → '+JSON.stringify(extra):'')]);
   const near=(a,b,t=1e-6)=>a!=null&&b!=null&&Math.abs(a-b)<=t;
-  const {e1}=L;
-  // ---- e1RM
-  ok(e1(100,1,0)===100,'single at RIR 0 returns the load');
-  ok(e1(100,1,null)===100,'single with blank RIR returns the load');
-  ok(near(e1(100,2,0),100*36/35),'double uses Brzycki (102.86), not Epley 106.67',e1(100,2,0));
-  ok(near(e1(100,10,0),133.3333,1e-3)&&near(e1(100,10,0),100*(1+10/30)),'Brzycki and Epley meet at 10 RTF');
-  ok(near(e1(100,5,5),null)||e1(100,5,5)===null,'RIR 5 is excluded, not capped',e1(100,5,5));
-  ok(near(e1(100,8,4),140),'8 reps @4 RIR = 12 RTF, Epley 140');
-  ok(near(e1(100,11,0),100*(1+11/30)),'11 RTF uses Epley');
-  ok(e1(100,13,0)===null&&e1(100,10,3)===null,'past 12 RTF gives no estimate');
-  ok(e1(0,5,0)===null&&e1(100,0,0)===null&&e1(-5,5,0)===null,'zero or negative inputs give null');
-  let mono=true,prev=0;for(let r=1;r<=12;r++){const v=e1(100,r,0);if(!(v>prev))mono=false;prev=v;}ok(mono,'estimate rises with every added rep, 1 to 12');
-  let inv=true;for(let r=1;r<=12;r++){const est=e1(87.5,r,0);if(!near(L.e1inv(est,r),87.5,1e-9))inv=false;if(!near(L.rtfAt(est,87.5),r,1e-9))inv=false;}ok(inv,'inverse functions round-trip for 1 to 12 RTF');
-  ok(L.rtfBand(5)===1&&L.rtfBand(6)===2&&L.rtfBand(10)===2&&L.rtfBand(11)===3&&L.rtfBand(12)===3,'rep bands 1-5, 6-10, 11-12');
+  // ---- the 1RM estimate, by the published formulas: Brzycki, load x 36/(37 - reps), to 10; Epley, load x (1 + reps/30), past it
+  const {scoreOf,statedE1,fitE}=L;const brz=(w,r)=>w*36/(37-r),epl=(w,r)=>w*(1+r/30);
+  ok(statedE1(100,1)===100,'a single is its own load');
+  ok(near(statedE1(100,2),brz(100,2)),'a double by Brzycki (102.86), not Epley 106.67',statedE1(100,2));
+  ok(near(statedE1(100,10),brz(100,10))&&near(statedE1(100,10),epl(100,10)),'Brzycki and Epley meet at 10 reps');
+  ok(near(statedE1(100,11),epl(100,11)),'11 reps by Epley');
+  ok(near(statedE1(100,12),epl(100,12))&&statedE1(100,13)===null,'past 12 reps a screen shows no estimate');
+  ok(statedE1(0,5)===null&&statedE1(100,0)===null&&statedE1(-5,5)===null&&scoreOf(0,5)===0&&scoreOf(100,0)===0,'zero or negative inputs give no estimate, and score nothing');
+  let mono=true,prev=0;for(let r=1;r<=60;r++){const v=scoreOf(100,r);if(!(v>prev))mono=false;prev=v;}ok(mono,'a set scores higher with every added rep, 1 to 60, with no jump back where a formula ends');
+  ok([1,5,9,10,11,12].every(r=>statedE1(80,r)===scoreOf(80,r)),'the number a screen shows is the set\'s score');
+  let inv=true;for(let r=1;r<=30;r++){const est=scoreOf(87.5,r);if(!near(L.e1inv(est,r),87.5,1e-9))inv=false;if(!near(L.rtfAt(est,87.5),r,1e-9))inv=false;}ok(inv,'inverse functions round-trip for 1 to 30 reps to failure');
+  // The reading a load is found by, never shown: the reps left by a rating are added, up to 4, and a blank adds none.
+  ok(near(fitE(100,8,4),epl(100,12))&&near(fitE(100,8,null),brz(100,8))&&fitE(100,8,0)===fitE(100,8,''),'finding a load: 8 reps with 4 left reads as 12, a blank as 8');
+  ok(fitE(100,8,5)===fitE(100,8,4),'a call past 4 left is read as 4: calls that far out mean no number');
+  ok(near(fitE(100,30),epl(100,30))&&fitE(100,31)===null,'and it reads to 30 reps to failure, no further');
   // ---- hard sets and credit
-  {const T=L.today();ok(L.isHard({r:8,rir:3},null,T)&&!L.isHard({r:8,rir:4},null,T)&&L.isHard({r:8,rir:null},null,T)&&!L.isHard({r:8,rir:1,warm:true},null,T)&&!L.isHard({r:0,rir:1},null,T),'hard set: RIR ≤3 or blank; warm-ups and zero reps never');}
+  {const T=L.today();ok([0,3,4,null,''].every(rir=>L.isHard({r:8,rir},null,T))&&![4.5,5].some(rir=>L.isHard({r:8,rir},null,T))&&!L.isHard({r:8,rir:1,warm:true},null,T)&&!L.isHard({r:0,rir:1},null,T),'hard set: 4 or fewer left, or no rating at all; warm-ups and zero reps never');}
   ok(L.setCredit({drop:true})===0.5&&L.setCredit({})===1,'drop set = half a set');
   // ---- load modes and tonnage
   const EX=id=>L.state.exercises.find(e=>e.id===id);

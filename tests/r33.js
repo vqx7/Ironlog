@@ -275,14 +275,14 @@ async function engineRun(page, cases, gym) {
     ok(st.rir === 1.5 && st.box === '8.5' && /@RPE 8\.5$/.test(st.line), 'RPE 8.5 is saved as RIR 1.5, and History lines read @RPE 8.5', st);
     await ev(() => { const L = window.__ironlog; delete L.state.settings.rirScale; L.render(); });
     ok(await ev(() => document.querySelector('.rirb[data-b="0"][data-s="0"]').textContent === '1.5' && / @1\.5$/.test(window.__ironlog.setStr(window.__ironlog.EX('bench'), { w: 60, r: 8, rir: 1.5 }))), 'back on whole RIR the same set reads 1.5: switching loses nothing');
-    // Half points in the numbers: 3 or less is a hard set, 3.5 is not; estimates take the half.
+    // Half points in the numbers: 4 or less is a hard set, 4.5 is not.
     const nums = await ev(() => {
       const L = window.__ironlog; L.state.draft = null; const LB = 0.45359237;
-      L.state.sessions = [{ id: 'h', date: '2026-10-07', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 100, r: 8, rir: 2.5, done: true }, { w: 100, r: 8, rir: 3, done: true }, { w: 100, r: 8, rir: 3.5, done: true }] }] }];
+      L.state.sessions = [{ id: 'h', date: '2026-10-07', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 100, r: 8, rir: 3.5, done: true }, { w: 100, r: 8, rir: 4, done: true }, { w: 100, r: 8, rir: 4.5, done: true }] }] }];
       L.invalidate(); const I = L.IDX(); const wk = Object.keys(I.weekHard)[0]; const st = I.exStats.bench || {};
       return { hard: I.weekHard[wk], best: st.best, ok: isFinite(st.best) };
     });
-    ok(nums.hard === 2 && nums.ok, 'RIR 2.5 and 3 count as hard sets and 3.5 does not; the estimate is a number', nums);
+    ok(nums.hard === 2 && nums.ok, 'RIR 3.5 and 4 count as hard sets and 4.5 does not; the estimate is a number', nums);
     ok(await ev(() => window.__ironlog.normalize({ settings: { rirScale: 'tenths' } }).settings.rirScale === undefined && window.__ironlog.normalize({ settings: { rirScale: 'half' } }).settings.rirScale === 'half'), 'an unknown scale is dropped on load; half and RPE are kept');
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:rir'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await P.page.selectOption('[data-bind="rirScale"]', 'rpe'); await wait(80);
@@ -354,13 +354,13 @@ async function engineRun(page, cases, gym) {
       x = L.suggest('legPress', P(10, 15), {}); o.legPress = Math.round(x.w / LB * 100) / 100;
       set('lb', [mk('a', '2026-10-02', 'landmineRow', [[70 * LB, 12, 1], [70 * LB, 12, 1], [70 * LB, 12, 1]], [8, 12])], { u: 'lb', plates: [45, 25, 10, 5, 2.5] });
       x = L.suggest('landmineRow', P(8, 12), {}); o.landmine = Math.round(x.w / LB * 100) / 100;
-      // 5. A lift at the top of the rack for six weeks is capped, not stalled.
-      const wk = ['2026-08-28', '2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-08'];
-      set('lb', wk.map((d, i) => mk('s' + i, d, 'incDb', [[55 * LB, 10, 1], [55 * LB, 10, 1], [55 * LB, 9, 1]], [8, 10])), { u: 'lb', db: { lo: 5, hi: 55, st: 5 } });
-      let st = L.IDX().exStats.incDb; o.rackTop = { capped: st.capped, stalled: st.stalled };
+      // 5. A lift at the top of the rack with every set at the top of its range is at its cap: no word of its trend is said.
+      const wk = ['2026-08-07', '2026-08-14', '2026-08-21', '2026-08-28', '2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-08'];
+      set('lb', wk.map((d, i) => mk('s' + i, d, 'incDb', [[55 * LB, 10, 1], [55 * LB, 10, 1], [55 * LB, 10, 1]], [8, 10])), { u: 'lb', db: { lo: 5, hi: 55, st: 5 } });
+      let st = L.IDX().exStats.incDb; o.rackTop = { capped: st.capped, word: st.trend && st.trend.word };
       { const R0 = L.state.routines[0]; const it = R0.days.find(d => !d.rest).items; it.push({ uid: 'capx', exId: 'incDb', sets: 3, repMin: 8, repMax: 10, rir: 1, rest: 90, inc: 1 * LB }); L.invalidate(); o.planCap = L.IDX().exStats.incDb.capped; it.pop(); L.invalidate(); }
-      set('lb', wk.map((d, i) => mk('s' + i, d, 'incDb', [[55 * LB, 10, 1], [55 * LB, 10, 1], [55 * LB, 9, 1]], [8, 10])), null);
-      st = L.IDX().exStats.incDb; o.noRack = { capped: st.capped, stalled: st.stalled };
+      set('lb', wk.map((d, i) => mk('s' + i, d, 'incDb', [[55 * LB, 10, 1], [55 * LB, 10, 1], [55 * LB, 10, 1]], [8, 10])), null);
+      st = L.IDX().exStats.incDb; o.noRack = { capped: st.capped, word: st.trend && st.trend.word };
       // 6. Logged above the top of the rack: not "the heaviest available".
       set('lb', [mk('a', '2026-10-02', 'incDb', [[110 * LB, 10, 1], [110 * LB, 10, 1], [110 * LB, 10, 1]], [8, 10])], { u: 'lb', db: { lo: 5, hi: 100, st: 5 } });
       x = L.suggest('incDb', P(8, 10), {}); o.above = [Math.round(x.w / LB * 100) / 100, x.text, x.target];
@@ -375,7 +375,7 @@ async function engineRun(page, cases, gym) {
     ok(!R.cross.length, 'a rack in the other unit, every bell typed back as shown: the next suggestion is the next bell, never "add 0"', R.cross.slice(0, 3));
     ok(R.top[0] === 54.4 && R.top[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
     ok(R.legPress === 305 && R.landmine === 72.5, 'with no 35s on hand a leg press steps by two 2.5s (300 to 305), a landmine by one (70 to 72.5)', [R.legPress, R.landmine]);
-    ok(R.rackTop.capped === true && R.rackTop.stalled === false && R.noRack.capped === false, 'six weeks at the top of the rack read capped, not stalled; with no rack set it is as before', R);
+    ok(R.rackTop.capped === true && R.rackTop.word !== 'flat' && R.noRack.capped === false && R.noRack.word === 'flat', 'nine weeks at the top of the rack, every set at the top of the range, read as at the most the gym has, never as no gain; with no rack set they show no gain', { rack: R.rackTop, none: R.noRack });
     ok(R.planCap === false && R.rackTop.capped === true, 'a lift whose plan sets its own step is not on the rack, so the rack top does not cap it', R.planCap);
     ok(R.above[0] === 115 && /add 5\slb/.test(R.above[1]) && !/heavier|heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
     ok(R.rpe.at.join() === '2' && R.rpe.tail.join() === '2,2' && R.rpe.tailWhole.join() === '2,2' && R.rpe.rirMode.join() === '2' && R.rpe.half.join() === '1.5', 'typed sets in RPE mode: @8 is RPE 8 (RIR 2), "rpe 8" at the end works in either mode, @8.5 is RIR 1.5', R.rpe);

@@ -239,7 +239,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // One session logged this week: still no average, so the radar keeps reading the plan, labelled.
     await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id: 's1', date: '2026-10-01', dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: R.days[0].items[0].exId, sets: [{ w: 100, r: 8, rir: 2 }] }] }); L.state = L.normalize(L.state); L.invalidate(); L.render(); });
     const r1 = await ev(() => { const v = document.querySelector('#view > [data-mkey="volume"]'); return { plan: /This week so far/.test(v.innerText) && !!v.querySelector('#chRadar'), sub: v.querySelector('.sec-s').innerText, lifts: document.querySelector('#view > [data-mkey="exercise"] .sec-s').innerText }; });
-    ok(r1.plan && r1.lifts === 'after a few workouts', 'after one session the radar reads this week so far (r29), and Strength says it fills in after a few workouts', r1);
+    ok(r1.plan && r1.lifts === 'after a few weeks', 'after one session the radar reads this week so far (r29), and Strength says it fills in after a few weeks', r1);
 
     // Auto-mark on (new installs): type the reps, pick RIR, tap the checkmark: the set stays ticked; a second tap unticks it.
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.state.settings.autoDone = true; L.state = L.normalize(L.state); L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = null; L.render(); });
@@ -254,11 +254,13 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.render(); });
 
     // Workout preview: its title counts the day's exercises, never the lifts stalled or "flagged" (V, 2026-12-13: a count
-    // of stuck lifts only discourages). The demo's day has stalled lifts, so a count of them would show here.
-    await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.ui.tab = 'today'; L.render(); });
+    // of stuck lifts only discourages). One lift of the demo's day is made to fall week after week, so a count of such lifts would show here.
+    await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate();
+      const R = L.activeRoutine(), id = R.days[L.cycleState(R).next].items[0].exId; let k = 0; L.state.sessions.forEach(s => s.ex.forEach(b => { if (b.exId === id) b.sets = [k++, 0, 0, 0, 0].map((_, i, a) => ({ w: 80 - 2.5 * a[0], r: 8, rir: null, warm: false, drop: false })); }));
+      L.invalidate(); L.ui.tab = 'today'; L.render(); });
     const pv = await ev(() => { const L = window.__ironlog; const d = document.querySelector('#view > [data-mkey="session"]'); const rows = d ? d.querySelectorAll('.pvi').length : 0;
       return d ? { sub: d.querySelector('.sec-s').innerText, rows, stalled: d.querySelectorAll('.pvi .tag.yellow').length } : null; });
-    ok(pv && pv.stalled > 0 && pv.sub === `${pv.rows} exercise${pv.rows === 1 ? '' : 's'}`, 'Workout Preview counts its exercises, never stalls or "flagged", with stalled lifts on the day', pv);
+    ok(pv && pv.stalled > 0 && pv.sub === `${pv.rows} exercise${pv.rows === 1 ? '' : 's'}`, 'Workout Preview counts its exercises, never the lifts going down, with one on the day', pv);
     // + Workout preview is not offered on a rest day, where it cannot show.
     const rest = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const ri = R.days.findIndex(d => d.rest); L.state.settings.hidden = [...new Set([...L.state.settings.hidden, 'today:session'])]; L.ui.todayDay = ri; L.render(); const a = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.ui.todayDay = R.days.findIndex(d => !d.rest && d.items.length); L.render(); const b = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'today:session'); L.ui.todayDay = null; L.render(); return { ri, rest: a, train: b }; });
     ok(rest.ri >= 0 && !rest.rest.includes('today:session') && rest.train.includes('today:session'), '+ Workout Preview is offered on a training day, not on a rest day', rest);

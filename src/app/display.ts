@@ -3,8 +3,10 @@
 
 import { IN, KM_MI, FT_IN } from './units';
 import { NIL, fmtDate, fmtWith, missedTag } from './format';
-import { bestFit, e1, fitE, trendE, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
-import { MK, ML, isCommon, isCompound, loadMode, nameMatch, noE1 } from './library';
+import { bestFit, fitE, scoreOf, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
+import { BODY, bodyRate, trendSaid } from './trend';
+import type { Line } from './trend';
+import { MK, ML, isCommon, loadMode, nameMatch } from './library';
 import { dayParts, dayWorkout, partOf, routineEmpty, routineSig, sessDayIdx } from './routines';
 import { rec } from './records';
 import { REGION_WKS, REGION_WK_DEFAULT } from './layout';
@@ -24,7 +26,7 @@ import {
   dayOfWeek,
   weekPlace
 } from './util';
-import { loadNote } from './loads';
+import { estSaid, loadNote } from './loads';
 import { goalOk } from './goals';
 import { avgWeeksTxt } from './weeks';
 import { undoNext } from './act';
@@ -46,7 +48,6 @@ import {
   defPlan,
   draftMachine,
   EX,
-  hasTarget,
   IDX,
   isRestWeek,
   liftMachines,
@@ -58,6 +59,7 @@ import {
   logBack,
   muscleStatus,
   restDay,
+  scored,
   sortedSessions,
   toDApp,
   toDBody,
@@ -68,7 +70,7 @@ import {
 } from './live';
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
-import { metSt } from './volume';
+import { metSt } from './targets';
 import { NEW_MACHINE } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
@@ -218,52 +220,48 @@ export function loadColWord(ex: ExerciseLike): string {
 export const fmtDateLong = (s: string): string =>
   fmtWith('l', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, s);
 
-/** A session's strongest set by reps alone: its score and the set as typed. */
-export function topSetPt(ex: ExerciseLike, x: Exposure): { v: number; txt: string } {
-  let q: { v: number; p: ExPoint } | null = null;
-  for (const p of x.pts) {
-    const v = trendE(p.load, p.r, 0) || 0;
-    if (!q || v > q.v) q = { v, p };
-  }
-  return q ? { v: q.v, txt: setShort(ex, q.p) } : { v: 0, txt: '' };
+/** A session's best set, as a record is judged (bests.ts): the strongest by its score, or, where no score compares its loads, the heaviest, then the one of more reps. */
+export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
+  const by = scored(ex) ? (p: ExPoint): number => scoreOf(p.load, p.r) : (p: ExPoint): number => p.w;
+  return x.pts.reduce<ExPoint | null>((a, p) => {
+    const d = a ? by(p) - by(a) : 1;
+    return d > EPS_SAME || (a && d > -EPS_SAME && p.r > a.r) ? p : a;
+  }, null);
 }
 
-/* A lift's best set, one rule for Stats' headline, its Best set tile and the lift's history sheet: a timed hold by its
-   load as read, then its seconds; a lift with no estimate by its load as stored, then reps; any other by its estimate
-   with nothing in reserve (reps alone), then reps. */
-/** A lift's best working set (above), with its date; at one score, the one with more reps. */
-export function bestSet(exId: string): { v: number; w: number; r: number; u: Unit | null; date: string } | null {
-  const ex = EX(exId);
-  const plain = !!ex.timed || noE1(ex);
-  const score = (p: ExPoint): number => (ex.timed ? p.pl : plain ? p.w : trendE(p.load, p.r, 0) || p.load);
-  const tol = plain ? EPS_SAME : EPS;
-  let b: { v: number; w: number; r: number; u: Unit | null; date: string } | null = null;
-  for (const x of liftRead(exId))
-    for (const p of x.pts) {
-      const v = score(p);
-      if (!b || v > b.v + tol || (v > b.v - tol && p.r > b.r)) b = { v, w: p.w, r: p.r, u: p.u, date: x.date };
-    }
-  return b;
+/* What a lift's charts draw, on Stats and in its history sheet: a point a workout, its best set. Where a 1RM is said of
+   the lift, and most of its workouts have one, the height is that estimate. Else it is weight and reps as one score,
+   which has no unit a lifter knows, so the chart says the set in its place; and where no score compares its loads, the
+   reps at the load it is on now. */
+/** What a lift's charts draw (above): each workout's best set and its height, and whether the heights are its estimated 1RM. */
+export function chartReads(exId: string): { est: boolean; reads: { x: Exposure; set: ExPoint; v: number }[] } {
+  const ex = EX(exId),
+    all = IDX().byEx[exId] || [];
+  const est = estSaid(ex) && all.filter(x => x.best != null).length * 2 >= all.length,
+    byScore = scored(ex),
+    now = all.length ? all[all.length - 1].topW : 0;
+  const reads = all.flatMap(x => {
+    const set = byScore || Math.abs(x.topW - now) < EPS_SAME ? topSetOf(ex, x) : null;
+    return set && set.r > 0
+      ? [{ x, set, v: byScore ? ((est ? x.best : null) ?? scoreOf(set.load, set.r)) : set.r }]
+      : [];
+  });
+  return { est, reads };
 }
 
-/* An isolation lift's best-estimate PR is shown as the set that set it, not
-   as a 1RM: the strongest set of that lift in that session. */
-/** The set with the best estimate in a lift's session (by the session's id: two on one day are two sessions), or null. */
-export function prSet(exId: string, sid: string): { v: number; w: number; r: number; u: Unit | null } | null {
-  const x = (IDX().byEx[exId] || []).find(q => q.sid === sid);
-  if (!x) return null;
-  let b: { v: number; w: number; r: number; u: Unit | null } | null = null;
-  for (const p of x.pts) {
-    const v = e1(p.load, p.r, p.rq);
-    if (v != null && (!b || v > b.v)) b = { v, w: p.w, r: p.r, u: p.u };
-  }
-  return b;
+/* A lift's trend in words, the one line Stats, the coach, the workout and Pick for Me say it by (trend.ts): its word,
+   the weeks, and the sets that show it. */
+/** A lift's trend as said: "Up over 9 weeks: 185×8 to 195×9"; empty where nothing is said of it. */
+export function trendLine(exId: string): string {
+  const t = IDX().exStats[exId]?.trend;
+  if (!t || !t.word) return '';
+  const ex = EX(exId),
+    [a, z] = t.ends ?? [null, null];
+  return a && z ? `${trendSaid(t)}: ${setShort(ex, a)} to ${setShort(ex, z)}` : trendSaid(t);
 }
 
 /* A lift can be in one workout as itself and as a variation that counts with it, and its record is one of the two's: a
-   line that says who made it goes by the set (itemOfSet), never by the first of them. */
-/** The set a PR was made with: its own load and reps, or, for a best estimate, its session's best set. */
-export const prMade = (p: Pr): { w: number; r: number } | null => (p.type === 'e1RM' ? prSet(p.exId, p.sid) : p);
+   line that says who made it goes by the set, never by the first of them. */
 /** The exercise of a workout that did lift `id` at the load and reps of `set`: the first whose working sets hold it, else the first of that lift. */
 export function itemOfSet<
   X extends {
@@ -300,9 +298,8 @@ export function prsWithin(days: number): Pr[] {
    none, so it is in neither number), those whose weekly average meets it (metSt). */
 /** The muscles with a target, and those of them on target, by the weekly average given. */
 export function onTarget(avg: Readonly<Record<string, number>>): { n: number; of: number } {
-  const st = muscleStatus(avg);
-  const tg = MK.filter(m => hasTarget(m));
-  return { n: tg.filter(m => !!st[m] && metSt(st[m])).length, of: tg.length };
+  const tg = Object.values(muscleStatus(avg)).filter(x => x.st !== 'track');
+  return { n: tg.filter(metSt).length, of: tg.length };
 }
 /** The lifts with a counted PR among the PRs given: a lift with three PRs in a window is one lift that moved, the count Today and Stats both show. */
 export const liftsWithPR = (prs: readonly Pr[]): number => new Set(prs.map(p => p.exId)).size;
@@ -346,44 +343,25 @@ export function tonnageNow(): { now: number; prev: number; prevFull: number; del
   return { now, prev, prevFull, delta: prev > 0 ? (now / prev - 1) * PERCENT : null };
 }
 
-/* Bodyweight rate: the week's average now against the week's average
-   BW_RATE.from to BW_RATE.to days earlier (2 to 6 weeks), per week. Needs
-   entries at least BW_RATE.from days apart. */
-/** The span the bodyweight rate reads, in days (a convention). */
-const BW_RATE = { from: 14, to: 42 } as const;
-/** The bodyweight's weekly change, in percent and kg, and the dates it reads, or null. */
-export function bwRate(): { pct: number; wk: number; days: number; from: string; to: string } | null {
-  const bw = [...state.bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const last = bw[bw.length - 1];
-  if (bw.length < 2 || !last) return null;
-  const avgAt = (d: string): number => {
-    const from = addDays(d, -(WEEK_DAYS - 1));
-    const w = bw.filter(x => x.date >= from && x.date <= d);
-    return w.reduce((a, x) => a + x.kg, 0) / w.length;
-  };
-  const first = bw.find(
-    x => daysBetween(x.date, last.date) <= BW_RATE.to && daysBetween(x.date, last.date) >= BW_RATE.from
-  );
-  if (!first) return null;
-  const days = daysBetween(first.date, last.date);
-  const a = avgAt(first.date),
-    b = avgAt(last.date);
-  return {
-    pct: (((b / a - 1) * PERCENT) / days) * WEEK_DAYS,
-    wk: ((b - a) / days) * WEEK_DAYS,
-    days,
-    from: first.date,
-    to: last.date
-  };
+/** The bodyweight's rate as the screens say it (trend.ts bodyRate), or why there is none yet: too few weigh-ins, or ones too scattered, to say (`early`), none lately (null). */
+export function bwRate(): Line | 'early' | null {
+  const ins = [...state.bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const last = ins[ins.length - 1];
+  if (!last || daysBetween(last.date, today()) > BODY.stale) return null;
+  return bodyRate(ins, today()) ?? 'early';
 }
-/* The weekly rate in the lifter's unit: "+0.4 lb a week" is what a
-   scale shows. Under BW_FLAT of a unit a week reads flat. */
 /** Half the last digit the weekly rate shows (a tenth of a unit): less reads flat. */
 const BW_FLAT = 0.05;
-/** The bodyweight's weekly rate in words, in the scale's unit. */
-export function bwWeekTxt(r: { wk: number }): string {
-  const v = toDBody(r.wk) ?? 0;
-  return Math.abs(v) < BW_FLAT ? 'Flat' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} ${bodyU()} a week`;
+/** The bodyweight's weekly rate in words, in the scale's unit: "Down about 0.9 lb a week", and the margin beside it, "give or take 0.3". */
+export function bwRateSaid(r: Line): { rate: string; margin: string } {
+  const inUnit = (pct: number): number => toDBody(((bwRef() ?? 0) * pct) / PERCENT) ?? 0;
+  const v = inUnit(r.week),
+    m = Math.max(Math.abs(inUnit(r.margin)), 2 * BW_FLAT);
+  return {
+    rate:
+      Math.abs(v) < BW_FLAT ? 'Steady' : `${v > 0 ? 'Up' : 'Down'} about ${Math.abs(v).toFixed(1)} ${bodyU()} a week`,
+    margin: `give or take ${m.toFixed(1)}`
+  };
 }
 
 /** A height kept in cm, as the lifter reads it: 5'10" with lb, 178 cm with kg. */
@@ -494,30 +472,10 @@ export function bestLine(exId: string, upTo?: string): string {
   return `Heaviest ${setShort(ex, r.heavy.p)}${loadNote(ex)}${when}`;
 }
 
-/* Each lift's best on Today's Workout preview (379, V 2026-11-03: "PR/best
-   should be more clearly called out on each exercise"): the set its best
-   estimate comes from, the one Stats' All-time bests names ("Best estimate
-   from 230×8") and the PR list last counted, with its date; a lift with no
-   estimate (a timed hold, a lift past the reps an estimate reads) its
-   heaviest set, as bestLine says it. As on the board, the set behind
-   an estimate is named for a compound lift only, and any other lift names
-   its heaviest set. One function, allTimeBests, for both screens. */
-/** "Best 230×8, Oct 20": the set behind a compound lift's best estimate, else its heaviest set, or ''. */
+/** "Best 230×8, Oct 20": a lift's best set, as All-Time Bests has it, with its date; empty with nothing logged. */
 export function bestSetLine(exId: string): string {
   const r = allTimeBests(exId);
-  if (!r) return '';
-  if (r.est && isCompound(r.ex)) {
-    /* A set at the estimate's load or heavier for as many reps or more is stronger than the set the estimate comes from
-       (120 x 12 at 1 in reserve, past the reps an estimate reads, beside 120 x 11 to failure): that set is the best,
-       the heaviest such. */
-    const e = r.est;
-    const over = r.front
-      .filter(f => f.p.pl >= e.p.pl - EPS_SAME && f.p.r >= e.p.r && (f.p.pl > e.p.pl + EPS_SAME || f.p.r > e.p.r))
-      .sort((a, b) => b.p.pl - a.p.pl || b.p.r - a.p.r)[0];
-    const best = over || e;
-    return `Best ${setShort(r.ex, best.p)}${loadNote(r.ex)}, ${fmtDate(best.date)}`;
-  }
-  return r.heavy ? `Heaviest ${setShort(r.ex, r.heavy.p)}${loadNote(r.ex)}, ${fmtDate(r.heavy.date)}` : '';
+  return r && r.top ? `Best ${setShort(r.ex, r.top.p)}${loadNote(r.ex)}, ${fmtDate(r.top.date)}` : '';
 }
 
 /* A goal is a load for a number of reps (225 x 5), as lifters say it. Where
@@ -558,11 +516,11 @@ export function goalState(exId: string): {
   }
   const need = fitE(g.w + bw, g.r, 0);
   const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
-  // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, as the bests read them.
+  // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, by weight and reps alone as the bests read them.
   const cur =
     bestFit(
       exps.filter(x => x.date >= from).flatMap(x => x.pts),
-      p => p.rq
+      () => 0
     )?.est ?? null;
   const pct = !noBw && need && cur ? Math.min(PERCENT, (cur / need) * PERCENT) : null;
   return { g, hit, pct, cur, need, noBw };

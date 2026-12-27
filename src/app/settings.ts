@@ -18,7 +18,7 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { APP_NAME, APP_VERSION, COPYRIGHT, DISPLAY_VERSION, PREVIEW_NAME, VERSION_LINE } from './config';
 import { parkSettle } from './park';
 import { act } from './act';
-import { MK, ML, MUSCLES, TARGETED, TRACK_ONLY } from './library';
+import { BANDS, MK, ML, MUSCLES, TARGETED, TRACK_ONLY, USUAL_RANGE } from './library';
 import {
   ACCENT0,
   ACCENTS,
@@ -74,15 +74,16 @@ import type { TimedPart } from './timing';
 import { AUTH, FB, noSignalSaid } from './providers';
 import {
   activeRoutine,
-  appBand,
   appU,
   barKg,
   calStats,
-  defBand,
   EX,
+  freeMode,
   fmtWApp,
   gymOf,
   hasTarget,
+  ownTarget,
+  targetNow,
   invalidate,
   prof,
   profRule,
@@ -182,28 +183,6 @@ function profApplyWhat(): string {
     ? `${rirOff() ? 'Reps to spare' : 'Reps in Reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
     : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
 }
-/** Moves the app's own weekly targets from the old profile's to the new one's, leaving a target the lifter typed; returns what moved, as copies. */
-export function profMoveBands(
-  oldP: Profile,
-  newP: Profile
-): Partial<Record<MuscleKey, [[number, number], [number, number]]>> {
-  const b = state.settings.bands;
-  const moved: Partial<Record<MuscleKey, [[number, number], [number, number]]>> = {};
-  for (const m of MK) {
-    if (TRACK_ONLY.has(m)) continue;
-    const o = appBand(m, oldP);
-    if (b[m][0] !== o[0] || b[m][1] !== o[1]) continue;
-    const to = appBand(m, newP);
-    if (b[m][0] === to[0] && b[m][1] === to[1]) continue;
-    moved[m] = [
-      [b[m][0], b[m][1]],
-      [to[0], to[1]]
-    ];
-    b[m] = [to[0], to[1]];
-  }
-  return moved;
-}
-
 function profChips(
   k: string,
   opts: readonly (readonly [string | number, string])[],
@@ -295,7 +274,7 @@ function profSettings(): TemplateResult {
 <label class="check-inline"><input type="checkbox" data-bind="push" aria-labelledby="lt-push" .checked=${live(pushes())}/>${labelTip(
     'lt-push',
     'Push Me to Progress',
-    "Off: every lift stays at last time's weight, nothing asks for more, and nothing is called stalled. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
+    "Off: every lift stays at last time's weight, and nothing asks for more. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**."
   )}</label>
 ${priorityPart()}
 </div>
@@ -515,7 +494,7 @@ function rirSettings(): TemplateResult {
   const sc = rirScale();
   /* What RIR is stays on screen here (V): this is where it is decided whether to use it (V, 2026-11-03: the
      text cuts were to override nothing already agreed). */
-  return html`<p class="small u-m0"><b>Reps in Reserve</b> (RIR): reps you could still have done. RIR 3 or less is a hard set.</p>
+  return html`<p class="small u-m0"><b>Reps in Reserve</b> (RIR): reps you could still have done. RIR ${HARD_RIR} or less is a hard set.</p>
 <label class="field">Reps in Reserve<select data-bind="rirMode">
 <option value="on" .selected=${live(s.rirMode === 'on')}>On: log RIR and use it as logged</option>
 <option value="cal" .selected=${live(s.rirMode === 'cal')}>On, corrected by my calibration sets</option>
@@ -543,9 +522,9 @@ function rirSettings(): TemplateResult {
         )}</label> <label class="check-inline"><input type="checkbox" data-bind="rirHalf" aria-labelledby="lt-rirHalf" .checked=${live(s.rirHalf === true)}/>${labelTip(
           'lt-rirHalf',
           `Count ${halfLbl()} as Half a Set`,
-          "Off: a set counts toward your weekly sets at RIR 3 or less. On: a set past RIR 3 counts as half a set, in weekly sets, targets, and the plan. Sets further from failure still do something; half is a rule of thumb. Estimates, PRs, and recovery don't change."
+          `Off: a set counts toward your weekly sets at RIR ${HARD_RIR} or less. On: a set past RIR ${HARD_RIR} counts as half a set, in weekly sets, targets, and the plan. Sets further from failure still do something; half is a rule of thumb. Estimates, PRs, and recovery don't change.`
         )}</label>
-<p class="small muted hastip u-m4-0-0" data-tip="Leave RIR blank and the app uses your usual RIR on that lift (the middle of your last 12 weeks, once you've rated 3; a rule of thumb). Before that, a blank set counts as hard, and as 0 reps left for estimates, which never inflates a PR. Recovery, calibration, and the light-load check use only RIR you entered.">Skipping RIR on some sets is fine.</p>
+<p class="small muted hastip u-m4-0-0" data-tip="A set without RIR counts as hard, and no PR, trend, or target needs it.">Skipping RIR on some sets is fine.</p>
 `
   }${
     s.rirMode === 'cal' && c.recent < 2
@@ -908,11 +887,40 @@ function timerBody(s: Settings): TemplateResult {
 `;
 }
 
-/** Weekly set targets: each muscle's minimum and maximum, or tracked only, and Default targets. */
-function bandsBody(s: Settings): TemplateResult {
+/** What a muscle goes by once the lifter's own number is taken off: a raised target, the plan, or nothing. */
+function targetWithout(m: MuscleKey): 'raised' | 'plan' | null {
+  if ((prof().focus || []).includes(m)) return 'raised';
+  return TARGETED.has(m) && !freeMode() ? 'plan' : null;
+}
+/** What taking the lifter's own number off is called, by what the muscle then goes by. */
+const TARGET_OFF = { raised: 'Use the Raised Target', plan: 'Follow My Plan' } as const;
+
+/** One muscle's row in Weekly Set Targets: the sets to reach and the most, whose number it is, and the way to its own or off it. */
+function targetRow(m: MuscleKey, name: string): TemplateResult {
+  const t = targetNow(m);
+  if (!t)
+    return html`<tr>
+<td>${name}</td>
+<td class="r" colspan="2"><span class="small muted">${targetWithout(m) ? 'None in your plan' : 'Tracked only'}</span> <button type="button" class="btn sm" data-act="tgtSet" data-m=${m}>Set a Target</button></td>
+</tr>
+`;
+  const off = targetWithout(m);
+  const whose =
+    t.by === 'own'
+      ? html`<button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${m}>${off ? TARGET_OFF[off] : 'Track Only'}</button>`
+      : html`<span class="small muted">${t.by === 'raised' ? 'Raised' : 'From your plan'}</span>`;
+  return html`<tr>
+<td>${name}<br>${whose}</td>
+<td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${name} minimum hard sets a week`} data-band=${m} data-bi="0" .value=${fieldValue(String(t.lo))}/></td>
+<td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${name} maximum hard sets a week`} data-band=${m} data-bi="1" .value=${fieldValue(String(t.hi))}/></td>
+</tr>
+`;
+}
+/** Weekly set targets: each muscle's numbers and whose they are, and Default Targets. */
+function bandsBody(): TemplateResult {
   return html`${howText(
     'bands',
-    'Hard sets a week: direct work 1, helpers 0.5. Major muscles: 10 to 20 fits the studies. Glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). Others get one with **Set a Target**, or by raising it in **Your Training** (not serratus, rotator cuff, neck, or tibialis). **Default Targets** resets all.'
+    `Hard sets a week: direct work 1, helpers 0.5. Each target follows your plan: what it holds for the muscle, up to the usual range. Type a number to aim for your own. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} fits the studies for major muscles; glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). A muscle with no target is counted all the same. **Default Targets** takes every number of yours off.`
   )}
 <div class="card">
 <table class="t">
@@ -922,32 +930,9 @@ function bandsBody(s: Settings): TemplateResult {
 <th class="r">Min</th>
 <th class="r">Max</th>
 </tr>
-${MUSCLES.map(([k, l]) =>
-  /* A muscle with no target offers one; one the lifter gave a
-     target (not by default and not raised, which Your Training does) can go
-     back to tracked only. */
-  !hasTarget(k)
-    ? html`<tr>
-<td>${l}</td>
-<td class="r" colspan="2"><span class="small muted">Tracked only</span> <button type="button" class="btn sm" data-act="tgtSet" data-m=${k}>Set a Target</button></td>
-</tr>
-`
-    : html`<tr>
-<td>${l}${TARGETED.has(k) || (prof().focus || []).includes(k) ? nothing : html`<br><button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${k}>Track Only</button>`}</td>
-<td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${l} minimum hard sets a week`} data-band=${k} data-bi="0" .value=${fieldValue(String(s.bands[k][0]))}/></td>
-<td class="r"><input class="u-w70" type="text" inputmode="numeric" aria-label=${`${l} maximum hard sets a week`} data-band=${k} data-bi="1" .value=${fieldValue(String(s.bands[k][1]))}/></td>
-</tr>
-`
-)}</tbody>
+${MUSCLES.map(([k, l]) => targetRow(k, l))}</tbody>
 </table>
-<div class="row u-mt8"><button class="btn sm" data-act="bandsDefault" ?disabled=${
-    MK.every(m => {
-      const d = defBand(m);
-      return s.bands[m][0] === d[0] && s.bands[m][1] === d[1];
-    }) &&
-    !s.bandsFit &&
-    !s.ownTargets
-  }>Default Targets</button></div>
+<div class="row u-mt8"><button class="btn sm" data-act="bandsDefault" ?disabled=${!MK.some(m => ownTarget(m))}>Default Targets</button></div>
 </div>
 `;
 }
@@ -1088,7 +1073,7 @@ export function viewSettings(): TemplateResult {
       html`<div class="card stack">${layoutSettings()}</div>
 `
     ),
-    G('bands', 'Weekly Set Targets', '', bandsBody(s), 'bands'),
+    G('bands', 'Weekly Set Targets', '', bandsBody(), 'bands'),
     G(
       'data',
       'Your Data',
@@ -1116,22 +1101,19 @@ export function settingsSyncLine(): void {
 
 /* ---------- what Settings does ---------- */
 
-/* The one way the priority muscles change. The raised ones move the app's own weekly targets, never a typed one, and
-   Undo puts back each target this moved that still reads what it was moved to (a merge would lose them when a target
-   is typed in between). */
+/** Each muscle's weekly sets to reach now, for what a change moved. */
+const targetsRead = (): (number | undefined)[] => MK.map(m => targetNow(m)?.lo);
+/* The one way the priority muscles change. The raised ones move the targets the app gives, never the lifter's own. */
 /** Sets the priority muscles and the ones among them whose weekly target is raised (`up`, the one just raised), and says what moved. */
 function setPriority(pri: readonly MuscleKey[], focus: readonly string[], up?: MuscleKey): void {
   const s = state.settings;
-  const old = prof();
-  const was = { pri: s.priorities.slice(), profile: s.profile };
-  const np = profClean({ ...old, focus: [...focus] });
-  let moved: ReturnType<typeof profMoveBands> = {};
+  const was = { pri: s.priorities.slice(), profile: s.profile, read: targetsRead() };
+  const np = profClean({ ...prof(), focus: [...focus] });
   act(
     () => {
       s.priorities = MK.filter(m => pri.includes(m));
       if (np) s.profile = np;
       else delete s.profile;
-      moved = profMoveBands(old, np || {});
     },
     {
       core: true,
@@ -1139,20 +1121,32 @@ function setPriority(pri: readonly MuscleKey[], focus: readonly string[], up?: M
         state.settings.priorities = was.pri;
         if (was.profile) state.settings.profile = was.profile;
         else delete state.settings.profile;
-        const b = state.settings.bands;
-        for (const m of MK) {
-          const x = moved[m];
-          if (x && b[m][0] === x[1][0] && b[m][1] === x[1][1]) b[m] = [x[0][0], x[0][1]];
-        }
         return true;
       }
     }
   );
   rerenderKeepScroll();
-  const n = Object.keys(moved).length;
-  // A raised muscle whose own target was typed keeps it; said, rather than nothing.
-  if (up && !moved[up]) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[up] });
+  const now = targetsRead();
+  const n = MK.filter((_, i) => now[i] !== was.read[i]).length;
+  // A raised muscle with a target of the lifter's own keeps it; said, rather than nothing.
+  if (up && ownTarget(up)) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[up] });
   else if (n) sayWith('targetsMoved', { n });
+}
+
+/** Gives a muscle a weekly target of the lifter's own. */
+function giveTarget(m: MuscleKey, band: readonly [number, number]): void {
+  const s = state.settings,
+    own = s.ownTargets || [];
+  s.ownTargets = MK.filter(x => x === m || own.includes(x));
+  s.bands[m] = [band[0], band[1]];
+}
+/** Takes the lifter's own weekly target off a muscle. */
+function takeTarget(m: MuscleKey): void {
+  const s = state.settings,
+    own = (s.ownTargets || []).filter(x => x !== m);
+  if (own.length) s.ownTargets = own;
+  else delete s.ownTargets;
+  s.bands[m] = [BANDS[m][0], BANDS[m][1]];
 }
 
 /** The element a tap came from, as the page's dispatch hands it (data-act). */
@@ -1382,76 +1376,35 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
     );
   },
-  // Weekly set targets back to the defaults, with Your training's focus; typed ones, those given with Set a target and a first-run fit go.
+  // Every number of the lifter's own taken off; Undo gives each back, but for one typed again since.
   bandsDefault() {
-    const b = state.settings.bands;
-    const fit = state.settings.bandsFit ? { ...state.settings.bandsFit } : null;
-    const own = state.settings.ownTargets ? [...state.settings.ownTargets] : null;
-    const moved: Partial<Record<MuscleKey, [[number, number], [number, number]]>> = {};
-    for (const m of MK) {
-      const d = defBand(m);
-      if (b[m][0] !== d[0] || b[m][1] !== d[1])
-        moved[m] = [
-          [b[m][0], b[m][1]],
-          [d[0], d[1]]
-        ];
-    }
-    // Undo puts back the floors and each target that still reads the default it was set to (a merge would keep the floors and lose the targets).
-    act(
-      () => {
-        for (const m of MK) {
-          const x = moved[m];
-          if (x) b[m] = [x[1][0], x[1][1]];
-        }
-        delete state.settings.bandsFit;
-        delete state.settings.ownTargets;
-      },
-      {
-        core: true,
-        undo: (): boolean => {
-          if (fit) state.settings.bandsFit = fit;
-          else delete state.settings.bandsFit;
-          if (own) state.settings.ownTargets = own;
-          for (const m of MK) {
-            const x = moved[m];
-            if (x && b[m][0] === x[1][0] && b[m][1] === x[1][1]) b[m] = [x[0][0], x[0][1]];
-          }
-          return true;
-        }
+    const was = MK.filter(m => ownTarget(m)).map(m => ({ m, band: [...state.settings.bands[m]] as const }));
+    act(() => was.forEach(x => takeTarget(x.m)), {
+      core: true,
+      undo: (): boolean => {
+        for (const x of was) if (!ownTarget(x.m)) giveTarget(x.m, x.band);
+        return true;
       }
-    );
+    });
     rerenderKeepScroll();
     say('targetsDefault');
   },
-  // A muscle with no target given one: its numbers as they stand, now counted.
+  // A muscle with no target given one: its usual range, for the lifter to change.
   tgtSet(t) {
     const m = MK.find(x => x === t.dataset.m);
     if (!m || hasTarget(m)) return;
-    act(
-      () => {
-        const o = state.settings.ownTargets || [];
-        state.settings.ownTargets = MK.filter(x => x === m || o.includes(x));
-      },
-      { core: true }
-    );
+    act(() => giveTarget(m, BANDS[m]), { core: true });
     rerenderKeepScroll();
   },
-  // A target the lifter gave taken off: tracked only again, its numbers the app's, with an Undo step.
+  // The lifter's own target taken off, with an Undo step: the muscle follows the plan, its raised target, or is tracked only.
   tgtOff(t) {
     const m = MK.find(x => x === t.dataset.m);
-    if (!m || TARGETED.has(m) || (prof().focus || []).includes(m)) return;
-    act(
-      () => {
-        const o = (state.settings.ownTargets || []).filter(x => x !== m);
-        if (o.length) state.settings.ownTargets = o;
-        else delete state.settings.ownTargets;
-        const a = appBand(m);
-        state.settings.bands[m] = [a[0], a[1]];
-      },
-      { core: true, undo: true }
-    );
+    if (!m || !ownTarget(m)) return;
+    act(() => takeTarget(m), { core: true, undo: true });
     rerenderKeepScroll();
-    sayWith('trackedOnly', { muscle: ML[m] });
+    const by = targetWithout(m);
+    if (by) sayWith('targetFollows', { muscle: ML[m], what: by === 'plan' ? 'your plan' : 'its raised target' });
+    else sayWith('trackedOnly', { muscle: ML[m] });
   },
   unreadForget() {
     confirmBox(
@@ -1769,18 +1722,15 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
   }
 };
 
-/** A weekly set target typed (data-band, on input): the number, in halves from 0 to LIMITS.weeklySets, saved once the typing pauses. */
+/** A weekly set target typed (data-band, on input): the number, in halves from 0 to LIMITS.weeklySets, the lifter's own from then on, saved once the typing pauses. */
 export function bandInput(t: Field): void {
   const m = MK.find(x => x === t.dataset.band);
   const n = numIn(t.value);
   if (!m || n == null) return;
-  const i = t.dataset.bi === '1' ? 1 : 0;
-  act(
-    () => {
-      state.settings.bands[m][i] = Math.min(Math.max(Math.round(n * 2) / 2, 0), LIMITS.weeklySets);
-    },
-    { core: true, soon: true }
-  );
+  const v = Math.min(Math.max(Math.round(n * 2) / 2, 0), LIMITS.weeklySets);
+  // The number beside it stays as shown.
+  const { lo, hi } = targetNow(m) ?? { lo: BANDS[m][0], hi: BANDS[m][1] };
+  act(() => giveTarget(m, t.dataset.bi === '1' ? [lo, v] : [v, hi]), { core: true, soon: true });
 }
 /** A weekly set target left (data-band, on change): never a minimum above the maximum. */
 export function bandChange(t: Field): void {
