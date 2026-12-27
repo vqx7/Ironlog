@@ -73,10 +73,10 @@ const shot = async (Q, name) => { if (process.env.SHOTS) await Q.page.screenshot
 const shut = async Q => { ok(!Q.errors.length, 'no page error', Q.errors); await Q.ctx.close(); await Q.browser.close(); };
 /** Bench at the top of 6 to 10 last time, 185 lb: it goes up 10 lb, by the bar's usual step. */
 const DUE = [[175, [10, 10, 10]], [185, [8, 8, 8]], [185, [9, 9, 9]], [185, [10, 10, 10]]];
-/** Eight weeks at 185 lb with nothing gained: stalled. */
-const FLAT = same(8, 185, [8, 7, 7]);
-/** Bench down a long way over eight weeks: falling. */
-const DOWN = [[225, [8, 8, 8]], [215, [8, 8, 8]], [205, [8, 8, 8]], [195, [8, 8, 8]], [185, [8, 8, 8]], [175, [8, 8, 8]], [165, [8, 8, 8]], [155, [8, 8, 8]]];
+/** Ten weeks at 185 lb with nothing gained. */
+const FLAT = same(10, 185, [8, 7, 7]);
+/** Bench 5 lb less a week over nine weeks: going down. */
+const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
 
 (async () => {
   if (run(1)) {
@@ -148,23 +148,23 @@ const DOWN = [[225, [8, 8, 8]], [215, [8, 8, 8]], [205, [8, 8, 8]], [195, [8, 8,
   }
   if (run(4)) {
     const Q = await lifter({ logs: { bench: FLAT } }); await start(Q); const a = await card(Q);
-    ok(/^Stalled/.test(a.offer), '4. a guard: eight weeks at 185 with nothing gained is stalled', a);
+    ok(/^No gain\. Back Off to 165\slb/.test(a.offer), '4. a guard: ten weeks at 185 with nothing gained says so, and offers "Back Off"', a);
     if (await holdBy(Q, true)) {
-      const b = await card(Q); ok(!b.offer && b.w === '185,185,185' && b.r === '8,7,7', '4. held: no "Stalled", last time\'s 8, 7, 7', b);
+      const b = await card(Q); ok(!b.offer && b.w === '185,185,185' && b.r === '8,7,7', '4. held: no "No gain", no "Back Off", last time\'s 8, 7, 7', b);
       await doSet(Q, 0, 8); await doSet(Q, 1, 8); await doSet(Q, 2, 9); const r = await finish(Q, '2026-12-14');
-      ok(/PR/.test(r) || !/Stalled/.test(r), '4. the recap calls nothing stalled', r.slice(0, 200));
+      ok(/New Best|PR/.test(r) || !/No gain/i.test(r), '4. the recap says nothing of a lift with no gain', r.slice(0, 200));
       await start(Q); const c = await card(Q); ok(c.w === '185,185,185' && c.r === '8,8,9', '4. next week: the same again, 8, 8, 9 now', c);
       await doSet(Q, 0, 14); const p = await text(Q, '#toast'); ok(/PR/.test(p), '4. a best set is still a PR', p);
       await Q.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.render(); });
-      await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/stalled/i.test(t.replace(/nothing stalled/gi, '')), '4. nor does Today', (t.match(/.{40}stalled.{40}/i) || [])[0]);
+      await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/no gain/i.test(t), '4. nor does Today', (t.match(/.{40}no gain.{40}/i) || [])[0]);
     }
     await shut(Q);
-    const F = await lifter({ logs: { bench: DOWN } }); const say = () => F.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, falling: L.verdict().falling, weak: L.IDX().scores.filter(s => s.label === 'lagging').map(s => s.m) }; });
+    const F = await lifter({ logs: { bench: DOWN } }); const say = () => F.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, falling: Object.entries(L.IDX().exStats).filter(([, s]) => s.trend.word === 'down').map(([id]) => id), weak: L.IDX().scores.filter(s => s.word === 'down').map(s => s.m) }; });
     const f0 = await say(); ok(f0.falling.join() === 'bench' && f0.weak.includes('chest'), '4. a guard: a bench going down week by week is falling, and chest a weak spot', f0);
     await start(F); if (await holdBy(F, true)) {
-      const f1 = await say(); ok(!/falling|recovery/.test(f1.coach) && !f1.falling.length && !f1.weak.length, '4. held: neither, the lifter took it down', f1);
+      const f1 = await say(); ok(!/down|sleep/i.test(f1.coach) && !f1.falling.length && !f1.weak.length, '4. held: neither, the lifter took it down', f1);
       await F.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.ACT.goDash({ dataset: { sec: 'lift', ex: 'bench' } }); }); await wait(250);
-      const h = await text(F, '.headline'); ok(/down about \d+/i.test(h) && !/recovery/.test(h), '4. its card on Stats still shows the change, with no advice', h);
+      const h = await text(F, '.headline'); ok(/Its weight is held, so it isn't read for progress\./.test(h) && !/down|sleep/i.test(h), '4. its card on Stats says why no word is said of it, with no advice', h);
     }
     await shut(F);
   }
@@ -193,16 +193,16 @@ const DOWN = [[225, [8, 8, 8]], [215, [8, 8, 8]], [205, [8, 8, 8]], [195, [8, 8,
     await shut(Q);
   }
   if (run(6)) {
-    const WEEKS = { bench: FLAT, backSquat: FLAT, ohp: same(8, 95, [8, 7, 7]), bbRow: FLAT.map(([w, r]) => [w - 40, r]) };
-    const Q = await lifter({ logs: WEEKS }); const read = () => Q.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, why: L.coach().why || '', stalled: L.stalledIds().length, word: L.verdict().word, due: !!L.deloadDue() }; });
-    const a = await read(); ok(a.stalled >= 3 && /stalled/.test(a.coach) && a.due, '6. a guard: four lifts flat for eight weeks: stalled, and a deload asked for', a);
+    const WEEKS = { bench: FLAT, backSquat: FLAT, ohp: same(10, 95, [8, 7, 7]), bbRow: FLAT.map(([w, r]) => [w - 40, r]) };
+    const Q = await lifter({ logs: WEEKS }); const read = () => Q.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, why: L.coach().why || '', still: Object.values(L.IDX().exStats).filter(s => s.trend.word === 'flat').length, due: !!L.lighterOffer() }; });
+    const a = await read(); ok(a.still >= 3 && /no gain over \d+ weeks/.test(a.coach) && !a.due, '6. a guard: four lifts with no gain over ten weeks, said by the coach; one workout a week, so no lighter week is offered', a);
     const open6 = async () => { await tab(Q, 'settings'); await Q.page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(150); };
     await open6(); const box = '#view [data-bind="push"]';
     if (ok(!!(await Q.page.$(box)), '6. Settings has "Push Me to Progress"')) {
       ok(await Q.page.isChecked(box) && !(await Q.page.isDisabled('#view [data-bind="autoAdj"]')), '6. on for every lifter until it is turned off'); await Q.page.setChecked(box, false); await wait(250);
-      const b = await read(); ok(b.coach === 'Every weight stays where it is.' && /Push Me to Progress.*off in.*Settings/.test(b.why) && !b.stalled && !b.due && b.word !== 'Stalled', '6. off: the coach says one thing, nothing is stalled, no deload is asked for', b);
+      const b = await read(); ok(b.coach === 'Every weight stays where it is.' && /Push Me to Progress.*off in.*Settings/.test(b.why) && !b.still && !b.due, '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
       ok(await Q.page.isDisabled('#view [data-bind="autoAdj"]'), '6. and "Adjust the Next Sets" can\'t be turned on or off'); await shot(Q, 'push-settings-390');
-      await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/stalled|deload/i.test(t), '6. Today says neither "stalled" nor "deload"', (t.match(/.{40}(stalled|deload).{40}/i) || [])[0]); await shot(Q, 'push-today-390');
+      await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/no gain|lighter week|deload/i.test(t), '6. Today says neither "no gain" nor "lighter week"', (t.match(/.{40}(no gain|lighter week|deload).{40}/i) || [])[0]); await shot(Q, 'push-today-390');
       await tab(Q, 'dash'); ok(!(await Q.page.$('#dashSummary')), '6. Stats has no advice of the coach\'s at its head');
       await tab(Q, 'program'); await openItem(Q, 'u0');
       ok(await Q.page.isDisabled('#view select[data-loadby="u0"]') && /Push Me to Progress is off in Settings/.test(await text(Q, '#view .ied')), '6. Plan shows every lift held, and why', await text(Q, '#view .ied'));
@@ -212,7 +212,7 @@ const DOWN = [[225, [8, 8, 8]], [215, [8, 8, 8]], [205, [8, 8, 8]], [195, [8, 8,
       await Q.page.click('#modal [data-act="mCancel"]'); await wait(100); await Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'backSquat'); if (e.hold) throw new Error('a lift was marked held by the setting'); });
       // On again, everything is as it was; a lift held by itself stays held.
       await Q.page.evaluate(() => window.__ironlog.state.exercises.find(x => x.id === 'ohp').hold = true); await open6(); await Q.page.setChecked(box, true); await wait(250);
-      const d = await read(); ok(d.stalled === a.stalled - 1, '6. on again: the three others stalled as before, the one held by itself not', d); const st = await stored(Q); ok(!('push' in st.settings), '6. on, nothing is kept in the log');
+      const d = await read(); ok(d.still === a.still - 1, '6. on again: the three others show no gain as before, the one held by itself doesn\'t', d); const st = await stored(Q); ok(!('push' in st.settings), '6. on, nothing is kept in the log');
     }
     await shut(Q);
   }

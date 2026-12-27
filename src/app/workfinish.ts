@@ -478,7 +478,10 @@ function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: numb
 function recapPr(pr: Pr, name: string): { name: string; what: string; was: string } {
   const e = EX(pr.exId);
   if (pr.type === 'Weight PR') {
-    const own = pr.value != null && estSaid(e);
+    /* The set's own estimate is said only when it is the workout's best for the lift: after 155 x 7 (186), 145 x 10 set a
+       higher one (193), and Stats names that. */
+    const best = IDX().byEx[pr.exId]?.find(x => x.sid === pr.sid)?.best;
+    const own = pr.value != null && estSaid(e) && !(best != null && best > pr.value + EPS_SAME);
     return {
       name,
       what: `Weight PR, ${setShort(e, pr)}${own && pr.value != null ? `, best estimate ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}` : ''}`,

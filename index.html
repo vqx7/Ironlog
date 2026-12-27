@@ -35941,7 +35941,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
   function recapPr(pr, name) {
     const e5 = EX(pr.exId);
     if (pr.type === "Weight PR") {
-      const own2 = pr.value != null && estSaid(e5);
+      const best = IDX().byEx[pr.exId]?.find((x2) => x2.sid === pr.sid)?.best;
+      const own2 = pr.value != null && estSaid(e5) && !(best != null && best > pr.value + EPS_SAME);
       return {
         name,
         what: `Weight PR, ${setShort(e5, pr)}${own2 && pr.value != null ? `, best estimate ${fmtE(e5, pr.value)} ${liftU(e5)}${loadNote(e5)}` : ""}`,

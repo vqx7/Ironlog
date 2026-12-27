@@ -365,17 +365,17 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(loadFor(e1(180, 15 + 4), 8 + 2) > 210 && s.rows.every(r => r.w === 200), 'P-20 after a first session back of 180 x 15 x 3 at 4 in reserve, whose estimate gives 220 lb: 200 lb, the load from before the break, no more', s);
     await P.ctx.close(); await P.browser.close();
-    // The trend and the stall test restart from the first session back.
-    const read = async hist => { const Q = await lifter(DAY_BENCH, hist); const r = await Q.page.evaluate(() => { const x = window.__ironlog.IDX().exStats.bench || {}; return { pct: x.pct, stalled: !!x.stalled }; }); await Q.ctx.close(); await Q.browser.close(); return r; };
+    // The trend restarts from the first session back.
+    const read = async hist => { const Q = await lifter(DAY_BENCH, hist); const r = await Q.page.evaluate(() => { const x = window.__ironlog.IDX().exStats.bench || {}; return x.trend || {}; }); await Q.ctx.close(); await Q.browser.close(); return r; };
     const flat = (n, w, end) => Array.from({ length: n }, (_, k) => [addD(DAY, -end - 7 * (n - 1 - k)), 'A', [['bench', [[w, 8, 2], [w, 8, 2], [w, 8, 2]]]]]);
-    let r = await read([...flat(3, 200, 49), ...flat(2, 190, 7)]);
-    ok(r.pct == null, 'P-20 two sessions back after five weeks off, three before: no trend yet, as it restarts', r);
-    r = await read([...flat(3, 200, 21), ...flat(2, 190, 7)]);
-    ok(r.pct != null, 'P-20 a guard: the same five sessions with no break have a trend', r);
-    r = await read([...flat(6, 200, 56), ...flat(3, 180, 7)]);
-    ok(!r.stalled, 'P-20 six flat sessions, five weeks off, then three flat sessions back: not stalled, as the test restarts', r);
-    r = await read(flat(9, 200, 7));
-    ok(r.stalled, 'P-20 a guard: nine flat sessions with no break are stalled', r);
+    let r = await read([...flat(3, 200, 63), ...flat(4, 190, 7)]);
+    ok(r.n === 4 && r.word === 'early', 'P-20 four sessions back after five weeks off, three before: too early to tell, as it restarts', r);
+    r = await read([...flat(3, 200, 35), ...flat(4, 190, 7)]);
+    ok(r.n === 7 && r.word === 'down', 'P-20 a guard: the same seven sessions with no break have a trend, down', r);
+    r = await read([...flat(7, 200, 56), ...flat(3, 200, 7)]);
+    ok(r.n === 3 && r.word === 'early', 'P-20 seven flat sessions, five weeks off, then three flat sessions back: not "No gain", as it restarts', r);
+    r = await read(flat(10, 200, 7));
+    ok(r.word === 'flat', 'P-20 a guard: ten flat sessions with no break show no gain', r);
   }
 
   if (run('P-21')) {

@@ -13,7 +13,8 @@
 //   7  A cycle: Skip It moves it on now; rest days hold it.
 //   8  An injury: flagged on the body by taps with its note, asked about after its week, Ease Back In or Pick Up
 //      Where I Left Off.
-//   9  The deload ask after 6 straight weeks of training; Not Now; none with a break planned or a lighter week lately.
+//   9  The lighter week offered after 6 straight full weeks with little to show for them (2.97); Not Now; none while most
+//      main lifts go up, with a break planned or after a lighter week lately.
 //  10  Charts: a deload session drawn apart from the line; a deload week striped and named.
 //  11  Stored as normalize keeps it: checked, sorted, in one key order, absent when none.
 //  12  The card and Change: no More Options, the two dropdowns, Change's choices; one line at 320 px.
@@ -86,10 +87,10 @@ async function lifter({ clock = WED, routine = WEEKLY, sessions = [], settings =
   await wait(120);
   return P;
 }
-// Four weeks of the routine done in full, Mondays from `from`: [date, dayIdx, lb, reps].
-const fullWeeks = (from, n, skip = () => false) => {
+// Weeks of the routine done in full, Mondays from `from`, `step` lb more each week: [date, dayIdx, lb, reps].
+const fullWeeks = (from, n, skip = () => false, step = 5) => {
   const out = [];
-  for (let k = 0; k < n; k++) for (let di = 0; di < 5; di++) { const d = addD(from, 7 * k + di); if (!skip(d)) out.push([d, di, 100 + 5 * k, 8]); }
+  for (let k = 0; k < n; k++) for (let di = 0; di < 5; di++) { const d = addD(from, 7 * k + di); if (!skip(d)) out.push([d, di, 100 + step * k, 8]); }
   return out;
 };
 const ev = (P, f, a) => P.page.evaluate(f, a);
@@ -299,11 +300,12 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
   }
 
   if (run(9)) {
-    // Seven weeks done in full, and this week's Monday and Tuesday, so nothing is carried over to ask first.
-    const done = [...fullWeeks('2026-10-19', 7), [MON, 0, 140, 8], ['2026-12-08', 1, 140, 8]];
+    // Seven weeks done in full, every lift where it was, and this week's Monday and Tuesday, so nothing is carried over
+    // to ask first.
+    const still = () => fullWeeks('2026-10-19', 7, () => false, 0), done = [...still(), [MON, 0, 100, 8], ['2026-12-08', 1, 100, 8]];
     const P = await lifter({ sessions: done });
     const ban = await ev(P, () => (document.querySelector('#view .hero .kban.k-deload') || {}).innerText || '');
-    ok(/Deload due/.test(ban) && /7 weeks without a lighter one/.test(ban), '9. after seven straight weeks of training the card asks about a deload', ban);
+    ok(/A lighter week\?/.test(ban) && /7 full weeks without one\. Take one if you feel run down\./.test(ban) && !/due/i.test(ban), '9. after seven straight full weeks with no lift up the card offers a lighter week, never due', ban);
     await P.page.click('#view .kban [data-act="brkOpen"]'); await wait(150);
     ok(await ev(P, () => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'brk' && m.k === 'deload'; }), '9. Plan opens Take a Break on a deload');
     await ev(P, () => window.__ironlog.ACT.mClose());
@@ -313,11 +315,15 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     ok(await ev(P, () => !document.querySelector('#view .kban')), '9. and it stays off for this run of weeks');
     await P.ctx.close();
     const Q = await lifter({ sessions: done, breaks: [{ k: 'deload', from: '2026-12-14', to: '2026-12-20' }] });
-    ok(await ev(Q, () => !document.querySelector('#view .kban') && window.__ironlog.deloadDue() === null), '9. none with a deload planned');
+    ok(await ev(Q, () => !document.querySelector('#view .kban') && window.__ironlog.lighterOffer() === null), '9. none with a deload planned');
     await Q.ctx.close();
     const R = await lifter({ sessions: done, breaks: [{ k: 'rest', from: '2026-11-16', to: '2026-11-22' }] });
-    ok(await ev(R, () => window.__ironlog.deloadDue() === null), '9. none two weeks after a rest week');
+    ok(await ev(R, () => window.__ironlog.lighterOffer() === null), '9. none two weeks after a rest week');
     await R.ctx.close();
+    // The same seven weeks with every lift 5 lb up a week: nothing to take a break from.
+    const U = await lifter({ sessions: [...fullWeeks('2026-10-19', 7), [MON, 0, 135, 8], ['2026-12-08', 1, 135, 8]] });
+    ok(await ev(U, () => !document.querySelector('#view .kban') && window.__ironlog.lighterOffer() === null), '9. none while the lifts go up');
+    await U.ctx.close();
   }
 
   if (run(10)) {

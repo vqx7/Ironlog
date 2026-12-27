@@ -201,10 +201,10 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
       for (let k = 0; k < 6; k++) { await wait(200); if (!(await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await Q.page.click('#modal [data-act="mOk"]'); }
       await wait(200); await Q.page.evaluate(d => window.__setClock(d + 'T10:00:00'), date); await begin(Q); return card(Q);
     };
-    const FLAT = same(8, 185, [8, 7, 7]);
+    const FLAT = same(10, 185, [8, 7, 7]);
     const Q = await lift({ log: FLAT }), a = await card(Q);
     // 185 less a tenth is 166.5: 165 on the bar.
-    if (ok(/^Stalled\. Back Off to 165\slb/.test(a.offer) && /185\slb/.test(a.target) && a.loads === '185,185,185', '4. eight weeks at 185 x 8, 7, 7 on 6 to 10: the usual target, and "Back Off to 165 lb" under it', a)) {
+    if (ok(/^No gain\. Back Off to 165\slb/.test(a.offer) && /185\slb/.test(a.target) && a.loads === '185,185,185', '4. ten weeks at 185 x 8, 7, 7 on 6 to 10: the usual target, and "Back Off to 165 lb" under it', a)) {
       ok(a.high >= 40, '4. its button takes a thumb over 40 px of height', a);
       await Q.page.click('#blk-0 [data-act="bBackOff"]'); await wait(250); const b = await card(Q);
       ok(/165\slb for 6\+ reps in every set/.test(b.target) && b.loads === '165,165,165' && !b.offer && b.rowY === a.rowY && /Undo/.test(b.toast), '4. one tap: 165 lb for 6 or more in every set, in gray in all three, the sets where they were, with Undo', b);
@@ -224,13 +224,13 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
       await Z.ctx.close(); await Z.browser.close();
     }
     // The narrowest phone and the longest load: the line keeps to the card, and the page to the screen.
-    const N = await lift({ id: 'dbBench', log: same(8, 125, [8, 7, 7]), w: 320 }), n0 = await card(N);
+    const N = await lift({ id: 'dbBench', log: same(10, 125, [8, 7, 7]), w: 320 }), n0 = await card(N);
     const n1 = await N.page.evaluate(() => { const e = document.querySelector('#tp-0'), c = document.querySelector('#blk-0').getBoundingClientRect(), last = [...e.children].map(x => x.getBoundingClientRect().right); return { page: (document.getElementById('page') || document.documentElement).scrollWidth, screen: innerWidth, line: Math.max(...last), card: c.right }; });
     ok(/^Stalled\. Back Off to 1\d\d(\.5)?\slb/.test(n0.offer) && n1.page <= n1.screen && n1.line <= n1.card, '4. at 320 px, three-digit dumbbells: "Back Off" fits its card, and the page the screen', { ...n1, offer: n0.offer });
     await N.ctx.close(); await N.browser.close();
     for (const [what, o, then] of [
       ['a lift getting stronger', { log: [[165, [8, 8, 8]], [165, [10, 10, 10]], [175, [8, 8, 8]], [175, [10, 10, 10]], [185, [7, 7, 6]], [185, [8, 7, 7]], [185, [8, 8, 8]]] }],
-      ['one number of reps, whose 10% is taken by itself', { log: same(8, 185, [5, 5, 5]).map((x, i) => (i === 7 ? [185, [5, 5, 4]] : x)), rr: [5, 5] }],
+      ['one number of reps, whose 10% is taken by itself', { log: same(10, 185, [5, 5, 5]).map((x, i) => (i === 9 ? [185, [5, 5, 4]] : x)), rr: [5, 5] }],
       ['a lighter day', { log: FLAT, light: true }],
       ['a first set done', { log: FLAT }, Z => setsDone(Z, [8])]
     ]) { const Z = await lift(o); if (then) await then(Z); const z = await card(Z); ok(!z.offer && !!z.loads, `4. a guard: no "Back Off" on ${what}`, z); await Z.ctx.close(); await Z.browser.close(); }

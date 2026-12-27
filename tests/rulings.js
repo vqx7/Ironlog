@@ -149,30 +149,29 @@ const A = [
         return L.IDX();
       };
       const st = (I, id) => I.exStats[id] || {};
-      const flat = [[100, [10, 10, 10]], [100, [10, 10, 10]], [100, [10, 10, 10]], [100, [10, 10, 10]], [100, [10, 10, 10]], [100, [10, 10, 10]]];
-      // E. Stalls.
-      out.E1 = st(put(lift('bench', flat)), 'bench').stalled;
-      out.E2 = st(put(lift('bench', [7, 8, 9, 10, 11, 12].map(r => [100, [r, r, r]]))), 'bench').stalled;
-      out.E3 = st(put(lift('bench', [[100, [12, 12, 12]], [105, [8, 8, 8]], [105, [9, 9, 9]], [105, [10, 10, 10]], [105, [11, 11, 11]], [105, [12, 12, 12]]])), 'bench').stalled;
-      out.E4 = st(put(lift('bench', flat.slice(0, 3))), 'bench').stalled;
-      out.E5 = st(put(lift('bench', flat), S => { S.injuries = [{ id: 'j1', m: 'chest', note: '', date: '2026-10-20' }]; }), 'bench').stalled;
-      // Three main lifts stalled together suggest a deload; two do not.
-      const three = ['bench', 'backSquat', 'bbRow'].flatMap(id => lift(id, flat, null, id));
-      put(three);
-      const c3 = L.coach();
-      out.E6 = { three: !!(c3.act && c3.act.deload), stalled: L.stalledIds(), text: c3.text };
-      put(['bench', 'backSquat'].flatMap(id => lift(id, flat, null, id)));
-      const c2 = L.coach();
-      out.E7 = { two: !!(c2.act && c2.act.deload), text: c2.text };
+      const flat = Array.from({ length: 10 }, () => [100, [10, 10, 10]]);
+      const word = x => (x.trend ? x.trend.word : null);
+      // E. No gain.
+      out.E1 = word(st(put(lift('bench', flat)), 'bench'));
+      out.E2 = word(st(put(lift('bench', [5, 6, 6, 7, 8, 8, 9, 10, 11, 12].map(r => [100, [r, r, r]]))), 'bench'));
+      out.E3 = word(st(put(lift('bench', [[100, [10, 10, 10]], [100, [11, 11, 11]], [100, [12, 12, 12]], [105, [8, 8, 8]], [105, [9, 9, 9]], [105, [10, 10, 10]], [105, [11, 11, 11]], [105, [12, 12, 12]], [110, [10, 10, 10]], [110, [11, 11, 11]]])), 'bench'));
+      out.E4 = [3, 5, 8].map(n => word(st(put(lift('bench', flat.slice(0, n))), 'bench')));
+      out.E5 = st(put(lift('bench', flat), S => { S.injuries = [{ id: 'j1', m: 'chest', note: '', date: '2026-10-20' }]; }), 'bench').trend.word;
+      // Three main lifts going down together: a lighter week is an option; two are not enough, nor are three that hold.
+      const down = Array.from({ length: 9 }, (_, i) => [120 - 2.5 * i, [10, 10, 10]]);
+      const offer = (ids, rows) => { put(ids.flatMap(id => lift(id, rows, null, id))); const c = L.coach(), o = L.lighterOffer(); return { k: o && o.k, act: !!(c.act && c.act.deload), text: c.text }; };
+      out.E6 = offer(['bench', 'backSquat', 'bbRow'], down);
+      out.E7 = [offer(['bench', 'backSquat'], down), offer(['bench', 'backSquat', 'bbRow'], flat)];
       // F. Trends.
-      const up = [100, 102.5, 105, 107.5, 110, 112.5].map(w => [w, [10, 10, 10]]);
+      const up = [100, 102.5, 105, 107.5, 110, 112.5, 115, 117.5].map(w => [w, [10, 10, 10]]);
       let s = st(put(lift('bench', up)), 'bench');
-      out.F1 = { moving: s.moving, pct: s.pct };
+      out.F1 = s.trend;
       s = st(put(lift('bench', up.slice(0, 2))), 'bench');
-      out.F2 = { pct: s.pct, moving: s.moving };
+      out.F2 = s.trend;
       s = st(put(lift('bench', up.slice().reverse())), 'bench');
-      out.F3 = { falling: s.falling, pct: s.pct };
-      // A heavy day falling, a light day flat: not falling (falls only when it falls in both ranges).
+      out.F3 = s.trend;
+      // A heavy day and a light day in one line, each at its own level (2.97): both going down is down, and so is one going
+      // down with the other holding, slower; a light day that is only lighter than the heavy one changes nothing.
       const heavy = [120, 117.5, 115, 112.5, 110, 107.5].map((w, i) => ses('h' + i, wk(6, i), [['bench', w, [5, 5, 5], [4, 6]]]));
       const light = [80, 80, 80, 80, 80, 80].map((w, i) => ses('l' + i, (() => { const d = new Date(Date.UTC(2026, 10, 3) - 7 * 86400000 * (5 - i)); return d.toISOString().slice(0, 10); })(), [['bench', w, [12, 12, 12], [10, 12]]]));
       // The ranges in use are the ones the active routine plans the lift in (a heavy day and a light day).
@@ -182,27 +181,32 @@ const A = [
         S.activeRoutineId = 'rHL';
       };
       s = st(put([...heavy, ...light], hl), 'bench');
-      out.F4 = { falling: s.falling, holdRR: s.holdRR };
+      out.F4 = s.trend;
       const lightDown = [80, 78, 76, 74, 72, 70].map((w, i) => ses('m' + i, (() => { const d = new Date(Date.UTC(2026, 10, 3) - 7 * 86400000 * (5 - i)); return d.toISOString().slice(0, 10); })(), [['bench', w, [12, 12, 12], [10, 12]]]));
       s = st(put([...heavy, ...lightDown], hl), 'bench');
-      out.F4c = { falling: s.falling };
+      out.F4c = s.trend;
+      const steady = [...[120, 120, 120, 120, 120, 120].map((w, i) => ses('n' + i, wk(6, i), [['bench', w, [5, 5, 5], [4, 6]]])), ...light];
+      out.F4s = st(put(steady, hl), 'bench').trend;
       // A break of more than four weeks: the strong sessions before it are not drawn into the trend after it.
       const before = [130, 130, 130, 130].map((w, i) => ses('p' + i, `2026-07-0${1 + i * 2}`, [['bench', w, [10, 10, 10]]]));
       const after = [110, 110, 112.5, 112.5].map((w, i) => ses('q' + i, wk(4, i), [['bench', w, [10, 10, 10]]]));
       s = st(put([...before, ...after]), 'bench');
-      out.F5 = { falling: s.falling };
-      // High-rep work has a trend too, up to 20 reps to failure.
-      s = st(put(lift('legExt', [40, 42.5, 45, 47.5, 50, 52.5].map(w => [w, [18, 18, 18], [15, 20]]), [15, 20])), 'legExt');
-      out.F6 = { pct: s.pct };
-      // G. Weekly hard sets: a working set at RIR 3 or less counts 1 for the main muscle, half for each helper.
+      out.F5 = s.trend;
+      // High-rep work has a trend too.
+      s = st(put(lift('legExt', [40, 42.5, 45, 47.5, 50, 52.5, 55].map(w => [w, [18, 18, 18], [15, 20]]), [15, 20])), 'legExt');
+      out.F6 = s.trend;
+      // G. Weekly hard sets: a working set at RIR 4 or less counts 1 for the main muscle, half for each helper.
       const wkStart = '2026-11-02';
       const g = rir => [ses('g1', '2026-11-03', [['bench', 100, [10, 10, 10], [8, 12], { rir }]])];
       let I = put(g(2));
       const ex = L.EX('bench');
       out.G1 = { main: (I.weekSets[wkStart] || {})[ex.primary], helpers: ex.secondary.map(m => (I.weekSets[wkStart] || {})[m]) };
-      I = put(g(4));
+      I = put(g(5));
       out.G2 = { main: (I.weekSets[wkStart] || {})[ex.primary] || 0 };
-      I = put(g(4), S => { S.settings.rirHalf = true; });
+      I = put(g(5), S => { S.settings.rirHalf = true; });
+      out.G3b = {};
+      for (const rir of [4, null]) out.G3b[rir] = (put(g(rir)).weekSets[wkStart] || {})[ex.primary];
+      I = put(g(5), S => { S.settings.rirHalf = true; });
       out.G3 = { main: (I.weekSets[wkStart] || {})[ex.primary] || 0 };
       I = put([{ ...ses('g2', '2026-11-03', [['bench', 100, [10, 10, 10], [8, 12], { rir: 2 }]]) }], S => {
         const b = S.sessions[0].ex[0];
@@ -214,7 +218,7 @@ const A = [
       put([], S => { S.bodyweights = [{ id: 'w1', date: '2026-10-01', kg: 80, demo: false }, { id: 'w2', date: '2026-10-20', kg: 90, demo: false }]; });
       out.H1 = { oct10: L.bwAt('2026-10-10'), oct25: L.bwAt('2026-10-25'), sep: L.bwAt('2026-09-20') };
       s = st(put(lift('pullup', [[0, [8, 8, 8]], [0, [9, 9, 9]], [0, [10, 10, 10]], [0, [10, 10, 10]]])), 'pullup');
-      out.H2 = { best: s.best ?? null, pct: s.pct ?? null };
+      out.H2 = { best: L.allTimeBests('pullup')?.est ?? null };
       // I. The coach: a first line with no sessions, and missed weeks said first.
       put([]);
       out.I1 = L.coach().text;
@@ -226,27 +230,28 @@ const A = [
       return out;
     });
     if (run('E')) {
-      ok(r.E1 === true, 'E. Stalled: flat over the last 6 sessions, no PR, no heavier load and no more reps (Guide, Stalled)', r.E1);
-      ok(r.E2 === false, 'E. reps rising at the same load are no stall', r.E2);
-      ok(r.E3 === false, 'E. adding load and dropping reps, then building them (double progression), is no stall', r.E3);
-      ok(r.E4 === false, 'E. three sessions are too few to call a stall (at least 4)', r.E4);
-      ok(r.E5 === false, 'E. a lift that loads a flagged injury is never called stalled (the app holds its load)', r.E5);
-      ok(r.E6.three === true, 'E. three main lifts stalled together suggest a deload week', r.E6);
-      ok(r.E7.two === false, 'E. two main lifts stalled do not', r.E7);
+      ok(r.E1 === 'flat', 'E. No gain: the same sets for ten weeks', r.E1);
+      ok(r.E2 === 'up', 'E. reps rising at the same load are up', r.E2);
+      ok(r.E3 === 'up', 'E. adding load and dropping reps, then building them (double progression), is up', r.E3);
+      ok(r.E4.join() === 'early,early,unclear', 'E. three sessions and five are too few for a word, and eight weeks too short a time to say "No gain"', r.E4);
+      ok(r.E5 == null, 'E. a lift that loads a flagged injury is given no word (the app holds its load)', r.E5);
+      ok(r.E6.k === 'lifts' && r.E6.act && /down over 8 weeks\. Check sleep and food first\. A lighter week is an option\.$/.test(r.E6.text), 'E. three main lifts going down together: sleep and food first, and a lighter week as an option', r.E6);
+      ok(r.E7.every(x => x.k !== 'lifts' && !x.act), 'E. not for two, nor for three that hold still', r.E7);
     }
     if (run('F')) {
-      ok(r.F1.moving === true && r.F1.pct >= 3, 'F. Moving: up 3% or more with a clear trend', r.F1);
-      ok(r.F2.pct == null && !r.F2.moving, 'F. a trend needs 3 sessions over 2 weeks or more: none from 2', r.F2);
-      ok(r.F3.falling === true && r.F3.pct <= -3, 'F. Falling: down 3% or more with a clear trend', r.F3);
-      ok(r.F4.falling === false, 'F. a lift falling on its heavy day but flat on its light day is not falling (falls only when it falls in both)', r.F4);
-      ok(r.F4c.falling === true, 'F. (control) falling on both days is falling', r.F4c);
-      ok(r.F5.falling === false, 'F. stronger sessions before a break of more than four weeks are not drawn into the trend after it', r.F5);
-      ok(r.F6.pct != null && r.F6.pct > 0, 'F. sets of 18 reps have a trend (up to 20 reps to failure)', r.F6);
+      ok(r.F1.word === 'up' && Math.abs(r.F1.week - 2.3) < 0.1, 'F. up: 2.5 kg a week on 100 to 117.5 kg, about 2.3% a week', r.F1);
+      ok(r.F2.word === 'early', 'F. too early to tell from 2 sessions', r.F2);
+      ok(r.F3.word === 'down' && Math.abs(r.F3.week + 2.3) < 0.1, 'F. down: the same eight weeks the other way', r.F3);
+      ok(r.F4s.word !== 'down' && Math.abs(r.F4s.week) < 1e-6, 'F. a heavy day and a light day that both hold: no change, though the light one is lighter', r.F4s);
+      ok(r.F4c.word === 'down' && r.F4.week < 0 && r.F4.week > r.F4c.week, 'F. going down on both days is down, and faster than on the heavy day alone', { both: r.F4c, heavy: r.F4 });
+      ok(r.F5.word === 'early' && r.F5.n === 4, 'F. stronger sessions before a break of more than four weeks are not drawn into the trend after it', r.F5);
+      ok(r.F6.word === 'up', 'F. sets of 18 reps have a trend', r.F6);
     }
     if (run('G')) {
       ok(r.G1.main === 3 && r.G1.helpers.every(x => x === 1.5), 'G. three sets at RIR 2: 3 hard sets for the main muscle, 1.5 for each helper', r.G1);
-      ok(r.G2.main === 0, 'G. sets at RIR 4 are not hard sets (Count RIR 4 to 5 as half a set off)', r.G2);
-      ok(r.G3.main === 1.5, 'G. with Count RIR 4 to 5 as half a set on, three of them count 1.5', r.G3);
+      ok(r.G2.main === 0, 'G. sets at RIR 5 are not hard sets (Count RIR 5 as Half a Set off)', r.G2);
+      ok(r.G3.main === 1.5, 'G. with Count RIR 5 as Half a Set on, three of them count 1.5', r.G3);
+      ok(r.G3b[4] === 3 && r.G3b.null === 3, 'G. three sets rated 4, or not rated at all, are 3 hard sets', r.G3b);
       ok(r.G4.main === 3, 'G. a warm-up and a missed set (0 reps) add nothing', r.G4);
     }
     if (run('H')) {

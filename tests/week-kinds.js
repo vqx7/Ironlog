@@ -78,7 +78,7 @@ async function said(P) {
     const pick = a => a && { weeks: a._weeks, light: a._light, rest: a._rest, brk: a._brk, missed: a._missed };
     return { streak: sk.weeks, best: sk.best, sstreak: t('.sstreak .skn'), why: t('#skWhy'), whyAct: (document.querySelector('#skWhy button') || { dataset: {} }).dataset.act || '', adh: t('#adhLine'),
       lighter: lines.find(x => /lighter week/i.test(x) && !/left out/.test(x)) || '', block: t('#sub-block'), a8: pick(a8), a4: pick(a4), a4txt: a4 ? L.avgWeeksTxt(a4) : '', a8txt: a8 ? L.avgWeeksTxt(a8) : '',
-      due: L.deloadDue(), recent: L.recentLighter(28) };
+      due: L.lighterOffer(), recent: L.recentLighter(28) };
   });
   // The word under each week of the weekly chart, by the week's label.
   const words = await ev(P, () => { const ch = window.Chart && ['chMuscle', 'chVol', 'chLoad'].map(id => window.Chart.getChart(id)).find(Boolean); if (!ch) return null; return ch.data.labels.map(l => Array.isArray(l) ? l[1] : ''); });
@@ -116,7 +116,7 @@ const BREAKS = [
     ok(r.streak === 8 && r.sstreak === '8', '1. the streak is 8 weeks: the open workout neither adds its week nor breaks it', { streak: r.streak, best: r.best });
     ok(/Lower B from Fri is still open/.test(r.why) && r.whyAct === 'wkResume', '1. and the open workout is named under it, a tap away', { why: r.why, act: r.whyAct });
     ok(/2 weeks: 8 of 8/.test(r.adh), '1. adherence leaves the rest week and the waiting week out', r.adh);
-    ok(!r.due && !r.ask, '1. no deload is asked for', { due: r.due, ask: r.ask });
+    ok(!r.due && !r.ask, '1. no lighter week is offered', { due: r.due, ask: r.ask });
     ok(/lighter week/.test(r.block) && /left out/.test(r.block), '1. This Block vs Last says what it left out', r.block);
     ok(!P.errors.length, '1. no page error', P.errors);
     await P.ctx.close();

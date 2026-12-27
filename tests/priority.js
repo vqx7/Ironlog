@@ -17,7 +17,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const TODAY = '2026-12-07';
 const CLOCK = `(()=>{const R=Date;let off=new R('${TODAY}T10:00:00').getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})();`;
 
-/** A lifter five weeks into two days a week, every muscle but the last few short of its target, with these picks. */
+/** A lifter five weeks into two days a week who does one set of every lift where the plan has two or three, so every muscle is short of what the plan has, with these picks. */
 async function lifter({ focus = [], pri = [], w = 390 } = {}) {
   const Q = await open(FILE, { w, h: 844, rir: 'off', setup: ctx => ctx.addInitScript(CLOCK) });
   Q.page.setDefaultTimeout(6000);
@@ -30,7 +30,7 @@ async function lifter({ focus = [], pri = [], w = 390 } = {}) {
     S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: ['D1', 'D2'].map((id, n) => ({ id, name: n ? 'Day Two' : 'Day One', items: ids.map((x, k) => item(x, n * 10 + k)) })) }]; S.activeRoutineId = 'R1';
     const at = d => new Date(Date.parse(TODAY + 'T12:00:00Z') - d * 864e5).toISOString().slice(0, 10);
     S.sessions = [];
-    for (let wk = 5; wk >= 1; wk--) for (const n of [0, 1]) S.sessions.push({ id: `h${wk}${n}`, date: at(wk * 7 - n), dayIdx: n, dayId: 'D' + (n + 1), dayName: 'x', routineId: 'R1', notes: '', ex: ids.map(([id, sets]) => ({ exId: id, rr: [8, 12], ps: sets, sets: Array.from({ length: sets }, () => ({ w: (100 - wk * 10) * LB, u: 'lb', r: 10, rir: null })) })) });
+    for (let wk = 5; wk >= 1; wk--) for (const n of [0, 1]) S.sessions.push({ id: `h${wk}${n}`, date: at(wk * 7 - n), dayIdx: n, dayId: 'D' + (n + 1), dayName: 'x', routineId: 'R1', notes: '', ex: ids.map(([id, sets]) => ({ exId: id, rr: [8, 12], ps: sets, sets: [{ w: (100 - wk * 10) * LB, u: 'lb', r: 10, rir: null }] })) });
     L.state = L.normalize(S); L.saveNow(); L.invalidate(); L.render();
   }, [focus, pri, TODAY]);
   await Q.page.reload(); await Q.page.waitForFunction(() => window.__ironlog && window.__ironlog.state.sessions.length === 10);
@@ -50,7 +50,7 @@ const read = P => P.ev(() => {
   const bars = [...sec.querySelectorAll('.mrow')].map(r => r.children[1].textContent);
   const act = (sec.querySelector('.sactp b') || {}).textContent || '';
   const c = L.coach(); const c4 = c.act && c.act.m;
-  return { trims, bars, act, coach: c.text, m: c4 && L.ML[c4], bands: JSON.parse(JSON.stringify(S.settings.bands)), names: L.ML };
+  return { trims, bars, act, coach: c.text, m: c4 && L.ML[c4], targets: L.targetNow ? Object.fromEntries(Object.keys(L.BANDS).map(k => [k, L.targetNow(k)])) : null, bands: JSON.parse(JSON.stringify(S.settings.bands)), names: L.ML };
 });
 
 (async () => {
@@ -63,7 +63,7 @@ const read = P => P.ev(() => {
   const asPri = await lifter({ pri: ['sideDelts'] }); const p0 = await read(asPri);
   const B = await none.ev(() => window.__ironlog.BANDS);
   const lateral = r => r.trims.map(t => t[2]);
-  ok(same(n0.bands, B) && same(p0.bands, B), 'guard: with nothing picked, or a priority muscle only, every weekly target is the usual one');
+  ok(same(n0.bands, B) && same(p0.bands, B) && same(n0.targets, p0.targets), 'guard: with nothing picked, or a priority muscle only, every weekly target is the plan\'s');
   ok(same(lateral(f0), lateral(p0)) && lateral(f0).some((k, i) => k > lateral(n0)[i]) && lateral(f0).every((k, i) => k >= lateral(n0)[i]),
     'Short on Time keeps the sets of a muscle that was only a focus as long as a priority muscle\'s, longer than with nothing picked', { none: lateral(n0), focus: lateral(f0), pri: lateral(p0) });
   for (const [what, r] of [['a focus', f0], ['a priority', p0]])
@@ -79,28 +79,31 @@ const read = P => P.ev(() => {
   // ---------- 3. Settings ----------
   const P = await lifter();
   await settings(P);
-  const st = () => P.ev(() => { const s = window.__ironlog.state.settings; return { pri: s.priorities.slice(), f: (s.profile || {}).focus || [], b: JSON.parse(JSON.stringify(s.bands)), t: document.getElementById('toast').innerText,
+  const st = () => P.ev(() => { const s = window.__ironlog.state.settings; return { pri: s.priorities.slice(), f: (s.profile || {}).focus || [], b: Object.fromEntries(Object.keys(window.__ironlog.BANDS).map(k => [k, (t => t && [t.lo, t.hi])(window.__ironlog.targetNow ? window.__ironlog.targetNow(k) : { lo: s.bands[k][0], hi: s.bands[k][1] })])), kept: JSON.parse(JSON.stringify(s.bands)), t: document.getElementById('toast').innerText,
     row: [...document.querySelectorAll('[data-mkey="profile"] [data-act="prioRaise"]')].map(c => c.dataset.m), sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent }; });
   const tap = async (m, act) => { await P.page.click(chip(m, act)); await P.page.waitForTimeout(80); return st(); };
   const undo = async () => { await P.ev(() => window.__ironlog.ACT.undo()); await P.page.waitForTimeout(80); return st(); };
   const groups = await P.ev(() => ({ alone: !!document.querySelector('#view > details[data-mkey="prio"]'), words: document.querySelector('[data-mkey="profile"]').textContent, chips: [...document.querySelectorAll('[data-mkey="profile"] [data-act="prio"]')].length, muscles: Object.keys(window.__ironlog.BANDS).length }));
   ok(!groups.alone && !/Focus Muscles/.test(groups.words) && /Priority Muscles/.test(groups.words) && groups.chips === groups.muscles, 'Settings has one list, Priority Muscles in Your Training, every muscle in it', { ...groups, words: undefined });
   let s = await st();
+  // The plan holds 4 chest sets a week, 6 for quads and lats (two days of 2, 3 and 3): their targets with nothing raised.
+  const T0 = s.b;
+  ok(T0.chest[0] === 4 && T0.quads[0] === 6 && T0.lats[0] === 6, 'the targets are what the plan has: 4 for chest, 6 for quads and lats', { chest: T0.chest, quads: T0.quads, lats: T0.lats });
   ok(!s.row.length && !/Raise Weekly Targets/.test(groups.words), 'guard: with none picked, nothing asks about targets', s.row);
   s = await tap('chest', 'prio');
-  ok(same(s.pri, ['chest']) && same(s.row, ['chest']) && same(s.b, B) && s.sub.includes('Chest'), 'a muscle picked moves no target, and offers its weekly target raised', { row: s.row, sub: s.sub });
+  ok(same(s.pri, ['chest']) && same(s.row, ['chest']) && same(s.b, T0) && s.sub.includes('Chest'), 'a muscle picked moves no target, and offers its weekly target raised', { row: s.row, sub: s.sub });
   s = await tap('neck', 'prio');
   ok(same([...s.pri].sort(), ['chest', 'neck']) && same(s.row, ['chest']), 'a muscle that never has a target can be a priority, with nothing to raise', s.row);
   s = await tap('chest', 'prioRaise');
-  ok(same(s.f, ['chest']) && same(s.b.chest, [Math.round(B.chest[0] * 1.3), Math.round(B.chest[1] * 1.3)]) && s.b.lats[0] === Math.ceil(B.lats[0] / 3) && /Weekly targets moved for \d+ muscles/.test(s.t) && /Undo/.test(s.t), 'raising it is its own tap: about 30% up, the others at maintenance, said with Undo', { c: s.b.chest, l: s.b.lats, t: s.t });
+  ok(same(s.f, ['chest']) && same(s.b.chest, [Math.round(B.chest[0] * 1.3), Math.round(B.chest[1] * 1.3)]) && s.b.lats[0] === Math.ceil(B.lats[0] / 3) && same(s.kept, B) && /Weekly targets moved for \d+ muscles/.test(s.t) && /Undo/.test(s.t), 'raising it is its own tap: about 30% up, the others at maintenance, said with Undo', { c: s.b.chest, l: s.b.lats, t: s.t });
   await tap('quads', 'prio'); await tap('lats', 'prio'); await tap('quads', 'prioRaise');
   s = await tap('lats', 'prioRaise');
   ok(same([...s.f].sort(), ['chest', 'quads']) && /Two at most/.test(s.t) && s.pri.includes('lats'), 'a third is refused and says so; it stays a priority', { f: s.f, t: s.t });
   s = await tap('quads', 'prioRaise');
-  ok(same(s.f, ['chest']) && s.pri.includes('quads') && same(s.b.quads, [Math.ceil(B.quads[0] / 3), B.quads[1]]), 'a target put back leaves the muscle a priority', { f: s.f, pri: s.pri });
+  ok(same(s.f, ['chest']) && s.pri.includes('quads') && same(s.b.quads, [Math.ceil(B.quads[0] / 3), B.quads[1]]) && same(s.kept, B), 'a target put back leaves the muscle a priority', { f: s.f, pri: s.pri });
   const before = s;
   s = await tap('chest', 'prio');
-  ok(!s.pri.includes('chest') && !s.f.length && same(s.b, B) && !s.row.includes('chest'), 'a raised muscle taken off the list takes its raised target with it, and every target is the usual one again', { pri: s.pri, f: s.f, c: s.b.chest });
+  ok(!s.pri.includes('chest') && !s.f.length && same(s.b, T0) && !s.row.includes('chest'), 'a raised muscle taken off the list takes its raised target with it, and every target is the plan\'s again', { pri: s.pri, f: s.f, c: s.b.chest });
   s = await undo();
   ok(same(s.pri, before.pri) && same(s.f, ['chest']) && same(s.b, before.b), 'Undo puts back the pick, the raise and every target', { pri: s.pri, f: s.f });
   if (process.env.SHOTS) { await P.page.locator('[data-mkey="profile"]').screenshot({ path: `${process.env.SHOTS}/priority-390.png` }); }
