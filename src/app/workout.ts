@@ -454,7 +454,7 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   // From a load typed in the other unit the tap goes to one of the lift's own: said as the load it goes to.
   const by1 = (to: number | null): string => (to == null ? '' : fmtWOf(ex, Math.abs(to - lw)));
   const [dn, up] = [by1(less), by1(more)];
-  const step = dn && up && dn !== up ? `${dn} · ${up}` : up || dn;
+  const step = dn && up && dn !== up ? `${dn} | ${up}` : up || dn;
   const by = String(repStep(ex));
   const pill = (
     f: 'w' | 'r',

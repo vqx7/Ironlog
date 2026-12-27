@@ -30795,7 +30795,7 @@ ${onList()}</div>`;
     const less = stepTo(b2, si, -1, d3.date), more = stepTo(b2, si, 1, d3.date);
     const by1 = (to) => to == null ? "" : fmtWOf(ex, Math.abs(to - lw));
     const [dn, up] = [by1(less), by1(more)];
-    const step2 = dn && up && dn !== up ? `${dn} · ${up}` : up || dn;
+    const step2 = dn && up && dn !== up ? `${dn} | ${up}` : up || dn;
     const by = String(repStep(ex));
     const pill = (f3, v3, unit, dn2, up2, less2, more2) => b`<span class="stepr-c"><span class="stepr-g">${btn(f3, "-1", dn2, less2, "−")}<span class="stepr-v" aria-hidden="true"><b>${v3} ${unit}</b></span>${btn(f3, "1", up2, more2, "+")}</span></span>`;
     return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${said4}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
