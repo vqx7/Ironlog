@@ -205,7 +205,7 @@ async function page() {
     const b = await sug('bench', p812);
     ok(/Beat 25 reps over 3 sets at 185\slb\./.test(a.text) && a.target === '26+ reps over 3 sets at 185 lb' && !/counts as/.test(a.text), '6. 387-B5: after 185 x 10, 10, 5 the total to beat is the 25 done, "26+" (r71: 29+, "a set under 8 counts as 8")', a);
     ok(b.target === '28+ reps over 3 sets at 185 lb', '6. 387-B5: after 185 x 10, 9, 8 (27 done) it asks more than after 25, 28+', b);
-    // The grey reps are shaped apart from the total (analytics.ts): the short set still shows the bottom of the range.
+    // The grey reps are shaped apart from the total (logindex.ts): the short set still shows the bottom of the range.
     ok(Array.isArray(a.lastR) && a.lastR.join() === '10,10,8', '6. the grey reps still read 10, 10 and 8, the short set at the bottom of the range (a guard)', { lastR: a.lastR });
   }
 

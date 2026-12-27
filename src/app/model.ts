@@ -254,7 +254,7 @@ export interface DayMeta {
   novel: boolean;
 }
 
-/** A lighter week (analytics.ts idxLightWeeks): its lighter sessions, whether one was in a deload of 2 days or more the lifter set, and the date of the last. */
+/** A lighter week (logindex.ts idxLightWeeks): its lighter sessions, whether one was in a deload of 2 days or more the lifter set, and the date of the last. */
 export interface LighterWeek {
   light: number;
   set: boolean;
@@ -342,9 +342,9 @@ export type Why =
   | { k: 'back off' }
   /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is. */
   | { k: 'up'; cap: number | null }
-  /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`,
-      or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
-  | { k: 'more'; next: number | null; at: number | null; end: End | null; rir: number | null }
+  /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`
+      or after `left` more workouts like the last (null: only by reps), or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'more'; next: number | null; at: number | null; left: number | null; end: End | null; rir: number | null }
   /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to go up to. */
@@ -456,7 +456,7 @@ interface Caches {
   _pace: number | null;
   /** The loads Your gym's plates make on a bar (gym.ts, plateGridIn), by plates, unit and bar. */
   _plates: Map<string, readonly number[]> | null;
-  /** Each lift's logged loads and the unit each was entered in (analytics.ts loadUnitIn), by lift. */
+  /** Each lift's logged loads and the unit each was entered in (logindex.ts loadUnitIn), by lift. */
   _units: Map<string, Map<number, Unit | null>> | null;
   /** What each week read so far was (weeks.ts weekReadIn), on the date it was read, since the week under way is read as it stands. */
   _weeks: { on: string; at: Map<string, WeekRead> } | null;
@@ -653,7 +653,7 @@ interface LiftKey {
 }
 
 /* Which machine each session of a lift was on, read once for every reader: the index's sessions of a lift
-   (analytics.ts IDXIn takes each one's machine from here, its sessions being these in this order), the machine a lift
+   (logindex.ts IDXIn takes each one's machine from here, its sessions being these in this order), the machine a lift
    is on now and a machine's own unit. A lift's sessions with working sets, oldest first, one for each block of it as
    a session's numbers read it (sameExOnce), each keyed by machineKeys. */
 /** Each lift's sessions with working sets, oldest first, each with the machine it is on (above); built once per change. */
@@ -673,7 +673,7 @@ export function liftKeysIn(M: Model): Map<string, LiftKey[]> {
 }
 
 /* The one rule for which machine a lift is on, read by everything that reads a lift by its machine: its settings
-   (EXIn), the sessions its target and readings come from (analytics.ts liftReadIn) and the machine a session is saved
+   (EXIn), the sessions its target and readings come from (logindex.ts liftReadIn) and the machine a session is saved
    on (machineToSaveIn). For a reading of the session in progress's day or later, that session decides: the machine
    picked for the lift in it (a block's mc); in an edit, the one the session was saved on; NEW_MACHINE where it marks the
    lift done on a new one (a block's nw); else the one the lift was last done on by its day. Any other reading, of a day

@@ -6,7 +6,7 @@ import type { DraftBlock, DraftSet, Unit } from './types';
 import type { Model } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
-import { IDXIn, liftReadIn } from './analytics';
+import { IDXIn, liftReadIn } from './logindex';
 import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';

@@ -141,8 +141,12 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
         y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;
       if (y.next == null) return `${lead} ${endWords(y.end, plan, ex)}`;
       const next = lbl(y.next);
+      const like =
+        y.left == null
+          ? ''
+          : `, or after ${y.left === 1 ? 'one' : y.left} more ${y.left === 1 ? 'workout' : 'workouts'} like this`;
       return y.at != null
-        ? `${lead} ${sentence(next)} once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}.`
+        ? `${lead} ${sentence(next)} once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}${like}.`
         : `${lead} ${sentence(next)} is a big jump from here, so do ${plan.repMax}${s} or more. Try a set of it when you feel ready, or type a load in between if you have one.`;
     }
     case 'up': {

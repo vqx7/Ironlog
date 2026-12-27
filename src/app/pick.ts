@@ -34,7 +34,7 @@ import {
 } from './model';
 import type { Day, DraftBlock, Exercise, Plan, Routine } from './types';
 import type { DraftLike } from './session';
-import { IDXIn, PICK_DAYS } from './analytics';
+import { IDXIn, PICK_DAYS } from './logindex';
 import { daysOffIn } from './engine';
 import { planForIn } from './plans';
 import { paceIn } from './time';

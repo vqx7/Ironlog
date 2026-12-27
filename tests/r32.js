@@ -145,7 +145,7 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     // 17.5 x 15 is 26.3 for one (Epley), which gives 9 at 20 and 5 at 22.5; 17 gives 7 at 22.5, two thirds of 10.
-    ok(r.fly1.pins.w === 17.5 && r.fly1.pins.aim === 15 && /22\.5\skg once every set reaches 17\./.test(r.fly1.pins.text), '196: cable fly 17.5 x 15 on 10-15, 5 kg a pin: stay at 17.5 for 15 or more, 22.5 once every set reaches 17', r.fly1);
+    ok(r.fly1.pins.w === 17.5 && r.fly1.pins.aim === 15 && /22\.5\skg once every set reaches 17, or after 2 more workouts like this\./.test(r.fly1.pins.text), '196: cable fly 17.5 x 15 on 10-15, 5 kg a pin: stay at 17.5 for 15 or more, 22.5 once every set reaches 17', r.fly1);
     ok(r.fly2.w === 22.5 && r.fly2.aim >= 7 && r.fly2.aim < 10 && /or more is fine at first/.test(r.fly2.text) && r.fly1.small.w === 20 && r.fly1.small.aim === 10, '196: at 17 in every set, 22.5 kg, whose first reps may be under the range; at 2.5 kg a pin, 15 goes to 20 for 10+', r.fly2);
     ok(Math.abs(r.sq.w - 230) < 1e-6 && r.sq.aim === 5, '196: a 5 x 5 at 225 goes to 230 for 5s (a 2% step is not a large one)', r.sq);
     ok(r.pd.aim >= 10 || r.pd.buildTo, '196: pressdown 42.5 x 12 on 10-12: never "45 for 8+"', r.pd);

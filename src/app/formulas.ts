@@ -440,4 +440,4 @@ export const SESSION_CAP = 11;
 export const SHORT_MIN_SETS = 2;
 
 /** The Plan editor's tip on the load jump (jumpPct above). */
-export const JUMP_TIP = `When every set reaches the top of the range, the load goes up by about this share, in whole steps. Blank: ${pct1(JUMP_COMPOUND)}% on compounds, ${pct1(JUMP_ISOLATION)}% on isolation, a rule of thumb. 0: one step every time. Until then, beat last time's total reps at the same load. A step big for the load gets a few more reps first.`;
+export const JUMP_TIP = `When every set reaches the top of the range, the load goes up by about this share, in whole steps. Blank: ${pct1(JUMP_COMPOUND)}% on compounds, ${pct1(JUMP_ISOLATION)}% on isolation, a rule of thumb. 0: one step every time. Until then, beat last time's total reps at the same load. A step big for the load waits for a few more reps, or a few more workouts at the top.`;

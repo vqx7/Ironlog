@@ -99,15 +99,23 @@ the session started from an old copy.
    - **Built, part 7:** "Erase Everything" and "Remove Photo" take the copy an older account kept from before its move
      (NEW-463), the first two faults the independent review of 3401d8c found (NEW-508, NEW-509), and one function that
      cleans the error log (NEW-464).
-   - **Next, in this order:** two machines said to be one (NEW-402 to 406); weigh-ins brought in with a log (item 60); NEW-375, NEW-378; every changed
-     screen looked at in phone size; V's list of every target and screen that moves; the last checks on the final commit.
+   - **Built, part 8:** machines joined and separated, one name for one exercise, a sore joint's lifts (NEW-402 to 406); weigh-ins
+     brought in with a log, and its workouts joining the routine's days (item 60; `tests/importing.js`).
+   - **Built, part 9, proof on whole logs and real days:** the same log says the same however it was made (`tests/whole-log.js`),
+     in pounds and kilograms (`tests/units.js`), and on days that go wrong (`tests/real-days.js`). What they found is fixed
+     (NEW-512 to NEW-514), with the lifter who only logs the reps shown (NEW-515) and a weigh-in in notes (NEW-524).
+   - **Built, part 10:** the index of the log and the readings both sides use are a layer of their own, read by the engine and the
+     analytics, which never read one another (item 54); `README.md` is an engineer's first page (NEW-352).
+   - **Next, in this order:** the preview looked at in phone size; the independent review's recheck on the final commit, with the
+     security check; the calculation review's made-up lifters run on it; V's list of every target and screen that moves; then
+     V merges, when he chooses.
    - **Not in it** (V, 2026-12-26, on a card): lines of sets, percentages and the all-out last set. They are 2.98, "More kinds
      of plans", before 3.0.
    The review of 2.96 is in `docs/REVIEWS.md`.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
-4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
+4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
 5. The training logic is 2.97, then 2.98 for more kinds of plans (V, 2026-12-26). Then
    the screens as one, 3.0: what was planned as 3.1 to 3.6. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
 6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
@@ -159,6 +167,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
 - In the cloud: 4 cores, so 3 suites at a time; a suite past ten minutes runs in the background. Its Chromium is not the one
   Playwright downloads, so the tests are pointed at it (`executablePath`, by a file loaded before them). A new push to `r155` stops GitHub's run in progress.
+- `wording`, `migration` and `engine` hold every sentence, every stored field and the share of the engine that is run: any new
+  help text, field or module meets them. Run all three to their end before a push (2026-12-27: a push missed each).
 - A check that reads a property the app no longer has passes without checking anything (2026-12-27: six suites did). Before a
   name is taken out of what `window.__ironlog` gives, search the tests for it.
 - `tests/engine.js` writes about 3.5 GB of made-up logs to the temporary folder. On this laptop `/tmp` is memory (7.7 GB):

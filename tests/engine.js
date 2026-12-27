@@ -26,8 +26,8 @@ if (process.argv[2] !== '--child') process.env.TZ = 'UTC';
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'); const APP = path.join(ROOT, 'src', 'app');
-// CL-1 (2.39) split engine.ts and analytics.ts by job; the modules split out are measured as the ones they left were.
-const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'targets', 'formulas', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
+// CL-1 (2.39) split engine.ts and analytics.ts (logindex.ts since 2.97) by job; the modules split out are measured as the ones they left were.
+const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'logindex', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'targets', 'formulas', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
 // The wide histories (tests/wide.js), in batches of 100 (each batch's calls are about 100 MB as text).
 const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // The engine's functions that take no model and that the digest calls (tests/wide.js), run in Node beside the adapters,
@@ -35,9 +35,10 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // offer and a lift's own plan moved to plans.ts (r54) the lines that ran went with them, and these keep routines.ts's share;
 // and r55's routine helpers: what a session records of its routine (pwOf), a first-run choice replacing the starter
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
+// 2.97: whether a routine's days are a week, where its workouts are, and those workouts on weekdays picked, the same share.
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
+const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'weekLong', 'workoutPlaces', 'onWeekdays', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -64,6 +65,10 @@ const EXTRA = {
   liftsMoving: () => [[]],
   // 2.90 (NEW-322): Stats' Within Reach, the PRs a rep or two past each lift's last top set by the one PR rule.
   withinReach: () => [[]],
+  // 2.97: "When Do You Train?": whether a routine's days are a week, where its workouts are, and the same workouts on weekdays picked.
+  weekLong: (s) => s.routines.map(r => [r]), workoutPlaces: (s) => s.routines.map(r => [r]),
+  // A workout a day, so no rest day is made, whose id would be random.
+  onWeekdays: () => [[{ name: 'Daily', schedule: 'cycle', days: [...'ABCDEFG'].map(n => ({ id: n, name: n, rest: false, items: [] })) }, [6, 5, 4, 3, 2, 1, 0]]],
   // 2.75: a cycle's next training day, from before any day, after each, and on routines with no training day; a day's second workout's name, given or not.
   nextTrainIdx: (s) => [...s.routines.flatMap(r => [[r, -1], [r, 0], [r, r.days.length - 1]]), [{ days: [{ rest: true, items: [] }] }, -1], [{ days: [{ rest: true, items: [] }, { rest: true, items: [] }] }, 1]],
   pmNameOf: (s) => [...s.routines.flatMap(r => r.days.map(d => [d])), [{ name: 'Legs', pmName: 'Legs, evening' }], [{ name: 'Legs' }]],

@@ -17,7 +17,7 @@ import { goalGap, goalOk } from './goals';
 import { BODY, LINE, TREND_SAID, behind, bodyGoal } from './trend';
 import { estInLoad, estSaid, loadNote } from './loads';
 import { PR_BEST } from './prs';
-import { sessionTag, sessionWord } from './analytics';
+import { sessionTag, sessionWord } from './logindex';
 import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt, leftOutTxt } from './weeks';
 import { NO_GAIN_WHY } from './coach';
 import { askLine, whyTarget } from './session';

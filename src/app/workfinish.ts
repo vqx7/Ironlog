@@ -361,7 +361,7 @@ export function finish(): void {
 
 /* Nothing is marked trimmed (V's one rule): an
    exercise with fewer sets than usual, stopped early, Short on time, typed
-   in afterwards or edited, is read so from the log (analytics.ts, idxShort),
+   in afterwards or edited, is read so from the log (logindex.ts, idxShort),
    so it sets no target and still counts toward its trend. savedEx
    (session.ts) is one source with a first link keeping another device's
    workout; side by side, the same lift is saved as one exercise

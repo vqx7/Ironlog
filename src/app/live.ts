@@ -81,10 +81,9 @@ import {
   liftMachinesIn,
   liftReadIn,
   machineToSaveIn,
-  withinReachIn,
   sessionWordsIn,
   weekSessionsIn
-} from './analytics';
+} from './logindex';
 import { dayMinutesIn, paceIn, paceRatiosIn, sessModelMinIn } from './time';
 import {
   actualAvg4In,
@@ -142,7 +141,7 @@ import {
   rirUsualIn,
   tonnageIn
 } from './setread';
-import { allTimeBestsIn, prBeforeIn, sinceBackIn, statsUpToIn } from './bests';
+import { allTimeBestsIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
 import { prReadIn } from './prs';
 
 /** The one model the app runs on: the store's log, the phone's date, and the caches. */

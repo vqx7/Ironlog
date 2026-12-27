@@ -97,7 +97,7 @@ import {
   repStep
 } from './worksets';
 import { LIMITS } from './records';
-import { PICK_DAYS } from './analytics';
+import { PICK_DAYS } from './logindex';
 import { TREND_SAID } from './trend';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';

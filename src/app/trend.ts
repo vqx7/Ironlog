@@ -142,7 +142,7 @@ function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   return real.filter(x => x.date >= since && (scored || Math.abs(x.topW - last.topW) < EPS_SAME));
 }
 
-/** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (analytics.ts idxLiftIn). */
+/** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (logindex.ts idxLiftIn). */
 export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]): Trend {
   const scored = scoredIn(M, ex);
   const reads = workoutsRead(all, scored);

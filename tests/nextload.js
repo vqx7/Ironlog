@@ -3,7 +3,7 @@
 // written and run outside the app (docs/EVIDENCE.md, Loads going up), its worked answers in tests/cases/next-load.jsonl,
 // cases worked by hand, plain limits, and lifters whose reps at a load come from published tables. Every section but the
 // guards, named so, fails on the build before (`node tests/nextload.js baselines/r154.html`).
-//   1  1,110 worked answers: six kinds of equipment, every plan, five ways a workout can go.
+//   1  1,208 worked answers: six kinds of equipment, every plan, five ways a workout can go, and the same one several times in a row.
 //   2  Cases worked by hand with more than one workout behind them: steps, one bad day, a load too heavy, a plan changed,
 //      missed three times, a step that came back down, a workout with every set missed; and what the target says.
 //   3  The sets left of a workout: down after no reps or too few, up after far too many, never over what was asked.
@@ -15,7 +15,7 @@
 //      reps; never lighter after what was asked; no step out of reach; no number over five past the plan.
 //   7  About a tenth off, one rule for a deload, a lighter day and a first session back: loads worked out by hand.
 //   8  40 workouts of lifters read from published tables (NEXTLOAD_PART=1/4 runs a part): how often a step up is out of reach,
-//      what they are asked, and where they end.
+//      what they are asked, and where they end; and of lifters who only ever log the reps shown: how many are left at one load.
 //   9  A log saved before sets kept their unit, its kilograms rounded to pounds (12 kg as 26.46 lb): every ask is a weight a
 //      gym in pounds has.
 // NEXTLOAD_ONLY=1,6 runs some sections.
@@ -42,7 +42,7 @@ const asks = (P, cases) => P.page.evaluate(([cases, TODAY]) => {
     if (s.sessions.some(x => x.ex[0].sets.some(q => q.rir != null))) s.settings.rirMode = 'int';
     L.state = L.normalize(s); L.invalidate();
     const q = L.suggest(id, { sets, repMin: lo, repMax: hi, rir: 1, rest: 90 }, opts || {}), t = q.tgt || {}, y = q.why || {}, n = x => x == null ? null : Math.round((x / U) * 100) / 100;
-    return { w: n(q.w), k: y.k, next: n(y.next), at: y.at ?? null, kind: t.kind, min: t.repMin, r: t.r ?? null, total: t.total, to: n(t.to), target: q.target, text: q.text.replace(/^Last \([^)]*\): [^.]*\. /, '') };
+    return { w: n(q.w), k: y.k, next: n(y.next), at: y.at ?? null, left: y.left ?? null, kind: t.kind, min: t.repMin, r: t.r ?? null, total: t.total, to: n(t.to), target: q.target, text: q.text.replace(/^Last \([^)]*\): [^.]*\. /, '') };
   });
 }, [cases, TODAY]);
 /** Each case: what it is, the lift, its plan, its workouts, what must be asked, and how it is asked (a deload), if not as usual. */
@@ -58,19 +58,19 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
   // ---- 1. The worked answers. With nothing lighter to go down to, a lift whose every set was missed is asked to pick a load.
   if (run(1)) {
     const cases = fs.readFileSync(path.join(__dirname, 'cases', 'next-load.jsonl'), 'utf8').trim().split('\n').map(x => JSON.parse(x));
-    const got = await asks(P, cases.map(c => { const [gear, u] = c.gear.split('_'); return [LIFT[gear], [3, ...c.plan, u], [[c.w, c.reps]]]; }));
+    const got = await asks(P, cases.map(c => { const [gear, u] = c.gear.split('_'); return [LIFT[gear], [3, ...c.plan, u], same(c.times || 1, c.w, c.reps)]; }));
     for (const what of [...new Set(cases.map(c => c.what))]) {
       const mine = cases.map((c, i) => [c, got[i]]).filter(([c]) => c.what === what);
-      const bad = mine.filter(([c, g]) => { const a = c.ask, more = !!a.more; return !(a.w === c.w && what === 'no reps' ? g.w == null && g.k === 'first' : g.w === a.w && (g.k === 'more') === more && (!more || (g.next === (a.next ?? null) && g.at === (a.at ?? null)))); });
-      ok(mine.length === 222 && !bad.length, `1. ${what}: ${mine.length} worked answers, ${bad.length} differ`, bad.slice(0, 3).map(([c, g]) => [c, g]));
+      const bad = mine.filter(([c, g]) => { const a = c.ask, more = !!a.more; return !(a.w === c.w && what === 'no reps' ? g.w == null && g.k === 'first' : g.w === a.w && (g.k === 'more') === more && (!more || (g.next === (a.next ?? null) && g.at === (a.at ?? null) && g.left === (a.workouts ?? null)))); });
+      ok(mine.length === (/in a row/.test(what) ? 98 : 222) && !bad.length, `1. ${what}: ${mine.length} worked answers, ${bad.length} differ`, bad.slice(0, 3).map(([c, g]) => [c, g]));
     }
     // What it says is what it asks: the target's load is the row's, and any other load or number named is the one the step comes at.
-    const mute = got.map((g, i) => [cases[i], g]).filter(([c, g]) => { if (g.w == null) return false; const u = c.gear.split('_')[1]; return !g.target.includes(`${g.w}\u00a0${u}`) && !g.target.includes(`${g.w} ${u}`) || (g.k === 'more' && (!g.text.includes(`${c.plan[1]}`) || (g.next != null && !g.text.replace(/\u00a0/g, ' ').includes(`${g.next} ${u}`)) || (g.at != null && !new RegExp(`reaches ${g.at}\\b`).test(g.text)) || (g.at == null && g.next != null && !/big jump/.test(g.text)))); });
+    const mute = got.map((g, i) => [cases[i], g]).filter(([c, g]) => { if (g.w == null) return false; const u = c.gear.split('_')[1]; return !g.target.includes(`${g.w}\u00a0${u}`) && !g.target.includes(`${g.w} ${u}`) || (g.k === 'more' && (!g.text.includes(`${c.plan[1]}`) || (g.next != null && !g.text.replace(/\u00a0/g, ' ').includes(`${g.next} ${u}`)) || (g.at != null && !new RegExp(`reaches ${g.at}${g.left == null ? '\\.' : `, or after ${g.left === 1 ? 'one more workout' : `${g.left} more workouts`} like this\\.`}`).test(g.text)) || (g.at == null && g.next != null && !/big jump/.test(g.text)))); });
     ok(!mute.length, `1. the target says the load in the row, and the next load and when it comes (${mute.length} don't)`, mute.slice(0, 3));
   }
 
   // ---- 2. By hand. 225 lb x 5 is a best single of 253: 235 for 3.6 of it, 230 for 4.3.
-  const T3 = (w, rs) => same(3, w, rs);
+  const T3 = (w, rs) => same(3, w, rs), T5 = n => same(n, 45, [5, 5, 5, 5, 5]);
   if (run(2)) await table(P, [
     ['2. bench 5 x 5 at 225 lb, every set done: 230, as 235 would give 3.6 reps', 'bench', [5, 5, 5], [[215, [5, 5, 5, 5, 5]], [225, [5, 5, 5, 5, 4]], [225, [5, 5, 5, 5, 5]]], a => a.w === 230 && a.min === 5],
     ['2. a guard: bench 5 x 5 at 135 lb, every set done: 140 for 5 in every set, and 3 is fine at first', 'bench', [5, 5, 5], [[130, [5, 5, 5, 5, 5]], [135, [5, 5, 5, 5, 5]]], a => a.w === 140 && a.min === 5 && a.r === 3 && /140\slb for 5 reps, 3 or more at first/.test(a.target)],
@@ -81,6 +81,15 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. then 13 in every set: 25 lb', 'dbCurl', [3, 8, 12], [[20, [12, 12, 12]], [20, [13, 13, 13]]], a => a.w === 25 && a.min === 5],
     ['2. 10 lb lateral raises x 15 on 12 to 15: 15 lb is a big jump, said so with no number', 'dbLateral', [3, 12, 15], [[10, [15, 15, 14]], [10, [15, 15, 15]]], a => a.w === 10 && a.next === 15 && a.at == null && a.min === 15 && /big jump/.test(a.text) && !/\b(1[6-9]|2\d|3\d) (reps|or more)/.test(a.text)],
     ['2. a guard: whoever does 26 anyway is offered it', 'dbLateral', [3, 12, 15], [[10, [15, 15, 15]], [10, [26, 26, 26]]], a => a.w === 15],
+    // Not everyone does more than the reps shown: each workout in a row with every set at the top counts as a rep more.
+    ['2. the empty bar for 5 x 5, every set done: 45 lb again, 50 at 7 reps or after 2 more workouts like it', 'bench', [5, 5, 5], T5(1), a => a.w === 45 && a.min === 5 && a.at === 7 && /50\slb once every set reaches 7, or after 2 more workouts like this\./.test(a.text)],
+    ['2. the second one: one more workout like it', 'bench', [5, 5, 5], T5(2), a => a.w === 45 && /reaches 7, or after one more workout like this\./.test(a.text)],
+    ['2. the third: 50 lb, 3 or more fine at first', 'bench', [5, 5, 5], T5(3), a => a.w === 50 && a.min === 5 && a.r === 3],
+    ['2. a guard: 5s with one set short between them start the count again', 'bench', [5, 5, 5], [...T5(2), [45, [5, 5, 5, 5, 4]], ...T5(1)], a => a.w === 45 && a.left === 2],
+    ['2. 50 lb missed, back at 45 and 5s again and again: only the reps bring it, not more workouts', 'bench', [5, 5, 5], [...T5(3), [50, [2, 2, 2, 2, 2]], ...T5(3)], a => a.w === 45 && a.at === 7 && a.left == null && /reaches 7\.$/.test(a.text)],
+    ['2. 15 lb dumbbells x 12 on 8 to 12, three workouts: one more', 'dbCurl', [3, 8, 12], T3(15, [12, 12, 12]), a => a.w === 15 && a.left === 1],
+    ['2. ... and after the fourth, 20 lb', 'dbCurl', [3, 8, 12], same(4, 15, [12, 12, 12]), a => a.w === 20],
+    ['2. a guard: 10 lb dumbbells x 12, twelve workouts: 15 lb is a big jump whoever waits', 'dbCurl', [3, 8, 12], same(12, 10, [12, 12, 12]), a => a.w === 10 && a.at == null && a.left == null && /big jump/.test(a.text)],
     // One bad day at a load every set was in the plan at the time before.
     ['2. one bad day, 225 x 2, 2, 2 after 225 x 5, 5, 5: 225 once more', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]]], a => a.w === 225 && a.min === 5],
     ['2. a second in a row: down to 205, where a best single of 231 gives 5', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]], [225, [2, 2, 2]]], a => a.w === 205 && a.min === 5],
@@ -345,6 +354,8 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     };
     const LIFTS = [['bench', 'bench', [155, 315]], ['ohp', 'all', [65, 145]], ['dbBench', 'bench', [30, 85]], ['dbCurl', 'all', [17, 40]], ['dbLateral', 'flat', [12, 26]], ['cableLateral', 'flat', [24, 55]], ['pressdown', 'all', [40, 110]], ['legPress', 'legpress', [300, 900]]];
     const all = []; for (const [id, curve, rms] of LIFTS) for (const [n, lo, hi] of [[5, 5, 5], [3, 3, 5], [3, 6, 10], [3, 8, 12], [3, 12, 15]]) rms.forEach((rm, lv) => { for (const u of ['lb', 'kg']) for (const z of [0, 1]) all.push({ id, curve, n, lo, hi, rm, lv, u, z }); });
+    // Lifters who only ever log the reps shown, two of them new to the bar.
+    for (const [id, curve, rms] of [...LIFTS, ['bench', 'bench', [70, 85]], ['ohp', 'all', [60, 80]]]) for (const [n, lo, hi] of [[5, 5, 5], [3, 5, 5], [3, 3, 5], [3, 8, 12]]) rms.forEach((rm, lv) => { for (const u of ['lb', 'kg']) all.push({ id, curve, n, lo, hi, rm, lv, u, z: 0, tap: 1 }); });
     const mine = all.filter((_, i) => i % parts === part - 1), W = await open(FILE, { clock: TODAY + 'T10:00:00', rir: 'hide' }), res = [];
     for (let k = 0; k < mine.length; k += 20) res.push(...await W.page.evaluate(([cs, T]) => {
       const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state)); base.draft = null; base.sessions = []; base.settings.rirMode = 'off'; base.settings.autoDone = false;
@@ -360,12 +371,12 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
           rm *= c.lv ? 1.001 : 1.004; const date = new Date(Date.parse('2026-02-01T12:00:00Z') + k * 4 * 864e5).toISOString().slice(0, 10);
           L.state = L.normalize({ ...JSON.parse(JSON.stringify(s0)), sessions: JSON.parse(JSON.stringify(S)) }); L.invalidate();
           const b = L.newBlock(c.id, { ...plan }, { before: date }), q = L.suggest(c.id, plan, { before: date }), g = q.tgt || {}, y = q.why || {}; if (S.length && q.w != null) w = q.w;
-          const can = at(t, w / (rm * (1 + bell() * 0.025)), own), most = y.k === 'more' ? 40 : Math.max(c.hi, g.kind === 'reps' ? Math.ceil((g.total + 1) / g.n) : 0, q.buildTo || 0);
+          const can = at(t, w / (rm * (1 + bell() * 0.025)), own), most = c.tap ? c.hi : y.k === 'more' ? 40 : Math.max(c.hi, g.kind === 'reps' ? Math.ceil((g.total + 1) / g.n) : 0, q.buildTo || 0);
           const rs = b.sets.map((x, i) => { x.w = w; x.u = c.u; x.rir = null; x.done = true; return (x.r = Math.max(0, Math.min(most, Math.floor(can * (1 - 0.07 * i) - 1 - c.z + bell() * 0.5 + 0.25)))); });
           log.push({ w: Math.round((w / U) * 100) / 100, rs, k: y.k || '', at: y.at ?? q.buildTo ?? null, ask: g.kind === 'load' ? g.repMin : 0, to: g.to != null });
           S.push({ id: 'k' + k, date, dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', free: false, ex: [{ ...L.savedEx(b), ps: c.n }] });
         }
-        return { who: `${c.id} ${c.n}x${c.lo}-${c.hi} ${c.rm} ${c.u} ${c.z}`, lo: c.lo, hi: c.hi, log };
+        return { who: `${c.id} ${c.n}x${c.lo}-${c.hi} ${c.rm} ${c.u} ${c.z}${c.tap ? ' tap' : ''}`, tap: !!c.tap, bar: L.EX(c.id).equip === 'barbell', lo: c.lo, hi: c.hi, log };
       });
     }, [mine.slice(k, k + 20), TABLE]));
     const say = (x, i) => [x.who, x.log.slice(Math.max(0, i - 3), i + 2).map(l => `${l.w}x${l.rs}${l.at ? ' (' + l.at + ')' : ''}`).join(' ')], each = f => res.flatMap(x => x.log.map((l, i) => (i && f(l, x.log[i - 1], x, i) ? say(x, i) : null)).filter(Boolean));
@@ -378,6 +389,10 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ok(!moved.length, `8. the number of reps the next load comes at never goes up while they stay at a load (${moved.length} do)`, moved.slice(0, 4));
     const stuck = each((l, p, x, i) => x.lo === x.hi && i > 3 && x.log.slice(i - 3, i + 1).every(q => q.w === l.w && q.rs.some(r => r < x.lo)) && l.rs.reduce((a, r) => a + r) < x.log[i - 3].rs.reduce((a, r) => a + r) && l.w > 60 && !/^(db|cable)/.test(x.who));
     ok(!stuck.length, `8. on one number of reps, none stays at a load missed four workouts in a row and getting worse (${stuck.length} do)`, stuck.slice(0, 4));
+    const taps = res.filter(x => x.tap), left = taps.filter(x => x.log.slice(-15).every(l => l.w === x.log[39].w && l.rs.every(r => r >= x.hi)));
+    // (Of the 1,584 the rule was judged on, 13% end so, all of them there: docs/EVIDENCE.md.)
+    const waits = left.filter(x => x.bar || x.log[39].k !== 'more' || x.log.slice(-15).some(l => l.at != null));
+    ok(taps.length > 30 && !waits.length, `8. of ${taps.length} who only ever log the reps shown, the ${left.length} who end on fifteen workouts at one load with every set done are all at a big jump, none on a barbell (${waits.length} aren't)`, waits.map(x => x.who));
     const weak = res.filter(x => { const done = x.log.filter(l => Math.min(...l.rs) >= x.lo).map(l => l.w); return done.length && Math.max(...done.slice(-6)) < done[0] - 1e-6; }).map(x => say(x, 39));
     ok(!weak.length, `8. a guard: none lifts less for the whole plan at the end than at the start (${weak.length} do)`, weak.slice(0, 3));
     await W.ctx.close(); await W.browser.close();

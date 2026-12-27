@@ -5,7 +5,7 @@ import type { DraftBlock, NextSetsAdj } from './types';
 import type { ExerciseLike, Model } from './model';
 
 import { EXIn, exInjuryIn, liftModelIn } from './model';
-import { IDXIn } from './analytics';
+import { IDXIn } from './logindex';
 import { EPS, EPS_SAME } from './util';
 import { BACK_DAYS, sinceLongBreak, BACK_RIR, CLEARLY_OFF } from './formulas';
 import { effAt, effScaleOf, rangeWords } from './format';

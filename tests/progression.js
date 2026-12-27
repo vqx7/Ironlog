@@ -476,7 +476,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const P = await lifter(days, weeks('A', []).map(([d, k]) => [d, k, [['dbLateral', [[15, 15, 2], [15, 15, 2], [15, 15, 2]]]]]));
     await startOn(P, 0);
     const s = await shows(P, 'dbLateral');
-    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18', s);
+    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after one more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18 or, three workouts at the top so far, after a fourth', s);
     // The line before and after a set is removed: it holds for every set, so it stays.
     const before = await P.page.evaluate(() => { const h = document.querySelector('#blk-0 .hint b'); return h ? h.textContent.trim() : null; });
     const t6 = await restated(P, 'dbLateral');
@@ -875,11 +875,11 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       ok(t === asDrawn(`Today: ${E.rs[0] + E.rs[1] + 1}+ reps over 2 sets at 55 lb per dumbbell`), `P-40 ${kg} kg: with a set removed, the target counts the 2 left`, t);
       await P.ctx.close(); await P.browser.close();
     }
-    // A guard: 50 lb dumbbells seen in kg are 22.5 kg, 0.8% lighter, within a rep: beat 29 as before.
-    const P = await lifter(DAY_DB, db([[50, 10, 1], [50, 10, 1], [50, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
+    // A guard: 40 lb dumbbells seen in kg are 18 kg, 0.8% lighter, within a rep: beat 29 as before.
+    const P = await lifter(DAY_DB, db([[40, 10, 1], [40, 10, 1], [40, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
     await startOn(P, 0);
     const s = await shows(P, 'dbBench');
-    ok(equalEffort(50 * LBK, 22.5, [10, 10, 9], 1, 12).same && s.rows.every(r => r.w === 22.5) && s.tgt && s.tgt.total === 29, 'P-40 a guard: 50 lb x 10, 10, 9 seen in kg, 22.5 kg: within a rep, 29 to beat', s);
+    ok(equalEffort(40 * LBK, 18, [10, 10, 9], 1, 12).same && s.rows.every(r => r.w === 18) && s.tgt && s.tgt.total === 29, 'P-40 a guard: 40 lb x 10, 10, 9 seen in kg, 18 kg: within a rep, 29 to beat', s);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-41')) {

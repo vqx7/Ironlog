@@ -10,7 +10,7 @@ import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
 import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
 import { behind } from './trend';
-import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, missedReadIn, sinceLongBreakOnIn } from './analytics';
+import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, missedReadIn, sinceLongBreakOnIn } from './logindex';
 import { capOfIn, gymRackIn, loadFloorIn } from './gym';
 import { inUnitIn, kgOfIn, loadReadIn } from './units';
 import { typedLabelIn } from './loads';
@@ -48,7 +48,18 @@ import {
 } from './loadsteps';
 import { bwRefLoadIn } from './setread';
 import { builtOn, countedAt, triedAt } from './usual';
-import { BACK_OFF, buildingTo, comeDown, expected, failedFrom, feltOf, goOn, shareOf, triesOf } from './nextload';
+import {
+  BACK_OFF,
+  buildingTo,
+  comeDown,
+  expected,
+  failedFrom,
+  feltOf,
+  goOn,
+  rowAt,
+  shareOf,
+  triesOf
+} from './nextload';
 import type { Lift, Try } from './nextload';
 
 /* ---------- the engine's conventions ----------
@@ -491,7 +502,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
      2026-11-04: "practical, realistic, helpful, not confusing"). One set under the range read as the bottom of it
      would make 185 x 10, 10, 5 (25 reps) ask more than 185 x 10, 9, 8 (27), "Beat 28 ... (a set
      under 8 counts as 8)". The grey reps of the next session still show the bottom of the range for that one set
-     (repFloor in analytics.ts), so one bad set is not next time's plan. Sets the app raised are among them (countedAt). */
+     (repFloor in logindex.ts), so one bad set is not next time's plan. Sets the app raised are among them (countedAt). */
   const counted = countedAt(last, top);
   const tp = counted.slice(0, Math.max(1, +plan.sets || counted.length));
   const C: SuggestCtx = {
@@ -721,7 +732,7 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     felt = planPts.map(p => feltOf(p, spare)),
     least = Math.min(...planPts.map(p => p.r));
   const to = buildingTo(tries),
-    s = goOn(L, { w: at, felt }, { to, failed: failedFrom(tries, at, lo, T) });
+    s = goOn(L, { w: at, felt }, { to, failed: failedFrom(tries, at, lo, T), row: rowAt(tries, at, hi) });
   // A bad day that sets no target leaves the one before it to repeat, where that is at this load too.
   const down = sgDownIn(M, C, tries),
     repeats = down?.why.k === 'bad day' && last !== a?.x && s.k !== 'up' && Math.abs(at - (down.w ?? at)) < EPS_SAME;
@@ -732,7 +743,7 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     return {
       ...was,
       w: at,
-      why: { k: 'more', next: s.next, at: s.at, end: s.next == null ? endOf(L, C, at) : null, rir },
+      why: { k: 'more', next: s.next, at: s.at, left: s.left, end: s.next == null ? endOf(L, C, at) : null, rir },
       tgt: { kind: 'load', w: at, repMin: hi, prevBest },
       capped: s.next == null && !noAdd
     };

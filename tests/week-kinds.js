@@ -232,7 +232,7 @@ const BREAKS = [
   if (run(7) && FILE === 'index.html') {
     const dir = path.join(__dirname, '..', 'src/app');
     const at = fs.readdirSync(dir).filter(f => f.endsWith('.ts') && /\blightWk\b/.test(fs.readFileSync(path.join(dir, f), 'utf8'))).sort();
-    ok(JSON.stringify(at) === JSON.stringify(['analytics.ts', 'model.ts', 'weeks.ts']), '7. the lighter weeks are read in one place, and no screen tests for one itself', at);
+    ok(JSON.stringify(at) === JSON.stringify(['logindex.ts', 'model.ts', 'weeks.ts']), '7. the lighter weeks are read in one place, and no screen tests for one itself', at);
     const n = (fs.readFileSync(path.join(dir, 'weeks.ts'), 'utf8').match(/\.lightWk\b/g) || []).length;
     ok(n === 1, '7. once, where a week is given its kind', n);
   }

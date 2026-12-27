@@ -317,6 +317,10 @@ weight. Then one question decides: what would last time's reps be at the next lo
   the lift has (225 for 5 x 5 goes to 230). Where that lands under the floor, the load stays, for the top or more, and
   the target says how many reps in every set bring the next load, five past the top at most (`PAST`); where five are too
   few it says the step is a big one and gives no number. No target asks for more reps than the top of the plan (V, 2026-12-26).
+- **Whoever only does the reps shown moves up too** (2026-12-27, NEW-515): each workout in a row at a load with every set at the
+  top, past the first, counts as a rep more toward that number, and the target says how many more it takes ("or after 2 more
+  workouts like this"). The empty bar for 5 x 5 goes to 50 lb after three workouts of 5s. Not toward a load that just came
+  back down, which only the reps bring back, nor on a big jump (`rowAt`; `tests/nextload.js` 2 and 8).
 - **At a load that gives fewer than the plan at first**, the target says so ("3 or more at first"). A rep range is then asked for
   the floor in every set, with the reps to expect in gray. A plan of one number is asked for that number, in gray and to count
   as beaten (V, 2026-12-25): the floor says only what is fine, never what a 5 x 5 asks (NEW-508).

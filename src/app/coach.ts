@@ -16,7 +16,7 @@ import {
   weekStartIn,
   pushesIn
 } from './model';
-import { IDXIn } from './analytics';
+import { IDXIn } from './logindex';
 import { LINE, REAL_PCT, behind } from './trend';
 import type { MuscleStatus } from './weeks';
 import {

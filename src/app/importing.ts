@@ -1139,21 +1139,25 @@ function dateLineRest(L: string): string {
     .trim();
 }
 /* A line of notes that says a bodyweight: "Bodyweight 182", "BW: 82.5 kg", "weighed in at 181.6 lb". Under a lift "BW 12"
-   is a set of 12 and "Weight 185" the lift's load, so there the words have to be a weigh-in's own ("weighed", "weigh-in"),
-   or bodyweight's with a unit or a colon, and a number no set of reps would be. */
+   means its reps and "Weight 185" the lift's load, so there the words have to be a weigh-in's own ("weighed", "weigh-in"),
+   or bodyweight's with a number no set of reps would be: one with a unit, a colon or a decimal, or in the hundreds. A name
+   still waiting for its sets may be the workout's, so "Bodyweight 82" under it, written out, is a weigh-in too. */
 const WEIGH_LINE =
   /(?<![a-z])(weighed(?:[ -]?in)?|weigh[ -]?in|body ?weight|bw|weight)(?: (?:is|was|at|today))*\s*([:=]?)\s*(\d{2,3}(?:[.,]\d+)?)\s*(kgs?|kilos?|lbs?|pounds?|#)?$/i;
-/** The least number read as a bodyweight under a lift: fewer reads as its reps. */
-const NOT_REPS = 40;
-/** The weigh-in a line of notes ends with, and where in the line it starts; null when it says none. */
-function weighInAt(L: string, underLift: boolean): { at: number; w: Omit<ImpWeighIn, 'date'> } | null {
+/** The least number read as a bodyweight: fewer reads as reps; and the least that reads as one under a lift with nothing else to say so. */
+const NOT_REPS = 40,
+  NEVER_REPS = 100;
+/** The weigh-in a line of notes ends with, and where in the line it starts; null when it says none. `under`: the line follows a lift's sets, or a name with none yet. */
+function weighInAt(L: string, under: 'lift' | 'name' | null): { at: number; w: Omit<ImpWeighIn, 'date'> } | null {
   const g = WEIGH_LINE.exec(L);
   if (!g) return null;
   const [, word, sign, n, unit] = g;
   const v = num(n) || 0;
   // After a name or under a lift the word "weight" is the lift's, and a small number its reps.
-  const own = /^(body|bw)/i.test(word) && v >= NOT_REPS && (!underLift || !!sign || !!unit);
-  if ((underLift || g.index > 0) && !own && !/^weigh(ed|[ -]?in)/i.test(word)) return null;
+  const said = !!sign || !!unit || !Number.isInteger(v) || v >= NEVER_REPS;
+  const own =
+    /^(body|bw)/i.test(word) && v >= NOT_REPS && (!under || said || (under === 'name' && /^body/i.test(word)));
+  if ((under || g.index > 0) && !own && !/^weigh(ed|[ -]?in)/i.test(word)) return null;
   return { at: g.index, w: { v, u: unit === '#' ? 'lb' : unitNamed(unit) } };
 }
 /** A line read as an exercise's name then its sets: the shortest name whose remainder reads as sets, so no set is read as part of the name; null when none does. */
@@ -1211,13 +1215,17 @@ export function impFromText(text: unknown): ImpRead {
      asks. */
   const named = { kg: false, lb: false };
   const unread: string[] = [];
-  const day = (date: string | null, name: string, line?: string): TextDay => {
+  // A name whose sets never came is listed with the lines not understood, whatever comes after it.
+  const noSets = () => {
     if (pend) unread.push(pend.raw);
+    pend = null;
+  };
+  const day = (date: string | null, name: string, line?: string): TextDay => {
+    noSets();
     const d: TextDay = { date, name: name || '', items: [], ...(line ? { line } : {}) };
     cur = d;
     S.push(d);
     ex = null;
-    pend = null;
     return d;
   };
   const nextIsName = (i: number) => {
@@ -1257,7 +1265,7 @@ export function impFromText(text: unknown): ImpRead {
     if (dt) {
       const rest = dateLineRest(L);
       // "Oct 3, Push, bodyweight 182": the date's line may say the weigh-in too, after the workout's name.
-      const bw = weighInAt(rest, false);
+      const bw = weighInAt(rest, null);
       const name = bw ? rest.slice(0, bw.at).trim() : rest;
       if (!/\d/.test(name)) {
         const d = day(dt, name, L);
@@ -1266,7 +1274,7 @@ export function impFromText(text: unknown): ImpRead {
       }
     }
     // A line that says a bodyweight, before or after the day's lifts.
-    const bw = weighInAt(L, !!(ex || pend));
+    const bw = weighInAt(L, ex ? 'lift' : pend ? 'name' : null);
     if (bw && bw.at === 0) {
       (cur || day(null, '')).bw = bw.w;
       continue;
@@ -1303,7 +1311,7 @@ export function impFromText(text: unknown): ImpRead {
       const e: TextItem = { name: ns.name, sets: [], setsText: [ns.rest] };
       into.items.push(e);
       ex = e;
-      pend = null;
+      noSets();
       continue;
     }
     // A name then a load, with the reps on the line right under it: "Bench press 185" then "10/10/10".
@@ -1311,9 +1319,7 @@ export function impFromText(text: unknown): ImpRead {
       const nl = nameLoadThenReps(L, (lines[li + 1] || '').replace(/^[\s\-•*–]+/, '').trim());
       if (nl) {
         const into = cur || day(null, '');
-        const pw: { name: string; raw: string } | null = pend;
-        if (pw) unread.push(pw.raw);
-        pend = null;
+        noSets();
         const e: TextItem = { name: nl.name, sets: [], setsText: [nl.setsText] };
         into.items.push(e);
         ex = e;
@@ -1323,16 +1329,14 @@ export function impFromText(text: unknown): ImpRead {
     }
     // A name alone: its sets may follow on the next lines.
     if (/[a-z]{3,}/i.test(L) && !/\d{2,}\s*[x×*]/.test(L)) {
-      const pw: { name: string; raw: string } | null = pend;
-      if (pw) unread.push(pw.raw);
+      noSets();
       pend = { name: L.replace(/[:\-–]+$/, '').trim(), raw: L0.trim() };
       ex = null;
       continue;
     }
     unread.push(L0.trim());
   }
-  const last: { name: string; raw: string } | null = pend;
-  if (last) unread.push(last.raw);
+  noSets();
   // The notes' way of writing dates, from the lines read as dates: a day-first file is read again day first.
   const order = impDateOrder(S.flatMap(x => (x.line ? [x.line] : [])));
   if (order) for (const x of S) if (x.line) x.date = impDate(x.line, undefined, order) || x.date;

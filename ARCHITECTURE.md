@@ -18,11 +18,14 @@ which named about 40 of the modules there are now.
 
 - **TypeScript**, strict, checked on every test run (`tests/hygiene.js`).
 - **esbuild** bundles it into the one inline script the page needs. Every suite opens the page as a file, where module scripts are refused, and the installed app's Content Security Policy fingerprints each inline script, so the output stays one inline script. A larger toolchain such as Vite (a dev server, with Rollup or Rolldown for production) would add nothing this app uses.
-- **Modules with one-way dependencies**: config at the bottom, then data, engine and analytics (pure functions of their inputs), then storage and sync, then the screens. A module never reaches into another's internals. Every file under `src/app/`, at any depth, is a `.ts` module named by its path, in a move or written new, formatted by Prettier, with a comment on every export. Since r51 `tests/hygiene.js` holds each module to its layer in the list below, the one place the layers are written: an import goes only to the same layer or below, a new module is added to the list, and no import goes round in a circle (the bundle turns a module's `const` into `var`, so in a circle a value read before its module has run is `undefined`, not an error).
+- **Modules with one-way dependencies**: config at the bottom, then data, engine and analytics (pure functions of their inputs), then storage and sync, then the screens. A module never reaches into another's internals. Every file under `src/app/`, at any depth, is a `.ts` module named by its path, in a move or written new, formatted by Prettier, with a comment on every export. Since r51 `tests/hygiene.js` holds each module to its layer in the list below, the one place the layers are written: an import goes only to the same layer or below, the engine and the analytics (2b and 2c) each read the core and never one another (2.97, item 54), a new module is added to the list, and no import goes round in a circle (the bundle turns a module's `const` into `var`, so in a circle a value read before its module has run is `undefined`, not an error).
 
 Layer 0, config and record shapes: config, types
 Layer 1, data: util, units, library, routines, formulas, records, setkinds, machines, gym, profile, breaks, model, layout, md5, messages
-Layer 2, engine and analytics: session, loads, setread, usual, judge, nextload, prs, trend, targets, goals, importing, format, charts, analytics, bests, time, weeks, coach, loadsteps, askwords, engine, oddloads, rowask, adjust, plans, pick
+Layer 2a, the core, what the log says: session, loads, setread, usual, judge, prs, trend, goals, format, logindex, bests, time
+Layer 2b, the engine, what to do next: nextload, loadsteps, askwords, engine, oddloads, rowask, adjust
+Layer 2c, the analytics, how it is going: targets, charts, weeks
+Layer 2d, advice that reads both: plans, coach, pick, importing
 Layer 3, storage and sync: chunks, merge, modals, store, live, providers, normalize, storage, gate, logstore, save, syncnotes, edits, twoplaces, firstjoin, sync, act, pics, photo, park, rowsnotes, rowslog, rowsread, rowsapply, rowsrule, rowsmove, rowsync, rows, errlog, timing
 Layer 4, screens: frame, marks, icons, feedback, effort, toast, timer, tips, guide, sheets, sheetsmisc, notepics, bwnudge, sheetslift, sheetsplan, sheetsexercise, sheetspicker, sheetsapp, sheetsbreak, captcha, sheetsaccount, sheetsimport, env, outside, display, view, page, update, history, settings, graphs, plan, stats, calendar, week, map, today, workstate, worksets, workfinish, workout, worktaps, workfields, workdrag, report, account, importflow, demo, actsapp, actsroutine, actspick, actsstart, actslift, actsbreak, screens, events
 Layer 5, the page's start: main
@@ -122,7 +125,7 @@ r60: 14 open types from 16: `cleanTgt` returns a `Target`, and the plan of a ses
 
 A mark counts against the move that moved its declaration, edited or not: 86 non-null assertions when r52 moved them, 85 since r53's edit of `recentLighterIn` took one out, 77 since r54's snap of a suggestion onto the step in the unit on screen (`snapUnitIn`, now `unitSnap` beside it) reads its loads with `inUnitIn` and `kgOfIn`, the conversions of a number, where `toDIn` and `fromDIn` needed a `!` to say a number gives a number, 76 since r64's PR scorer (`prBestOf`, analytics.ts) reads a session's band only where it has one, where the index's own copy said so with a `!`; 22 casts when r52 moved them, 21 since r54's `loadFloorIn`, which took the empty-bar test out of `lighterLoadIn`, reads a lift with no bar of its own as 0 (`?? 0`) where the cast said an absent bar compares false.
 
-Engine coverage, lines run by tests/engine.js: breaks 100%, model 100%, units 100%, routines 86.5%, gym 100%, format 80%, loads 100%, analytics 100%, time 100%, weeks 100%, coach 100%, engine 100%, plans 100%, pick 100%, setread 100%, usual 100%, judge 100%, nextload 100%, prs 100%, trend 100%, targets 100%, formulas 100%, bests 100%, loadsteps 100%, oddloads 100%, adjust 100%, askwords 100%, rowask 100%
+Engine coverage, lines run by tests/engine.js: breaks 100%, model 100%, units 100%, routines 86.5%, gym 100%, format 80.2%, loads 100%, analytics 100%, time 100%, weeks 100%, coach 100%, engine 100%, plans 100%, pick 100%, setread 100%, usual 100%, judge 100%, nextload 100%, prs 100%, trend 100%, targets 100%, formulas 100%, bests 100%, loadsteps 100%, oddloads 100%, adjust 100%, askwords 100%, rowask 100%
 
 2. **Outside addresses, library versions and the font faces are defined once**, in `src/app/config.ts`: the Chart.js, SortableJS and three.js versions and the CDN addresses, the two faces and their weights, the fonts style sheet and its two origins, and the password check's origin. The markup and style sheet read them through `scripts/join.js`'s placeholders (a list only as a script array's items), `scripts/build.js` for its replacements, its fonts, its Content Security Policy and its license list, `scripts/cloud-supabase.js` through the build's placeholders, and the test fixtures directly. Each version equals the one `package.json` pins. `tests/hygiene.js` fails on any of them typed anywhere else in `src/`, `scripts/` (every script, not a list) or `tests/`, including a library's name with the first two parts of its version, and on any other outside address in `src/` or `scripts/` (https, http, wss or written from //) that is not config's or listed below with the phase that moves it. It reads the text as written and with a pattern's `\.` and `\/` undone (`https:\/\/api\.pwnedpasswords\.com` is the address), config's hosts with or without a scheme, faces in any case and the weights as a list of numbers in any spelling; other disguises (`[.]`, `\x2e`, a face written with hyphens) and anything assembled from pieces at run time are beyond a search of the text and are review's to catch.
 
@@ -167,7 +170,7 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-130 modules, 61,290 lines of TypeScript.
+130 modules, 61,332 lines of TypeScript.
 
 | Layer | Module | Lines | Exports | What it is for (its opening comment) |
 |---|---|---|---|---|
@@ -188,39 +191,39 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 1 | `setkinds.ts` | 45 | 6 | What each kind of set counts toward, in one table. |
 | 1 | `units.ts` | 209 | 33 | Units and the plates a gym has. |
 | 1 | `util.ts` | 268 | 44 | General helpers with no knowledge of training. |
-| 2 | `adjust.ts` | 117 | 2 | Adjusting the next sets in a session. |
-| 2 | `analytics.ts` | 1103 | 19 | The analytics index and what it reads. |
-| 2 | `askwords.ts` | 239 | 4 | The words of what the app asks of a lift. |
-| 2 | `bests.ts` | 138 | 5 | A lift's bests. |
-| 2 | `charts.ts` | 37 | 5 | Chart windows. |
-| 2 | `coach.ts` | 471 | 14 | What the analytics tell the lifter. |
-| 2 | `engine.ts` | 975 | 9 | The load engine. |
-| 2 | `format.ts` | 211 | 26 | Words and numbers as the screens and the engine's sentences say them. |
-| 2 | `goals.ts` | 18 | 2 | Lift goals. |
-| 2 | `importing.ts` | 1416 | 22 | Importing workouts. |
-| 2 | `judge.ts` | 85 | 3 | Whether a workout reached what the app asked of a lift. |
-| 2 | `loads.ts` | 153 | 15 | What a load number means, in words. |
-| 2 | `loadsteps.ts` | 1002 | 13 | The steps a load moves in. |
-| 2 | `nextload.ts` | 320 | 21 | The next load of a lift, and the load of the sets left in a workout. |
-| 2 | `oddloads.ts` | 263 | 13 | Loads and reps far off. |
-| 2 | `pick.ts` | 942 | 15 | Pick for me, Limited equipment, Swap's closest matches and Short on time, as functions of the model. |
-| 2 | `plans.ts` | 192 | 3 | The plan a lift is done at, read with the analytics, and Finish's offer to change the routine (from routines.ts: under the analytics, it could read a lift's own sessions only from the records, by their labels, so a session the analytics read as done lighter, or short of its usual, set a lift's plan there). |
-| 2 | `prs.ts` | 241 | 7 | What a PR is called, and the PR scorer. |
-| 2 | `rowask.ts` | 206 | 3 | What each set of a workout is asked, as its row shows it in gray. |
-| 2 | `session.ts` | 643 | 39 | A session in progress. |
-| 2 | `setread.ts` | 415 | 19 | Reading a set. |
-| 2 | `targets.ts` | 148 | 15 | A muscle's weekly target, and whether a week's sets meet it. |
-| 2 | `time.ts` | 117 | 4 | How long a session takes. |
-| 2 | `trend.ts` | 237 | 11 | Which way a lift is going. |
-| 2 | `usual.ts` | 250 | 7 | A lift's usual (V's one rule). |
-| 2 | `weeks.ts` | 1113 | 38 | The week as the screens count it. |
+| 2a | `bests.ts` | 184 | 6 | A lift's bests. |
+| 2a | `format.ts` | 211 | 26 | Words and numbers as the screens and the engine's sentences say them. |
+| 2a | `goals.ts` | 18 | 2 | Lift goals. |
+| 2a | `judge.ts` | 85 | 3 | Whether a workout reached what the app asked of a lift. |
+| 2a | `loads.ts` | 153 | 15 | What a load number means, in words. |
+| 2a | `logindex.ts` | 1055 | 18 | The index of the log (IDXIn). |
+| 2a | `prs.ts` | 241 | 7 | What a PR is called, and the PR scorer. |
+| 2a | `session.ts` | 643 | 39 | A session in progress. |
+| 2a | `setread.ts` | 415 | 19 | Reading a set. |
+| 2a | `time.ts` | 117 | 4 | How long a session takes. |
+| 2a | `trend.ts` | 237 | 11 | Which way a lift is going. |
+| 2a | `usual.ts` | 250 | 7 | A lift's usual (V's one rule). |
+| 2b | `adjust.ts` | 117 | 2 | Adjusting the next sets in a session. |
+| 2b | `askwords.ts` | 243 | 4 | The words of what the app asks of a lift. |
+| 2b | `engine.ts` | 986 | 9 | The load engine. |
+| 2b | `loadsteps.ts` | 1011 | 13 | The steps a load moves in. |
+| 2b | `nextload.ts` | 331 | 22 | The next load of a lift, and the load of the sets left in a workout. |
+| 2b | `oddloads.ts` | 263 | 13 | Loads and reps far off. |
+| 2b | `rowask.ts` | 206 | 3 | What each set of a workout is asked, as its row shows it in gray. |
+| 2c | `charts.ts` | 37 | 5 | Chart windows. |
+| 2c | `targets.ts` | 148 | 15 | A muscle's weekly target, and whether a week's sets meet it. |
+| 2c | `weeks.ts` | 1113 | 38 | The week as the screens count it. |
+| 2d | `coach.ts` | 471 | 14 | What the analytics tell the lifter. |
+| 2d | `importing.ts` | 1420 | 22 | Importing workouts. |
+| 2d | `pick.ts` | 942 | 15 | Pick for me, Limited equipment, Swap's closest matches and Short on time, as functions of the model. |
+| 2d | `plans.ts` | 192 | 3 | The plan a lift is done at, read with the analytics, and Finish's offer to change the routine (from routines.ts: under the analytics, it could read a lift's own sessions only from the records, by their labels, so a session the analytics read as done lighter, or short of its usual, set a lift's plan there). |
 | 3 | `act.ts` | 670 | 7 | The one way to change the log (ARCHITECTURE.md). |
 | 3 | `chunks.ts` | 184 | 16 | How the log splits into sync documents. |
 | 3 | `edits.ts` | 268 | 9 | What changed on this phone, and when. |
 | 3 | `errlog.ts` | 128 | 3 | The app's own error log in the account (SUPABASE.md Part 9). |
 | 3 | `firstjoin.ts` | 221 | 3 | The join of two logs a first sign-in makes, and of a log kept aside for an account with the log here. |
 | 3 | `gate.ts` | 149 | 8 | One copy of the app does account work at a time, through one gate. |
-| 3 | `live.ts` | 392 | 173 | The model the app runs on (ARCHITECTURE.md). |
+| 3 | `live.ts` | 391 | 173 | The model the app runs on (ARCHITECTURE.md). |
 | 3 | `logstore.ts` | 997 | 21 | The log kept on this phone. |
 | 3 | `merge.ts` | 634 | 15 | Record fingerprints and the three-way merge. |
 | 3 | `modals.ts` | 283 | 18 | The open sheet. |
@@ -300,6 +303,6 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `worksets.ts` | 1743 | 67 | The session in progress, set by set (from workout.ts). |
 | 4 | `workstate.ts` | 250 | 24 | The session screen's state between draws (from workout.ts). |
 | 4 | `worktaps.ts` | 1007 | 1 | The session screen's taps. |
-| 5 | `main.ts` | 1066 | 0 | The page's start. |
+| 5 | `main.ts` | 1072 | 0 | The page's start. |
 
 <!-- end of the generated part -->

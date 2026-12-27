@@ -35,7 +35,7 @@ const frame = (t: string, body: TemplateResult) =>
   html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 
 /** What the first step's tip says can be imported. */
-const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps, or a scale's dates and weights. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
+const WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(
@@ -103,7 +103,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     'Check the import',
     html`${
       r.sessions.length || !r.weighIns?.length
-        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>`
+        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">${b.sessions.length === 1 ? 'session' : 'sessions'}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? 'set' : 'sets'}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? 'exercise' : 'exercises'}</div></div></div>`
         : nothing
     }
   ${date0 ? html`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? ' to ' + fmtDate(dateN) : ''}</p>` : nothing}

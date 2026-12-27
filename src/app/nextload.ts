@@ -109,11 +109,11 @@ export function nearest(L: Pick<Lift, 'below'>, w: number, want: number): number
 /** What a lift is asked next. `beat`: last time's reps, at this load. `back`: the plan again, after one bad day at a load
     done for it. `heavy`, `stuck`: down, because the load was too heavy, or about 10% off to build back up. `up`: the next
     load. `more`: this load for the top of the plan or more, the `next` load coming once every set reaches `at` (null: too
-    big a jump to say), or none heavier (`next` null). */
+    big a jump to say) or after `left` more workouts like the last (null: only by reps), or none heavier (`next` null). */
 type Step =
   | { k: 'beat' | 'back' | 'stuck' | 'up'; w: number }
   | { k: 'heavy'; w: number; r: number }
-  | { k: 'more'; w: number; next: number | null; at: number | null };
+  | { k: 'more'; w: number; next: number | null; at: number | null; left: number | null };
 
 /** A step up from a load that came back down, and the reps every set had before it. */
 interface Failed {
@@ -169,12 +169,15 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
    it lands on the floor or better; until then the load stays, for the top of the plan or more, and the reps it comes at
    are said where they are near. Reps well past the plan go straight to the load they give the middle of the plan at. A
    step that came back down is out, and anything heavier with it: a smaller one is taken, or one more rep a set than last
-   time first. A lift taken down goes back up by its usual steps. */
-/** The ask of a lift whose last workout was `t`; `to`, the load a lift taken down goes back up to; `failed`, its last step up from this load that came back down. */
+   time first. A lift taken down goes back up by its usual steps.
+   Not everyone goes past the reps shown. Each workout in a row with every set at the top, past the first, counts as one
+   rep more toward the number the next load comes at (a choice), so a 5 x 5 done as 5s moves up after a few workouts; but
+   not toward a load that just came back down, which more of the same did not make ready, nor on a big jump. */
+/** The ask of a lift whose last workout was `t`; `to`, the load a lift taken down goes back up to; `failed`, its last step up from this load that came back down; `row`, how many workouts in a row reached the top there (rowAt). */
 export function goOn(
   L: Lift,
   t: Pick<Try, 'w' | 'felt'>,
-  { to = null, failed = null }: { to?: number | null; failed?: Failed | null } = {}
+  { to = null, failed = null, row = 1 }: { to?: number | null; failed?: Failed | null; row?: number } = {}
 ): Step {
   const { lo, hi } = L,
     w = t.w,
@@ -182,18 +185,19 @@ export function goOn(
     fl = floorOf(lo);
   if (have < hi) return { k: 'beat', w };
   const next = L.above(w);
-  if (next == null) return { k: 'more', w, next: null, at: null };
+  if (next == null) return { k: 'more', w, next: null, at: null, left: null };
   const usual = upTo(L, w, w + L.step(w));
   if (to != null && w < to - EPS_SAME) return { k: 'up', w: Math.min(to, usual ?? next) };
   const out = (x: number): boolean => failed != null && x >= failed.to - EPS_SAME;
   const x = usual != null && !out(usual) && gives(lands(L, w, hi, usual), Math.max(lo - 1, fl)) ? usual : next;
-  const from = failed != null && out(x) ? Math.floor(failed.reps) + 1 : hi,
-    first = Math.max(hi, from);
+  const again = failed != null && out(x),
+    first = Math.max(hi, again ? Math.floor(failed.reps) + 1 : hi);
   let at = first;
   while (at <= hi + PAST && !gives(lands(L, w, at, x), fl)) at++;
-  const near = at <= hi + PAST;
-  if (near ? have < at - EPS : have < first || !gives(lands(L, w, have, x), fl))
-    return { k: 'more', w, next: x, at: near ? at : null };
+  const near = at <= hi + PAST,
+    toward = again ? have : have + Math.max(0, row - 1);
+  if (near ? toward < at - EPS : have < first || !gives(lands(L, w, have, x), fl))
+    return { k: 'more', w, next: x, at: near ? at : null, left: near && !again ? Math.ceil(at - toward - EPS) : null };
   const far =
     have >= hi + CLEARLY_OFF && L.reads
       ? heaviestTo(L, w, w * MOST_UP, y => !out(y) && gives(lands(L, w, have, y), (lo + hi) / 2))
@@ -295,6 +299,13 @@ const stoppedEarly = (p: Pick<ExPoint, 'r' | 'rir'>, want: number, lo: number): 
   p.r >= 1 && p.r < lo && p.r + Math.max(0, (p.rir ?? want) - want) >= lo;
 /** A set's reps, with the ones left beyond the reserve its plan asks where it was rated clearly easy (spareOver). */
 export const feltOf = (p: Pick<ExPoint, 'r' | 'rir'>, want: number): number => p.r + spareOver(p.rir, want);
+
+/** How many of a lift's last workouts in a row had every planned set at load `w` and at the top of the plan `hi` or past it. */
+export function rowAt(T: readonly Try[], w: number, hi: number): number {
+  let n = 0;
+  for (let i = T.length - 1; i >= 0 && T[i].over == null && same(T[i].w, w) && least(T[i].felt) >= hi; i--) n++;
+  return n;
+}
 
 /** The load a lift taken down is building back to, or null once it is back there (or was never taken down). */
 export function buildingTo(T: readonly Try[]): number | null {

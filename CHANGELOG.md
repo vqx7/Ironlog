@@ -31,7 +31,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
 - The next weight is one your reps say you can lift for your plan. 65 lb x 5 on an overhead press stays at 65 until every
   set reaches 6, then goes to 70, not 75. Light dumbbells build a few reps first, never more than five past your range,
-  and never ask for "15 lb for 1+ reps".
+  and never ask for "15 lb for 1+ reps". Only ever do the reps shown? Each workout in a row at the top counts toward the next
+  weight too, and the target says how many are left: 5 x 5 with the empty bar goes to 50 lb after three workouts of 5s.
 - A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
   workouts under it with no progress, and never below one you've already done in that range. One bad day at a weight you've
   done before never brings it down, and leaving early doesn't count as failing.
@@ -83,7 +84,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Stats" gives one thing to do, the same as "Coach". A muscle over its target is no longer listed as a problem unless it is
   past a maximum you typed, or 30 sets a week.
 - Bodyweight's weekly rate needs weigh-ins from the last few weeks, and shows how sure it is.
-- Weights imported from pounds stay in pounds you can load: 140, not 142.3.
+- Weights imported from pounds stay in pounds you can load: 140, not 142.3. A weight you logged in the other unit is asked
+  for as one your gym has: 270 lb, not 270.1, and a kettlebell you logged in pounds goes up by 4 kg, not 2.5.
 - Pick a ready-made routine and it asks "When Do You Train?". Choose your weekdays and each workout keeps its day, however late
   you did last week's, or "No Set Days" and the next workout waits for you. Before, one late workout moved every week after it.
 - "Erase Everything" and "Remove Photo" also clear the older copy some accounts still held from before 2.96. Before, it stayed
@@ -101,7 +103,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "History" counts a week's sets the way "This Week" does, and calls them hard sets: a drop set is half a set. The two could
   say 48 and 42 for the same week. The Guide has a small table of what each kind of set counts toward.
 - "Import Workouts" brings in weigh-ins too: a scale's list of dates and weights, a "Bodyweight" column beside your sets, or
-  "bodyweight 182" in your notes. One a day, and never over one you already have.
+  "bodyweight 182" in your notes. One a day, and never over one you already have. A line of notes with no sets under it is
+  always listed as not understood; one right before another exercise used to be dropped without a word.
 - A log you import later can join your routine. Workouts that match one of its days, by name or by their lifts, are added to
   that day, or kept as "Freestyle" if you'd rather. Before, they were always "Freestyle".
 

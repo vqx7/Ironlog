@@ -1,8 +1,7 @@
-/* The analytics index and what it reads: RIR as the
-   analytics read it and the RIR checks, hard sets, bodyweight, IDX() and its
-   six steps, a lift's bests up to a date, the Last line, and the sessions by
-   date. Each function that reads the log, the date or a cache takes the model
-   as its first parameter (model.ts). */
+/* The index of the log (IDXIn): each lift's workouts read once per change, with what every other module asks of them,
+   the sessions by date, the Last line, and the machine a lift is on. The engine and the analytics both read it, and
+   neither reads the other. Each function that reads the log, the date or a cache takes the model as its first
+   parameter (model.ts). */
 
 import type { Session, SessionEx, Unit } from './types';
 import type {
@@ -62,7 +61,6 @@ import {
   USUAL_BEFORE,
   NEW_LEVEL,
   DRIFT_N,
-  REACH_REPS,
   scoreOf,
   statedE1
 } from './formulas';
@@ -76,14 +74,14 @@ import { LIMITS } from './records';
 import { hardCreditIn, isHardIn, rirEffIn, rirEstIn, tonnageIn, scoredIn, readLoadIn } from './setread';
 import { atUsualLoad, atUsualWork, builtOn, idxShort } from './usual';
 import { judge } from './judge';
-import { idxPRsIn, prAdd, prOfSet, prReadIn, prSoFar } from './prs';
+import { idxPRsIn } from './prs';
 import { countsOf, isWork, setCredit } from './setkinds';
 
 /** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
 type WeekCount = { n: number; l: number; up: number };
 
 /* The sessions on each date, in sessCmp order, and the count per week.
-   Built once per change beside the other analytics and read by every screen
+   Built once per change beside the index and read by every screen
    that groups sessions by day: the week bar, the calendar, the day picker,
    This month's title, Consistency's heatmap, so they cannot group a day
    differently (a two-a-day ordered by id in one and by start time in
@@ -1054,50 +1052,4 @@ export function lastOf(
 // Counted once per change and kept with the analytics (dateIndex), not scanned from every session for each of 104 weeks, twice a render.
 export function weekSessionsIn(M: Model, ws: string): number {
   return dateIndexIn(M).weekN[ws] || 0;
-}
-
-/** A lift a PR is within reach of (withinReachIn): its last top set, and the reps more at that load that make one, with its kind. */
-interface Reach {
-  id: string;
-  p: ExPoint;
-  k: number;
-  type: Pr['type'];
-}
-/* The lifts being trained now whose next session can set a PR with a rep or two more than their last top set, at its
-   load and effort, judged by the one PR rule against the sessions on the machine in use (prOfSet): something to work
-   toward that a set in the next session makes, never a prediction. A last session done lighter, a timed hold, a
-   lift with no reps logged and one with fewer sessions than a trend needs are left out. Smallest gap first, then by name. */
-/** Sessions of a lift before a PR is said to be near: its first ones set the record, every set a PR (a convention). */
-const REACH_FROM = 3;
-/** The lifts a PR is within REACH_REPS reps of, as Stats' Work Toward lists them. */
-export function withinReachIn(M: Model): Reach[] {
-  const I = IDXIn(M);
-  const out: Reach[] = [];
-  for (const [id, st] of Object.entries(I.exStats)) {
-    const ex = EXIn(M, id);
-    if (!st || !st.current || !st.fresh || ex.timed) continue;
-    const xs = liftReadIn(M, id);
-    // Within reach of a record needs a record to be near: a lift's first sessions set its baseline, every set a PR.
-    if (xs.length < REACH_FROM) continue;
-    const last = xs[xs.length - 1];
-    if (!last || last.light || last.deload) continue;
-    // The top set: the heaviest, then the most reps at it.
-    const p = last.pts
-      .filter(q => q.r > 0)
-      .reduce<ExPoint | null>(
-        (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),
-        null
-      );
-    if (!p) continue;
-    const h = prSoFar();
-    for (const x of xs) if (!x.dropOnly) prAdd(h, x);
-    for (let k = 1; k <= REACH_REPS; k++) {
-      const pr = prOfSet(ex, h, prReadIn(M, ex, M.today()), [], { ...p, r: p.r + k });
-      if (pr) {
-        out.push({ id, p, k, type: pr.type });
-        break;
-      }
-    }
-  }
-  return out.sort((a, b) => a.k - b.k || EXIn(M, a.id).name.localeCompare(EXIn(M, b.id).name));
 }

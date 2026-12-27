@@ -17,7 +17,7 @@ import { LOAD_MODES, loadNote, loadWords } from './loads';
 import { lighter } from './formulas';
 import { fmtDate } from './format';
 import { chartReads, fmtE, setShort, setStr, trendLine } from './display';
-import { sessionTag, sessionWord } from './analytics';
+import { sessionTag, sessionWord } from './logindex';
 import { PLATE_MODES } from './gym';
 import { platesMode } from './library';
 import { B3, exBodyFlat, exMusLegend, exMusParts, exMusWords, mapView } from './map';

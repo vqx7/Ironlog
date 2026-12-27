@@ -7,7 +7,7 @@ import type { Plan } from './types';
 import type { Ask, ExerciseLike, Model, Why } from './model';
 
 import { UIn, liftModelIn } from './model';
-import { IDXIn, liftReadIn, loadUnitIn } from './analytics';
+import { IDXIn, liftReadIn, loadUnitIn } from './logindex';
 import { capOfIn, gymRackIn, gymStepIn, loadFloorIn, loadsFloorAt, plateGridIn, rackGapIn, rackTolIn } from './gym';
 import {
   EQUIP_STEP,
@@ -18,6 +18,7 @@ import {
   inUnitIn,
   kgOfIn,
   onStep,
+  otherUnitIn,
   planStepUnit,
   stepReadIn,
   toDIn,
@@ -120,7 +121,9 @@ function unitSnap(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, down?: boole
   if (gymRackIn(M, ex, plan)) return rackSnapIn(M, ex, plan, res);
   const nw = unitGridIn(M, ex, plan, res.top, res.w, down);
   if (nw == null || Math.abs(nw - res.w) < EPS) return res;
-  return moveIn(M, ex, plan, res, nw, 'unit');
+  // The same load to all but the last digit shown is not another one, so its target stands and nothing is said of it.
+  const step = loadGridIn(M, ex, plan);
+  return Math.abs(nw - res.w) <= OFF_STEP * step + EPS ? onLoad(res, nw) : moveIn(M, ex, plan, res, nw, 'unit');
 }
 
 /* The spacing of the loads that exist for a lift, in kg: its own step, the plan's, Your gym's rack,
@@ -178,7 +181,10 @@ export function unitGridIn(
     const k = (inUnitIn(M, v) - o) / st;
     return Math.abs(k - Math.round(k)) > OFF_STEP;
   };
-  if (!off(top) || !off(w) || hereIn(M, ex, top)) return null;
+  if (hereIn(M, ex, top)) return null;
+  // As good as on the step already (122.5 kg is 270.07 lb): that load itself, which the screen says and a bar holds.
+  if (!off(w)) return kgOfIn(M, at(Math.round((inUnitIn(M, w) - o) / st)));
+  if (!off(top)) return null;
   /* Which step. A lighter day, a deload or a return after a break takes
      the step below; anything else the nearest. Never under the floor (the
      empty bar on a full-bar lift typed as the total, else one step on a
@@ -444,7 +450,10 @@ function listSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
    on the exercise, the step is the largest common rack spacing that every
    load logged on it fits: 12, 14 and 16 kg is a rack in 2 kg steps, 12.5 and
    15 one in 2.5. Loads that fit both (10, 20) keep the default. Steps are
-   read in the unit on screen, since that is what the rack is labelled in.
+   read in the unit on screen, since that is what the rack is labelled in,
+   and from the loads entered in it: a 40 lb kettlebell is no bell of a rack
+   in kg, so it says nothing of that rack's spacing, and one logged only in
+   the other unit reads as one with nothing logged.
    It is asked only of a dumbbell or kettlebell lift (its callers test
    rackKind first), as the ! after rackKind says, and toD of a number is a
    number, as the other ! says. With nothing logged yet, the load in hand
@@ -489,7 +498,7 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
       g: number | null = null;
     for (const x of xs.slice(-RACK_READ_N).reverse()) {
       const own: number[] = [];
-      for (const p of x.pts) if (p.w > 0) own.push(toDIn(M, p.w)!);
+      for (const p of x.pts) if (p.w > 0 && !otherUnitIn(M, p.u)) own.push(toDIn(M, p.w)!);
       if (!own.length) continue;
       const f = fitD([...ws, ...own]);
       if (ws.length && f !== g) {
@@ -501,8 +510,8 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
     }
     I._rack[key] = ws.length ? fit(ws) : null;
   }
-  const logged = xs.some(x => x.pts.some(p => p.w > 0));
-  const d = logged || at == null || !(at > 0) ? null : toDIn(M, at);
+  const logged = xs.some(x => x.pts.some(p => p.w > 0 && !otherUnitIn(M, p.u)));
+  const d = logged || at == null || !(at > 0) || !hereIn(M, ex, at) ? null : toDIn(M, at);
   if (d != null) return fit([d]);
   /* Nothing logged and no load to read: the spacing any load would first be read on, the equipment's default where it
      has one (2 kg dumbbells), else the rack's largest (4 kg kettlebells), so the step a lift says before its first

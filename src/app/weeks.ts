@@ -22,7 +22,7 @@ import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE, lighterSets } from './fo
 import { sessCmp } from './records';
 import { firstDate } from './charts';
 import { fmtDateFrom } from './format';
-import { IDXIn, dateIndexIn, weekSessionsIn } from './analytics';
+import { IDXIn, dateIndexIn, weekSessionsIn } from './logindex';
 import { MK, REGIONS } from './library';
 import { BLOCK_WEEKS_DEFAULT } from './layout';
 import { isOver, isShort, measureIn, planNowIn, targetOnIn, targetNowIn } from './targets';

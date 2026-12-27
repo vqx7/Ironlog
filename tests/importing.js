@@ -104,7 +104,9 @@ const done = (id, date, i, R, lifts, w = 100) => ({
         go: q('[data-act="impGo"]')[0] || '',
         off: !!document.querySelector('#modal [data-act="impGo"]')?.disabled,
         unit: m.unit,
-        known: m.unitKnown
+        known: m.unitKnown,
+        lost: q('details li').join('; '),
+        tiles: q('.kpi')
       };
     });
   };
@@ -227,7 +229,7 @@ const done = (id, date, i, R, lifts, w = 100) => ({
   await part('2', async () => {
     // Notes. Each case: the lines, the weigh-ins expected, and the sets the lifts keep.
     const N = 'Dec 10\n';
-    for (const [text, want, sets, what] of [
+    for (const [text, want, sets, what, unread] of [
       [`${N}Bodyweight 182\nBench press 185x8, 185x7`, [['12-10', 182]], 2, 'before the lifts'],
       [`${N}Bench press 185x8, 185x7\nBodyweight: 182.4`, [['12-10', 182.4]], 2, 'after a lift, with a colon'],
       [`${N}Bench press 185x8\nBW 182 lb`, [['12-10', 182]], 1, 'BW, with its unit'],
@@ -242,6 +244,22 @@ const done = (id, date, i, R, lifts, w = 100) => ({
         "on the date's line"
       ],
       [`${N}Weight 182\nBench press 185x8`, [['12-10', 182]], 1, 'Weight, before any lift'],
+      [
+        `${N}Upper\nBodyweight 182\nBench press 185x8, 185x8`,
+        [['12-10', 182]],
+        2,
+        "after the workout's name on a line of its own",
+        'Upper'
+      ],
+      [`${N}Upper\nBodyweight 82\nBench press 185x8`, [['12-10', 82]], 1, 'the same, in kilograms', 'Upper'],
+      [
+        `${N}Bench press 185x8, 185x8\nBodyweight 182`,
+        [['12-10', 182]],
+        2,
+        'after a lift, with nothing but the number'
+      ],
+      [`${N}Upper\nBench press 185x8`, [], 1, 'a line with no sets before a lift is listed, not dropped', 'Upper'],
+      [`${N}Push-ups\nBW 50`, [], null, 'BW 50 under a lift is no weigh-in'],
       [`${N}Pull-ups\nBW x 12\nBW x 10`, [], 2, 'BW under a lift is its sets'],
       [`${N}Pull-ups BW x 12, BW x 10`, [], 2, 'BW with reps is a set'],
       [`Dec 10 bench press weight 185\n8, 8, 8`, [], null, "a lift's weight on the date's line is no weigh-in"]
@@ -256,10 +274,20 @@ const done = (id, date, i, R, lifts, w = 100) => ({
         n: window.__ironlog.state.sessions.reduce((a, s) => a + s.ex.reduce((c, e) => c + e.sets.length, 0), 0),
         day: window.__ironlog.state.sessions.map(s => s.dayName)
       }));
-      ok(JSON.stringify(got.b) === JSON.stringify(want) && (sets == null || got.n === sets), `2. notes: ${what}`, {
-        got,
-        said: r.said.slice(0, 500)
-      });
+      const one = r.tiles.some(x => /^1[a-z]+s$/.test(x));
+      ok(
+        JSON.stringify(got.b) === JSON.stringify(want) &&
+          (sets == null || got.n === sets) &&
+          (unread == null || r.lost.includes(unread)) &&
+          !one,
+        `2. notes: ${what}`,
+        {
+          got,
+          lost: r.lost,
+          tiles: r.tiles,
+          said: r.said.slice(0, 500)
+        }
+      );
       await ev(() => window.__ironlog.ui.modal && window.__ironlog.ACT.mClose());
     }
   });
@@ -465,7 +493,11 @@ const done = (id, date, i, R, lifts, w = 100) => ({
       r.days
     );
     const apart = screensApart(here, there);
-    ok(Object.keys(here).length === 4 + 2 * 9, '5. (the reading covers four tabs, and nine lifts with their sheets and targets)', Object.keys(here));
+    ok(
+      Object.keys(here).length === 4 + 2 * 9,
+      '5. (the reading covers four tabs, and nine lifts with their sheets and targets)',
+      Object.keys(here)
+    );
     ok(!apart.length, '5. a log brought in reads on every screen as the same log written here', apart);
   });
 

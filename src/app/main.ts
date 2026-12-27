@@ -52,6 +52,9 @@ import {
   TEMPLATES,
   tplCountLine,
   trainOn,
+  weekLong,
+  workoutPlaces,
+  onWeekdays,
   withPlanSets
 } from './routines';
 import {
@@ -84,7 +87,7 @@ import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
 import { impDate, impFromTable, impFromText, impHeader, impNorm, impRows, impTextSets, impXlsx } from './importing';
 import { fmtDate, rangeWords, repSpan, sessTm } from './format';
-import { sessionWord } from './analytics';
+import { sessionWord } from './logindex';
 import { avgWeeksTxt } from './weeks';
 import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
@@ -824,6 +827,9 @@ function exposeForTests(): void {
     withPlanSets,
     dropStarter,
     trainOn,
+    weekLong,
+    workoutPlaces,
+    onWeekdays,
     planItemOf,
     nextTrainIdx,
     pmNameOf,
