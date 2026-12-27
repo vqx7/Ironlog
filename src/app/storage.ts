@@ -957,10 +957,12 @@ export function demoRestore(): void {
   };
   state.settings = normalize({ ...state, settings: { ...S, ...keep } }).settings;
 }
-/** Takes the demo out of the log an empty account is about to take, with the settings it changed; true when there was one. */
+/** Takes the demo out of the log an empty account is about to take, with the settings it changed; true when there was one. The log without it is a new one, so nothing read from the demo is shown again (live.ts). */
 export function demoOut(): boolean {
   if (!hasDemo(state)) return false;
-  stripDemo(state);
+  const own = { ...state };
+  stripDemo(own);
+  setState(own);
   demoRestore();
   return true;
 }

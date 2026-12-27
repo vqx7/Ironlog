@@ -4,6 +4,13 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.97.1
+
+- A workout from your other phone counts at once. When one came in from another phone, or you signed in on a phone you had already
+  set up, "Today", "Stats", your records and the next weights kept the old numbers until you reopened the app or saved
+  something: "0/4 workouts this week" with two done, or 185 lb again after you had earned 195. Your log itself was
+  complete. This came in with 2.96. Whatever way your log changes, every number is now read from it as it is.
+
 ## 2.97
 
 - "Done" works the first time. If the app saved while its question was open, "Skip the Rest" and "Log" could say they

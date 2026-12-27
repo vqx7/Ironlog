@@ -153,18 +153,25 @@ export const LIVE: Model = {
   c: freshCaches()
 };
 
-/* LIVE's caches hold what was read on one day.
-   They were dropped only when the log changed, so a page left open past
+/* LIVE's caches hold what was read from one log, on one day.
+   Every place that replaced the log had to remember to drop them, and the sync of the account's rows did not: a
+   workout taken in from another phone, or the account's log at a sign-in, was in History while the week's count, the
+   records and the next weight stayed the old log's until the app was reopened.
+   They were also dropped only when the log changed, so a page left open past
    midnight kept yesterday's readings of days and weeks back ("No clear
    change yet" beside "Last done Sep 22, 4 weeks ago") until the next change.
-   Every call through an adapter drops them once the clock has left the day
-   they were built on; read with Date.now() alone, since an adapter runs
-   thousands of times a draw. The first call builds the day's bounds. */
+   Every call through an adapter drops them once the log is another one than
+   they were read from, or the clock has left the day they were built on;
+   read with Date.now() alone, since an adapter runs thousands of times a
+   draw. The first call builds the day's bounds. A change made to the log in
+   place is the same log, and drops them itself (invalidate). */
+let readFrom: Model['s'] | null = null;
 let dayFrom = 0;
 let dayTo = 0;
-function cachesForToday(): void {
+function cachesForNow(): void {
   const now = Date.now();
-  if (now >= dayFrom && now < dayTo) return;
+  if (state === readFrom && now >= dayFrom && now < dayTo) return;
+  readFrom = state;
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   dayFrom = d.getTime();
@@ -173,10 +180,10 @@ function cachesForToday(): void {
   invalidateIn(LIVE);
 }
 
-/** A function of the model as the app calls it: LIVE, its caches of today, then every argument as given. */
+/** A function of the model as the app calls it: LIVE, its caches of this log and today, then every argument as given. */
 export function live<A extends unknown[], R>(f: (M: Model, ...args: A) => R): (...args: A) => R {
   return (...args) => {
-    cachesForToday();
+    cachesForNow();
     return f(LIVE, ...args);
   };
 }

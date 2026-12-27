@@ -703,6 +703,14 @@ library versions come from config too; any other outside address must be listed 
 
 **Tests:** `tests/r49.js`, `tests/hygiene.js`.
 
+**What the app says is read from the log the phone holds now** (2.97.1, NEW-536). What is read from the log (the week's count, the
+records, trends, the next weight) is kept until it no longer holds, and there is one place that knows when: `live.ts`,
+which drops it once the log is another one than it was read from, or the day has changed. A log is replaced whole
+(`setState`) by whatever takes one in: another phone, another tab, a sign-in, a backup, Undo, "Erase Everything", the demo
+taken out. Only a change made inside the log drops it itself, through `act`. Nothing else has to remember to.
+
+**Tests:** `tests/storage-sync-account.js` S-37, on the packaged app.
+
 ## K. Modules
 
 new code goes in `src/app/` as strict TypeScript: no `any`, every cast and `!` with a comment saying

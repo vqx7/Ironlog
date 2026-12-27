@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.25-r155">
+<meta name="app-build" content="2026.12.27-r156">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2549,8 +2549,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.97";
-  var APP_VERSION = "2026.12.25-r155";
+  var DISPLAY_VERSION = "2.97.1";
+  var APP_VERSION = "2026.12.27-r156";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -6547,7 +6547,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function demoOut() {
     if (!hasDemo(state)) return false;
-    stripDemo(state);
+    const own2 = { ...state };
+    stripDemo(own2);
+    setState(own2);
     demoRestore();
     return true;
   }
@@ -12338,11 +12340,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     today,
     c: freshCaches()
   };
+  var readFrom = null;
   var dayFrom = 0;
   var dayTo = 0;
-  function cachesForToday() {
+  function cachesForNow() {
     const now3 = Date.now();
-    if (now3 >= dayFrom && now3 < dayTo) return;
+    if (state === readFrom && now3 >= dayFrom && now3 < dayTo) return;
+    readFrom = state;
     const d3 = new Date(now3);
     d3.setHours(0, 0, 0, 0);
     dayFrom = d3.getTime();
@@ -12352,7 +12356,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function live(f3) {
     return (...args) => {
-      cachesForToday();
+      cachesForNow();
       return f3(LIVE, ...args);
     };
   }

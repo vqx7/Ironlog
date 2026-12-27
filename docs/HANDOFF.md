@@ -22,13 +22,17 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 - **2.97** (#169, build r155) was merged by V on 2026-12-27, with exactly the commit that was checked (8f09ffd0). It is live once
   he presses "Approve and deploy" on main's run 52117307627 and that run's `live` job passes; until then the site is 2.96.
   CHANGELOG.md says what it holds; docs/RULES.md holds its rules ("The next load", looking back). Nobody has used it on a real iPhone.
+- **2.97.1** (build r156, on the branch `r156`) is one fault's fix and the documents that waited for the next change to the code: after a
+  workout came in from another phone, or a sign-in on a phone already set up, the numbers on screen stayed old (NEW-536), in the live
+  2.96 and in 2.97. It is a release of its own because it corrects numbers the live app shows wrong, where V's "No, all in 2.98" was about
+  the training changes; whether it goes out now or with 2.98 is his choice.
 - **2.96** is one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
   V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
 - **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0), each from one page of
-  rules an independent checker has attacked. No small release between: asked again on 2026-12-27, V chose everything in 2.98. The whole app was read as
+  rules an independent checker has attacked. No small release of training changes between: asked again on 2026-12-27, V chose everything in 2.98. The whole app was read as
   one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
   every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
@@ -85,12 +89,15 @@ the session started from an old copy.
    the checks that hold it alone. Each check that goes is named with what covers it, and V sees the list first. What is known for it: of 110 runs that failed
    on GitHub from 2026-10-02 to 2026-12-27, the packaged copy's second pass alone found one fault of the app (NEW-180, the phone
    asked twice to keep the log); a suite failed
-   in WebKit alone 46 times, faults and tests both, so that run stays. `logJoinedDraft`,
+   in WebKit alone 46 times, faults and tests both, so that run stays. The old saving's tests hid a fault by running on it (NEW-536), so
+   they are moved to a stand-in that has the account's rows rather than deleted: tried on 2026-12-27, most of `tests/storage-sync.js`
+   passes there unchanged (NEW-537 and NEW-538 are what else it showed). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
-5. 2.98, "More kinds of plans": lines of sets, percentages, the all-out last set, two offers (NEW-532, NEW-533), one practical load step a lift
+5. 2.98, "More kinds of plans": lines of sets, percentages, the all-out last set, the same workout three times in a row asking for something else on the fourth (NEW-532, NEW-533), one practical load step a lift
    (NEW-531), a weight missed three times running (NEW-534), and old deletions and errors cleared on time (NEW-516, NEW-517). Its rules
-   are finished first, read by someone who didn't write them, and agreed by V. No code before that. Then the screens as one, 3.0: what
+   were read by someone who didn't write them and agreed by V on 2026-12-27; it is built next, on a branch of its own, its contents closed. The
+   screens for the new kinds of sets wait for V's OK on their drawings. Then the screens as one, 3.0: what
    was planned as 3.1 to 3.6, from one page of its rules in the same way.
 6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
    2026-12-26, so he copies none by hand.
