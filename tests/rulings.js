@@ -222,9 +222,12 @@ const A = [
       // I. The coach: a first line with no sessions, and missed weeks said first.
       put([]);
       out.I1 = L.coach().text;
-      // Trained the four weeks from Sep 14, then only once in the four weeks before this one (Oct 5 to Nov 1).
-      put(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-11-03'].map((d, i) => ses('i' + i, d, [['bench', 100, [10, 10, 10]]])));
+      // Trained the four weeks from Sep 14, then every other week in the four weeks before this one (Oct 5 to Nov 1).
+      put(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-10-20', '2026-11-03'].map((d, i) => ses('i' + i, d, [['bench', 100, [10, 10, 10]]])));
       out.I2 = L.coach().text;
+      // Trained once in them, then three weeks off and back this week: a break, judged from the return.
+      put(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-11-03'].map((d, i) => ses('i' + i, d, [['bench', 100, [10, 10, 10]]])));
+      out.I2b = L.coach().text;
       put(lift('bench', flat.slice(0, 4).map(([w], i) => [w + 2.5 * i, [10, 10, 10]])));
       out.I3 = L.coach().text;
       return out;
@@ -261,6 +264,7 @@ const A = [
     if (run('I')) {
       ok(/first session/.test(r.I1), 'I. with no sessions the coach asks for a first session', r.I1);
       ok(/trained in \d of the last \d weeks/.test(r.I2), 'I. two or more of the last 4 weeks missed are said first', r.I2);
+      ok(!/trained in \d of the last/.test(r.I2b), 'I. (control) back this week after three weeks off: nothing is said of the weeks away', r.I2b);
       ok(!/trained in \d of the last/.test(r.I3), 'I. (control) training every week says nothing about missed weeks', r.I3);
     }
     ok(!D.errors.length, 'E to I. no page errors', D.errors);

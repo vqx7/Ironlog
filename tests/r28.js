@@ -256,7 +256,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // Workout preview: its title counts the day's exercises, never the lifts stalled or "flagged" (V, 2026-12-13: a count
     // of stuck lifts only discourages). One lift of the demo's day is made to fall week after week, so a count of such lifts would show here.
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate();
-      const R = L.activeRoutine(), id = R.days[L.cycleState(R).next].items[0].exId; let k = 0; L.state.sessions.forEach(s => s.ex.forEach(b => { if (b.exId === id) b.sets = [k++, 0, 0, 0, 0].map((_, i, a) => ({ w: 80 - 2.5 * a[0], r: 8, rir: null, warm: false, drop: false })); }));
+      const R = L.activeRoutine(), id = R.days[L.cycleState(R).next].items[0].exId; let k = 0; const first = L.state.sessions.find(s => s.ex.some(b => b.exId === id)); L.state.sessions.unshift(...[14, 7].map(n => ({ ...JSON.parse(JSON.stringify(first)), id: first.id + 'b' + n, date: L.addDays(first.date, -n) }))); L.state.sessions.forEach(s => s.ex.forEach(b => { if (b.exId === id) b.sets = [k++, 0, 0, 0, 0].map((_, i, a) => ({ w: 80 - 1.25 * a[0], r: 8, rir: null, warm: false, drop: false })); }));
       L.invalidate(); L.ui.tab = 'today'; L.render(); });
     const pv = await ev(() => { const L = window.__ironlog; const d = document.querySelector('#view > [data-mkey="session"]'); const rows = d ? d.querySelectorAll('.pvi').length : 0;
       return d ? { sub: d.querySelector('.sec-s').innerText, rows, stalled: d.querySelectorAll('.pvi .tag.yellow').length } : null; });

@@ -148,8 +148,15 @@ import {
   gymRack,
   hardCredit,
   hasTarget,
+  holds,
   measure,
   ownTarget,
+  prBefore,
+  prRead,
+  pushes,
+  readLoad,
+  scored,
+  shortMuscles,
   setsAdvice,
   targetNow,
   targetOn,
@@ -256,6 +263,8 @@ import {
   asked,
   lastRFor
 } from './live';
+import { bodyGoal, bodyRate } from './trend';
+import { ownBand } from './targets';
 import { joinExercises, keepExtra, normalize, plainTemplate, starterRoutine, starterSigs } from './normalize';
 import {
   APP_INSTALLED,
@@ -659,8 +668,18 @@ function exposeForTests(): void {
     sessionMuscles,
     TRACK_ONLY,
     hasTarget,
+    holds,
     measure,
     ownTarget,
+    ownBand,
+    bodyRate,
+    bodyGoal,
+    prBefore,
+    prRead,
+    pushes,
+    readLoad,
+    scored,
+    shortMuscles,
     setsAdvice,
     targetNow,
     targetOn,

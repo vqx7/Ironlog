@@ -48,20 +48,20 @@ const readAll = () => {
   return out;
 };
 
-// Each lift the app calls stalled, as its own card and its workout say it (2.90: never listed on Stats), with the date of
-// its last session, and each PR Records lists (a lift's latest of the last 4 weeks, or the latest ever) with its date,
+// Each lift the app says shows no gain, as its own card and its workout say it (2.90: never listed on Stats), with the date
+// of its last session, and each PR Records lists (a lift's latest of the last 4 weeks, or the latest ever) with its date,
 // the shown dates read back to days.
-const stallsAndPRs = () => {
+const noGainsAndPRs = () => {
   const L = window.__ironlog;
   L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   const iso = {}; for (let k = 0; k < 800; k++) { const d = L.addDays(L.today(), -k); if (!(L.fmtDate(d) in iso)) iso[L.fmtDate(d)] = d; }
-  const stalls = L.stalledIds().map(id => { const st = L.IDX().exStats[id]; return { name: L.EX(id).name, last: st ? st.last.date : null }; });
+  const flat = Object.entries(L.IDX().exStats).filter(([, st]) => st.trend.word === 'flat').map(([id, st]) => ({ name: L.EX(id).name, last: st.last.date }));
   const prs = [...document.querySelectorAll('#sec-records .prrow')].map(r => ({ name: r.querySelector('b').textContent.trim(), date: iso[r.querySelector('.prv small').textContent.trim()] }));
-  return { stalls, prs };
+  return { flat, prs };
 };
-// A lift called stalled with a PR in Records dated after its last session.
-const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name && p.date > st.last));
+// A lift said to show no gain with a PR in Records dated after its last session.
+const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p.date > st.last));
 
 (async () => {
   const { engine } = require('./h');
@@ -122,9 +122,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     // 6. Nothing claims a number the log cannot support.
     ok(!/in the 4 weeks before/.test(r.dashText) || r.r4.back,
       'a comparison with the 4 weeks before appears only when the log covers them', { back: r.r4.back });
-    // 7. A lift is not stalled beside a newer PR of its own (r53, the fifth review).
-    const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.prs.length > 0 && sp.stalls.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift called stalled has a PR in Records after its last session', sp);
+    // 7. A lift is not said to show no gain beside a newer PR of its own (r53, the fifth review).
+    const sp = await P.page.evaluate(noGainsAndPRs);
+    ok(sp.prs.length > 0 && sp.flat.every(x => x.last) && sp.prs.every(x => x.date) && clashes(sp).length === 0, 'no lift said to show no gain has a PR in Records after its last session', sp);
     ok(!P.errors.length, 'no page errors (ordinary log)', P.errors);
     await P.ctx.close();
   }
@@ -186,82 +186,88 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     await P.ctx.close();
   }
 
-  // ---- A PR on a day left out of a stall (r53, the fifth review: a PR is a PR whenever it happens, V 2026-10-18). Bench press, back squat
-  // and Romanian deadlift at 100 x 8 for four sets every Thursday for six weeks, all three flat; then a Lighter day with the bench at 105 x 8,
-  // one set, and a session where the squat stopped after one set of 105 x 8 (trimmed): each a weight PR on a session the stall leaves out.
+  // ---- A PR on an odd day, and "No gain" (r53, the fifth review: a PR is a PR whenever it happens, V 2026-10-18). Bench press, back squat
+  // and Romanian deadlift at 100 x 8 for four sets every Thursday for ten weeks, all three flat; then a Lighter day with the bench at 105 x 8,
+  // one set, and a session where the squat stopped after one set of 105 x 8 (trimmed): each a weight PR.
   {
     const P = await open(FILE, { browser, clock: '2026-10-14T10:00:00' });
     await P.page.evaluate(() => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.hidden = []; s.injuries = []; s.draft = null;
       const set = w => ({ w, r: 8, rir: 1, done: true });
       const ses = (id, date, ex, light) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, light: !!light, notes: '', ex });
-      s.sessions = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'].map((d, i) => ses('f' + i, d, ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(100), set(100), set(100), set(100)] }))));
+      s.sessions = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(k => L.addDays('2026-10-08', -7 * k)).map((d, i) => ses('f' + i, d, ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(100), set(100), set(100), set(100)] }))));
       s.sessions.push(ses('l', '2026-10-10', [{ exId: 'bench', rr: [6, 10], sets: [set(105)] }], true));
       s.sessions.push(ses('t', '2026-10-11', [{ exId: 'backSquat', rr: [6, 10], cut: true, sets: [set(105)] }]));
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); });
-    const sp = await P.page.evaluate(stallsAndPRs);
-    ok(sp.stalls.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Records, and neither lift is called stalled beside it (the deadlift, flat, still is)', sp);
-    ok(!P.errors.length, 'no page errors (a PR on a day left out of a stall)', P.errors);
+    const sp = await P.page.evaluate(noGainsAndPRs);
+    ok(sp.flat.length === 1 && sp.prs.length >= 2 && clashes(sp).length === 0, 'a weight PR on a Lighter Day and one on a trimmed session are in Records, and neither lift is said to show no gain beside it (the deadlift, flat, is)', sp);
+    ok(!P.errors.length, 'no page errors (a PR on an odd day)', P.errors);
     await P.ctx.close();
   }
 
-  // ---- A lighter week, wherever it is named (r54, from the audit V asked for: Stats read lighter weeks by hard sets, the weekly averages by
-  // the sessions' labels and the deload suggestion by what the lifts did, so one week could be lighter on one screen and not on the next).
-  // Bench press, back squat and Romanian deadlift flat at 100 x 8, 8, all three stalled, in two logs: a week with nothing trained two weeks
-  // ago, and four days a week with Deload week tapped on a Wednesday, its Thursday and Friday done at 90 for one set.
+  // ---- A lighter week, wherever it is named (r54, from the audit V asked for: Stats, the weekly averages and the coach each read lighter
+  // weeks their own way, so one week could be lighter on one screen and not on the next). Three logs of bench press, back squat and Romanian
+  // deadlift: all three going down with a week nothing was trained two weeks ago; four full days a week, all three holding, with the last
+  // Thursday and Friday a deload at 90 for one set; and those same weeks with no deload, where one is offered (2.97: never due).
   {
     const lighterScreens = () => { const L = window.__ironlog;
+      L.ui.tab = 'today'; L.render();
+      const ban = ((document.querySelector('#view .kban.k-deload') || {}).textContent || '').replace(/\s+/g, ' ').trim();
       L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      // The last lighter week and the main lifts stalled at once, as the coach reads them (2.90: Stats lists no stalls).
-      const lwk = L.lastLighterWeek();
-      const big = L.fatigueStalls(L.stalledIds()).length;
+      // The last lighter week as the coach reads it, and how many main lifts are down at once.
+      const lwk = L.lastLighterWeek(), o = L.lighterOffer();
+      const down = Object.values(L.IDX().exStats).filter(x => x.trend.word === 'down').length;
       const change = (document.getElementById('dashSummary') || {}).textContent || '';
       // The weeks the muscles' averages read, as the line over their bars says them (since 2.94 in its i, item 170 b).
       const ap = document.getElementById('avgLine'), ai = ap && ap.querySelector('.tipi');
       const radar = ap ? `${ap.textContent} ${ai ? ai.dataset.tip : ''}`.replace(/\s+/g, ' ') : '';
-      return { lw: lwk && lwk.weeks != null ? { weeks: lwk.weeks, kind: lwk.kind === 'rest' || lwk.kind === 'off' ? lwk.kind : '' } : null, big, change, radar, none: !!lwk && lwk.weeks == null };
+      return { lw: lwk && lwk.weeks != null ? { weeks: lwk.weeks, kind: lwk.kind === 'rest' || lwk.kind === 'off' ? lwk.kind : '' } : null, down, offer: o && o.k, n: o && o.n, ban, change, radar };
     };
+    const mid = dl => ['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05'].flatMap(mon => [0, 1, 3, 4].map(k => {
+      const d = new Date(Date.parse(mon + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10), on = dl && mon === '2026-10-05' && k >= 3; return [d, on ? 1 : 2, on ? 90 : 100, on ? 'deload' : '']; }));
     const logs = {
-      off: ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-08'].map(d => [d, 2, 100, '']),
-      mid: [].concat(...['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05'].map(mon => [0, 1, 3, 4].map(k => {
-        const d = new Date(Date.parse(mon + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10); const dl = mon === '2026-10-05' && k >= 3; return [d, dl ? 1 : 2, dl ? 90 : 100, dl ? 'deload' : '']; })))
+      off: ['2026-08-06', '2026-08-13', '2026-08-20', '2026-08-27', '2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-08'].map((d, i) => [d, 2, 110 - 2 * i, '']),
+      mid: mid(true),
+      none: mid(false)
     };
     for (const [name, rows] of Object.entries(logs)) {
       const P = await open(FILE, { browser, clock: '2026-10-15T10:00:00' });
       await P.page.evaluate(rows => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.hidden = []; s.injuries = []; s.draft = null; s.deloadWeek = null;
+        // A routine of four days, so four workouts are its full week.
+        const R4 = L.routineFromTemplate('ul4'); s.routines = [R4]; s.activeRoutineId = R4.id;
         s.sessions = rows.map(([date, n, w, tag], i) => ({ id: 'q' + i, date, dayIdx: 0, dayId: null, dayName: tag ? 'Session (deload)' : 'Session', routineId: '', free: true, deload: tag === 'deload', notes: '',
           ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: Array.from({ length: n }, () => ({ w, r: 8, rir: tag ? 3 : 1, done: true })) })) }));
         L.state = L.normalize(s); L.invalidate(); L.saveNow(); }, rows);
       const r = await P.page.evaluate(lighterScreens);
-      const asks = /A deload week may help/.test(r.change);
-      ok(r.big >= 3 && (r.lw || r.none), `${name}: the log has three main lifts stalled at once, and a last lighter week the coach reads`, r);
-      ok(!(r.lw && r.lw.weeks <= 3 && asks), `${name}: no deload is suggested beside a lighter week in the last 3 weeks`, r);
-      ok(!(r.big >= 3 && !asks) || (r.lw && r.lw.weeks <= 4), `${name}: when three main lifts are stalled and no deload is suggested, a lighter week holds it back`, r);
+      const asks = /lighter week is an option/i.test(r.change) || /A lighter week\?/.test(r.ban);
+      if (name === 'none') ok(r.offer === 'weeks' && r.n === 7 && /7 full weeks without one/.test(r.ban) && !r.lw, 'none: seven full weeks and no lift up: Today offers a lighter week, and none is named as the last', r);
+      else {
+        ok(r.lw && r.lw.weeks <= 4 && (name !== 'off' || (r.lw.kind === 'off' && r.down === 3)), `${name}: the coach reads the lighter week, or the week off, of the last 4 weeks`, r);
+        ok(r.offer === null && !asks, `${name}: no lighter week is offered beside one in the last 4 weeks, ${name === 'off' ? 'with three main lifts down at once' : 'after six full weeks'}`, r);
+      }
       ok(!(r.lw && !r.lw.kind && r.lw.weeks <= 4) || /a lighter week left out/.test(r.radar), `${name}: a lighter week inside the muscles' 4 weeks is one their average says it left out`, r);
       ok(!P.errors.length, `no page errors (lighter week, ${name})`, P.errors);
       await P.ctx.close();
     }
   }
 
-  // ---- A lift on a break, wherever a stall is named (r64, the r63 audit's P-S2-2: a pull-up last done 39 days ago was Stuck on Stats and
-  // "has stalled" in the coach). Pull-ups flat at BW x 8 x 3 for seven weeks, then the bench trained; in one log the pull-ups end 39 days
-  // before today (a break), in the other 21 days. Stats' Stalls, the stalled lifts the coach reads and the coach's words name the same lifts.
-  for (const [name, shift, stalled] of [['on a break', 0, false], ['21 days ago', 18, true]]) {
+  // ---- A lift on a break, wherever "No gain" is said (r64, the r63 audit's P-S2-2: a pull-up last done 39 days ago was Stuck on Stats and
+  // "has stalled" in the coach). Pull-ups flat at BW x 8 x 3 for ten weeks, then the bench trained; in one log the pull-ups end 39 days
+  // before today (a break), in the other 21 days. The lift's word, its card on Stats and the coach name the same lifts.
+  for (const [name, shift, still] of [['on a break', 0, false], ['21 days ago', 18, true]]) {
     const P = await open(FILE, { browser, clock: '2026-10-26T10:00:00' });
     const r = await P.page.evaluate(shift => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.hidden = []; s.injuries = []; s.draft = null; s.deloadWeek = null;
       const plus = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
       const ses = (id, date, exId, w) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId, rr: [6, 10], sets: [0, 1, 2].map(() => ({ w, r: 8, rir: 1, done: true })) }] });
-      s.sessions = [...[0, 1, 2, 3, 4, 5, 6].map(i => ses('p' + i, plus('2026-08-06', 7 * i + shift), 'pullup', 0)), ...[0, 1, 2, 3].map(i => ses('q' + i, plus('2026-10-05', 5 * i), 'bench', 60 + 2.5 * i))];
-      s.bodyweights = [{ id: 'w1', date: '2026-08-01', kg: 80 }];
+      s.sessions = [...[-3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((i, k) => ses('p' + k, plus('2026-08-06', 7 * i + shift), 'pullup', 0)), ...[0, 1, 2, 3].map(i => ses('q' + i, plus('2026-10-05', 5 * i), 'bench', 60 + 2.5 * i))];
+      s.bodyweights = [{ id: 'w1', date: '2026-07-01', kg: 80 }];
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
-      return { ids: L.stalledIds().map(id => L.EX(id).name), coach: L.coach().text };
+      return { word: L.IDX().exStats.pullup.trend.word, coach: L.coach().text };
     }, shift);
-    const sp = await P.page.evaluate(stallsAndPRs);
-    const shown = sp.stalls.map(x => x.name);
-    // Its own card says it as the coach reads it: the lift's headline names a stall exactly when the coach's list holds it.
+    // Its own card says it as the coach reads it: the lift's headline says "No gain" exactly when its word is that.
     const card = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashEx = 'pullup'; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:lift'] = true; L.render(); return ((document.getElementById('sub-lift') || {}).textContent || '').replace(/\s+/g, ' '); });
-    ok(shown.join() === r.ids.join() && shown.includes('Pull-Up') === stalled && /[Ss]talled/.test(card.split('Best estimate')[0]) === stalled, `${name}: the pull-up is ${stalled ? '' : 'not '}called stalled on its card, as the stalled lifts the coach reads say`, { shown, ids: r.ids, card: card.slice(0, 200) });
-    ok(!/has stalled/.test(r.coach) || r.ids.some(n => r.coach.includes(n + ' has stalled') || r.coach.includes(n + ' is at the top')), `${name}: the coach names as stalled only a lift Stats lists`, r);
+    ok((r.word === 'flat') === still && /No gain over 9 weeks/.test(card.split('Best estimate')[0]) === still, `${name}: the pull-up is ${still ? '' : 'not '}said to show no gain on its card, as its word is`, { ...r, card: card.slice(0, 200) });
+    ok(/no gain/.test(r.coach) === (still && /^Pull-Up: no gain over 9 weeks/.test(r.coach)), `${name}: the coach says it of no lift Stats doesn't`, r);
     ok(!P.errors.length, `no page errors (a lift ${name})`, P.errors);
     await P.ctx.close();
   }
@@ -294,7 +300,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
   // weekStats itself; since r47 it reads IDX's weekHard instead of walking the
   // log. This states the old walk here, as an oracle, and holds the app to it on
   // random logs: warm-ups, drop sets, blank and high RIR, the same lift twice
-  // in a session, a lighter block, with Count RIR 4 to 5 as half a set off and
+  // in a session, a lighter block, with Count RIR 5 as Half a Set off and
   // on, and with RIR off.
   {
     const P = await open(FILE, { browser, clock: '2026-10-14T10:00:00' });
@@ -311,9 +317,9 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         L.state = L.normalize(s); L.invalidate();
         // The rule from its parts (r40's hardCredit): a hard set counts its credit
         // (a drop set half); with the setting on and RIR not off, any other working
-        // set past RIR 3 counts half of that; nothing else counts.
+        // set past RIR 4 counts half of that; nothing else counts.
         const half = !!L.state.settings.rirHalf && L.state.settings.rirMode !== 'off';
-        const credit = (q, e, day) => { if (L.isHard(q, e, day)) return L.setCredit(q); const work = !q.warm && +q.r > 0; if (!half || !work) return 0; const v = L.rirEst(q, e, day); return v != null && v > 3 ? L.setCredit(q) * 0.5 : 0; };
+        const credit = (q, e, day) => { if (L.isHard(q, e, day)) return L.setCredit(q); const work = !q.warm && +q.r > 0; if (!half || !work) return 0; const v = L.rirEst(q, e, day); return v != null && v > 4 ? L.setCredit(q) * 0.5 : 0; };
         const cur = L.weekStart(L.today()); let want = 0;
         for (const x of L.state.sessions) if (x.date >= cur && x.date <= L.addDays(cur, 6)) for (const b of x.ex) { const e = L.EX(b.exId); for (const q of b.sets) want += credit(q, e, x.date); }
         const got = L.weekStats().got; checked++;
@@ -326,19 +332,23 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
   }
 
   // ---- A muscle against its target, wherever it is read (r54, from the review: the coach, Stats' summary, Muscles, Volume, the map and a
-  // muscle's own headline each judged it themselves, so a muscle on plan could read below target in one and not another). On three logs:
-  // Strength 5 x 5 on Monday, Wednesday and Friday followed set for set (muscles on plan), the same with a bench set skipped (one below),
-  // and the starter routine with its last set of every lift skipped (several below).
+  // muscle's own headline each judged it themselves, so a muscle on plan could read below target in one and not another). On four logs:
+  // Strength 5 x 5 on Monday, Wednesday and Friday followed set for set (every muscle on target), the same with half the bench sets left
+  // out (chest below), the starter routine with its last set of every lift skipped (several below), and a rotation of six workouts done
+  // three a week, set for set, whose four weeks hold some workouts once and others twice (muscles on plan).
   {
     const P = await open(FILE, { browser, clock: '2026-10-15T10:00:00', realStarter: true });
-    for (const [name, kind] of [['on plan', 'str5'], ['one set skipped', 'str5cut'], ['sets skipped', 'starter']]) {
+    for (const [name, kind] of [['in full', 'str5'], ['bench sets left out', 'str5cut'], ['sets skipped', 'starter'], ['a long rotation', 'six']]) {
       const r = await P.page.evaluate((kind) => {
         const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.hidden = [];
         // The starter by name: the logs before it made Strength 5 x 5 active (until r55 the starter's log was made on it too).
         let R = S.routines.find(x => x.name === 'Upper / lower, 4 days') || L.activeRoutine();
         if (kind !== 'starter') { R = S.routines.find(x => x.name === 'Strength, 5 x 5') || L.routineFromTemplate('str5'); if (!S.routines.includes(R)) S.routines.push(R); }
+        if (kind === 'six') { const it = (exId, n) => ({ uid: 'x' + n, exId, sets: 5, repMin: 6, repMax: 10, rir: 2, rest: 120, ss: null });
+          const lifts = [['bench', 'incBench'], ['latPulldown', 'cableRow'], ['backSquat', 'legPress'], ['ohp', 'dbLateral'], ['dbCurl', 'pressdown'], ['rdl', 'lyingCurl']].map(d => d.filter(id => S.exercises.some(e => e.id === id)));
+          R = { id: 'R6', name: 'Six', schedule: 'cycle', days: lifts.flatMap((d, i) => [{ id: 'z' + i, name: 'Day ' + (i + 1), rest: false, items: d.map((id, k) => it(id, 10 * i + k)) }, { id: 'zr' + i, name: 'Rest', rest: true, items: [] }]) }; S.routines.push(R); }
         S.activeRoutineId = R.id;
-        S.settings.bands = Object.fromEntries(Object.entries(L.BANDS).map(([m, b]) => [m, b.slice()])); L.fitTargets(R);
+        S.settings.bands = Object.fromEntries(Object.entries(L.BANDS).map(([m, b]) => [m, b.slice()]));
         const tr = R.days.map((d, i) => i).filter(i => !R.days[i].rest && R.days[i].items.length);
         const out = []; let k = 0;
         for (let t = Date.parse('2026-09-14T12:00:00Z'); ; t += 864e5) {
@@ -347,7 +357,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
           let di;
           if (kind === 'starter') { di = (wd + 6) % 7; if (!tr.includes(di)) continue; } else { if (![1, 3, 5].includes(wd)) continue; di = tr[k % tr.length]; }
           const day = R.days[di];
-          out.push({ id: 'h' + k, date, dayIdx: di, dayId: day.id, dayName: day.name, routineId: R.id, notes: '', ex: day.items.map(it => ({ exId: it.exId, rr: [+it.repMin, +it.repMax], sets: Array.from({ length: +it.sets - (kind === 'starter' && date >= '2026-09-21' ? 1 : kind === 'str5cut' && k === 4 && it.exId === 'bench' ? 1 : 0) }, () => ({ w: 40 + 2.5 * k, r: +it.repMin, rir: +it.rir, done: true })) })) });
+          out.push({ id: 'h' + k, date, dayIdx: di, dayId: day.id, dayName: day.name, routineId: R.id, notes: '', ex: day.items.map(it => ({ exId: it.exId, rr: [+it.repMin, +it.repMax], sets: Array.from({ length: +it.sets - (kind === 'starter' && date >= '2026-09-21' ? 1 : kind === 'str5cut' && it.exId === 'bench' ? 3 : 0) }, () => ({ w: 40 + 2.5 * k, r: +it.repMin, rir: +it.rir, done: true })) })) });
           k++;
         }
         S.sessions = out; S.draft = null; L.state = L.normalize(S); L.invalidate(); L.saveNow();
@@ -371,27 +381,29 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const chips = [...document.querySelectorAll('#view .row')].filter(e => /^Below Target:/.test(txt(e))).flatMap(e => [...e.querySelectorAll('.chip')].map(x => txt(x))).sort();
         // The map's count on target, This week's planned sets, and Plan's header (r55, from the audit: 15 of 19 beside "Every muscle at target", and 46 beside 39).
         const mapSub = txt(document.querySelector('[data-mkey="map"] .sec-s')); const wk = txt(document.getElementById('wkSets'));
-        const allHard = R.days.every(d => d.items.every(it => +it.rir <= 3));
+        const allHard = R.days.every(d => d.items.every(it => +it.rir <= 4));
         L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.render(); const head = txt(document.querySelector('#view .ph .meta'));
-        const gap = m => L.bandOf(m)[0] - (a[m] || 0);
+        const gap = m => st[m].lo - st[m].v;
         const furthest = Object.keys(st).filter(m => st[m].st === 'under' && !L.injuredSet().has(m)).sort((x, y) => gap(y) - gap(x)).map(m => ML[m])[0] || '';
         return { under, plan, coach: c.text, why: c.why || '', act, furthest, rowsUnder, rowsPlan, volSub, heads, legend, chips, mapSub, wk, head, allHard };
       }, kind);
       const n = (re, s) => { const m = re.exec(s); return m ? +m[1] : 0; };
       const more = n(/(\d+) more below target/, r.coach);
-      const coachN = /^\S[^:]*: [\d.]+ hard sets? a week, target/.test(r.coach) ? 1 + more : 0;
-      ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5' ? r.under.length === 0 && r.plan.length > 0 : r.under.length === 1 && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
+      const coachN = /^\S[^:]*: [\d.]+ hard sets? a week, and your plan has [\d.]+\./.test(r.coach) ? 1 + more : 0;
+      ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5cut' ? r.under.includes('Chest') : kind === 'str5' ? !r.under.length && !r.plan.length : !r.under.length && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
       ok(JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.act === r.furthest && (!r.act || r.under.includes(r.act)) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachN === r.under.length,
         `${name}: Muscles' rows and its one action, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, act: r.act, furthest: r.furthest, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: coachN });
-      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle on plan, nothing stalled.' && r.plan.every(m => r.why.includes(m)))),
+      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'On track: every muscle on plan.' && (r.plan.length > 4 || r.plan.every(m => r.why.includes(m))))),
         `${name}: Muscles' rows, the map's legend and the coach name the same muscles on plan`, { plan: r.plan, rows: r.rowsPlan, legend: r.legend, coach: r.coach, why: r.why });
       ok(Object.entries(r.heads).every(([m, h]) => r.under.includes(m) ? / below your .* target\./.test(h) && !/on plan/.test(h) : r.plan.includes(m) ? / below your .* target, on plan\./.test(h) : !/ below your /.test(h)),
         `${name}: each muscle's own headline says below, on plan or neither, as the rest do`, r.heads);
       const onT = /(\d+) of (\d+) on target/.exec(r.mapSub);
-      ok(onT && +onT[1] === +onT[2] - r.under.length - r.plan.length && (!/^Every muscle at target/.test(r.coach) || onT[1] === onT[2]) && r.volSub === onT[0],
+      ok(onT && +onT[1] === +onT[2] - r.under.length - r.plan.length && (!/every muscle at target/.test(r.coach) || onT[1] === onT[2]) && r.volSub === onT[0],
         `${name}: the map and Muscles count on target every muscle the others do not name below target or on plan, a minimum of 0 met by nothing included`, { map: r.mapSub, muscles: r.volSub, under: r.under.length, plan: r.plan.length, coach: r.coach });
       const planHead = (/(\d+) planned sets a week/.exec(r.head) || [])[1], planWk = (/(\d+) hard sets planned|of (\d+) planned/.exec(r.wk) || []).slice(1).find(Boolean);
-      ok(!r.allHard || (planHead && planHead === planWk), `${name}: Plan's header plans the sets a week This week does, every planned set being hard`, { head: r.head, wk: r.wk });
+      // On a rotation that isn't a whole number of workouts a week, Plan's number is an average and says so.
+      const avg = /(\d+) planned sets a week on average/.test(r.head);
+      ok(!r.allHard || (planHead && (avg ? kind === 'str5' || kind === 'str5cut' || kind === 'six' : planHead === planWk)), `${name}: Plan's header plans the sets a week This week does, every planned set being hard, or says it is an average`, { head: r.head, wk: r.wk });
     }
     ok(!P.errors.length, 'no page errors (a muscle against its target)', P.errors);
     await P.ctx.close();
@@ -513,11 +525,11 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const kpi = [...document.querySelectorAll('#view .kpi')].find(k => /Best set/.test(k.textContent));
       const tile = kpi ? ((kpi.querySelector('.v') || {}).textContent || '').trim() : null;
       // The lift's own best, where the build has the one rule to read it by (2.75); the screens are compared on any build.
-      const best = L.bestSet ? L.bestSet('farmerHold') : undefined;
-      return { head, tile, best: best ? [best.w, best.r] : best === undefined ? 'none' : null };
+      const top = (L.allTimeBests('farmerHold') || {}).top;
+      return { head, tile, best: top ? [top.p.w, top.p.r] : null };
     });
     const said = /Best hold ([^.]*)\./.exec(r.head);
-    ok(said && said[1] === '30 for 5s' && (r.best === 'none' || (r.best && r.best[0] === 30 && r.best[1] === 5)) && (r.tile === null || r.tile === said[1]), "a hold's best set is one set on Stats: the headline's best hold, the tile's and the lift's own best (30 kg for 5 s, over 28 kg for 12 s) (L4-11)", { ...r, said: said && said[1] });
+    ok(said && said[1] === '30 for 5s' && r.best && r.best[0] === 30 && r.best[1] === 5 && (r.tile === null || r.tile === said[1]), "a hold's best set is one set on Stats: the headline's best hold, the tile's and the lift's own best (30 kg for 5 s, over 28 kg for 12 s) (L4-11)", { ...r, said: said && said[1] });
     ok(!P.errors.length, 'no page errors (the best set)', P.errors);
     await P.ctx.close();
   }
@@ -669,8 +681,8 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
 
   // ---- Stats' opening and Strength (2.90, V 2026-12-13): the coach's one change, as Today's Coach says it, and no
   // word or count read from the lifts up, stuck and down anywhere; Strength lists the lifts moving up, as many as Today's
-  // Lifts Moving counts, and the weak spots by muscle by the one rule (a clear trend falling, or flat with a lift
-  // stalled). On the demo, on four main lifts rising beside three flat, on a lift falling alone, and on one rising and
+  // Lifts Moving counts, and the weak spots by muscle by the one rule (its lifts going down, or with no gain in
+  // months). On the demo, on four main lifts rising beside three flat, on a lift falling alone, and on one rising and
   // one falling in the same muscle (REV20-4).
   {
     const logs = {
@@ -684,7 +696,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
       const P = await open(FILE, { browser, clock: '2026-11-16T10:00:00' });
       const r = await P.page.evaluate(lifts => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.hidden = []; S.injuries = []; S.draft = null; S.deloadWeek = null;
         if (!lifts) { L.makeDemo(); for (const x of S.sessions) delete x.demo; }
-        else S.sessions = [-35, -28, -21, -14, -7, 0].flatMap((k, i) => lifts.map(([exId, w0, dw], j) => ({ id: `v${i}_${j}`, date: L.addDays('2026-11-16', k), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+        else S.sessions = [-63, -56, -49, -42, -35, -28, -21, -14, -7, 0].flatMap((k, i) => lifts.map(([exId, w0, dw], j) => ({ id: `v${i}_${j}`, date: L.addDays('2026-11-16', k), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
           ex: [{ exId, rr: [6, 10], sets: [0, 1, 2].map(() => ({ w: w0 + dw * i, r: 8, rir: 2, done: true })) }] })));
         L.state = L.normalize(S); L.invalidate(); L.saveNow();
         const t = e => { if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('.tipi').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
@@ -700,10 +712,11 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
           else if (e.classList.contains('lrow') && g === 'moving up') up.push(e.dataset.ex);
           else if (e.classList.contains('lrow') && g === 'by muscle') weak.push(e.dataset.m);
         }
-        // The rule, read from the engine's muscle scores: a clear trend falling, or flat (not rising) with a lift stalled.
-        const ruleWeak = L.IDX().scores.filter(x => x.clear && x.score < 3 && (x.score <= -3 || x.stall)).map(x => x.m);
-        const v = L.verdict(); const co = L.coach();
-        return { pill, body, opening, act, oneLift: !!(co.act && co.act.sec === 'exercise'), strength, up, weak: weak.sort(), ruleWeak: ruleWeak.sort(), moving: L.liftsMoving().length, risingToday: rising ? +rising[1] : 0, v: { word: v.word, stalled: v.stalled.length, falling: v.falling.length }, coach: L.coach().text };
+        // The rule, read from the lifts' own words: any down and none up is falling; any with no gain, and none up or down, is no gain.
+        const words = {}; for (const [id, st] of Object.entries(L.IDX().exStats)) if (st.trend.word && !L.noE1(L.EX(id))) (words[L.EX(id).primary] || (words[L.EX(id).primary] = [])).push(st.trend.word);
+        const ruleWeak = Object.keys(words).filter(m => !words[m].includes('up') && (words[m].includes('down') || words[m].includes('flat')));
+        const n = w => Object.values(words).flat().filter(x => x === w).length, v = { up: n('up'), down: n('down'), flat: n('flat') }; const co = L.coach();
+        return { pill, body, opening, act, oneLift: !!(co.act && co.act.sec === 'exercise'), strength, up, weak: weak.sort(), ruleWeak: ruleWeak.sort(), moving: L.liftsMoving().length, risingToday: rising ? +rising[1] : 0, v, coach: L.coach().text };
       }, lifts);
       // A change about one lift is said on its card and in its workout (V, 2026-12-13), so Stats' opening leaves it out.
       ok((r.oneLift ? r.opening === '' : r.act === r.coach) && r.body === r.coach && ['Act now', 'One change', 'On track', 'Note'].includes(r.pill),
@@ -715,8 +728,8 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         `${name}: Strength's Moving Up lists as many lifts as Today's Lifts Moving counts`, r);
       ok(JSON.stringify(r.weak) === JSON.stringify(r.ruleWeak),
         `${name}: Strength's weak spots are the muscles the one rule names`, { weak: r.weak, rule: r.ruleWeak });
-      ok(!((r.v.stalled || r.v.falling) && /nothing stalled/.test(r.coach)) && !(r.v.word === 'Progressing' && /A deload week may help/.test(r.act)),
-        `${name}: the coach never says nothing is stalled beside a lift stalled or falling, nor a deload in a week of lifts rising`, { coach: r.coach, v: r.v });
+      ok(!(r.v.down && /On track/.test(r.coach)) && !(r.v.up >= r.v.down && /lighter week/i.test(r.act)),
+        `${name}: the coach never says "On track" beside a lift going down, nor a lighter week where as many lifts go up`, { coach: r.coach, v: r.v });
       ok(!P.errors.length, `no page errors (Stats' opening, ${name})`, P.errors);
       await P.ctx.close();
     }
@@ -724,18 +737,18 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
 
   // ---- More load, wherever it is said (2.97): Today's Load Due, Stats' getting-easier line and "due a step up", on Stats
   // and by the coach, are said only when the target beside them is at more load than last time; and Stats' Next Session
-  // asks a lift eased back in after an injury as Today does. Made-up lifters, one lift each, three or six Tuesdays.
+  // asks a lift eased back in after an injury as Today does. Made-up lifters, one lift each, three or ten Tuesdays.
   {
     const three = (w, r, rirs) => rirs.map(q => [[w, r, q], [w, r, q], [w, r, q]]);
-    const six = (w, rs) => Array.from({ length: 6 }, () => rs.map(r => [w, r, null]));
+    const ten = (w, rs) => Array.from({ length: 10 }, () => rs.map(r => [w, r, null]));
     const CASES = [
       ['225 x 8 with 1, 2, then 3 in reserve, 2 planned: the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [1, 2, 3])],
       ['225 x 8 with 2, 3, then 4 in reserve, 2 planned: two more than planned is not yet clearly easy, so the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 4])],
       ['225 x 8 with 2, 3, then 5 in reserve, 2 planned: clearly easy, so more weight', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 5])],
-      ['a lateral raise held at 10 lb x 15, the top of 12 to 15, where 5 lb more is too big a jump: more reps first', 'dbLateral', [3, 12, 15, 1], six(10, [15, 15, 15])],
-      ['a bench press held at 200 lb x 10, the top of 6 to 10: more weight', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10])],
-      ['a bench press held at its heaviest load, 200 lb x 10', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10]), { max: 200 }],
-      ['a bench press held at 200 lb x 8, inside 6 to 10', 'bench', [3, 6, 10, 1], six(200, [8, 8, 8])],
+      ['a lateral raise held at 10 lb x 15, the top of 12 to 15, where 5 lb more is too big a jump: more reps first', 'dbLateral', [3, 12, 15, 1], ten(10, [15, 15, 15])],
+      ['a bench press held at 200 lb x 10, the top of 6 to 10: more weight', 'bench', [3, 6, 10, 1], ten(200, [10, 10, 10])],
+      ['a bench press held at its heaviest load, 200 lb x 10', 'bench', [3, 6, 10, 1], ten(200, [10, 10, 10]), { max: 200 }],
+      ['a bench press held at 200 lb x 8, inside 6 to 10', 'bench', [3, 6, 10, 1], ten(200, [8, 8, 8])],
       ['eased back in after a shoulder injury', 'bench', [4, 6, 10, 2], three(185, 8, [2, 2, 2]), { ease: 'j_shoulder' }],
       ['on a deload day', 'bench', [4, 6, 10, 2], three(185, 8, [1, 2, 3]), { deload: true }],
       ['back after six weeks off', 'bench', [3, 6, 10, 2], three(185, 8, [1, 2, 3]), { ago: 43 }]
@@ -750,7 +763,7 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         S.sessions = rows.map((sets, i) => ({ id: 'h' + i, date: L.addDays('2026-11-10', -(o.ago || 7) - 7 * (rows.length - 1 - i)), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr: [plan[1], plan[2]], ps: plan[0], sets: sets.map(([w, r, rir]) => ({ w: w * LB, r, rir, done: true })) }] }));
         S.exercises = S.exercises.map(e => (e.id === ex ? { ...e, maxLoad: o.max ? o.max * LB : null } : e));
         S.breaks = o.deload ? [{ id: '2026-11-10', k: 'deload', from: '2026-11-10', to: '2026-11-10' }] : []; S.injuries = []; S.ease = o.ease ? [{ id: o.ease, on: '2026-11-08' }] : [];
-        // Every muscle's least at 0, so the coach reaches its line about a stalled lift.
+        // Every muscle's least at 0, so the coach reaches its line about a lift with no gain.
         for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]];
         L.state = L.normalize(S); L.invalidate();
         const txt = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -762,16 +775,16 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
         const card = document.querySelector('#sec-exercise .sec-b') || document.getElementById('view');
         out.easier = (/Getting easier at [^.]*\.(?: [^.]*\.)?/.exec(txt(card)) || [''])[0];
         out.head = L.exHeadline(ex).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        out.stalled = L.IDX().exStats[ex].stalled;
+        out.flat = L.IDX().exStats[ex].trend.word === 'flat';
         return out;
       }, [ex, plan, rows, o]);
       const at = t => { const m = /([\d.]+)\slb/.exec(t); return m ? +m[1] : null; };
       const up = at(r.today) > r.last;
-      const says = { chip: /Load Due/.test(r.chips), stats: /Room to add load/.test(r.easier), head: /due a step up/.test(r.head), coach: /due a step up/.test(r.coach) };
+      const says = { chip: /Load Due/.test(r.chips), stats: /Room to add load/.test(r.easier), head: /Its next target has more weight/.test(r.head), coach: /Its next target has more weight/.test(r.coach) };
       ok(at(r.today) != null && r.next === r.today, `More load: ${name}: Stats' Next Session is Today's target`, r);
       ok(up || !Object.values(says).some(Boolean), `More load: ${name}: with the target at the same load or less, no screen says to add any`, { ...says, ...r });
-      if (/more weight$/.test(name)) ok(up && (r.stalled ? says.head && says.coach : says.chip && says.stats), `More load: ${name}: with the target at more load, each screen says so`, { ...says, ...r });
-      if (/more reps/.test(name)) ok(!up && /Next: more reps\./.test(r.head) && /Next: more reps\./.test(r.coach), `More load: ${name}: Stats and the coach say the reps come next`, { ...says, ...r });
+      if (/more weight$/.test(name)) ok(up && (r.flat ? says.head && says.coach : says.chip && says.stats), `More load: ${name}: with the target at more load, each screen says so`, { ...says, ...r });
+      if (/more reps/.test(name)) ok(!up && r.flat && /for 15 or more in every set$/.test(r.next) && !/weight|Back Off/.test(r.head) && !/weight|Back Off/.test(r.coach), `More load: ${name}: the target beside them asks for the reps, and neither Stats nor the coach says anything else`, { ...says, ...r });
     }
     ok(!P.errors.length, 'no page errors (more load)', P.errors);
     await P.ctx.close();

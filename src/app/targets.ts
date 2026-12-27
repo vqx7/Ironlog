@@ -49,7 +49,7 @@ const usualLo = (m: MuscleKey, focus: readonly string[]): number =>
   focus.length ? Math.ceil(BANDS[m][0] * MAINT_SHARE) : BANDS[m][0];
 
 /** A muscle's weekly target on a plan of `planned` sets a week (null: no plan followed), or null with none. */
-export function targetIn(M: Model, m: MuscleKey, planned: MuscleSets | null): Target | null {
+export function targetOnIn(M: Model, m: MuscleKey, planned: MuscleSets | null): Target | null {
   if (ownTargetIn(M, m)) {
     const [lo, hi] = M.s.settings.bands[m];
     return { lo, hi, by: 'own' };
@@ -76,7 +76,7 @@ export function planNowIn(M: Model): MuscleSets | null {
 /** A muscle's weekly target now, by its key, or null with none (or for a key that is no muscle). */
 export function targetNowIn(M: Model, key: string): Target | null {
   const m = MK.find(x => x === key);
-  return m ? targetIn(M, m, planNowIn(M)) : null;
+  return m ? targetOnIn(M, m, planNowIn(M)) : null;
 }
 /** Whether a muscle has a weekly target now. */
 export const hasTargetIn = (M: Model, key: string): boolean => !!targetNowIn(M, key);
@@ -109,9 +109,8 @@ export const isShort = (v: number, lo: number): boolean => lo > 0 && (v <= 0 || 
 /** Whether a week's sets are above a target: past the most the lifter typed, or, on a target of the app's, far above the usual range. */
 export const isOver = (v: number, t: Pick<Target, 'hi' | 'by'>): boolean => r1(v) > (t.by === 'own' ? t.hi : FAR_ABOVE);
 
-/** Whether a muscle's status reads on target: met, on plan, or a least number of 0 the lifter set, which no sets meet. */
-export const metSt = (x: { st: string; lo: number }): boolean =>
-  x.st === 'in' || x.st === 'plan' || (x.st === 'none' && x.lo <= 0);
+/** Whether a muscle's status reads on target, as the map's key says it: met, or a least number of 0 the lifter set, which no sets meet. One on plan or above has a word of its own. */
+export const metSt = (x: { st: string; lo: number }): boolean => x.st === 'in' || (x.st === 'none' && x.lo <= 0);
 
 /* ---------- targets an older build stored ---------- */
 

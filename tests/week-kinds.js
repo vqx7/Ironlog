@@ -132,7 +132,7 @@ const BREAKS = [
     await P.ctx.close();
     // One Lighter Day by itself (a deload of one day) leaves its week a week of training: the ask comes, as it did.
     const Q = await lifter(late(0.6, 2, 'deload', '2026-12-04', '2026-12-04')); const q = await said(Q);
-    ok(q.due && q.due.n === 9 && q.recent === null && /9 weeks without a lighter one/.test(q.ask), '2. one Lighter Day by itself leaves the week as it is: nine weeks without a lighter one', { due: q.due, recent: q.recent, ask: q.ask });
+    ok(q.due && q.due.n === 9 && q.recent === null && /9 full weeks without one\./.test(q.ask), '2. one Lighter Day by itself leaves the week as it is: nine weeks without a lighter one', { due: q.due, recent: q.recent, ask: q.ask });
     ok((q.words || ['none']).every(x => x === ''), '2. and no word stands under it on the charts', q.words);
     await Q.ctx.close();
     // A deload set and trained at full is no deload.
@@ -191,7 +191,7 @@ const BREAKS = [
     const P = await lifter({ clock: '2026-12-21', sessions: missed }); const r = await said(P);
     ok(r.streak === 0 && /^Lower B was missed last week\./.test(r.why) && r.whyAct === 'brkOpen', '5. a streak of 0 says Lower B was missed last week', { streak: r.streak, why: r.why, act: r.whyAct });
     ok(/Lower B was missed last week/.test(r.tile), "5. and so does Today's streak", r.tile);
-    ok(/9 weeks without a lighter one/.test(r.ask), '5. the deload ask beside it says what it counts', r.ask);
+    ok(/9 full weeks without one\./.test(r.ask), '5. the lighter week offered beside it says what it counts', r.ask);
     await ev(P, () => { const b = document.querySelector('#skWhy button'); if (b) b.click(); }); await wait(200);
     const m = await ev(P, () => { const m = window.__ironlog.ui.modal; return m && { kind: m.kind, k: m.k, from: m.from, to: m.to }; });
     ok(m && m.kind === 'brk' && m.k === 'rest' && m.from === '2026-12-18' && m.to === '2026-12-18', '5. its tap opens Take a Break on that Friday alone, as rest', m);

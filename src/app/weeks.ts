@@ -25,7 +25,7 @@ import { fmtDateFrom } from './format';
 import { IDXIn, dateIndexIn, weekSessionsIn } from './analytics';
 import { MK, REGIONS } from './library';
 import { BLOCK_WEEKS_DEFAULT } from './layout';
-import { isOver, isShort, measureIn, planNowIn, targetIn, targetNowIn } from './targets';
+import { isOver, isShort, measureIn, planNowIn, targetOnIn, targetNowIn } from './targets';
 import type { MuscleSets, Target } from './targets';
 import {
   DAYS,
@@ -362,7 +362,7 @@ function weeksAskIn(M: Model, weeks: readonly string[]): MuscleSets {
   for (const m of MK) {
     const now = targetNowIn(M, m);
     if (!now) continue;
-    const asked = weeks.map(w => (targetIn(M, m, weekPlannedIn(M, w))?.lo ?? 0) * weekShareIn(M, w));
+    const asked = weeks.map(w => (targetOnIn(M, m, weekPlannedIn(M, w))?.lo ?? 0) * weekShareIn(M, w));
     out[m] = Math.min(now.lo, asked.reduce((a, n) => a + n, 0) / weeks.length);
   }
   return out;

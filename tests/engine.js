@@ -3,8 +3,8 @@
 // wide histories of tests/wide.js as the page normalized them, deep-frozen, with the page's
 // language and time zone. Each of the names live.ts gives the legacy
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
-// stallWeeks, stallWords, stuckNext (atRangeTop until 2.97), avgFirstWeek, lastLighterWeek, muscleStatus,
-// weeksAvg, defBand, appBand, fitFloors, refit, avgWait, sessionWords, prFrame
+// avgFirstWeek, lastLighterWeek, muscleStatus,
+// weeksAvg, avgWait, sessionWords
 // and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU, effU and tapStep, read from
 // live.ts) is called with the page's own arguments
 // on a fresh model and must give the page's answer, then again on a second
@@ -27,26 +27,23 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'); const APP = path.join(ROOT, 'src', 'app');
 // CL-1 (2.39) split engine.ts and analytics.ts by job; the modules split out are measured as the ones they left were.
-const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
+const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'analytics', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'targets', 'formulas', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
 // The wide histories (tests/wide.js), in batches of 100 (each batch's calls are about 100 MB as text).
 const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // The engine's functions that take no model and that the digest calls (tests/wide.js), run in Node beside the adapters,
 // and since r54 the routine helpers the legacy script reads from routines.ts (EXTRA below calls them): when Finish's
 // offer and a lift's own plan moved to plans.ts (r54) the lines that ran went with them, and these keep routines.ts's share;
-// and musTrend, a muscle's strength trend in words, which Stats and the muscles sheet call and no adapter reaches (r54);
 // and r55's routine helpers: what a session records of its routine (pwOf), a first-run choice replacing the starter
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'musTrend', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf'];
+const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
 // as r52 wrote it): their calls are made here, after it, with these arguments.
 const EXTRA = {
   // Each routine's day labels (a cycle's Day N, a weekly one's weekday), planned sets a day, superset letters and signature, and the templates' line.
-  // r65 (A-6): a muscle's band by any key, one of none.
-  bandOf: () => [['chest'], ['quads'], ['neck'], ['nope']],
   // r65 (A-8): a gym read from what was stored, its dumbbells, plates, rack and stack typed well and badly, and none at all.
   gymClean: () => [[{ u: 'lb', kb: [25, '35', -5, 'x', 25], plates: [45, 25, '10', 99], stack: 10, db: { lo: 5, hi: 50, st: 5 } }], [{ u: 'kg', kb: 'none', plates: null, stack: -1, db: { lo: 2, hi: 40, st: 2, fine: 1, fineTo: 10 } }], [{ u: 'st' }], [null]],
   dayLabel: (s) => s.routines.flatMap(r => [[r, 0], [r, 3], [{ ...r, schedule: 'weekly' }, 2]]), daySets: (s) => s.routines.flatMap(r => r.days.map(d => [d])),
@@ -67,8 +64,6 @@ const EXTRA = {
   liftsMoving: () => [[]],
   // 2.90 (NEW-322): Stats' Within Reach, the PRs a rep or two past each lift's last top set by the one PR rule.
   withinReach: () => [[]],
-  // 2.70 (NEW-156, NEW-167): the week's word and the lifts in each of its groups, and whether lifts flat together point to fatigue.
-  verdict: () => [[]], fatigueCall: () => [[]],
   // 2.75: a cycle's next training day, from before any day, after each, and on routines with no training day; a day's second workout's name, given or not.
   nextTrainIdx: (s) => [...s.routines.flatMap(r => [[r, -1], [r, 0], [r, r.days.length - 1]]), [{ days: [{ rest: true, items: [] }] }, -1], [{ days: [{ rest: true, items: [] }, { rest: true, items: [] }] }, 1]],
   pmNameOf: (s) => [...s.routines.flatMap(r => r.days.map(d => [d])), [{ name: 'Legs', pmName: 'Legs, evening' }], [{ name: 'Legs' }]],
@@ -90,12 +85,11 @@ const EXTRA = {
   kindable: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
   kindOf: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].map(e => [e]),
   kindFields: (s) => [...s.exercises.filter(e => e.equip === 'machine' || e.equip === 'cable').slice(0, 6), { id: 'c_m', equip: 'machine', bw: false }, { id: 'legPress', equip: 'machine', bw: false }, { id: 'c_c', equip: 'cable', bw: false }, { id: 'c_s', equip: 'smith', bw: false }, { id: 'c_b', equip: 'machine', bw: true }, { id: 'c_a', equip: 'machine', bw: true, assist: true }, { id: 'c_t', equip: 'machine', bw: false, timed: true }, { id: 'c_side', equip: 'machine', bw: false, load: 'side' }, { id: 'c_tot', equip: 'machine', bw: false, load: 'total', plates: 'side' }, { id: 'c_each', equip: 'machine', bw: false, load: 'each' }, { id: 'legPress', equip: 'machine', bw: false, load: 'stack', plates: 'none' }].flatMap(e => [[e, 'stack'], [e, 'plates']]),
-  plannedSets: (s) => s.routines.map(r => [r]), stallWeeks: (s, ids) => ids.map(id => [id]), stallWords: (s, ids) => ids.map(id => [id]), stuckNext: (s, ids) => ids.map(id => [id]), avgFirstWeek: () => [[]], lastLighterWeek: () => [[]],
+  plannedSets: (s) => s.routines.map(r => [r]), avgFirstWeek: () => [[]], lastLighterWeek: () => [[]],
   // A week's sets so far and a plain average; the weekly averages, which carry the muscles on plan, reach it through the coach and regionBalance.
   muscleStatus: () => [[{ chest: 5, quads: 22, biceps: 0, serratus: 3 }], [{ chest: 5, quads: 22, biceps: 0 }, true], [null]],
   // The log's last three weeks trained, as the radar's fallback reads them (Monday-start weeks, as util's weekStart).
   weeksAvg: (s) => { const ws = d => { const t = new Date(d + 'T12:00:00Z'); return new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); }; const all = [...new Set(s.sessions.map(x => ws(x.date)))].sort(); return [[all.slice(-3)], [[]]]; },
-  // The app's own targets (src/app/profile.ts since r54): with the log's own profile and floors, a focus, and floors given.
   // Whether a muscle has a weekly target (r58, 339 e): one by default, one the app does not give one, and one tracked only.
   hasTarget: () => [['chest'], ['traps'], ['serratus'], ['neck'], ['forearms']],
   // A lift's sessions as its rules read them (r61, 343 7): all of them, up to the log's middle session, and up to today.
@@ -106,24 +100,40 @@ const EXTRA = {
   // or plan item is shown by: its lift's, a variation's, and one naming a variation that is not the lift's.
   liftOf: (s, ids) => [...ids.map(id => [id]), ...s.exercises.filter(e => e.of).map(e => [e.id])],
   itemName: (s, ids) => [...ids.map(id => [{ exId: id }]), ...s.exercises.filter(e => e.of).flatMap(e => [[{ exId: e.of, vr: e.id }], [{ exId: ids[0], vr: e.id }]])],
-  defBand: () => [['chest'], ['serratus'], ['quads', { focus: ['quads'] }], ['biceps', { focus: ['quads'] }]],
-  appBand: () => [['chest'], ['serratus'], ['quads', { focus: ['quads'] }], ['chest', null, { chest: 5 }], ['chest', null, null]],
-  fitFloors: (s) => s.routines.flatMap(r => [[r], [r, { chest: 3, quads: 4 }], [r, null, 1.75]]),
-  refit: () => [[]],
   avgWait: () => [[]],
   // History's words for each lift of a session (r54): the log's newest sessions, and none.
   sessionWords: (s) => [[s.sessions.slice(-6).map(x => x.id)], [[]]],
   // Each tagged lift a step up from loads on and off its rack, to a little above and well above (moved from the legacy script in r54).
-  // A set being logged, as its PRs judge it (r54): each lift's newest set, the same weight typed in the other unit on its usual step, a blank load, and no date.
-  prFrame: (s, ids) => ids.flatMap(id => { const ss = s.sessions.filter(x => x.ex.some(b => b.exId === id)); const last = ss[ss.length - 1]; if (!last) return [[id, { w: 20, r: 8 }, '']]; const set = last.ex.find(b => b.exId === id).sets[0], w = +set.w || 0; const other = Math.abs(w / 0.05 - Math.round(w / 0.05)) < 1e-6 ? Math.round(w / 0.45359237 / 5) * 5 * 0.45359237 : Math.round(w / 2.5) * 2.5; return [[id, set, last.date], [id, { ...set, w: other }, last.date], [id, { ...set, w: other, r: (+set.r || 0) + 1 }, last.date], [id, { w: '', r: 5 }, last.date], [id, set, '']]; }),
+  // 2.97: the workouts a day's sets are judged against as PRs, and how a lift's sets are read for them.
+  prBefore: (s, ids) => ids.flatMap(id => [[id, window.__ironlog.today()], [id, s.sessions.length ? s.sessions[Math.floor(s.sessions.length / 2)].date : '']]),
+  prRead: (s) => s.exercises.slice(0, 12).flatMap(e => [[e, window.__ironlog.today()], [e, '2020-01-01']]),
+  // 2.97: a muscle's weekly target and who set it (targets.ts): each muscle and a key that is none, on the plan in use, on a plan given and on none.
+  ...Object.fromEntries(['targetNow', 'measure'].map(n => [n, () => [...Object.keys(window.__ironlog.BANDS), 'nope'].map(m => [m])])), ownTarget: () => Object.keys(window.__ironlog.BANDS).map(m => [m]),
+  targetOn: (s) => { const L = window.__ironlog; return Object.keys(L.BANDS).flatMap(m => [[m, null], [m, { [m]: 7.5 }], [m, { [m]: 0.5 }], ...s.routines.slice(0, 1).map(r => [m, L.plannedSets(r)])]); },
+  underUsual: (s) => [[{}], ...s.routines.map(r => [window.__ironlog.plannedSets(r)])],
+  unrecordedFit: () => [[[]], [[window.__ironlog.routineFromTemplate('str5')]]],
+  priority: () => [[]], pushes: () => [[]], holds: (s, ids) => ids.map(id => [id]),
+  // 2.97: what advice a muscle short of its target gets, and which are short, on the log's weekly average.
+  shortMuscles: () => { const a = window.__ironlog.actualAvg4(); return a ? [[a]] : []; },
+  setsAdvice: () => { const L = window.__ironlog, a = L.actualAvg4(); return a ? Object.keys(L.BANDS).flatMap(m => [[a, { m, got: a[m] || 0 }], [a, { m, got: 0 }]]) : []; },
+  // 2.97: a rate of bodyweight from weigh-ins (once a week, one that is noise, too few, old, none), where a rate stands against a goal, and a
+  // target an older build stored: the app's own, fitted to a plan or raised or eased for another, and the lifter's.
+  bodyRate: () => { const L = window.__ironlog, t = L.today(), ins = (n, f) => Array.from({ length: n }, (_, i) => ({ date: L.addDays(t, 7 * (i - n + 1)), kg: f(i) })); return [[ins(8, i => 80 + 0.2 * i), t], [ins(8, i => 80 + (i % 2 ? 3 : -3)), t], [ins(3, i => 80 + i), t], [ins(8, () => 80), L.addDays(t, 40)], [[], t]]; },
+  bodyGoal: () => [[0.3, 0.1, 0.25], [0.9, 0.1, 0.25], [-0.5, 0.1, 0.25], [0.1, 0.2, 0.25], [0, 0.2, 0]].map(([week, margin, goal]) => [{ week, margin, days: 42, n: 7 }, goal]),
+  ownBand: () => { const B = window.__ironlog.BANDS, b = B.chest.slice(); return [['chest', b, {}, undefined], ['chest', [4, b[1]], {}, { chest: 4 }], ['chest', [4, b[1]], {}, { quads: 4 }], ['chest', [4, b[1]], { ownTargets: ['chest'] }, { chest: 4 }], ['chest', b.map(x => Math.round(x * 1.25)), { profile: { focus: ['chest'] } }, undefined], ['quads', [Math.ceil(B.quads[0] * 0.67), B.quads[1]], { profile: { focus: ['chest'] } }, 'x'], ['neck', [2, 9], {}, undefined]]; },
+  // 2.97: whether Today offers a lighter week and why, and what a lift with no gain does next.
+  lighterOffer: () => [[]], noGainNext: (s, ids) => ids.map(id => [id]),
+  // 2.97: whether a lift's sets compare at different loads, and a set's load as every reader of the log reads it.
+  scored: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat(s.exercises.slice(0, 8)).map(e => [e]),
+  readLoad: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat([null]).flatMap(e => [[e, { w: 40, r: 5 }], [e, { w: null, r: 5 }]]),
   // 2.37 (ST-6): minus and plus, the next load down and up from on and off a lift's loads, with a step of its own, and from none.
   stepLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20, 1], [e, null, 20, -1], [e, null, 5.443, 1], [e, { inc: 2.5 }, 50, -1], [e, null, 0, -1], [e, null, 0, 1]]),
   // 2.80 (NEW-266): what one tap moves a load by, the step strip's number: from a load on the list, off it, none, and with a step of its own.
   tapStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20], [e, null, 5.443], [e, { inc: 2.5 }, 50], [e, null, null], [e, null, 0], [e, null, 1000]]),
   // 2.83 (NEW-283): Take a Break's reads: the spans the log holds, the one a day is in and whether it is a rest day,
   // on the days around today, each break's first and last day and the day after; each lift easing back in after an
-  // injury cleared, today, a month back and a month on; and whether Today asks about a deload.
-  spans: () => [[]], deloadDue: () => [[]],
+  // injury cleared, today, a month back and a month on.
+  spans: () => [[]],
   // 2.95.8 (NEW-396): what kind of week each of the last ten was, and its word on the charts; adherence; and why the streak stands where it does.
   weekKind: () => { const L = window.__ironlog; return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [L.weekStart(L.addDays(L.today(), -7 * k))]); },
   weekWord: () => { const L = window.__ironlog; return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [L.weekStart(L.addDays(L.today(), -7 * k))]); },
@@ -189,8 +199,8 @@ const EXTRA = {
   // 2.97: a load's words on every way it can be entered, its note in running text, and whether an estimate is said as a load.
   ...Object.fromEntries(['loadWords', 'loadNote', 'estInLoad'].map(n => [n, s => [...s.exercises.slice(0, 40), ...['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'landmine', 'kettlebell', 'other', 'bodyweight'].flatMap(equip => [undefined, 'each', 'total', 'side', 'stack'].map(load => ({ id: 'x', name: 'Lift', primary: 'chest', secondary: [], equip, load }))), { id: 'x', name: 'Lift', primary: 'lats', secondary: [], equip: 'machine', assist: true, bw: true }, { id: 'x', name: 'Lift', primary: 'lats', secondary: [], equip: 'bodyweight', bw: true }].map(e => [e])])),
   lightZero: (s, ids) => ids.flatMap(id => { const d = s.sessions.length ? s.sessions[s.sessions.length - 1].date : ''; const S = (w, r, done, o) => ({ w, r, done, warm: false, drop: false, ...(o || {}) }); const b = (sets, sw) => ({ exId: id, sw, sets }); return [[b([S(100, 8, true), S(60, 0, false)], 100), 1, d], [b([S(100, 8, true), S(100, 0, false)], 100), 1, d], [b([S(40, 0, false)], 100), 0, d], [b([S(40, 0, false)], null), 0, d], [b([S(40, 0, false, { warm: true })], 100), 0, d], [b([S(40, 8, false)], 100), 0, d], [b([S(100, 8, true), S(60, 0, true), S(60, 0, false)], 100), 2, d], [b([S(100, 8, true), S(100, 0, true), S(60, 0, false)], 100), 2, d]]; }),
-  // Each muscle's score as the page reads it, and the shapes no history may hold: none measured, one, two, flat, rising and falling.
-  musTrend: () => [...window.__ironlog.IDX().scores.map(x => [x]), [{ clear: false, n: 0, score: 0 }], [{ clear: false, n: 1, score: 0 }], [{ clear: false, n: 2, score: 0 }], [{ clear: true, n: 2, score: 1.5 }], [{ clear: true, n: 1, score: 4.2, wk: 5 }], [{ clear: true, n: 3, score: -6 }]],
+  // Each muscle's strength as the page reads it, and each word it can be.
+  musTrend: (s, ids) => [...window.__ironlog.IDX().scores.map(x => [x]), ...['up', 'down', 'flat', 'mixed', 'early'].map(word => [{ m: 'chest', word, weeks: 9, up: ids.slice(0, 1), down: ids.slice(1, 3) }])],
   // r62 (pick.ts; the sessions built once a history, on its first training day only, and kept on the test page as __pd): the cycle and a day's sets, each muscle's week and recovery, the days ranked and why, a session's sets
   // and the exercises ranked to add (on the routine's first training day, done in part, on the day and a past one, full
   // and deload, and with none), why each is picked, the swaps, a day under three sets of equipment, and the
@@ -238,7 +248,6 @@ const EXTRA = {
   typedLabel: () => [[{ bw: false, unit: 'kg' }, 102.05828325, 'lb'], [{ bw: false, unit: 'lb' }, 100, 'kg'], [{ bw: true, unit: 'kg' }, 11.33980925, 'lb'], [{ bw: true, unit: 'lb' }, -4.5359237, 'lb'], [{ bw: false }, 101.7234, null], [{ bw: false, unit: 'lb' }, 61.25, 'kg']],
   // 2.73: a load already lifted in a sentence, in its own unit or the lift's; and the targets typed before r58 to record.
   saidLoad: () => [[{ bw: false, unit: 'kg' }, 102.05828325, 'lb'], [{ bw: false, unit: 'kg' }, 61.25, 'kg'], [{ bw: false }, 100, null], [{ bw: true, unit: 'lb' }, 11.33980925, 'kg'], [{ bw: true }, 0, 'lb']],
-  oldOwnTargets: () => [[]],
   // A load in kilograms put on a unit's 0.05 steps, as minus and plus store a dumbbell of the other unit (2.73).
   onUnitSteps: () => [[11.33980925, 'lb'], [11.34, 'lb'], [10.0017117585, 'kg'], [0.022679618500000002, 'lb'], [453.59237, 'lb'], [61.25, 'kg'], [0, 'kg']],
 };
@@ -285,53 +294,66 @@ const str5Log = (h, { LIB, BANDS }, low) => {
     breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
     sessions } };
 };
-// Bench on a heavy day (5 sets of 3 to 5) and a light day (4 of 8 to 12) of a one-week cycle for six weeks, each
-// session's load and reps from heavy(i) and light(i), the heavy days last when heavyLast, every minimum target at half
-// of what bench gives it a week (5 and 4 sets for the chest, its helpers half), or the history's own where lower.
-const heavyLight = (h, { LIB, BANDS }, heavy, light, heavyLast) => {
-  const it = (uid, sets, lo, hi) => ({ uid, exId: 'bench', sets, repMin: lo, repMax: hi, rir: 1, rest: 150, inc: 2.5, ss: null });
-  const rest = n => ({ id: 'hlr' + n, name: 'Rest', rest: true, items: [] });
-  const R = { id: 'hl2', name: 'Heavy and light', schedule: 'cycle', days: [{ id: 'hlH', name: 'Heavy', rest: false, items: [it('h1', 5, 3, 5)] }, rest(1), rest(2), { id: 'hlL', name: 'Light', rest: false, items: [it('l1', 4, 8, 12)] }, rest(3), rest(4), rest(5)] };
-  const one = (id, n, di, rr, k, [w, r]) => ({ id, date: day(h.today, n), dayIdx: di, dayId: R.days[di].id, dayName: R.days[di].name, routineId: R.id, notes: '', ex: [{ exId: 'bench', rr, sets: Array.from({ length: k }, () => ({ w, r, rir: 1, done: true })) }] });
-  const sessions = [0, 1, 2, 3, 4, 5].flatMap(i => {
-    const late = -1 - 7 * (5 - i), early = late - 3;
-    return [one('hv' + i, heavyLast ? late : early, 0, [3, 5], 5, heavy(i)), one('lt' + i, heavyLast ? early : late, 3, [8, 12], 4, light(i))];
-  }).sort((a, b) => (a.date < b.date ? -1 : 1));
-  const planned = { chest: 9, triceps: 4.5, frontDelts: 4.5 }, b = { ...BANDS, ...(h.raw.settings.bands || {}) }, bands = {};
-  for (const m in b) bands[m] = TRACKED.includes(m) ? b[m] : [Math.min(b[m][0], Math.floor((planned[m] || 0) / 2)), b[m][1]];
-  return { ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null,
-    exercises: h.raw.exercises.map(e => (e.id === 'bench' ? LIB.find(x => x.id === 'bench') : e)),
+// Lifts done once a week for `weeks` weeks to last week, on a fixed week of Monday and Thursday: each lift's day (0 or 3), sets, range, and its load
+// and reps by the week (i, from 0); the settings given over the history's own, and no muscle asked for sets unless they say so.
+const weeklyLog = (h, { LIB, BANDS }, lifts, { weeks = 10, settings = {} } = {}) => {
+  const w0 = monday(h.today), it = (l, n) => ({ uid: 'w' + n, exId: l.id, sets: l.sets || 3, repMin: l.rr[0], repMax: l.rr[1], rir: 1, rest: 150, inc: 2.5, ss: null });
+  const R = { id: 'wlR', name: 'Weekly', schedule: 'weekly', days: [0, 1, 2, 3, 4, 5, 6].map(d => ({ id: 'wl' + d, name: 'Day ' + d, rest: !lifts.some(l => (l.day || 0) === d), items: lifts.filter(l => (l.day || 0) === d).map((l, n) => it(l, d + '-' + n)) })) };
+  const sessions = Array.from({ length: weeks }, (_, i) => [0, 3].flatMap(d => {
+    const on = lifts.filter(l => (l.day || 0) === d);
+    return on.length ? [{ id: `wl${i}-${d}`, date: day(w0, 7 * (i - weeks) + d), dayIdx: d, dayId: 'wl' + d, dayName: 'Day ' + d, routineId: R.id, notes: '',
+      ex: on.map(l => { const [w, r] = l.at(i); return { exId: l.id, rr: l.rr, ps: l.sets || 3, sets: Array.from({ length: l.sets || 3 }, () => ({ w, r, rir: null, done: true })) }; }) }] : [];
+  })).flat();
+  const lib = [...new Set(lifts.map(l => l.id))].map(id => LIB.find(x => x.id === id));
+  return { ...h, ids: [...lib.map(e => e.id), ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], exercises: [...h.raw.exercises.filter(e => !lib.some(x => x.id === e.id)), ...lib],
     routines: [...h.raw.routines.filter(r => r.id !== R.id), R], activeRoutineId: R.id,
-    breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, bandsFit: undefined, bands, priorities: [] },
-    sessions } };
+    settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, rirMode: 'on', rirHalf: undefined, profile: undefined, ownTargets: undefined, bandsFit: undefined, priorities: [], bands: Object.fromEntries(Object.keys(BANDS).map(m => [m, [0, 40]])), ...settings }, sessions } };
 };
+// A history made for a line of the coach's, and the line.
+const says = (re, make) => Object.assign(make, { says: re });
 const SCENARIOS = [
-  h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
+  says(/Volume advice appears here after your second week back/, h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-77, 60], [-73, 62.5], [-70, 65], [0, 67.5]].map(([n, w], i) => ({ id: 'back' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
-      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }),
-  (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned))),
+      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } })),
+  says(/On track: every muscle at target/, (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned)))),
   // A bench press in kilograms, then the same weight typed in pounds at another gym (155 lb, the nearest 5 lb load over
   // 70 kg), one more rep there, and a step past it (157.5 lb): the PR reading of a load another unit stands for
   // (prSameLoad, r54), which the wide histories, each made in one unit, may not reach.
   h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-30, 70, 8], [-23, 70, 8], [-16, 155, 8], [-9, 155, 9], [-2, 157.5, 8]].map(([n, w, r], i) => ({ id: 'unit' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: i < 2 ? w : w * 0.45359237, r, rir: 1, done: true }, { w: i < 2 ? w : w * 0.45359237, r: 8, rir: 1, done: true }] }] })) } }),
-  // The same Strength 5 x 5 with each minimum brought down to half of what the plan gives a week: every muscle at
-  // target, nothing stalled (the coach's last line, which no other history reached).
-  (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned / 2))),
-  // Bench on the light day only (8 to 12 at one load, its reps falling over six weeks), the last session opening with a
-  // single at a load never done before, its targets at half the plan: falling in the one range in use, not stalled (the
-  // single is a PR in the stall's last three sessions), with every muscle at target (the coach's falling line). Until r55
-  // a light day falling beside a heavy day rising reached it (PENDING 319: falling only when it falls in every range in
-  // use; the last history but one below).
-  (h, o) => { const x = heavyLight(h, o, i => [100 + 2.5 * i, 5], i => [70, [12, 11, 10, 9, 8, 8][i]], false); return { ...x, raw: { ...x.raw, sessions: x.raw.sessions.filter(q => q.id.startsWith('lt')).map(q => (q.id === 'lt5' ? { ...q, ex: [{ ...q.ex[0], sets: [{ w: 90, r: 3, rir: 1, done: true }, ...q.ex[0].sets] }] } : q)) } }; },
-  // The same two days flat, 100 x 5 x 5 at the top of 3 to 5 and 70 x 10 x 4 in 8 to 12, the heavy day last: stalled in
-  // both, and at the top of its range by the plan of the day it was last done on (the coach's top-of-range line, which
-  // since r54 reads that day's plan, coach.ts's stuckNextIn; no wide history reaches it).
-  (h, o) => heavyLight(h, o, () => [100, 5], () => [70, 10], true),
-  // The heavy day a step heavier each week instead, the light day last: falling in the light day's range only, so not
-  // falling (r55, PENDING 319; until r55 the coach said chest strength was falling), the range it falls in named.
-  (h, o) => heavyLight(h, o, i => [100 + 2.5 * i, 5], i => [70, [12, 11, 10, 9, 8, 8][i]], false),
+  // 2.97: what the coach says of the lifts, on ten weeks of them, no muscle short of sets. The chest's one lift down: the muscle's strength.
+  says(/Chest strength is falling over \d+ weeks/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [100 - 2.5 * i, 8] }])),
+  // A bench press going up beside a DB bench going down: no muscle falls, so the lift is said.
+  says(/"DB Bench Press is down over \d+ weeks\. Check sleep and recovery before adding sets\."/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [80 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], day: 3, at: i => [40 - i, 8] }])),
+  // Three of four main lifts down: a lighter week, before any one lift.
+  says(/are down over \d+ weeks\. Check sleep and food first\. A lighter week is an option/, (h, o) => weeklyLog(h, o, [['bench', 100], ['backSquat', 140], ['bbRow', 90]].map(([id, w]) => ({ id, rr: [6, 10], at: i => [w - 2.5 * i, 8] })).concat([{ id: 'ohp', rr: [6, 10], day: 3, at: i => [40 + 2.5 * i, 8] }]))),
+  // The same load and reps for ten weeks: no gain, and Back Off next; at the top of the range, more weight next.
+  says(/Barbell Bench Press: no gain over \d+ weeks\. Back Off, in its next workout/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }])),
+  says(/Barbell Bench Press: no gain over \d+ weeks\. Its next target has more weight/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 10] }])),
+  // A heavy day and a light day of one lift, each its own level: the heavy day up a step a week and the light day flat, one line up.
+  says(/On track: every muscle at target/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [3, 5], sets: 5, at: i => [100 + 2.5 * i, 5] }, { id: 'bench', rr: [8, 12], sets: 4, day: 3, at: () => [70, 10] }])),
+  // Reps alone, on lifts no score compares: a hold and curls past 12 reps, each up; and one with a load changed on the way.
+  (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 30 + 3 * i] }, { id: 'dbCurl', rr: [15, 20], at: i => [i < 4 ? 8 : 9, 15 + (i % 4)] }]),
+  // A rotation of six workouts on every other day, done three a week for four weeks, the first of them never averaged, so the three read hold a turn and a
+  // half: a muscle whose days came round once in them is on plan, not short.
+  says(/On track: every muscle on plan/, (h, o) => {
+    const LIFTS = [['bench', 'incBench'], ['latPulldown', 'cableRow'], ['backSquat', 'legPress'], ['ohp', 'dbLateral'], ['dbCurl', 'pressdown'], ['rdl', 'lyingCurl']];
+    const x = weeklyLog(h, o, LIFTS.flat().map(id => ({ id, rr: [6, 10], at: () => [40, 8] })), { settings: { bands: { ...o.BANDS } } });
+    const days = LIFTS.flatMap((ids, i) => [{ id: 'z' + i, name: 'Day ' + i, rest: false, items: ids.map((exId, k) => ({ uid: 'z' + i + k, exId, sets: 5, repMin: 6, repMax: 10, rir: 2, rest: 120, inc: 2.5, ss: null })) }, { id: 'y' + i, name: 'Rest', rest: true, items: [] }]);
+    const sessions = Array.from({ length: 12 }, (_, k) => { const di = 2 * (k % 6); return { id: 'rot' + k, date: day(monday(h.today), 7 * (Math.floor(k / 3) - 4) + 2 * (k % 3)), dayIdx: di, dayId: days[di].id, dayName: days[di].name, routineId: 'wlR', notes: '',
+      ex: days[di].items.map(z => ({ exId: z.exId, rr: [6, 10], ps: 5, sets: Array.from({ length: 5 }, () => ({ w: 40 + 2.5 * Math.floor(k / 6), r: 8, rir: null, done: true })) })) }; });
+    return { ...x, raw: { ...x.raw, routines: [{ id: 'wlR', name: 'Six', schedule: 'cycle', days }], sessions } };
+  }),
+  // Far past the usual range on the app's own target, and above the most the lifter typed.
+  says(/Chest: \d+ hard sets a week, far above the usual/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 17, at: i => [60 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], sets: 17, day: 3, at: i => [20 + i, 8] }], { settings: { bands: { ...o.BANDS, ...Object.fromEntries(Object.keys(o.BANDS).filter(m => m !== 'chest').map(m => [m, [0, 60]])) } } })),
+  says(/Chest: 12 hard sets a week, above your 4 to 8/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 12, at: i => [60 + 2.5 * i, 8] }], { settings: { bands: { ...Object.fromEntries(Object.keys(o.BANDS).map(m => [m, [0, 60]])), chest: [4, 8] } } })),
+  // Hold the Weight on the bench (2.97): five weeks, a break of nine and back at the load eased for it, so the workout before the break is the one
+  // repeated; a hold beside it the same way; and a workout of the row with every set missed.
+  (h, o) => { const x = weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }, { id: 'plank', rr: [30, 60], at: () => [0, 45] }, { id: 'bbRow', rr: [6, 10], day: 3, at: i => [80, i === 4 ? 0 : 8] }], { weeks: 6 });
+    return { ...x, raw: { ...x.raw, exercises: x.raw.exercises.map(e => (['bench', 'plank'].includes(e.id) ? { ...e, hold: true } : e)), sessions: x.raw.sessions.map(q => (q.id.startsWith('wl5') ? q : { ...q, date: day(q.date, -63) })).map(q => (q.id === 'wl5-0' ? { ...q, ex: q.ex.map(b => ({ ...b, sets: b.sets.map(z => (b.exId === 'bench' ? { ...z, w: 90 } : { ...z, r: 30 })) })) } : q)) } }; },
+  // Push Me to Progress off: nothing asked, whatever the log holds.
+  says(/Every weight stays where it is/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }], { settings: { push: false } })),
   // A lift's sessions read by the sets their plan gave them (r58, 339 h, from its review): bench planned at 4 on a day of the
   // routine, 100 x 8 x 4 done to a plan of 4, five weeks of 3 sets to a plan of 3 (a set taken off), then 3 sets and 4 to a plan
   // of 4 again: only the session of 3 after the set went back is short (the hold the wide histories, saved without it, never reach).
@@ -382,8 +404,7 @@ const SCENARIOS = [
     sessions: [[-400, 90, {}], [-390, 60, { nw: true }], [-10, 62.5, { mc: 'ml1' }]].map(([n, w, more], i) => ({ id: 'ml' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'machPress', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w, r: 10, rir: 2, done: true })), ...more }] })),
     draft: { id: 'mld', date: h.today, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'machPress', mc: '0', sets: [{ w: null, r: null }] }] } } }),
-  // 2.37 (ST-6): This block vs last by Auto and by 4 weeks, on a wide history with its own lighter and missed weeks;
-  // before the stalled bench, whose coach line the check below reads as the last but one (the long-break history is last).
+  // 2.37 (ST-6): This block vs last by Auto and by 4 weeks, on a wide history with its own lighter and missed weeks.
   h => ({ ...h, raw: { ...h.raw, settings: { ...h.raw.settings, blockWeeks: 'auto' } } }),
   h => ({ ...h, raw: { ...h.raw, settings: { ...h.raw.settings, blockWeeks: 4 } } }),
   // Dumbbell bench logged in kg (24 kg x 10, 10, 9), the app now in lb with Your gym's dumbbells in 5 lb steps: last
@@ -392,30 +413,17 @@ const SCENARIOS = [
   h => ({ ...h, ids: ['dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, unit: 'lb', restWeeks: [], gym: { u: 'lb', db: { lo: 5, hi: 100, st: 5 } } },
     sessions: [-16, -9, -2].map((n, i) => ({ id: 'kgdb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'dbBench', rr: [8, 12], sets: [10, 10, 9].map(r => ({ w: 24, r, rir: 1, done: true })) }] })) } }),
-  // Bench on the heavy and light days flat a rep under the top of the heavy range, 100 x 4 x 5 and 70 x 10 x 4, the heavy day
-  // last: stalled in both and not at the top of its range (the coach's stalled line). Until r64 wide histories reached it through
-  // lifts read as stalled across a break of more than four weeks, which since r64 (the r63 audit's P-S2-2) are not stalled.
-  (h, o) => heavyLight(h, o, () => [100, 4], () => [70, 10], true),
   // Last, so no history above changes the wide history it is built on (each is built on the one of its place). A long break (NEW-110, 2.47): bench and a plank last done ten years ago, so each starts fresh today as a lift never
   // done, said as the time away; and a row back after two years with three sessions since, so its targets, the best
   // since you came back and the next sets read those alone. No wide history has a gap of more than six months.
   h => ({ ...h, ids: ['bench', 'plank', 'bbRow', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-3650, 'bench', 140, 1, 1], [-3650, 'plank', 0, 60, null], [-1000, 'bbRow', 100, 8, 2], [-993, 'bbRow', 102.5, 8, 2], [-21, 'bbRow', 60, 10, 3], [-14, 'bbRow', 65, 10, 2], [-7, 'bbRow', 70, 9, 2]].map(([n, exId, w, r, rir], i) => ({ id: 'lb' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId, rr: exId === 'plank' ? [30, 60] : [6, 10], sets: [0, 1, 2].map(() => ({ w, r, rir, done: true })) }] })) } }),
-  // One lift falling while no muscle falls (2.70, REV20-4): a bench 1 kg up a week, and a DB bench heavier each week with
-  // fewer reps (its load up, so not stalled; its estimate down, so falling), every muscle's minimum at 0 so all are at
-  // target. The coach says the lift (coach.ts lastWordIn), which no wide history reaches.
-  (h, { BANDS }) => { const db = [[30, 9, 8, 8], [31, 8, 7, 7], [32, 7, 6, 6], [32, 6, 5, 5], [32, 5, 4, 4], [32, 4, 3, 3]];
-    const b = { ...BANDS, ...(h.raw.settings.bands || {}) }, bands = {};
-    for (const m in b) bands[m] = [0, b[m][1]];
-    const one = (id, k, exId, w, rs) => ({ id, date: day(h.today, k), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', ex: [{ exId, rr: [6, 10], sets: rs.map(r => ({ w, r, rir: 2, done: true })) }] });
-    return { ...h, ids: ['bench', 'dbBench', ...h.ids], raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], bands },
-      sessions: [-35, -28, -21, -14, -7, 0].flatMap((k, i) => [one('fb' + i, k, 'bench', 80 + i, [8, 8]), one('fd' + i, k, 'dbBench', db[i][0], db[i].slice(1))]).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)) } }; },
   // Effort said in each scale (2.81, NEW-276): a bench back after eleven weeks, in a deload week, with reps in reserve
   // off (reps to spare) and on the RPE scale; the wide histories say a deload's and a return's effort in whole RIR only.
-  ...[{ rirMode: 'off' }, { rirScale: 'rpe' }].map(eff => h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: monday(h.today), draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], ...eff },
+  ...[[{ rirMode: 'off' }, /"text":"Deload (through [^"]+|today)\.","why":"Half the sets[^"]*3 or more reps to spare\./], [{ rirMode: 'on', rirScale: 'rpe' }, /"text":"Deload (through [^"]+|today)\.","why":"Half the sets[^"]*RPE 7 or less\./]].map(([eff, re]) => says(re, h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: monday(h.today), draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], ...eff },
     sessions: [[-77, 60], [-73, 62.5], [-70, 65]].map(([n, w], i) => ({ id: 'eff' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
-      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }))
+      ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } })))
 ];
 
 // The child: the bundle on the page's histories, under V8's coverage.
@@ -620,11 +628,13 @@ const VARIATION_SCENARIOS = [
       for (const [name, argsOf] of Object.entries(extra)) for (const args of new Function(`return (${argsOf})`)()(L.state, spec.ids)) { let r; try { r = L[name](...args); } catch (e) { r = err(e); } out.push(name + '\t' + ser(args) + '\t' + ser(r)); }
       return out;
     }, [sp, Object.fromEntries(Object.entries(EXTRA).map(([k, f]) => [k, f.toString()]))]));
-    if (i >= K && i < K + SCENARIOS.length) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
+    if (process.env.SHOW && i >= K && i < K + SCENARIOS.length) console.log('st', i - K, await B.page.evaluate(() => { const L = window.__ironlog, a = L.actualAvg4(), st = L.muscleStatus(a); return JSON.stringify({ sess: a && a._sess, need: a && a._need, w: a && a._weeks, st: Object.fromEntries(Object.entries(st || {}).filter(([, x]) => x.v > 0).map(([m, x]) => [m, x.st + ' ' + x.v + '/' + x.lo + '-' + x.hi])) }); }));
+  if (i >= K && i < K + SCENARIOS.length) made.push(calls.filter(l => l.startsWith('coach\t')).map(l => l.split('\t')[2]).join(' '));
     histories.push({ seed: 52000 + i, today: h.today, state, calls });
     if (histories.length === BATCH || i === K + ALL.length - 1) { batches.push(path.join(tmp, `data-${batches.length}.json`)); fs.writeFileSync(batches[batches.length - 1], JSON.stringify({ histories })); histories.length = 0; }
   }
-  ok(/Volume advice appears here after your second week back/.test(made[0] || '') && /Every muscle on plan, nothing stalled/.test(made[1] || '') && /Every muscle at target, nothing stalled/.test(made[3] || '') && /Chest strength is falling over \d+ weeks/.test(made[4] || '') && /is at the top of its range at [^.]+ and has stalled over the last \d+ weeks\. It's due a step up/.test(made[5] || '') && /Every muscle at target, nothing stalled/.test(made[6] || '') && /Barbell Bench Press has stalled\. Try another rep range/.test(made[made.length - 5] || '') && /"DB Bench Press is falling over \d+ weeks\. Check sleep and recovery before adding sets\./.test(made[made.length - 3] || '') && /"text":"Deload through [^"]+\.","why":"Half the sets[^"]*3 or more reps to spare\./.test(made[made.length - 2] || '') && /"text":"Deload through [^"]+\.","why":"Half the sets[^"]*RPE 7 or less\./.test(made[made.length - 1] || ''), 'the hand-made histories reach the coach lines they were made for, the last two a deload week\'s effort in reps to spare and in RPE', made);
+  const wrong = SCENARIOS.map((f, i) => (f.says && !f.says.test(made[i] || '') ? { line: String(f.says), said: (made[i] || '').slice(0, 300) } : null)).filter(Boolean);
+  ok(!wrong.length && SCENARIOS.filter(f => f.says).length >= 13, `each of the ${SCENARIOS.filter(f => f.says).length} hand-made histories reaches the coach's line it was made for, a deload week's effort in reps to spare and in RPE among them`, wrong);
   ok(!B.errors.length, 'no page errors while the page answered', B.errors.slice(0, 3));
   await settle(browser.close(), 'closing the browser');
 

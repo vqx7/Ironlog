@@ -4391,7 +4391,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     Math.round(BANDS[m3][1] * FOCUS_UP)
   ];
   var usualLo = (m3, focus) => focus.length ? Math.ceil(BANDS[m3][0] * MAINT_SHARE) : BANDS[m3][0];
-  function targetIn(M3, m3, planned) {
+  function targetOnIn(M3, m3, planned) {
     if (ownTargetIn(M3, m3)) {
       const [lo2, hi] = M3.s.settings.bands[m3];
       return { lo: lo2, hi, by: "own" };
@@ -4414,7 +4414,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function targetNowIn(M3, key) {
     const m3 = MK.find((x2) => x2 === key);
-    return m3 ? targetIn(M3, m3, planNowIn(M3)) : null;
+    return m3 ? targetOnIn(M3, m3, planNowIn(M3)) : null;
   }
   var hasTargetIn = (M3, key) => !!targetNowIn(M3, key);
   function measureIn(M3, key) {
@@ -4430,7 +4430,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var SHORT_BY = 1;
   var isShort = (v3, lo) => lo > 0 && (v3 <= 0 || r1(v3) <= r1(lo - SHORT_BY));
   var isOver = (v3, t4) => r1(v3) > (t4.by === "own" ? t4.hi : FAR_ABOVE);
-  var metSt = (x2) => x2.st === "in" || x2.st === "plan" || x2.st === "none" && x2.lo <= 0;
+  var metSt = (x2) => x2.st === "in" || x2.st === "none" && x2.lo <= 0;
   function ownBand(m3, band, s3, fit) {
     const [lo, hi] = BANDS[m3];
     if (TRACK_ONLY.has(m3) || (s3.ownTargets || []).includes(m3)) return band;
@@ -9624,7 +9624,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/askwords.ts
   var SLOW_LOWER_S = [3, 4];
-  function targetIn2(M3, plan, ex, a2, at2) {
+  function targetIn(M3, plan, ex, a2, at2) {
     const t4 = a2.tgt;
     if (a2.why.k === "held")
       return a2.basis ? `${at2}, as on ${fmtDateFrom(a2.basis, M3.today())}` : `${at2}, same as last time`;
@@ -9752,7 +9752,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     M3 = liftModelIn(M3, ex);
     const y2 = a2.why;
     const at2 = a2.w == null ? "" : `${loadLabelIn(M3, ex, a2.w)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
-    const target2 = targetIn2(M3, plan, ex, a2, at2);
+    const target2 = targetIn(M3, plan, ex, a2, at2);
     const why = whyIn(M3, ex, plan, a2, target2);
     const text = a2.last && y2.k !== "same" ? `${a2.last} ${why}` : why;
     const harder = y2.k !== "more" || y2.end == null ? null : !ex.timed ? HARDER : y2.end === "core" ? HARDER_HOLD : null;
@@ -11145,7 +11145,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const m3 of MK) {
       const now3 = targetNowIn(M3, m3);
       if (!now3) continue;
-      const asked2 = weeks.map((w2) => (targetIn(M3, m3, weekPlannedIn(M3, w2))?.lo ?? 0) * weekShareIn(M3, w2));
+      const asked2 = weeks.map((w2) => (targetOnIn(M3, m3, weekPlannedIn(M3, w2))?.lo ?? 0) * weekShareIn(M3, w2));
       out[m3] = Math.min(now3.lo, asked2.reduce((a2, n3) => a2 + n3, 0) / weeks.length);
     }
     return out;
@@ -12271,7 +12271,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var hasTarget = live(hasTargetIn);
   var measure = live(measureIn);
   var ownTarget = live(ownTargetIn);
-  var targetOn = live(targetIn);
+  var targetOn = live(targetOnIn);
   var targetNow = live(targetNowIn);
   var underUsual = live(underUsualIn);
   var unrecordedFit = live(unrecordedFitIn);
@@ -26462,7 +26462,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const totSets = R2.days.reduce((a2, d3) => a2 + (d3.rest ? 0 : daySets(d3)), 0);
     const weekly = R2.schedule === "weekly";
     const tdays = trainDaysOf(R2);
-    const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R2))} planned sets a week${weekly || Number.isInteger(r1(workoutsAWeek(R2))) ? "" : " on average"}` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
+    const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R2))} planned sets a week${weekly || Number.isInteger(weekFactor(R2)) ? "" : " on average"}` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
     const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise's ⠿ to reorder it or move it to another day. The arrows and **Move To** do the same. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
     const libBtn = b`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
     const routineSec = section({
@@ -38753,8 +38753,18 @@ Or skip the rest.${repeats}`,
       sessionMuscles,
       TRACK_ONLY,
       hasTarget,
+      holds,
       measure,
       ownTarget,
+      ownBand,
+      bodyRate,
+      bodyGoal,
+      prBefore,
+      prRead,
+      pushes,
+      readLoad,
+      scored,
+      shortMuscles,
       setsAdvice,
       targetNow,
       targetOn,

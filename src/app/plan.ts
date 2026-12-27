@@ -302,7 +302,7 @@ export function viewProgram(): TemplateResult {
   const weekly = R.schedule === 'weekly';
   const tdays = trainDaysOf(R);
   const meta = tdays
-    ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R))} planned sets a week${weekly || Number.isInteger(r1(workoutsAWeek(R))) ? '' : ' on average'}`
+    ? html`${weekly ? `${tdays} training days a week` : tdays === R.days.length ? `a ${R.days.length}-day cycle` : `${tdays} training days in a ${R.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R))} planned sets a week${weekly || Number.isInteger(weekFactor(R)) ? '' : ' on average'}`
     : html`${weekly ? 'Fixed Weekdays' : `${R.days.length}-day cycle`} · no exercises yet`;
   const head = html`${pageTitle(isActive ? 'Active Routine' : 'Not Active', 'Plan', meta, helpButton('plan'), true)}${howText('plan', `Drag an exercise's ⠿ to reorder it or move it to another day. The arrows and **Move To** do the same. Tap an exercise to change its sets, reps, ${rirOff() ? 'reps to spare' : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
   /* The library is one of the app's best parts (V), so it gets a full

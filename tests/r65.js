@@ -87,8 +87,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const files = fs.readdirSync(SRCDIR).filter(f => f.endsWith('.ts'));
     // A muscle's number is read through targets.ts alone; the log's stored bands by it, by the start, which puts back what an older build wrote, and by Settings, where they are typed.
     const reads = files.filter(f => /settings\.bands\b/.test(fs.readFileSync(path.join(SRCDIR, f), 'utf8'))).sort();
-    const one = /export function targetIn\(M: Model, m: MuscleKey, planned/.test(fs.readFileSync(path.join(SRCDIR, 'targets.ts'), 'utf8'));
-    ok(one && reads.every(f => ['main.ts', 'settings.ts', 'targets.ts'].includes(f)), '2. a muscle\'s weekly number is one function of the model, targetIn, with no screen or engine reading the stored ones past it (r64: one copy in pick.ts, one in stats.ts)', { one, reads });
+    const one = /export function targetOnIn\(M: Model, m: MuscleKey, planned/.test(fs.readFileSync(path.join(SRCDIR, 'targets.ts'), 'utf8'));
+    ok(one && reads.every(f => ['main.ts', 'settings.ts', 'targets.ts'].includes(f)), '2. a muscle\'s weekly number is one function of the model, targetOnIn, with no screen or engine reading the stored ones past it (r64: one copy in pick.ts, one in stats.ts)', { one, reads });
   }
 
   // ---- 3. A-9: one source for each value the audit found typed in twice.

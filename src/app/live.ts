@@ -54,7 +54,7 @@ import {
 import { defPlanIn, planCreditIn, planSetsPerWeekIn, plannedSetsIn, profPlanIn, profRuleIn } from './routines';
 import { planForIn, routineUpdatesIn } from './plans';
 import { priorityIn } from './profile';
-import { hasTargetIn, measureIn, ownTargetIn, targetIn, targetNowIn, underUsualIn, unrecordedFitIn } from './targets';
+import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsualIn, unrecordedFitIn } from './targets';
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
@@ -248,8 +248,8 @@ export const hasTarget = live(hasTargetIn);
 /** What a muscle with no target is weighed by too: its target, else its usual range (measureIn). */
 export const measure = live(measureIn);
 export const ownTarget = live(ownTargetIn);
-/** A muscle's weekly target on a plan's sets (targetIn). */
-export const targetOn = live(targetIn);
+/** A muscle's weekly target on a plan's sets. */
+export const targetOn = live(targetOnIn);
 export const targetNow = live(targetNowIn);
 export const underUsual = live(underUsualIn);
 export const unrecordedFit = live(unrecordedFitIn);
