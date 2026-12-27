@@ -1454,8 +1454,126 @@ async function real_update() {
   await end();
 }
 
+/* ---------- S-37: what the screens say is read from the log the phone holds now, however that log came (NEW-536) ----------
+   A workout done on another phone, and the account's log at a sign-in, were in History while the week's count, the
+   records and the next weight stayed the old log's until the app was reopened: on 2.96 "0/4 workouts this week" and
+   185 lb again, with 185 for 10, 10 and 10 done that day on the other phone. Every way a log comes or goes outside a
+   tap on this screen, on the packaged app with the account's real calls. The right answers are worked out here, from
+   the workouts below; and each screen must read the same as after every kept reading is dropped. */
+async function from_screens() {
+  const ok = okAs('S-37');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-screens-'));
+  fs.cpSync(SRC, tmp, { recursive: true });
+  const fake = await start(tmp);
+  const ip = path.join(tmp, 'index.html');
+  fs.writeFileSync(ip, H.cspFix(fs.readFileSync(ip, 'utf8').replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
+  const browser = await H.engine.launch();
+  const errors = [], PW = 'correct horse 9', LB = 0.45359237;
+  const on = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const mk = (id, date, reps, lb = 185) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Chest', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', rr: [8, 10], ps: 3, sets: [0, 1, 2].map(() => ({ w: lb * LB, r: reps, rir: 2, warm: false, drop: false, done: true })) }] });
+  async function tab(ctx) {
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    const ready = () => page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
+    await page.goto(fake.base + '/ironlog/'); await ready();
+    await page.evaluate(() => { localStorage.setItem('ironlog.v1.installLater', '1'); localStorage.setItem('ironlog.v1.tipWake', '1'); });
+    const D = { ctx, page, ev: (f, a) => page.evaluate(f, a) };
+    D.synced = () => page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
+    D.answer = async () => { await page.click('#modal [data-act="mOk"]'); await wait(700); };
+    D.signIn = async email => {
+      if (await page.$('#obPage')) { if (await page.$('#obPage [data-act="obAcctBack"]')) { await page.click('#obPage [data-act="obAcctBack"]'); await wait(200); } await page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); }
+      else { await page.click('#saveState'); await wait(250); await page.click('#modal [data-act="acctOpen"][data-mode="signin"]'); }
+      await wait(200);
+      await page.fill('#modal [data-abind="email"]', email); await page.fill('#modal [data-abind="pw"]', PW); await page.click('#modal [data-act="acctSubmit"]');
+      await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 });
+      await D.synced(); await wait(1200);
+      if (await D.ev(() => !!window.__ironlog.ui.modal)) await D.ev(() => window.__ironlog.ACT.mClose());
+    };
+    // What a lifter reads: Stats and Today by their tabs, and what the bench asks for next.
+    D.reads = async () => {
+      const out = {};
+      for (const t of ['dash', 'today']) { await page.click(`#tabs [data-tab="${t}"]`); await wait(250); out[t] = await D.ev(() => document.getElementById('view').innerText.replace(/\s+/g, ' ')); }
+      out.bench = await D.ev(() => { const g = window.__ironlog.suggest('bench', { sets: 3, repMin: 8, repMax: 10, rir: 1, rest: 120 }); return { lb: g.w ? Math.round((g.w / 0.45359237) * 10) / 10 : 0, last: ((/^Last \(.*?\): [^.]*/.exec(g.text || '') || [''])[0]).replace(/\u00d7/g, 'x') }; });
+      out.week = Number((/(\d+)\/\d+ workouts this week/.exec(out.dash) || [0, 0])[1]); out.logged = Number((/(\d+) workouts? since/.exec(out.dash) || [0, 0])[1]);
+      return out;
+    };
+    D.log = more => D.ev(ss => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; L.state.sessions.push(...ss); }); L.render(); }, more);
+    D.sent = async () => { await D.ev(() => window.__ironlog.flush()); await D.synced(); await wait(300); };
+    // The app put away and opened again, half a minute on, as a phone is.
+    D.away = async (s = 31) => { await D.ev(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(200);
+      await D.ev(ms => { const n = Date.now.bind(Date); Date.now = () => n() + ms; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }, s * 1000); await wait(1800); await D.synced(); };
+    return D;
+  }
+  const phone = async () => { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }); await quietHibp(ctx); return tab(ctx); };
+  /** The screens after `way`: the same as with every kept reading dropped, and what `want` says of them. */
+  async function right(D, way, want) {
+    const got = await D.reads();
+    await D.ev(() => { const L = window.__ironlog; L.invalidate(); L.render(); });
+    const fresh = await D.reads();
+    const brief = r => ({ week: r.week, logged: r.logged, bench: r.bench });
+    ok(JSON.stringify(got) === JSON.stringify(fresh) && want(got), `${way}: the counts, the records and the next weight are the log's as it is now`, { shown: brief(got), fresh: brief(fresh) });
+  }
+  // The workouts of this week by hand: the app's week starts on Monday unless the lifter picks another day (Settings), so it is asked which day it starts on.
+  const A = await phone();
+  const monday = await A.ev(() => { const L = window.__ironlog; return L.weekStart(L.today()); });
+  const thisWeek = days => days.filter(n => on(n) >= monday).length;
+  fake.addUser('one@example.com', PW); fake.addUser('new@example.com', PW);
+  await A.log([mk('a1', on(-9), 9), mk('a2', on(-5), 9)]); await A.signIn('one@example.com'); await A.sent();
+
+  const B = await phone(); await B.signIn('one@example.com');
+  const b0 = await B.reads();
+  ok(b0.logged === 2 && b0.bench.lb === 185 && /185x9, 185x9, 185x9/.test(b0.bench.last), '(setup) a second phone reads the account\'s two workouts, 185 lb next on the bench', { logged: b0.logged, bench: b0.bench });
+  await A.log([mk('a3', on(0), 10)]); await A.sent(); await B.away();
+  // 185 lb for 10, 10 and 10, the top of 8 to 10: the next weight is heavier, and the last time is today's.
+  await right(B, 'a workout done on another phone, the app opened again here', r => r.logged === 3 && r.week === thisWeek([-9, -5, 0]) && r.bench.lb > 185 && /185x10, 185x10, 185x10/.test(r.bench.last));
+
+  await B.ctx.setOffline(true); await wait(200);
+  await A.ev(() => { const L = window.__ironlog; L.act(() => { const s = L.state.sessions.find(x => x.id === 'a3'); for (const x of s.ex[0].sets) x.r = 8; }); L.render(); }); await A.sent();
+  await B.ctx.setOffline(false); await wait(500); await B.away();
+  await right(B, 'a correction made on another phone while this one had no signal', r => r.logged === 3 && r.bench.lb === 185 && /185x8, 185x8, 185x8/.test(r.bench.last));
+
+  await A.ev(() => window.__ironlog.ACT.histDel({ dataset: { id: 'a3' } })); await wait(300);
+  if (await A.ev(() => !!window.__ironlog.ui.modal)) await A.answer();
+  await A.sent(); await B.away();
+  await right(B, 'a workout deleted on another phone', r => r.logged === 2 && r.week === thisWeek([-9, -5]) && /185x9, 185x9, 185x9/.test(r.bench.last));
+  await A.ctx.close();
+
+  // Another tab of the same phone.
+  const B2 = await tab(B.ctx); await B2.synced(); await wait(500);
+  await B2.log([mk('b1', on(-1), 10)]); await wait(1500);
+  await right(B, 'a workout saved in another tab', r => r.logged === 3 && r.bench.lb > 185 && /185x10, 185x10, 185x10/.test(r.bench.last));
+  await B2.page.close();
+
+  // A phone set up first, its screens looked at, then signed in; and one with a workout of its own.
+  const N = await phone(); await wait(400);
+  await N.page.click('#obPage [data-act="obAcctLater"]'); await wait(300); await N.page.click('#obPage [data-act="obSample"]'); await wait(300);
+  await N.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await N.page.click('#modal [data-act="whenAny"]'); await wait(400);
+  await N.reads(); await N.signIn('one@example.com');
+  await right(N, 'signed in on a phone already set up', r => r.logged === 3 && r.week === thisWeek([-9, -5, -1]) && r.bench.lb > 185);
+  await N.ctx.close();
+  const C = await phone(); await C.log([mk('c1', on(-2), 8, 135)]); await C.reads(); await C.signIn('one@example.com');
+  await right(C, 'signed in on a phone with a workout of its own', r => r.logged === 4 && r.week === thisWeek([-9, -5, -2, -1]) && r.bench.lb > 185 && /185x10/.test(r.bench.last));
+
+  // A backup brought in, Undo, and Erase Everything.
+  await C.ev(ss => { const L = window.__ironlog; const S = JSON.parse(JSON.stringify(L.state)); S.sessions = ss; L.importData(JSON.stringify({ app: 'ironlog', state: S })); }, [mk('k1', on(-3), 8, 205)]); await wait(300);
+  await C.answer(); await C.synced();
+  await right(C, 'a backup brought in', r => r.logged === 1 && r.week === thisWeek([-3]) && /205x8, 205x8, 205x8/.test(r.bench.last));
+  await C.ev(() => window.__ironlog.ACT.undo()); await wait(1200); await C.synced();
+  await right(C, 'Undo of it', r => r.logged === 4 && /185x10/.test(r.bench.last));
+  await C.ev(() => window.__ironlog.ACT.resetAll()); await wait(300); await C.answer(); await wait(2000);
+  await C.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; }); L.render(); });
+  await right(C, '"Erase Everything"', r => r.logged === 0 && r.week === 0 && r.bench.lb === 0);
+  await C.ctx.close(); await B.ctx.close();
+
+  // The demo looked at, then a new account made its own log of: nothing of the demo is read again.
+  const M = await phone(); await M.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; }); L.makeDemo(); L.render(); }); await M.reads(); await M.signIn('new@example.com');
+  await right(M, 'signed in to a new account with the demo on the phone', r => r.logged === 0 && r.week === 0 && r.bench.lb === 0);
+  ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
+  await browser.close(); fake.close?.();
+}
+
 (async () => {
-  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', one_way], ['switch', real_update]]) {
+  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', one_way], ['switch', real_update], ['screens', from_screens]]) {
     if (ONLY && !ONLY.includes(name)) continue;
     await f();
   }

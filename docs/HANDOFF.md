@@ -19,13 +19,20 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 ## Where things stand
 
 - 2.92 to 2.96 are live, each merged and approved by V: 2.96 (#168, build r154) on 2026-12-24.
+- **2.97** (#169, build r155) was merged by V on 2026-12-27, with exactly the commit that was checked (8f09ffd0). It is live once
+  he presses "Approve and deploy" on main's run 52117307627 and that run's `live` job passes; until then the site is 2.96.
+  CHANGELOG.md says what it holds; docs/RULES.md holds its rules ("The next load", looking back). Nobody has used it on a real iPhone.
+- **2.97.1** (build r156, on the branch `r156`) is one fault's fix and the documents that waited for the next change to the code: after a
+  workout came in from another phone, or a sign-in on a phone already set up, the numbers on screen stayed old (NEW-536), in the live
+  2.96 and in 2.97. It is a release of its own because it corrects numbers the live app shows wrong, where V's "No, all in 2.98" was about
+  the training changes; whether it goes out now or with 2.98 is his choice.
 - **2.96** is one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
   words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
   V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
-- **The order from here** (V, 2026-12-24 and 2026-12-26): the training logic (2.97, then 2.98 for more kinds of plans), then the
-  screens (3.0), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
+- **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0), each from one page of
+  rules an independent checker has attacked. No small release of training changes between: asked again on 2026-12-27, V chose everything in 2.98. The whole app was read as
   one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
   every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
@@ -37,7 +44,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 - V's plan, his 172 items and all his decisions are in `private/` (its README says what is what). The order of the releases
   from 2.97 on is V's of 2026-12-26: 2.97, 2.98, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. The earlier plan's
   2.99 and 3.1 to 3.6 are part of 2.97 and 3.0, and every open row names one of these.
-- `docs/OPERATIONS.md` was read through on 2026-12-23. Its gaps each have a row.
+- `docs/OPERATIONS.md` was read through on 2026-12-27, line by line against GitHub and the code. Its gaps each have a row; the new
+  one is that nobody has checked that ironapp.org renews by itself (NEW-535).
 
 ## First, on the laptop
 
@@ -74,57 +82,23 @@ the session started from an old copy.
 1. 2.96 after it went live: "Copy Diagnostics" from one of V's phones came on 2026-12-25 (synced, no difference found, no
    error kept); the other he takes as fine, not checked. The "Accounts on documents" and "App errors" queries are read by V. Then "Erase Everything" and "Remove Photo" delete the old
    copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
-2. **2.97, the training release, being built on `r155`, draft pull request #169** (V, 2026-12-25: everything in one
-   release, no 2.96.1, no small releases). V answered the one page on the plan the same day: every recommendation.
-   - **Built, part 1:** the open workout stays the same one whatever saves or syncs, so "Done" and every other answer and
-     Undo works the first time (NEW-467); "Sign Out" with no signal says changes are missing from the account only where
-     they are (NEW-472). Not tried on a real phone.
-   - **Built, part 2:** the app's ask is numbers with their reason, and its words are made last (`askwords.ts`, NEW-468); a
-     row's gray load and gray reps always belong together (`rowask.ts`, `tests/gray.js`), and "Asked" names the load
-     really asked (NEW-442). No suggested load or target number moved: 122,760 asks on 120 random logs, 2.96 beside it.
-   - **Built, part 3, the judge:** what the app asked is saved with the exercise at Finish (`goal`), and one function
-     (`judge.ts`) says for the card, the recap and the next target whether it was beaten (NEW-438, NEW-473 to NEW-475);
-     more load is said to be due only where the target is at more load, and Today, Stats, the coach and the workout ask a
-     lift one way (`askForIn`, NEW-476). `tests/beaten.js`; `tests/coherence.js`, More load. A workout saved before it has no goal
-     and is read as on 2.96. The targets it moves go on V's before and after list, with the next part's.
-   - **Built, part 4, the next load:** one function decides it (`nextload.ts`, NEW-477, NEW-500), from the page of the review of
-     every calculation (V, 2026-12-26): what would last time's reps be at the next load. docs/RULES.md, "The next load", is
-     the rule; `tests/nextload.js` holds it to answers worked out outside the app. "Hold the Weight" and "Push Me to
-     Progress" go with it (`tests/hold-weight.js`), and the one list of priority muscles (`tests/priority.js`).
-   - **Built, part 5, looking back** (NEW-501, the same review's second page): one score for a set, by weight and reps alone;
-     PRs, bests, goals and a lift's one word read it (`setread.ts`, `prs.ts`, `trend.ts`); weekly targets follow the plan
-     (`targets.ts`); the lighter week is a question (`coach.ts`). `tests/lookback.js`. The 296 older checks it changed are in
-     PENDING.md, "Checks changed or removed", each with its reason.
-   - **Built, part 6:** a ready-made routine asks which days you train (NEW-419; `tests/set-days.js`).
-   - **Built, part 7:** "Erase Everything" and "Remove Photo" take the copy an older account kept from before its move
-     (NEW-463), the first two faults the independent review of 3401d8c found (NEW-508, NEW-509), and one function that
-     cleans the error log (NEW-464).
-   - **Built, part 8:** machines joined and separated, one name for one exercise, a sore joint's lifts (NEW-402 to 406); weigh-ins
-     brought in with a log, and its workouts joining the routine's days (item 60; `tests/importing.js`).
-   - **Built, part 9, proof on whole logs and real days:** the same log says the same however it was made (`tests/whole-log.js`),
-     in pounds and kilograms (`tests/units.js`), and on days that go wrong (`tests/real-days.js`). What they found is fixed
-     (NEW-512 to NEW-514), with the lifter who only logs the reps shown (NEW-515) and a weigh-in in notes (NEW-524). Last, from
-     the checks of the list for V and the review of 93a5be22: one bad day no longer brings a weight down or hides "Up" (NEW-527,
-     NEW-528), a load that is missed comes down also where the lighter sets were taken (NEW-529, NEW-530), and "Work Toward" states no
-     estimate from sets of 15 (NEW-526).
-   - **Built, part 10:** the index of the log and the readings both sides use are a layer of their own, read by the engine and the
-     analytics, which never read one another (item 54); `README.md` is an engineer's first page (NEW-352).
-   - **Frozen since 2026-12-26, 23:05 in V's time:** a new finding goes to the plan, unless it loses a log or gives advice worse
-     than the live app's.
-   - **Next, in this order:** the preview looked at in phone size; the independent review's recheck on the final commit, with the
-     security check; the calculation review's made-up lifters run on it; V's list of every target and screen that moves; then
-     V merges, when he chooses.
-   - **Not in it** (V, 2026-12-26, on a card): lines of sets, percentages and the all-out last set. They are 2.98, "More kinds
-     of plans", before 3.0.
-   The review of 2.96 is in `docs/REVIEWS.md`.
+2. 2.97 live, then V's newest backup date and the renewal of ironapp.org (OWNER.md, Now, 5 and 10).
 3. Right after 2.97, a step of its own (V, 2026-12-26): fewer tests that find nothing of their own. The second pass over the
    packaged copy, the suites named after releases joined by subject (`tests/SUITES.md`), the rules no check holds (item 172),
    docs/RULES.md at one rule a line (item 73), and the old saving's code that only the stand-in cloud runs, deleted with
-   the checks that hold it alone. Each check that goes is named with what covers it, and V sees the list first. `logJoinedDraft`,
+   the checks that hold it alone. Each check that goes is named with what covers it, and V sees the list first. What is known for it: of 110 runs that failed
+   on GitHub from 2026-10-02 to 2026-12-27, the packaged copy's second pass alone found one fault of the app (NEW-180, the phone
+   asked twice to keep the log); a suite failed
+   in WebKit alone 46 times, faults and tests both, so that run stays. The old saving's tests hid a fault by running on it (NEW-536), so
+   they are moved to a stand-in that has the account's rows rather than deleted: tried on 2026-12-27, most of `tests/storage-sync.js`
+   passes there unchanged (NEW-537 and NEW-538 are what else it showed). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
-5. The training logic is 2.97, then 2.98 for more kinds of plans (V, 2026-12-26). Then
-   the screens as one, 3.0: what was planned as 3.1 to 3.6. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
+5. 2.98, "More kinds of plans": lines of sets, percentages, the all-out last set, the same workout three times in a row asking for something else on the fourth (NEW-532, NEW-533), one practical load step a lift
+   (NEW-531), a weight missed three times running (NEW-534), and old deletions and errors cleared on time (NEW-516, NEW-517). Its rules
+   were read by someone who didn't write them and agreed by V on 2026-12-27; it is built next, on a branch of its own, its contents closed. The
+   screens for the new kinds of sets wait for V's OK on their drawings. Then the screens as one, 3.0: what
+   was planned as 3.1 to 3.6, from one page of its rules in the same way.
 6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
    2026-12-26, so he copies none by hand.
 

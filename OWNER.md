@@ -2,7 +2,7 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-26. Live: version 2.96 (pull request #168, merged and approved by you 2026-12-24). Next: 2.97, the training logic, being built in the cloud since 2026-12-26 on pull request #169, a draft until it is finished. Nothing there waits for you yet.
+Last updated: 2026-12-27. Live: version 2.96. You merged 2.97 (pull request #169) on 2026-12-27; it goes live once you press **Review deployments**, then **Approve and deploy**, on its run: https://github.com/vqx7/Ironlog/actions/runs/52117307627. Next: 2.98, which waits for your yes to its rules.
 
 ## Now
 
@@ -15,6 +15,7 @@ Last updated: 2026-12-26. Live: version 2.96 (pull request #168, merged and appr
 7. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 8. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
 9. D6 below: the old branches. Say "delete the old branches" to Claude on the laptop, whose token can; it keeps the five that hold work not in main unless you say otherwise. (The claude.ai chats can't delete a branch: tried 2026-12-22.)
+10. **Check that ironapp.org renews by itself** (NEW-535; about 2 minutes): dash.cloudflare.com > **Domain Registration** > **Manage Domains** > `ironapp.org` > **Manage**. **Auto-renew** should be on. Then your account's **Billing**: the card there still works. Tell Claude the date it renews. If the address ever lapsed, someone else could take it, and a page of theirs there could read what every phone keeps for Ironlog.
 
 ## Backups (done 2026-12-22; kept here for setting them up again)
 
@@ -229,7 +230,7 @@ Status: to do; tell Claude where each step stands. Step 3's Dependabot alerts ar
 2. **GitHub:** your photo > Settings > Password and authentication > enable two-factor authentication (authenticator app or passkey). Save the recovery codes in your password manager.
 3. **GitHub, the Ironlog repository:** Settings > Advanced Security (or Code security) > **Push protection** and **Dependabot security updates**: check both are on. Done: Dependabot alerts and secret scanning are on, with no open alerts (you, 2026-12-21). The repository stays public for now: free GitHub Pages needs that, and nothing secret is in it (the Supabase keys in it are the public ones; row level security protects the data). It stays public until a public launch (your decision 6, 2026-12-20).
 4. **GitHub:** main is protected by a ruleset: done 2026-10-15, checked 2026-12-21 ("Main's protection" above).
-5. **GitHub, what Claude can reach:** your photo > Settings > Applications > Installed GitHub Apps > the Claude app > Configure > Repository access: **Only select repositories**, with `Ironlog` only (checked 2026-10-27: it reaches Ironlog and not `ironlog-feedback`). Nothing automated reads a ticket. You can revoke it here at any time.
+5. **GitHub, what Claude can reach:** your photo > Settings > Applications > Installed GitHub Apps > the Claude app > Configure > Repository access: **Only select repositories**, with `Ironlog`, `ironlog-notes` and `ironlog-preview` only (read by Claude 2026-12-27: it reaches those three, not `ironlog-feedback` and not `ironlog-backups`). Nothing automated reads a ticket. You can revoke it here at any time.
 6. **Supabase:** your account (top right) > Account preferences > Security > enable multi-factor authentication. Then Authentication > Sign In / Providers > Email: keep **Confirm email** on. Then Advisors > Security Advisor > Refresh: only the Leaked Password Protection warning should remain (Pro plan; the app checks passwords itself).
 7. **Cloudflare:** My Profile > Authentication > enable two-factor. Then your domain > DNS > Settings > **Enable DNSSEC** (one tap on a Cloudflare-registered domain). Domain Registration > Manage > check **Registrar lock** is on.
 8. **Resend:** Settings > Account > enable two-factor. The API key you made is sending-only for `mail.ironapp.org`; leave it that way.

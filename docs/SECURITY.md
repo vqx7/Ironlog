@@ -52,7 +52,7 @@ Now:
 - Pictures on notes are re-encoded on the phone, with location and other hidden data dropped, no SVG, and capped in
   size (PENDING 373, built in r66 alongside this). The profile photo goes through the same redraw, and is shown, from
   the phone or from the account, only when it is a JPEG data address (`photoOf`, `src/app/photo.ts`), so a document
-  changed by hand can never become an outside address or markup (`tests/r80b.js`).
+  changed by hand can never become an outside address or markup (`tests/storage-sync-account.js`).
 - An exported CSV quotes a field that holds a comma, a quote or a line break (`exportCSV`, `src/app/actsapp.ts`).
 
 Since r66 (NEW-35) a CSV cell that starts with `=`, `+`, `-` or `@` (or a tab or a carriage return) is written with a
@@ -131,7 +131,8 @@ Claude in V's Chrome, read-only: all eight on, with the expected rules.
 
 Tracked for later:
 - **15**: optional encryption of the account's log, so not even V can read it (a forgotten passphrase loses that
-  cloud copy). Decision pending, before friends sign up. Until then V can read every log, and the app says so.
+  cloud copy). V, 2026-12-26: for the first invites as now, V can read every log and the app says so, with written limits on
+  when; the lock is decided before a public launch.
 - **365**: problem reports encrypted, with an alert when one arrives. Decision pending.
 - **373 b**: pictures in the account, in a private storage bucket with per-user rules, and in backups. Deferred by
   V; E2's query covers storage and is run again then.
@@ -155,8 +156,8 @@ a site); the page's own tag keeps it out of search.
 
 Now:
 - `main` is protected: a pull request and the `test` check, all suites in Chromium and WebKit, before anything
-  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, and again 2026-12-26 but for
-  the bypass list, NEW-360). V merges each release himself; Claude merges nothing (V, 2026-12-23).
+  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, and all of it again
+  2026-12-27, NEW-360). V merges each release himself; Claude merges nothing (V, 2026-12-23).
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
   check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
@@ -168,11 +169,14 @@ Now:
   rule (tried 2026-12-22 with the files already live). That takes a token that may change workflows. The laptop's can't:
   its push of a workflow change was refused. The Claude app could, so V suspended it on GitHub, and the build chat's
   push was then refused with a 403 (11:09).
+- The address itself: ironapp.org is registered and its DNS held at Cloudflare. If it lapsed, whoever registered it next could
+  serve a page that reads what every phone keeps under it, the log and the sign-in. That it renews by itself is V's to
+  check (`OWNER.md`, Now; NEW-535).
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).
 - The libraries are pinned to exact versions, served from the site itself (no CDN in the installed app), and their
-  license texts ship with them. `npm audit`: 0 known vulnerabilities (2026-11-01; again on 2026-12-20, every package).
+  license texts ship with them. `npm audit`: 0 known vulnerabilities (2026-11-01; again on 2026-12-20 and 2026-12-27, every package).
 - 2.92, the outside libraries the page serves, audited on 2026-12-20: Chart.js 4.4.1, SortableJS 1.15.2, three.js
   0.159.0 (loaded only when the 3D body opens), lit-html 3.3.3 (bundled into the page) and the account connector
   supabase-js 2.117.2 with the packages bundled inside it (auth-js, functions-js, postgrest-js, realtime-js,
@@ -302,7 +306,7 @@ Account hygiene, each free and a few minutes (`OWNER.md` D5 has the exact steps)
 - [ ] The private `ironlog-feedback` repository: Settings > Actions > General > **Disable actions**; no GitHub App
       installed on it (Settings > GitHub Apps) and no Copilot coding agent or other agent given access; the only
       token that writes to it is the one for reports, with Issues only (`OWNER.md` B3). Claude's GitHub app limited
-      to Ironlog (D5 step 5).
+      to `Ironlog`, `ironlog-notes` and `ironlog-preview` (D5 step 5; read so on 2026-12-27).
 - [ ] Who has access: GitHub collaborators on both repositories, Supabase organisation members, Cloudflare and
       Resend members: only V. Check each once.
 - [ ] Never paste a secret (the Supabase secret key, a GitHub token, the Resend key, Turnstile's secret key) into a
