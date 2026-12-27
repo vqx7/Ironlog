@@ -379,7 +379,7 @@ function radarOpts(max: number): unknown {
         ticks: { stepSize: CS.radarStep, display: false },
         grid: { color: line },
         angleLines: { color: line },
-        pointLabels: { color: ink, font: { size: CS.font } }
+        pointLabels: { color: ink, font: { size: typePx(CS.font) } }
       }
     }
   };
@@ -435,7 +435,7 @@ function ringLabels(): RadarPlugin {
       const sc = chart.scales.r;
       if (!sc) return;
       const g = chart.ctx;
-      const size = CS.tickFont;
+      const size = typePx(CS.tickFont);
       g.save();
       g.font = `${size}px ${window.Chart?.defaults.font.family ?? 'sans-serif'}`;
       // What is drawn: each shown dataset's dots (the Minimum ring's have no size) and the closed line through them.
@@ -524,7 +524,7 @@ function weekAxis(win: readonly { wk: string; fut: boolean }[], o: Opts): string
     autoSkip: many,
     autoSkipPadding: CS.tickGap,
     maxTicksLimit: many ? CS.xTicks : undefined,
-    font: { size: CS.tickFont },
+    font: { size: typePx(CS.tickFont) },
     color: c => {
       const w = win[c.tick ? c.tick.value : c.index];
       return w && w.fut ? faded : ink;
@@ -540,12 +540,16 @@ function weekAxis(win: readonly { wk: string; fut: boolean }[], o: Opts): string
   });
 }
 
+/** A size of text on a canvas at the phone's text size, as the style sheet's --t makes every other. */
+function typePx(size: number): number {
+  return size * (parseFloat(cssv('--t')) || 1);
+}
 /** Chart.js's defaults as the page draws them: its font, the muted ink, and the tooltip in the page's colours. */
 function chartDefaults(C: ChartLib, muted: string): void {
   try {
     const D = C.defaults;
     D.font.family = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
-    D.font.size = CS.font;
+    D.font.size = typePx(CS.font);
     D.color = muted;
     const tt = D.plugins.tooltip;
     tt.backgroundColor = cssv('--ink');
