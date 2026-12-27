@@ -4,7 +4,7 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time: since 2026-12-26 the thread "Finish Ironlog release 2.97" of V's Claude project, in the cloud (V's go,
+One Claude at a time: since 2026-12-26 the thread "Build Ironlog release 2.98" of V's Claude project, in the cloud (V's go,
 2026-12-26), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
 back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "PAUSED" in `private/README.md`,
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
@@ -20,15 +20,17 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 - 2.92 to 2.97.1 are live, each merged and approved by V; 2.97.1 (#171, build r156), with all of 2.97 (#169) in it, since
   2026-12-27. CHANGELOG.md says what each holds. Nobody has used 2.97.1 on a real iPhone.
-- **2.98** is being built on the branch `r157`, in two parts. The first changes no plan and no screen: one list of the loads a
-  lift has and one reading of a workout in place of several (`loadsteps.ts`, `nextload.ts`), the old way of saving taken out
-  (NEW-540; V's yes, 2026-12-27) and each test run once, on the packaged app. What a lifter sees of it is in NEW-541, NEW-542 and the
-  rules under "The next load" (three workouts in a row, one load step a lift). The second, the new kinds of plans and their
-  screens, waits for V's yes to one design; only the beginning of `src/app/lines.ts` is written, and nothing uses it.
+- **2.98, "More kinds of plans"**, is on the branch `r157`: built, its contents closed (V's yes to the rules and to the one design,
+  2026-12-27). Its first commit changes no plan and no screen: one list of the loads a lift has and one reading of a workout
+  (`loadsteps.ts`, `nextload.ts`), the old way of saving taken out (NEW-540; V's yes) and each test run once, on the packaged app.
+  The second is the new plans: NEW-544 says what they are and docs/RULES.md, "Plans with more than one kind of set", every
+  rule; NEW-545 is the opening made faster, NEW-546 and NEW-547 two wrong weights the review found by using the app.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
   move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`).
-- **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0), each from one page of
-  rules an independent checker has attacked. No small release of training changes between: asked again on 2026-12-27, V chose everything in 2.98. The whole app was read as
+- **How a release goes** (V, 2026-12-27, tired of steps and small releases): one design he says yes to, contents closed when the
+  building starts, one build, one review that starts by using the app for weeks as a lifter does, one full run, one preview, one merge.
+  What is found later goes to the next main release, unless it loses a log, gives wrong advice or blocks a workout.
+- **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0). The whole app was read as
   one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
   every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
@@ -75,8 +77,7 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.98's first part finished: every suite on it, the engine's coverage, then one short list for V of what changed, with
-   the lines and tests before and after.
+1. 2.98: the review's yes or no, one push, one full run, the preview, then V tries it, merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now, 5 and 10).
 3. Left of the tests' own work (V, 2026-12-26): the suites named after releases join their subject as 3.0 redraws each screen
    (`tests/SUITES.md`), the rules no check holds (item 172), docs/RULES.md at one rule a line (item 73). What was learned: of 110
@@ -86,9 +87,9 @@ the session started from an old copy.
    Two tabs on one phone still join a clash by the log's documents (`mergeChunk` and what follows it, sync.ts), with rules of
    their own beside the rows' one (`decide`, rowsrule.ts): the next place where one rule could do the work of two.
 4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
-5. 2.98's second part, "More kinds of plans", once V says yes to the one design: lines of sets, percentages, the all-out last set
-   and their screens, with a review of the finished code by the thread that challenged the rules, before V is asked to merge.
-   Then the screens as one, 3.0: what was planned as 3.1 to 3.6, from one page of its rules in the same way.
+5. **3.0**, the screens as one, what was planned as 3.1 to 3.6. It starts on its own branch off 2.98's last commit once 2.98's preview
+   is up, without waiting for V to try it (V, 2026-12-27): first the causes the small faults share, which change no screen's
+   look, then the screens, each once V has approved its drawing.
 6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
    2026-12-26, so he copies none by hand.
 
