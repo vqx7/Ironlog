@@ -49,8 +49,9 @@ const places = new Map<string, number>();
 let inputAt = -Infinity,
   scrolledAt = -Infinity;
 
-/** The screen on show, as its place is kept: the tab, and on Today the workout or not, on Plan its view. */
+/** The screen on show, as its place is kept: the page open, or the tab, and on Today the workout or not, on Plan its view. */
 export function screenKey(): string {
+  if (ui.pages.length) return `${ui.tab}:${JSON.stringify(ui.pages)}`;
   return ui.tab === 'today'
     ? sessionShown()
       ? 'today:workout'

@@ -146,6 +146,11 @@ export const HIST_PAGE = 25;
 
 /** What the screens are showing, field by field: a field set only once
     a screen needs it is optional. */
+/** A page opened inside a tab, over the tab's own screen (page.ts openPage): its kind, and what it is of. */
+export type Page = { k: 'sections'; tab: string };
+/** Whether something the browser kept for the app is a page this build has. */
+export const isPage = (v: unknown): v is Page =>
+  !!v && typeof v === 'object' && 'k' in v && v.k === 'sections' && 'tab' in v && typeof v.tab === 'string';
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -153,7 +158,10 @@ interface Ui {
   /** Exercises folded by hand in an edit of a saved session, which opens on every exercise. */
   blkShut: Set<unknown>;
   help: Set<unknown>;
+  /** The tab on show, changed through showTab alone. */
   tab: string;
+  /** The pages open inside the tab, the one on show last; none while the tab's own screen shows. */
+  pages: readonly Page[];
   todayDay: unknown;
   /** Of the day Today shows (todayDay), its second workout (2) on a fixed-weekday routine; null for the first. */
   todayPart?: 1 | 2 | null | undefined;
@@ -222,6 +230,7 @@ export const ui: Ui = {
   blkOpen: new Set(),
   blkShut: new Set(),
   tab: 'today',
+  pages: [],
   todayDay: null,
   mapSel: null,
   mapSrc: null,
@@ -252,8 +261,15 @@ export const ui: Ui = {
   refix: null
 };
 
-/** Whether the screen shows the workout in progress: Today's tab with a workout open, unless the lifter stepped away with Save for later. */
-export const sessionShown = (): boolean => ui.tab === 'today' && !!state.draft && !awayFrom();
+/** Shows a tab's own screen, whatever page was open inside the one before it. */
+export function showTab(tab: string): void {
+  ui.tab = tab;
+  ui.pages = [];
+}
+
+/** Whether the screen shows the workout in progress: Today's tab with a workout open and no page over it, unless the lifter stepped away with Save for later. */
+export const sessionShown = (): boolean =>
+  ui.tab === 'today' && !ui.pages.length && !!state.draft && !awayFrom();
 
 /** Whether the workout in progress is the one the lifter stepped away from with Save for later. */
 export const awayFrom = (): boolean => !!state.draft && !!ui.away && ui.away === state.draft.id;

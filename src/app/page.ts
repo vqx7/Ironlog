@@ -14,7 +14,8 @@ import { numIn } from './util';
 import { MENU_ICON } from './icons';
 import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
 import { photoKeptSmall, photoUrl } from './photo';
-import { acct, state, ui } from './store';
+import { acct, isPage, showTab, state, ui } from './store';
+import type { Page } from './store';
 import type { Modal, ModalKind, ModalOf } from './modals';
 import { coarse } from './env';
 import { sheetClear, sheetDraw } from './sheets';
@@ -151,9 +152,51 @@ export function applyTheme(): void {
 
 /* ---------- Back ---------- */
 
-/** The history entry the page is on, as the page wrote it (the browser types it any). */
-// cast: history.state is any in the browser's types; it is read as unknown and checked where it is used.
-const histState = (): unknown => history.state as unknown;
+/** What a history entry of the app's holds: the tab and the pages open in it, the entry's own number, and whether it is a sheet's, or one that a page's own "Back" was tapped on. */
+interface Entry {
+  ilTab: string;
+  ilPages: readonly Page[];
+  ilN: number;
+  /** A sheet's entry: the number of the one it was opened over. */
+  ilModal?: number;
+  ilUp?: 1;
+}
+const TABS_OK: ReadonlySet<string> = new Set(['today', 'program', 'dash', 'history', 'settings']);
+/** The history entry the browser is on, or null where it is none of the app's. */
+function entryNow(): Entry | null {
+  // cast: history.state is any in the browser's types; it is read as unknown and checked here.
+  const st = history.state as unknown;
+  if (!st || typeof st !== 'object' || !('ilTab' in st && 'ilN' in st)) return null;
+  const { ilTab: tab, ilN: n } = st;
+  if (typeof tab !== 'string' || !TABS_OK.has(tab) || typeof n !== 'number') return null;
+  return {
+    ilTab: tab,
+    ilPages: 'ilPages' in st && Array.isArray(st.ilPages) ? st.ilPages.filter(isPage) : [],
+    ilN: n,
+    ...('ilModal' in st && typeof st.ilModal === 'number' ? { ilModal: st.ilModal } : {}),
+    ...('ilUp' in st ? { ilUp: 1 } : {})
+  };
+}
+/** What the screen shows, as one string: the tab and the pages open in it. */
+const shownKey = (tab: string, pages: readonly Page[]): string => JSON.stringify([tab, pages]);
+let navKey: string | null = null,
+  navTab: string | null = null,
+  navN = 0,
+  // The next draw's entry is there already (Back landed on it), or takes the place of the one the browser is on (a page's own "Back").
+  navBy: 'pop' | 'up' | null = null,
+  // The entry the browser was on before a Back, and the ones a page's own "Back" has left behind.
+  navAt: Entry | null = null;
+const passed = new Set<number>();
+/** Writes what the screen shows into the browser's history, in a new entry or in place of the one it is on. */
+function navWrite(put: 'push' | 'replace', x: Pick<Entry, 'ilModal' | 'ilUp'> = {}): void {
+  navAt = { ilTab: ui.tab, ilPages: ui.pages, ilN: ++navN, ...x };
+  try {
+    if (put === 'push') history.pushState(navAt, '');
+    else history.replaceState(navAt, '');
+  } catch (e) {
+    // History is best effort in a frame.
+  }
+}
 
 /* The phone's Back gesture closes an open sheet rather than leave the app:
    opening a sheet adds one history entry, and Back closes the sheet. Closing
@@ -161,60 +204,80 @@ const histState = (): unknown => history.state as unknown;
    reuses it, rather than calling history.back(), whose delayed event could
    land on a sheet opened a moment later. */
 function modalPush(): void {
-  try {
-    const st = histState();
-    if (!(st && typeof st === 'object' && 'ilModal' in st && st.ilModal))
-      history.pushState({ ilModal: 1, ilTab: ui.tab }, '');
-  } catch (e) {
-    // History is best effort in a frame.
-  }
+  const at = entryNow();
+  if (at?.ilModal == null) navWrite('push', { ilModal: at?.ilN ?? 0 });
 }
-/* Back also steps back through tabs, like a native app: each tab change adds
-   one history entry holding the tab, and Back shows the tab of the entry it
+/* Back also steps back through tabs, and through the pages opened inside one, like a native app: each change adds
+   one history entry holding the tab and its pages, and Back shows those of the entry it
    lands on. From the first tab you opened, Back leaves the app as before.
    A sheet's entry left behind by closing it with its own buttons is replaced
-   by the next tab change instead of stacking up, so Back never needs an
+   by the next change instead of stacking up, so Back never needs an
    extra press to get past it. Tabs changed from inside the app (a tile that
-   opens Stats) count the same as the tab bar. */
-const TABS_OK: ReadonlySet<string> = new Set(['today', 'program', 'dash', 'history', 'settings']);
-let navTab: string | null = null,
-  navFromPop = false;
+   opens Stats) count the same as the tab bar. A page's own "Back" shows what was under it at once and leaves its entry
+   behind it; the phone's Back steps over an entry left behind so. */
 function navSync(): void {
-  if (navTab === ui.tab) return;
-  const first = navTab === null;
-  if (!first) ui.prevTab = navTab;
+  const key = shownKey(ui.tab, ui.pages);
+  if (navKey === key) return;
+  const first = navKey === null,
+    by = navBy;
+  if (!first && navTab !== ui.tab) ui.prevTab = navTab;
+  navKey = key;
   navTab = ui.tab;
-  if (navFromPop) {
-    navFromPop = false;
-    return;
-  }
-  try {
-    const st = histState();
-    const onSheet = !!(st && typeof st === 'object' && 'ilModal' in st && st.ilModal);
-    if (first || (!ui.modal && onSheet)) history.replaceState({ ilTab: ui.tab }, '');
-    else history.pushState({ ilTab: ui.tab }, '');
-  } catch (e) {
-    // History is best effort in a frame.
-  }
+  navBy = null;
+  if (by === 'pop') return;
+  if (by === 'up') navWrite('replace', { ilUp: 1 });
+  else navWrite(first || (!ui.modal && entryNow()?.ilModal != null) ? 'replace' : 'push');
 }
-/** Back: leaves the open sheet (leaveSheet), or shows the tab of the entry it lands on. */
+/** Back: leaves the open sheet (leaveSheet), or shows the tab and page of the entry it lands on. */
 export function pageBack(): void {
+  const left = navAt,
+    at = entryNow();
+  navAt = at;
   if (ui.modal) {
     // The sheet stays: the entry Back used up is put back for it.
     if (!leaveSheet()) modalPush();
     return;
   }
-  const st = histState();
-  const t = st && typeof st === 'object' && 'ilTab' in st && typeof st.ilTab === 'string' ? st.ilTab : null;
-  if (t && t !== ui.tab && TABS_OK.has(t)) {
-    navFromPop = true;
-    ui.tab = t;
-    ui.away = null;
-    if (t === 'program') ui.planView = 'routine';
-    // Back shows the screen where it was left (item 53).
-    render();
-    pageTo(screenPlace());
+  if (!at) return;
+  const key = shownKey(at.ilTab, at.ilPages);
+  if (passed.has(at.ilN) || (left?.ilUp && key === navKey)) {
+    history.back();
+    return;
   }
+  if (key === navKey) return;
+  navBy = 'pop';
+  showTab(at.ilTab);
+  ui.pages = at.ilPages;
+  ui.away = null;
+  if (at.ilTab === 'program') ui.planView = 'routine';
+  // Back shows the screen where it was left (item 53).
+  render();
+  pageTo(screenPlace());
+}
+
+/** Opens a page inside the tab on show, at its top. */
+export function openPage(p: Page): void {
+  ui.pages = [...ui.pages, p];
+  render();
+  pageTo(0);
+}
+/** A page's own "Back": what it was opened from, where that was left. */
+export function closePage(): void {
+  if (!ui.pages.length) return;
+  // Its entry's place is taken; under a sheet's entry left on top of it, it stays and is stepped over.
+  if (navAt?.ilModal != null) passed.add(navAt.ilModal);
+  navBy = 'up';
+  ui.pages = ui.pages.slice(0, -1);
+  render();
+  pageTo(screenPlace());
+}
+/** The app opened again on a page inside a tab, as a browser does when it loads a tab afresh: that page. A tab's own screen isn't kept so: the app opens on Today. */
+export function pageStart(): void {
+  const at = entryNow();
+  if (!at?.ilPages.length) return;
+  navN = at.ilN;
+  showTab(at.ilTab);
+  ui.pages = at.ilPages;
 }
 
 /* ---------- the sheets ---------- */

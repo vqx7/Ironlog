@@ -356,6 +356,7 @@ import {
   closeModal,
   lostShow,
   openModal,
+  pageStart,
   render,
   rerenderKeepScroll,
   setRoot,
@@ -982,6 +983,7 @@ function exposeForTests(): void {
 
 /** The first draw, then what waits on the page being up: the screen kept on, the rest timer, the account, Undo's steps and the pictures. */
 function firstDraw(): void {
+  pageStart();
   render();
   // The page's start, from the moment it began to load to its first draw (timing.ts).
   timed('start', performance.now());

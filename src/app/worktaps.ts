@@ -34,7 +34,7 @@ import {
   lastRFor,
   oddReps
 } from './live';
-import { state, ui } from './store';
+import { showTab, state, ui } from './store';
 import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setName } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
@@ -812,7 +812,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   wkResume() {
     ui.away = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
   },
@@ -820,7 +820,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   parkBack() {
     if (!unpark()) return;
     ui.away = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
   },

@@ -4,7 +4,7 @@
    turned "12 to 20" into "52 to 20". Each function that reads the log, the date or a cache takes the model first (model.ts). */
 
 import type { Plan } from './types';
-import type { Ask, Drift, End, ExerciseLike, Model, Suggestion } from './model';
+import type { Ask, Brief, Drift, End, ExerciseLike, LineAsk, Model, Need, Suggestion } from './model';
 
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE, fineAtFirst, repStep } from './formulas';
@@ -20,7 +20,7 @@ import {
   repSpan,
   repsEach
 } from './format';
-import { injLabel } from './library';
+import { injLabel, loadMode } from './library';
 import { allOutWords, lineRuleIn, lineTarget, lineWhyIn } from './linewords';
 import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
 import { unitOfIn } from './loadsteps';
@@ -54,6 +54,35 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   if (t.kind === 'load') return `${at} for ${repsEach(plan, t.repMin ?? 0, ex.timed)}`;
   const top = a.why.k === 'beat' && a.why.end === 'heaviest' ? ', the heaviest available' : '';
   return `${Number(t.total) + 1}${s}+${reps} ${overSets(Number(t.n), plan, ex.timed ? 'hold' : 'set')} at ${at}${top}`;
+}
+
+/** The same target in the fewest words, beside its load: the number to reach, then what it is of: "18+ in all", "8+ a set", "+1 on set 3"; nothing where there is nothing to beat. */
+function needIn(plan: Plan, ex: ExerciseLike, a: Ask): Need | null {
+  const s = ex.timed ? 's' : '',
+    each = ex.timed ? 'a hold' : 'a set',
+    reps = ex.timed ? '' : 'reps',
+    one = +plan.sets === 1,
+    y = a.why,
+    t = a.tgt;
+  const least = (n: number): Need => {
+    const at = leastReps(plan, n, ex.timed);
+    return plan.out && !at.endsWith('+')
+      ? one
+        ? [`${at}+`, reps]
+        : [at, `${each}, ${at}+ last`]
+      : [at, one ? reps : each];
+  };
+  if (y.k === 'held') return ['Same', 'as last time'];
+  if (y.k === 'line')
+    return y.y.k === 'find' ? [`${+plan.repMin}`, reps] : y.y.k === 'easy line' || a.w == null ? null : least(+plan.repMin);
+  if (!t) return null;
+  if (y.k === 'up' && y.run) return least(t.repMin ?? 0);
+  if (t.one) return [`+${repStep(ex)}${s}`, `on ${ex.timed ? 'hold' : 'set'} ${(a.from ?? 0) + t.one[0] + 1}`];
+  if (t.r != null) return [`${fineAtFirst(+plan.repMin)}+`, `${one ? reps : each}`];
+  if (y.k === 'more') return [`${t.repMin}${s}+`, one ? reps : each];
+  if (t.kind === 'load') return least(t.repMin ?? 0);
+  const n = Number(t.n);
+  return [`${Number(t.total) + 1}${s}+`, n === 1 ? reps : n < +plan.sets ? `in ${n} ${ex.timed ? 'holds' : 'sets'}` : 'in all'];
 }
 
 /** Why, in words: the sentence after the line of last time's sets. */
@@ -295,6 +324,7 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
   const y = a.why;
   const at = a.w == null ? '' : `${loadLabelIn(M, ex, a.w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
   const target = y.k === 'line' ? lineTarget(plan, ex, y.y, at) : targetIn(M, plan, ex, a, at);
+  const need = needIn(plan, ex, a);
   const why = whyIn(M, ex, plan, a, target),
     said = (...x: (string | false)[]): string => x.filter(Boolean).join(' ');
   // What the lifter wouldn't expect from the workouts before is said openly; the rest waits behind the target's i.
@@ -307,9 +337,47 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
     ...a,
     text,
     target,
+    ...(need ? { need } : {}),
     ...(reason ? { reason } : {}),
     easier: harder ?? (a.drift ? easierTextIn(M, ex, a.drift) : null),
     // The line is short enough to say on every exercise; a later one says it again (hintOnce).
     ...(y.k === 'first' && !ex.timed ? { again: text } : {})
+  };
+}
+
+/** What a lift with nothing to beat today says in its target's place: what it was before a lighter day or a way back, or whose guess its load is; and, on one near an injury, the area and what to do. */
+function restIn(M: Model, ex: ExerciseLike, a: Suggestion): { need: string; hurt?: true } {
+  const y = a.why;
+  if (a.inj) return { need: `${injLabel(a.inj)}: ${a.last ? "last time's weight" : 'start light'}`, hurt: true };
+  if (a.away) return { need: `${awayWords(a.away)} away` };
+  if (y.k === 'first' && y.on) return { need: `on ${y.on}` };
+  if (y.k === 'kin') return { need: `a guess from ${EXIn(M, a.kin ?? '').name}` };
+  if (y.k === 'same') return { need: 'as done earlier' };
+  const eased = y.k === 'light' || y.k === 'back' || (y.k === 'line' && y.y.k === 'easy line');
+  if (!eased || a.top == null || a.w == null) return { need: '' };
+  return { need: Math.abs(a.top - a.w) <= rackTolIn(M) ? 'same weight, fewer sets' : `was ${loadLabelIn(M, ex, a.top)}` };
+}
+
+/** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ in all", "6+, then 28+ in all"). Today's list, a day's lifts and the workout's strip all say it so. */
+export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk, 'sg'>[]): Brief {
+  const asks = lines.map(x => x.sg),
+    lead = asks.find(a => a.need) ?? asks[0];
+  const loads = [...new Set(asks.flatMap(a => (a.w == null ? [] : [loadLabelIn(M, ex, a.w)])))],
+    mode = loadMode(ex);
+  const load = loads.length
+    ? `${loads.join(', ')}${ex.bw ? '' : ` ${UIn(M)}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
+    : lead.away
+      ? 'Start light'
+      : 'First time';
+  const needs = asks.flatMap(a => (a.need ? [a.need] : []));
+  if (lead.inj || !needs.length) return { load, ...restIn(M, ex, lead) };
+  if (needs.length === 1) return { load, need: needs[0].filter(Boolean).join(' ') };
+  // A set on its own is its number; sets asked together say what of.
+  return {
+    load,
+    need: needs.reduce((said, [n, of]) => {
+      const more = of !== '' && of !== 'reps';
+      return `${said}${said ? (more ? ', then ' : ', ') : ''}${n}${more ? ` ${of}` : ''}`;
+    }, '')
   };
 }

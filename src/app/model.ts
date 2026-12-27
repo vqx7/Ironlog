@@ -501,10 +501,20 @@ export interface LineAsk {
   ln: LineMark | undefined;
   sg: Suggestion;
 }
+/** A target beside its load: the number to reach, then what it is of ("18+", "in all"). */
+export type Need = readonly [string, string];
+/** A lift's ask beside its name (askwords.ts briefIn): its loads, what its sets are to give, and whether that is about an injury. */
+export interface Brief {
+  load: string;
+  need: string;
+  hurt?: true;
+}
 /** An ask with its words (askwords.ts wordedIn), as every screen reads it: the whole sentence, and the target alone. */
 export interface Suggestion extends Ask {
   text: string;
   target: string;
+  /** The same target in the fewest words, for the strip and Today's list. */
+  need?: Need | undefined;
   /** The part of `text` the workout says under the target, not behind its i: a set that isn't asked as the ones before it were. */
   reason?: string | undefined;
   /** The note under the target: harder reps to try, or reps getting easier. */

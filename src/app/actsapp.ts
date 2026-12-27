@@ -16,16 +16,18 @@ import { plainTemplate } from './normalize';
 import { appU, shownEx, fmtWApp, IDX, liftU, loadOf, noBody, sortedSessions } from './live';
 import { LB } from './units';
 import { statedE1 } from './formulas';
-import { state, ui } from './store';
+import { showTab, state, ui } from './store';
 import { act, trashShown, undoStep } from './act';
 import { draftBack } from './worksets';
 import { isStandalone, installKind } from './env';
 import { distShow, distU, machineLabels, machineName } from './display';
 import {
   closeModal,
+  closePage,
   confirmBox,
   leaveSheet,
   openModal,
+  openPage,
   render,
   renderModal,
   rerenderKeepScroll,
@@ -428,12 +430,19 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goLayout() {
     if (ui.modal) closeModal();
-    ui.tab = 'settings';
+    showTab('settings');
     ui.folds['settings:layout'] = true;
     pageTo(0);
     render();
     const el = document.querySelector('#view > [data-mkey="layout"]');
     if (el) el.scrollIntoView({ block: 'start' });
+  },
+  secEdit(t) {
+    if (ui.modal) closeModal();
+    openPage({ k: 'sections', tab: t.dataset.v ?? ui.tab });
+  },
+  pageUp() {
+    closePage();
   },
   /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
      with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice
@@ -454,7 +463,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goBackup() {
     if (ui.modal) closeModal();
-    ui.tab = 'settings';
+    showTab('settings');
     ui.folds['settings:data'] = true;
     pageTo(0);
     render();
@@ -483,7 +492,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       ui.folds['dash:' + sec] = true;
       if (sub) ui.folds['dash:sub:' + sub] = true;
     }
-    ui.tab = 'dash';
+    showTab('dash');
     pageTo(0);
     render();
     if (sec) {
@@ -503,7 +512,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   // The sheet closed first: a question left open reads as Cancel, so the sync waiting on it does not wait forever.
   crashRetry() {
-    ui.tab = 'today';
+    showTab('today');
     ui.planView = 'routine';
     try {
       closeModal();

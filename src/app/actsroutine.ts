@@ -21,7 +21,7 @@ import type { Routine } from './types';
 import type { NewRoutine } from './routines';
 import { starterSigs } from './normalize';
 import { activeRoutine, EX } from './live';
-import { state, ui } from './store';
+import { showTab, state, ui } from './store';
 import { act } from './act';
 import { nameTaken } from './display';
 import { profApplyList } from './settings';
@@ -100,7 +100,7 @@ function addReady(r0: NewRoutine, from: string | undefined): void {
       { core: true }
     );
     ui.todayDay = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
     /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: Your training's

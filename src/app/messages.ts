@@ -156,7 +156,7 @@ const TABLE = {
   installing: fixed('tap', `Installing ${APP_NAME}. Open it from your home screen.`, 'Install accepted'),
   sectionShown: valued(
     'tap',
-    (v: { label: string }) => `${v.label} added. Hide it again in **Settings**, **Layout**.`,
+    (v: { label: string }) => `${v.label} added. Hide it again in **Edit Sections**.`,
     { label: 'Body' },
     'a hidden section shown again'
   ),
@@ -782,6 +782,13 @@ const TABLE = {
   ),
 
   // ---- Settings.
+  layoutBack: valued(
+    'tap',
+    (v: { tab: string }) => `${v.tab} is back to its usual layout`,
+    { tab: 'Today' },
+    'Default Layout on a tab',
+    { undo: true }
+  ),
   layoutDefault: fixed('tap', 'Default layout on every tab', 'Default Layout', { undo: true }),
   sectionsShown: fixed('tap', 'Every section shown', 'Show Every Section'),
   orderReset: fixed('tap', 'Section order reset on every tab', 'Reset Section Order', { undo: true }),

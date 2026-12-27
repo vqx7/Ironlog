@@ -26,7 +26,7 @@ import { cleanSess } from './normalize';
 import { demoKeep } from './storage';
 import { cloudStop } from './sync';
 import { activeRoutine, EX, exBarKg, lighterLoad, usualStep, weekStart } from './live';
-import { acct, cloud, state, ui } from './store';
+import { acct, cloud, showTab, state } from './store';
 import type { Day, Plan, Routine } from './types';
 import { act } from './act';
 import { confirmBox, render } from './page';
@@ -360,7 +360,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           },
           { undo: true }
         );
-        ui.tab = 'dash';
+        showTab('dash');
         pageTo(0);
         render();
         say('demoLoaded');

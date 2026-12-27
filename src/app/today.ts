@@ -101,7 +101,7 @@ import {
   weekSkipped,
   offeredDay
 } from './live';
-import { acct, awayFrom, cloud, state, ui } from './store';
+import { acct, awayFrom, cloud, showTab, state, ui } from './store';
 import { keptUntil, parkedHere } from './park';
 import {
   ACCT_LATER,
@@ -1451,7 +1451,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.folds['program:library'] = true;
     ui.folds['program:days'] = true;
     ui.todayDay = null;
-    ui.tab = 'program';
+    showTab('program');
     ui.planView = 'routine';
     pageTo(0);
     render();
@@ -1465,7 +1465,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       state.measurements = state.measurements.filter(m => !m.demo);
       demoRestore();
     });
-    ui.tab = 'today';
+    showTab('today');
     ui.folds = {};
     pageTo(0);
     render();

@@ -8,7 +8,7 @@ import { LIMITS, within } from './records';
 import { BW_ACTS } from './bwnudge';
 import { isDate, today } from './util';
 import { bwShare } from './library';
-import { ui } from './store';
+import { showTab, ui } from './store';
 import type { ExEdit } from './modals';
 import { drawnBeforeToday, fieldOf, fitLines } from './view';
 import {
@@ -32,6 +32,7 @@ import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from '
 import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
 import { LINE_ACTS } from './planlines';
 import { DASH_ACTS, DASH_BINDS } from './stats';
+import { SECTION_ACTS } from './editsections';
 import { TODAY_ACTS, TODAY_BINDS, todayChange } from './today';
 import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
 import { MAP_ACTS } from './map';
@@ -66,6 +67,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...LINE_ACTS,
   ...DASH_ACTS,
   ...TODAY_ACTS,
+  ...SECTION_ACTS,
   ...MAP_ACTS,
   ...WORKOUT_ACTS,
   ...UPDATE_ACTS,
@@ -190,7 +192,7 @@ function onClick(e: MouseEvent): void {
   const tab = el.closest('#tabs button');
   if (tab instanceof HTMLElement) {
     const was = screenKey();
-    ui.tab = tab.dataset.tab || '';
+    showTab(tab.dataset.tab || '');
     // Back to the tab from anywhere opens the workout in progress (V: Today defaults to it).
     ui.away = null;
     if (ui.tab === 'program') ui.planView = 'routine';

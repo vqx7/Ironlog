@@ -46,15 +46,29 @@ export const DSEC_ALIAS: Readonly<Record<string, string>> = {
    between a cycle and fixed weekdays. */
 export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body', 'program:pvol'];
 const DEFAULT_ORDER: Readonly<Record<string, readonly string[]>> = {
-  today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body'],
+  today: ['injuries', 'session', 'moving', 'map', 'week', 'tiles', 'coach', 'body'],
   dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
 };
 
+/** The sections of a tab hidden on a new install, as tab:key. */
+export const defaultHidden = (tab: string): string[] => DEFAULT_HIDDEN.filter(k => k.startsWith(`${tab}:`));
 /** A fresh copy of the default order, to store and edit. parseJson gives an unknown value;
     any, which would let anything through unchecked; the cast says what the
     copy is: DEFAULT_ORDER's shape, written out and read back. */
 export const defaultOrder = (): Record<string, string[]> =>
   parseJson(JSON.stringify(DEFAULT_ORDER)) as Record<string, string[]>;
+
+/* The orders a new install started with before: a log that still holds one was never put in an order of the lifter's own. */
+const OLD_ORDERS: Readonly<Record<string, readonly string[]>> = {
+  today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body']
+};
+/** A tab's sections in the lifter's own order, or in the default one: `saved`, the orders kept (settings.secOrder). */
+export function orderOf(tab: string, saved: Readonly<Record<string, readonly string[]>>, present: readonly string[]): string[] {
+  const own = saved[tab],
+    old = OLD_ORDERS[tab];
+  const mine = own?.length && !(old && own.length === old.length && old.every((k, i) => k === own[i]));
+  return orderKeys(mine ? own : (DEFAULT_ORDER[tab] ?? []), present);
+}
 
 /** A saved order kept for the sections still present, each missing one placed after the one it follows. */
 export function orderKeys(saved: readonly string[], present: readonly string[]): string[] {

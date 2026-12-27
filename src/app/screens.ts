@@ -8,13 +8,14 @@
 import { bwSheet } from './bwnudge';
 import { picSheet } from './notepics';
 import type { TemplateResult } from 'lit-html';
-import { awayFrom, sessionShown, state, ui } from './store';
+import { awayFrom, sessionShown, showTab, state, ui } from './store';
+import type { Page } from './store';
 import { act } from './act';
 import { unpark } from './park';
-import { drawScreen, drawing, dragDrop, dragStart } from './view';
-import { applyTheme, render, renderModal, rerenderKeepScroll, setSaveState } from './page';
+import { DRAG_MS, drawScreen, drawing, dragDrop, dragStart } from './view';
+import { mountSections, moveSection, sectionsPage } from './editsections';
+import { applyTheme, render, renderModal, setSaveState } from './page';
 import type { Sheets } from './page';
-import { sayWith } from './toast';
 import { stopTimer, wakeOff } from './timer';
 import { killCharts, mountCharts } from './graphs';
 import { drawWeekBar } from './week';
@@ -53,9 +54,6 @@ import {
   quickSheet
 } from './sheetslift';
 
-/** How long a dragged list's items take to slide into place, in milliseconds (as the session's exercises do). */
-const DRAG_MS = 150;
-
 /** The drag lists on the page now, taken down before each draw. */
 let sortables: { destroy(): void }[] = [];
 
@@ -88,6 +86,10 @@ const TABS: Readonly<Record<string, () => TemplateResult>> = {
   program: () => (ui.planView === 'library' ? viewLibrary() : viewProgram()),
   dash: viewDash
 };
+/** The pages opened inside a tab, by their kind. */
+const PAGES: { [K in Page['k']]: (p: Extract<Page, { k: K }>) => TemplateResult } = {
+  sections: p => sectionsPage(p.tab)
+};
 
 /** Draws the page: the tabs' bar, the week bar and the tab open, then mounts what the tab needs once drawn. */
 export function renderInner(): void {
@@ -114,9 +116,9 @@ export function renderInner(): void {
     }
   }
   drawWeekBar();
-  if (ui.tab === 'library') ui.tab = 'program';
+  if (ui.tab === 'library') showTab('program');
   // The setup pages stand alone: no tabs or week bar until a way to start is picked.
-  if (obActive() && ui.tab !== 'today') ui.tab = 'today';
+  if (obActive() && ui.tab !== 'today') showTab('today');
   document.body.classList.toggle('obmode', obActive());
   /* One host draws every tab: a template, updated in place, which places its sections itself. A draw
      asked for while lit-html is drawing (an event a removed field fires
@@ -126,110 +128,20 @@ export function renderInner(): void {
      waiting its moment). */
   if (sessionShown()) workoutFullDraw();
   const v = document.getElementById('view');
-  const tab = TABS[ui.tab] || TABS['today'];
-  if (v && tab) drawScreen(v, tab());
-  if (!sessionShown() && !(ui.tab === 'program' && ui.planView === 'library')) mountSecSortable();
-  if (sessionShown()) {
-    const s = mountBlockDrag();
+  const page = ui.pages[ui.pages.length - 1],
+    tab = TABS[ui.tab] || TABS['today'];
+  if (v && page) drawScreen(v, PAGES[page.k](page));
+  else if (v && tab) drawScreen(v, tab());
+  if (page || sessionShown()) {
+    const s = page ? mountSections(page.tab) : mountBlockDrag();
     if (s) sortables.push(s);
   }
+  if (ui.modal) renderModal();
+  if (page) return;
   if (ui.tab === 'program' && ui.planView !== 'library') mountSortable();
   if (ui.tab === 'dash') mountCharts();
   if (ui.tab === 'today' && !sessionShown()) mount3D();
   if (obActive()) mountObTour();
-  if (ui.modal) renderModal();
-}
-
-/* ---------- movable, foldable sections ----------
-   Every section a tab shows carries data-mkey and a ⠿ handle in its header.
-   Dragging the handle reorders sections; the order is saved per tab in
-   settings.secOrder, and each screen draws its sections in it (view.ts,
-   placed and slotted), into the places keyed sections hold, so unkeyed
-   elements (page titles, the Start card, notices) never move. Keys a tab
-   does not show right now (Injuries with none flagged) keep their saved
-   place. On the handle, the arrow keys do the same as dragging. A session's
-   exercises are dragged by workout.ts. */
-/** The tab's sections, in the order they are on the page. */
-function keyedKids(): HTMLElement[] {
-  const v = document.getElementById('view');
-  return v ? [...v.children].flatMap(e => (e instanceof HTMLElement && e.dataset.mkey ? [e] : [])) : [];
-}
-/* keys: the shown sections in their new order; a section not shown keeps its
-   place after the one it followed. */
-/** Saves the tab's sections in a new order. */
-function saveSecOrder(keys0: string[]): void {
-  const keys = [...new Set(keys0)];
-  const old = state.settings.secOrder[ui.tab] || [];
-  const out = keys.slice();
-  old.forEach((k, i) => {
-    if (out.includes(k)) return;
-    const prev = old
-      .slice(0, i)
-      .reverse()
-      .find(q => out.includes(q));
-    out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, k);
-  });
-  act(
-    () => {
-      state.settings.secOrder[ui.tab] = out;
-    },
-    { core: true, soon: true }
-  );
-}
-/* A screen places its sections from the saved order itself, and its drawn
-   nodes may not be moved under it:
-   a drag or an arrow key reads the new order, puts the section back where it
-   was drawn, saves the order and draws the screen again, which moves it. */
-/** Makes the tab's sections draggable by their handles. */
-function mountSecSortable(): void {
-  const S = window.Sortable;
-  const v = document.getElementById('view');
-  if (!S || !v || keyedKids().length < 2) return;
-  // Its own group, closed both ways: a section can only move among sections,
-  // and no exercise or day can be dropped among them.
-  sortables.push(
-    S.create(v, {
-      group: { name: 'sections', pull: false, put: false },
-      handle: '.sgrip',
-      draggable: '[data-mkey]',
-      animation: DRAG_MS,
-      fallbackOnBody: true,
-      onStart: e => dragStart(e.item),
-      onEnd: e => {
-        if (e.oldIndex === e.newIndex) {
-          dragDrop();
-          return;
-        }
-        // After Sortable has finished with the drop, and in one task, so the old order is never painted.
-        const keys = keyedKids().map(x => x.dataset.mkey || '');
-        setTimeout(() => {
-          dragDrop();
-          saveSecOrder(keys);
-          rerenderKeepScroll();
-        }, 0);
-      }
-    })
-  );
-}
-/** Moves a section one place up or down from its handle (the arrow keys). */
-function moveSecKey(g: Element, dir: number): void {
-  const el = g.closest('[data-mkey]');
-  if (!(el instanceof HTMLElement) || el.parentElement !== document.getElementById('view')) return;
-  const kids = keyedKids();
-  const i = kids.indexOf(el);
-  const j = i + dir;
-  if (j < 0 || j >= kids.length) return;
-  const k = el.dataset.mkey || '';
-  const keys = kids.map(x => x.dataset.mkey || '');
-  keys.splice(i, 1);
-  keys.splice(j, 0, k);
-  saveSecOrder(keys);
-  rerenderKeepScroll();
-  const n = document.querySelector(`#view > [data-mkey="${k}"]`);
-  const ng = n && n.querySelector('.sgrip');
-  if (ng instanceof HTMLElement) ng.focus();
-  if (n) n.scrollIntoView({ block: 'nearest' });
-  sayWith('movedWay', { up: dir < 0 });
 }
 
 /** Makes Plan's lists draggable: a day's exercises, the days of a numbered cycle, and the library to copy from. */
@@ -308,7 +220,7 @@ export function sectionsStart(): void {
       if (!g) return;
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
-        moveSecKey(g, e.key === 'ArrowUp' ? -1 : 1);
+        moveSection(ui.pages[ui.pages.length - 1]?.tab ?? '', g, e.key === 'ArrowUp');
       } else if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
     },
     true

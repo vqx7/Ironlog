@@ -15,7 +15,7 @@ import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
 import { estMin, min5 } from './format';
 import { activeRoutine, eqPlan, exName, deloadToday, itemName, linesNow, planFor } from './live';
-import { HIST_PAGE, state, ui } from './store';
+import { HIST_PAGE, showTab, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
 import { sessionsOn } from './display';
@@ -112,7 +112,7 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: Draft
 function resumeOpen(): boolean {
   if (!state.draft) return false;
   ui.away = null;
-  ui.tab = 'today';
+  showTab('today');
   pageTo(0);
   render();
   say('workoutOpenFirst');
@@ -124,7 +124,7 @@ function startFree(): void {
   if (resumeOpen()) return;
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
   const dl = deloadToday();
-  ui.tab = 'today';
+  showTab('today');
   begin(
     { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
     true
@@ -172,7 +172,7 @@ function startSession(t: Tap): void {
 /** A day in the top bar: today or ahead opens Today on it. */
 function wkGo(t: Tap): void {
   const d = t.dataset.date;
-  ui.tab = 'today';
+  showTab('today');
   ui.away = null;
   if (!state.draft) {
     const R = activeRoutine();
@@ -192,7 +192,7 @@ function wkGo(t: Tap): void {
 function wkOpen(t: Tap): void {
   if (ui.modal && ui.modal.kind === 'daypick') closeModal();
   const id = t.dataset.id;
-  ui.tab = 'history';
+  showTab('history');
   ui.histEx = '';
   ui.histOpen = id;
   // An older session may be past the first page of History: load enough rows to reach it.
@@ -418,7 +418,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       };
       const cards = (): DraftBlock[] =>
         cardsOf(s.ex).flatMap(c => newBlocks(c[0].exId, plan(c), { deload, before: today() }, c[0].vr));
-      ui.tab = 'today';
+      showTab('today');
       begin(
         day
           ? {
@@ -485,7 +485,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.todayDay = Number(t.dataset.day);
     ui.todayPart = t.dataset.part === '2' ? 2 : 1;
     ui.todayAt = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
   },
@@ -590,7 +590,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const go = (): void => {
       stopTimer();
       wakeOff();
-      ui.tab = 'today';
+      showTab('today');
       ui.todayDay = null;
       const past = pastDraft(date, di, part);
       begin(past.d, false, past.cards);
@@ -690,7 +690,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         })
       };
       editFp0.set(d.id, editFp(d));
-      ui.tab = 'today';
+      showTab('today');
       begin(d, false);
     };
     // The workout open is set aside and comes back when the edit is saved or cancelled; else asked, as before.

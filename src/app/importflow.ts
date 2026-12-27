@@ -55,7 +55,7 @@ import { arr, BW_MAX_KG, BW_MIN_KG, parseJson } from './records';
 import { cloudStop } from './sync';
 import { realCount } from './chunks';
 import { activeRoutine, appU, bodyU, EX, freeMode, IDX, saidLoad } from './live';
-import { cloud, setState, state, ui } from './store';
+import { cloud, setState, showTab, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
 import type { Bodyweight, CardioEntry, Exercise, Unit } from './types';
 import type { State } from './store';
@@ -986,7 +986,7 @@ export function importData(text: string, after?: () => void): void {
         { undo: true, whole: true }
       );
       closeModal();
-      ui.tab = 'today';
+      showTab('today');
       render();
       say('backupImported');
       if (after) after();
@@ -1098,7 +1098,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const inf = made.v;
     if (inf) {
       closeModal();
-      ui.tab = 'today';
+      showTab('today');
       ui.todayDay = null;
       pageTo(0);
       render();
@@ -1114,7 +1114,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     closeModal();
     // Where what came in is shown: History, or for weigh-ins alone Stats, which charts them.
-    ui.tab = b.sessions.length || b.cardio.length ? 'history' : 'dash';
+    showTab(b.sessions.length || b.cardio.length ? 'history' : 'dash');
     pageTo(0);
     render();
     if (first && b.sessions.length) {

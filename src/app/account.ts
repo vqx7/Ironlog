@@ -23,7 +23,7 @@ import { parkSettle } from './park';
 import { normalize } from './normalize';
 import { unreadForget } from './logstore';
 import { canon } from './merge';
-import { acct, cloud, setState, state, ui } from './store';
+import { acct, cloud, setState, showTab, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
 import { AUTH, codeOf, said, withTimeout } from './providers';
 import { isStandalone } from './env';
@@ -769,7 +769,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           { whole: true }
         );
       if (!mid) {
-        ui.tab = 'today';
+        showTab('today');
         pageTo(0);
       }
       render();

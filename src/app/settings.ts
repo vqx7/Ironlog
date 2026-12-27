@@ -93,7 +93,7 @@ import {
   pushes,
   priority
 } from './live';
-import { acct, cloud, setState, state, ui } from './store';
+import { acct, cloud, setState, showTab, state, ui } from './store';
 import { effName, effShow, halfLbl, rirOff, rirScale } from './effort';
 import { canInstallHere, coarse, installKind, isStandalone } from './env';
 import { drawScreen, fieldValue, howText, labelTip, pageTitle, placed, section, tabFoot, tipButton } from './view';
@@ -1457,7 +1457,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           photoSyncSoon();
         } else photoForget();
         setSaveState();
-        ui.tab = 'today';
+        showTab('today');
         render();
         say('everythingErased');
       },

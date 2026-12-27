@@ -11,7 +11,7 @@ import type { DirectiveResult, PartInfo } from 'lit-html/directive.js';
 import { setCommittedValue } from 'lit-html/directive-helpers.js';
 import { live } from 'lit-html/directives/live.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { moreList, orderKeys } from './layout';
+import { moreList, orderOf } from './layout';
 import { estMin, min5 } from './format';
 import { numIn, r1, today } from './util';
 import { state, ui } from './store';
@@ -299,6 +299,8 @@ interface Home {
   next: Node | null;
 }
 let home: Home | null = null;
+/** How long a dragged list's items take to slide into place, in milliseconds. */
+export const DRAG_MS = 150;
 /** Notes where the element a drag picked up was drawn. */
 export function dragStart(el: Element): void {
   home = el.parentNode ? { el, parent: el.parentNode, next: el.nextSibling } : null;
@@ -432,9 +434,11 @@ export function placed(
   tab: string,
   list: readonly (readonly [string, TemplateResult])[]
 ): (readonly [string, TemplateResult])[] {
-  const saved = state.settings.secOrder[tab];
-  const keys = list.map(x => x[0]);
-  const order = saved && saved.length && keys.length > 1 ? orderKeys(saved, keys) : keys;
+  const order = orderOf(
+    tab,
+    state.settings.secOrder,
+    list.map(x => x[0])
+  );
   const hidden = state.settings.hidden;
   return order.flatMap(k => list.filter(x => x[0] === k && !hidden.includes(tab + ':' + k)));
 }
@@ -446,9 +450,11 @@ export function placed(
 /** A tab's parts in order, each [its section's key, or null for a part that does not move, the part]. */
 export function slotted(tab: string, parts: readonly (readonly [string | null, Part])[]): Part[] {
   const keyed = parts.flatMap(([key, part]) => (key == null ? [] : [[key, part] as const]));
-  const saved = state.settings.secOrder[tab];
-  const keys = keyed.map(x => x[0]);
-  const order = saved && saved.length && keys.length > 1 ? orderKeys(saved, keys) : keys;
+  const order = orderOf(
+    tab,
+    state.settings.secOrder,
+    keyed.map(x => x[0])
+  );
   const by = new Map(keyed);
   const hidden = state.settings.hidden;
   let k = 0;
@@ -482,7 +488,7 @@ export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boole
 <div class="chips">${list.map(
     ([t, k, l]) => html`<button type="button" class="chip add" data-act="secShow" data-k=${`${t}:${k}`}>+ ${l}</button>`
   )}</div>
-<button type="button" class="linkbtn ml-c" data-act="goLayout">Edit Sections</button></div>
+<button type="button" class="linkbtn ml-c" data-act="secEdit" data-v=${tab}>Edit Sections</button></div>
 `;
 }
 
